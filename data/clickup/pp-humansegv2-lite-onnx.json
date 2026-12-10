@@ -1,0 +1,72 @@
+{
+  "schema": 2,
+  "id": "clickup/pp-humansegv2-lite-onnx",
+  "slug": "clickup-pp-humansegv2-lite-onnx",
+  "author": "clickup",
+  "url": "https://huggingface.co/clickup/pp-humansegv2-lite-onnx",
+  "created_at": "2026-12-10T17:32:34.000Z",
+  "updated_at": "2026-12-10T17:32:35.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-segmentation",
+  "library": "onnx",
+  "languages": [],
+  "tags": [
+    "onnx",
+    "paddleseg",
+    "pp-humanseg",
+    "human-segmentation",
+    "video-segmentation",
+    "image-segmentation",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 12206048,
+  "storage_human": "12 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "ClickUp™ | Maximize productivity • Software, AI, and humans converge",
+      "url": "https://clickup.com/",
+      "snippet": "One Workspace built to think and work ClickUp connects your work, knowledge, and conversations to AI that can find answers, take …Read more"
+    },
+    {
+      "title": "ClickUp™ | L’appli de tout votre travail",
+      "url": "https://clickup.com/fr-FR",
+      "snippet": "Les organisations ont économisé 92 400 heures avec ClickUp, réduisant le travail manuel et regagnant en productivité à grande …Read more"
+    },
+    {
+      "title": "ClickUp",
+      "url": "https://clickup.app.link/v4vtkbtqHib",
+      "snippet": "Built for teams of all sizes and industries, ClickUp is a powerful productivity platform that helps teams manage tasks, workflows, …Read more"
+    },
+    {
+      "title": "ClickUp - Télécharger et installer sur Windows | Microsoft Store",
+      "url": "https://apps.microsoft.com/detail/xpfmmjnl4wbkmp?hl=fr-FR&gl=FR",
+      "snippet": "ClickUp is the world’s first Converged AI Workspace, bringing together all work apps, data, and workflows. ClickUp eliminates all …Read more"
+    },
+    {
+      "title": "ClickUp",
+      "url": "https://msteams.clickup.com/production/",
+      "snippet": "For more info or for help integrating Microsoft Teams with your ClickUp Account click here . If you don't already have an account, …Read more"
+    }
+  ]
+}

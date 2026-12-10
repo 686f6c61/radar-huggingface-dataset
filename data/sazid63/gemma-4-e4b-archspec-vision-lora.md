@@ -1,98 +1,96 @@
 # sazid63/gemma-4-e4b-archspec-vision-lora
 
 ## Resumen
+El modelo `sazid63/gemma-4-e4b-archspec-vision-lora` es un adaptador LoRA multimodal entrenado sobre el modelo base `google/gemma-4-e4b-it`. Su funcion es convertir imagenes de planos de planta 2D (dibujos de apartamentos reales o renders CAD) y/o descripciones arquitectonicas en lenguaje natural a JSON estructurado con el esquema `archspec-1`, una especificacion metrica de edificacion que incluye plantas, cajas delimitadoras de habitaciones no solapadas (x/y/w/d y area_m2), puertas, ventanas exteriores con orientacion de muro y recuentos de resumen, listo para extrusion 3D y exportacion a `.OBJ`.
 
-Gemma-4-E4B ArchSpec Vision LoRA es un adaptador LoRA experimental publicado por el usuario sazid63 sobre el modelo base multimodal `google/gemma-4-e4b-it`. Su objetivo declarado es convertir planos de vivienda (imagenes o briefs en texto) en especificaciones JSON de apartamentos en 3D bajo un esquema propio denominado archspec-1. El adaptador ataca las tres rutas de modalidad del modelo base: el modelo de lenguaje, el proyector multimodal y la torre de vision de estilo SigLIP, con 372 modulos objetivo y 78,9 millones de parametros entrenables.
+El adaptador esta desarrollado por el usuario `sazid63` y se publica como un checkpoint de 750 pasos de entrenamiento que sustituye a un artefacto anterior de prueba de 8 pasos (0% valido). El entrenamiento se realizo sobre 2x Kaggle Tesla T4 con precision FP16 y el optimizador PagedAdamW8bit, con una perdida que descendio de 0.9353 a 0.2491. El adaptador entrena 372 modulos lineales en las tres rutas de modalidad (modelo de lenguaje, proyector multimodal y torre de vision SigLIP), con 39.48 M de parametros entrenables.
 
-La relevancia de este repositorio es fundamentalmente documental y de infraestructura, no de rendimiento. El propio autor advierte de forma explicita que los pesos provienen de un smoke test de 8 pasos y 3,3 minutos de entrenamiento, y que no deben usarse para inferencia: la evaluacion posterior dio un 0% de archspec-1 validos en todas las muestras, tanto de texto como de imagen. El repositorio existe para preservar la estructura del adaptador multimodal y su configuracion de cara a un entrenamiento completo futuro.
-
-Se trata, por tanto, de un artefacto de trabajo en curso (wip) con licencia Gemma, orientado exclusivamente al ingles y sin descargas ni valoraciones en el momento de redactar esta ficha. Cualquier evaluacion de sus capacidades reales queda pendiente de la ejecucion completa que el autor describe.
+Es relevante porque aborda una tarea concreta y dificil (image-to-CAD y text-to-CAD) con un enfoque de adaptador ligero sobre un modelo base multimodal, lo que permite reproducir el pipeline en hardware de consumo y evaluar de forma transparente el salto respecto al modelo base. El repositorio ocupa 0.5 GB y la licencia es Gemma.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer multimodal Gemma-4 (modelo de lenguaje + proyector + torre de vision SigLIP) |
-| Parametros totales | 78,9 M entrenables en el adaptador (parametros del modelo base: no disponible) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1664 tokens en entrenamiento; contexto nativo del modelo base: no disponible |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el base soporta las cuantizaciones habituales de Gemma, no confirmadas aqui) |
-| Idiomas soportados | en |
+| Arquitectura | LoRA sobre transformer multimodal (Gemma 4 E4B: modelo de lenguaje + proyector multimodal + torre de vision SigLIP) |
+| Parametros totales | 39.48 M entrenables en el adaptador (r=16, alpha=32); modelo base no disponible en la informacion |
+| Parametros activos | no disponible |
+| Longitud de contexto | max_len de entrenamiento: 1280 tokens; generacion recomendada: 1400-1600 max_new_tokens |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el modelo base soporta las cuantizaciones habituales de Gemma) |
+| Idiomas soportados | en (ingles) |
 | Licencia | gemma |
-| Formato de pesos | safetensors (adapter_model.safetensors) + adapter_config.json; incluye processor_config.json, tokenizer.json, tokenizer_config.json y chat_template.jinja |
+| Formato de pesos | safetensors (adaptador PEFT de 158 MB; repositorio de 0.5 GB) |
 
 ## Arquitectura y entrenamiento
+El adaptador es un LoRA multimodal que ataca 372 modulos lineales: 258 en el modelo de lenguaje (`q/k/v/o_proj`, `gate/up/down_proj`), 1 en el proyector multimodal (`multi_modal_projector`) y 113 en la torre de vision SigLIP (lineales de atencion y MLP). Los hiperparametros son r=16, alpha=32 y dropout=0.05, con 39.48 M de parametros entrenables y un fichero safetensors de 158 MB. El modelo base es `google/gemma-4-e4b-it`, cargado mediante `AutoModelForImageTextToText` y `AutoProcessor`.
 
-El adaptador es un LoRA con r=32, alpha=64, dropout=0,05, bias=none y tarea CAUSAL_LM, aplicado sobre tres rutas del modelo base: 258 modulos lineales de atencion y MLP del modelo de lenguaje, 1 lineal del proyector multimodal y 113 modulos lineales de atencion y MLP de la torre de vision. En total, 372 modulos y 78,9 M de parametros entrenables. El modelo base, `google/gemma-4-e4b-it`, incorpora torre de vision y proyector verificados por el autor.
-
-El entrenamiento efectivamente realizado es un smoke test de 8 pasos (3,3 minutos) que solo demuestra que el cableado de datos y configuracion funciona de extremo a extremo; la perdida no se registro (loss_start y loss_end nulos). La configuracion planificada para la ejecucion completa contempla pares de imagen de plano a JSON archspec-1 (45% del dataset, con fotos reales de CubiCasa5K y renders sinteticos en estilos blueprint, CAD y mono, letterboxed a 384x384), pares de brief en lenguaje natural a archspec-1 y pares de reparacion de JSON invalido a valido. Las fuentes de datos son Swiss Dwellings, Planify/RPlan, CubiCasa5K y ResPlan, con particion por apartamento para evitar filtraciones. Se planifica AdamW con weight decay 0,01, learning rate 1,5e-4, batch efectivo 12, 2 epocas, imagenes de 384 px y secuencia de 1664 tokens.
+El entrenamiento se ejecuto en 2x Kaggle Tesla T4 con sharding asimetrico (6200 MiB en GPU0 y 14200 MiB en GPU1), optimizador PagedAdamW8bit, autocast FP16, acumulacion de gradiente de 8 y LR pico de 1.5e-4 con decaimiento coseno. Se usaron `max_len=1280` e `image_size=336` con letterboxing de la imagen de entrada. Los splits fueron 32.757 de entrenamiento, 687 de validacion y 664 de test, con separacion a nivel de plano para evitar fugas. La mezcla de modalidades en entrenamiento fue: texto 18.070, vision 12.249 (render_blueprint 3.399, render_mono 3.391, render_cad 3.369, real_cubicasa 2.090) y reparacion 2.438. Los corpus curados fueron Swiss Dwellings (4.018), Planify/RPlan (3.391), ResPlan (2.959) y CubiCasa5K (2.416), con 100% de validez y conectividad tras el filtro. Se completaron 750 pasos en 380.93 minutos (~6.35 h) sin micro-lotes OOM, con perdida de 0.9353 a 0.2491.
 
 ## Capacidades
-
-- El adaptador no tiene capacidades funcionales demostradas: la evaluacion del smoke run dio 0% de archspec-1 validos y 0% de salidas parseables en las 8 muestras.
-- El modelo base sin adaptar tampoco resuelve la tarea: la linea base dio un 50% de salidas parseables y un 0% de archspec-1 validos (n=2).
-- Objetivo declarado: conversion de imagen de plano de vivienda a especificacion JSON archspec-1 de apartamento en 3D.
-- Objetivo declarado: conversion de brief en lenguaje natural a especificacion archspec-1.
-- Objetivo declarado: reparacion de JSON archspec-1 invalido a una especificacion valida.
-- Capacidades del modelo base (vision, texto, tool calling, agentes, multilingue): no disponibles en la informacion proporcionada para esta variante.
-- No se documenta soporte de function calling, agentes, modo thinking ni audio en el adaptador.
+- Generacion de JSON estructurado con el esquema `archspec-1` a partir de imagenes de planos de planta 2D.
+- Generacion de `archspec-1` a partir de briefs arquitectonicos en lenguaje natural (text-to-CAD).
+- Conversion de renders CAD y blueprints a especificacion metrica de edificacion.
+- Reparacion de JSON `archspec-1` incompleto o invalido (tarea de repair, 2.438 ejemplos de entrenamiento).
+- Razonamiento espacial: cajas delimitadoras de habitaciones no solapadas por planta, con coordenadas x/y/w/d y area_m2.
+- Identificacion de puertas y ventanas exteriores con orientacion de muro.
+- Recuentos de resumen coherentes con la lista de habitaciones.
+- Capacidades multimodales heredadas del modelo base Gemma 4 E4B (vision y texto).
+- Soporte de conversacion multi-turno mediante plantilla de chat (rol system/user).
+- Capacidad de tool calling y agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles declarado.
 
 ## Casos de uso
-
-- Prototipado de pipelines image-to-CAD: el repositorio sirve para validar el cableado de datos, el procesador de imagen y la configuracion PEFT antes de lanzar un entrenamiento completo, no para generar especificaciones reales.
-- Investigacion sobre adaptadores multimodales con LoRA: permite estudiar como se distribuyen los modulos objetivo entre modelo de lenguaje, proyector y torre de vision en un Gemma-4 multimodal.
-- Reproduccion de experimentos: el autor documenta la configuracion planificada (learning rate, epocas, mezcla de datos, tamano de imagen) de forma que un tercero puede replicar el setup en su propio kernel.
-- Base para fine-tuning de esquemas JSON estructurados: el par de reparacion de JSON invalido a valido es un patron reutilizable en tareas de validacion de salidas estructuradas.
-- Referencia para ingenieria de datos de planos: la mezcla de Swiss Dwellings, Planify/RPlan, CubiCasa5K y ResPlan con particion por apartamento es un ejemplo concreto de construccion de dataset sin filtracion.
-- Evaluacion de limites de memoria en inferencia multimodal: el OOM documentado en una T4 de 14,6 GB con contexto de 16k tokens e imagen aporta datos utiles para dimensionar despliegues.
-- Ninguno de estos casos debe apoyarse en los pesos actuales para producir resultados; el valor es metodologico y de infraestructura.
+- Digitalizacion de planos de apartamentos existentes: el modelo recibe una imagen de plano real (por ejemplo, CubiCasa5K) y devuelve un `archspec-1` con habitaciones, puertas y ventanas que puede extrudirse a 3D y exportarse a `.OBJ`, sustituyendo el trazado manual.
+- Generacion de viviendas a partir de un brief: un arquitecto describe en texto las estancias y dimensiones, y el modelo produce la especificacion metrica completa con cajas no solapadas, util para prototipado rapido en fases iniciales de diseno.
+- Conversion de blueprints y renders CAD a modelo 3D: los renders de tipo `render_blueprint`, `render_mono` y `render_cad` del dataset de entrenamiento permiten usar el adaptador sobre material de estudio para generar mallas 3D exportables.
+- Reparacion de especificaciones invalidas: en un pipeline de validacion, si un JSON `archspec-1` generado no cumple el esquema (solapamientos, recuentos incoherentes), el adaptador puede invocarse en modo repair para corregirlo antes de la extrusion.
+- Automatizacion de catalogos inmobiliarios: procesar lotes de planos de anuncios y obtener especificaciones metricas normalizadas para calculo de superficies, comparacion de viviendas o generacion de tours 3D.
+- Asistencia en BIM y CAD: integrar el adaptador como paso previo a herramientas de modelado para convertir bocetos o planos escaneados en geometria estructurada con areas y orientaciones de muro.
+- Docencia e investigacion en vision artificial: el adaptador sirve como caso de estudio reproducible de fine-tuning LoRA multimodal en hardware de consumo (2x T4) para tareas de image-to-CAD.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Muestras | Salidas parseables | archspec-1 validos |
-|---|---|---|---|
-| Modelo base (linea base) | 2 | 50% | 0% |
-| Adaptador smoke run (8 pasos) | 8 | 0% | 0% |
+| Run | JSON parseado | `archspec-1` valido | Conectado | `.OBJ` 3D valido | Vision valido (todos) | Vision real (CubiCasa5K) |
+|---|---:|---:|---:|---:|---:|---:|
+| Base `gemma-4-e4b-it` (n=3) | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% |
+| LoRA fine-tuned (n=11, `max_new_tokens=640`) | 27.3% (3/11) | 27.3% (3/11) | 27.3% (3/11) | 27.3% (3/11) | 50.0% (3/6) | 33.3% (1/3) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La evaluacion de generacion sufrio OOM de CUDA en 7 de las muestras sobre una T4 de 14,6 GB.
+Nota del autor: en la evaluacion automatica se limito la generacion a `max_new_tokens=640`; las 8 muestras restantes (incluidas 2 planos reales de CubiCasa5K, 1 render CAD de Planify sin pistas, 3 prompts de texto y 2 de reparacion) emitieron prefijos JSON sintacticamente validos que se truncaron a 640 tokens. El autor recomienda `max_new_tokens=1400` (o 1600 para layouts de 7+ habitaciones o multiples plantas) para completar los bloques `openings` y `summary`.
 
 ## Requisitos de hardware
-
-- El adaptador pesa 0,3 GB en el repositorio; el modelo base debe cargarse aparte y su huella de VRAM no esta documentada en la informacion disponible.
-- El entrenamiento del smoke run se ejecuto en una GPU T4 de 14,6 GB, que sufrio OOM en la fase de evaluacion con imagen y contexto de 16k tokens.
-- El autor propone como mitigaciones reducir el batch de evaluacion, limitar las muestras de imagen concurrentes, acortar max_len en evaluacion o usar `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`.
-- GPU recomendadas: no disponible. Por el OOM observado en T4, se requiere previsiblemente mas de 14,6 GB para inferencia multimodal con contexto largo, pero no hay datos confirmados.
-- Encaje en GPU de consumo: no confirmado; una T4 de 14,6 GB no basto en la configuracion de evaluacion descrita.
-- Opciones de despliegue: no disponible. Al ser un adaptador PEFT sobre safetensors, requeriria cargarse con la libreria peft junto al modelo base; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el adaptador ocupa 158 MB en safetensors; el modelo base `gemma-4-e4b-it` en FP16 requiere VRAM adicional no especificada en la informacion. El entrenamiento se realizo con 6200 MiB + 14200 MiB en 2x T4.
+- GPU recomendadas: el entrenamiento se valido en 2x Kaggle Tesla T4; para inferencia se puede usar una unica GPU con suficiente VRAM para el modelo base.
+- GPU de consumo: no se confirma que quepa en GPU de consumo; el autor no proporciona datos de VRAM de inferencia del modelo base.
+- Opciones de despliegue: `transformers` + `peft` (pipeline documentado en la model card con `AutoModelForImageTextToText` y `AutoProcessor`). Otras opciones como vLLM, llama.cpp, Ollama o TGI no estan documentadas para este adaptador.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Resolucion de imagen de entrada: 336 px con letterboxing.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Estado |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sazid63/gemma-4-e4b-archspec-vision-lora | 78,9 M entrenables (adaptador) | 1664 tokens en entrenamiento | 0% archspec-1 validos (smoke run) | gemma | Experimental, no usable |
-| sazid63/gemma-4-e4b-archspec-lora | no disponible | no disponible | 5/5 generaciones texto a archspec-1 validas (950 pasos QLoRA) | gemma | Entrenado, solo texto |
-| google/gemma-4-e4b-it | no disponible | no disponible | 0% archspec-1 validos en linea base | gemma | Modelo base multimodal |
+| `sazid63/gemma-4-e4b-archspec-vision-lora` | 39.48 M entrenables (adaptador) | 1280 (entrenamiento) | image-to-CAD / text-to-CAD | gemma | Hugging Face, 43 descargas |
+| `google/gemma-4-e4b-it` (base) | no disponible | no disponible | multimodal general | gemma | Hugging Face |
+| Alternativas especificas de image-to-CAD | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-El hermano entrenado solo en texto, `sazid63/gemma-4-e4b-archspec-lora`, es la alternativa directa para la tarea archspec-1 cuando la entrada es texto. No se dispone de datos de otros adaptadores comparables de image-to-CAD en la informacion proporcionada.
+No se dispone de informacion sobre otros adaptadores o modelos comparables de image-to-CAD en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Los pesos actuales no deben usarse para inferencia: proceden de un smoke test de 8 pasos y producen un 0% de salidas validas.
-- La perdida de entrenamiento no se registro, por lo que no hay evidencia cuantitativa de aprendizaje.
-- El modelo base por si solo no resuelve la tarea (0% de archspec-1 validos en la linea base).
-- La evaluacion sufrio OOM de CUDA en 7 de 8 muestras, lo que limita la fiabilidad de cualquier metrica obtenida.
-- Solo se declara soporte de ingles; no hay datos sobre otros idiomas.
-- Licencia Gemma: el uso comercial esta sujeto a los terminos de la licencia Gemma de Google, que conviene revisar antes de cualquier despliegue.
-- Riesgo de alucinacion en la generacion de JSON estructurado: el modelo base ya falla al producir el esquema, y el adaptador no lo corrige.
-- El esquema archspec-1 es propio del autor y no se documenta su especificacion formal en la informacion disponible.
-- No hay datos de sesgos, robustez ni comportamiento fuera de distribucion.
-- El repositorio esta marcado como experimental y wip por el propio autor; no debe tratarse como un artefacto estable.
+- El rendimiento absoluto es bajo: solo el 27.3% de las muestras generaron JSON `archspec-1` valido con `max_new_tokens=640`; el autor atribuye parte de las fallas al truncamiento, pero no hay evaluacion publicada con 1400 tokens.
+- El modelo base sin fine-tuning obtiene 0.0% en todas las metricas, lo que indica que la tarea depende completamente del adaptador.
+- Solo soporta ingles; no se declaran otros idiomas.
+- La licencia es Gemma, con las restricciones de uso comercial que impone la licencia Gemma de Google; es necesario revisar sus terminos antes de uso en produccion.
+- Riesgo de alucinacion en coordenadas, areas y recuentos: el esquema exige coherencia entre habitaciones y resumen, pero no hay garantia de que se cumpla en todos los casos.
+- La resolucion de imagen de entrenamiento es 336 px, lo que puede limitar la precision en planos densos o con mucho detalle.
+- El contexto de entrenamiento es de 1280 tokens, lo que puede ser insuficiente para layouts grandes; el autor recomienda hasta 1600 tokens de generacion.
+- El checkpoint publicado corresponde a 750 pasos con perdida final de 0.2491; no hay datos de convergencia mas alla de ese punto.
+- No hay informacion sobre sesgos demograficos o geograficos, aunque los datasets (Swiss Dwellings, CubiCasa5K, Planify, ResPlan) pueden introducir sesgos hacia tipologias de vivienda concretas.
+- No se documentan capacidades de tool calling ni de agentes multi-paso.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/sazid63/gemma-4-e4b-archspec-vision-lora
-- Hermano entrenado solo en texto: https://huggingface.co/sazid63/gemma-4-e4b-archspec-lora
-- Modelo base: google/gemma-4-e4b-it (referenciado en la model card; no se proporciona URL directa)
-- Kernel de Kaggle del smoke run: `cad-gemma4-archspec-vision-lora` (referenciado por nombre, sin URL en la informacion disponible)
-- Papers, blogs y demos adicionales: no disponibles
+- Hugging Face: https://huggingface.co/sazid63/gemma-4-e4b-archspec-vision-lora
+- Modelo base: https://huggingface.co/google/gemma-4-e4b-it
+- Dataset Swiss Dwellings: https://huggingface.co/datasets/caspervanengelenburg/modified-swiss-dwellings
+- Dataset CubiCasa5K: https://huggingface.co/datasets/davidofearth/cubicasa5k
+- Paper de Gemma: no disponible en la informacion proporcionada
+- Repositorio de codigo: no disponible en la informacion proporcionada
+- Demo: no disponible en la informacion proporcionada

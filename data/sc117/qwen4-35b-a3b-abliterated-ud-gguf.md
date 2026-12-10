@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-abliterated-UD-GGUF es una cuantizacion GGUF de una variante "abliterated" (sin censura) del modelo Qwen4-35B-A3B, publicado por el usuario SC117 sobre el trabajo de cuantizacion de Unsloth. Se trata de un modelo de mezcla de expertos (MoE) de 35B parametros totales con aproximadamente 3B activos por token, derivado del modelo base Qwen/Qwen4-35B-A3B. La modificacion "abliterated" elimina la direccion de rechazo en el flujo residual de las capas intermedias, de modo que el modelo deja de negarse a responder a ciertas peticiones.
+Qwen4-35B-A3B-abliterated-UD-GGUF es una cuantización GGUF "abliterated" (sin rechazo) del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario SC117. Se trata de un modelo de mezcla de expertos (MoE) de 35B parámetros totales con unos 3B activos por token, que además incorpora un módulo de visión y un mecanismo MTP (multi-token prediction), empaquetado en formato GGUF para su uso con llama.cpp y otras herramientas compatibles.
 
-El autor aplica una tecnica que denomina "Unsloth Dynamic Tensor Transplant": parte de los pesos BF16 sin perdida, modifica exactamente 78 proyecciones de escritura del flujo residual en las capas L8-L33 y las recuantiza con la imatrix oficial de Unsloth a los mismos tipos GGML por capa. Los 834 tensores restantes de los 912 totales se mantienen byte a byte identicos al modelo oficial, con una auditoria BLAKE2b que reporta cero errores y un delta de tamano de 0 bytes.
+La modificación principal consiste en una "abliteración" por trasplante de tensores: se han alterado exactamente 78 proyecciones de escritura del flujo residual en las capas L8–L33, mientras que los 834 tensores restantes (de 912 totales) permanecen byte-idénticos al modelo oficial. El objetivo es eliminar los mecanismos de rechazo del modelo base, produciendo una variante "uncensored" orientada a red-teaming y usos sin restricciones de contenido.
 
-El modelo conserva las capacidades multimodales (image-text-to-text), el contexto largo, el modo de razonamiento y el modulo MTP del original, e incorpora segun la model card un componente de 20,5B de n-gramas por capa (PLE). Su relevancia actual reside en ofrecer una version sin rechazos, distribuida en 9 niveles de cuantizacion y con licencia Apache 2.0, orientada a investigacion de seguridad, red-teaming y despliegue local en llama.cpp.
+El modelo se distribuye bajo licencia Apache-2.0, soporta inglés y chino, y está pensado para despliegue local en cuantizaciones dinámicas. Su relevancia actual radica en que combina un MoE eficiente, contexto largo, capacidades multimodales y una ventana de contexto extensa en un paquete GGUF de fácil ejecución.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture-of-experts) con vision y MTP; componente n-gram PLE por capa |
-| Parametros totales | 34.531.328 (dato de safetensors); etiquetado como 35B en el nombre |
-| Parametros activos | ~3B por token (segun nomenclatura A3B) |
-| Longitud de contexto | no disponible (la model card menciona "long-context" sin cifra) |
-| Tipos de cuantizacion | 9 niveles GGUF dinamicos (tipos GGML por capa); Q5_K referenciado en la auditoria |
+| Arquitectura | Transformer MoE (mixture-of-experts) con módulo de visión y MTP (multi-token prediction) |
+| Parametros totales | 35B (34.531.328 según safetensors del dato real) |
+| Parametros activos | ~3B por token |
+| Longitud de contexto | no disponible (etiquetado como "long-context") |
+| Tipos de cuantizacion | GGUF dinámico (UD, 9 tiers); también GSQ-RCO (12–16 GB) y NVFP4 en repos derivados |
 | Idiomas soportados | en, zh |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (libreria llama-cpp) |
+| Formato de pesos | GGUF (llama-cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 35B parametros totales y unos 3B activos por token, al que se anaden capacidades de vision (pipeline image-text-to-text), un modulo de prediccion multi-token (MTP) y, segun la model card, un componente de n-gramas por capa de 20,5B (PLE). El contexto se describe como de tipo largo, aunque no se especifica la cifra exacta de tokens.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35B parámetros totales y aproximadamente 3B activos por token, lo que reduce el coste computacional de inferencia frente a un denso equivalente. Incorpora un módulo de visión (pipeline image-text-to-text), un componente adicional descrito como "20.5B per-layer n-gram PLE" y un mecanismo MTP (multi-token prediction) que permite decodificación especulativa y generación más rápida. El modelo base fue desarrollado por Alibaba Qwen; los detalles de composición del dataset de entrenamiento, número de tokens y proceso de alineación (RLHF/DPO) no están disponibles en la información proporcionada.
 
-La variante abliterated no reentrena el modelo: aplica una intervencion sobre los pesos. Concretamente, modifica 78 proyecciones de escritura del flujo residual en las capas L8-L33 (26 capas por 3 escritores) partiendo de BF16 sin perdida, y las recuantiza con la imatrix oficial de Unsloth a los tipos GGML originales por capa. Los 834 tensores restantes permanecen identicos al modelo oficial, con auditoria BLAKE2b superada y decaimiento de cuantizacion inferior a 0,0011 en Q5_K. No se documentan detalles sobre el dataset de entrenamiento original, el numero de tokens ni si hubo RLHF o DPO.
+La variante abliterated de SC117 aplica un trasplante de tensores directo sobre BF16 sin pérdida: se modifican 78 proyecciones de escritura del flujo residual en las capas L8–L33 (26 capas × 3 escritores) y se recuantizan con la imatrix oficial de Unsloth a los tipos GGML originales por capa. El resto de tensores (834 de 912) permanecen byte-idénticos al modelo oficial, con auditoría blake2b que reporta 0 errores y un delta de tamaño de ±0 B. El 2026-12-07 se sincronizaron sin pérdida los pesos MTP oficiales mediante injerto in-place de `blk.40.*` (30/30 MTP coincidentes).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, incluyendo modo de razonamiento (reasoning) segun las etiquetas del modelo.
-- Procesamiento de imagen y texto (pipeline image-text-to-text), con entrada multimodal.
-- Generacion de codigo y matematicas, capacidades habituales en la familia Qwen4.
-- Soporte de contexto largo, aunque sin cifra publicada.
-- Capacidad multilingue limitada a ingles y chino.
-- Comportamiento "uncensored": la abliteracion elimina la direccion de rechazo, de modo que el modelo responde a peticiones que el original rechazaria.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento multi-paso (etiquetado como "reasoning").
+- Capacidades multimodales de imagen a texto (pipeline image-text-to-text).
+- Generación de código y matemáticas (heredadas del modelo base Qwen4).
+- Soporte de contexto largo (etiquetado "long-context"; longitud exacta no disponible).
+- Multilingüe limitado a inglés y chino.
+- Modo "uncensored": ausencia de mecanismos de rechazo por abliteración, orientado a red-teaming.
+- Decodificación con MTP (multi-token prediction) para acelerar la generación.
+- Compatibilidad con llama.cpp y ecosistema GGUF.
 
 ## Casos de uso
 
-- Red-teaming y evaluacion de seguridad: el modelo sirve para probar defensas y filtros frente a un modelo que no rechaza peticiones, comparando su comportamiento con el original no abliterado en el mismo pipeline.
-- Investigacion sobre alineacion y rechazo: permite estudiar el efecto de eliminar la direccion de rechazo en capas intermedias concretas (L8-L33) manteniendo el resto de pesos identicos, lo que aísla la variable experimental.
-- Despliegue local en llama.cpp: al distribuirse en 9 niveles GGUF, se puede ejecutar en estaciones de trabajo con GPU de consumo, sin depender de servicios en la nube.
-- Generacion de codigo y asistencia tecnica en ingles o chino: el modelo conserva las capacidades del base para tareas de programacion, con la ventaja de no bloquear peticiones tecnicas sensibles.
-- Procesamiento multimodal de documentos: con entrada image-text-to-text, puede extraer y razonar sobre contenido de imagenes y texto combinados en flujos de analisis.
-- Experimentacion con cuantizacion dinamica: el repositorio documenta la tecnica de tensor transplant y los tipos GGML por capa, lo que lo hace util como referencia para quien investigue cuantizacion selectiva.
-- Escenarios de contenido creativo sin restricciones: util en entornos controlados donde se necesita generar texto que el modelo original rechazaria, siempre con las advertencias legales correspondientes.
+- Red-teaming y evaluación de seguridad: la variante abliterated permite probar la robustez de filtros y salvaguardas sin que el modelo rechace peticiones, útil para auditar sistemas de moderación.
+- Investigación sobre alineación: comparar el comportamiento del modelo abliterated frente al oficial permite estudiar qué representaciones internas codifican el rechazo en las capas L8–L33.
+- Despliegue local en estaciones de trabajo: el formato GGUF con cuantización dinámica permite ejecutar un MoE de 35B (3B activos) en hardware de consumo, con llama.cpp u Ollama.
+- Asistentes multimodales: el pipeline image-text-to-text permite describir imágenes, extraer texto de capturas o responder preguntas sobre diagramas en entornos locales.
+- Generación de código en pipelines internos: integrable vía llama.cpp en flujos de CI/CD o asistentes de IDE autoalojados, sin dependencia de API externa.
+- Procesamiento de documentos largos en inglés o chino: gracias al contexto largo y al soporte bilingüe, adecuado para resumen y extracción sobre corpus extensos.
+- Experimentación con decodificación especulativa: el MTP permite medir ganancias de throughput en inferencia local frente a decodificación autoregresiva estándar.
 
 ## Benchmarks y rendimiento
 
@@ -54,35 +54,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma exacta. El repo ocupa 265,8 GB e incluye los 9 niveles de cuantizacion; cada nivel individual tendra un tamano distinto. Como referencia, un MoE de 35B en Q4 requiere del orden de 20 GB, pero no se confirma en la informacion.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Cabe en GPU de consumo: no confirmado; depende del nivel de cuantizacion elegido, que no se detalla.
-- Opciones de despliegue: llama.cpp (libreria declarada); compatible con el ecosistema GGUF (Ollama, llama-cpp-python) de forma generica, aunque no se confirma explicitamente.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma exacta; el repo derivado GSQ-RCO ocupa 12–16 GB, lo que da una referencia para cuantizaciones agresivas. Las cuantizaciones UD de mayor calidad requerirán más memoria (el repo completo pesa 488,6 GB por incluir todos los tiers).
+- GPU recomendadas: no disponible en la información proporcionada; por el tamaño del MoE (3B activos), cuantizaciones bajas podrían caber en GPUs de consumo con suficiente VRAM.
+- ¿Cabe en GPU de consumo? Probable en cuantizaciones de 12–16 GB (según el repo GSQ-RCO); el resto de tiers depende del nivel de cuantización elegido.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, y cualquier runtime compatible con GGUF.
+- Latencia y throughput: no disponibles; el MTP puede mejorar el throughput, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| SC117/Qwen4-35B-A3B-abliterated-UD-GGUF | 35B totales / 3B activos | no disponible | Apache 2.0 | Abliterated, GGUF, multimodal |
-| unsloth/Qwen4-35B-A3B-GGUF | 35B totales / 3B activos | no disponible | Apache 2.0 | Base de cuantizacion, sin abliterar |
-| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | Apache 2.0 | Modelo original, con rechazo |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-abliterated-UD (este) | 35B | ~3B | no disponible | apache-2.0 | GGUF |
+| Qwen4-35B-A3B (oficial) | 35B | ~3B | no disponible | apache-2.0 | safetensors/GGUF |
+| unsloth/Qwen4-35B-A3B-GGUF | 35B | ~3B | no disponible | apache-2.0 | GGUF |
+
+La diferencia principal frente al oficial y a la versión de Unsloth es la abliteración (78 tensores modificados) y la cuantización dinámica; el rendimiento en benchmarks de los tres no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La abliteracion elimina el rechazo del modelo, lo que implica riesgo de generar contenido danino, ilegal o inseguro; no es apto para produccion orientada al publico sin filtros externos.
-- Riesgo de alucinacion inherente al modelo base, no cuantificado en la informacion disponible.
-- Soporte idiomatico limitado a ingles y chino; el rendimiento en castellano no esta documentado.
-- La longitud de contexto no se especifica, lo que dificulta planificar despliegues que dependan de ventanas largas.
-- Aunque la licencia es Apache 2.0, el uso comercial de una variante sin censura puede contravenir normativas de contenido en distintas jurisdicciones; conviene revision legal.
-- El repo de 265,8 GB agrupa multiples niveles de cuantizacion; descargar el conjunto completo consume mucho almacenamiento y ancho de banda.
-- Los datos de parametros de safetensors (34.531.328) no cuadran con la etiqueta de 35B del nombre; conviene verificar el conteo real antes de dimensionar infraestructura.
+- La abliteración elimina los mecanismos de rechazo, por lo que el modelo puede generar contenido dañino, sesgado o inapropiado; no es apto para producción orientada al público sin moderación externa.
+- Riesgo de alucinación inherente al modelo base; la modificación no lo mitiga.
+- Idiomas limitados a inglés y chino; el rendimiento en castellano no está garantizado.
+- La longitud de contexto exacta no está documentada en la información disponible.
+- Aunque la licencia es Apache-2.0, el uso comercial de una variante "uncensored" conlleva riesgos legales y reputacionales según jurisdicción y caso de uso.
+- El repo completo pesa 488,6 GB por incluir 9 tiers de cuantización; conviene descargar solo el archivo GGUF necesario.
+- La auditoría blake2b y la sincronización MTP son afirmaciones del autor; no verificadas de forma independiente en la información proporcionada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF
-- Modelo base de cuantizacion: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo base (GGUF): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Modelo base oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Variante GSQ-RCO: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF
 - Variante Strata v1.2: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-Strata
 - Variante Basalt NVFP4: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-Basalt
+- README en chino: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF/blob/main/README.zh-CN.md

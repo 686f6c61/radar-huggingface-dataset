@@ -2,56 +2,92 @@
 
 ## Resumen
 
-El modelo `HayatoHongo/AIkenSGTv1` está publicado en Hugging Face por el usuario HayatoHongo, con licencia Apache 2.0 y etiqueta de región `us`. Sin embargo, la información disponible es extremadamente limitada: la model card solo contiene la declaración de licencia y no se proporcionan detalles sobre arquitectura, tamaño, entrenamiento, capacidades o uso previsto. El repositorio no presenta descargas ni interacciones, lo que sugiere que es un modelo reciente o sin documentar. A partir de los datos públicos del autor, se sabe que HayatoHongo trabaja en otros proyectos de IA (por ejemplo, un modelo de lenguaje y visión minimalista en GitHub), pero no hay evidencia de que `AIkenSGTv1` esté relacionado con ellos. Por tanto, esta ficha se limita a reflejar la ausencia de información técnica verificable.
+AIkenSGTv1 es un modelo publicado en Hugging Face por el usuario HayatoHongo bajo licencia Apache 2.0. Se distribuye en formato safetensors y cuenta con 2.617.000.960 parametros totales, lo que lo situa en la franja de los modelos de aproximadamente 2,6 mil millones de parametros, un tamano tipico para inferencia en GPU de consumo y para tareas de generacion de texto de proposito general.
+
+La model card publicada es practicamente vacia: solo contiene la declaracion de licencia, sin descripcion de arquitectura, datos de entrenamiento, idiomas, benchmarks ni instrucciones de uso. El repositorio tiene un tamano de 1477,7 GB, un dato llamativo y desproporcionado respecto al numero de parametros declarado, lo que sugiere la presencia de multiples artefactos (posiblemente varias copias de pesos, checkpoints intermedios u otros ficheros) que no se detallan en la informacion disponible.
+
+El modelo registra 15 descargas y 0 likes en el momento de la consulta, y no tiene pipeline declarado. Por tanto, se trata de un lanzamiento de autor individual sin documentacion tecnica verificable, y cualquier evaluacion de sus capacidades reales requeriria inspeccion directa de los pesos y una evaluacion empirica propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros totales | 2.617.000.960 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (solo se distribuyen pesos safetensors) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo (si es transformer, MoE, SSM u otro tipo), ni sobre los datos de entrenamiento, el número de tokens procesados o si se aplicaron técnicas como RLHF o DPO. Tampoco se describen innovaciones técnicas específicas. La única afirmación disponible es la licencia Apache 2.0, que permite uso comercial y modificación, pero no aporta datos sobre el diseño interno.
+No se dispone de informacion sobre la arquitectura del modelo. La model card no especifica si se trata de un transformer denso, un modelo de mezcla de expertos, una arquitectura hibrida o cualquier otra variante. Tampoco se documenta el tokenizador, la funcion de activacion, el esquema de atencion ni la longitud de contexto nativa.
+
+Respecto al entrenamiento, no hay datos sobre el volumen de tokens, la composicion del corpus, el uso de RLHF, DPO u otras tecnicas de alineamiento, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. El unico dato estructural verificable es el recuento de parametros derivado de los ficheros safetensors (2.617.000.960) y el tamano total del repositorio (1477,7 GB), que no guarda una relacion coherente con ese recuento y cuya composicion se desconoce.
 
 ## Capacidades
 
-No se dispone de información verificable sobre las capacidades del modelo. No se han documentado tareas como generación de texto, razonamiento, código, matemáticas, visión, tool calling, soporte para agentes o capacidades multilingües. Tampoco se indica si existe un modo de pensamiento (thinking mode) o procesamiento de audio/vídeo. Dado que la model card está vacía, cualquier afirmación al respecto sería especulativa.
+- Generacion de texto: capacidad esperable por el formato de pesos, pero no documentada ni verificada.
+- Razonamiento y matematicas: no disponible.
+- Generacion de codigo: no disponible.
+- Vision, audio o multimodalidad: no disponible; no se declaran modulos adicionales.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Modo de razonamiento explicito (etiquetas think): no disponible.
 
 ## Casos de uso
 
-Al no existir documentación técnica ni ejemplos de aplicación, no es posible sugerir casos de uso concretos y realistas. Cualquier recomendación sería infundada. Se recomienda a los desarrolladores e investigadores que consulten directamente al autor o esperen a que se publique información adicional antes de considerar este modelo para tareas específicas.
+Dado que no existe documentacion tecnica ni evaluacion publicada, los siguientes escenarios son planteamientos hipoteticos condicionados a una validacion empirica previa del modelo:
+
+- Evaluacion comparativa de modelos de ~2,6B parametros: serviria como punto de comparacion en pruebas internas de calidad de generacion frente a otros modelos del mismo orden de magnitud, siempre que se establezca primero una linea base reproducible.
+- Prototipado de generacion de texto en local: con 2,6B parametros, el modelo podria ejecutarse en una GPU de consumo si se convierte a formatos cuantizados, lo que permite experimentar sin coste de API.
+- Fine-tuning especifico de dominio: al estar bajo Apache 2.0 y en safetensors, es tecnicamente viable ajustarlo con LoRA o QLoRA sobre datos propios, aunque antes habria que confirmar la arquitectura y el tokenizador.
+- Investigacion sobre artefactos de publicacion: el desajuste entre parametros y tamano del repositorio lo convierte en un caso de estudio sobre empaquetado y trazabilidad de modelos en Hugging Face.
+- Filtrado y clasificacion de texto: uso como modelo base para tareas discriminativas tras un ajuste supervisado, sujeto a validacion de su tokenizador y contexto.
+- Despliegue en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 facilita su integracion en productos comerciales una vez verificadas sus capacidades reales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay datos sobre MMLU, HumanEval, GSM8K ni ninguna otra métrica estándar. Tampoco se ofrecen comparaciones con modelos similares.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No se dispone de información sobre requisitos de hardware. No se conocen estimaciones de VRAM, GPUs recomendadas, opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, etc.) ni métricas de latencia o throughput. Dado que se desconoce el tamaño del modelo, es imposible determinar si cabe en GPUs de consumo o si requiere hardware de datacenter.
+- VRAM estimada para inferencia en FP16: aproximadamente 5,2 GB solo para pesos (2,617B x 2 bytes), mas overhead de activaciones y cache KV.
+- VRAM estimada en cuantizacion de 8 bits: en torno a 2,6-3 GB para pesos.
+- VRAM estimada en cuantizacion de 4 bits: en torno a 1,4-1,8 GB para pesos.
+- GPU de consumo: un modelo de este tamano cabe previsiblemente en tarjetas con 8 GB o mas en FP16, y en 4-6 GB con cuantizacion agresiva; requiere conversion previa, ya que solo se publican safetensors.
+- GPU profesionales: A100, H100 o L40S son sobredimensionadas para este tamano y solo tendrian sentido para entrenamiento o fine-tuning.
+- Opciones de despliegue: al no haber GGUF publicado, seria necesario convertir los pesos para llama.cpp u Ollama; vLLM y TGI requeririan confirmar la arquitectura y el tokenizador.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa con otros modelos. No se conocen parámetros, contexto, rendimiento ni disponibilidad de alternativas equivalentes. Se recomienda buscar modelos con documentación completa en Hugging Face para tareas similares.
+| Modelo | Parametros | Contexto | Licencia | Documentacion | Disponibilidad |
+|---|---|---|---|---|---|
+| AIkenSGTv1 | 2,617B | no disponible | Apache 2.0 | Practicamente inexistente | 15 descargas, 0 likes |
+| Qwen2.5-3B | 3,09B | 32.768 tokens | Apache 2.0 (mayoria de variantes) | Model card completa y benchmarks | Amplia adopcion |
+| Llama 3.2 3B | 3,21B | 128.000 tokens | Licencia comunitaria Llama | Model card completa y benchmarks | Muy extendida |
+| Gemma 2 2B | 2,61B | 8.192 tokens | Terminos de uso de Gemma | Model card completa y benchmarks | Amplia adopcion |
+
+La comparacion se limita a parametros, contexto, licencia y disponibilidad, ya que no existen datos de rendimiento de AIkenSGTv1. Los tres modelos alternativos cuentan con documentacion tecnica y evaluaciones publicadas, algo de lo que carece este modelo.
 
 ## Limitaciones y advertencias
 
-- El modelo carece de documentación técnica, lo que impide conocer sus limitaciones reales.
-- No se han publicado evaluaciones de sesgos, riesgos de alucinación o restricciones de contexto o idioma.
-- La licencia Apache 2.0 permite uso comercial, pero sin especificaciones sobre el modelo, no se puede garantizar su idoneidad para producción.
-- Al no haber información sobre el entrenamiento, no se pueden evaluar posibles sesgos o comportamientos indeseados.
-- Se recomienda extrema cautela antes de utilizar este modelo en cualquier aplicación, ya que su comportamiento es completamente desconocido.
+- Ausencia total de model card tecnica: no se documentan arquitectura, datos de entrenamiento, tokenizador ni contexto, lo que impide reproducir o auditar el modelo.
+- Riesgo elevado de alucinacion y comportamiento impredecible al no existir evaluacion publicada ni informacion sobre alineamiento.
+- Sesgos desconocidos: sin datos sobre la composicion del corpus no es posible estimar sesgos de genero, idioma, cultura o dominio.
+- Idiomas no declarados: se desconoce si el modelo soporta castellano con calidad suficiente.
+- Incoherencia entre parametros y tamano del repositorio (1477,7 GB): conviene inspeccionar los ficheros antes de descargar el repositorio completo.
+- Sin pipeline declarado en Hugging Face: es necesario determinar manualmente la tarea y la clase de modelo adecuada para cargarlo.
+- Licencia Apache 2.0: permite uso comercial, pero no exime de verificar el origen de los datos de entrenamiento ni posibles reclamaciones de terceros.
+- No apto para produccion sin una evaluacion empirica previa y sin pruebas de robustez, seguridad y calidad en el dominio objetivo.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/HayatoHongo/AIkenSGTv1)
-- [Perfil del autor en Hugging Face](https://huggingface.co/HayatoHongo)
-- [Perfil del autor en GitHub](https://github.com/HayatoHongo)
-- [Repositorio EveryonesLLM en GitHub](https://github.com/HayatoHongo/EveryonesLLM) (no relacionado directamente con este modelo)
+- Modelo en Hugging Face: https://huggingface.co/HayatoHongo/AIkenSGTv1
+- Perfil del autor: https://huggingface.co/HayatoHongo
+- Texto de la licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- No se han encontrado papers, blogs, repositorios ni demos asociados en la informacion disponible.

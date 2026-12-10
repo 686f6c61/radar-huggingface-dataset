@@ -2,102 +2,99 @@
 
 ## Resumen
 
-Parakeet Unified EN 0.6B coreml es un artefacto de inferencia especifico para Apple Silicon: contiene unicamente el encoder compilado en Core ML del modelo de reconocimiento automatico del habla (ASR) NVIDIA Parakeet Unified EN 0.6B. Lo publica la organizacion Glimpse-Dictation dentro del proyecto Glimpse, una aplicacion de dictado gratuita y de codigo abierto para macOS y Windows. No es un ejecutable de transcripcion autonomo ni un modelo completo: se usa como complemento opcional del GGUF Q8_0 de Handy y requiere el adaptador Core ML de transcribe.cpp.
+Parakeet Unified EN 0.6B coreml es una distribución empaquetada del modelo de reconocimiento automático del habla (ASR) Parakeet Unified EN 0.6B de NVIDIA, preparada por Glimpse-Dictation para su uso en la aplicación de dictado Glimpse. El repositorio no contiene un modelo nuevo ni un ajuste fino: ofrece dos artefactos derivados del checkpoint original, un GGUF Q8_0 completo de 731,4 MB y un encoder compilado en Core ML de 1,09 GB destinado al Neural Engine de Apple Silicon. El modelo base resuelve transcripción de voz a texto en inglés con arquitectura RNN-T y 618.309.121 parámetros.
 
-El objetivo es acelerar la transcripcion de archivos completos en el Neural Engine de los chips Apple, mientras que la transcripcion en streaming sigue ejecutandose en la GPU con el encoder propio del GGUF. Segun los datos del autor, una ventana de 15 segundos se codifica en 34 ms en un Apple M2 Pro, frente a los 119 ms del encoder ggml con Metal, lo que supone una mejora de aproximadamente 3,5 veces en esa ruta concreta.
+La relevancia de este repositorio es de ingeniería de despliegue, no de investigación: demuestra cómo llevar un modelo ASR de NVIDIA a inferencia local en Mac mediante Core ML, con una aceleración medible de 34 ms frente a 119 ms por ventana de 15 segundos en un M2 Pro. No es un ejecutable autónomo; requiere el adaptador Parakeet Core ML de transcribe.cpp y el GGUF completo como acompañante, ya que el encoder Core ML solo cubre la ruta de atención de contexto completo para transcripción de archivos completos.
 
-El modelo hereda del original de NVIDIA el soporte de ingles, la licencia CC BY 4.0 y el tamano de 0,6 B de parametros. Su relevancia actual es acotada pero clara: es una pieza de optimizacion para despliegues de dictado on-device en hardware Apple, no un modelo de proposito general ni una alternativa a los ASR que funcionan en CUDA.
+El contexto de este modelo es limitado por diseño: el encoder Core ML acepta hasta 1501 frames (unos 15 segundos) y las entradas que exceden esa capacidad recaen en el encoder ggml del GGUF. Está pensado exclusivamente para inglés y su licencia es la NVIDIA Open Model License, que permite uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder de un sistema ASR tipo RNN-T (decoder RNN-T en CPU), exportado con la ruta de atencion de contexto completo offline del modelo Unified |
-| Parametros totales | 0,6 B (600 millones) en el modelo base NVIDIA Parakeet Unified EN 0.6B; el encoder incluido es un subconjunto de ese sistema |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 1501 frames de entrada como maximo por ventana (unos 15 segundos de audio), con mascara de longitud; sin contexto de texto |
-| Tipos de cuantizacion | Q8_0 en el GGUF de origen; computacion FP16 en Core ML |
-| Idiomas soportados | Ingles (en) |
-| Licencia | CC BY 4.0 |
-| Formato de pesos | `.mlmodelc` compilado en Core ML, distribuido en `parakeet-unified-en-0.6b-Q8_0-encoder.mlmodelc.zip` (1,09 GB); requiere el GGUF Q8_0 de Handy como complemento |
-
-Otros datos: tamano del repositorio 1,1 GB, libreria `coreml`, pipeline `automatic-speech-recognition`, entrada de 128 bins mel, fecha de creacion 27 de septiembre de 2026, 0 descargas y 0 likes en el momento de la consulta.
+| Arquitectura | RNN-T (transducer) para ASR; encoder exportado a Core ML con atención de contexto completo offline |
+| Parametros totales | 618.309.121 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1501 frames de mel (aproximadamente 15 segundos) por ventana en el encoder Core ML; entradas mayores recaen en el encoder ggml |
+| Tipos de cuantizacion | Q8_0 (GGUF); FP16 en computación Core ML |
+| Idiomas soportados | en (inglés) |
+| Licencia | nvidia-open-model-license (permite uso comercial) |
+| Formato de pesos | GGUF (Q8_0) y Core ML compilado (.mlmodelc dentro de ZIP) |
+| Entrada del encoder | 128 bins mel, con máscara de longitud |
+| Tamaño del repo | 1,8 GB |
+| Descargas | 9 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo entrenado desde cero, sino una conversion. El encoder deriva del fichero `parakeet-unified-en-0.6b-Q8_0.gguf` de Handy mediante el script `scripts/convert-parakeet-gguf-to-coreml.py` de transcribe.cpp. El resultado se divide en cuatro programas encadenados para que el compilador del Neural Engine lo acepte, y se ejecuta con computacion FP16 en Core ML habilitando CPU y Neural Engine y excluyendo la GPU. El decoder RNN-T se ejecuta en CPU. El autor advierte que Core ML puede recurrir a operaciones en CPU, por lo que no hay garantia de ejecucion exclusiva en el Neural Engine.
+El modelo base es Parakeet Unified EN 0.6B de NVIDIA, un sistema ASR con arquitectura RNN-T (recurrent neural network transducer), que combina un encoder acústico con un predictor y una capa de unión para decodificar secuencias de tokens de forma incremental. El repositorio de Glimpse-Dictation no aporta información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; esos detalles corresponden a la model card original de NVIDIA, referenciada pero no reproducida aquí.
 
-La ruta exportada es la de atencion de contexto completo offline del modelo Unified, no la de streaming. Por eso Glimpse trocea las grabaciones largas en fragmentos de 15 segundos para este encoder, y las entradas que superan esa capacidad caen de vuelta al encoder ggml incluido en el GGUF. No se dispone de informacion en la documentacion proporcionada sobre el numero de tokens de audio, la composicion del dataset de entrenamiento ni sobre si el modelo original uso RLHF, DPO o tecnicas de ajuste similares.
+La innovación técnica de esta distribución está en la conversión: el encoder se ha dividido en cuatro programas encadenados para que el compilador del Neural Engine los acepte, usa computación FP16 en Core ML con CPU y Neural Engine habilitados y GPU excluida, y exporta la ruta de atención de contexto completo offline de Unified. El decodificador RNN-T se ejecuta en CPU. La conversión se realizó con el script `scripts/convert-parakeet-gguf-to-coreml.py` de transcribe.cpp a partir del GGUF de handy-computer, que a su vez es una copia sin modificar del checkpoint de NVIDIA. El GGUF conserva su propio encoder para streaming en GPU; el encoder Core ML solo se emplea en transcripción de archivos completos, que Glimpse trocea en ventanas de 15 segundos.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en ingles sobre audio completo, ejecutado en el Neural Engine de chips Apple.
-- Codificacion de ventanas de hasta 1501 frames (aproximadamente 15 segundos) con mascara de longitud, con particionado externo para grabaciones mas largas.
-- Coexistencia con la ruta de streaming: el streaming en vivo sigue usando el encoder del GGUF en la GPU, y solo la transcripcion de archivo completo pasa al Neural Engine.
-- Extraccion de caracteristicas mel de 128 bins.
-- Integracion con el decoder RNN-T, que se ejecuta en CPU, para producir la transcripcion final.
-- No se documentan en la informacion disponible capacidades de traduccion, identificacion de hablantes, deteccion de idioma, puntuacion automatica, tool calling ni procesamiento de texto mas alla del reconocimiento de voz.
+- Transcripción de voz a texto en inglés mediante arquitectura RNN-T.
+- Transcripción de archivos completos con el encoder Core ML en el Neural Engine de Apple Silicon.
+- Streaming en vivo usando el encoder ggml incluido en el GGUF sobre GPU.
+- Manejo de ventanas de audio de hasta 1501 frames (unos 15 segundos) con máscara de longitud.
+- Fallback automático al encoder ggml cuando la entrada excede la capacidad del encoder Core ML.
+- Ejecución local en dispositivo, sin dependencia de servicios en la nube.
+- No se documentan capacidades de tool calling, agentes, visión, audio más allá de ASR ni modo de razonamiento.
 
 ## Casos de uso
 
-- Dictado on-device en macOS: la aplicacion Glimpse usa este encoder para transcribir archivos de audio completos sin enviar datos a la nube, aprovechando el Neural Engine de los equipos Apple Silicon.
-- Transcripcion por lotes de notas de voz: al codificar una ventana de 15 segundos en 34 ms en un M2 Pro, es viable procesar grandes volumenes de grabaciones cortas en local reduciendo el coste frente a la ruta Metal.
-- Subtitulado de reuniones y entrevistas grabadas: el modelo permite generar transcripciones en ingles de audio ya finalizado, troceando la grabacion en segmentos de 15 segundos con particionado externo.
-- Flujos de trabajo con requisitos de privacidad: al ejecutarse sobre hardware local y sin necesidad de GPU discreta, encaja en entornos donde el audio no puede salir del dispositivo.
-- Ahorro energetico en portatiles: delegar la codificacion al Neural Engine en lugar de a la GPU libera el subsistema grafico y reduce el consumo en tareas de transcripcion prolongadas.
-- Integracion en herramientas de terceros sobre Apple Silicon: cualquier aplicacion que adopte el adaptador Core ML de transcribe.cpp puede usar este encoder junto al GGUF Q8_0 para mejorar la latencia de transcripcion de archivos.
-- Comparacion de precisión entre rutas: permite contrastar la salida FP16 de Core ML con la salida ggml en un mismo audio, util para validar integraciones antes de desplegar.
+- Dictado en dispositivo en macOS: la aplicación Glimpse usa el encoder Core ML para transcribir grabaciones completas en el Neural Engine, reduciendo el consumo energético y la latencia frente a la ruta Metal.
+- Dictado en Windows: la misma aplicación emplea el GGUF Q8_0 con el encoder ggml, lo que permite reutilizar el mismo modelo en una plataforma sin Neural Engine.
+- Transcripción por lotes de notas de voz: al trocear grabaciones largas en ventanas de 15 segundos, se puede procesar un archivo completo con el encoder Core ML y recomponer el texto.
+- Integración en herramientas de accesibilidad: un dictado local y sin conexión es adecuado para usuarios que no pueden enviar audio a servicios externos por privacidad o conectividad.
+- Prototipado de pipelines ASR con transcribe.cpp: el GGUF Q8_0 sirve como referencia para validar conversiones y comparar latencia entre la ruta ggml y la ruta Core ML.
+- Evaluación de despliegue en Apple Silicon: útil para medir el rendimiento real de un encoder ASR en el Neural Engine antes de adoptar Core ML en un producto.
 
 ## Benchmarks y rendimiento
 
-El unico dato de rendimiento publicado en la informacion disponible es la latencia de codificacion de una ventana de 15 segundos en un Apple M2 Pro:
+La model card solo proporciona una medida de latencia del encoder, no resultados de benchmarks de precisión (WER, MMLU u otros). No se han publicado resultados de benchmarks en la información disponible.
 
-| Ruta de codificacion | Tiempo por ventana de 15 s | Hardware |
-|---|---|---|
-| Encoder Core ML (Neural Engine, FP16) | 34 ms | Apple M2 Pro |
-| Encoder ggml con Metal | 119 ms | Apple M2 Pro |
-
-No se han publicado resultados de benchmarks estandar de ASR (WER, CER) ni comparativas con otros modelos en la informacion disponible. El autor indica ademas que la salida FP16 puede diferir ligeramente de la salida ggml, sin cuantificar esa diferencia.
+| Medición | Valor |
+|---|---|
+| Codificación de ventana de 15 s en Apple M2 Pro (Core ML, Neural Engine) | 34 ms |
+| Codificación de ventana de 15 s en Apple M2 Pro (encoder ggml Metal) | 119 ms |
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: Apple Silicon. El paquete Core ML no funciona en otras plataformas.
-- Aceleradores: CPU y Neural Engine habilitados; GPU excluida en la sesion Core ML. El decoder RNN-T se ejecuta en CPU.
-- Almacenamiento: 1,09 GB para el ZIP del encoder compilado y 1,1 GB de repositorio, mas el GGUF Q8_0 completo de Handy y su encoder, que son necesarios como complemento.
-- Memoria: no se dispone de cifras de VRAM o memoria unificada publicadas. Como referencia del orden de magnitud, el modelo base declara 0,6 B de parametros y el artefacto compilado ocupa 1,09 GB, pero el consumo real en tiempo de ejecucion no esta documentado.
-- GPU dedicadas (A100, H100, RTX 4090): no aplicables a este artefacto; la ruta equivalente en esas plataformas seria el GGUF o el modelo original de NVIDIA.
-- Opciones de despliegue: transcribe.cpp con su adaptador Core ML de Parakeet; la aplicacion Glimpse-Speech detecta el directorio companion junto al GGUF. Un llamador nativo debe pasar el directorio `parakeet-unified-en-0.6b-Q8_0-encoder.mlmodelc` a traves de la opcion de sesion de Core ML.
-- Latencia: 34 ms por ventana de 15 segundos en un Apple M2 Pro. No hay datos de throughput agregado ni de latencia en otros chips.
+- Apple Silicon obligatorio para el encoder Core ML; el GGUF Q8_0 funciona en cualquier plataforma soportada por transcribe.cpp.
+- Tamaño en disco: 1,09 GB para el ZIP del encoder Core ML y 731,4 MB para el GGUF Q8_0.
+- VRAM/RAM estimada: no disponible de forma explícita; el GGUF Q8_0 de 618 M de parámetros ocupa aproximadamente 0,73 GB en pesos, más overhead de runtime.
+- GPU recomendadas: no se especifican; el encoder Core ML excluye la GPU y usa CPU y Neural Engine. El GGUF puede ejecutarse con el encoder ggml en GPU (ruta Metal en Apple, según la model card).
+- Cabe en hardware de consumo: sí, en equipos Apple Silicon; el GGUF es de tamaño reducido para GPUs consumer, aunque no se documentan requisitos mínimos.
+- Opciones de despliegue: transcribe.cpp con el adaptador Parakeet Core ML y la aplicación Glimpse; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: 34 ms por ventana de 15 s en M2 Pro con Core ML frente a 119 ms con ggml Metal. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de audio | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Parakeet-Unified-EN-0.6B-coreml (este repositorio) | 0,6 B en el modelo base; encoder parcial | 1501 frames por ventana (~15 s) | Ingles | CC BY 4.0 | `.mlmodelc` + GGUF companion | No es autonomo; requiere Apple Silicon y transcribe.cpp |
-| handy-computer/parakeet-unified-en-0.6b-gguf (GGUF Q8_0) | 0,6 B | No disponible | Ingles | No disponible en la informacion proporcionada | GGUF Q8_0 | Incluye encoder propio para streaming en GPU; es el companion obligatorio |
-| nvidia/parakeet-unified-en-0.6b (original) | 0,6 B | No disponible | Ingles | CC BY 4.0 (segun el aviso del autor) | No disponible | Modelo fuente del que derivan las conversiones |
+No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos en la información proporcionada, por lo que la comparación cuantitativa no está disponible. Como referencia cualitativa, el modelo base NVIDIA Parakeet Unified EN 0.6B es el punto de comparación directo: este repositorio no altera los pesos, solo añade un encoder Core ML y un empaquetado GGUF. Otras alternativas de ASR local (por ejemplo, Whisper de OpenAI) no aparecen documentadas en la información disponible, por lo que no se comparan parámetros, contexto ni rendimiento.
 
-No se dispone de datos de benchmarks comparativos con modelos de la misma categoria (por ejemplo, alternativas de ASR multilingue) en la informacion proporcionada, por lo que no se puede establecer una comparacion de precision o WER.
+| Modelo | Parámetros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Parakeet Unified EN 0.6B coreml (este repo) | 618.309.121 | 1501 frames (~15 s) por ventana Core ML | nvidia-open-model-license | GGUF Q8_0 + Core ML |
+| nvidia/parakeet-unified-en-0.6b | 618.309.121 | no disponible | nvidia-open-model-license | no disponible |
+| Alternativas ASR locales | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un ejecutable de transcripcion autonomo: necesita el GGUF Q8_0 de Handy y el adaptador Core ML de transcribe.cpp.
-- Exclusivo de Apple Silicon. No se puede desplegar en servidores x86, GPU NVIDIA ni otros aceleradores.
-- Ventana maxima de 1501 frames (unos 15 segundos). Las entradas que superan esa capacidad caen al encoder ggml del GGUF, con la perdida de rendimiento asociada.
-- La GPU queda excluida en la sesion Core ML, pero no hay garantia de ejecucion exclusiva en el Neural Engine: Core ML puede ejecutar operaciones en CPU.
-- La salida FP16 puede diferir ligeramente de la salida ggml, y el autor no cuantifica la magnitud de esa diferencia ni su impacto en la precision final de la transcripcion.
-- Solo ingles. No se documenta soporte multilingue.
-- No hay cifras publicadas de WER ni de calidad de transcripcion, por lo que no se puede validar la precision antes de desplegar.
-- Licencia CC BY 4.0: permite uso comercial, pero exige atribucion. Conviene revisar tambien las condiciones del modelo base de NVIDIA y del GGUF de Handy.
-- Estado de adopcion muy temprano: 0 descargas y 0 likes, con creacion y ultima actualizacion en el mismo minuto. Es un artefacto sin validacion externa documentada.
-- Como cualquier sistema ASR, la calidad se degrada con ruido de fondo, solapamiento de hablantes, acentos marcados y audio de baja calidad; no se han publicado evaluaciones especificas en estos escenarios.
-- No se documentan capacidades de diarizacion, marcas de tiempo, puntuacion automatica ni traduccion, por lo que no deben asumirse en produccion.
+- Solo admite inglés; no hay soporte multilingüe documentado.
+- El encoder Core ML está limitado a 1501 frames (unos 15 segundos); entradas más largas requieren troceado o el fallback al encoder ggml.
+- La salida FP16 de Core ML puede diferir ligeramente de la del encoder ggml, lo que puede afectar a la consistencia de transcripciones entre rutas.
+- Core ML puede ejecutar operaciones en CPU; no hay garantía de ejecución exclusiva en el Neural Engine.
+- No es un ejecutable autónomo: requiere transcribe.cpp, el adaptador Parakeet Core ML y el GGUF completo como acompañante.
+- El encoder Core ML solo funciona en Apple Silicon; en otras plataformas se usa únicamente el GGUF.
+- Riesgo de alucinación y errores de transcripción inherente a los modelos ASR; no se documentan sesgos específicos en esta información.
+- La licencia NVIDIA Open Model License permite uso comercial, pero el repositorio no es una release oficial de NVIDIA y solo realiza la conversión; deben consultarse los términos completos en el archivo LICENSE y en la model card de NVIDIA.
+- Con 9 descargas y 0 likes, el artefacto tiene muy poca validación comunitaria; conviene verificar los hashes SHA-256 publicados antes de usarlo en producción.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Glimpse-Dictation/Parakeet-Unified-EN-0.6B-coreml
 - Modelo base en Hugging Face: https://huggingface.co/nvidia/parakeet-unified-en-0.6b
-- GGUF Q8_0 companion de Handy: https://huggingface.co/handy-computer/parakeet-unified-en-0.6b-gguf
-- Aplicacion Glimpse: https://tryglimpse.cc
-- Codigo fuente de Glimpse en GitHub: https://github.com/glimpse-hq/Glimpse
-- La busqueda web realizada no devolvio resultados tecnicos relevantes sobre este modelo: los resultados obtenidos corresponden a una plataforma de analisis de tendencias y a entradas de diccionario, sin relacion con el artefacto.
+- GGUF de origen: https://huggingface.co/handy-computer/parakeet-unified-en-0.6b-gguf
+- Aplicación Glimpse: https://tryglimpse.cc
+- Código fuente de Glimpse: https://github.com/glimpse-hq/Glimpse

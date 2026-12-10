@@ -2,112 +2,103 @@
 
 ## Resumen
 
-El modelo `SamerAyyad/VLA_Samer_24.09.2026_200eps_Pi0_expert_policy` es una política robótica de tipo Vision-Language-Action (VLA) obtenida por ajuste fino del modelo base `lerobot/pi0_base`, que a su vez es la implementación en LeRobot de π₀ (Pi0), el modelo fundacional de robótica de Physical Intelligence. El autor es SamerAyyad y el modelo se ha entrenado con la librería LeRobot 0.6.2 y publicado en Hugging Face. Está especializado en una única tarea de manipulación sobre un robot UR5 equipado con una cámara y una pinza de succión: recoger una CPU y depositarla en una caja.
+Este repositorio contiene una política Vision-Language-Action (VLA) denominada `pi0`, un ajuste fino del modelo base `lerobot/pi0_base` publicado por SamerAyyad. El modelo original π₀ es un modelo fundacional de robótica desarrollado por Physical Intelligence que combina percepción visual, comprensión de instrucciones en lenguaje natural y generación de acciones motoras para controlar robots. La implementación utilizada aquí es la de LeRobot, adaptada del repositorio OpenPI de Physical Intelligence.
 
-El interés de esta ficha es acotado pero claro: se trata de un caso real de ajuste fino de un VLA generalista a un dominio concreto mediante aprendizaje por imitación, con 200 episodios y 130.980 fotogramas grabados a 30 FPS. El modelo tiene 4.028.019.472 parámetros (ficheros safetensors) y ocupa 8,9 GB en el repositorio, lo que lo sitúa en la gama de los VLA de tamaño medio-grande. Se publica bajo licencia Apache 2.0, lo que permite uso comercial y modificación sin restricciones de atribución copyleft.
+El ajuste fino se ha entrenado sobre un conjunto de datos propio de 300 episodios (189.884 fotogramas a 30 FPS) para una tarea concreta de manipulación con un robot UR5: coger una CPU con una ventosa y colocarla en una caja. El modelo consume una imagen de cámara de 480x640 y un vector de estado de 7 dimensiones, y produce un vector de acción de 7 dimensiones.
 
-Su relevancia práctica reside en dos factores. Primero, demuestra el flujo de trabajo completo de LeRobot para pasar de un modelo base preentrenado a una política desplegable en hardware real. Segundo, sirve como referencia para evaluar cuántos datos y cuánto cómputo hacen falta para especializar π₀ en una tarea industrial concreta. No se han publicado resultados de evaluación ni datos de idiomas soportados en la información disponible.
+Con 4.028.019.472 parámetros y un tamaño de repositorio de 17,8 GB, se trata de un modelo de gran tamaño para robótica que requiere GPU de gama alta para inferencia. Es relevante como ejemplo práctico de ajuste fino de un modelo fundacional VLA sobre hardware asequible (UR5) y tareas industriales específicas, si bien las descargas y validación pública son todavía muy limitadas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision-Language-Action (VLA) basada en π₀ (Pi0): backbone tipo VLM multimodal con experto de acciones por flow matching; implementación LeRobot adaptada de OpenPI. Detalle exacto de capas no disponible |
-| Parametros totales | 4.028.019.472 |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (la model card no especifica el contexto; π₀ procesa un prompt de tarea tokenizado junto con las observaciones visuales y de estado) |
-| Tipos de cuantizacion | No se documentan cuantizaciones oficiales; los pesos se distribuyen en safetensors en precisión completa (bf16/fp32) |
-| Idiomas soportados | No disponible (el prompt de tarea se introduce en lenguaje natural; no se declara cobertura multilingüe) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repositorio de 8,9 GB) |
-| Tipo de robot | ur5 |
-| Camaras | camera (observacion visual de 3x480x640) |
-| Espacio de estado | observation.state, shape (7,) |
-| Espacio de accion | action, shape (7,) |
+| Arquitectura | Vision-Language-Action (VLA), basada en π₀ (transformer multimodal con flujo de acciones) |
+| Parámetros totales | 4.028.019.472 |
+| Parámetros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (las instrucciones se proporcionan como texto de tarea) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 | Biblioteca | lerobot |
 | Modelo base | lerobot/pi0_base |
-| Dataset de entrenamiento | SamerAyyad/VLA_Samer_24.09.2026_200eps |
-| Tarea | "Pick up the CPU with the suction gripper and place it in the box" |
+| Tipo de robot | ur5 |
+| Entradas | imagen (3, 480, 640) + estado (7,) |
+| Salidas | acción (7,) |
+| Tamaño del repositorio | 17,8 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a π₀, un modelo fundacional de robótica de Physical Intelligence descrito como política generalista Visión-Lenguaje-Acción: recibe imágenes, interpreta instrucciones en lenguaje natural y emite comandos motores para distintos robots. La implementación utilizada aquí es la de LeRobot, adaptada del repositorio OpenPI de Physical Intelligence. La model card no detalla el número de capas, la dimensionalidad de los embeddings ni el mecanismo exacto de acoplamiento entre el backbone visual-lenguaje y el decodificador de acciones. El repositorio contiene 4.028.019.472 parámetros en safetensors y 8,9 GB de peso total, coherente con pesos en bf16 más posibles búferes adicionales.
+El modelo es un ajuste fino del π₀ base de Physical Intelligence, un modelo fundacional VLA que integra un codificador visual, un modelo de lenguaje y un cabezal de generación de acciones. La implementación corresponde a LeRobot, que adapta el código de OpenPI. La información disponible no detalla la composición interna exacta (número de capas, dimensión oculta, mecanismo de atención) ni el número de tokens de preentrenamiento del modelo base.
 
-El ajuste fino se realizó por aprendizaje por imitación supervisado sobre el dataset propio del autor, con 200 episodios, 130.980 fotogramas a 30 FPS y una única tarea de pick-and-place. La configuración de entrenamiento documentada es: 20.000 pasos, batch size 32, optimizador AdamW, learning rate 2,5e-05, semilla 1000 y LeRobot 0.6.2. No se menciona ningún uso de RLHF, DPO ni etapas de refuerzo posteriores; el procedimiento es exclusivamente de imitación. Tampoco se especifica composición del dataset, aumentos de datos ni estrategia de mezcla con otros conjuntos, ni innovaciones técnicas adicionales más allá de las propias del π₀ base.
+El ajuste fino se realizó con LeRobot 0.6.2 durante 20.000 pasos, con tamaño de lote 32, optimizador AdamW, tasa de aprendizaje 2,5e-05 y semilla 1000. El conjunto de datos de entrenamiento (`SamerAyyad/VLA_Samer_11.10.2026_300eps`) contiene 300 episodios y 189.884 fotogramas a 30 FPS para una única tarea: "Pick up the CPU with the suction gripper and place it in the box". No se menciona el uso de RLHF, DPO ni otras técnicas de alineación posteriores al ajuste fino por imitación.
 
 ## Capacidades
 
-- Control robótico de manipulación: genera comandos de acción de dimensión 7 para un UR5 con pinza de succión, a partir de observaciones visuales y de estado.
-- Condicionamiento por lenguaje natural: acepta una instrucción textual de tarea ("Pick up the CPU with the suction gripper and place it in the box") que guía la ejecución de la política.
-- Percepción visual en color: consume imágenes RGB de 480x640 píxeles a través de la clave `observation.images.camera`.
-- Fusión de estado y visión: combina el vector de estado proprioceptivo de 7 dimensiones con la observación visual para producir la acción.
-- Ejecución de una tarea especializada de pick-and-place: recogida de una CPU con ventosa y depósito en caja.
-- Ejecución continua en bucle de control a la frecuencia del dataset de entrenamiento (30 FPS).
-- No se documenta soporte de tool calling, function calling, orquestación de agentes ni razonamiento multi-paso en el sentido de los LLM.
-- No se documentan capacidades multilingües, de audio, de vídeo o de generación de texto libre.
-- No se documenta ningún modo de razonamiento explícito (thinking mode) ni decodificación especulativa.
+- Control robótico de manipulación: genera acciones de 7 dimensiones para un robot UR5 a partir de observaciones visuales y de estado.
+- Comprensión de instrucciones en lenguaje natural: la tarea se proporciona como texto (`--task="..."`) y el modelo la interpreta para condicionar la política.
+- Percepción visual: procesa imágenes de cámara de 480x640 píxeles.
+- Ejecución de tareas de pick-and-place con ventosa: entrenado específicamente para coger una CPU y depositarla en una caja.
+- Inferencia en tiempo real a 30 FPS: el conjunto de datos y la configuración están pensados para control a esa frecuencia.
+- Integración con LeRobot: compatible con `lerobot-rollout` para despliegue y `lerobot-train` para reentrenamiento.
+- No se dispone de información sobre soporte de tool calling, agentes multi-paso, capacidades multilingües ni modos de razonamiento explícito.
 
 ## Casos de uso
 
-- Automatización de pick-and-place en líneas de ensamblaje electrónico: el modelo está entrenado específicamente para recoger una CPU con ventosa y colocarla en una caja, por lo que puede desplegarse directamente sobre una celda UR5 con esa geometría. Es adecuado porque la política se ha ajustado sobre 200 episodios de esa tarea exacta, no sobre una tarea genérica.
-- Base de partida para ajuste fino de tareas de manipulación con ventosa: al derivar de `lerobot/pi0_base` y estar ya especializado en agarre por succión sobre UR5, reduce el coste de adaptación a tareas similares (recogida de componentes, traslado de piezas planas) con menos episodios adicionales.
-- Reproducción de experimentos de aprendizaje por imitación en LeRobot: sirve como caso de estudio reproducible, ya que la model card documenta hiperparámetros completos (20.000 pasos, batch 32, AdamW, lr 2,5e-05, semilla 1000, LeRobot 0.6.2) y comando de entrenamiento.
-- Validación de infraestructura de despliegue robótico: el comando `lerobot-rollout` permite lanzar la política contra un UR5 real o simulado y medir tiempos de ciclo, lo que resulta útil para validar latencias de control a 30 FPS antes de escalar a producción.
-- Generación de datos sintéticos de trayectorias: ejecutando la política con `--strategy.type=base` sin grabación y capturando las acciones emitidas, se pueden obtener trayectorias candidatas para aumentar el dataset de entrenamiento.
-- Evaluación comparativa de políticas VLA sobre el mismo hardware: al estar publicada en el Hub con metadatos completos (formato de entradas y salidas, tipo de robot, cámaras), puede compararse contra otras políticas LeRobot bajo idéntico setup de sensores.
-- Investigación en robustez ante variaciones de iluminación y posición de objeto: la model card deja abierta la evaluación formal, de modo que este modelo puede usarse como sujeto de pruebas para medir la degradación de la tasa de éxito al mover objetos o cambiar la iluminación.
-- Demostración de flujo completo de publicación de políticas en Hugging Face: útil como plantilla interna para equipos que quieran estandarizar cómo suben sus políticas de imitación al Hub.
+- Automatización de pick-and-place industrial: el modelo puede controlar un UR5 para coger componentes (en este caso una CPU) con una ventosa y colocarlos en una caja, sustituyendo programación explícita de trayectorias por una política aprendida por imitación.
+- Prototipado rápido de políticas robóticas: gracias a LeRobot y al modelo base π₀, un equipo puede grabar 300 episodios con un UR5 y obtener una política funcional en unas horas de entrenamiento (20.000 pasos), lo que acelera la validación de casos de uso.
+- Investigación en imitación visual-motora: sirve como referencia reproducible para estudiar cómo un VLA fundacional se adapta a una tarea concreta con un dataset pequeño y hardware de laboratorio.
+- Manipulación con ventosa en líneas de montaje: la política está especializada en agarre por succión, adecuada para componentes planos como placas o CPUs, y puede integrarse en celdas de fabricación.
+- Base para ajustes finos adicionales: al estar publicada con licencia Apache 2.0 y formato safetensors, puede reutilizarse como punto de partida para otras tareas de manipulación con el mismo robot o similar.
+- Docencia y demostraciones de VLA: el repositorio incluye comandos de despliegue (`lerobot-rollout`) y visualización del dataset, lo que facilita su uso en cursos o talleres de robótica aprendida.
+- Evaluación comparativa de políticas: permite comparar el rendimiento de un ajuste fino de π₀ frente a políticas entrenadas desde cero en la misma tarea y robot.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La model card incluye explícitamente la sección de evaluación vacía, con la nota "No evaluation results have been provided for this policy yet", y no se aportan tasas de éxito, número de ensayos ni condiciones de prueba. La búsqueda web realizada no devolvió ningún resultado relevante sobre este modelo.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente: "No evaluation results have been provided for this policy yet." No se dispone de tasas de éxito, número de ensayos ni métricas de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 9-10 GB solo para pesos (4,028 mil millones de parámetros x 2 bytes = 8,06 GB, más búferes). Con activaciones de visión a 480x640 y estado, es razonable reservar 12-16 GB.
-- VRAM estimada en fp32: alrededor de 16,1 GB solo de pesos, más activaciones; se recomienda al menos 24 GB.
-- GPU recomendadas: NVIDIA A100 (40/80 GB), H100, L40S o RTX 4090 (24 GB) para bf16. Una RTX 3090 (24 GB) es una opción válida por memoria.
-- Cabe en GPU de consumo: sí, en tarjetas con 16-24 GB (RTX 4090, RTX 3090, RTX 5090, RTX 4080 en el límite). No es viable en GPUs de 8-12 GB en bf16 sin cuantización, y no se documentan recetas de cuantización oficiales.
-- El repositorio ocupa 8,9 GB, por lo que se necesita ese espacio en disco además del entorno de LeRobot.
-- Opciones de despliegue: LeRobot con el comando `lerobot-rollout` para ejecución en robot, y entrenamiento o reajuste con `lerobot-train --policy.path=lerobot/pi0_base`. vLLM, llama.cpp, Ollama y TGI no aplican a este tipo de política VLA, ya que no exponen una API de generación de texto.
-- Latencia y throughput: no disponible. No se publican medidas de latencia de inferencia ni de frecuencia efectiva de control; el dataset de entrenamiento está grabado a 30 FPS (33 ms por fotograma), lo que marca el orden de magnitud del bucle de control objetivo, pero no constituye una medición del modelo.
-- No se documenta soporte multi-GPU, tensor parallelism ni cuantización INT8/INT4 para esta política.
+- VRAM estimada para inferencia: no disponible de forma oficial. Con 4.028 millones de parámetros en safetensors (17,8 GB en fp32 o bf16 según el repo), se requiere al menos una GPU con 24 GB de VRAM para cargar los pesos en precisión completa; con cuantización a 8 bits podría reducirse a ~8-10 GB, aunque no se documentan cuantizaciones para este modelo.
+- GPU recomendadas: A100 (40/80 GB) o H100 para inferencia sin cuantizar; RTX 4090 (24 GB) podría ser suficiente en bf16 si el resto del pipeline (codificador visual, buffers) cabe en memoria.
+- Cabe en GPU de consumo: probablemente en RTX 4090 o RTX 3090 (24 GB) en bf16, aunque no está confirmado por el autor.
+- Opciones de despliegue: LeRobot (`lerobot-rollout`) es el método documentado. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son adecuados para un modelo de política robótica.
+- Latencia y throughput: no disponibles. El sistema está pensado para control a 30 FPS, pero no se publican medidas reales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / observaciones | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SamerAyyad/VLA_Samer_24.09.2026_200eps_Pi0_expert_policy | 4,028 mil millones | Imagen 3x480x640, estado (7,); contexto no disponible | Pick-and-place de CPU con ventosa en UR5 | Apache 2.0 | Hugging Face, via LeRobot |
-| lerobot/pi0_base (modelo base) | No disponible en la informacion proporcionada | No disponible | Política generalista Vision-Language-Action | No disponible en la informacion proporcionada | Hugging Face, via LeRobot |
-| Otras políticas VLA de la familia LeRobot (por ejemplo SmolVLA, ACT o Diffusion Policy) | No disponible en la informacion proporcionada para este contexto | No disponible | Manipulación por imitación | No disponible en la informacion proporcionada | Hugging Face, via LeRobot |
+| SamerAyyad/VLA_Samer_24.09.2026_200eps_Pi0_expert_policy | 4.028 M | no disponible | Pick-and-place UR5 con ventosa | Apache 2.0 | Hugging Face (7 descargas) |
+| lerobot/pi0_base | no disponible en la información | no disponible | Política VLA generalista | Apache 2.0 (según repo base) | Hugging Face |
+| π₀ original (Physical Intelligence) | no disponible en la información | no disponible | Política VLA generalista multi-robot | no disponible en la información | OpenPI (open source) |
 
-No se dispone de datos de benchmarks comparativos entre estas alternativas en la información proporcionada, por lo que la comparación se limita a parámetros, tarea y disponibilidad. Cualquier cifra de rendimiento relativo entre modelos VLA exigiría evaluaciones en el mismo robot y con el mismo protocolo, que no se han publicado para este modelo.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documenta ningún análisis de sesgos. Al ser una política robótica entrenada sobre una única tarea, su principal sesgo operativo es la sobrerrepresentación de las condiciones de la celda de entrenamiento (posiciones de objeto, iluminación, tipo de pieza).
-- Riesgo de sobreajuste a la tarea: el modelo se ha ajustado sobre 200 episodios de una sola tarea, "Pick up the CPU with the suction gripper and place it in the box". Fuera de esa instrucción y de ese montaje físico, el comportamiento no está validado.
-- Alucinación en el sentido de acciones plausibles pero incorrectas: como toda política de imitación, puede generar trayectorias que parecen correctas pero fallan en el agarre o en la colocación, sin señal de incertidumbre explícita.
-- Ausencia total de evaluación publicada: la model card indica "No evaluation results have been provided for this policy yet". No hay tasa de éxito, número de ensayos ni condiciones de contorno, por lo que no se puede estimar la fiabilidad en producción.
-- Limitaciones de idioma y contexto: no se declaran idiomas soportados ni longitud de contexto. No hay garantía de que instrucciones en castellano o en otros idiomas funcionen, dado que la instrucción de entrenamiento está en inglés.
-- Dependencia del hardware exacto: las entradas esperadas son una cámara con clave `observation.images.camera` y una resolución de 480x640, más un estado de 7 dimensiones. Cambiar el número de cámaras, la resolución o el tipo de robot invalida la política.
-- Licencia permisiva: Apache 2.0 permite uso comercial, modificación y redistribución, con la obligación habitual de conservar avisos de licencia y de no usar marcas registradas. No hay restricción de uso comercial documentada.
-- Caveat de producción: al ser un modelo derivado de π₀ y de `lerobot/pi0_base`, conviene revisar la licencia y las condiciones de los modelos y datos de los que deriva, así como las del dataset `SamerAyyad/VLA_Samer_24.09.2026_200eps`.
-- Advertencia sobre los resultados de búsqueda web: la búsqueda devolvió exclusivamente contenido no relacionado con el modelo y de carácter inapropiado. Esos resultados no se han utilizado ni citado en esta ficha.
+- Especialización extrema: el modelo está entrenado para una única tarea ("coger la CPU con la ventosa y colocarla en la caja") y un único robot (UR5); no es un modelo generalista listo para otras tareas sin reentrenamiento.
+- Sin evaluación publicada: no hay tasas de éxito ni validación en robot real, por lo que se desconoce su robustez ante cambios de iluminación, posiciones de objetos o distracciones.
+- Sesgos y alucinaciones: al ser una política de imitación, puede reproducir sesgos de las demostraciones (posiciones, velocidades, agarres) y fallar de forma impredecible fuera de la distribución de entrenamiento. No aplica el concepto de alucinación textual, pero sí el de acciones erróneas.
+- Dependencia de la cámara y calibración: los nombres de cámara y las claves de observación deben coincidir exactamente con los del entrenamiento; cualquier cambio en la configuración de hardware invalida la política.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte; el modelo base π₀ puede tener condiciones adicionales que deben verificarse en su repositorio original.
+- Idiomas: no se documenta soporte multilingüe; la instrucción de tarea está en inglés y no se ha validado en otros idiomas.
+- Madurez: 7 descargas y 0 likes indican que es un experimento personal, no un modelo validado por la comunidad.
+- Requisitos de hardware elevados: 17,8 GB de pesos y 4.028 M de parámetros implican GPU de gama alta para inferencia en tiempo real.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SamerAyyad/VLA_Samer_24.09.2026_200eps_Pi0_expert_policy
-- Dataset de entrenamiento: https://huggingface.co/datasets/SamerAyyad/VLA_Samer_24.09.2026_200eps
-- Visualizador del dataset (LeRobot Spaces): https://huggingface.co/spaces/lerobot/visualize_dataset?path=SamerAyyad/VLA_Samer_24.09.2026_200eps
 - Modelo base: https://huggingface.co/lerobot/pi0_base
+- Dataset de entrenamiento: https://huggingface.co/datasets/SamerAyyad/VLA_Samer_11.10.2026_300eps
+- Visualización del dataset: https://huggingface.co/spaces/lerobot/visualize_dataset?path=SamerAyyad/VLA_Samer_11.10.2026_300eps
 - Blog de π₀ (Physical Intelligence): https://www.physicalintelligence.company/blog/pi0
-- Repositorio OpenPI de Physical Intelligence: https://github.com/Physical-Intelligence/openpi
-- LeRobot (repositorio): https://github.com/huggingface/lerobot
-- Guía de pi0 en LeRobot: https://huggingface.co/docs/lerobot/main/en/pi0
+- Repositorio OpenPI: https://github.com/Physical-Intelligence/openpi
+- LeRobot (GitHub): https://github.com/huggingface/lerobot
+- Guía de LeRobot para π₀: https://huggingface.co/docs/lerobot/main/en/pi0
 - Documentación de LeRobot: https://huggingface.co/docs/lerobot/index
-- Documentación de inferencia y despliegue: https://huggingface.co/docs/lerobot/main/en/inference
-- Guía de aprendizaje por imitación: https://huggingface.co/docs/lerobot/en/il_robots
-- Nota: la búsqueda web realizada no aportó ningún enlace adicional relevante sobre este modelo.
+- Guía de instalación de LeRobot: https://huggingface.co/docs/lerobot/main/en/installation
+- Guía de hardware: https://huggingface.co/docs/lerobot/main/en/hardware_guide
+- Guía de grabación y entrenamiento: https://huggingface.co/docs/lerobot/en/il_robots
+- Referencia de comandos CLI: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
+- Documentación de inferencia (rollout): https://huggingface.co/docs/lerobot/main/en/inference

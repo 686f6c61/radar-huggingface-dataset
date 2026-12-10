@@ -2,50 +2,49 @@
 
 ## Resumen
 
-LFM3-1.7B-MLX es una conversión al formato MLX (Apple Machine Learning framework) del modelo LiquidAI/LFM3-1.7B, publicada por el usuario balllvin en Hugging Face. Se trata de una cuantización de 8 bits del modelo original de Liquid AI, empaquetada con safetensors y código personalizado para su ejecución eficiente en hardware Apple Silicon (chips M1, M2, M3, M4). El modelo cuenta con 1.728.801.536 parámetros totales y un tamaño de repositorio de 1,9 GB, lo que refleja la compresión propia de la cuantización de 8 bits.
+LFM3-1.7B-MLX es una conversión al formato MLX del modelo LFM3-1.7B desarrollado originalmente por Liquid AI. Se trata de una versión cuantizada a 8 bits pensada para su ejecución eficiente en hardware Apple Silicon (chips M1, M2, M3 y M4), aprovechando el framework MLX de Apple. El repositorio lo mantiene el usuario balllvin, no Liquid AI, y se distribuye bajo la licencia LFM Open License v1.0 con acceso restringido (gated) en Hugging Face.
 
-El modelo base, LFM3-1.7B, pertenece a la familia de modelos LFM (Liquid Foundation Models) de Liquid AI, diseñados para tareas de generación de texto y conversación. Esta versión concreta está orientada a text-generation y conversación, y su propósito principal es ofrecer una alternativa ligera y ejecutable localmente en equipos Apple mediante la librería MLX, sin necesidad de GPUs dedicadas.
+El modelo subyacente, LFM3-1.7B, pertenece a la familia Liquid Foundation Models (LFM) de Liquid AI, una arquitectura propietaria diseñada para ofrecer eficiencia computacional y buena calidad de generación en un tamaño compacto. Con 1.728.801.536 parámetros totales (aproximadamente 1,7 mil millones), está orientado a tareas de generación de texto y conversación, y resulta relevante para desarrolladores que necesitan desplegar un modelo de lenguaje pequeño en portátiles o equipos de sobremesa con chip de Apple sin depender de GPUs dedicadas.
 
-La relevancia de esta ficha radica en que se trata de una conversión comunitaria (no oficial) de un modelo base, con acceso restringido (gated) que requiere aceptar condiciones en Hugging Face, y con licencia LFM1.0. Al momento de la consulta el repositorio no registra descargas ni likes, lo que indica que es una publicación muy reciente o de escasa difusión. La información disponible es limitada, por lo que muchos campos técnicos se marcarán como "no disponible".
+La relevancia de esta ficha radica en que combina tres elementos poco habituales: una arquitectura de Liquid AI poco documentada públicamente, una cuantización 8-bit específica para MLX y un acceso restringido que obliga a aceptar condiciones antes de descargar los pesos. Todo ello condiciona su evaluación y su uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (heredada del modelo base LiquidAI/LFM3-1.7B; probablemente transformer, sin confirmar) |
+| Arquitectura | no disponible (modelo base LiquidAI/LFM3-1.7B; requiere `custom_code`) |
 | Parametros totales | 1.728.801.536 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit (MLX) |
-| Idiomas soportados | no disponible |
-| Licencia | lfm1.0 (licencia "other" en tags) |
-| Formato de pesos | safetensors (MLX, custom_code) |
+| Tipos de cuantizacion | 8-bit (formato MLX); no se documentan otras variantes en este repo |
+| Idiomas soportados | no disponible (el tag de idioma es `en`) |
+| Licencia | LFM Open License v1.0 (`lfm1.0`) |
+| Formato de pesos | safetensors (cuantizados para MLX) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo en la información proporcionada. El modelo base es LiquidAI/LFM3-1.7B, de la familia Liquid Foundation Models, pero esta ficha no incluye detalles sobre si emplea un transformer clásico, una arquitectura híbrida o SSM. El repositorio declara `custom_code`, lo que sugiere que la carga del modelo requiere código personalizado más allá de la implementación estándar de MLX, algo habitual en conversiones de arquitecturas no convencionales.
+La informacion disponible no detalla la arquitectura interna del modelo base LiquidAI/LFM3-1.7B. La presencia del tag `custom_code` indica que la implementacion requiere codigo personalizado para cargar el modelo, lo que sugiere que no se apoya exclusivamente en las clases estandar de transformers. Liquid AI ha descrito publicamente sus modelos LFM como arquitecturas propias orientadas a eficiencia, pero esta ficha no puede confirmar detalles concretos sobre atencion, capas recurrentes o mezcla de expertos sin la model card original.
 
-En cuanto al entrenamiento, no hay datos disponibles sobre el número de tokens, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Esta publicación es una conversión/cuantización a 8 bits del modelo original, no un reentrenamiento; por tanto, las características de entrenamiento son las del modelo base LiquidAI/LFM3-1.7B, cuyos detalles no se incluyen en la información proporcionada. La innovación técnica destacable de esta versión es el empaquetado en formato MLX con cuantización de 8 bits, orientado a inferencia eficiente en Apple Silicon.
+Tampoco se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de RLHF, DPO o ajuste por instrucciones. El repositorio es una conversion a MLX con cuantizacion 8-bit, no un modelo entrenado desde cero, por lo que las decisiones de entrenamiento corresponden a Liquid AI y no al autor de esta conversion. Cualquier afirmacion sobre innovaciones tecnicas del modelo base (decodificacion especulativa, atencion lineal, etc.) requeriria consultar la documentacion oficial de Liquid AI, que no se ha incluido en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto: el pipeline declarado es text-generation.
-- Conversación: etiquetado como conversational, apto para diálogos multi-turno.
-- Ejecución local en Apple Silicon mediante MLX.
-- Cuantización de 8 bits para reducir huella de memoria.
-- Soporte de tool calling / function calling: no disponible en la información.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (idiomas no especificados).
-- Capacidades especiales (thinking mode, visión, audio): no disponible; el modelo base es de texto según los tags.
+- Generacion de texto y conversacion: el pipeline declarado es `text-generation` y el tag `conversational` indica uso orientado a dialogos multi-turno.
+- Ejecucion nativa en Apple Silicon mediante MLX, con pesos ya cuantizados a 8 bits.
+- Carga mediante codigo personalizado (`custom_code`), lo que exige seguir las instrucciones del repositorio para instanciar el modelo.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; el unico idioma declarado en los tags es `en`.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: el modelo puede ejecutarse en equipos Apple Silicon mediante MLX, permitiendo un chatbot privado sin conexión a servicios en la nube, aprovechando la cuantización de 8 bits para reducir el consumo de memoria.
-- Prototipado rápido en desarrollo: al ser un modelo de 1,7B parámetros y 1,9 GB, es adecuado para iterar sobre prompts y flujos conversacionales en un portátil Apple antes de escalar a modelos mayores.
-- Generación de texto en aplicaciones de escritorio: integrable en apps macOS nativas que usen MLX para tareas de redacción, resumen o reescritura sin depender de APIs externas.
-- Experimentación académica con cuantización: sirve como caso de estudio de conversión de pesos a MLX 8-bit y comparación de calidad frente al modelo base en fp16/bf16.
-- Evaluación de modelos pequeños en entornos con recursos limitados: útil para probar pipelines de generación de texto en hardware de consumo (MacBook, Mac mini) sin GPU dedicada.
-- Base para fine-tuning ligero o adaptación: al ser un modelo de 1,7B, puede servir como punto de partida para ajustes con LoRA en tareas específicas, siempre que la licencia LFM1.0 lo permita.
+- Prototipado local en Mac: un desarrollador puede cargar el modelo con MLX en un MacBook con chip M-series y probar prompts conversacionales sin conexion a servicios en la nube, gracias a la cuantizacion 8-bit que reduce el peso en memoria.
+- Asistentes de escritorio integrados en aplicaciones macOS: al ejecutarse sobre MLX, el modelo puede incorporarse en apps nativas que necesiten generacion de texto en local, evitando enviar datos a terceros.
+- Generacion de borradores y resumenes en flujos de trabajo personales: para tareas de redaccion asistida donde la latencia y la privacidad importan mas que la calidad puntera.
+- Evaluacion comparativa de arquitecturas Liquid AI: investigadores que quieran medir el comportamiento de LFM3-1.7B frente a transformers convencionales del mismo tamano en hardware Apple.
+- Base para fine-tuning experimental en MLX: al ser un checkpoint cuantizado, sirve como punto de partida para experimentos de adaptacion (siempre que la licencia lo permita y se respeten las condiciones de acceso).
+- Educacion y demos: util para talleres o articulos que expliquen como convertir y ejecutar modelos de Hugging Face en MLX con cuantizacion 8-bit.
 
 ## Benchmarks y rendimiento
 
@@ -53,38 +52,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el repositorio ocupa 1,9 GB en cuantización de 8 bits; se recomienda al menos 4-6 GB de memoria unificada libre para inferencia con margen para el contexto y el runtime de MLX.
-- GPU recomendadas: hardware Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra). No está pensado para GPUs NVIDIA/AMD, ya que MLX es específico de Apple.
-- Cabe en GPU de consumo: sí, en equipos Apple Silicon de gama consumer; no aplica a GPUs discretas convencionales.
-- Opciones de despliegue: MLX (librería `mlx`), con posible integración en `mlx-lm`; no se indica soporte para vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM/unified memory estimada: con 1,73 mil millones de parametros en 8 bits, el peso ronda los 1,7-1,9 GB; en la practica conviene reservar entre 3 y 4 GB de memoria unificada para margen de activaciones y contexto.
+- GPU recomendadas: no aplica en el sentido tradicional; el formato MLX esta pensado para chips Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra).
+- Cabe en GPU de consumo: si, en cualquier Mac con Apple Silicon y al menos 8 GB de memoria unificada; en GPUs NVIDIA no es el formato objetivo (habria que reconvertir los pesos).
+- Opciones de despliegue: MLX (`mlx-lm`) es la via natural; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI para este repositorio concreto.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| balllvin/LFM3-1.7B-MLX (este) | 1,73B | no disponible | 8-bit MLX | lfm1.0 | Gated en HF |
-| LiquidAI/LFM3-1.7B (base) | ~1,7B | no disponible | fp16/bf16 (original) | lfm1.0 | HF (modelo base) |
-| Otros modelos ~1,7B en MLX | no disponible | no disponible | variable | variable | variable |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| LFM3-1.7B-MLX (este) | 1,73 B | no disponible | LFM Open License v1.0 | Gated en Hugging Face |
+| LiquidAI/LFM3-1.7B (base) | 1,73 B | no disponible | LFM Open License v1.0 | Hugging Face (Liquid AI) |
+| Modelos transformer ~1,5-2 B de uso comun (p. ej. familias tipo Qwen o Llama pequenas) | ~1,5-2 B | variable segun modelo | variable | publicos |
 
-No se dispone de datos de rendimiento comparado ni de especificaciones de contexto para establecer una comparativa cuantitativa fiable con alternativas concretas.
+La comparacion cuantitativa con alternativas no puede completarse porque no se han proporcionado datos de benchmarks ni especificaciones del modelo base mas alla del numero de parametros.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar el modelo.
-- Conversión comunitaria no oficial: el autor es "balllvin", no Liquid AI; la calidad de la cuantización y del `custom_code` no está avalada por el desarrollador original.
-- Licencia LFM1.0: es necesario revisar los términos para uso comercial, ya que puede imponer restricciones adicionales a las de licencias permisivas estándar.
-- Idiomas soportados no especificados: riesgo de rendimiento desigual en castellano u otros idiomas no confirmados.
-- Longitud de contexto desconocida: no se puede garantizar el comportamiento en conversaciones largas.
-- Riesgo de alucinación: inherente a modelos de lenguaje de 1,7B parámetros; la cuantización de 8 bits puede degradar ligeramente la calidad frente al modelo base.
-- Sesgos: no documentados en la información disponible; se heredan los del modelo base.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento en esta conversión concreta.
-- Ecosistema limitado: MLX solo funciona en Apple Silicon, lo que restringe el despliegue a ese hardware.
+- Acceso restringido: el repositorio es gated y exige aceptar condiciones en Hugging Face antes de descargar los pesos.
+- Licencia LFM Open License v1.0: conviene revisar los terminos antes de cualquier uso comercial; no es una licencia permisiva tipo Apache 2.0 o MIT.
+- Repositorio mantenido por un tercero (balllvin), no por Liquid AI; la calidad de la conversion y su soporte no estan garantizados por el desarrollador original.
+- Requiere `custom_code` para cargar el modelo, lo que puede complicar la integracion con herramientas estandar.
+- Cuantizacion 8-bit: puede introducir degradacion de calidad frente al modelo en precision completa, especialmente en tareas de razonamiento o codigo.
+- Idiomas: solo se declara `en`; el rendimiento en castellano no esta documentado.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje de este tamano; no hay evaluaciones publicadas que lo cuantifiquen.
+- Sesgos: no disponible informacion sobre sesgos conocidos.
+- Contexto maximo: no disponible, lo que impide planificar cargas de trabajo con ventanas largas.
+- Popularidad muy baja (8 descargas, 0 likes en el momento de la consulta): escasa validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/balllvin/LFM3-1.7B-MLX
+- Repositorio Hugging Face: https://huggingface.co/balllvin/LFM3-1.7B-MLX
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Documentación de MLX: https://ml-explore.github.io/mlx/
-- Repositorio MLX: https://github.com/ml-explore/mlx
-- Liquid AI: https://www.liquid.ai/
+- Framework MLX: https://github.com/ml-explore/mlx
+- Documentacion de MLX-LM: https://github.com/ml-explore/mlx-examples/tree/main/llms
+- Liquid AI (organizacion): https://huggingface.co/LiquidAI

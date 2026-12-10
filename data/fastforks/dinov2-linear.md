@@ -2,117 +2,114 @@
 
 ## Resumen
 
-DINOv2 linear (fastforks) es una implementación de inferencia para segmentación semántica basada en el backbone auto-supervisado DINOv2 de Meta AI (Oquab et al., 2023). El repositorio `fastforks/dinov2-linear` no aloja pesos: es una model card que describe cómo el paquete `fastforks` descarga los pesos originales del autor desde los enlaces oficiales de Meta y los valida mediante SHA-256. La tarea es segmentación semántica sobre ADE20K (150 clases) usando una sonda lineal (batch norm + clasificador 1x1) sobre los tokens de parche del último bloque del ViT congelado.
+DINOv2 linear es un modelo de segmentación semántica construido sobre el backbone auto-supervisado DINOv2 de Meta AI (Oquab et al., 2023). El repositorio `fastforks/dinov2-linear` no aloja pesos propios: es una model card que describe y verifica los checkpoints originales de los autores de DINOv2, descargándolos desde los servidores de Facebook AI y validándolos mediante SHA-256. La arquitectura combina un Vision Transformer congelado (ViT-S/14, ViT-B/14 o ViT-L/14), una capa de normalización por lotes y un clasificador lineal 1x1 aplicado sobre los tokens de parche del último bloque, siguiendo el esquema de sonda lineal (linear probe) del paper original.
 
-El modelo resuelve el problema de desplegar segmentación semántica de alta calidad sin reentrenar el backbone: se congela el ViT de DINOv2 y solo se entrena una cabeza lineal sobre las características. fastforks añade una capa de ingeniería orientada a producción: dos backends (`portable` en PyTorch puro y `kernels` con kernels CUDA optimizados), verificación de integridad de pesos, inferencia por ventana deslizante y soporte para resoluciones arbitrarias (cualquier H x W >= 1, redimensionado o padding interno).
+El modelo resuelve segmentación semántica densa sobre 150 clases del dataset ADE20K (SceneParsing) mediante inferencia con ventana deslizante. Su relevancia práctica radica en que expone tres variantes de distinto coste computacional con licencia Apache-2.0 y uso comercial permitido, además de ofrecer un backend `kernels` optimizado que acelera la inferencia entre 1,6x y 2,1x respecto a la implementación portable. Está pensado para pipelines de visión por computador en producción donde se requiere segmentación por píxel sin reentrenamiento del backbone.
 
-Está disponible en tres variantes (ViT-S/14, ViT-B/14 y ViT-L/14), todas con licencia Apache-2.0 y uso comercial permitido. La relevancia actual reside en que ofrece una alternativa reproducible y verificable a los pipelines de segmentación propietarios, con benchmarks de latencia y memoria medidos en una RTX 5060 Ti de 16 GB y paridad numérica documentada frente al código original de Meta.
+La ficha corresponde a un paquete de investigación (`fastforks`) con 11 descargas y sin likes en el momento de la consulta, actualizado en diciembre de 2026. No es un modelo generativo de lenguaje: es un modelo de visión puro, por lo que las secciones de contexto, idiomas y tool calling no aplican y se indican como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ViT (DINOv2) congelado + batch norm + clasificador lineal 1x1 sobre tokens de parche del ultimo bloque |
-| Parametros totales | no disponible (depende de la variante: ViT-S/14, ViT-B/14, ViT-L/14) |
+| Arquitectura | Vision Transformer (ViT-S/14, ViT-B/14, ViT-L/14) congelado + BatchNorm + clasificador lineal 1x1 sobre tokens de parche |
+| Parametros totales | no disponible (depende de la variante: ViT-S, ViT-B o ViT-L) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (vision; entrada de cualquier H x W >= 1) |
-| Tipos de cuantizacion | fp32 y fp16 (portable y kernels); no se documentan otras |
-| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
-| Licencia | Apache-2.0 (codigo y pesos de las tres variantes; uso comercial permitido) |
-| Formato de pesos | `.pth` (PyTorch) descargados desde los enlaces oficiales de Meta; el repo no aloja pesos |
+| Longitud de contexto | no aplica (modelo de visión; entrada de imagen de cualquier H x W >= 1) |
+| Tipos de cuantizacion | fp32 (original) y fp16 (portable y kernels); TensorRT en fp16 |
+| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
+| Licencia | Apache-2.0 (código y pesos; uso comercial permitido) |
+| Formato de pesos | `.pth` (PyTorch), descargados desde enlaces de los autores; no alojados en el repo |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un Vision Transformer (ViT) de DINOv2 con parches de 14x14, congelado, seguido de una capa de normalizacion por lotes y un clasificador lineal 1x1 que opera sobre los tokens de parche del ultimo bloque. La inferencia se realiza mediante ventana deslizante para cubrir imagenes de resolucion arbitraria. El backbone se entreno de forma auto-supervisada (self-distillation con teacher-student, sin etiquetas) sobre LVD-142M, un conjunto curado de imagenes web que Meta no ha liberado publicamente.
+El backbone es un Vision Transformer auto-supervisado DINOv2 preentrenado sobre LVD-142M, el conjunto curado de imágenes web de DINOv2 que no se ha publicado. Sobre ese backbone congelado se aplica una sonda lineal: una capa de normalización por lotes seguida de un clasificador 1x1 que opera sobre los tokens de parche del último bloque, generando logits por píxel. Las cabezas lineales provienen del entrenamiento de los autores sobre ADE20K (SceneParsing, 150 clases). La inferencia se realiza con ventana deslizante para cubrir imágenes de cualquier resolución.
 
-La cabeza lineal se entreno de forma supervisada sobre ADE20K (SceneParsing, 150 clases), manteniendo el backbone congelado. No se documenta en la informacion disponible el uso de RLHF, DPO ni otras tecnicas de alineacion, algo esperable en un modelo de vision. La innovacion tecnica destacable de este repositorio no esta en el modelo en si, sino en la infraestructura de despliegue: backend `kernels` con kernels CUDA propios que logran entre 1,5x y 2,0x de aceleracion frente al codigo original, verificacion SHA-256 de los pesos descargados y paridad numerica documentada (max |diff| <= 0,002 en CPU fp32; media <= 0,05 px y p99 <= 0,25 px en GPU fp16).
+La innovación técnica principal del paquete `fastforks` no está en el modelo sino en la implementación: ofrece dos backends (`portable` y `kernels`), verificación de integridad por SHA-256 de los checkpoints originales, y soporte para `torch.compile` y TensorRT. El backend `kernels` reduce el tiempo de inferencia entre 1,6x y 2,1x frente al portable y entre 1,8x y 2,1x frente a la implementación original en fp32, con un consumo de memoria pico significativamente menor (por ejemplo, 771 MiB frente a 2063 MiB en ViT-B a 1024x2048). No se documenta RLHF, DPO ni ajuste fino adicional más allá de las cabezas lineales.
 
 ## Capacidades
 
-- Segmentacion semantica densa por pixel sobre 150 clases de ADE20K (salida de logits por pixel).
-- Procesamiento de imagenes RGB de resolucion arbitraria (cualquier H x W >= 1, con redimensionado o padding interno).
-- Tres variantes de capacidad: ViT-S/14 (la mas rapida), ViT-B/14 (equilibrada) y ViT-L/14 (la mas precisa, aunque no se publican metricas de mIoU en la informacion disponible).
-- Dos backends de ejecucion: `portable` (PyTorch puro, GPU o CPU) y `kernels` (kernels CUDA optimizados para sm_120).
-- Soporte de fp16 por defecto en GPU y fp32 en CPU.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente visual.
-- No dispone de modo thinking, vision generativa, audio ni generacion de texto.
+- Segmentación semántica densa por píxel sobre 150 clases de ADE20K.
+- Tres variantes de tamaño (S, B, L) para ajustar coste computacional y precisión.
+- Entrada de imagen de cualquier resolución H x W >= 1, con redimensionado o padding interno.
+- Salida de logits por píxel (modo `logits=True`) o etiquetas de clase.
+- Backend `portable` (PyTorch estándar) y backend `kernels` (optimizado).
+- Compatibilidad con `torch.compile` y exportación a ONNX + TensorRT.
+- Inferencia en fp32 y fp16.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (es un modelo de visión puro).
 
 ## Casos de uso
 
-- Segmentacion de imagenes en pipelines de vision por computador: el modelo devuelve logits por pixel listos para `argmax`, integrables en etapas posteriores de un pipeline (deteccion, tracking, analisis de escenas) sin necesidad de reentrenar el backbone.
-- Procesamiento de imagenes de alta resolucion: gracias al soporte de cualquier H x W y a la ventana deslizante, se pueden segmentar fotografias de 3000x4000 (12 MP) con picos de memoria de 7,2-7,7 GiB en fp16, util para teledeteccion, inspeccion industrial o imagen medica de gran tamano.
-- Prototipado rapido de segmentacion semantica: la carga de pesos en 0,23-0,99 s y la primera llamada en 0,06-0,20 s permiten iterar rapidamente en notebooks o scripts de investigacion.
-- Despliegue en hardware de consumo: la variante ViT-S/14 procesa 640x480 en 11,5 ms con 796 MiB de memoria pico en el backend `kernels`, lo que la hace viable en GPUs de gama media para aplicaciones en tiempo real.
-- Evaluacion comparativa de backbones auto-supervisados: al mantener paridad numerica con el codigo original de Meta, sirve como referencia reproducible para comparar DINOv2 con otros backbones (CLIP, SAM, etc.) en tareas de segmentacion.
-- Integracion en sistemas de anotacion asistida: la salida de logits por pixel y 150 clases de ADE20K permite pre-anotar escenas urbanas e interiores para revision humana, reduciendo el coste de etiquetado.
+- Segmentación de imágenes aéreas o satelitales: el modelo acepta entradas de hasta 3000x4000 píxeles con un pico de memoria de 7,2-7,7 GiB en fp16, lo que permite procesar ortomosaicos de alta resolución con ventana deslizante para cartografía de cobertura del suelo.
+- Automoción y robótica: segmentación semántica de escenas para percepción de entorno, usando la variante ViT-S con backend `kernels` (11,5 ms a 480x640) para cumplir requisitos de tiempo real en GPUs de gama media.
+- Edición de imagen y vídeo: generación de máscaras por clase (cielo, vegetación, personas) para pipelines de postproducción, aprovechando la salida de logits para refinar bordes.
+- Análisis médico o microscopía: segmentación de regiones de interés en imágenes de alta resolución, donde la ventana deslizante y la entrada de tamaño arbitrario evitan reescalados que degradan el detalle.
+- Control de calidad industrial: inspección visual de defectos o segmentación de componentes en líneas de fabricación, con despliegue en TensorRT fp16 para latencia baja y estable.
+- Investigación en visión auto-supervisada: evaluación de representaciones DINOv2 mediante sonda lineal sobre ADE20K como línea base reproducible, con verificación de integridad de pesos por SHA-256.
+- Preprocesado para otros modelos: generación de mapas de segmentación que alimentan etapas posteriores de detección o generación, usando la variante ViT-L cuando prima la calidad sobre la latencia.
 
 ## Benchmarks y rendimiento
 
-La model card no publica metricas de calidad (mIoU) sobre ADE20K. Los datos disponibles son de latencia, memoria y paridad numerica.
+No se han publicado resultados de benchmarks de precisión (mIoU) en la información disponible. Sí se documentan métricas de velocidad y memoria medidas por el autor del paquete en una RTX 5060 Ti de 16 GB:
 
-Segmentacion sintetica 1024x2048 (RTX 5060 Ti 16 GB, sm_120):
+| Modelo | Entrada | Original fp32 (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Memoria pico portable (MiB alloc/reserved) |
+|---|---|---|---|---|---|---|
+| dinov2-b-linear-ade20k | 1024x2048 | 115 | 40,1 | 33,3 | 2,0x | 765 / 884 |
+| dinov2-l-linear-ade20k | 1024x2048 | 332 | 95,7 | 83,9 | 1,8x | 1181 / 1244 |
+| dinov2-s-linear-ade20k | 1024x2048 | 55,8 | 24,7 | 18,3 | 2,1x | 642 / 696 |
 
-| Modelo | Tiempo original fp32 (ms) | Original (ms) | Portable (ms) | Kernels (ms) | Aceleracion kernels vs original | Memoria pico portable (MiB alloc/res) | Memoria pico kernels (MiB alloc/res) |
-|---|---|---|---|---|---|---|---|
-| dinov2-s-linear-ade20k | 55,83 | 24,66 | 18,59 | 12,44 | 2,0x | 783 / 956 | 645 / 676 |
-| dinov2-b-linear-ade20k | 115,19 | 40,15 | 33,51 | 22,63 | 1,8x | 906 / 1144 | 771 / 904 |
-| dinov2-l-linear-ade20k | 332,04 | 95,67 | 84,11 | 56,78 | 1,7x | 1322 / 1364 | 1189 / 1244 |
+Rendimiento a tamaño fijo con backend `kernels`:
 
-Latencia y memoria a resoluciones fijas (tiempo ms / alloc MiB / reserved MiB):
+| Modelo | 480x640 | 720x1280 | 1080x1920 | 12 MP (3000x4000) |
+|---|---|---|---|---|
+| dinov2-b-linear-ade20k | 18,3 ms | 28,4 ms | 34,1 ms | 147,9 ms |
+| dinov2-l-linear-ade20k | 39,6 ms | 62,8 ms | 67,7 ms | 168,5 ms |
+| dinov2-s-linear-ade20k | 11,5 ms | 18,5 ms | 23,5 ms | 140,4 ms |
 
-| Modelo | Modo | 640x480 | 1280x720 | 1920x1080 | 12 MP (4000x3000) |
-|---|---|---|---|---|---|
-| dinov2-s-linear-ade20k | portable | 12,6 / 792 / 834 | 20,1 / 1088 / 1154 | 25,1 / 1101 / 1168 | 141,7 / 1160 / 1522 |
-| dinov2-s-linear-ade20k | kernels | 11,5 / 796 / 854 | 18,5 / 1092 / 1168 | 23,5 / 1105 / 1174 | 140,4 / 1163 / 1774 |
-| dinov2-b-linear-ade20k | portable | 22,5 / 922 / 1040 | 35,5 / 1217 / 1398 | 40,0 / 1230 / 1416 | 151,7 / 1289 / 1960 |
-| dinov2-b-linear-ade20k | kernels | 18,3 / 929 / 1080 | 28,4 / 1224 / 1438 | 34,1 / 1237 / 1456 | 147,9 / 1296 / 2000 |
-| dinov2-l-linear-ade20k | portable | 56,5 / 1330 / 1524 | 86,3 / 1624 / 1876 | 91,1 / 1638 / 1890 | 184,9 / 1697 / 2266 |
-| dinov2-l-linear-ade20k | kernels | 39,6 / 1338 / 1526 | 62,8 / 1632 / 1884 | 67,7 / 1645 / 1894 | 168,5 / 1704 / 2264 |
-
-Paridad con el codigo original: en CPU float32, max |diff| <= 0,002; en GPU float16, media <= 0,05 px y p99 <= 0,25 px.
+Tiempos de carga y primera llamada (512x512): la variante portable carga en 0,12-0,81 s frente a 4,02-12,01 s del original; la primera llamada tarda 0,06-0,16 s con `kernels`. TensorRT no mejora al backend `kernels` en estos tests (por ejemplo, 49,5 ms frente a 20,1 ms en ViT-B a 1024x2048) y consume más memoria (3367 MiB frente a 771 MiB).
 
 ## Requisitos de hardware
 
-- VRAM estimada: la variante ViT-S/14 necesita en torno a 0,8 GiB de memoria pico a 640x480 y hasta 1,2 GiB a 12 MP (portable); ViT-B/14 entre 0,9 y 1,3 GiB; ViT-L/14 entre 1,3 y 1,7 GiB. En imagenes de 3000x4000 probadas en fp16 se alcanzan 7,2-7,7 GiB pico asignados.
-- GPU recomendadas: los benchmarks se midieron en una RTX 5060 Ti de 16 GB (sm_120). Cualquier GPU NVIDIA con soporte CUDA y al menos 2-8 GiB de VRAM puede ejecutar las variantes S y B; ViT-L/14 conviene en GPUs de 8 GiB o mas para resoluciones altas.
-- Cabe en GPU de consumo: si, incluso en GPUs de gama media para las variantes S y B a resoluciones habituales (640x480 a 1920x1080).
-- Opciones de despliegue: paquete `fastforks` (backends `portable` y `kernels`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que es un modelo de vision y no de lenguaje.
-- Latencia y throughput: en `kernels` sobre RTX 5060 Ti, ViT-S/14 procesa 640x480 en 11,5 ms (unos 87 FPS teoricos) y 1920x1080 en 23,5 ms; ViT-B/14 en 18,3 ms y 34,1 ms respectivamente; ViT-L/14 en 39,6 ms y 67,7 ms. A 12 MP, las latencias suben a 140-168 ms.
+- VRAM estimada: 642-1181 MiB en fp16 con backend portable a 1024x2048; hasta 7,2-7,7 GiB de pico para imágenes de 12 MP (3000x4000) en fp16.
+- GPU recomendadas: cualquier GPU con soporte CUDA y al menos 8 GB de VRAM para resoluciones altas; RTX 4090, RTX 5060 Ti 16 GB, A100 o H100 para lotes grandes o 12 MP.
+- Cabe en GPU de consumo: sí, la variante ViT-S en fp16 ocupa 642 MiB a 1024x2048 y 7,2 GiB a 12 MP; una RTX 3060 de 12 GB es suficiente para la mayoría de resoluciones.
+- Opciones de despliegue: PyTorch nativo (backend `portable`), backend `kernels` del paquete `fastforks`, `torch.compile`, exportación ONNX + TensorRT. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión).
+- Latencia y throughput: 11,5-18,3 ms por imagen a 480x640 con `kernels` según variante; 140-148 ms a 12 MP. La carga del modelo es de 0,12-0,81 s en portable.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| fastforks/dinov2-linear (ViT-S/B/L) | no disponible (ViT-S/B/L) | cualquier H x W >= 1 | Segmentacion semantica (ADE20K, 150 clases) | Apache-2.0 | Pesos en dl.fbaipublicfiles.com; codigo en GitHub |
-| DINOv2 original (facebookresearch) | ViT-S/14: 21M; ViT-B/14: 86M; ViT-L/14: 300M (cifras publicas de DINOv2) | 518x518 tipico (parches 14x14) | Backbone auto-supervisado + cabezas de tarea | Apache-2.0 | GitHub y pesos oficiales |
-| SAM (Segment Anything) | no disponible | 1024x1024 tipico | Segmentacion promptable (no semantica) | Apache-2.0 | Pesos publicos |
+| Modelo | Tipo | Backbone | Clases | Contexto de entrada | Licencia | Uso comercial |
+|---|---|---|---|---|---|---|
+| fastforks/dinov2-linear | Sonda lineal DINOv2 | ViT-S/B/L/14 | 150 (ADE20K) | Cualquier H x W >= 1 | Apache-2.0 | Sí |
+| DINOv2 original (facebookresearch) | Backbone auto-supervisado | ViT-S/B/L/g/14 | N/A (representaciones) | Cualquier resolución | Apache-2.0 (código); pesos con términos propios | Verificar |
+| Segment Anything (SAM) | Segmentación promptable | ViT | N/A (máscaras genéricas) | 1024x1024 fijo | Apache-2.0 | Sí |
+| DeepLabv3+ | Segmentación semántica supervisada | ResNet / MobileNet | Configurable | Variable | BSD-3 / MIT | Sí |
 
-La comparativa con otros modelos de segmentacion semantica (por ejemplo, SegFormer o Mask2Former) no esta disponible en la informacion proporcionada.
+No se dispone de datos de mIoU comparativos en la información proporcionada para establecer una comparación de precisión con estas alternativas.
 
 ## Limitaciones y advertencias
 
-- No se publican metricas de calidad (mIoU) en la model card; no es posible evaluar la precision real frente a alternativas sin ejecutar el modelo.
-- El repositorio no aloja pesos: depende de la disponibilidad de los enlaces de Meta (dl.fbaipublicfiles.com) y de la verificacion SHA-256 para garantizar integridad.
-- La model card advierte que el paquete original es de "research-use" y que deben revisarse las cadenas de licencia antes de cualquier otro uso, aunque la licencia declarada es Apache-2.0 con uso comercial permitido.
-- Riesgo de sesgo: el backbone se entreno sobre LVD-142M, un conjunto de imagenes web curado por Meta y no liberado, por lo que pueden existir sesgos de dominio y geograficos no documentados.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero si puede producir segmentaciones erroneas en clases no representadas en ADE20K (solo 150 clases) o en dominios muy distintos al de entrenamiento.
-- Limitacion de idioma: no aplica (modelo de vision sin procesamiento de lenguaje).
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero la model card recomienda verificar las cadenas de licencia del codigo original de Meta antes de produccion.
-- Los benchmarks se midieron unicamente en una RTX 5060 Ti de 16 GB (sm_120); el rendimiento en otras GPU puede diferir.
-- El backend `kernels` esta optimizado para sm_120; en arquitecturas anteriores puede no ofrecer las mismas aceleraciones.
+- No se han publicado métricas de precisión (mIoU) en la información disponible; no es posible evaluar la calidad de segmentación sin ejecutar el modelo.
+- El modelo solo segmenta las 150 clases de ADE20K; no generaliza a clases no presentes en ese dataset sin reentrenamiento de la cabeza.
+- El backbone está congelado: no se adapta a dominios muy distintos (médico, satelital, industrial) sin una nueva sonda o ajuste fino.
+- Los pesos no se alojan en el repositorio; dependen de la disponibilidad de los servidores de Facebook AI y de la verificación SHA-256.
+- El paquete se describe como "research-use package"; aunque la licencia es Apache-2.0 y el uso comercial está marcado como permitido, conviene revisar las cadenas de licencia originales antes de producción.
+- El dataset de preentrenamiento LVD-142M no se ha publicado, lo que limita la reproducibilidad y el análisis de sesgos.
+- No hay información sobre sesgos demográficos o geográficos del backbone; DINOv2 se entrenó con imágenes web y puede heredar sesgos de esa fuente.
+- TensorRT no aporta ventajas frente al backend `kernels` en los tests documentados y consume más memoria.
+- No soporta procesamiento de lenguaje, audio ni vídeo de forma nativa; es exclusivamente un modelo de imagen.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/fastforks/dinov2-linear
-- Repositorio de codigo fastforks: https://github.com/kleinicke/fastforks
-- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernels
-- Codigo original de DINOv2 (commit 7764ea0f912e): https://github.com/facebookresearch/dinov2
-- Documentacion de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Card TOML con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/segmentation/models/dinov2_linear/card.toml
+- Repositorio Hugging Face: https://huggingface.co/fastforks/dinov2-linear
+- Código del paquete fastforks: https://github.com/kleinicke/fastforks
+- Kernels del backend: https://huggingface.co/fastforks/kernels
+- Código original DINOv2: https://github.com/facebookresearch/dinov2 (commit `7764ea0f912e`)
+- Pesos ViT-S/14: https://dl.fbaipublicfiles.com/dinov2/dinov2_vits14/dinov2_vits14_pretrain.pth
+- Cabeza lineal ADE20K ViT-S/14: https://dl.fbaipublicfiles.com/dinov2/dinov2_vits14/dinov2_vits14_ade20k_linear_head.pth
+- Pesos ViT-B/14: https://dl.fbaipublicfiles.com/dinov2/dinov2_vitb14/dinov2_vitb14_pretrain.pth
+- Cabeza lineal ADE20K ViT-B/14: https://dl.fbaipublicfiles.com/dinov2/dinov2_vitb14/dinov2_vitb14_ade20k_linear_head.pth
+- Pesos ViT-L/14: https://dl.fbaipublicfiles.com/dinov2/dinov2_vitl14/dinov2_vitl14_pretrain.pth
+- Cabeza lineal ADE20K ViT-L/14: https://dl.fbaipublicfiles.com/dinov2/dinov2_vitl14/dinov2_vitl14_ade20k_linear_head.pth
 - Evidencia de licencia: https://github.com/facebookresearch/dinov2/blob/7764ea0f912e53c92e82eb78a2a1631e92725fc8/README.md#L660
-- Pesos ViT-S/14 backbone: https://dl.fbaipublicfiles.com/dinov2/dinov2_vits14/dinov2_vits14_pretrain.pth
-- Pesos ViT-S/14 cabeza ADE20K: https://dl.fbaipublicfiles.com/dinov2/dinov2_vits14/dinov2_vits14_ade20k_linear_head.pth
-- Pesos ViT-B/14 backbone: https://dl.fbaipublicfiles.com/dinov2/dinov2_vitb14/dinov2_vitb14_pretrain.pth
-- Pesos ViT-B/14 cabeza ADE20K: https://dl.fbaipublicfiles.com/dinov2/dinov2_vitb14/dinov2_vitb14_ade20k_linear_head.pth
-- Pesos ViT-L/14 backbone: https://dl.fbaipublicfiles.com/dinov2/dinov2_vitl14/dinov2_vitl14_pretrain.pth
-- Pesos ViT-L/14 cabeza ADE20K: https://dl.fbaipublicfiles.com/dinov2/dinov2_vitl14/dinov2_vitl14_ade20k_linear_head.pth
+- Paper DINOv2 (Oquab et al., 2023): no disponible en la información proporcionada

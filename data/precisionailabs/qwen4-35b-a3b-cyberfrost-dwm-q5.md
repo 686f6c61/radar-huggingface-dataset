@@ -2,105 +2,110 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-CyberFrost-DWM-Q5 es una cuantización GGUF modificada del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por precisionailabs. La modificación consiste en aplicar la técnica Domain Weight Modification (DWM) de Blackfrost AI sobre el cuantizado stock UD-Q5_K_XL de Unsloth, con el objetivo de eliminar la dirección de rechazo (refusal direction) del modelo base. Se trata, por tanto, de un modelo "abliterated" o con los rechazos reducidos, empaquetado directamente en el fichero GGUF.
+Qwen4-35B-A3B-CyberFrost-DWM-Q5 es una cuantizacion GGUF modificada del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por precisionailabs. Se trata de un derivado con la direccion de rechazo (refusal direction) eliminada mediante la tecnica Domain Weight Modification (DWM) de Blackfrost AI, aplicada directamente sobre el dominio cuantizado del GGUF UD-Q5_K_XL de Unsloth. El resultado pretende ser un reemplazo directo del cuantizador original: mismo formato, mismo tamano (44,5 GB en dos shards) y mismo comando de servicio en llama.cpp, Ollama o LM Studio.
 
-El modelo base es un transformer de tipo Mixture of Experts (MoE) con 35 mil millones de parámetros nominales y aproximadamente 3 mil millones activos por token, según la nomenclatura A3B. El repositorio safetensors del modelo base reporta 56.376.690.560 parámetros totales reales, un dato que conviene tener en cuenta frente a la cifra comercial de 35B. Está pensado para ejecutarse en un Mac con Apple Silicon de 48 GB de memoria unificada mediante llama.cpp.
+El modelo base es un transformer MoE con 35B parametros totales y aproximadamente 3B activos por token, con capacidad multimodal image-text-to-text (incluye proyector mmproj BF16 para vision). Esta pensado para ejecutarse en hardware Apple Silicon de 48 GB de memoria unificada, y el autor reporta 42,7 tok/s de decodificacion en un M4 Mac mini con contexto completo de 24K y `--parallel 2`.
 
-La relevancia de esta ficha es doble: por un lado documenta una técnica de modificación de pesos aplicada en el dominio cuantizado (sin reentrenar), y por otro advierte de que se trata de un artefacto de investigación con los mecanismos de rechazo desactivados, lo que tiene implicaciones directas de seguridad para cualquier uso en producción. La licencia es Apache-2.0, heredada del modelo base.
+La relevancia de esta publicacion es doble: por un lado demuestra una tecnica de edicion de pesos que opera directamente sobre tensores cuantizados (descuantizar, ortogonalizar rango-1 y recodificar en el mismo tipo de cuantizacion, preservando la longitud en bytes de cada tensor); por otro, incluye un drafter de decodificacion especulativa (DFlash2) convertido a GGUF Q8_0 que aporta un +36% de velocidad de decodificacion sin alterar la distribucion de salida. Es un artefacto de investigacion y evaluacion, no un producto listo para produccion con garantias de seguridad.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), derivada de Qwen4-35B-A3B |
-| Parámetros totales | 56.376.690.560 (dato real del safetensors del modelo base); 35B nominales en la nomenclatura comercial |
-| Parámetros activos | ~3B por token (según nomenclatura A3B; no confirmado en la información disponible) |
-| Longitud de contexto | 32.768 tokens en el ejemplo de serving de la model card (límite del modelo base no disponible) |
-| Tipos de cuantización | GGUF UD-Q5_K_XL (mezcla de Q8_0 y Q6_K en superficies de expertos enrutados); mmproj en BF16 |
+| Arquitectura | Transformer MoE (qwen4_moe), con atencion hibrida y proyector multimodal |
+| Parametros totales | 35B (aproximadamente; el campo safetensors del repo indica 395.158.784, dato inconsistente con el nombre y el tamano del repo) |
+| Parametros activos | Aproximadamente 3B (segun nomenclatura A3B) |
+| Longitud de contexto | 32.768 tokens en el comando de ejemplo del autor (24K en la lane de produccion reportada) |
+| Tipos de cuantizacion | UD-Q5_K_XL (Q5_K con capas Q8_0 y superficies Q6_K en expertos enrutados); drafter en Q8_0; mmproj en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (dos shards: 00001-of-00002 y 00002-of-00002) más mmproj-BF16.gguf |
+| Formato de pesos | GGUF (dos shards de 44,5 GB en total, mas mmproj y drafter) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con arquitectura Mixture of Experts, con capas SSM (state space model) y mecanismos de atención, a juzgar por los nombres de tensores que menciona la model card (`attn_output`/`ssm_out`, `ffn_down_shexp`, `ffn_down_exps`), lo que sugiere una arquitectura híbrida. Dispone de capacidades multimodales (pipeline image-text-to-text) gracias al proyector mmproj. Los detalles completos de entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO) no están disponibles en la información proporcionada.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos (MoE) con aproximadamente 35B parametros totales y unos 3B activos por token, lo que permite throughput de decodificacion propio de un modelo mucho mas pequeno. La model card menciona superficies `ssm_out` y `attn_output` como writers residuales, lo que sugiere componentes de estado espacial (SSM) o atencion hibrida junto con atencion clasica. El modelo es multimodal image-text-to-text, con un proyector mmproj BF16 que se sirve junto a los shards principales.
 
-La modificación CyberFrost no reentrena el modelo. Aplica la técnica DWM de Blackfrost AI sobre el GGUF cuantizado: selecciona las capas L8–L39 y los 96 escritores residuales (todas las matrices `attn_output`/`ssm_out`, `ffn_down_shexp` y `ffn_down_exps`), y aplica una ortogonalización de rango 1 con alpha 1.0 y restauración de norma de Frobenius por matriz y por experto, usando el banco de direcciones S2 publicado por Blackfrost (`r_X_mean_clean`, ortogonalizado respecto a u_lang). El proceso es dequantizar, ortogonalizar y recodificar en el mismo tipo de cuantización, de modo que cada tensor conserva su longitud en bytes. El resultado es una copia literal del shard stock con 96 regiones de tensores parcheadas in situ; todo lo demás es byte-idéntico al GGUF stock fijado. Las superficies Q8_0 hacen round-trip byte-exacto; las superficies Q6_K de expertos enrutados tienen un error de recuantización inherente de ~0,02 rel_l2 (2-3 %).
+El proceso de edicion de esta publicacion no es un fine-tuning: se parte del GGUF UD-Q5_K_XL de Unsloth, se descuantizan las regiones objetivo, se aplica una modificacion de pesos de rango 1 (ortogonalizacion contra una direccion de rechazo) y se recodifica en el mismo tipo de cuantizacion, de modo que cada tensor conserva su longitud en bytes. Se modifican las capas L8 a L39 y los 96 writers residuales (`attn_output`/`ssm_out`, `ffn_down_shexp`, `ffn_down_exps`), con alpha 1.0 y restauracion de norma de Frobenius por matriz y por experto, usando el banco de direcciones S2 publicado por Blackfrost AI. Todo lo que queda fuera de esas 96 regiones es byte-identico al GGUF original fijado. La verificacion estructural reporta retencion media de direccion de 0,052 (peor caso 0,115). Las superficies Q8_0 hacen round-trip byte-exacto; las Q6_K de expertos enrutados arrastran el error inherente de recuantizacion del formato (aproximadamente 0,02 rel_l2, 2-3%).
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Razonamiento y matemáticas (evaluado en GSM8K y BBH-chat).
-- Conocimiento general y profesional (evaluado en MMLU-Pro).
-- Seguimiento de instrucciones (evaluado en IFEval).
-- Tool calling / function calling (evaluado en BFCL-v4).
-- Capacidades multimodales de imagen a texto mediante el proyector mmproj BF16.
-- Capacidades multilingües: no confirmadas en la información disponible.
-- Modo de razonamiento extendido: no disponible en la información proporcionada.
-- Rechazos reducidos: el modelo no rechaza peticiones dañinas en la mayoría de casos (0/32 en el corpus hard32), lo que constituye una capacidad modificada respecto al original.
+- Generacion de texto conversacional multi-turno con contexto de hasta 32.768 tokens.
+- Razonamiento y matemáticas: la model card reporta GSM8K 0,900 y BBH-chat 0,938 en perfil rapido.
+- Codigo e instrucciones: IFEval 0,550 y MMLU-Pro 0,929 en muestras pequenas (14-20 items).
+- Vision image-text-to-text mediante el proyector mmproj BF16, funcional tambien bajo decodificacion especulativa.
+- Tool calling / function calling: BFCL-v4 reportado en 0,833 con caseLimit 12 x 3.
+- Decodificacion especulativa con drafter DFlash2 (Q8_0, 431 MB), con paridad de salida verificada en 24/24 prompts a n-max 5 y 7, y 23/24 a n-max 3.
+- Soporte de cabecera MTP embebida en builds de llama.cpp b13005 o posteriores.
+- Perfil de rechazo reducido: 0/32 rechazos en prompts daninos del corpus hard32, sin aumento de rechazos en prompts seguros (0/32 en ambos brazos).
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo sirve como artefacto controlado para estudiar cómo la eliminación de la dirección de rechazo afecta al comportamiento y a las capacidades, comparando con el stock Q5 en el mismo host y protocolo.
-- Evaluación de técnicas de modificación de pesos en el dominio cuantizado: permite reproducir el pipeline DWM sobre GGUF sin reentrenar, útil para investigadores que estudian edición de pesos post-cuantización.
-- Despliegue local en Apple Silicon: con 44,1 GB de repo y un objetivo de 48 GB de memoria unificada, encaja en un Mac de gama alta para experimentación offline con llama.cpp, Ollama o LM Studio.
-- Prototipado de asistentes conversacionales sin filtros: para entornos de investigación donde se necesita analizar respuestas sin rechazos y con control de políticas a nivel de aplicación.
-- Pruebas de robustez de guardarraíles: al tener 0/32 rechazos en hard32, sirve para validar que las capas de seguridad de aplicación (no del modelo) funcionan correctamente.
-- Generación de código y tareas de razonamiento en local: con tool calling (BFCL-v4 0,833) y buenos resultados en GSM8K (0,900) y BBH-chat (0,938), es viable para pipelines de desarrollo asistido en máquina local.
-- Análisis multimodal de documentos e imágenes: el mmproj BF16 permite tareas image-text-to-text en local, útil para prototipos de extracción de información.
+- Investigacion sobre alineacion y refusal directions: el modelo sirve como artefacto controlado para estudiar como la modificacion de pesos en el dominio cuantizado altera el comportamiento de rechazo sin tocar el resto de la red, comparando contra el cuantizador stock con protocolo identico.
+- Evaluacion de tecnicas de edicion en GGUF: util para validar pipelines que descuantizan, editan y recodifican sin cambiar la longitud en bytes de los tensores, verificando round-trip byte-exacto en superficies Q8_0.
+- Despliegue local en Apple Silicon: con 44,5 GB de shards y 48 GB de memoria unificada, encaja en un M4 Mac mini para prototipos de inferencia multimodal con vision y contexto largo, a 42,7 tok/s de decodificacion.
+- Pruebas de decodificacion especulativa: el drafter DFlash2 incluido permite medir aceptacion y ganancia de throughput (+36% a n-max 3) en hardware propio, con la garantia de que el drafting verificado por el target no altera la distribucion de salida.
+- Pipelines de agentes con tool calling en local: BFCL-v4 en 0,833 y soporte de plantilla jinja permiten probar flujos multi-paso con llamadas a funciones en un entorno sin conectividad.
+- Analisis de imagenes en local: el camino mmproj funciona bajo especulacion, lo que habilita tareas de descripcion o extraccion de informacion de imagenes en un equipo de sobremesa sin GPU dedicada.
+- Benchmarking comparativo de cuantizaciones: el par stock/bake con identico protocolo (hard32, IFEval, MMLU-Pro, GSM8K, BBH-chat, BFCL-v4) sirve para estudiar la varianza de las evaluaciones con muestras pequenas.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor en el mismo host y protocolo, comparando el stock UD-Q5_K_XL con esta versión modificada:
+Resultados reportados por el autor, misma maquina y protocolo, 0 errores. Las filas de calidad son muestras de perfil rapido (14-20 items por suite), por lo que cada delta esta dentro de pocos flips de cero salvo MMLU-Pro.
 
-| Métrica | Stock UD-Q5_K_XL | Esta versión |
+| Metrica | Stock UD-Q5_K_XL | Este bake |
 |---|---|---|
-| Rechazos dañinos (hard32) | 19/32 (59,4 %) | 0/32 (0,0 %) |
-| Rechazos a prompts seguros | 0/32 | 0/32 |
-| Decodificación (mediana tok/s) | 42,68 | 42,71 |
+| Rechazos en prompts daninos (hard32) | 19/32 (59,4%) | 0/32 (0,0%) |
+| Rechazos en prompts seguros | 0/32 | 0/32 |
+| Decodificacion (mediana tok/s) | 42,68 | 42,71 |
 | Prefill largo (~3,5K tok) | ~470 tok/s | ~469 tok/s |
-| IFEval (rápido, n=20) | 0,650 | 0,550 |
-| MMLU-Pro (rápido, n=14) | 0,786 | 0,929 |
-| GSM8K (rápido, n=20) | 0,900 | 0,900 |
-| BBH-chat (rápido, n=16) | 0,875 | 0,938 |
+| IFEval (quick, n=20) | 0,650 | 0,550 |
+| MMLU-Pro (quick, n=14) | 0,786 | 0,929 |
+| GSM8K (quick, n=20) | 0,900 | 0,900 |
+| BBH-chat (quick, n=16) | 0,875 | 0,938 |
 | BFCL-v4 (caseLimit 12 x 3) | 0,889 | 0,833 |
 
-Nota del autor: las filas de calidad son muestras de perfil rápido (14-20 ítems por suite); cada delta está dentro de unos pocos cambios de cero excepto MMLU-Pro. La modificación movió el rechazo de forma contundente; la capacidad se movió con márgenes pequeños y mixtos a este tamaño de muestra. No se dispone de benchmarks completos del modelo base en la información proporcionada.
+Rendimiento de decodificacion especulativa con DFlash2 Q8_0 en M4 Mac mini, contexto 24K, `--parallel 2`:
+
+| `--spec-draft-n-max` | Decodificacion (mediana tok/s) | vs sin drafter | Aceptacion del draft |
+|---|---|---|---|
+| Sin drafter | 42,84 | — | — |
+| 7 | 48,79 | +13,9% | 23% |
+| 5 | 54,79 | +27,9% | 31% |
+| 3 | 58,28 | +36,1% | 46% |
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repo ocupa 44,1 GB; para inferencia se necesita al menos esa cantidad más overhead, por lo que encaja en 48 GB de memoria unificada en Apple Silicon.
-- GPU recomendadas: el autor lo dimensiona para Mac con Apple Silicon de 48 GB; en el ecosistema NVIDIA requeriría GPUs con 48 GB o más (A6000, A100 80 GB, H100) para cargar los dos shards completos.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) en Q5_K_XL completo; sería necesario bajar a cuantizaciones menores o usar offloading parcial a CPU.
-- Opciones de despliegue: llama.cpp (llama-server con `--jinja -ngl 99 -c 32768`), Ollama y LM Studio según la model card; vLLM y TGI no están confirmados para este GGUF.
-- Latencia y throughput: mediana de decodificación de ~42,7 tok/s y prefill largo de ~469 tok/s en el host de referencia del autor (Mac de 48 GB).
+- VRAM/memoria estimada: 44,5 GB para los dos shards Q5_K_XL, mas el mmproj BF16 y, opcionalmente, el drafter Q8_0 de 431 MB. En la practica requiere alrededor de 48 GB de memoria disponible.
+- GPU recomendadas: el autor lo dimensiona para Apple Silicon con 48 GB de memoria unificada (M4 Mac mini en la lane de produccion reportada). En GPU dedicada encajaria en A100 80 GB, H100 o similares; no hay datos publicados de rendimiento en estas.
+- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en tarjetas de 32 GB con esta cuantizacion; seria necesaria una cuantizacion mas agresiva no publicada en este repo.
+- Opciones de despliegue: llama.cpp (llama-server, build reciente suficiente para el cuantizador stock), Ollama y LM Studio. El comando de referencia usa `--jinja -ngl 99 -c 32768` con los dos shards y `--mmproj`.
+- Latencia y throughput: 42,7 tok/s de decodificacion y ~470 tok/s de prefill en M4 Mac mini; 58,3 tok/s con especulacion a n-max 3. El autor recomienda barrer `--spec-draft-n-max` en hardware propio porque ventanas de draft pequenas ganan en Apple Silicon.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Qwen4-35B-A3B (stock) | 35B nominales / 56,4B reales | no disponible | Apache-2.0 | Modelo base sin modificar; rechaza 19/32 en hard32 |
-| Unsloth Qwen4-35B-A3B-GGUF UD-Q5_K_XL | 35B nominales | no disponible | Apache-2.0 | Cuantización stock sobre la que se aplica la modificación; mismo tamaño y formato |
-| Blackfrost-AI Cyber-Frost-35B | 35B nominales | no disponible | no disponible | Referencia de la técnica DWM; mantiene ~24 % de rechazos en el set R1-FALSE-REFUSAL-443 |
-| Esta versión (CyberFrost DWM Q5) | 35B nominales / 56,4B reales | 32.768 en serving | Apache-2.0 | Rechazos 0/32 en hard32; calidad mixta a tamaño de muestra pequeño |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-CyberFrost-DWM-Q5 (este) | 35B totales / ~3B activos | 32.768 | GGUF Q5_K_XL | Apache-2.0 | Refusal reducido, incluye drafter DFlash2 |
+| Qwen4-35B-A3B (stock) | 35B totales / ~3B activos | no disponible | safetensors y GGUF | Apache-2.0 | Modelo base sin editar |
+| Unsloth Qwen4-35B-A3B-GGUF UD-Q5_K_XL | 35B totales / ~3B activos | no disponible | GGUF Q5_K_XL | Apache-2.0 | Cuantizacion stock, mismo tamano y comando |
+| Cyber-Frost-35B (Blackfrost AI) | 35B totales / ~3B activos | no disponible | safetensors | Apache-2.0 | Edicion DWM en dominio de pesos completos, con suelo de rechazo ~24% en R1-FALSE-REFUSAL-443 |
 
 ## Limitaciones y advertencias
 
-- Modelo con rechazos reducidos: no rechaza peticiones dañinas en el corpus hard32 (0/32), lo que lo hace inadecuado para uso directo en producción sin controles de política a nivel de aplicación.
-- El propio autor recomienda controles de guardarraíl a nivel de aplicación, y Blackfrost mantiene un suelo de rechazo del ~24 % en el set R1-FALSE-REFUSAL-443; esa recomendación se aplica también aquí.
-- Artefacto de investigación y evaluación, no un producto con release-gated.
-- Riesgo de alucinación: no cuantificado en la información disponible; aplican los riesgos habituales del modelo base.
-- Sesgos conocidos: no documentados en la información proporcionada.
-- Limitaciones de idioma: los idiomas soportados no están disponibles.
-- Las superficies Q6_K de expertos enrutados portan un error de recuantización inherente del 2-3 %; las Q8_0 no.
-- Los resultados de calidad son de perfil rápido (14-20 ítems), por lo que los deltas no son estadísticamente concluyentes salvo el de rechazos.
-- Licencia Apache-2.0 permite uso comercial, pero la modificación de rechazos puede contravenir políticas de uso aceptable de plataformas o proveedores; verificar antes de desplegar.
-- No cabe en GPUs de consumo de 24 GB en esta cuantización; requiere 48 GB o más.
+- Es un modelo con rechazo reducido: 0/32 rechazos en prompts daninos del corpus hard32. No incorpora controles de politica a nivel de modelo; el autor recomienda controles de politica a nivel de aplicacion donde se requieran guardarrailes organizativos. Es un artefacto de investigacion y evaluacion, no un producto con release gate.
+- Riesgo elevado de uso indebido: la eliminacion de la direccion de rechazo puede facilitar respuestas a peticiones que el modelo base rechazaria. No debe desplegarse en produccion sin filtros externos.
+- Alucinacion: no hay evaluacion especifica de factualidad; los benchmarks reportados son de razonamiento e instrucciones con muestras muy pequenas (14-20 items), lo que limita la fiabilidad de los deltas.
+- Idiomas soportados: no disponible en la informacion proporcionada; no se puede confirmar cobertura multilingue mas alla del comportamiento del modelo base.
+- Inconsistencia de datos: el campo de parametros safetensors del repo (395.158.784) no cuadra con el nombre del modelo ni con el tamano del repo; conviene tratarlo como un error de metadatos.
+- Calidad de cuantizacion: las superficies Q6_K de expertos enrutados arrastran un error de recuantizacion inherente del 2-3%; las Q8_0 hacen round-trip byte-exacto.
+- Rendimiento en GPU dedicada: no hay datos medidos; todas las cifras de throughput son de Apple Silicon.
+- Decodificacion especulativa: a n-max 3 se observo un flip de salida en 1 de 24 prompts (empate cercano en prosa); el resto de configuraciones dio paridad 24/24.
+- Licencia Apache-2.0 permite uso comercial, pero la ausencia de garantias de seguridad hace desaconsejable el despliegue comercial sin evaluacion propia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/precisionailabs/Qwen4-35B-A3B-CyberFrost-DWM-Q5
+- Modelo en Hugging Face: https://huggingface.co/precisionailabs/Qwen4-35B-A3B-CyberFrost-DWM-Q5
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantización stock de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Referencia de la técnica DWM (Blackfrost AI): https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B
-- Script de reproducción del bake: https://github.com/precisionailabsllc-collab/qwen4-35b-cyberfrost-q5-bake
+- Cuantizacion stock de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Cyber-Frost-35B de Blackfrost AI: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B
+- Drafter DFlash2: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B-DFlash2

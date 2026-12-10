@@ -2,86 +2,88 @@
 
 ## Resumen
 
-LFM2.5-350M-Base es un modelo de lenguaje de tipo decoder, preentrenado y sin ajuste de instrucciones, desarrollado originalmente por Liquid AI. Esta ficha concreta corresponde a la republicación que el colectivo `litert-community` hace del modelo base, empaquetado en el formato `.litertlm` de LiteRT-LM para su ejecución en dispositivos de borde (moviles Android, Linux y macOS). El modelo resuelve el problema de desplegar generacion de texto en hardware sin GPU dedicada, aprovechando aceleradores integrados como la NPU Hexagon de Qualcomm o la TPU Tensor de Google.
+LFM2.5-350M-Base es un modelo de lenguaje de tipo decoder-only desarrollado por LiquidAI, empaquetado por la comunidad litert-community para su despliegue en dispositivos edge mediante LiteRT-LM. Se trata de un modelo base preentrenado (no ajustado para instrucciones) de 354 millones de parámetros con una arquitectura híbrida LFM2.5 que combina capas de convolución corta con capas de atención completa. Su ventana de contexto es de 2.048 tokens.
 
-La arquitectura es un transformer hibrido de 16 capas que combina 10 capas de convolucion corta con 6 capas de atencion GQA completa, con un tamano oculto de 1.024 y un vocabulario de 65.536 tokens. Cuenta con 0,354 mil millones de parametros (354M) y una ventana de contexto de 2.048 tokens. Es relevante ahora porque demuestra que modelos de menos de 400M pueden ejecutarse con descarga total de operadores (100%) sobre NPU y TPU de moviles de ultima generacion, abriendo la puerta a inferencia local de bajo consumo.
+El modelo resuelve el problema del despliegue de LLMs en hardware de consumo y dispositivos móviles, ofreciendo bundles precompilados en formato `.litertlm` para CPU portátil (XNNPACK), NPU Qualcomm Snapdragon SM8850 (Hexagon HTP v81) y Google Tensor G6. Incluye compilación AOT (ahead-of-time) con offload de operadores del 100% en una sola partición para los targets NPU, lo que permite inferencia acelerada por hardware en dispositivos como el Galaxy S26 Ultra.
 
-Al tratarse de un modelo `-Base` preentrenado, no es un asistente ajustado por instrucciones: genera continuaciones de texto a partir de un prompt crudo y requiere modo sesion (sin plantilla de chat) para funcionar correctamente.
+Es relevante ahora porque demuestra la viabilidad de ejecutar modelos de lenguaje en NPUs móviles con cuantización int8 y sin dependencia de GPUs dedicadas, abriendo la puerta a aplicaciones de generación de texto completamente locales y con baja latencia. El modelo soporta nueve idiomas y se distribuye bajo la licencia LFM Open License v1.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido LFM2.5: 16 capas (10 short-conv + 6 full GQA), hidden 1.024 |
-| Parametros totales | 0,354B (354M) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | LFM2.5 híbrida: 16 capas (10 short-conv, 6 full GQA), decoder-only |
+| Parámetros totales | 354 millones (0,354B) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | int8 (pesos `dynamic_wi8_afp32`, activaciones fp32) |
+| Tipos de cuantización | int8 (dynamic_wi8_afp32) para CPU; AOT-compiled para NPU |
 | Idiomas soportados | en, ar, zh, fr, de, ja, ko, es, pt |
-| Licencia | LFM Open License v1.0 (`lfm1.0`, categoria `other`) |
-| Formato de pesos | `.litertlm` (LiteRT-LM), con TFLite + pesos externalizados mmap |
+| Licencia | LFM Open License v1.0 |
+| Formato de pesos | `.litertlm` (bundle LiteRT-LM con TFLite interno) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura LFM2.5, un diseno hibrido que intercala capas de convolucion corta (short-conv) con capas de atencion de grupo de consultas (GQA) completa. De las 16 capas, 10 son convolucionales y 6 son de atencion, lo que reduce el coste computacional frente a un transformer denso clasico manteniendo capacidad de modelado de secuencias. El tamano oculto es de 1.024 y el vocabulario de 65.536 tokens.
+La arquitectura es un transformer decoder-only híbrido de 16 capas que alterna 10 capas de convolución corta (short-conv) con 6 capas de atención completa con GQA (grouped query attention). La dimensión oculta es de 1.024 y el vocabulario de 65.536 tokens. Esta combinación busca reducir el coste computacional de la atención en contextos cortos manteniendo capacidad expresiva, lo que resulta adecuado para inferencia en dispositivos con recursos limitados.
 
-Los bundles incluidos en este repositorio son conversiones del modelo base `LiquidAI/LFM2.5-350M-Base` a LiteRT-LM. El bundle CPU usa cuantizacion int8 con pesos dinamicos y activaciones fp32, con buckets de prefill de 1024 a 1 y KV cache de 2.048. Los bundles para NPU (Qualcomm SM8850 Hexagon HTP v81) y TPU (Google Tensor G6) estan compilados AOT con un unico subgrafo de tipo `DISPATCH_OP` y un embedder sin `DEQUANTIZE`, logrando un 100% de offload de operadores en una sola particion. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+El modelo es un checkpoint base preentrenado, sin ajuste por instrucciones ni RLHF/DPO. No se dispone de información sobre el número de tokens de entrenamiento ni la composición del dataset en la documentación proporcionada. La innovación técnica destacable es el empaquetado para LiteRT-LM con compilación AOT para NPUs específicas (Qualcomm SM8850 y Google Tensor G6), logrando un offload del 100% de operadores en una única partición y eliminando operaciones de dequantización en el embedder para los targets NPU.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva y continuacion de prompts crudos (modelo base, no instruct).
-- Razonamiento y generacion de codigo a nivel de modelo base (sin ajuste especifico verificado).
-- Capacidades multilingues en 9 idiomas: ingles, arabe, chino, frances, aleman, japones, coreano, espanol y portugues.
-- Ejecucion en CPU via XNNPACK en Android arm64, Linux y macOS.
-- Ejecucion acelerada en NPU Qualcomm Hexagon HTP v81 (Snapdragon SM8850) con 100% de offload.
-- Ejecucion acelerada en TPU Google Tensor G6 (familia Pixel 11) con 100% de offload.
-- Modo sesion (`create_session`) para prompts crudos, evitando el envoltorio de plantilla de chat.
-- No dispone de tool calling, function calling ni modo thinking documentados en la informacion disponible.
+- Generación de texto autoregresiva en modo continuación de texto (modelo base, no instrucciones).
+- Capacidades multilingües en nueve idiomas: inglés, árabe, chino, francés, alemán, japonés, coreano, español y portugués.
+- Inferencia en CPU portátil (Android arm64, Linux, macOS) mediante XNNPACK con soporte multihilo.
+- Inferencia acelerada por NPU en Qualcomm Snapdragon SM8850 y Google Tensor G6.
+- Soporte de sesión de texto plano (`create_session`) para prompts sin envoltura de chat template.
+- No dispone de tool calling, function calling ni capacidades de agente por ser un modelo base.
+- No dispone de modo thinking, visión ni audio.
+- No dispone de razonamiento multi-paso ni capacidades de instrucción.
 
 ## Casos de uso
 
-- Autocompletado de texto en aplicaciones moviles: el bundle CPU int8 de 383,6 MB permite generar continuaciones de texto en Android arm64 sin conexion, usando 4 hilos XNNPACK y contexto de 2.048 tokens.
-- Asistentes de escritura offline en el dispositivo: al ejecutarse en NPU Hexagon o TPU Tensor G6 con offload total, se puede integrar en apps de teclado o edicion de texto con bajo consumo energetico.
-- Prototipado de pipelines de generacion en Linux y macOS: la version Python `litert-lm` permite probar continuaciones de texto localmente antes de desplegar en movil.
-- Investigacion en modelos hibridos de borde: el repositorio incluye `recipe/` con el `ModelExtension` de `litert-torch`, el script de build y el verificador de paridad, util para reproducir y estudiar el proceso de exportacion.
-- Filtrado y clasificacion de texto ligera en el dispositivo: con 354M parametros y contexto de 2.048 tokens se puede usar como base para tareas de puntuacion o continuacion controlada en entornos sin servidor.
-- Educacion y demos de inferencia on-device: el tamano reducido de los bundles (383,6 MB a 711,5 MB) facilita su distribucion en talleres y pruebas de concepto sobre moviles de gama alta.
+- Autocompletado de texto en aplicaciones móviles: el modelo puede ejecutarse localmente en Android arm64 mediante XNNPACK para sugerir continuaciones de texto en editores, con una ventana de 2.048 tokens suficiente para párrafos y contextos cortos.
+- Procesamiento de texto en el dispositivo sin conexión: aplicaciones de notas o mensajería pueden generar resúmenes o continuaciones sin enviar datos a la nube, aprovechando el bundle int8 de 383,6 MB que cabe en almacenamiento móvil.
+- Prototipado de pipelines de generación de texto en edge: investigadores pueden validar flujos de inferencia en Linux o macOS con el bundle CPU antes de desplegar en NPU, usando la API Python de litert-lm.
+- Aplicaciones multilingües embebidas: el soporte de nueve idiomas permite construir correctores ortográficos o generadores de texto en dispositivos para mercados con idiomas como árabe, japonés o coreano, sin depender de servicios externos.
+- Inferencia acelerada en smartphones de gama alta: el bundle AOT para Qualcomm SM8850 permite ejecutar el modelo en la NPU Hexagon del Galaxy S26 Ultra con offload completo de operadores, adecuado para aplicaciones que requieren baja latencia y eficiencia energética.
+- Investigación en despliegue en Tensor G6: el bundle AOT para Google Tensor G6 permite a desarrolladores evaluar el rendimiento de modelos híbridos en la NPU de dispositivos Pixel futuros, con verificación de paridad incluida en el directorio `recipe/`.
+- Generación de texto en sistemas embebidos Linux: el bundle CPU portátil permite integrar el modelo en dispositivos Linux arm64 sin GPU, como Raspberry Pi o placas industriales, para tareas de continuación de texto y generación condicionada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta metricas de offload de operadores: 100% de offload en NPU Qualcomm SM8850 (prefill_128 2039/2039, decode 1029/1029) y 100% en TPU Google Tensor G6 (prefill_128 2128/2128, decode 1123/1123), ambas en una sola particion.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el bundle CPU int8 ocupa 383,6 MB; el de NPU Qualcomm 445,6 MB; el de TPU Tensor G6 711,5 MB. Al ser modelos de borde, se ejecutan en memoria unificada del dispositivo, no en VRAM dedicada.
-- GPU recomendadas: no aplica; el modelo esta disenado para CPU, NPU y TPU integradas.
-- Cabe en consumer GPU: no es el objetivo del empaquetado; el formato `.litertlm` esta orientado a dispositivos de borde.
-- Opciones de despliegue: LiteRT-LM (CLI `litert_lm_advanced_main` y libreria Python `litert-lm`), con backends CPU/XNNPACK, Qualcomm Hexagon HTP v81 y Google Tensor G6 TPU.
-- Dispositivos verificados: Google Pixel 11 Pro (CPU y TPU Tensor G6), Samsung Galaxy S26 Ultra (CPU y NPU SM8850), Samsung Galaxy S26 Exynos 2600 (CPU), ademas de Linux y macOS en CPU.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/RAM estimada para inferencia: el bundle CPU int8 ocupa 383,6 MB; el bundle Qualcomm SM8850 ocupa 445,6 MB; el bundle Google Tensor G6 ocupa 711,5 MB.
+- GPU recomendadas: no aplica; el modelo está diseñado para CPU y NPU, no para GPU dedicada.
+- Cabe en consumer GPU: no aplica directamente, pero el tamaño de 354M parámetros permitiría inferencia en GPU de consumo si se convirtiera a otros formatos, aunque no se proporcionan bundles para ello.
+- Opciones de despliegue: LiteRT-LM (CLI `litert_lm_advanced_main`, API Python `litert-lm`, integración Android Kotlin/C++), backend CPU XNNPACK, backend NPU Qualcomm Hexagon HTP v81 y Google Tensor G6.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. Se menciona offload del 100% de operadores en NPU con partición única, pero sin cifras de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato/backend | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato edge | NPU soportada |
 |---|---|---|---|---|---|
-| LFM2.5-350M-Base (LiteRT-LM) | 354M | 2.048 | `.litertlm` (CPU, NPU, TPU) | LFM Open License v1.0 | Hugging Face (litert-community) |
-| LiquidAI/LFM2.5-350M-Base | 354M | 2.048 | safetensors (original) | LFM Open License v1.0 | Hugging Face (LiquidAI) |
-| Alternativas de borde sub-500M | no disponible | no disponible | no disponible | no disponible | no disponible |
+| LFM2.5-350M-Base (este) | 354M | 2.048 | LFM Open License v1.0 | `.litertlm` | Qualcomm SM8850, Google Tensor G6 |
+| Modelos comparables de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+No se dispone de información sobre modelos alternativos comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo `-Base` preentrenado, no ajustado por instrucciones: no sigue ordenes ni mantiene formato de asistente; debe usarse en modo sesion con prompts crudos.
+- Es un modelo base preentrenado, no un asistente ajustado por instrucciones; no sigue instrucciones ni mantiene conversaciones de forma fiable.
+- Requiere modo sesión (`create_session` o `--use_session=true`) para prompts de texto plano; el modo conversación aplica chat template no adecuado para un modelo base.
 - Ventana de contexto limitada a 2.048 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
-- Riesgo de alucinacion y de generar contenido sesgado o incorrecto, inherente a un modelo base sin alineamiento.
-- La licencia LFM Open License v1.0 (`other`) puede imponer restricciones al uso comercial; es necesario revisar el archivo `LICENSE` antes de desplegar en produccion.
-- Los bundles estan compilados para SoC concretos (Qualcomm SM8850, Google Tensor G6); no son portables a otros aceleradores sin recompilacion.
-- El rendimiento en idiomas distintos del ingles no esta cuantificado en la informacion disponible.
-- No se documentan capacidades de tool calling, agentes ni modo thinking.
+- Riesgo de alucinación y generación de texto incoherente propio de modelos base sin alineación.
+- Sesgos conocidos: no se documentan sesgos específicos, pero al ser un modelo preentrenado puede reflejar sesgos presentes en sus datos de entrenamiento.
+- Licencia LFM Open License v1.0: es necesario revisar los términos para uso comercial, ya que se trata de una licencia "other" con nombre específico.
+- Los bundles NPU están compilados para SoCs concretos (SM8850 y Tensor G6); no son portables a otros hardware sin recompilación.
+- No soporta tool calling, agentes, visión ni audio.
+- El rendimiento en NPU depende del soporte del dispositivo y del runtime LiteRT-LM; no se garantiza en todos los dispositivos con esos SoCs.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/litert-community/LFM2.5-350M-Base
-- Modelo base original: https://huggingface.co/LiquidAI/LFM2.5-350M-Base
-- LiteRT-LM (GitHub): https://github.com/google-ai-edge/LiteRT-LM
+- [Hugging Face: litert-community/LFM2.5-350M-Base](https://huggingface.co/litert-community/LFM2.5-350M-Base)
+- [Modelo base: LiquidAI/LFM2.5-350M-Base](https://huggingface.co/LiquidAI/LFM2.5-350M-Base)
+- [Repositorio LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM)
+- [Licencia LFM Open License v1.0](https://huggingface.co/litert-community/LFM2.5-350M-Base/blob/main/LICENSE)

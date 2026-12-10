@@ -2,89 +2,90 @@
 
 ## Resumen
 
-MDH Assistant es un ajuste fino mediante LoRA del modelo Qwen2.5-0.5B-Instruct, desarrollado por Rohan Pandey en el laboratorio de la asignatura Senior IT Project de la Mediadesign Hochschule (MDH). Se trata de un ejercicio didactico, no de un servicio oficial de la institucion, orientado a demostrar el flujo completo de entrenamiento con Unsloth y el despliegue de adaptadores PEFT y pesos cuantizados en formato GGUF.
+MDH Assistant es un ajuste fino mediante LoRA del modelo Qwen2.5-0.5B-Instruct, desarrollado por Rohan Pandey en el marco de la asignatura Senior IT Project de la Mediadesign Hochschule (MDH). Se trata de un ejercicio didáctico orientado a demostrar el flujo completo de entrenamiento con Unsloth: adaptacion LoRA, fusion de pesos y exportacion a GGUF para su uso en LM Studio o llama.cpp. El modelo resuelve una tarea acotada de asistencia conversacional en ingles y aleman, no un proposito general de produccion.
 
-El modelo parte de la arquitectura Qwen2.5 de 0,5 mil millones de parametros, un transformer decoder-only con atencion de causalidad estandar y ventana de contexto de 32.768 tokens en su version original. El ajuste se realizo con LoRA de rango 16 y alpha 16 sobre el modelo base, con el objetivo de especializar al asistente en un dominio concreto de la asignatura mediante SFT (supervised fine-tuning).
+El modelo base es un transformer decoder-only de Qwen2.5 con 494.032.768 parametros (~0,5B), una familia conocida por su buen rendimiento en tareas de instruccion a escalas pequenas. El repositorio incluye el adaptador LoRA (r=16, alpha=16) y una version fusionada en cuantizacion Q8_0 GGUF, con un tamano total de 0,6 GB. La relevancia actual es principalmente educativa: sirve como referencia de como adaptar un modelo pequeno con recursos minimos y desplegarlo en hardware de consumo.
 
-Su relevancia practica es limitada: se publica como material docente y de demostracion tecnica, con cero descargas y un unico like en el momento de la consulta. Resulta util como referencia de como adaptar un modelo pequeno con Unsloth y exportarlo a GGUF para su uso en LM Studio o llama.cpp, pero no esta pensado para produccion ni para tareas generales de alta exigencia.
+El autor declara una puntuacion de desarrollo de 10/13, sin especificar el conjunto de evaluacion ni la metrica exacta. No se dispone de informacion sobre licencia, pipeline declarado ni resultados de benchmarks estandar. Cualquier uso en produccion debe considerar estas carencias documentales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5), ajuste LoRA sobre el modelo base |
+| Arquitectura | Transformer decoder-only (Qwen2.5), ajuste fino con LoRA (r=16, alpha=16) |
 | Parametros totales | 494.032.768 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-0.5B-Instruct soporta 32.768 tokens) |
-| Tipos de cuantizacion | GGUF Q8_0 publicado; el resto de cuantizaciones no disponibles |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen2.5-0.5B-Instruct; no confirmada en la model card) |
+| Tipos de cuantizacion | Q8_0 (GGUF); adaptador LoRA en safetensors |
 | Idiomas soportados | en, de |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador LoRA), GGUF (modelo fusionado en Q8_0) |
+| Formato de pesos | safetensors (adaptador LoRA), GGUF (modelo fusionado Q8_0) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen2.5-0.5B-Instruct, un transformer decoder-only de 0,5 mil millones de parametros con atencion causal estandar, normalizacion RMSNorm y activacion SwiGLU. Sobre el se aplico un adaptador LoRA con rango 16 y alpha 16, entrenado mediante SFT (supervised fine-tuning) en el entorno de Unsloth, una libreria que optimiza el entrenamiento de modelos pequenos reduciendo el uso de memoria y acelerando el paso de gradiente.
+El modelo parte de Qwen2.5-0.5B-Instruct, un transformer decoder-only con atencion causal estandar y 494 millones de parametros. Sobre esa base se aplico un ajuste fino supervisado (SFT) con LoRA de rango 16 y alpha 16, utilizando la libreria Unsloth para acelerar el entrenamiento. El repositorio incluye el adaptador LoRA por separado y una version fusionada exportada a GGUF en cuantizacion Q8_0, pensada para su carga directa en LM Studio o llama.cpp.
 
-No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO adicionales. El autor publica un `trainer_state.json` con el registro de entrenamiento, pero su contenido no se detalla en la model card. La innovacion tecnica destacable es el propio flujo: adaptador LoRA exportable y modelo fusionado en GGUF Q8_0 para inferencia local en LM Studio o llama.cpp.
+No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO adicionales. Tampoco se detalla si el ajuste se realizo sobre el modelo Instruct completo o sobre una variante. El unico dato de evaluacion es la puntuacion de desarrollo de 10/13 declarada por el autor, sin desglose de tareas ni metodologia. No se documentan innovaciones tecnicas adicionales mas alla del uso de Unsloth para el entrenamiento eficiente.
 
 ## Capacidades
 
 - Generacion de texto conversacional en ingles y aleman, heredada del modelo base Qwen2.5-0.5B-Instruct.
-- Razonamiento basico y respuesta a instrucciones de complejidad baja, limitado por el tamano del modelo.
-- Generacion de codigo sencillo y resolucion de problemas matematicos elementales, con fiabilidad limitada.
-- Soporte de tool calling y function calling: no disponible de forma explicita en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponibles de forma explicita; el modelo base no esta optimizado para ello.
-- Capacidades multilingues limitadas a ingles y aleman segun la model card.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Seguimiento de instrucciones basicas y respuestas multi-turno de corta extension.
+- Capacidad limitada de razonamiento y matematicas, acotada por el tamano de 0,5B parametros del modelo base.
+- Soporte de tool calling y function calling: no disponible de forma explicita en la model card; el modelo base Qwen2.5 lo soporta, pero no se confirma que el ajuste lo preserve.
+- Soporte de agentes y razonamiento multi-paso: no disponible ni documentado.
+- Capacidades multilingues: limitadas a ingles y aleman segun los tags del repositorio.
+- Capacidades especiales (vision, audio, modo thinking): no disponibles.
 
 ## Casos de uso
 
-- Demostracion docente de ajuste fino: el modelo sirve como ejemplo completo del flujo LoRA + Unsloth + exportacion GGUF para cursos de ingenieria de IA, permitiendo a los alumnos reproducir el pipeline con recursos minimos.
-- Asistente conversacional de dominio restringido: puede desplegarse en LM Studio o llama.cpp como chatbot de demostracion para un conjunto cerrado de preguntas sobre la asignatura, con contexto limitado y sin garantias de produccion.
-- Pruebas de integracion de PEFT: util para validar como cargar un adaptador LoRA sobre Qwen2.5-0.5B-Instruct con la libreria PEFT o Unsloth antes de escalar a modelos mayores.
-- Evaluacion comparativa de cuantizaciones: el peso GGUF Q8_0 permite medir latencia y calidad en hardware de consumo frente al modelo base sin cuantizar.
-- Prototipado rapido de chatbots en aleman e ingles: adecuado para validar interfaces de usuario y flujos de conversacion antes de invertir en un modelo mayor.
-- Entrenamiento de modelos pequenos en hardware modesto: sirve como caso de referencia para equipos que quieran repetir el proceso con sus propios datos y un presupuesto de GPU reducido.
+- Demostracion educativa de ajuste fino con LoRA: el repositorio sirve como ejemplo reproducible del flujo Unsloth + PEFT + exportacion a GGUF para estudiantes y docentes.
+- Prototipado rapido de asistentes conversacionales en aleman e ingles: adecuado para validar interfaces y flujos de dialogo antes de invertir en modelos mayores.
+- Despliegue en hardware de consumo: la version Q8_0 GGUF de 0,6 GB cabe en cualquier GPU moderna y en CPU, lo que permite probar asistentes en portatiles sin GPU dedicada.
+- Pruebas de integracion con LM Studio y llama.cpp: util para verificar pipelines de inferencia local y comparar latencias con otros modelos pequenos.
+- Generacion de respuestas breves en entornos con recursos restringidos: por ejemplo, asistentes embebidos o demos en dispositivos de bajas prestaciones.
+- Comparativa de tecnicas de cuantizacion: el par adaptador LoRA + GGUF Q8_0 permite estudiar la perdida de calidad frente al modelo fusionado en precision completa.
+- Base para experimentos de ajuste adicional: el adaptador puede recargarse con PEFT o Unsloth para seguir entrenando sobre dominios especificos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de evaluacion es el "Dev score: 9/13" mencionado en la model card, que corresponde a una prueba interna del autor sin detalle sobre las tareas evaluadas ni la metodologia.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de evaluacion es la puntuacion de desarrollo de 10/13 declarada por el autor, sin especificar el conjunto de prueba ni la metrica.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5-1 GB en cuantizacion Q8_0 para el modelo fusionado, y en torno a 1-1,5 GB en FP16 para el modelo base mas el adaptador.
-- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM; tambien es viable en CPU mediante llama.cpp.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna (GTX 1050 Ti, RTX 3050, RTX 4090, etc.) e incluso en equipos integrados con suficiente RAM.
-- Opciones de despliegue: llama.cpp, LM Studio, Ollama (previa conversion), y PEFT o Unsloth para cargar el adaptador sobre el modelo base.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo se espera una latencia muy baja en GPU y aceptable en CPU.
+- VRAM estimada para inferencia: aproximadamente 0,6 GB en cuantizacion Q8_0 GGUF; en torno a 1 GB en fp16 para el modelo fusionado.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son sobredimensionadas para este modelo.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna e incluso en CPU.
+- Opciones de despliegue: llama.cpp, LM Studio, Ollama (mediante importacion del GGUF) y PEFT/Unsloth para cargar el adaptador sobre el modelo base.
+- Latencia y throughput estimados: no disponibles; por el tamano del modelo se espera inferencia en tiempo real en GPU de consumo, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| MDH Assistant | 494 M | no disponible (base: 32.768) | no disponible | Hugging Face (0 descargas) |
-| Qwen2.5-0.5B-Instruct | 494 M | 32.768 | Apache 2.0 (segun el modelo base) | Hugging Face, ampliamente usado |
-| SmolLM2-360M-Instruct | 360 M | 8.192 | Apache 2.0 | Hugging Face |
-| TinyLlama-1.1B-Chat | 1,1 B | 2.048 | Apache 2.0 | Hugging Face |
+| MDH Assistant (este modelo) | 494 M | no disponible | no disponible | Hugging Face (adaptador + GGUF) |
+| Qwen2.5-0.5B-Instruct | 494 M | 32.768 tokens (segun documentacion de Qwen) | Apache 2.0 (segun Qwen) | Hugging Face |
+| SmolLM2-360M-Instruct | 360 M | 8.192 tokens (segun documentacion) | Apache 2.0 (segun documentacion) | Hugging Face |
+| TinyLlama-1.1B-Chat | 1,1 B | 2.048 tokens (segun documentacion) | Apache 2.0 (segun documentacion) | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo para MDH Assistant. Frente al modelo base, la unica diferencia documentada es el ajuste LoRA y el "Dev score" interno de 9/13, sin benchmark publico que permita una comparacion rigurosa.
+La comparativa se limita a datos publicos de los modelos base; no hay benchmarks del MDH Assistant que permitan contrastar rendimiento real frente a estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Modelo de 0,5 mil millones de parametros: capacidad de razonamiento, codigo y matematicas muy limitada en comparacion con modelos de mayor tamano.
-- Riesgo elevado de alucinacion en preguntas abiertas o fuera del dominio de entrenamiento.
-- Idiomas soportados restringidos a ingles y aleman; el rendimiento en castellano no esta garantizado.
-- Licencia no especificada: no se puede confirmar el uso comercial sin consultar al autor y al modelo base.
-- Es un ejercicio docente, no un servicio oficial de la MDH; el autor lo declara explicitamente.
-- Sin datos publicos de evaluacion estandarizada ni de sesgos conocidos.
-- El adaptador LoRA requiere cargar el modelo base; el GGUF Q8_0 es la opcion mas sencilla para inferencia local.
-- Contexto efectivo no documentado en la model card; conviene asumir el del modelo base y validar en produccion.
+- Modelo de 0,5B parametros: capacidad de razonamiento, matematicas y codigo muy limitada frente a modelos de mayor tamano; riesgo elevado de respuestas incorrectas o superficiales.
+- Riesgo de alucinacion alto, especialmente en dominios especializados o preguntas factuales.
+- Idiomas restringidos a ingles y aleman; no se garantiza un comportamiento correcto en castellano u otros idiomas.
+- Licencia no especificada: no se puede confirmar si el uso comercial esta permitido. El modelo base Qwen2.5 se distribuye bajo Apache 2.0, pero el autor no declara la licencia del ajuste.
+- Documentacion incompleta: sin dataset de entrenamiento, sin metodologia de evaluacion y sin contexto declarado; dificil de auditar para produccion.
+- Proyecto didactico: el propio autor lo describe como un ejercicio de ensenanza, no como un servicio oficial de la MDH.
+- Sin soporte confirmado de tool calling ni de razonamiento multi-paso tras el ajuste.
+- Fecha de creacion del repositorio (2026-12-08) posterior a la fecha actual de referencia; conviene verificar la integridad y vigencia de los artefactos antes de usarlos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Rohan0412/mdh-assistant
 - Modelo base: https://huggingface.co/unsloth/Qwen2.5-0.5B-Instruct
-- Unsloth: https://github.com/unslothai/unsloth
-- PEFT: https://github.com/huggingface/peft
+- Repositorio de Unsloth: https://github.com/unslothai/unsloth
+- Documentacion de PEFT: https://huggingface.co/docs/peft
 - llama.cpp: https://github.com/ggerganov/llama.cpp
 - LM Studio: https://lmstudio.ai

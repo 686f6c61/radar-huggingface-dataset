@@ -1,98 +1,90 @@
 # Ahorts/output
 
-# Ahorts/output
-
 ## Resumen
 
-Ahorts/output es un modelo alojado en Hugging Face por el usuario Ahorts y generado de forma automática mediante la clase Trainer de la libreria transformers, segun indica la etiqueta `generated_from_trainer` y la propia plantilla de la model card. Cuenta con 3.836.449 parametros (aproximadamente 3,84 millones) almacenados en formato safetensors, lo que lo situa en la categoria de modelos diminutos, muy lejos de los ordenes de magnitud de los modelos de lenguaje habituales.
+Ahorts/output es un modelo de segmentación de imágenes publicado en Hugging Face por el usuario Ahorts. A pesar de su nombre genérico y de estar etiquetado con `transformers`, la model card generada automáticamente por el Trainer y las métricas reportadas (Dice, Jaccard) junto con la etiqueta `amfu-net` indican que se trata de una red neuronal de segmentación semántica, no de un modelo de lenguaje. El repositorio contiene únicamente pesos en formato safetensors con 19.036.097 parámetros (aproximadamente 19 millones) y un tamaño total de 0,1 GB.
 
-La documentacion publicada no aporta informacion sobre la arquitectura, el dataset de entrenamiento, la tarea objetivo, los idiomas soportados ni la licencia. La unica etiqueta tecnica especifica es `amfu-net`, que apunta a un diseno de red propio, pero no existe ninguna descripcion asociada ni en la ficha ni en los resultados de busqueda consultados. El repositorio registra 0 descargas y 0 likes, y su model-index declara una lista de resultados de evaluacion vacia.
+El modelo se ha obtenido mediante fine-tuning de un modelo base no especificado (el campo de la model card aparece vacío) sobre un dataset desconocido, entrenado durante 200 épocas con un learning rate de 0,001 y AdamW con precisión mixta nativa. Los resultados finales declarados en el conjunto de evaluación son una pérdida de 0,3205, un coeficiente Dice de 0,7942 y un índice Jaccard de 0,6587.
 
-En el momento de redactar esta ficha, el artefacto solo puede describirse como un checkpoint de entrenamiento sin documentar: no hay evidencia publica de que sea un modelo de generacion de texto, un clasificador ni ninguna otra tarea concreta, por lo que cualquier evaluacion funcional queda pendiente de verificacion por parte del usuario.
+Su relevancia es limitada: se trata de un artefacto de entrenamiento con documentación mínima, sin licencia declarada, sin idiomas especificados y con solo 7 descargas. Resulta útil únicamente como referencia de un experimento de segmentación reproducible, no como componente listo para producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible; la unica referencia es la etiqueta `amfu-net`, sin documentacion asociada |
-| Parametros totales | 3.836.449 (aproximadamente 3,84 millones), segun los pesos en safetensors |
-| Parametros activos | no aplica: no hay indicios de que sea un modelo de mezcla de expertos (MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; el repositorio solo publica pesos en safetensors, sin variantes GGUF, GPTQ, AWQ ni bitsandbytes |
+| Arquitectura | amfu-net (red de segmentación; detalles no disponibles) |
+| Parámetros totales | 19.036.097 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo no generativo de texto) |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (libreria declarada: transformers) |
-| Tarea declarada (pipeline) | no disponible |
-| Framework de entrenamiento | transformers 5.19.0, PyTorch 2.11.0+cu130, Datasets 5.0.0, Tokenizers 0.23.2 |
-| Tamano del repositorio | 0,0 GB (segun metadatos de Hugging Face) |
-| Fecha de publicacion | 7 de octubre de 2026 (segun metadatos de Hugging Face) |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | safetensors |
+| Librería | transformers |
+| Tamaño del repositorio | 0,1 GB |
+| Pipeline declarado | no disponible |
+| Etiquetas | transformers, safetensors, amfu-net, generated_from_trainer, endpoints_compatible, region:us |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna, el modelo base ni la composicion del dataset. La model card generada automaticamente indica que es una version afinada de un modelo base cuyo enlace aparece vacio, sobre un dataset desconocido. La unica etiqueta con posible significado arquitectonico es `amfu-net`, que no viene acompanada de definicion, paper ni repositorio de referencia.
+La etiqueta `amfu-net` sugiere una arquitectura de segmentación tipo U-Net con módulos de atención o fusión multiescala (AMFU), aunque la model card no proporciona detalles sobre la topología, el número de capas ni las conexiones internas. El modelo se ha generado con el Trainer de Hugging Face a partir de un modelo base no identificado y un dataset no especificado; no se documenta el número de tokens, imágenes ni la composición del conjunto de entrenamiento.
 
-Los hiperparametros de entrenamiento si estan documentados: tasa de aprendizaje 0.001 con planificador lineal, tamano de lote de entrenamiento 4 y de evaluacion 4, acumulacion de gradientes de 3 pasos (lote efectivo de 12), optimizador AdamW variante fused con betas (0.9, 0.999) y epsilon 1e-08, semilla 42 y 200 epocas. No se menciona ningun proceso de RLHF, DPO u optimizacion por preferencias, ni tecnicas de decodificacion especulativa o atencion lineal. La combinacion de 200 epocas con una tasa de aprendizaje de 1e-3 sobre un dataset no documentado es un indicio razonable de riesgo de sobreajuste, aunque no puede confirmarse sin acceso a las curvas de perdida.
+Los hiperparámetros de entrenamiento sí están documentados: learning rate de 0,001, batch size de entrenamiento y evaluación de 4, acumulación de gradientes de 3 (batch efectivo de 12), semilla 42, optimizador AdamW con betas (0,9; 0,999) y epsilon 1e-08, scheduler lineal, 200 épocas y precisión mixta nativa (AMP). No se menciona RLHF, DPO ni ninguna innovación técnica adicional. La evolución del entrenamiento muestra una mejora sostenida del Dice desde 0,5385 en la época 1,42 hasta valores en torno a 0,80 en las últimas épocas, con un Jaccard que pasa de 0,3685 a aproximadamente 0,667.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada; no hay pipeline declarado ni ejemplos de uso en la ficha.
-- Razonamiento, codigo y matematicas: no disponibles; no existen resultados de evaluacion publicados.
-- Vision, audio o multimodalidad: no disponible; las etiquetas no mencionan ninguna modalidad distinta de transformers y safetensors.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; el campo de idiomas esta vacio.
-- Modo de pensamiento (thinking mode): no disponible.
-- Lo unico verificable es que el artefacto fue producido por el Trainer de transformers y que expone pesos en safetensors, lo que permite cargarlos con dicha libreria si se conoce la clase de modelo adecuada.
+- Segmentación de imágenes: el modelo produce máscaras de segmentación evaluadas con coeficiente Dice e índice Jaccard.
+- No es un modelo generativo de texto: no dispone de capacidades de generación, razonamiento, código ni matemáticas.
+- Sin soporte documentado de tool calling ni function calling.
+- Sin soporte documentado de agentes ni razonamiento multi-paso.
+- Capacidades multilingües no aplicables (modelo de visión).
+- No se documentan modos especiales como thinking mode, visión generativa o audio.
+- Compatible con endpoints de Hugging Face según la etiqueta `endpoints_compatible`.
 
 ## Casos de uso
 
-Los siguientes escenarios son hipoteticos y dependen de que se confirme la tarea real del modelo. Se plantean como lineas de trabajo a validar, no como usos verificados.
-
-- Clasificacion de texto en el borde (edge computing): con 3,84 millones de parametros, los pesos ocupan unos 7,7 MB en FP16 y unos 15,3 MB en FP32. Si el modelo resulta ser un clasificador de secuencias, cabria desplegarlo en dispositivos con memoria muy limitada, como microcontroladores con PSRAM o moviles, para tareas de etiquetado en local sin conexion.
-- Pre-anotacion en proyectos de etiquetado: un modelo pequeno puede generar etiquetas preliminares sobre grandes volumenes de datos y reservar la revision humana para los casos de baja confianza, reduciendo el coste de anotacion.
-- Filtrado previo en pipelines de datos: como primera etapa de descarte (deteccion de spam, contenido duplicado o irrelevante) antes de invocar un modelo grande, lo que rebajaria el coste computacional del pipeline completo.
-- Destilacion o modelo alumno: por su tamano, puede actuar como estudiante en un esquema de destilacion de conocimiento desde un modelo mayor, siempre que se defina con claridad la tarea y la cabeza de salida.
-- Experimentacion academica y docencia: sirve como ejemplo reproducible de un ciclo completo de entrenamiento con el Trainer de transformers, con lotes pequenos y tiempos de ejecucion bajos en CPU.
-- Servicios serverless con arranque en frio minimo: los pesos ocupan pocos megabytes, por lo que la carga del modelo en memoria seria practicamente instantanea, siempre que la tarea objetivo sea la adecuada.
-- Ajuste adicional sobre datos propios: al ser un checkpoint pequeno, es candidato a un nuevo fine-tuning rapido en una unica GPU de gama baja o incluso en CPU, si bien se desconoce la licencia y si esta permite ese uso.
+- Segmentación semántica de imágenes médicas: las métricas Dice y Jaccard son habituales en segmentación de órganos o lesiones; el modelo podría evaluarse como baseline, aunque requiere verificar el dominio del dataset de entrenamiento, que no está documentado.
+- Segmentación de imágenes satelitales: con 19 millones de parámetros y 0,1 GB, el modelo es ligero y podría desplegarse en entornos con recursos limitados para delimitar cultivos, edificios o masas de agua, previa validación con datos propios.
+- Prototipado rápido de pipelines de segmentación: al cargarse con la librería transformers y pesos safetensors, sirve como punto de partida para experimentos de fine-tuning en un dominio concreto.
+- Control de calidad industrial: segmentación de defectos o regiones de interés en imágenes de inspección, siempre que se reentrene o valide con el dataset adecuado.
+- Investigación académica: reproducción de experimentos de segmentación con una configuración de entrenamiento documentada (200 épocas, AdamW, AMP) como referencia metodológica.
+- Segmentación en dispositivos de borde: el reducido tamaño del checkpoint (0,1 GB) permite probar inferencia en CPU o GPUs de gama baja, aunque no se publican latencias ni throughput.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El model-index de la model card declara una entrada con nombre "output" y una lista de resultados vacia, y los resultados de busqueda web consultados no contienen evaluaciones de este modelo. No se incluyen cifras de MMLU, HumanEval, GSM8K ni de ningun otro conjunto de evaluacion porque no existen datos que las respalden.
+Los únicos datos disponibles son los resultados del conjunto de evaluación declarados por el autor en la model card. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que no aplican a un modelo de segmentación.
 
-| Benchmark | Resultado |
+| Métrica | Valor final (época ~90,9) |
 |---|---|
-| Cualquier benchmark publicado | no disponible (lista de resultados vacia en el model-index) |
+| Loss de evaluación | 0,3205 |
+| Dice | 0,7942 |
+| Jaccard | 0,6587 |
+
+Evolución destacada durante el entrenamiento: el mejor Dice registrado en la tabla es 0,8006 (época 88,07) y el mejor Jaccard 0,6675 en la misma época; el valor final de 0,7942 corresponde a la evaluación reportada en la cabecera de la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el calculo a partir del numero de parametros arroja aproximadamente 15,3 MB en FP32, 7,7 MB en FP16 o BF16, 3,8 MB en INT8 y 1,9 MB en INT4, a los que habria que sumar el coste de las activaciones y del runtime (decenas o centenas de megabytes en funcion del framework).
-- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria es sobradamente suficiente; no se requiere A100, H100 ni tarjetas de centro de datos.
-- Compatibilidad con GPU de consumo: si, cabe en cualquier GPU de consumo actual e incluso en graficas integradas y en aceleradores tipo Raspberry Pi, siempre que la arquitectura subyacente sea compatible con el runtime elegido.
-- CPU: la inferencia en CPU es viable por el reducido tamano del modelo; no se han publicado mediciones que permitan cuantificar latencia o throughput, por lo que cualquier estimacion en el orden de milisegundos por lote pequeno debe considerarse no verificada.
-- Opciones de despliegue: la ruta mas directa es transformers con PyTorch, ya que es la libreria declarada. vLLM, TGI, llama.cpp u Ollama no pueden confirmarse porque dependen de que se conozca la arquitectura concreta, y el repositorio no publica variantes GGUF ni configuracion de modelo descrita.
-- Requisitos adicionales: no se documenta el tokenizer, la longitud maxima de secuencia ni el chat template, elementos imprescindibles para un despliegue en produccion.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 (19 millones de parámetros ocupan unos 76 MB); en FP16, aproximadamente 38 MB.
+- GPU recomendadas: cualquier GPU moderna sirve; no se requiere A100 ni H100. Una RTX 4090 o RTX 3090 es sobredimensionada para este modelo.
+- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 1-2 GB de VRAM, e incluso en CPU para inferencia por lotes pequeños.
+- Opciones de despliegue: transformers (carga directa con safetensors), endpoints de Hugging Face (etiqueta `endpoints_compatible`); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos de lenguaje.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible establecer una comparativa rigurosa porque se desconocen la tarea, la arquitectura y el idioma del modelo, y esos son los ejes que determinan que alternativas serian pertinentes. Comparar solo por numero de parametros careceria de sentido: un clasificador de 3,84 millones de parametros y un modelo de lenguaje del mismo tamano no son intercambiables. Cualquier tabla comparativa requeriria primero identificar, mediante inspeccion del `config.json` y del tokenizer, la clase de modelo y la tarea para la que fue entrenado.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (segmentación con arquitectura amfu-net) ni datos suficientes para establecer una comparación rigurosa con alternativas como U-Net estándar, DeepLab o SegFormer.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card conserva los textos de plantilla ("More information needed") y no describe usos previstos, datos de entrenamiento ni limitaciones.
-- Licencia no declarada: al no figurar licencia en el repositorio, no puede asumirse permiso para uso comercial; en ausencia de licencia explicita deben aplicarse las condiciones por defecto de Hugging Face y del autor.
-- Riesgo de alucinacion: no evaluable, porque se desconoce si el modelo genera texto libre o produce etiquetas.
-- Sesgos: no pueden analizarse sin conocer la composicion del dataset de entrenamiento, que no se documenta.
-- Sobreajuste probable: 200 epocas con una tasa de aprendizaje de 0.001 y un dataset de tamano desconocido es una configuracion propensa al sobreajuste.
-- Capacidad limitada por tamano: con 3,84 millones de parametros, el techo de rendimiento en tareas complejas de lenguaje es bajo en comparacion con modelos de cientos de millones o miles de millones de parametros.
-- Ausencia de validacion externa: 0 descargas y 0 likes implican que no hay usuarios que hayan reportado comportamiento real.
-- Trazabilidad incompleta: se desconoce el modelo base exacto (el enlace aparece vacio en la model card) y no hay metadatos de linaje mas alla de las versiones de framework.
-- Metadatos llamativos: las fechas declaradas de creacion y actualizacion (7 de octubre de 2026, con dos segundos de diferencia) no se corresponden con el ciclo habitual de publicacion y conviene verificarlas antes de citar el modelo.
-- Advertencia para produccion: no debe desplegarse en un sistema real sin antes identificar la arquitectura, la tarea, el tokenizer y los requisitos de entrada, y sin realizar una evaluacion propia.
+- Documentación mínima: la model card indica "More information needed" en descripción, usos previstos y datos de entrenamiento; el modelo base y el dataset son desconocidos.
+- Licencia no declarada: no se puede garantizar el uso comercial; es imprescindible contactar con el autor antes de cualquier despliegue en producción.
+- Sesgos desconocidos: al no documentarse el dataset, no es posible evaluar sesgos de dominio, demográficos o geográficos.
+- Riesgo de sobreajuste: 200 épocas con un dataset no especificado y una pérdida de entrenamiento que desciende hasta 0,23-0,25 frente a una pérdida de validación estancada en torno a 0,31 sugieren posible sobreajuste.
+- Sin garantías de generalización: las métricas Dice y Jaccard se han medido en un conjunto de evaluación no descrito; no hay evidencia de rendimiento fuera de ese dominio.
+- Sin soporte de texto ni multilingüe: no debe utilizarse para tareas de generación de lenguaje.
+- Nombre genérico ("output") y ausencia de pipeline declarado: dificulta el descubrimiento y la integración automática en herramientas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Ahorts/output
-- La busqueda web realizada no devolvio ningun resultado especifico sobre Ahorts/output: los enlaces recuperados corresponden a leaderboards genericos de modelos y a documentacion de proveedores (OpenAI, Azure, AWS) sin relacion con este artefacto, por lo que se omiten.
-- No se han encontrado paper, repositorio de codigo, demo ni publicacion de blog asociados al modelo o a la etiqueta `amfu-net`.
+- No se han encontrado en la información proporcionada papers, blogs, repositorios ni demos adicionales.

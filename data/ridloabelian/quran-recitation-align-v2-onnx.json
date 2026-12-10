@@ -5,7 +5,7 @@
   "author": "ridloabelian",
   "url": "https://huggingface.co/ridloabelian/quran-recitation-align-v2-onnx",
   "created_at": "2026-12-06T02:35:47.000Z",
-  "updated_at": "2026-12-06T02:36:19.000Z",
+  "updated_at": "2026-12-09T23:37:23.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -26,13 +26,15 @@
     "wasm",
     "automatic-speech-recognition",
     "ar",
+    "dataset:ridloabelian/quran-mutashabihat-lahn-bench",
     "base_model:openai/whisper-base",
     "base_model:quantized:openai/whisper-base",
     "license:apache-2.0",
+    "model-index",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 83,
+  "downloads_30d": 109,
   "trending_score": 0,
   "parameters": 20627528,
   "parameters_human": "20.6M",
@@ -52,6 +54,61 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Full-Quran Dual-Head Consonantal + Harakat Forced Alignment",
+      "dataset": "Juz 30 Compatibility Suite (3 Unseen Qaris, 1,687 Utterances)",
+      "metric": "Juz 30 Consonantal Base CER (INT8 ONNX)",
+      "value": 0.0261
+    },
+    {
+      "task": "Full-Quran Dual-Head Consonantal + Harakat Forced Alignment",
+      "dataset": "Juz 30 Compatibility Suite (3 Unseen Qaris, 1,687 Utterances)",
+      "metric": "Juz 30 Consonantal Base WER (INT8 ONNX)",
+      "value": 0.1191
+    },
+    {
+      "task": "Full-Quran Dual-Head Consonantal + Harakat Forced Alignment",
+      "dataset": "Juz 30 Compatibility Suite (3 Unseen Qaris, 1,687 Utterances)",
+      "metric": "Juz 30 Harakat CER (INT8 ONNX)",
+      "value": 0.0286
+    },
+    {
+      "task": "Full-Quran Dual-Head Consonantal + Harakat Forced Alignment",
+      "dataset": "Juz 30 Compatibility Suite (3 Unseen Qaris, 1,687 Utterances)",
+      "metric": "Juz 30 Word-Omission AUROC (INT8 ONNX)",
+      "value": 1
+    },
+    {
+      "task": "Zero-Shot Unseen Surahs Recitation Alignment",
+      "dataset": "6 Unseen Surahs (746 Utterances, 3 Unseen Qaris)",
+      "metric": "Unseen Surahs Base CER (INT8 ONNX)",
+      "value": 0.0468
+    },
+    {
+      "task": "Zero-Shot Unseen Surahs Recitation Alignment",
+      "dataset": "6 Unseen Surahs (746 Utterances, 3 Unseen Qaris)",
+      "metric": "Unseen Surahs Harakat CER (INT8 ONNX)",
+      "value": 0.0438
+    },
+    {
+      "task": "Zero-Shot Unseen Surahs Recitation Alignment",
+      "dataset": "6 Unseen Surahs (746 Utterances, 3 Unseen Qaris)",
+      "metric": "Unseen Surahs Omission AUROC (INT8 ONNX)",
+      "value": 0.9994
+    },
+    {
+      "task": "Mutasyabihat Trap & Vowel Lahn Jali Detection",
+      "dataset": "45 Cross-Surah Mutasyabihat Traps & 200 Lahn Jali Cases",
+      "metric": "Mutasyabihat-45 Trap AUROC (INT8 ONNX)",
+      "value": 0.9886
+    },
+    {
+      "task": "Mutasyabihat Trap & Vowel Lahn Jali Detection",
+      "dataset": "45 Cross-Surah Mutasyabihat Traps & 200 Lahn Jali Cases",
+      "metric": "Lahn Jali Harakat-Head AUROC (INT8 ONNX)",
+      "value": 0.9931
+    }
+  ],
   "sources": []
 }

@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "kcare_hang_cup_pink_upper_smolvla_260921 - Hugging Face",
-      "url": "https://huggingface.co/moonjongsul/kcare_hang_cup_pink_upper_smolvla_260921",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "moonjongsul/kcare_hang_cup_pink_upper_smolvla_260921 at main",
-      "url": "https://huggingface.co/moonjongsul/kcare_hang_cup_pink_upper_smolvla_260921/tree/main",
-      "snippet": "Instructions to use moonjongsul/kcare_hang_cup_pink_upper_smolvla_260921 with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "moonjongsul (jongsul moon) - Hugging Face",
-      "url": "https://huggingface.co/moonjongsul/datasets",
-      "snippet": "AI & ML interests ... Recent Activity updated a model about 13 hours ago ... published a model about 13 hours ago"
-    },
-    {
-      "title": "moonjongsul/kcare_hang_cup_pink_upper_smolvla_260921 · Discussions",
-      "url": "https://huggingface.co/moonjongsul/kcare_hang_cup_pink_upper_smolvla_260921/discussions",
-      "snippet": "Instructions to use moonjongsul/kcare_hang_cup_pink_upper_smolvla_260921 with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "moonjongsul/kcare_open_drawer_smolvla · Hugging Face",
-      "url": "https://huggingface.co/moonjongsul/kcare_open_drawer_smolvla",
-      "snippet": "Model Card for smolvla SmolVLA is a compact, efficient vision-language-action model that achieves competitive performance at reduced computational costs and can be deployed on consumer-grade hardware."
-    }
-  ]
+  "sources": []
 }

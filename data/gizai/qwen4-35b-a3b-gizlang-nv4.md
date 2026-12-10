@@ -2,108 +2,102 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Gizlang-NV4 es un paquete de pesos cuantizados en NVFP4 del modelo Qwen4-35B-A3B de Alibaba Qwen, publicado por el usuario gizai. Se trata de un modelo MoE (mezcla de expertos) de tipo vision-lenguaje con 35 mil millones de parametros nominales y aproximadamente 3 mil millones activos por token, empaquetado junto con un motor de inferencia propietario llamado Gizlang que promete ejecutarlo sin dependencias de Python, PyTorch ni el toolkit CUDA.
+Qwen4-35B-A3B-Gizlang-NV4 es una cuantización y empaquetado del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario gizai. El modelo base es un transformer de tipo mixture-of-experts (MoE) con capacidades de vision-lenguaje, orientado a tareas de image-text-to-text y conversación. Esta variante concreta se distribuye en formato NVFP4 (FP4 de NVIDIA) junto con un mecanismo propietario de decodificación especulativa denominado DFlash 2, empaquetado en un único paquete de 33,65 GB bajo licencia Apache-2.0.
 
-El paquete incluye decodificacion especulativa DFlash 2, atencion dispersa QSA y compresion de n-gramas PLE en formato Q4_0, con el objetivo declarado de maximizar el throughput en una unica GPU de consumo. El autor reporta 6.901 tok/s a 32x de concurrencia en una RTX 5090 de 32 GB, y compatibilidad sin reconversion con GPUs Blackwell (sm_120), Ada de 24 GB (RTX 4090, sm_89) y AMD ROCm/HIP (gfx1151).
+La relevancia de esta ficha radica en que el autor afirma haber construido todo el stack de inferencia en un lenguaje compilado propio (Gizlang, Apache-2.0), sin Python, PyTorch ni CUDA toolkit, y ofrece cifras de rendimiento muy altas en GPUs de consumo: hasta 1.921 tok/s en una RTX 5090 en single-stream y 8.569 tok/s en lote de 32, además de 1.677 tok/s en una RTX 4070 Ti SUPER de 16 GB mediante caché LFU de expertos en VRAM y RAM fijada.
 
-La relevancia de esta ficha es doble: por un lado documenta un modelo multimodal multilingue (ingles, chino, coreano, japones) bajo licencia Apache 2.0; por otro, expone un ecosistema de inferencia alternativo (Gizlang) con APIs compatibles con OpenAI, Anthropic y MCP. Conviene senalar que el repositorio tiene cero descargas en el momento de la consulta y que los datos de rendimiento provienen exclusivamente del autor.
+Conviene señalar una discrepancia importante: el nombre del modelo indica 35B-A3B, pero el recuento real de parámetros en safetensors es de 20.212.075.520 (unos 20,2 mil millones), no 35 mil millones. El dato de parámetros activos no está disponible en la información proporcionada. Las cifras de rendimiento proceden exclusivamente de la model card del autor y no han sido verificadas de forma independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer vision-lenguaje (qwen4_moe) |
-| Parametros totales | 35B nominales (20.212.075.520 en safetensors del repo) |
-| Parametros activos | ~3B (segun nomenclatura A3B) |
-| Longitud de contexto | Hasta 167K tokens reportados en prefill (configuracion de servidor; contexto base del modelo no disponible) |
-| Tipos de cuantizacion | NVFP4 (4 bits float), con compresion Q4_0 para n-gramas PLE |
-| Idiomas soportados | Ingles, chino, coreano, japones, multilingue |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (NVFP4), empaquetado para el motor Gizlang |
-| Tamano del repo | 33,6 GB |
-| Modalidad | Image-text-to-text (vision + lenguaje) |
-| Compatibilidad API | OpenAI, Anthropic, MCP |
+| Arquitectura | Transformer MoE con capacidades vision-lenguaje (tag `qwen4_moe`, `vision-language`) |
+| Parametros totales | 20.212.075.520 (~20,2 B según safetensors; el nombre indica 35B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible como valor nominal; la model card menciona pools KV de 204K–687K en RTX 5090 y 8K–94K en otras GPUs |
+| Tipos de cuantizacion | NVFP4 (FP4 de NVIDIA), con variantes `bf16Nv` en el backend AMD; tag `8-bit` |
+| Idiomas soportados | en, zh, ko, ja, multilingual |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (empaquetado NVFP4 + DFlash 2) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen4-35B-A3B, un transformer de mezcla de expertos con aproximadamente 35 mil millones de parametros totales y unos 3 mil millones activos por token, disenado para tareas multimodales de imagen y texto. La model card del paquete no detalla la composicion del dataset de entrenamiento, el numero de tokens ni si hubo fases de RLHF o DPO; esa informacion corresponderia a la model card del modelo base original de Qwen, que no se incluye en la informacion disponible.
+El modelo base Qwen4-35B-A3B es un transformer de tipo mixture-of-experts con capacidad multimodal de entrada image-text-to-text. Esta variante de gizai no reentrena el modelo, sino que lo cuantiza a NVFP4 y lo empaqueta junto con el motor de inferencia Gizlang y el mecanismo DFlash 2 de decodificación especulativa. El paquete incorpora además caché de expertos por LFU (least frequently used) en VRAM, memoria fijada (pinned RAM) para desbordamiento y kernels específicos por arquitectura (`sm_120` en Blackwell, `sm_89` en Ada, `gfx1151` con `word_wmma` en ROCm/HIP).
 
-La aportacion tecnica del paquete gizai se centra en la inferencia, no en el entrenamiento. Destacan: kernels MoE fusionados (gate_up, SiLU y cuantizacion NVFP4 en un solo paso), atencion dispersa QSA con swizzle XOR-8 sobre Tensor Cores, decodificacion especulativa DFlash 2 con borrador de sufijos Solo Wide-64 activado por umbral de confianza, y un mecanismo de sueno/despertar via CUDA VMM que libera 29,37 GB de VRAM preservando los grafos CUDA. Tambien incorpora cache de prefijo en disco a traves de capas recurrentes y GDN.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO, ya que la model card se centra en el rendimiento del motor de inferencia y no en el entrenamiento del modelo base. La innovación técnica destacable es el empaquetado único que se adapta automáticamente a distintos niveles de GPU sin conversión, manteniendo en el caso de la RTX 4070 Ti SUPER una diferencia de logits declarada de 0,000000 respecto a la referencia (bit-exact).
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles, chino, coreano y japones.
-- Comprension de imagenes y texto combinados (pipeline image-text-to-text).
-- Razonamiento y codigo, heredados del modelo base Qwen4-35B-A3B.
-- Soporte de function calling y tool calling a traves de la API compatible con OpenAI.
-- Integracion con agentes mediante el endpoint MCP (`/mcp`).
-- Compatibilidad directa con Claude Code mediante la API de Anthropic (`/v1/messages`).
-- Decodificacion especulativa optimizada para edicion repetitiva de codigo (Wide-64).
-- Capacidad de suspender y reanudar el servidor liberando VRAM (`/v1/sleep`, `/v1/wake`).
+- Generación de texto y conversación multi-turno.
+- Procesamiento de imagen y texto combinados (pipeline image-text-to-text, visión-lenguaje).
+- Razonamiento y matemáticas (capacidades heredadas del modelo base, sin benchmarks publicados en la información disponible).
+- Generación de código (no se detalla soporte específico en la model card).
+- Tool calling / function calling: la model card menciona compatibilidad con MCP y APIs compatibles con OpenAI y Anthropic, lo que habilita el uso de herramientas.
+- Soporte de agentes: el enfoque en alta concurrencia (hasta 32 sesiones simultáneas) y el monitor de 32 sesiones apuntan a cargas multi-agente.
+- Capacidades multilingües: inglés, chino, coreano, japonés y multilingüe general.
+- Modo de razonamiento extendido (thinking mode): no disponible en la información proporcionada.
+- Decodificación especulativa DFlash 2 integrada en el paquete.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno con contexto largo (hasta 167K tokens en prefill segun el autor) y atender multiples sesiones simultaneas gracias a los 64 slots de concurrencia del motor Gizlang.
-- Asistentes de codigo en produccion: la decodificacion especulativa Wide-64 alcanza 1.925-4.273 tok/s en ediciones repetitivas de codigo, lo que lo hace adecuado para autocompletado e integracion en pipelines de CI/CD mediante la API compatible con OpenAI.
-- Agentes autonomos con herramientas: el soporte nativo de MCP y function calling permite construir agentes multi-paso que invocan APIs externas, bases de datos o sistemas de ficheros.
-- Analisis de documentos con imagenes: al ser un modelo vision-lenguaje, puede procesar capturas, diagramas o formularios escaneados junto con instrucciones textuales.
-- Despliegue en estaciones de trabajo con una sola GPU: el paquete esta pensado para ejecutarse en una RTX 5090 (32 GB) o incluso una RTX 4090 (24 GB) sin reconversion de pesos, lo que facilita prototipado local sin infraestructura cloud.
-- Servicio multilingue para el mercado asiatico: cubre ingles, chino, coreano y japones, util para plataformas de soporte o traduccion en esos idiomas.
-- Integracion con Claude Code: al exponer `/v1/messages` y `/v1/messages/count_tokens`, puede sustituir al backend de Anthropic en flujos de desarrollo asistido.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a los pools KV de hasta 687K tokens en RTX 5090, y el soporte de 32 slots concurrentes permite atender a muchos usuarios en una sola GPU de consumo.
+- Despliegue de agentes multi-paso en estaciones de trabajo: con tool calling vía MCP y APIs compatibles con OpenAI y Anthropic, se puede integrar en orquestadores de agentes existentes sin adaptadores adicionales.
+- Procesamiento de documentos con imagen y texto: al ser image-text-to-text, sirve para extraer información de capturas, formularios escaneados o gráficos combinados con instrucciones textuales.
+- Inferencia de bajo coste en hardware de consumo: una RTX 4070 Ti SUPER de 16 GB alcanza 1.677 tok/s en lote de 32 según el autor, lo que hace viable servir un modelo MoE multimodal en un equipo de sobremesa.
+- Generación de código en pipelines de CI/CD: la compatibilidad con APIs estándar permite conectarlo a herramientas de revisión o generación de parches, aunque el soporte específico de código no está documentado.
+- Asistente local con privacidad: el paquete se ejecuta sin telemetría ni login y con binarios locales, adecuado para entornos donde los datos no pueden salir de la máquina.
+- Investigación sobre decodificación especulativa: el paquete DFlash 2 y las métricas de brecha de logits permiten estudiar el equilibrio entre velocidad y fidelidad numérica en cuantización FP4.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen exclusivamente de la model card del autor y miden throughput del motor Gizlang, no calidad del modelo en tareas estandar (MMLU, HumanEval, GSM8K no se reportan).
+Los datos siguientes proceden de la model card del autor (temperature=0) y no han sido verificados de forma independiente.
 
-| Motor | Configuracion | Concurrencia 32x | Concurrencia 16x | Decodificacion simple | Prefill largo (20K-167K) |
-|---|---|---|---|---|---|
-| Gizlang | NVFP4 + DFlash 2, slots 64, kv 8 | 6.901 tok/s | 5.571 tok/s | 547 / 1.074 tok/s | 24,3K-28,6K tok/s |
-| Basalt v0.7.0 | NVFP4 + DFlash 2, misma GPU | 5.638 tok/s | 4.877 tok/s | 533 / 1.131 tok/s | 23,9K-28,8K tok/s |
-| Strata | NVFP4 fork | 3.018 tok/s (128x, 1K ctx) | no disponible | 582 tok/s @1K | 1,9K-3,1K tok/s |
-| SGLang | NVFP4 | no disponible | no disponible | 249 tok/s oficial | ~5,9K tok/s (8K) |
-| llama.cpp | Q4_K_XL + MTP | 156 tok/s (4x, portatil) | no disponible | 205-224 tok/s | 3,4K-4,0K tok/s |
-| vLLM | FP8 (60,2 GB total) | no cabe en 1x 32 GB | no cabe | 203 tok/s (2x RTX 3090) | 6,9K tok/s (2x3090) |
+| Hardware | Single-stream (C=1) | Alta concurrencia | Pool KV | TTFT corto |
+|---|---|---|---|---|
+| RTX 5090 (32 GB) | 393–1.921 tok/s | 8.569 tok/s (C=32), pico 9.303 | 204K–687K | 24–31 ms |
+| RTX 4090 (24 GB) | 324–449 tok/s | no medido | 16K–48K | 41–67 ms |
+| RTX 4070 Ti SUPER (16 GB) | 340,5–459 tok/s | 1.677,3 tok/s (C=32) | 73,6K–94K+ | 40–65 ms |
+| AMD Radeon 8060S (40 GiB UMA) | 245,5–248,8 tok/s | 577,9 tok/s (C=8) | 32K+ | 24–46 ms |
+| RTX 4060 Laptop (8 GB) | 114,5 tok/s | 60,2 tok/s (C=4) | 8K+ | 708 ms (prefill 1K) |
 
-El autor reporta tambien 449 tok/s en RTX 4090 y 82 tok/s en AMD Strix Halo gfx1151. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el paquete completo ocupa 33,6 GB en disco; en RTX 5090 el autor reporta un uso de 29,0 GiB que puede liberarse a 1,0 GiB con `/v1/sleep`.
-- GPU recomendadas: NVIDIA RTX 5090 (32 GB, sm_120) como objetivo principal; H100 y B200 mencionadas como compatibles; RTX 4090 (24 GB, sm_89) ejecuta el modelo integramente en VRAM con DFlash 2.
-- Cabe en GPU de consumo: si, en RTX 5090 y RTX 4090; en AMD Strix Halo (gfx1151, 40+ GiB UMA) a 82 tok/s.
-- Opciones de despliegue: motor Gizlang mediante `npm install -g @gizai/cli` o binario directo (Linux, macOS, Windows); no se menciona soporte de vLLM, llama.cpp, Ollama ni TGI para este paquete NVFP4 concreto.
-- Latencia y throughput: 547 tok/s en decodificacion conversacional, 1.074 tok/s en estructurada y 6.901 tok/s a 32x de concurrencia en RTX 5090; 324-449 tok/s en RTX 4090.
-- El binario de Gizlang ocupa 66 MB y no requiere Python, PyTorch, toolkit CUDA ni glibc en Linux (static-pie).
+- VRAM estimada: el paquete completo ocupa 33,65 GB; en RTX 4090 se reportan 21,5 GiB residentes al 100 % en GPU, y en RTX 4070 Ti SUPER se mantienen 124–134 de 257 expertos en VRAM con desbordamiento a RAM fijada.
+- GPU recomendadas: RTX 5090 (32 GB) para máxima concurrencia y contexto; RTX 4090 (24 GB) para residencia total; RTX 4070 Ti SUPER o RTX 5080 (16 GB) con caché LFU; RTX 4060 Laptop (8 GB) con `pack_mma` por niveles.
+- Cabe en GPU de consumo: sí, desde 8 GB con degradación de rendimiento y contexto reducido.
+- Opciones de despliegue: el paquete está diseñado para el motor Gizlang (`giz serve`, instalación vía `npm install -g @gizai/cli` o instalador nativo). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: TTFT de 24–31 ms en RTX 5090 y 708 ms para prefill de 1K en RTX 4060 Laptop; throughput según la tabla anterior.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Gizlang-NV4 | 35B | ~3B | hasta 167K (prefill) | Apache 2.0 | NVFP4 safetensors | Paquete optimizado para Gizlang |
-| Qwen4-35B-A3B (base) | 35B | ~3B | no disponible | Apache 2.0 | BF16 safetensors | Modelo original de Qwen |
-| Basalt v0.7.0 (runtime) | no aplica | no aplica | no aplica | no disponible | binario nativo | Motor comparable en la misma GPU |
+| Modelo | Parámetros | Contexto | Licencia | Despliegue |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-Gizlang-NV4 | ~20,2 B (nombre indica 35B) | pools KV hasta 687K | Apache-2.0 | Motor Gizlang propietario |
+| Qwen4-35B-A3B (base) | 35B-A3B según nombre | no disponible | Apache-2.0 | Ecosistema estándar (vLLM, TGI, etc.) |
+| Alternativas MoE multimodales de tamaño similar | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion relevante en la informacion disponible es frente al modelo base y frente al motor Basalt, no frente a otros modelos de la misma categoria, ya que no se proporcionan datos de modelos alternativos como Llama, Mistral o Gemma.
+No se dispone de datos de benchmarks comparativos con modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio registra cero descargas y un solo like en el momento de la consulta: no hay validacion independiente de la comunidad.
-- Todos los datos de rendimiento proceden del autor; la comparacion con Basalt se presenta como head-to-head pero no ha sido verificada externamente.
-- No se han publicado benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible, por lo que no es posible evaluar la fidelidad del modelo cuantizado frente al base.
-- La cuantizacion NVFP4 puede degradar la calidad frente al BF16 original; el autor no documenta perdida de precision.
-- El modelo esta disenado para el motor Gizlang; no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI para este paquete concreto.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, no cuantificado en la informacion disponible.
-- Sesgos conocidos: no documentados en la model card.
-- La licencia Apache 2.0 permite uso comercial, pero el binario Gizlang es propietario y su licencia de uso no se detalla en la informacion disponible.
-- El soporte de idiomas se limita a ingles, chino, coreano y japones; el castellano no figura entre los idiomas declarados.
-- El contexto maximo real del modelo base no se especifica; los 167K corresponden a la configuracion de prefill del motor, no necesariamente a la ventana de atencion del modelo.
+- Discrepancia entre el nombre (35B-A3B) y el recuento real de safetensors (~20,2 B): conviene verificar la arquitectura antes de planificar recursos.
+- Las cifras de rendimiento proceden únicamente del autor y no han sido replicadas de forma independiente; trátelas como orientativas.
+- El motor de inferencia (`@giz/llm`, `@giz/ai-media`) son binarios cerrados gratuitos, aunque el lenguaje Gizlang sea Apache-2.0; esto limita la auditabilidad del stack.
+- El paquete solo se ejecuta con el CLI `giz`; no hay soporte documentado para vLLM, llama.cpp, Ollama o TGI, lo que reduce la portabilidad.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan evaluaciones de fidelidad.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Idiomas: aunque la licencia es Apache-2.0 y permite uso comercial, el soporte lingüístico declarado se limita a en, zh, ko, ja y multilingüe; el rendimiento en castellano no está documentado.
+- En GPUs de 8–16 GB el modelo depende de desbordamiento a RAM fijada, con impacto en latencia y concurrencia.
+- La fecha de creación (2026-12-07) y el nombre Qwen4 deben tratarse con cautela; verifique la disponibilidad real del modelo base.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/gizai/Qwen4-35B-A3B-Gizlang-NV4
+- Repositorio Gizlang: https://github.com/gizai/gizlang
+- Demos de inferencia: https://gizstack.com/inference
+- Arquitectura y benchmarks de Qwen4: https://gizstack.com/qwen4
+- Instalador: https://gizstack.com/install
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Servicio del autor: https://giz.ai
-- Instalador: https://gizstack.com/ai/install
-- Receta vLLM citada: https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B.md
-- Benchmarks de terceros citados: https://github.com/lifeidle/Qwen4-35B-A3B-Benchmarks
-- Datos de rendimiento por GPU: https://llamaperf.com/gpu/rtx-5090

@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "id": "turintech/Spark-X2.6-4B-Artemis-GGUF",
+  "slug": "turintech-spark-x2-6-4b-artemis-gguf",
+  "author": "turintech",
+  "url": "https://huggingface.co/turintech/Spark-X2.6-4B-Artemis-GGUF",
+  "created_at": "2026-12-10T10:57:25.000Z",
+  "updated_at": "2026-12-10T17:39:05.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [],
+  "tags": [
+    "gguf",
+    "turintech",
+    "artemis",
+    "llama.cpp",
+    "quantized",
+    "chat",
+    "text-generation",
+    "base_model:XHToken/Spark-X2.6-4B",
+    "base_model:quantized:XHToken/Spark-X2.6-4B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4112079360,
+  "parameters_human": "4.11B",
+  "storage_bytes": 2622561632,
+  "storage_human": "2.6 GB",
+  "context_length": 1048576,
+  "base_model": "XHToken/Spark-X2.6-4B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text generation",
+      "dataset": "UltraChat BF16 replies",
+      "metric": "KL ratio",
+      "value": 0.583
+    },
+    {
+      "task": "Text generation",
+      "dataset": "GSM8K",
+      "metric": "Correct (of 1,319)",
+      "value": 1187
+    },
+    {
+      "task": "Text generation",
+      "dataset": "ARC-Challenge",
+      "metric": "Correct (of 1,171)",
+      "value": 1033
+    },
+    {
+      "task": "Text generation",
+      "dataset": "IFEval",
+      "metric": "Followed (of 541)",
+      "value": 419
+    }
+  ],
+  "sources": []
+}

@@ -1,0 +1,76 @@
+{
+  "schema": 2,
+  "id": "AR-Security/hotsauce-hs1",
+  "slug": "ar-security-hotsauce-hs1",
+  "author": "AR-Security",
+  "url": "https://huggingface.co/AR-Security/hotsauce-hs1",
+  "created_at": "2026-12-10T16:20:27.000Z",
+  "updated_at": "2026-12-10T16:38:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "security",
+    "cybersecurity",
+    "penetration-testing",
+    "red-team",
+    "ctf",
+    "ethical-hacking",
+    "offensive-security",
+    "pentest",
+    "qwen2",
+    "text-generation",
+    "en",
+    "dataset:custom",
+    "base_model:deepseek-ai/DeepSeek-R1-Distill-Qwen-32B",
+    "base_model:finetune:deepseek-ai/DeepSeek-R1-Distill-Qwen-32B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "deepseek-ai/DeepSeek-R1-Distill-Qwen-32B",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "ARC-Easy",
+      "dataset": "ARC-Easy",
+      "metric": "Normalized Accuracy",
+      "value": 78.54
+    },
+    {
+      "task": "HellaSwag",
+      "dataset": "HellaSwag",
+      "metric": "Normalized Accuracy",
+      "value": 81.34
+    },
+    {
+      "task": "Winogrande",
+      "dataset": "Winogrande",
+      "metric": "Accuracy",
+      "value": 76.95
+    }
+  ],
+  "sources": []
+}

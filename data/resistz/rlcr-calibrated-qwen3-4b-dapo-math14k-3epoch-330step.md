@@ -2,90 +2,88 @@
 
 ## Resumen
 
-El modelo `resistz/RLCR-Calibrated-Qwen3-4B-DAPO-Math14k-3Epoch-330Step` es un ajuste fino (fine-tuning) del modelo base Qwen3-4B, desarrollado por el usuario resistz y publicado en Hugging Face. El nombre sugiere que se ha entrenado con el algoritmo DAPO (Decoupled Alignment Policy Optimization) sobre un conjunto de datos de matemáticas de 14.000 ejemplos, durante 3 épocas y 330 pasos, con una técnica de calibración denominada RLCR (no se especifica su significado exacto). El modelo está pensado para mejorar las capacidades de razonamiento matemático del modelo base, aunque no se proporcionan detalles adicionales en la model card.
+El modelo `resistz/RLCR-Calibrated-Qwen3-4B-DAPO-Math14k-3Epoch-330Step` es un ajuste fino del modelo base Qwen3-4B de Alibaba Qwen, publicado por el usuario independiente resistz bajo licencia MIT. Se trata de un experimento de calibración mediante RLCR (Reinforcement Learning with Calibrated Rewards, segun la nomenclatura del autor) sobre el conjunto de datos DAPO-Math-14K, un corpus de problemas matematicos utilizado habitualmente en entrenamiento por refuerzo. El entrenamiento se extendio durante 3 epocas y 330 pasos, segun indica la model card.
 
-Con 4.411.424.256 parámetros (aproximadamente 4,4 mil millones), el modelo se distribuye en formato safetensors y ocupa 8,8 GB en el repositorio. La licencia es MIT, lo que permite uso comercial y modificación sin restricciones significativas. Sin embargo, la información pública es muy escasa: no se indican idiomas soportados, longitud de contexto, ni resultados de benchmarks. Esto limita la evaluación directa del modelo, aunque su base Qwen3-4B es conocida por su soporte multilingüe y su doble modo de razonamiento (pensamiento y no pensamiento).
+La relevancia de este modelo es acotada: se trata de un checkpoint de investigacion con 10 descargas y ningun "like" en el momento de la consulta, sin resultados de benchmarks publicados ni documentacion tecnica detallada mas alla de una linea descriptiva. Su interes principal radica en servir como referencia de reproducibilidad para experimentos de RL sobre matematicas con Qwen3-4B, no como un modelo listo para produccion.
 
-La relevancia de este modelo radica en su enfoque en el razonamiento matemático mediante RL (aprendizaje por refuerzo) con recompensas verificables, una tendencia actual en la comunidad de IA open source. No obstante, al carecer de documentación técnica detallada, su utilidad práctica queda supeditada a pruebas empíricas por parte del usuario.
+El modelo conserva la arquitectura del Qwen3-4B original (transformer denso de aproximadamente 4.400 millones de parametros) y el formato de pesos safetensors, con un repositorio de 8,8 GB que sugiere pesos en precision completa (BF16/FP16) sin cuantizaciones incluidas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (basado en Qwen3-4B, no confirmado oficialmente) |
+| Arquitectura | Transformer denso (heredada de Qwen3-4B) |
 | Parametros totales | 4.411.424.256 |
-| Parametros activos | no disponible (no se indica si es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo safetensors en el repo) |
-| Idiomas soportados | no disponible (se infiere multilingue por la base Qwen3) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible (heredada de Qwen3-4B, sin confirmar por el autor) |
+| Tipos de cuantizacion | no disponible (repo con safetensors en precision completa) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información oficial sobre la arquitectura interna del modelo. Por el nombre y los tags, se deduce que es un fine-tuning del modelo Qwen3-4B, que emplea una arquitectura transformer estándar con atención de múltiples cabezas y normalización RMSNorm. Qwen3-4B incorpora un mecanismo de doble modo de razonamiento (thinking y non-thinking) que permite alternar entre respuestas rápidas y razonamiento profundo.
+La arquitectura subyacente es la de Qwen3-4B, un transformer denso con atencion por consultas agrupadas (GQA) y sesgo QKV, tal como se documenta en el modelo base. Este checkpoint no introduce cambios estructurales: el autor solo declara el ajuste mediante RLCR sobre DAPO-Math-14K durante 3 epocas y 330 pasos. No se especifican hiperparametros, tasa de aprendizaje, tamano de lote, funcion de recompensa ni composicion exacta del dataset mas alla de su nombre.
 
-El entrenamiento se realizó con el algoritmo DAPO (Decoupled Alignment Policy Optimization), una variante de RLVR (reinforcement learning with verifiable rewards) que optimiza la política del modelo usando recompensas basadas en la corrección de respuestas matemáticas. El dataset utilizado es Math14k, presumiblemente un subconjunto de problemas matemáticos. Se mencionan 3 épocas y 330 pasos de entrenamiento, así como una técnica de calibración llamada RLCR (cuyo significado no se detalla). No se especifican los hiperparámetros, la composición exacta del dataset ni si se aplicaron técnicas adicionales como DPO o RLHF.
+La innovacion declarada es el uso de RLCR (calibracion de recompensas en el bucle de RL) aplicado a un corpus matematico de tipo DAPO, una familia de algoritmos de optimizacion de politica que prioriza muestras con diversidad de recompensa. No hay informacion sobre si se aplico RLHF, DPO o decodificacion especulativa adicional, ni sobre el numero de tokens de entrenamiento efectivos.
 
 ## Capacidades
 
-- Razonamiento matemático: el modelo está específicamente entrenado para resolver problemas matemáticos, probablemente con cadenas de razonamiento (chain-of-thought).
-- Generación de texto: al estar basado en Qwen3-4B, conserva capacidades generales de generación de lenguaje, aunque el fine-tuning puede haberlas reducido en favor del dominio matemático.
-- Razonamiento lógico: se espera que el entrenamiento con DAPO mejore la capacidad de deducción y resolución de problemas lógicos.
-- Soporte de tool calling: no disponible (no se menciona en la documentación).
-- Soporte de agentes: no disponible.
-- Capacidades multilingües: no confirmadas, pero la base Qwen3-4B es multilingüe (más de 30 idiomas).
-- Modo thinking: no confirmado, aunque la base Qwen3 lo soporta; el fine-tuning podría haberlo conservado o eliminado.
+- Generacion de texto y razonamiento general, heredados del modelo base Qwen3-4B.
+- Razonamiento matematico reforzado mediante RL sobre DAPO-Math-14K, orientado a problemas de competicion y aritmetica multi-paso.
+- Soporte de tool calling y function calling: presumiblemente heredado de Qwen3, aunque no confirmado por el autor.
+- Capacidades multilingues: no documentadas en este checkpoint; se desconoce si el ajuste RL degradó idiomas distintos del ingles.
+- Modo thinking: Qwen3-4B incorpora etiquetas think en su template original; el autor no confirma que se conserven tras el ajuste.
+- No se declaran capacidades de vision ni audio.
 
 ## Casos de uso
 
-Dado que la información pública es limitada, los siguientes casos de uso son aplicaciones potenciales basadas en el propósito declarado del modelo (razonamiento matemático). Se recomienda validar el rendimiento real antes de usarlos en producción.
-
-- Resolución de problemas matemáticos en entornos educativos: el modelo puede generar soluciones paso a paso para ejercicios de álgebra, cálculo o estadística, útil para plataformas de tutoría automática.
-- Generación de problemas de práctica: puede crear variantes de problemas matemáticos con soluciones detalladas, ayudando a generar contenido para cursos online.
-- Verificación de respuestas matemáticas: dado su entrenamiento con recompensas verificables, podría usarse para comprobar la corrección de soluciones generadas por otros modelos.
-- Razonamiento lógico en asistentes conversacionales: integrado en un chatbot, puede responder preguntas que requieran deducción o cálculo, aunque su especialización puede limitar otros dominios.
-- Investigación en RL aplicada a LLMs: sirve como punto de partida para estudiar el efecto de DAPO y la calibración RLCR en modelos pequeños, comparando con el base.
-- Prototipado de agentes de razonamiento: en combinación con frameworks de agentes, puede usarse para tareas que requieran múltiples pasos de razonamiento matemático, aunque sin soporte nativo de tool calling.
+- Investigacion en RL para matematicas: reproducir o comparar el efecto de RLCR frente a otras variantes de DAPO sobre Qwen3-4B, usando este checkpoint como linea base reproducible.
+- Evaluacion de calibracion de recompensas: analizar si el ajuste RLCR mejora la calibracion de la confianza del modelo en problemas matematicos, comparando con el Qwen3-4B original.
+- Generacion de soluciones paso a paso en dominios STEM: el modelo puede emplearse para producir cadenas de razonamiento en problemas aritmeticos y algebraicos, con la cautela de verificar resultados.
+- Fine-tuning posterior: al estar en safetensors y licencia MIT, sirve como punto de partida para experimentos de destilacion o ajuste supervisado adicional.
+- Analisis de degradacion por sobreentrenamiento: con solo 330 pasos y 3 epocas, es util para estudiar la relacion entre pasos de RL y perdida de capacidades generales.
+- Docencia y divulgacion: ejemplo practico de pipeline de RL sobre un modelo de 4B ejecutable en hardware de gama alta consumer.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No se dispone de datos sobre MMLU, HumanEval, GSM8K ni otras métricas estándar. Se recomienda evaluar el modelo de forma independiente antes de considerarlo para tareas críticas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 4,4 mil millones de parámetros en FP16, se necesitan aproximadamente 8,8 GB de VRAM solo para los pesos. Con cuantización a 8 bits, ~4,4 GB; a 4 bits, ~2,2 GB (si se dispone de versiones cuantizadas, que no están publicadas en el repo).
-- GPU recomendadas: tarjetas con al menos 12 GB de VRAM para FP16 (RTX 3060, RTX 4070, A10, etc.). Para cuantización 4 bits, una GPU con 6 GB podría ser suficiente (RTX 2060, GTX 1660, etc.).
-- Compatibilidad con GPU de consumo: sí, un modelo de 4B es ejecutable en GPUs consumer modernas con cuantización.
-- Opciones de despliegue: vLLM, llama.cpp, Ollama, TGI, Hugging Face Transformers. Dado que solo hay safetensors, se puede convertir a GGUF para llama.cpp.
-- Latencia y throughput: no disponibles. Se estima que en una RTX 4090, la generación de tokens puede rondar los 50-100 tokens/s en FP16, pero es una estimación sin confirmar.
+- VRAM estimada para inferencia en BF16/FP16: aproximadamente 8,8 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomiendan 12-16 GB.
+- Cuantizacion a 8 bits: alrededor de 4,5-5 GB de pesos; a 4 bits (GGUF Q4_K_M): aproximadamente 2,5-3 GB.
+- GPU recomendadas: A100 40 GB o H100 para entrenamiento y evaluacion por lotes; RTX 4090 (24 GB) o RTX 3090 (24 GB) para inferencia en precision completa; RTX 4060 Ti 16 GB o superiores para cuantizaciones de 8 bits.
+- Cabe en GPU consumer: si, en tarjetas con 12 GB o mas en BF16 y en tarjetas de 8 GB con cuantizacion de 4 bits.
+- Opciones de despliegue: vLLM y TGI para serving en BF16; llama.cpp y Ollama requieren conversion previa a GGUF, no incluida en el repositorio.
+- Latencia y throughput: no disponibles; no hay mediciones publicadas por el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| resistz/RLCR-Calibrated-Qwen3-4B-DAPO-Math14k | 4,4B | no disponible | MIT | Fine-tuning de Qwen3-4B con DAPO sobre matemáticas |
-| Qwen3-4B (base) | 4,4B | 32K (según documentación oficial) | Apache 2.0 | Modelo base con doble modo de razonamiento |
-| hkr04/qwen3-4b-grpo-dapo17k | 4,4B | no disponible | no disponible | Fine-tuning similar con GRPO y DAPO sobre 17k ejemplos |
-| TMLR-Group-HF/GT-Qwen3-4B-Base-DAPO14k | 4,4B | no disponible | no disponible | Entrenado con GT-GRPO sobre DAPO-14k |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| RLCR-Calibrated-Qwen3-4B (este) | 4,41 B | no disponible | RL sobre matematicas (DAPO-Math-14K) | MIT | Hugging Face, 10 descargas |
+| Qwen3-4B (base) | ~4 B | 32.768 tokens (segun model card oficial) | Modelo generalista con modo thinking | Apache 2.0 | Amplia, muy descargado |
+| DeepSeek-R1-Distill-Qwen-1.5B | 1,5 B | 32.768 tokens | Destilacion de razonamiento matematico | MIT | Amplia |
+| Qwen2.5-Math-7B | 7 B | 4.096 tokens | Especializado en matematicas | Apache 2.0 | Amplia |
 
-No se dispone de datos de rendimiento comparativo. La comparativa se basa únicamente en características declaradas.
+La comparativa es orientativa: el checkpoint de resistz no publica metricas que permitan situarlo frente a estas alternativas en MMLU, GSM8K o MATH.
 
 ## Limitaciones y advertencias
 
-- Documentación insuficiente: la model card no incluye detalles sobre el proceso de entrenamiento, hiperparámetros, dataset exacto ni evaluación. Esto dificulta la reproducibilidad y la confianza en el modelo.
-- Posible sobreajuste al dataset Math14k: al ser un fine-tuning pequeño (330 pasos), el modelo podría memorizar patrones específicos y fallar en problemas fuera de la distribución.
-- Riesgo de alucinación: como cualquier LLM, puede generar respuestas incorrectas o inventadas, especialmente en problemas matemáticos complejos.
-- Sesgos: no se han evaluado sesgos; el modelo puede reflejar los sesgos del dataset de entrenamiento y del base Qwen3-4B.
-- Limitaciones de idioma: aunque la base es multilingüe, el fine-tuning en matemáticas podría haber reducido el rendimiento en otros idiomas o dominios.
-- Restricciones de licencia: la licencia MIT permite uso comercial, pero no hay garantías de soporte ni responsabilidad por parte del autor.
-- Sin cuantizaciones oficiales: solo se ofrecen pesos en safetensors; el usuario debe convertir a otros formatos si los necesita.
+- Ausencia total de benchmarks: no hay evidencia publicada de que el ajuste RLCR mejore al Qwen3-4B base; podria incluso degradarlo en tareas generales.
+- Documentacion minima: la model card se reduce a una linea; no se especifican hiperparametros, dataset exacto ni metodologia de evaluacion.
+- Riesgo de sobreajuste al dominio matematico: 3 epocas sobre DAPO-Math-14K pueden reducir capacidades conversacionales y de codigo del modelo original.
+- Riesgo de alucinacion en razonamiento matematico: sin verificador externo, las cadenas de razonamiento pueden contener pasos incorrectos con alta confianza.
+- Idiomas no documentados: se desconoce el comportamiento en castellano y en otros idiomas distintos del ingles.
+- Contexto no confirmado: aunque Qwen3-4B soporta ventanas largas, el autor no verifica que el ajuste las preserve.
+- Licencia MIT: permite uso comercial, pero el modelo base Qwen3-4B esta bajo Apache 2.0; conviene revisar la compatibilidad y atribucion en despliegues comerciales.
+- Reproducibilidad limitada: sin scripts de entrenamiento ni configuracion publicada, no es posible replicar el experimento.
+- Baja traccion comunitaria: 10 descargas y 0 likes indican ausencia de validacion independiente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/resistz/RLCR-Calibrated-Qwen3-4B-DAPO-Math14k-3Epoch-330Step
-- Script de entrenamiento de open-instruct (referencia): https://github.com/allenai/open-instruct/blob/main/scripts/train/qwen/qwen3_4b_dapo_math_32k.sh
-- Modelo similar hkr04/qwen3-4b-grpo-dapo17k: https://huggingface.co/hkr04/qwen3-4b-grpo-dapo17k
-- Repositorio oficial de Qwen3: https://github.com/QwenLM/Qwen3
-- Página de Open Laboratory sobre Qwen3 4B: https://openlaboratory.com/models/qwen3-4b/
-- Modelo TMLR-Group-HF/GT-Qwen3-4B-Base-DAPO14k: https://huggingface.co/TMLR-Group-HF/GT-Qwen3-4B-Base-DAPO14k
+- Hugging Face: https://huggingface.co/resistz/RLCR-Calibrated-Qwen3-4B-DAPO-Math14k-3Epoch-330Step
+- Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
+- Repositorio DAPO (paper y codigo): https://github.com/BytedTsinghua-SIA/DAPO
+- Paper DAPO: https://arxiv.org/abs/2503.14476

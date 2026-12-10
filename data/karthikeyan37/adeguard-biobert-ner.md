@@ -2,110 +2,113 @@
 
 ## Resumen
 
-ADEGuard BioBERT NER es un modelo de reconocimiento de entidades nombradas (NER) especializado en farmacovigilancia, desarrollado por el usuario karthikeyan37. Se basa en BioBERT (dmis-lab/biobert-base-cased-v1.1) y está afinado para extraer eventos adversos (ADE) y fármacos o vacunas (DRUG) de informes de reacciones adversas en texto libre, usando etiquetado BIO. Incluye además una tercera etiqueta, SEVERITY, marcada como experimental por el propio autor.
+ADEGuard BioBERT NER es un modelo de reconocimiento de entidades nombradas (NER) especializado en farmacovigilancia, desarrollado por el usuario karthikeyan37 y publicado en Hugging Face. Se trata de un fine-tune de dmis-lab/biobert-base-cased-v1.1 (107,7 millones de parametros) que extrae eventos adversos (`ADE`) y farmacos o vacunas (`DRUG`) de informes de reacciones adversas en texto libre, usando etiquetado BIO. Incluye una tercera etiqueta, `SEVERITY`, de caracter experimental.
 
-El modelo resuelve un problema concreto: procesar y estructurar el volumen masivo de informes del sistema VAERS (Vaccine Adverse Event Reporting System) de EE. UU., donde gran parte de la información clínica relevante está en texto libre no estructurado. El autor emplea una estrategia de supervisión débil sobre aproximadamente 672.000 informes, seguida de un ajuste fino sobre un conjunto pequeño de informes etiquetados manualmente.
+El modelo aborda un problema concreto: revisar manualmente cientos de miles de informes de farmacovigilancia es inviable, y los sistemas de codificacion tradicionales pierden informacion contextual presente en el texto libre. ADEGuard se entrena en dos fases: primero con etiquetas debiles generadas automaticamente sobre unas 672.000 notificaciones del sistema VAERS estadounidense, y despues con un ajuste fino sobre 63 informes etiquetados manualmente.
 
-Es relevante por su enfoque metodológico transparente: documenta explícitamente la brecha entre etiquetas débiles y anotaciones humanas, publica resultados estrictos y laxos, y advierte de las limitaciones de su conjunto de evaluación (solo 26 informes). Con 107,7 millones de parámetros, es un modelo compacto y desplegable, pero sus métricas estrictas (F1 de 0,364) reflejan que aún está lejos de un uso productivo sin revisión humana.
+Es relevante porque demuestra que una supervision debil a gran escala seguida de un ajuste fino pequeno pero cuidadoso supera ampliamente tanto a una linea base de diccionario como a un modelo entrenado solo con etiquetas debiles. Publica ademas una version ONNX cuantizada a 8 bits (108 MB) que corre en el navegador, lo que facilita su evaluacion sin infraestructura dedicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (BERT base), token classification con etiquetado BIO |
+| Arquitectura | Transformer encoder (BERT base, BioBERT cased v1.1) |
 | Parametros totales | 107.725.063 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (BioBERT base admite hasta 512 tokens, aunque no se especifica en la model card) |
-| Tipos de cuantizacion | ONNX 8-bit (q8) disponible; pesos PyTorch en safetensors |
-| Idiomas soportados | Ingles (en) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada de BioBERT base, tipicamente 512 tokens; no confirmado en la model card) |
+| Tipos de cuantizacion | ONNX 8-bit (`onnx/model_quantized.onnx`); pesos PyTorch en safetensors; ONNX sin cuantizar |
+| Idiomas soportados | en (ingles) |
 | Licencia | MIT |
-| Formato de pesos | safetensors, ONNX (model.onnx y model_quantized.onnx) |
+| Formato de pesos | safetensors, ONNX (exacto y cuantizado 8-bit) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de BioBERT base cased v1.1, un encoder transformer BERT de 12 capas y 768 dimensiones de representación, preentrenado sobre corpus biomédicos (PubMed y PMC). Sobre esa base se añade una cabeza de clasificación de tokens para NER con etiquetas BIO que cubren ADE, DRUG y SEVERITY.
+El modelo es un BERT base cased adaptado al dominio biomedico (BioBERT v1.1), con 12 capas y 768 dimensiones ocultas, utilizado como extractor de caracteristicas para token classification con esquema BIO. La cabeza de clasificacion distingue las etiquetas `B-ADE`, `I-ADE`, `B-DRUG`, `I-DRUG`, `B-SEVERITY`, `I-SEVERITY` y `O`.
 
-El entrenamiento se realizó en dos etapas. La primera consistió en un epoch sobre aproximadamente 672.000 informes VAERS con etiquetas débiles generadas automáticamente, emparejando términos codificados de síntomas (SYMPTOM1–SYMPTOM5) y campos de tipo de vacuna con el texto libre (batch 32, learning rate 2e-5, bf16). La segunda etapa afinó el modelo resultante sobre 63 informes etiquetados manualmente (learning rate 3e-5, batch 8), seleccionando 20 epochs mediante validación sobre 12 informes y reentrenando después sobre los 51 de entrenamiento más los 12 de validación. El entrenamiento completo se realizó en una GPU NVIDIA GB10 en aproximadamente 75 minutos. La motivación de las dos etapas es que las convenciones de las etiquetas débiles y las humanas difieren sustancialmente: las débiles marcan términos genéricos y cortos, mientras que los anotadores marcan nombres comerciales y frases más largas. Un modelo entrenado solo con etiquetas débiles quedó por debajo de una línea base de diccionario. Antes del entrenamiento se aplicó una limpieza mecánica a las etiquetas manuales (recorte de espacios y puntuación, descarte de spans con menos de dos caracteres alfanuméricos, eliminación de duplicados y fusión de solapamientos), reduciendo 446 spans a 337.
+El entrenamiento se realizo en dos etapas. La primera consistio en una epoca sobre aproximadamente 672.000 informes VAERS con etiquetas debiles generadas por coincidencia de terminos codificados (`SYMPTOM1`–`SYMPTOM5`) y campos de tipo de vacuna contra el texto libre, con batch size 32, learning rate 2e-5 y precision bf16. La segunda etapa ajusto el modelo resultante sobre 63 informes etiquetados manualmente (learning rate 3e-5, batch size 8), seleccionando el numero de epocas (5, 10 o 20) sobre 12 informes de validacion; se eligio 20 y se reentreno sobre los 51 de entrenamiento mas los 12 de validacion. Antes del entrenamiento se aplico una regla mecanica de limpieza a las etiquetas manuales (recorte de espacios y puntuacion, descarte de spans con menos de dos caracteres alfanumericos, deduplicacion y conservacion del span mas largo en solapamientos), que redujo 446 spans a 337. El entrenamiento completo se ejecuto en una NVIDIA GB10 en unos 75 minutos.
+
+La justificacion de las dos etapas es que las convenciones de etiquetado difieren: las etiquetas debiles de `DRUG` son tipos genericos de vacuna (`zoster`, `influenza`), mientras que los anotadores marcaron nombres comerciales y frases (`Shingrix`, `1st dose of shingrix`); de forma analoga, las etiquetas debiles de `ADE` son terminos codificados simples (`headache`) frente a frases mas largas en las etiquetas manuales (`fever of 100.5`).
 
 ## Capacidades
 
-- Extracción de entidades de tipo ADE (eventos adversos) en texto libre de informes de farmacovigilancia.
-- Extracción de entidades de tipo DRUG (fármacos o vacunas), incluyendo nombres comerciales y frases como "1st dose of Shingrix".
-- Etiquetado SEVERITY incluido pero marcado como experimental por el autor.
-- Clasificación de tokens a nivel de word-piece con agrupación de entidades mediante `aggregation_strategy="simple"` en el pipeline de transformers.
-- Exportación ONNX con versión cuantizada a 8 bits para inferencia en navegador mediante `@huggingface/transformers`.
-- No soporta tool calling, function calling, razonamiento multi-paso ni capacidades multimodales.
-- Modelo monolingüe en inglés; no se documenta soporte multilingüe.
+- Extraccion de entidades de tipo evento adverso (`ADE`) en texto libre de farmacovigilancia.
+- Extraccion de entidades de tipo farmaco o vacuna (`DRUG`).
+- Etiquetado `SEVERITY` incluido pero marcado como experimental por el autor.
+- Token classification con esquema BIO, compatible con el pipeline `token-classification` de Transformers y con `aggregation_strategy="simple"` para agrupar subpalabras en entidades completas.
+- Exportacion ONNX exacta y ONNX cuantizada a 8 bits para inferencia en navegador mediante `@huggingface/transformers`.
+- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento; es un modelo puramente discriminativo de etiquetado por token.
+- Capacidad multilingue limitada al ingles.
 
 ## Casos de uso
 
-- Revisión asistida de informes VAERS: el modelo preetiqueta eventos adversos y fármacos en lotes de informes de texto libre, reduciendo el trabajo manual de revisores de farmacovigilancia que después validan las entidades extraídas.
-- Triaje y organización de grandes volúmenes de reportes: dado que el modelo procesa texto libre y devuelve spans estructurados, puede usarse para agrupar informes por reacción o producto antes de un análisis estadístico posterior.
-- Extracción de señales para estudios observacionales: los spans de ADE y DRUG permiten construir tablas de coocurrencia fármaco-reacción que alimenten análisis de desproporcionalidad, siempre con revisión humana dado el F1 estricto limitado.
-- Demo interactiva en navegador: la versión ONNX cuantizada (108 MB) permite desplegar la extracción de entidades en el cliente sin backend, útil para prototipos y formación de revisores.
-- Preprocesamiento en pipelines de NLP clínico: el modelo puede actuar como primer paso de un pipeline que después aplique normalización a terminologías médicas (MedDRA, RxNorm) sobre los spans extraídos.
-- Investigación académica sobre supervisión débil: el modelo y su código de reproducción sirven como caso de estudio de cómo las etiquetas débiles y las anotaciones humanas requieren una etapa de adaptación de convenciones.
+- Triaje de notificaciones de farmacovigilancia: procesar lotes de informes VAERS en texto libre y extraer automaticamente pares farmaco-evento adverso para priorizar la revision humana de los casos mas graves o frecuentes.
+- Construccion de senales de seguridad: agregar las entidades `DRUG` y `ADE` extraidas sobre grandes volumenes de informes para detectar combinaciones farmaco-reaccion con frecuencia anomala antes de la revision manual.
+- Preanotacion asistida para anotadores humanos: usar el modelo como primer paso de etiquetado en un flujo de anotacion activa, reduciendo el tiempo de marcado manual de spans de reacciones adversas.
+- Enriquecimiento de bases de datos de eventos adversos: poblar campos estructurados (farmaco, reaccion) a partir de campos de texto libre de sistemas de notificacion, facilitando consultas y analisis posteriores.
+- Demo interactiva y prototipado en navegador: desplegar la version ONNX cuantizada (108 MB) en una pagina web para que revisores prueben la extraccion sobre fragmentos de informes sin enviar datos a un servidor.
+- Filtrado y deduplicacion de informes: identificar informes que mencionan un farmaco o reaccion concretos para su inclusion en revisiones de literatura o auditorias internas de seguridad.
+- Investigacion en NLP biomedico: servir como linea base reproducible para experimentos de NER con supervision debil en dominios con pocas etiquetas manuales.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 26 informes etiquetados manualmente no vistos en entrenamiento (89 entidades ADE y DRUG):
+Evaluacion sobre 26 informes etiquetados manualmente nunca vistos en entrenamiento ni seleccion de modelo (89 entidades ADE y DRUG):
 
 | Sistema | F1 estricto | F1 laxo |
 |---|---|---|
-| Línea base de diccionario | 0,259 | 0,443 |
-| BioBERT solo con etiquetas débiles | 0,070 | 0,552 |
-| BioBERT en dos etapas (este modelo) | 0,364 | 0,758 |
+| Linea base de diccionario (coincidencia exacta con entidades de entrenamiento) | 0.259 | 0.443 |
+| BioBERT solo con etiquetas debiles | 0.070 | 0.552 |
+| BioBERT en dos etapas (este modelo) | 0.364 | 0.758 |
 
 Desglose por tipo de entidad para este modelo:
 
 | Tipo | P / R / F1 estricto | P / R / F1 laxo | Entidades de test |
 |---|---|---|---|
-| ADE | 0,292 / 0,339 / 0,313 | 0,764 / 0,742 / 0,753 | 62 |
-| DRUG | 0,429 / 0,556 / 0,484 | 0,743 / 0,852 / 0,794 | 27 |
+| ADE | 0.292 / 0.339 / 0.313 | 0.764 / 0.742 / 0.753 | 62 |
+| DRUG | 0.429 / 0.556 / 0.484 | 0.743 / 0.852 / 0.794 | 27 |
 
-Comparación de versiones ONNX:
+Comparativa de versiones de despliegue:
 
-| Versión | Tamano | F1 estricto | F1 laxo |
+| Version | Tamano | F1 estricto | F1 laxo |
 |---|---|---|---|
-| PyTorch / onnx/model.onnx | 431 MB | 0,364 | 0,758 |
-| onnx/model_quantized.onnx (8-bit) | 108 MB | 0,342 | 0,755 |
+| PyTorch / `onnx/model.onnx` | 431 MB | 0.364 | 0.758 |
+| `onnx/model_quantized.onnx` (8-bit) | 108 MB | 0.342 | 0.755 |
 
-El propio autor advierte que con solo 26 informes de test las cifras conllevan una incertidumbre amplia y deben considerarse preliminares. No se han publicado resultados en benchmarks estándar como MMLU, HumanEval o GSM8K, que no aplican a esta tarea.
+El autor advierte que la muestra de test es de solo 26 informes y que las cifras conllevan una incertidumbre amplia; deben tratarse como preliminares. La discrepancia entre F1 estricto y laxo refleja que el modelo suele acertar la region de la entidad pero dibujar los limites del span de forma distinta a los anotadores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 0,5 GB de pesos más overhead de activaciones; en la práctica cabe en cualquier GPU con 2 GB o más.
-- Versión ONNX cuantizada a 8 bits: 108 MB, ejecutable en CPU y en navegador.
-- GPU recomendadas: no requiere GPU dedicada; una NVIDIA GB10 fue suficiente para entrenar en 75 minutos. Para inferencia, cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) es sobrada.
-- Cabe en GPU consumer y en CPU: la versión cuantizada está pensada para ejecución en navegador.
-- Opciones de despliegue: pipeline de transformers, ONNX Runtime, `@huggingface/transformers` en JavaScript, y potencialmente vLLM o TGI aunque no se documentan para este modelo.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Inferencia en CPU viable: el modelo base tiene 107,7 millones de parametros; la version ONNX cuantizada a 8 bits ocupa 108 MB y la version PyTorch/ONNX exacta 431 MB.
+- VRAM estimada: inferior a 2 GB en fp32 para el modelo completo, y del orden de 0,2-0,5 GB para la version ONNX 8-bit; cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU y en GPUs consumer modestas (por ejemplo, GTX 1650, RTX 3060 o superiores). Para procesamiento por lotes a gran escala se recomienda cualquier GPU con al menos 4 GB de VRAM.
+- Despliegue: pipeline `token-classification` de Transformers, ONNX Runtime, `@huggingface/transformers` en navegador (dtype `q8`), y servidores de inferencia compatibles con modelos Transformer encoder (por ejemplo, Hugging Face Inference Endpoints, dado el tag `endpoints_compatible`). No se documentan integraciones con vLLM, TGI o llama.cpp.
+- Latencia y throughput: no disponibles en la model card. El entrenamiento se completo en unos 75 minutos en una NVIDIA GB10.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ADEGuard BioBERT NER | 107,7 M | No disponible | NER de ADE/DRUG en farmacovigilancia | MIT | Hugging Face, ONNX, demo en navegador |
-| BioBERT base (dmis-lab) | 108 M | 512 tokens | Modelo base biomédico, sin cabeza NER específica | Apache 2.0 | Hugging Face |
-| BioBERT solo con etiquetas débiles (variante del autor) | 107,7 M | No disponible | NER de ADE/DRUG | MIT | No publicada como modelo independiente |
-| Línea base de diccionario | No aplica | No aplica | Coincidencia exacta contra entidades de entrenamiento | No aplica | Referencia interna del paper |
+| ADEGuard BioBERT NER (este modelo) | 107,7 M | no disponible | NER de ADE y farmacos en ingles | MIT | Hugging Face, ONNX, demo en navegador |
+| dmis-lab/biobert-base-cased-v1.1 (modelo base) | ~108 M | no disponible | Representaciones y NER biomedico generico | no disponible en la informacion | Hugging Face |
+| BioBERT solo con etiquetas debiles (ablacion del autor) | 107,7 M | no disponible | NER de ADE y farmacos | MIT | No publicado como modelo independiente |
+| Linea base de diccionario (ablacion del autor) | no aplica | no aplica | Coincidencia exacta de entidades | no aplica | Implementada en el repositorio de evaluacion |
 
-No se dispone de comparación con otros modelos NER de farmacovigilancia publicados en la información proporcionada.
+No se dispone de comparaciones con otros modelos NER de farmacovigilancia en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Conjunto de evaluación muy pequeño: 89 informes etiquetados en total y solo 26 para test, lo que implica intervalos de confianza amplios y resultados preliminares.
-- F1 estricto bajo (0,364): el modelo frecuentemente delimita spans de forma distinta a los anotadores humanos, aunque el F1 laxo (0,758) indica que localiza la región correcta en tres de cada cuatro casos.
-- La etiqueta SEVERITY es experimental y no se reportan métricas específicas para ella.
-- Entrenado únicamente con datos de VAERS (vacunas en EE. UU.), lo que puede limitar su generalización a otros dominios farmacológicos o a fármacos no vacunales.
-- Modelo monolingüe en inglés; no soporta castellano ni otros idiomas.
-- Riesgo de alucinación y falsos positivos inherente a todo modelo NER; no debe usarse para diagnóstico, decisiones clínicas ni para establecer causalidad entre producto y reacción, tal como advierte el autor.
-- Licencia MIT permite uso comercial, pero las limitaciones de rendimiento desaconsejan su uso en producción sin revisión humana.
-- El autor revela que un modelo previo solo con etiquetas débiles fue evaluado en el test set y que una prueba de humo imprimió puntuaciones de test durante el desarrollo; la configuración final se evaluó una sola vez, pero la transparencia sobre este punto es relevante para interpretar los resultados.
+- Conjunto de etiquetas manuales muy pequeno: 89 informes en total y solo 26 para test, por lo que las metricas tienen una incertidumbre amplia y pueden variar de forma notable en otros dominios o poblaciones.
+- El F1 estricto es bajo (0.364): el modelo encuentra aproximadamente tres de cada cuatro reacciones y farmacos en evaluacion laxa, pero a menudo delimita los spans de forma distinta a los anotadores. No es adecuado para extraccion que exija limites exactos sin postprocesado.
+- La etiqueta `SEVERITY` es experimental y no se evalua en la model card.
+- Entrenado exclusivamente con datos VAERS en ingles; el rendimiento en otros idiomas, en literatura cientifica o en informes de otros sistemas de notificacion no esta caracterizado.
+- Riesgo de alucinacion de spans: al ser un modelo discriminativo puede etiquetar como entidad fragmentos que no corresponden a un evento adverso o farmaco real, especialmente en textos con jerga, abreviaturas o negaciones.
+- Sesgos potenciales derivados de la distribucion de VAERS (predominio de vacunas, terminologia y convenciones de notificacion estadounidenses) y de las etiquetas debiles generadas por coincidencia de terminos codificados.
+- Uso previsto limitado a investigacion y apoyo a la farmacovigilancia; el autor prohibe explicitamente su uso para diagnostico, decisiones clinicas o para establecer que un producto causo una reaccion.
+- Licencia MIT: permite uso comercial, pero la responsabilidad sobre el uso clinico o regulatorio recae en el implementador.
+- El autor revela que el diseno en dos etapas se adopto tras observar el mal resultado de un modelo solo con etiquetas debiles en el conjunto de test, y que una prueba de humo imprimio puntuaciones de test durante el desarrollo; la configuracion final se evaluo una sola vez sobre test.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/karthikeyan37/adeguard-biobert-ner
-- Repositorio de código y pipeline completo: https://github.com/Karthikeyan37/ADEGuard_APP
-- Demo en vivo (navegador): https://huggingface.co/spaces/karthikeyan37/ADEGuard
-- Modelo base BioBERT: https://huggingface.co/dmis-lab/biobert-base-cased-v1.1
+- Codigo y pipeline completo: https://github.com/Karthikeyan37/ADEGuard_APP
+- Demo en vivo en el navegador: https://huggingface.co/spaces/karthikeyan37/ADEGuard
+- Modelo base: https://huggingface.co/dmis-lab/biobert-base-cased-v1.1

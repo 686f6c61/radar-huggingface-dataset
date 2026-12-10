@@ -2,73 +2,90 @@
 
 ## Resumen
 
-El modelo `tiantiaf/childvox-babblecor-whisper-base` forma parte de la colección ChildVox, un benchmark unificado para la comprensión y caracterización de señales acústicas infantiles a lo largo del desarrollo, desde sonidos fisiológicos al nacer hasta el habla en edad escolar. Según la información disponible, este modelo concreto parece ser una adaptación de Whisper-base orientada al balbuceo infantil (babble), aunque no se han publicado detalles técnicos específicos en la model card.
+ChildVox BabbleCor Whisper Base es un clasificador de audio derivado de OpenAI Whisper Base, ajustado por Tiantian Feng y colaboradores (University of Southern California y otras instituciones) para clasificar la madurez de vocalizaciones infantiles. El modelo es parte del benchmark ChildVox, presentado en el artículo aceptado en EMNLP 2026, que evalúa sistemas de voz, audio y modelos de audio-lenguaje en la comprensión de sonidos durante la infancia.
 
-El repositorio tiene un tamaño de 0.0 GB y fue creado en septiembre de 2026, lo que sugiere que podría tratarse de un modelo en fase inicial o un enlace a otro repositorio. La integración con `PyTorchModelHubMixin` indica que el modelo se puede cargar directamente desde Hugging Face Hub, pero no se especifican parámetros, arquitectura interna ni licencia. Su relevancia radica en el contexto del benchmark ChildVox, que busca evaluar modelos de audio en tareas centradas en la infancia, un área con poca cobertura en los benchmarks tradicionales.
+El modelo resuelve una tarea muy concreta: dado un segmento corto de audio (hasta 1 segundo, 16 kHz, mono), asignarlo a una de cinco categorías de vocalización infantil: Canonical (sílabas maduras con transición consonante-vocal), Non-Canonical (vocalizaciones inmaduras como vocales o consonantes aisladas), Crying (llanto), Laughing (risa) y Junk (ruido, habla adulta o audio no inteligible). Está entrenado sobre el corpus BabbleCor, un conjunto a gran escala de vocalizaciones infantiles de múltiples lenguas.
 
-## Especificaciones técnicas
+Es relevante para investigadores en desarrollo del lenguaje y análisis acústico infantil, no para aplicaciones de producción general. Se distribuye con licencia OpenRAIL, pero la propia model card restringe explícitamente el uso comercial y cualquier aplicación clínica o de vigilancia, lo que limita su alcance a investigación con supervisión ética.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente basada en Whisper-base) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Arquitectura | Transformer encoder (Whisper Base) con cabeza de clasificación; wrapper `WhisperWrapper` con soporte de folds |
+| Parametros totales | no disponible (Whisper Base tiene aproximadamente 74 millones, dato no confirmado en la información proporcionada) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (entrada de audio limitada a 1 segundo, 16 kHz) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (según tags) |
+| Idiomas soportados | multilingüe (etiqueta genérica; no se detallan idiomas concretos) |
+| Licencia | OpenRAIL |
+| Formato de pesos | safetensors (librería transformers, con `model_hub_mixin` y `pytorch_model_hub_mixin`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna, el proceso de entrenamiento, el dataset utilizado ni las técnicas de optimización. El nombre del modelo sugiere una base Whisper-base, que es un transformer encoder-decoder con aproximadamente 74 millones de parámetros, pero esto no está confirmado en la documentación disponible. Tampoco se especifica si se realizó fine-tuning, qué datos de balbuceo infantil se emplearon o si hubo etapas de RLHF o DPO. La única referencia técnica es el uso de `PyTorchModelHubMixin` para la integración con el Hub.
+El modelo parte de `openai/whisper-base`, un encoder-decoder transformer entrenado originalmente para reconocimiento y traducción de voz. En este ajuste se emplea como extractor de características acústicas: el wrapper `WhisperWrapper` procesa la señal de audio y produce logits de clasificación junto con embeddings (`return_feature=True`). El modelo se distribuye con cinco folds (índices 1 a 5), lo que permite validación cruzada y evaluación robusta sobre el corpus.
+
+El entrenamiento se realiza sobre BabbleCor, un corpus a gran escala de vocalizaciones infantiles de múltiples lenguas, con segmentos cortos (la model card indica que los segmentos de entrenamiento son breves y se recortan a 1 segundo). No se especifican en la información disponible el número de tokens de audio, la composición exacta del dataset ni si se aplicaron técnicas de RLHF/DPO (no procede en una tarea de clasificación). La innovación principal es el propio benchmark ChildVox y la adaptación de un modelo de voz generalista a una taxonomía de madurez vocal infantil.
 
 ## Capacidades
 
-- Reconocimiento de balbuceo infantil: el nombre del modelo indica una especialización en vocalizaciones no lingüísticas de bebés, aunque no hay documentación que detalle las tareas exactas.
-- Integración con el benchmark ChildVox: el modelo forma parte de una colección más amplia que cubre más de 20 subtareas en 17 conjuntos de audio centrados en la infancia.
-- Carga mediante Hugging Face Hub: gracias al mixin de PyTorch, el modelo puede cargarse con `from_pretrained` si se conoce la clase correspondiente.
-- No se han documentado capacidades de generación de texto, tool calling, agentes, visión u otras modalidades.
+- Clasificación de audio en cinco categorías de vocalización infantil: Canonical, Non-Canonical, Crying, Laughing y Junk.
+- Extracción de embeddings acústicos (`return_feature=True`) reutilizables para análisis posteriores o modelos aguas abajo.
+- Procesamiento de audio mono a 16 kHz con recorte a 1 segundo.
+- Soporte de validación cruzada mediante cinco folds predefinidos.
+- Capacidad multilingüe declarada (etiqueta `multilingual`), aunque sin lista de idiomas concreta.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto: es un clasificador, no un modelo generativo.
+- No dispone de modo thinking, visión ni audio generativo.
 
 ## Casos de uso
 
-- Investigación en desarrollo del lenguaje infantil: el modelo podría utilizarse para clasificar o transcribir balbuceos en estudios longitudinales sobre adquisición del habla, aunque no hay evidencia de su rendimiento real.
-- Evaluación de modelos de audio en contextos pediátricos: como parte del benchmark ChildVox, serviría para comparar sistemas de reconocimiento de audio en entornos con señales acústicas atípicas (llantos, gorjeos, sílabas canónicas).
-- Desarrollo de asistentes para monitorización del desarrollo temprano: en aplicaciones de salud infantil, un modelo capaz de caracterizar vocalizaciones podría ayudar a detectar hitos del desarrollo, pero se requiere validación clínica.
-- Análisis acústico de grabaciones de guarderías o entornos domésticos: para etiquetar automáticamente segmentos de balbuceo en largas grabaciones, si el modelo tuviera una ventana de contexto suficiente (no especificada).
-- Creación de datasets etiquetados: el modelo podría emplearse como anotador automático para generar etiquetas de balbuceo en corpus de audio infantil, reduciendo el esfuerzo manual.
-- Comparación de arquitecturas base: al estar basado en Whisper-base, permite estudiar cómo se comporta una arquitectura generalista tras un ajuste en un dominio específico como el habla infantil.
+- Investigación en desarrollo del lenguaje: clasificar automáticamente segmentos de grabaciones domésticas (LENA u otras) en vocalizaciones canónicas y no canónicas para estudiar la transición hacia el balbuceo maduro.
+- Análisis acústico a gran escala: procesar corpus de horas de audio infantil y obtener distribuciones de categorías por edad, lengua o contexto, usando los embeddings para análisis estadísticos posteriores.
+- Filtrado de datos para otros modelos: usar la categoría Junk para descartar ruido, habla adulta o audio no inteligible antes de alimentar pipelines de reconocimiento de voz infantil.
+- Estudios de prosodia emocional temprana: separar llanto y risa de vocalizaciones lingüísticas para analizar correlatos acústicos de estados afectivos en bebés.
+- Validación de anotaciones manuales: comparar las etiquetas de anotadores humanos con las predicciones del modelo en estudios de fiabilidad entre evaluadores.
+- Reproducibilidad de benchmarks: emplear los cinco folds para replicar los resultados de ChildVox y comparar nuevos modelos de audio en la misma taxonomía.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El paper de ChildVox (arXiv:2605.29257) menciona que el benchmark incluye múltiples subtareas, pero no se proporcionan métricas específicas para este modelo concreto.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card declara las métricas F1 y accuracy como métricas de evaluación, pero no incluye valores numéricos ni comparaciones.
 
 ## Requisitos de hardware
 
-- Al no conocerse el número de parámetros, no es posible estimar la VRAM necesaria. Si se confirma que es Whisper-base (74M parámetros), la inferencia podría ejecutarse en GPUs con 4-6 GB de VRAM en FP16, y en CPU con cuantización a 8 bits.
-- GPU recomendadas: no disponible. En el caso hipotético de Whisper-base, una RTX 3060 o superior sería suficiente.
-- Compatibilidad con consumer GPU: probablemente sí, dado el tamaño reducido de Whisper-base, pero sin confirmación oficial.
-- Opciones de despliegue: al ser un modelo de Hugging Face con safetensors, podría desplegarse con vLLM, llama.cpp (si se convierte a GGUF) u Ollama, pero no hay instrucciones específicas.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible con precisión; por el tamaño de Whisper Base, la inferencia cabe holgadamente en GPUs de consumo (menos de 2 GB en fp32 para los pesos, más overhead de activaciones).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; RTX 3060, RTX 4090, A100 o H100 son suficientes y sobredimensionadas para esta tarea.
+- Cabe en GPU de consumo: sí, en la práctica totalidad de GPUs modernas e incluso en CPU para lotes pequeños.
+- Opciones de despliegue: el código oficial usa PyTorch con el wrapper `WhisperWrapper` del repositorio `childvox-release`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (son herramientas para modelos generativos, no para este clasificador).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para comparar este modelo con alternativas. Los modelos Whisper-base estándar de OpenAI tienen 74M parámetros, contexto de 30 segundos de audio y licencia MIT, pero no se puede confirmar que este modelo comparta esas características. Otras adaptaciones de Whisper para habla infantil (por ejemplo, Whisper fine-tuned en corpus pediátricos) existen en el ecosistema, pero no se han identificado en la búsqueda.
+| Modelo | Tarea | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ChildVox BabbleCor Whisper Base | Clasificación de madurez vocal infantil (5 clases) | no disponible (base Whisper Base) | audio de 1 s | OpenRAIL con restricción de uso comercial | Hugging Face |
+| openai/whisper-base | ASR y traducción multilingüe | aprox. 74 M | audio de 30 s | MIT (según el modelo original) | Hugging Face |
+| Clasificadores acústicos específicos de vocalización infantil | Clasificación binaria o multiclase | variable | variable | variable | no disponible |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no se especifican arquitectura, datos de entrenamiento, licencia ni rendimiento, lo que impide evaluar su idoneidad para producción.
-- Tamaño del repositorio de 0.0 GB: podría indicar que el modelo no está realmente alojado en este repositorio o que es un enlace simbólico a otro lugar.
-- Fecha de creación futura (2026-09-02): inconsistente con la fecha actual, lo que sugiere posibles errores en los metadatos o un modelo experimental.
-- Riesgo de alucinación y sesgos: al no conocerse el dataset de entrenamiento, no se pueden evaluar sesgos relacionados con acentos, dialectos o condiciones de grabación.
-- Restricciones de licencia: desconocidas, por lo que no se recomienda su uso comercial sin verificación previa.
-- Sin garantías de funcionamiento: al no haber benchmarks ni ejemplos de uso, cualquier aplicación práctica conlleva un riesgo alto.
+- Uso clínico o diagnóstico explícitamente fuera de alcance: no debe emplearse para cribado de trastornos del desarrollo o del lenguaje.
+- Evaluación individual sin revisión de expertos humanos desaconsejada por el autor.
+- Prohibido el uso para vigilancia y aplicaciones invasivas de la privacidad.
+- Restricción de uso comercial: la model card indica "No commercial use", lo que prevalece sobre la etiqueta OpenRAIL y limita su explotación en productos.
+- Datos infantiles altamente sensibles: requiere consentimiento de las familias, aprobación de un comité de ética/IRB y cumplimiento de la normativa aplicable.
+- Ventana de audio muy corta (1 segundo), lo que impide analizar vocalizaciones más largas sin segmentación previa.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificación errónea en audio ruidoso o solapado.
+- Idiomas concretos no especificados; el rendimiento por lengua no está documentado.
+- Sesgos potenciales derivados de la composición del corpus BabbleCor (no detallada) que pueden afectar a poblaciones subrepresentadas.
+- Popularidad muy baja (11 descargas, 1 like) y repo de tamaño 0.0 GB, lo que sugiere que los pesos pueden requerir descarga bajo demanda o que el repo aún no está completamente poblado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tiantiaf/childvox-babblecor-whisper-base
-- Colección ChildVox en Hugging Face: https://huggingface.co/collections/tiantiaf/childvox
-- Página del proyecto ChildVox: https://tiantiaf0627.github.io/childvox/
-- Paper en arXiv: https://arxiv.org/abs/2605.29257
-- PDF del paper: https://arxiv.org/pdf/2605.29257
-- Código (referenciado en la model card): https://github.com/tiantiaf0627/childvox-release
+- Hugging Face: https://huggingface.co/tiantiaf/childvox-babblecor-whisper-base
+- Paper ChildVox (arXiv): https://arxiv.org/abs/2605.29257
+- Repositorio GitHub: https://github.com/tiantiaf0627/childvox-release
+- Modelo base: https://huggingface.co/openai/whisper-base
+- Dataset BabbleCor (referencia): https://doi.org/10.1111/desc.13090
+- Contacto del autor: tiantiaf@usc.edu

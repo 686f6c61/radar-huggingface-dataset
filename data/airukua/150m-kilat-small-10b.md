@@ -2,93 +2,93 @@
 
 ## Resumen
 
-Kilat SMALL 150M (identificado en Hugging Face como `AiRukua/150M-Kilat-SMALL-10B`) es un modelo de lenguaje base preentrenado desde cero por el autor AiRukua sobre la arquitectura propietaria Kilat v2.0 Macro-Synergy. Combina tres innovaciones arquitectonicas: atencion lineal recurrente con decaimiento exponencial global, atencion latente multi-cabeza (MLA) inspirada en DeepSeek-V2 y mezcla de expertos fina (DeepSeekMoE) con 8 expertos enrutados y 1 compartido. El resultado es un modelo con unos 170,8 millones de parametros totales segun safetensors (151,5M segun la model card) y unos 66,5M activos por token.
+Kilat SMALL 150M (publicado en Hugging Face como `AiRukua/150M-Kilat-SMALL-10B`, tambien referido en la model card como Kilat 2.0 150M MoE Base) es un modelo de lenguaje base preentrenado desde cero por el autor AiRukua. Se trata de un modelo compacto de aproximadamente 151,5 millones de parametros totales con unos 66,5 millones de parametros activos por token, construido sobre una arquitectura hibrida propietaria denominada Kilat v2.0 Macro-Synergy. El modelo combina tres ideas tecnicas: atencion lineal recurrente con decaimiento exponencial global, atencion latente multicabeza (MLA, inspirada en DeepSeek-V2) y mezcla de expertos fina (DeepSeekMoE) con ocho expertos enrutados y un experto compartido.
 
-El modelo se entrena sobre 10.000 millones de tokens de FineWeb-Edu, un corpus de texto web educativo en ingles filtrado por calidad. Su proposito es servir como modelo base compacto y eficiente en computo, adecuado para experimentacion, ajuste fino y despliegue en hardware modesto, manteniendo una ventana de contexto de 2.048 tokens y un vocabulario BPE de 50.257 tokens heredado de GPT-2.
+El modelo se entrena sobre texto educativo web de alta calidad del dataset FineWeb-Edu. La model card indica un preentrenamiento sobre 100 mil millones de tokens, con un checkpoint archivado de 10 mil millones de tokens bajo la etiqueta `10b`, que es el que corresponde a este repositorio. La ventana de contexto de preentrenamiento es de 2.048 tokens y el vocabulario es de 50.257 tokens con tokenizador BPE de nivel de byte (vocabulario GPT-2).
 
-Es relevante ahora porque demuestra que es viable entrenar desde cero arquitecturas hibridas sub-cuadraticas con MoE en el rango de los 150M de parametros, un segmento dominado por transformers densos convencionales. La licencia Apache 2.0 y la publicacion de pesos en safetensors facilitan su reutilizacion comercial y su estudio academico.
+Su relevancia actual reside en que es un ejemplo de arquitectura sub-cuadratica hibrida a pequena escala, con un diseno que busca reducir el coste computacional y de memoria del estado KV sin renunciar a la calidad de un transformer denso de tamano comparable. Es un modelo base, no ajustado por instrucciones, orientado a investigacion de arquitecturas y a servir como punto de partida para fine-tuning.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Kilat v2.0 Macro-Synergy (hibrida: atencion lineal con decaimiento global + MLA latente + DeepSeekMoE) |
-| Parametros totales | 170.765.124 (safetensors); 151.466.340 segun model card |
-| Parametros activos | 66.531.684 (~66,5M) por token |
+| Arquitectura | Kilat v2.0 Macro-Synergy: hibrida de atencion lineal recurrente con decaimiento exponencial global (capas pares) y atencion latente MLA (capas impares), con DeepSeekMoE |
+| Parametros totales | 151.466.340 (~151,5 M) |
+| Parametros activos | 66.531.684 (~66,5 M) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan GGUF ni otras variantes) |
-| Idiomas soportados | Ingles (segun model card) |
+| Tipos de cuantizacion | no disponible (la model card no documenta cuantizaciones oficiales; el repositorio solo contiene safetensors en precision completa) |
+| Idiomas soportados | Ingles (etiqueta `en` en la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 1,3 GB) |
-
-Otros hiperparametros relevantes de la model card: 12 capas (6 de decaimiento global + 6 de MLA latente), `d_model` = 384, 6 cabezas de atencion con `d_head` = 64, dimension latente MLA de 96 (ratio de compresion 4x), dimension RoPE desacoplada de 32, 8 expertos enrutados con Top-2 activos, 1 experto compartido, tamano intermedio de experto de 1.024, vocabulario de 50.257 tokens y weight tying entre `lm_head` y `wte`.
+| Formato de pesos | safetensors (libreria transformers, con `trust_remote_code`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura Kilat v2.0 alterna dos tipos de capa. Las capas pares usan un mecanismo de atencion lineal recurrente con decaimiento exponencial global: el estado `S_t` se actualiza como `S_t = lambda ⊙ S_{t-1} + K_t^T V_t`, con `lambda = sigma(log_lambda)` en (0,1), lo que permite procesamiento en tiempo lineal O(S) y memoria constante O(1) por paso durante la decodificacion autoregresiva. Las capas impares usan atencion latente multi-cabeza (MLA) al estilo DeepSeek-V2, comprimiendo queries, keys y values en un espacio latente de baja dimension (96) con RoPE desacoplado sobre queries y keys, lo que reduce el estado KV sin perder conciencia posicional de largo alcance.
+El modelo tiene 12 capas organizadas en dos tipos alternos. Las capas pares usan una ruta de decaimiento exponencial global (atencion lineal recurrente) que evoluciona un estado recurrente \(S_t\) con un factor de decaimiento \(\lambda = \sigma(\text{log\_lambda}) \in (0,1)\), operando en tiempo lineal \(\mathcal{O}(S)\) y con memoria constante \(\mathcal{O}(1)\) por paso durante la decodificacion autorregresiva. Las capas impares usan atencion latente multicabeza (MLA) con compresion de baja dimension: las claves y valores se proyectan a un espacio latente de 96 dimensiones (ratio de compresion 4x respecto al estado KV completo), y las consultas y claves reciben embeddings rotatorios desacoplados (RoPE) de 32 dimensiones para preservar la conciencia posicional de largo alcance sin almacenar estados KV de rango completo.
 
-La componente MoE sigue el esquema DeepSeekMoE: 8 expertos enrutados con activacion Top-2 mediante softmax y 1 experto compartido siempre activo, con FFN SwiGLU de tamano intermedio 1.024 (expansion 8/3 x d_model). El preentrenamiento se realizo desde cero sobre 10.000 millones de tokens de FineWeb-Edu, un dataset de texto web educativo en ingles. No se documenta en la informacion disponible si hubo fases de RLHF, DPO o ajuste instructivo; se trata de un modelo base, no alineado.
+La dimension oculta es 384, con 6 cabezas de atencion de dimension 64. La capa de mezcla de expertos sigue el esquema DeepSeekMoE: 8 expertos enrutados de tipo SwiGLU con seleccion Top-2 mediante softmax con puerta, mas 1 experto compartido siempre activo. El tamano intermedio de cada experto es 1.024 (expansion SwiGLU de 8/3 × d_model). Los pesos del `lm_head` estan atados a los del embedding de entrada (`wte`). El entrenamiento se realiza desde cero sobre FineWeb-Edu; la model card no detalla la composicion exacta del dataset, el numero de pasos ni si hubo fases de RLHF o DPO (al ser un modelo base, no se espera alineacion por preferencias).
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles, orientada a continuacion de texto educativo y tecnico.
-- Razonamiento basico y respuesta a preguntas factuales en dominios cientificos (biologia, fisica, genetica, informatica) segun los ejemplos de la model card.
-- Procesamiento de secuencias de hasta 2.048 tokens con coste lineal gracias a las capas de atencion recurrente.
-- Capacidad de ajuste fino para tareas especificas (el modelo se distribuye como base preentrenado, sin alineacion).
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso explicito.
-- No se documenta modo thinking ni etiquetas think.
-- No se documenta vision, audio ni otras modalidades.
-- Multilingue: limitado a ingles segun la model card.
+- Generacion de texto autoregresiva en ingles: continuacion de prompts, completado de frases y generacion libre.
+- Razonamiento basico y conocimiento enciclopedico de dominio educativo, derivado del corpus FineWeb-Edu.
+- Generacion de codigo y explicaciones tecnicas de nivel introductorio, limitada por el tamano del modelo.
+- Capacidades matematicas elementales, sin garantias de precision en razonamiento multi-paso.
+- No dispone de soporte documentado de tool calling ni function calling.
+- No dispone de soporte documentado de agentes ni razonamiento multi-paso orquestado.
+- Capacidades multilingues limitadas al ingles; la model card solo declara `en`.
+- No es un modelo de instrucciones: no hay modo thinking, vision ni audio documentados.
+- Arquitectura optimizada para inferencia con memoria de estado constante en decodificacion, gracias a las capas de atencion lineal recurrente.
 
 ## Casos de uso
 
-- Experimentacion academica con arquitecturas hibridas: el modelo sirve como banco de pruebas para estudiar el comportamiento de atencion lineal con decaimiento y MLA latente en el rango de los 150M de parametros, con un coste de entrenamiento e inferencia bajo.
-- Ajuste fino para clasificacion o etiquetado de texto educativo: partiendo del modelo base, se puede entrenar una cabeza de clasificacion sobre textos de FineWeb-Edu para tareas como filtrado de calidad o categorizacion tematica.
-- Generacion de texto de dominio cientifico en ingles: continuacion de parrafos sobre biologia, fisica o informatica, util para prototipos de asistentes de estudio o generacion de material didactico.
-- Despliegue en hardware de consumo: con unos 66,5M de parametros activos y pesos en bfloat16 de aproximadamente 340 MB, cabe en GPUs consumer modestas y en CPU, lo que lo hace adecuado para demos locales, notebooks y entornos con recursos limitados.
-- Base para investigacion en eficiencia de inferencia: su combinacion de atencion lineal y MLA permite medir latencias y consumo de memoria en decodificacion autoregresiva frente a transformers densos equivalentes.
-- Prototipado rapido de pipelines de generacion de texto: al integrarse con `transformers` (version >= 4.45.0) y requerir `trust_remote_code`, se puede incorporar en scripts de generacion con streaming para validar ideas antes de escalar a modelos mayores.
-- Estudio de enrutamiento MoE: los 8 expertos enrutados con Top-2 permiten analizar patrones de activacion y especializacion de expertos en un modelo pequeno y entrenado desde cero.
+- Investigacion de arquitecturas sub-cuadraticas: sirve como banco de pruebas reproducible para comparar atencion lineal recurrente con MLA frente a transformers densos de tamano similar en tareas de modelado de lenguaje.
+- Fine-tuning para clasificacion de texto educativo: al ser un modelo base pequeno y con licencia Apache 2.0, se puede ajustar para tareas de etiquetado o filtrado de contenido en ingles con requisitos de hardware modestos.
+- Generacion de texto de bajo coste en entornos con recursos limitados: sus 66,5 M de parametros activos y su estado recurrente de memoria constante permiten desplegarlo en CPU o GPU de gama baja para completado de texto.
+- Prototipado de pipelines de generacion: util para validar integraciones con `transformers` y `trust_remote_code` antes de escalar a modelos mayores de la misma familia.
+- Educacion e investigacion docente: ejemplo didactico de implementacion de MoE con experto compartido y de atencion latente comprimida, con formulas explicitas en la model card.
+- Experimentos de destilacion o inicializacion: puede servir como modelo inicial para destilar conocimiento desde modelos mayores en ingles, dado su bajo coste de entrenamiento.
+- Evaluacion de tecnicas de cuantizacion: aunque no hay cuantizaciones oficiales, su tamano permite probar esquemas de cuantizacion en entornos de investigacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni metricas de perplejidad comparativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 340 MB en bfloat16 (170,8M parametros x 2 bytes) mas overhead de activaciones y cache KV; en float32, unos 680 MB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para bfloat16, incluidas GTX 1650, RTX 3050, RTX 4060, RTX 4090, A100 y H100; tambien viable en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna e incluso en GPUs integradas con suficiente memoria compartida.
-- Opciones de despliegue: `transformers` >= 4.45.0 con `trust_remote_code=True` (requerido por el codigo personalizado de la arquitectura); no se documenta soporte para vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; la model card solo indica que la atencion recurrente opera en tiempo lineal y memoria constante por paso, lo que sugiere ventajas frente a atencion cuadratica en secuencias largas, pero sin cifras publicadas.
+- VRAM estimada para inferencia en precision completa (bf16/fp16): aproximadamente 0,3 GB para los pesos (151,5 M de parametros), mas overhead de activaciones y cache; en la practica, menos de 2 GB en total.
+- VRAM estimada en fp32: aproximadamente 0,6 GB para los pesos.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4060 o superior permite ejecutar el modelo con holgura. Tambien es viable en GPU de portatil y en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 2 GB de VRAM; tambien en CPU con `device_map="cpu"`.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` (requerido por el codigo personalizado); no hay confirmacion de soporte en vLLM, llama.cpp, Ollama o TGI en la informacion disponible, y la naturaleza de codigo personalizado de la arquitectura hace probable que requiera adaptaciones.
+- Latencia y throughput estimados: no disponibles. La arquitectura de atencion lineal recurrente reduce el coste de decodificacion a memoria constante, lo que en teoria favorece el throughput en secuencias largas, pero no se aportan medidas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kilat SMALL 150M | 170,8M (safetensors) / 151,5M (card) | 66,5M | 2.048 | Apache 2.0 | Hugging Face |
-| GPT-2 small | 124M | 124M (denso) | 1.024 | MIT | Hugging Face |
-| SmolLM-135M | 135M | 135M (denso) | 2.048 | Apache 2.0 | Hugging Face |
-| Pythia-160M | 160M | 160M (denso) | 2.048 | Apache 2.0 | Hugging Face |
+| Kilat SMALL 150M (este modelo) | 151,5 M | 66,5 M | 2.048 | Apache 2.0 | Hugging Face, requiere `trust_remote_code` |
+| GPT-2 small | 124 M | 124 M (denso) | 1.024 | MIT | Amplia, soporte nativo en transformers |
+| SmolLM-135M | 135 M | 135 M (denso) | 2.048 | Apache 2.0 | Hugging Face, transformers nativo |
+| Qwen2.5-0.5B | 494 M | 494 M (denso) | 32.768 | Apache 2.0 | Hugging Face, transformers nativo |
 
-La comparativa se limita a parametros, contexto y licencia porque no hay benchmarks publicados para Kilat SMALL 150M en la informacion disponible. Frente a los transformers densos de tamano similar, Kilat destaca por su arquitectura hibrida con atencion lineal y MoE, que reduce los parametros activos a 66,5M, aunque su contexto de 2.048 tokens es equivalente al de SmolLM y Pythia y superior al de GPT-2 small.
+La comparativa es orientativa: no hay datos de rendimiento publicados para Kilat SMALL 150M que permitan una comparacion cuantitativa con estos modelos. Kilat destaca por su arquitectura hibrida y su naturaleza MoE, mientras que los alternativos ofrecen contextos mayores y soporte nativo sin codigo personalizado.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin alineacion: no ha pasado por RLHF ni DPO, por lo que puede generar contenido sesgado, toxico o factualmente incorrecto; no es adecuado para uso directo en produccion sin ajuste y filtros.
-- Riesgo de alucinacion: como todo modelo de lenguaje preentrenado, puede inventar hechos, especialmente en dominios especializados.
-- Limitacion de idioma: entrenado unicamente en ingles segun la model card; su rendimiento en castellano u otros idiomas no esta garantizado.
-- Contexto limitado a 2.048 tokens, insuficiente para tareas que requieran documentos largos o conversaciones multi-turno extensas.
-- Requiere `trust_remote_code=True` por el codigo personalizado de la arquitectura, lo que implica ejecutar codigo del autor; conviene revisar el repositorio antes de desplegarlo.
-- Discrepancia en el recuento de parametros: safetensors indica 170,8M y la model card 151,5M; conviene verificar el uso real de memoria antes de planificar el despliegue.
-- No se documentan variantes cuantizadas (GGUF, AWQ, GPTQ), lo que limita su uso en herramientas de inferencia optimizadas.
-- Licencia Apache 2.0 permite uso comercial, pero al ser un modelo base sin garantias de calidad, el usuario asume la responsabilidad de validar sus salidas.
+- Modelo base sin alineacion: no esta ajustado por instrucciones ni por preferencias humanas, por lo que no debe usarse directamente como asistente conversacional sin fine-tuning.
+- Riesgo de alucinacion: como todo modelo de lenguaje pequeno, puede generar afirmaciones factualmente incorrectas con alta confianza, especialmente en dominios especializados.
+- Sesgos conocidos: entrenado sobre FineWeb-Edu, hereda los sesgos del corpus web educativo en ingles; no se documentan evaluaciones de sesgo.
+- Limitacion idiomatica: solo declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Ventana de contexto corta: 2.048 tokens, insuficiente para tareas de contexto largo o documentos extensos.
+- Requiere `trust_remote_code=True`: la arquitectura personalizada implica ejecutar codigo del autor, lo que supone un riesgo de seguridad en entornos de produccion y complica el despliegue en servidores de inferencia estandar.
+- Licencia Apache 2.0: permite uso comercial, pero al ser un modelo base sin garantias de calidad, su uso en produccion requiere validacion previa.
+- No hay cuantizaciones oficiales ni soporte confirmado en frameworks de inferencia optimizados, lo que limita el despliegue a `transformers`.
+- La discrepancia entre el nombre del repositorio (`150M-Kilat-SMALL-10B`) y el identificador usado en el codigo de ejemplo (`AiRukua/Kilat2.0-150M-MoE-Base`) puede causar confusion al cargar el modelo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AiRukua/150M-Kilat-SMALL-10B
-- Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Dataset de entrenamiento FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
 - Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0
-- Referencia DeepSeek-V2 (MLA): no disponible en la informacion proporcionada
-- Referencia DeepSeekMoE: no disponible en la informacion proporcionada
+- Referencia arquitectonica DeepSeek-V2 (MLA): no disponible en la informacion proporcionada
+- Paper o blog del autor sobre Kilat v2.0: no disponible en la informacion proporcionada

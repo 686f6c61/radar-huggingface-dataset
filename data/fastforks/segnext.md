@@ -2,110 +2,113 @@
 
 ## Resumen
 
-SegNeXt es una familia de modelos de segmentación semántica presentada originalmente por Guo et al. en 2022. La implementación aquí descrita corresponde al repositorio `fastforks/segnext`, que distribuye los checkpoints oficiales de mmsegmentation (backbones convolucionales MSCAN en tamaños tiny, small, base y large, con cabeza ligera Hamburger) sobre ADE20K. El paquete no aloja pesos: descarga los ficheros `.pth` originales de OpenMMLab y los valida contra hashes SHA-256, con el código de red vendorizado para eliminar la dependencia de mmseg y mmcv.
+SegNeXt es una familia de modelos de segmentación semántica propuesta por Guo et al. en 2022, basada en un backbone convolucional de atención denominado MSCAN y una cabeza ligera llamada Hamburger. El repositorio `fastforks/segnext` no aloja pesos propios: es una model card que orquesta la descarga de los checkpoints oficiales de mmsegmentation entrenados sobre ADE20K (150 clases) y los verifica mediante SHA-256. Está pensado para su uso con la librería `fastforks`, que incluye una implementación del código de red sin dependencia de mmseg ni mmcv.
 
-El modelo resuelve segmentación semántica densa sobre imágenes RGB: recibe una imagen de cualquier resolución (H×W ≥ 1) y produce logits por píxel para las 150 clases de ADE20K. Su relevancia actual reside en el rendimiento de inferencia: la implementación portable y el backend de kernels propios reducen el tiempo de ejecución hasta 2,9× frente al código original en fp32, con picos de memoria de 147-314 MiB para entradas de 1024×2048 en una RTX 5060 Ti de 16 GB.
+El interés actual de esta ficha reside en la infraestructura de despliegue: el autor publica benchmarks detallados en una RTX 5060 Ti 16 GB (sm_120) comparando el código original en fp32, el backend portable en fp16, `torch.compile`, TensorRT y los kernels propios de fastforks. Con estos últimos, el modelo `segnext-mscan-b-ade20k` procesa una imagen de 1024x2048 en 12,1 ms con 192 MiB de memoria pico asignada, lo que lo sitúa como una opción de segmentación de alta resolución viable en GPU de consumo.
 
-La arquitectura MSCAN combina atención convolucional con un decoder ligero, y los cuatro tamaños cubren el espectro de latencia/precisión. La licencia es Apache-2.0 tanto para el código como para los pesos, lo que permite uso comercial.
+Se ofrecen cuatro variantes (tiny, small, base y large) con licencia Apache-2.0 tanto en código como en pesos, lo que permite uso comercial. El modelo no es un LLM ni procesa texto: es un segmentador de imágenes que devuelve logits por píxel.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MSCAN (atención convolucional) + cabeza Hamburger; red de segmentación semántica |
+| Arquitectura | MSCAN (convolucional con atención) + cabeza Hamburger; segmentación semántica densa |
 | Parametros totales | no disponible (cuatro variantes: tiny, small, base, large) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada H×W ≥ 1) |
-| Tipos de cuantizacion | fp32 (original), fp16 (portable y kernels); TensorRT fp16 |
-| Idiomas soportados | no aplica (visión) |
+| Longitud de contexto | no aplica; entrada de imagen de cualquier H x W >= 1 (probado hasta 1024x2048) |
+| Tipos de cuantizacion | fp32 (original), fp16 (portable, kernels, TensorRT); no se documentan cuantizaciones int8/int4 |
+| Idiomas soportados | no disponible (modelo de visión, no lingüístico) |
 | Licencia | Apache-2.0 (código y pesos) |
-| Formato de pesos | `.pth` (PyTorch), descargados de OpenMMLab; no alojados en el repo |
-| Tarea | Segmentación semántica (150 clases ADE20K) |
-| Salida | Logits por píxel (`logits=True`) o etiquetas de clase |
-| Backends | `portable`, `kernels` |
-| Entrada | Una imagen RGB, cualquier H×W ≥ 1 |
+| Formato de pesos | `.pth` (PyTorch, checkpoints oficiales de mmsegmentation descargados externamente) |
 
 ## Arquitectura y entrenamiento
 
-SegNeXt emplea un backbone MSCAN (Multi-Scale Convolutional Attention Network) que sustituye la autoatención de los transformers visuales por bloques de atención convolucional multi-escala. El decoder es una cabeza ligera Hamburger basada en descomposición matricial para modelar dependencias globales con coste reducido. La red está vendorizada desde mmsegmentation en el commit `c685fe6767c4`, sin dependencia de mmseg ni mmcv.
+SegNeXt emplea un backbone MSCAN que combina convoluciones depthwise de gran kernel con mecanismos de atención multi-escala, sustituyendo los bloques de self-attention de los transformers visuales por atención convolucional. Sobre el backbone se sitúa una cabeza ligera denominada Hamburger, basada en descomposición matricial para modelar dependencias globales con coste reducido. La implementación de fastforks reescribe la red original de mmsegmentation (`c685fe6767c4`) para eliminar las dependencias de mmseg y mmcv, ofreciendo dos backends: `portable` (PyTorch puro) y `kernels` (kernels optimizados publicados en `fastforks/kernels`).
 
-Los pesos publicados corresponden a los checkpoints de ADE20K (SceneParsing, 150 clases) entrenados con schedule `1x16`, resolución 512×512, optimizador AdamW y 160k iteraciones. Los backbones se preentrenan en ImageNet-1k (ILSVRC 2012). No se documentan en la información disponible detalles sobre RLHF, DPO ni otras fases de ajuste, algo esperable en un modelo discriminativo de segmentación.
-
-La innovación técnica del paquete `fastforks` es de ingeniería de inferencia: kernels propios que aceleran la ejecución entre 1,8× y 2,9× frente al código original y entre 1,8× y 2,3× frente al backend portable, con reducción de memoria pico de aproximadamente 4-5× respecto al original.
+Los pesos son los checkpoints oficiales de mmsegmentation entrenados sobre ADE20K SceneParsing (150 clases) con configuración `1x16_512x512_adamw_160k`. El backbone se inicializa desde ImageNet-1k (ILSVRC 2012). No se documenta en la información disponible el número exacto de tokens de entrenamiento, la composición detallada del dataset ni si hubo etapas de RLHF o DPO (no aplicables a un modelo de segmentación). La innovación destacable de este fork es la verificación de integridad de pesos por SHA-256 y los kernels propios que aceleran la inferencia entre 2,3x y 2,9x respecto al código original en fp32.
 
 ## Capacidades
 
-- Segmentación semántica densa sobre imágenes RGB con 150 clases de ADE20K.
-- Salida configurable: logits por píxel o etiquetas de clase.
-- Procesamiento de entradas de resolución arbitraria (H×W ≥ 1), con redimensionado o padding interno.
-- Cuatro variantes de capacidad/latencia: tiny, small, base y large.
-- Ejecución en fp32 y fp16; soporte de TensorRT fp16 y `torch.compile`.
-- Validación de integridad de pesos mediante SHA-256.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: es un modelo puramente visual y discriminativo.
+- Segmentación semántica densa: asigna una clase ADE20K (150 categorías) a cada píxel de una imagen RGB.
+- Salida de logits por píxel cuando se invoca con `logits=True`, lo que permite post-procesado personalizado (argmax, softmax, umbrales por clase).
+- Entrada de tamaño arbitrario (cualquier H x W >= 1), con redimensionado o padding interno gestionado por el modelo.
+- Ejecución en dos backends: `portable` (PyTorch puro, fp16) y `kernels` (kernels CUDA optimizados).
+- Compatibilidad con `torch.compile` y exportación a ONNX/TensorRT para despliegue de baja latencia.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: es exclusivamente un modelo de visión.
+- No dispone de modo thinking, visión-lenguaje, audio ni generación de texto.
 
 ## Casos de uso
 
-- Segmentación de escenas urbanas y entornos estructurados: la variante base o large sobre ADE20K ofrece las 150 clases de escena (edificios, vegetación, mobiliario urbano, personas), adecuada para análisis de imágenes de ciudades o interiores.
-- Preprocesado en pipelines de visión por computador: generar máscaras semánticas como entrada a modelos posteriores (detección, depth estimation, edición) gracias a la salida de logits por píxel.
-- Procesamiento por lotes de imágenes de alta resolución: con 1024×2048 y solo 147-314 MiB de pico en el backend `kernels`, cabe procesar imágenes grandes en una GPU consumer de 16 GB.
-- Aplicaciones de edición y retoque de imagen: las máscaras por clase permiten seleccionar regiones (cielo, suelo, vegetación) para sustitución o filtrado selectivo.
-- Prototipado e investigación en segmentación: al no requerir mmseg ni mmcv, el paquete simplifica la integración en entornos Python modernos y la comparación de las cuatro variantes.
-- Despliegue en producción con TensorRT: la variante tiny alcanza 16,0 ms por imagen 1024×2048 en fp16 con TensorRT, viable para procesamiento casi en tiempo real en flujos de vídeo o captura continua.
-- Automatización de anotación: generar máscaras preliminares para acelerar el etiquetado humano en datasets propios.
+- Segmentación de escenas interiores y exteriores: el modelo etiqueta 150 clases de ADE20K (muebles, paredes, vegetación, vehículos, personas), adecuado para pipelines de análisis de imágenes en entornos controlados con la resolución nativa de 512x512 o superior.
+- Pre-procesado para conducción autónoma o robótica: la variante `segnext-mscan-t` procesa 1024x2048 en 9,02 ms con el backend `kernels`, lo que permite segmentación por frame en tiempo real sobre GPU de consumo.
+- Edición de imágenes y retoque asistido: los logits por píxel permiten construir máscaras por clase (cielo, vegetación, suelo) para sustitución de fondos o filtros selectivos.
+- Análisis de imágenes satelitales o aéreas: la entrada arbitraria y el soporte probado hasta 1024x2048 permiten procesar teselas de alta resolución sin reentrenamiento.
+- Moderación y clasificación de contenido visual: la segmentación densa sirve como señal auxiliar para detectar regiones de interés (personas, vehículos, objetos) en pipelines de revisión automática.
+- Investigación en visión por computador: al estar el código libre de mmseg/mmcv y verificar los pesos por hash, resulta útil como baseline reproducible para comparar arquitecturas convolucionales con atención.
+- Despliegue en producción con TensorRT: la variante `segnext-mscan-s` alcanza 18,0 ms en 1024x2048 con TensorRT fp16, con un coste de preparación de 56,6 s (ONNX + engine), adecuado para servicios con tráfico sostenido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precisión (mIoU) en la información disponible. Los datos disponibles son de latencia y memoria en una RTX 5060 Ti 16 GB (sm_120), entrada 1024×2048:
+No se han publicado resultados de benchmarks de precisión (mIoU sobre ADE20K) en la información disponible. Los datos aportados son de latencia y memoria en una RTX 5060 Ti 16 GB (sm_120), entrada 1024x2048:
 
-| Variante | Tiempo original fp32 (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Memoria pico kernels (MiB) |
+| Variante | Original fp32 (ms) | Portable fp16 (ms) | Kernels (ms) | Aceleración kernels vs original | Memoria pico portable (MiB) | Memoria pico kernels (MiB) |
+|---|---|---|---|---|---|---|
+| `segnext-mscan-b-ade20k` | 44,8 | 28,3 | 12,1 | 2,8x | 376 / 424 | 192 / 226 |
+| `segnext-mscan-l-ade20k` | 69,7 | 43,1 | 20,7 | 2,5x | 417 / 458 | 277 / 320 |
+| `segnext-mscan-s-ade20k` | 28,6 | 18,5 | 8,04 | 2,9x | 350 / 402 | 164 / 202 |
+| `segnext-mscan-t-ade20k` | 21,1 | 15,9 | 9,02 | 2,3x | 332 / 378 | 110 / 158 |
+
+Comparativa con `torch.compile` y TensorRT (misma entrada y hardware):
+
+| Variante | Portable (ms) | Compile (ms) | TensorRT fp16 (ms) | Preparación compile (s) | Preparación ONNX+engine (s) |
 |---|---|---|---|---|---|
-| mscan-t | 21,1 | 15,9 | 8,99 | 2,3× | 147 / 206 |
-| mscan-s | 28,6 | 18,5 | 8,04 | 2,9× | 202 / 290 |
-| mscan-b | 44,8 | 28,3 | 12,2 | 2,8× | 229 / 332 |
-| mscan-l | 69,7 | 43,1 | 20,6 | 2,5× | 314 / 428 |
+| `segnext-mscan-b-ade20k` | 28,3 | 40,7 | 23,3 | 24,1 | 66,3 |
+| `segnext-mscan-l-ade20k` | 43,1 | 63,6 | 32,3 | 34,9 | 82,2 |
+| `segnext-mscan-s-ade20k` | 18,5 | 24,9 | 18,0 | 17,2 | 56,6 |
+| `segnext-mscan-t-ade20k` | 15,9 | 16,6 | 16,0 | 19,1 | 59,6 |
 
-Con TensorRT fp16, los tiempos son 16,0 ms (tiny), 18,0 ms (small), 23,3 ms (base) y 32,3 ms (large). `torch.compile` resulta más lento que el backend portable en todas las variantes (por ejemplo, 40,7 ms frente a 28,3 ms en base).
+Tiempos de carga y primera llamada (512x512): la carga oscila entre 0,13 s y 0,57 s según backend y variante; la primera llamada con `kernels` se sitúa entre 0,10 s y 0,20 s.
 
 ## Requisitos de hardware
 
-- VRAM estimada en inferencia: 147-314 MiB de pico asignado con el backend `kernels` a 1024×2048; 332-417 MiB con el backend portable; 1553-1634 MiB con TensorRT (incluye motor y runtime de PyTorch).
-- GPU recomendadas: cualquier GPU con soporte CUDA; los benchmarks se realizaron en una RTX 5060 Ti 16 GB (sm_120). Para las variantes large y entradas grandes, se recomienda al menos 8 GB de VRAM por margen.
-- Cabe holgadamente en GPU consumer: incluso la variante large ocupa menos de 0,5 GiB con el backend portable en fp16.
-- Opciones de despliegue: paquete `fastforks` (backends `portable` y `kernels`), exportación a ONNX y TensorRT, `torch.compile`.
-- Latencia: 8,0-20,6 ms por imagen 1024×2048 con el backend `kernels`; 16,0-32,3 ms con TensorRT fp16. Tiempo de carga: 0,13-0,57 s (portable) y 1,26-1,51 s (kernels). Primera llamada: 0,18-0,72 s según backend y variante.
-- Preparación de TensorRT: 56,6-82,2 s para construir el motor ONNX.
+- VRAM estimada para inferencia: entre 0,11 GiB y 0,28 GiB de memoria pico asignada con el backend `kernels` a 1024x2048; entre 0,33 GiB y 0,42 GiB con `portable`; entre 1,5 GiB y 1,9 GiB con TensorRT (incluye engine y runtime de PyTorch).
+- GPU recomendadas: RTX 5060 Ti 16 GB (hardware de referencia de los benchmarks, sm_120); cualquier GPU NVIDIA con soporte CUDA y al menos 2 GB de VRAM libre es suficiente para las variantes tiny y small.
+- Cabe en GPU de consumo: sí, todas las variantes caben en GPUs consumer modernas; la variante tiny con `kernels` requiere ~110 MiB pico asignados.
+- Opciones de despliegue: backend `portable` (PyTorch), backend `kernels` (kernels CUDA propios), `torch.compile`, exportación a ONNX y TensorRT. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de segmentación).
+- Latencia y throughput: con `kernels` a 1024x2048, entre 8,04 ms (small) y 20,7 ms (large), lo que equivale a entre 48 y 124 imágenes por segundo en una sola RTX 5060 Ti 16 GB, sin contar pre/post-procesado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto/entrada | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Parámetros | Contexto / entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SegNeXt (fastforks) | Segmentación semántica, MSCAN | no disponible (4 variantes) | H×W ≥ 1 | Apache-2.0 | Hugging Face + OpenMMLab |
-| Mask2Former | Segmentación universal (transformer) | no disponible en esta ficha | Resolución fija típica | Apache-2.0 (mmsegmentation) | Hugging Face + OpenMMLab |
-| SegFormer | Segmentación semántica (transformer) | no disponible en esta ficha | Resolución variable | Apache-2.0 (mmsegmentation) | Hugging Face + OpenMMLab |
-| DeepLabV3+ | Segmentación semántica (CNN) | no disponible en esta ficha | Resolución variable | Apache-2.0 (mmsegmentation) | Hugging Face + OpenMMLab |
+| SegNeXt (este repo) | MSCAN + Hamburger | no disponible (4 variantes) | imagen arbitraria, probado 1024x2048 | Apache-2.0 | pesos vía mmsegmentation, código fastforks |
+| Mask2Former | Transformer con attention enmascarada | no disponible | imagen arbitraria | Apache-2.0 (mmsegmentation) | pesos vía mmsegmentation |
+| SegFormer | Transformer jerárquico (MiT) | no disponible | imagen arbitraria | Apache-2.0 (mmsegmentation) | pesos vía mmsegmentation |
+| DeepLabV3+ | CNN con ASPP | no disponible | imagen arbitraria | Apache-2.0 (mmsegmentation) | pesos vía mmsegmentation |
 
-No se dispone de datos de precisión (mIoU) en la información proporcionada para establecer una comparación cuantitativa con estas alternativas. La comparación cualitativa se limita a la naturaleza arquitectónica (convolucional con atención frente a transformer) y a la licencia Apache-2.0 común en el ecosistema OpenMMLab.
+No se dispone de datos de precisión (mIoU) en la información proporcionada para establecer una comparación cuantitativa con estos modelos; la comparativa se limita a aspectos de licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Modelo puramente visual: no genera texto, no soporta tool calling, agentes ni razonamiento multi-paso.
-- Entrenado exclusivamente en ADE20K (150 clases de escena); el rendimiento en dominios fuera de distribución (imágenes médicas, satelitales, industriales) no está documentado y probablemente degrade.
-- No se publican métricas de precisión (mIoU) en la información disponible, por lo que no es posible evaluar la calidad de segmentación sin ejecutar el modelo.
-- Riesgo de confusión entre clases visualmente similares y de errores en regiones ambiguas u ocluidas, inherente a la segmentación semántica.
-- El repositorio no aloja pesos: requiere descarga desde OpenMMLab y validación de hash; un fallo de red o un cambio en los enlaces de origen rompe la reproducibilidad.
-- La model card advierte que el paquete es de uso de investigación y que deben revisarse las cadenas de licencia del código original antes de otros usos, pese a que tanto código como pesos figuran como Apache-2.0.
-- El backend `kernels` requiere compilación y tiene mayor tiempo de carga (1,26-1,51 s) que el portable (0,13-0,57 s); en cargas efímeras puede no compensar.
-- Los benchmarks se limitan a una única GPU (RTX 5060 Ti, sm_120); el rendimiento en otras arquitecturas puede diferir.
+- El repositorio no aloja pesos: la descarga depende de los enlaces externos de mmsegmentation, lo que introduce un punto de fallo de red y de disponibilidad a largo plazo.
+- Solo se ofrecen checkpoints entrenados en ADE20K (150 clases); el modelo no generaliza a otras taxonomías sin fine-tuning.
+- No hay datos publicados de mIoU en esta información, por lo que no es posible verificar la calidad de segmentación frente a alternativas.
+- Los benchmarks se han medido exclusivamente en una RTX 5060 Ti 16 GB (sm_120); el rendimiento en otras GPU (A100, H100, RTX 4090) no está documentado.
+- `torch.compile` resulta más lento que el backend `portable` en todas las variantes probadas (por ejemplo, 40,7 ms frente a 28,3 ms en base), por lo que no se recomienda su uso sin validación previa.
+- La licencia Apache-2.0 permite uso comercial, pero la model card advierte de que el paquete es de uso de investigación y recomienda revisar las cadenas de licencia originales antes de cualquier otro uso.
+- Riesgo de alucinación no aplica en el sentido lingüístico, pero sí existe riesgo de segmentación errónea en clases poco representadas o en dominios alejados de ADE20K (escenas interiores y exteriores cotidianas).
+- No se documentan sesgos demográficos ni geográficos, aunque al entrenar sobre ADE20K puede heredar el sesgo de composición de dicho dataset.
 
 ## Enlaces
 
-- Model card en Hugging Face: https://huggingface.co/fastforks/segnext
-- Repositorio del paquete: https://github.com/kleinicke/fastforks
+- Repositorio Hugging Face: https://huggingface.co/fastforks/segnext
+- Código de fastforks: https://github.com/kleinicke/fastforks
 - Kernels del backend: https://huggingface.co/fastforks/kernels
-- Código original (mmsegmentation, commit c685fe6767c4): https://github.com/open-mmlab/mmsegmentation
+- Código original de mmsegmentation (commit `c685fe6767c4`): https://github.com/open-mmlab/mmsegmentation
 - Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
 - Fichero de definición de variantes: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/segmentation/models/segnext/card.toml
-- Pesos mscan-t: https://download.openmmlab.com/mmsegmentation/v0.5/segnext/segnext_mscan-t_1x16_512x512_adamw_160k_ade20k/segnext_mscan-t_1x16_512x512_adamw_160k_ade20k_20230210_140244-05bd8466.pth
-- Pesos mscan-s: https://download.openmmlab.com/mmsegmentation/v0.5/segnext/segnext_mscan-s_1x16_512x512_adamw_160k_ade20k/segnext_mscan-s_1x16_512x512_adamw_160k_ade20k_20230214_113014-43013668.pth
-- Pesos mscan-b: https://download.openmmlab.com/mmsegmentation/v0.5/segnext/segnext_mscan-b_1x16_512x512_adamw_160k_ade20k/segnext_mscan-b_1x16_512x512_adamw_160k_ade20k_20230209_172053-b6f6c70c.pth
-- Pesos mscan-l: https://download.openmmlab.com/mmsegmentation/v0.5/segnext/segnext_mscan-l_1x16_512x512_adamw_160k_ade20k/segnext_mscan-l_1x16_512x512_adamw_160k_ade20k_20230209_172055-19b14b63.pth
+- Pesos `segnext-mscan-b-ade20k`: https://download.openmmlab.com/mmsegmentation/v0.5/segnext/segnext_mscan-b_1x16_512x512_adamw_160k_ade20k/segnext_mscan-b_1x16_512x512_adamw_160k_ade20k_20230209_172053-b6f6c70c.pth
+- Pesos `segnext-mscan-l-ade20k`: https://download.openmmlab.com/mmsegmentation/v0.5/segnext/segnext_mscan-l_1x16_512x512_adamw_160k_ade20k/segnext_mscan-l_1x16_512x512_adamw_160k_ade20k_20230209_172055-19b14b63.pth
+- Pesos `segnext-mscan-s-ade20k`: https://download.openmmlab.com/mmsegmentation/v0.5/segnext/segnext_mscan-s_1x16_512x512_adamw_160k_ade20k/segnext_mscan-s_1x16_512x512_adamw_160k_ade20k_20230214_113014-43013668.pth
+- Pesos `segnext-mscan-t-ade20k`: https://download.openmmlab.com/mmsegmentation/v0.5/segnext/segnext_mscan-t_1x16_512x512_adamw_160k_ade20k/segnext_mscan-t_1x16_512x512_adamw_160k_ade20k_20230210_140244-05bd8466.pth
+- Evidencia de licencia de mmsegmentation: https://github.com/open-mmlab/mmsegmentation/blob/c685fe6767c4cadf6b051983ca6208f1b9d1ccb8/README.md#license

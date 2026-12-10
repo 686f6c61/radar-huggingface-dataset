@@ -5,7 +5,7 @@
   "author": "stanfordnlp",
   "url": "https://huggingface.co/stanfordnlp/stanza-lij",
   "created_at": "2022-08-08T16:36:50.000Z",
-  "updated_at": "2026-12-06T18:38:14.000Z",
+  "updated_at": "2026-12-10T00:44:04.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 25,
+  "downloads_30d": 27,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

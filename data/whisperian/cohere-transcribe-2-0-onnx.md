@@ -2,93 +2,92 @@
 
 ## Resumen
 
-Cohere Transcribe 2 (ONNX) es una conversión al formato ONNX del modelo CohereLabs/cohere-transcribe-2.0, un sistema de reconocimiento automático del habla (ASR) multilingüe desarrollado originalmente por Cohere Labs. Esta versión, publicada por el usuario whisperian, empaqueta el modelo en tres grafos ONNX (encoder, inicializador de caché de cross-attention y decoder) con pesos cuantizados a 8 bits en las partes más costosas, lo que reduce el payload empaquetado a aproximadamente 2,3 GB frente a los 3,46 GB restaurados. El objetivo es facilitar el despliegue en entornos donde ONNX Runtime es el runtime preferido, como aplicaciones móviles, edge o pipelines multiplataforma.
+Cohere Transcribe 2.0 ONNX es una conversión al formato ONNX del modelo de reconocimiento automático del habla CohereLabs/cohere-transcribe-2.0, desarrollado originalmente por Cohere Labs. La conversión la mantiene el usuario whisperian y su objetivo es ofrecer una alternativa de inferencia en CPU mediante ONNX Runtime, con optimizaciones básicas de velocidad y memoria y, según el autor, sin pérdida de precisión detectada. El paquete completo ocupa 2,3 GB de descarga y 3,46 GB una vez descomprimido.
 
-El modelo soporta 14 idiomas (árabe, alemán, griego, inglés, español, francés, italiano, japonés, coreano, neerlandés, polaco, portugués, vietnamita y chino) y ofrece dos modos de transcripción, "clean" y "verbatim", que comparten los mismos pesos y se seleccionan mediante el prompt de entrada. La conversión produce únicamente texto: se omiten las cabezas de timestamps y alineación, por lo que no es adecuada para tareas que requieran marcas temporales precisas.
+El modelo resuelve la transcripción de audio mono a 16 kHz en catorce idiomas (árabe, chino, neerlandés, inglés, francés, alemán, griego, italiano, japonés, coreano, polaco, portugués, español y vietnamita), con detección automática de idioma y dos modos de salida: verbatim, que transcribe el habla tal cual se pronuncia, y clean, que elimina las disfluencias del discurso. La arquitectura subyacente es de tipo encoder-decoder con atención, con un encoder que produce representaciones de dimensión 1280 y un decoder autorregresivo con vocabulario de 16384 tokens.
 
-La relevancia de esta ficha radica en que se trata de un artefacto derivado, no de un modelo original: la licencia Apache 2.0 del modelo base se mantiene, pero el rendimiento y las capacidades dependen enteramente del modelo fuente. La información disponible sobre arquitectura interna, datos de entrenamiento y benchmarks del modelo original no se detalla en la model card de esta conversión.
+La relevancia de esta ficha radica en que permite ejecutar un sistema ASR multilingüe sin GPU, algo poco habitual en modelos de esta categoría, y en que expone la estructura interna de los grafos ONNX (encoder, inicializador de caché y decoder) para facilitar la integración en otros runtimes. El repo tiene 125 descargas y 2 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de transcripción con encoder, cross-attention y decoder autorregresivo) |
-| Parametros totales | no disponible (payload restaurado de 3.464.969.552 bytes, no equivale a número de parámetros) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MatMul simétrico de 8 bits en encoder y en el inicializador de caché de cross-attention (block size 32, accuracy_level=1); decoder en FP32; resto de operadores en coma flotante |
-| Idiomas soportados | ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh (14 idiomas) |
+| Arquitectura | Encoder-decoder transformer con atención (encoder de salida 1280 dimensiones, decoder autorregresivo con 8 capas) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (procesa audio por fragmentos; T frames de entrada y S posiciones de salida del encoder) |
+| Tipos de cuantizacion | Pesos MatMul de 8 bits en encoder e inicializador de caché; decoder en FP32; requiere el operador `com.microsoft::MatMulNBits` de ONNX Runtime |
+| Idiomas soportados | ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX con pesos externos empaquetados; tokenizer.json; frontend.f32; manifest.json |
+| Formato de pesos | ONNX (grafos `encoder/model.onnx`, `cache_init/model.onnx`, `decoder/model.onnx` con ficheros `model.onnx.data`) |
 
 ## Arquitectura y entrenamiento
 
-La model card de esta conversión no describe la arquitectura interna del modelo original más allá de la estructura de los grafos ONNX: un encoder, un inicializador de caché de cross-attention y un decoder autorregresivo que se ejecutan en un bucle de decodificación greedy. El decoder permanece en FP32, mientras que las MatMul del encoder y del inicializador de caché se cuantizan simétricamente a 8 bits con block size 32. Los grafos usan batch size 1 y requieren el operador `com.microsoft::MatMulNBits` de ONNX Runtime.
+El modelo original es un sistema de reconocimiento automático del habla de tipo encoder-decoder con atención. La conversión ONNX divide el modelo en tres grafos: un encoder que recibe `input_features` en float32 con forma `[1, T, 128]` y una máscara de atención booleana, y devuelve `last_hidden_state` en float32 `[1, S, 1280]`; un inicializador de caché que, a partir de las salidas del encoder, genera las claves y valores de atención cruzada para cada una de las 8 capas del decoder; y un decoder que recibe `decoder_input_ids` en int64 `[1, 1]`, la máscara del encoder y ambas cachés de atención, y devuelve logits float32 `[1, 1, 16384]` junto con las claves y valores de autoatención actualizados.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si el modelo original empleó RLHF, DPO u otras técnicas de alineación. La conversión se generó a partir de la revisión `c35c5b1691ad18ca00ffca6b172a5c9056cb6091` del modelo base, usando el export de Transformers PR #51833 (revisión `a54d2f9c748ba2b1858e3fb72b3962fd9a8b788c`). El checkpoint original tiene SHA-256 `fa297096a0ca09110b7d21c89a8987ed5e8bfbd377809221dd45f0da11319e30`.
+Las cachés de atención cruzada son float32 `[1, 8, S, 128]` y las de autoatención float32 `[1, 4, P, 128]`, comenzando con P = 0 y creciendo un token por paso. El decoder se ejecuta token a token reutilizando la caché de atención cruzada y arrastrando la caché de autoatención actualizada. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada. La conversión aplica cuantización de 8 bits únicamente a los pesos MatMul del encoder y del inicializador de caché, manteniendo el decoder en FP32.
 
 ## Capacidades
 
-- Transcripción de voz a texto multilingüe en 14 idiomas: árabe, alemán, griego, inglés, español, francés, italiano, japonés, coreano, neerlandés, polaco, portugués, vietnamita y chino.
-- Dos modos de salida seleccionables por prompt: "clean" y "verbatim", que comparten los mismos pesos.
-- Entrada de audio mono a 16 kHz con extracción de características previa (tablas en `frontend.f32`).
-- Decodificación greedy mediante bucle autorregresivo sobre los tres grafos ONNX.
-- No genera timestamps ni alineaciones: las cabezas correspondientes se omiten en esta conversión.
-- No se documentan capacidades de tool calling, agentes, visión ni audio más allá de la transcripción.
-- No se documenta un modo de razonamiento explícito ni etiquetas think.
+- Transcripción de voz a texto en catorce idiomas con detección automática de idioma mediante `--language auto`.
+- Modo verbatim: transcribe el habla tal como se pronuncia, incluyendo disfluencias.
+- Modo clean: elimina las disfluencias del discurso para obtener una transcripción más limpia.
+- Procesamiento de grabaciones largas dividiéndolas en fragmentos manejables.
+- Inferencia en CPU mediante ONNX Runtime, sin necesidad de GPU.
+- Integración en otros runtimes a través de los grafos ONNX documentados y del operador `MatMulNBits`.
+- No soporta marcas de tiempo por palabra (word timestamps) en esta versión.
+- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso, al tratarse de un modelo ASR.
 
 ## Casos de uso
 
-- Transcripción de reuniones y actas: el modelo puede convertir audio de reuniones en texto en cualquiera de los 14 idiomas soportados, con el modo "clean" para actas legibles o "verbatim" para transcripciones literales.
-- Subtitulado de vídeo sin marcas temporales: útil cuando se dispone de un alineador externo que genere timestamps a partir del texto transcrito, ya que esta conversión no incluye cabezas de alineación.
-- Atención al cliente por voz: integración en pipelines de telefonía o asistentes conversacionales que necesiten transcribir la entrada del usuario en tiempo casi real, con despliegue en ONNX Runtime.
-- Aplicaciones móviles y edge: el payload empaquetado de 2,3 GB y la cuantización a 8 bits del encoder facilitan el despliegue en dispositivos con recursos limitados mediante ONNX Runtime Mobile.
-- Indexación y búsqueda de archivos de audio: transcripción por lotes de archivos de audio multilingües para construir índices de texto consultables.
-- Accesibilidad: generación de transcripciones para personas con discapacidad auditiva en entornos donde se requiera soporte de varios idiomas sin depender de servicios en la nube.
-- Investigación en ASR multilingüe: uso como referencia reproducible en formato ONNX para comparar técnicas de cuantización o de decodificación.
+- Transcripción de reuniones y actas: el modelo puede procesar grabaciones largas dividiéndolas en fragmentos y generar actas limpias en modo clean, eliminando muletillas y repeticiones para facilitar la lectura.
+- Subtitulado multilingüe de vídeo: con detección automática de idioma y catorce idiomas soportados, permite generar subtítulos en el idioma original de forma desatendida en servidores sin GPU.
+- Atención al cliente y análisis de llamadas: la transcripción verbatim permite conservar el habla literal para auditoría de calidad, mientras que el modo clean sirve para resúmenes y análisis de sentimiento posterior.
+- Procesamiento por lotes en entornos sin GPU: al ejecutarse en CPU con ONNX Runtime, encaja en pipelines de transcripción masiva en servidores estándar o entornos contenerizados sin aceleradores.
+- Investigación lingüística y creación de corpus: la salida verbatim y la cobertura de lenguas como griego, polaco o vietnamita permiten construir corpus anotados para estudios comparativos.
+- Integración en aplicaciones de escritorio o edge: el tamaño descomprimido de 3,46 GB y la inferencia en CPU permiten desplegar transcripción local en equipos de sobremesa sin depender de servicios en la nube.
+- Accesibilidad: generación de transcripciones para personas con discapacidad auditiva en aplicaciones de vídeo o podcast, con soporte de varios idiomas europeos y asiáticos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el payload restaurado es de 3,46 GB, por lo que se puede estimar un consumo de memoria en el orden de varios GB, pero no se confirma en la model card.
-- GPU recomendadas: no disponibles.
-- Compatibilidad con GPU de consumo: no confirmada; el tamaño restaurado sugiere que podría caber en GPUs con 8 GB o más de VRAM, pero no se documenta.
-- Opciones de despliegue: ONNX Runtime (requiere el operador `com.microsoft::MatMulNBits`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
-- Requisitos de ejecución: Python 3.11 o superior para el script `unpack.py`, audio mono a 16 kHz, extracción de características y bucle de decodificación greedy.
+- VRAM estimada: no aplica para inferencia en CPU; el paquete descomprimido ocupa 3,46 GB en disco y el modelo se ejecuta con ONNX Runtime en CPU.
+- GPU recomendadas: no se documentan; el pipeline oficial está diseñado para CPU con ONNX Runtime.
+- ¿Cabe en GPU consumer? No se proporcionan datos de despliegue en GPU para esta conversión; el decoder en FP32 y el requisito del operador `MatMulNBits` condicionan la portabilidad a otros runtimes.
+- Opciones de despliegue: ONNX Runtime (CPU) mediante `transcribe.py`; integración manual en otros runtimes que soporten `com.microsoft::MatMulNBits`.
+- Latencia y throughput: no disponibles; el autor indica optimizaciones básicas de velocidad y memoria sin pérdida de precisión detectada, pero no publica cifras.
+- Requisitos de software: Python 3.11 o superior, audio mono a 16 kHz, y ejecución de `unpack.py` una vez para restaurar los pesos comprimidos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto / audio | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Cohere Transcribe 2 (ONNX, esta ficha) | no disponible | no disponible | 14 | Apache 2.0 | ONNX |
-| CohereLabs/cohere-transcribe-2.0 (base) | no disponible | no disponible | 14 | Apache 2.0 | safetensors (presumiblemente) |
-| Whisper (variantes) | no disponible en esta ficha | no disponible | multilingüe | MIT/Apache según variante | múltiples |
+| whisperian/cohere-transcribe-2.0-onnx | no disponible | fragmentos de audio, T frames de entrada | 14 | Apache 2.0 | ONNX |
+| CohereLabs/cohere-transcribe-2.0 (original) | no disponible | no disponible | 14 | Apache 2.0 | safetensors (presumiblemente) |
+| Whisper (variantes de OpenAI) | no disponible en la informacion | no disponible | multilingue | MIT | varios |
 
-No se dispone de datos de rendimiento comparativo en la información proporcionada.
+La comparación con Whisper u otros sistemas ASR no puede cuantificarse porque no se han proporcionado datos de benchmarks ni especificaciones del modelo original más allá de su existencia como modelo base. La ventaja diferencial de esta conversión frente al original es la ejecución en CPU sin GPU; la desventaja es la ausencia de marcas de tiempo por palabra y la dependencia del operador `MatMulNBits` de ONNX Runtime.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 8 bits puede alterar los resultados de transcripción respecto al modelo original en FP32.
-- Se omiten las cabezas de timestamps y alineación: no es apta para tareas que requieran marcas temporales.
-- Los grafos usan batch size 1, lo que limita el throughput en escenarios de alto volumen.
-- Requiere el operador `com.microsoft::MatMulNBits` de ONNX Runtime, lo que restringe la compatibilidad con otros runtimes.
-- No se documentan sesgos conocidos ni tasas de alucinación; al ser una conversión, estos riesgos heredan del modelo base.
-- El rendimiento por idioma no está documentado; los 14 idiomas listados no implican calidad homogénea.
-- La licencia Apache 2.0 permite uso comercial, pero debe conservarse la atribución indicada en LICENSE y NOTICE.md.
-- Es un artefacto derivado con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de validación comunitaria.
-- La fecha de creación indicada (2026-12-07) es futura respecto a la información habitual, lo que conviene verificar antes de usarlo en producción.
+- No soporta marcas de tiempo por palabra en esta versión, lo que limita su uso en subtitulado sincronizado.
+- Requiere audio mono a 16 kHz; otras frecuencias o canales múltiples necesitan preprocesado previo.
+- La cuantización de 8 bits se aplica solo a los pesos MatMul del encoder y del inicializador de caché; el decoder permanece en FP32, lo que condiciona el consumo de memoria.
+- Dependencia del operador `com.microsoft::MatMulNBits` de ONNX Runtime, lo que puede impedir la ejecución en runtimes que no lo implementen.
+- Es necesario ejecutar `unpack.py` antes del primer uso y mantener cada `model.onnx.data` junto a su grafo `model.onnx`.
+- No se documentan sesgos conocidos, tasas de alucinación ni limitaciones específicas por idioma en la información proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero debe conservarse la atribución indicada en NOTICE.md y respetarse la autoría original de Cohere Labs.
+- El repo tiene un volumen de descargas bajo (125) y pocos likes (2), por lo que la validación comunitaria es limitada.
+- Al ser una conversión de terceros, no cuenta con el respaldo oficial de Cohere Labs para soporte o actualizaciones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/whisperian/cohere-transcribe-2.0-onnx
-- Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0
-- Revisión del modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0/tree/c35c5b1691ad18ca00ffca6b172a5c9056cb6091
-- Export de Transformers PR #51833: https://github.com/huggingface/transformers/pull/51833
-- Documentación de formato (FORMAT.md): https://huggingface.co/whisperian/cohere-transcribe-2.0-onnx/blob/main/FORMAT.md
-- Interfaces de los grafos (model_io.json): https://huggingface.co/whisperian/cohere-transcribe-2.0-onnx/blob/main/model_io.json
-- Licencia: https://huggingface.co/whisperian/cohere-transcribe-2.0-onnx/blob/main/LICENSE
-- Atribuciones: https://huggingface.co/whisperian/cohere-transcribe-2.0-onnx/blob/main/NOTICE.md
+- Modelo base original: https://huggingface.co/CohereLabs/cohere-transcribe-2.0
+- Fichero de licencia: https://huggingface.co/whisperian/cohere-transcribe-2.0-onnx/blob/main/LICENSE
+- Atribución y detalles de conversión: https://huggingface.co/whisperian/cohere-transcribe-2.0-onnx/blob/main/NOTICE.md
+- Script de desempaquetado: https://huggingface.co/whisperian/cohere-transcribe-2.0-onnx/blob/main/unpack.py
+- Script de transcripción: https://huggingface.co/whisperian/cohere-transcribe-2.0-onnx/blob/main/transcribe.py

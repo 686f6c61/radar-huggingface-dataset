@@ -2,112 +2,116 @@
 
 ## Resumen
 
-HED soft edges (ControlNet 1.1) es un preprocesador de deteccion de bordes suaves basado en la reimplementacion Apache-2.0 de lllyasviel de Holistically-Nested Edge Detection (HED), una red de estilo VGG cuyas cinco salidas laterales se promedian para producir un mapa de bordes suave. El repositorio `fastforks/hed` es una model card sin pesos: fastforks descarga los pesos originales de `lllyasviel/Annotators` y los verifica contra un SHA-256 registrado. Se integra en el ecosistema fastforks como variante `hed@1` con backend `portable`.
+HED soft edges (ControlNet 1.1) es un preprocesador de deteccion de bordes suaves que forma parte del conjunto de herramientas de ControlNet 1.1. Se trata de la reimplementacion Apache-2.0 de lllyasviel del detector de bordes HED (holistically-nested edge detection) de Xie y Tu, una red de estilo VGG cuyas cinco salidas laterales se promedian para producir un mapa de bordes suave. El modelo acepta una imagen RGB y devuelve un mapa de lineas/bordes en el rango [0, 1] a la resolucion de entrada, donde el valor 1 indica linea.
 
-El modelo resuelve un problema concreto dentro de los pipelines de image-to-image: generar mapas de lineas y bordes a partir de una imagen RGB de entrada, que despues se usan como condicionamiento en ControlNet. A diferencia del HED original, esta variante acepta entrada RGB y produce bordes mas suaves, lo que la hace adecuada para tareas de line art y preprocesado de control. Es el mismo preprocesador que ComfyUI expone como "HED Soft-Edge Lines" y que `controlnet_aux` implementa como `HEDdetector`.
+Este repositorio concreto, publicado por el usuario fastforks, no contiene pesos: es unicamente una model card que documenta como descargar los pesos originales desde el repositorio de lllyasviel (Annotators) y verificarlos mediante SHA-256. La libreria fastforks se encarga de la descarga, la comprobacion de integridad y la ejecucion del modelo con distintos backends (portable y kernels).
 
-La relevancia actual es de infraestructura mas que de investigacion: fastforks empaqueta el modelo con mediciones de latencia, memoria y paridad numerica frente al codigo original, algo poco habitual en preprocesadores de ControlNet. El modelo esta marcado como tier experimental y su licencia de pesos es Apache-2.0, con uso comercial permitido.
+El modelo es relevante en el ecosistema de generacion de imagenes controlada, ya que actua como preprocesador de ControlNet para condicionar modelos de difusion a partir de los contornos de una imagen de referencia. Su tamano reducido, su licencia Apache-2.0 y su capacidad de ejecutarse en GPU de consumo lo hacen util para pipelines de image-to-image y para la generacion de line art.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN de estilo VGG (HED, holistically-nested edge detection) con cinco salidas laterales promediadas |
+| Arquitectura | Red neuronal de estilo VGG con cinco salidas laterales (HED, holistically-nested edge detection) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, entrada de imagen H x W >= 32, padding a multiplo de 32) |
-| Tipos de cuantizacion | fp16 (por defecto en GPU), fp32 (CPU y referencia); no se documentan otras cuantizaciones |
-| Idiomas soportados | no disponible (no procesa texto) |
-| Licencia | Apache-2.0 (codigo y pesos) |
-| Formato de pesos | `.pth` (PyTorch); el repositorio no aloja pesos |
+| Longitud de contexto | no aplica (modelo de vision, no de texto) |
+| Tipos de cuantizacion | fp32 y fp16 (segun la documentacion de fastforks); no se documentan cuantizaciones de 8 o 4 bits |
+| Idiomas soportados | no disponible (no aplica, modelo de vision) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.pth` (PyTorch); los pesos no se alojan en este repositorio |
+| Tamano de entrada | cualquier H x W >= 32, con padding a multiplo de 32 |
+| Salida | mapa de bordes `[H, W]` float32 en [0, 1] |
+| Backends | portable, kernels |
+| Pipeline | image-to-image |
 
 ## Arquitectura y entrenamiento
 
-HED es una red convolucional de estilo VGG con cinco salidas laterales a distintas profundidades; el mapa final de bordes se obtiene promediando esas cinco salidas. La reimplementacion de lllyasviel (usada por `controlnet_aux` y ComfyUI) acepta entrada RGB y produce bordes mas suaves que el HED original. La salida es un mapa `[H, W]` en el rango [0, 1] a la resolucion de entrada, donde 1 indica linea.
+El modelo implementa HED (holistically-nested edge detection), una arquitectura de estilo VGG en la que una red troncal convolucional produce cinco mapas de bordes laterales a distintas escalas que posteriormente se fusionan (promediandose) para obtener un unico mapa de bordes suave. Esta variante de ControlNet 1.1 acepta entrada RGB y genera bordes mas suaves que el HED original, lo que la hace adecuada como preprocesador para ControlNet.
 
-No se declaran datos de entrenamiento para estos checkpoints concretos (lllyasviel/Annotators, ControlNet 1.1). El HED original de Xie y Tu se entrena sobre BSDS500, pero esta version reentrenada no especifica su dataset. No se documenta RLHF, DPO ni tecnicas de alineacion, al no ser un modelo generativo de texto. La implementacion fastforks anade un backend `portable` con paridad numerica verificada frente al codigo original fijado en el commit `b1aac318b15c` de `controlnet_aux`.
+En cuanto a los datos de entrenamiento, la model card indica que no se especifican para estos checkpoints (lllyasviel/Annotators, ControlNet 1.1). El HED original de Xie y Tu se entrena sobre BSDS500, pero este modelo reentrenado no declara sus datos. No se documentan fases de RLHF, DPO ni tecnicas de alineacion, al tratarse de un modelo discriminativo de vision y no de un modelo generativo de lenguaje.
 
 ## Capacidades
 
-- Deteccion de bordes suaves a partir de una imagen RGB de entrada.
-- Generacion de mapas de lineas y line art para condicionamiento de ControlNet.
-- Salida a la resolucion de entrada, con valores en [0, 1] donde 1 representa linea.
-- Soporte de entrada de cualquier tamano H x W >= 32, con padding interno a multiplo de 32.
-- Backend `portable` con fp16 en GPU y fp32 en CPU.
-- Sin soporte de texto, tool calling, agentes ni capacidades multilingues (es un modelo puramente de vision).
-- Sin backend de kernels personalizados: las convoluciones cuDNN dominan el tiempo de ejecucion.
+- Deteccion de bordes y contornos suaves a partir de una imagen RGB de entrada.
+- Generacion de mapas de lineas (line art) utilizables como condicionamiento en ControlNet.
+- Salida a la misma resolucion que la entrada, con valores normalizados en [0, 1].
+- Soporte de imagenes de cualquier tamano H x W >= 32 (con padding a multiplo de 32); probado hasta 1080x1920.
+- Ejecucion en fp32 y fp16, con backends portable y kernels.
+- Compatibilidad con torch.compile y TensorRT para aceleracion de inferencia.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (no es un modelo de lenguaje).
+- No dispone de modo thinking, vision multimodal ni audio.
 
 ## Casos de uso
 
-- Preprocesado para ControlNet en pipelines de image-to-image: el modelo genera el mapa de bordes suaves que se pasa como condicionamiento a un modelo de difusion, sustituyendo al HED original cuando se busca un trazo mas limpio.
-- Line art y entintado automatico: a partir de una foto o render se obtiene un mapa de lineas que sirve como base para coloreado o para estilizacion posterior.
-- Integracion en ComfyUI: equivale al nodo "HED Soft-Edge Lines"; se usa en grafos de generacion controlada por estructura.
-- Extraccion de estructura para retexturizado: el mapa de bordes preserva la geometria de la imagen original y permite regenerar materiales manteniendo la composicion.
-- Procesado por lotes de imagenes de alta resolucion: con 11,3 ms por imagen a 1080x1920 en una RTX 5060 Ti 16 GB y 187 MiB de pico, es viable procesar lotes grandes en hardware de consumo.
-- Prototipado e investigacion en vision por computador: la paridad verificada frente al codigo original (max |diff| <= 0,002 en CPU fp32) lo hace util como referencia reproducible en experimentos de deteccion de bordes.
-- Despliegue en produccion con `torch.compile` o TensorRT: a 1024x1024 baja de 6,02 ms (portable) a 4,81 ms (compile) y 2,57 ms (TensorRT fp16), adecuado para pipelines de baja latencia.
+- Preprocesado para ControlNet en generacion de imagenes: el modelo produce el mapa de bordes suaves que se pasa como condicionamiento a un modelo de difusion para conservar la estructura de una imagen de referencia en tareas de image-to-image.
+- Generacion de line art para ilustracion: a partir de una fotografia se obtiene un mapa de lineas que puede usarse como base para colorear o para estilizar ilustraciones.
+- Integracion en ComfyUI: corresponde al nodo "HED Soft-Edge Lines", de modo que puede insertarse directamente en flujos de trabajo de generacion de imagenes en dicha interfaz.
+- Extraccion de contornos en pipelines de vision por computador: el mapa de bordes puede alimentar etapas posteriores de segmentacion, deteccion de formas o registro de imagenes.
+- Prototipado rapido en GPU de consumo: con un pico de memoria de 0,2 GiB a 1080x1920 en fp16, cabe en tarjetas como la RTX 5060 Ti de 16 GB y permite iterar sin infraestructura dedicada.
+- Aceleracion en produccion con TensorRT: los benchmarks documentan 2,57 ms por imagen a 1024x1024 con TensorRT fp16, adecuado para procesar lotes de imagenes en servicios de generacion.
+- Investigacion en deteccion de bordes: al ser una reimplementacion verificada contra el codigo original (max |diff| <= 0,002 en CPU fp32), sirve como referencia reproducible para experimentos academicos.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en RTX 5060 Ti 16 GB (sm_120), segun la model card:
+Precision en el conjunto de test de BSDS500 (200 imagenes), metrica de correspondencia oficial de fronteras con tolerancia de 0,0075 de la diagonal y 99 umbrales sobre predicciones de 8 bits sin adelgazamiento:
 
-| Medicion | Original | Portable | Compile | TensorRT fp16 |
+| Variante | Dataset | Original fp32 (ODS / OIS / AP %) | Portable fp32 | Kernels |
 |---|---|---|---|---|
-| Tiempo 1080x1920 (ms) | 38,5 | 11,3 | no disponible | no disponible |
-| Memoria pico 1080x1920 (MiB, alloc/reserved) | 300 / 324 | 187 / 224 | no disponible | no disponible |
-| Tiempo 1024x1024 (ms) | no disponible | 6,02 | 4,81 | 2,57 |
-| Memoria pico 1024x1024 (MiB, alloc/reserved) | no disponible | 117 / 146 | 137 / 166 | 170 / 178 |
+| hed | BSDS500 test (200 imagenes) | 61,96 / 63,49 / 61,47 | 61,95 / 63,51 / 61,47 | no disponible |
+| hed | BSDS500 test (primeras 75 imagenes) | 61,63 / 62,62 / 61,38 | 61,63 / 62,64 / 61,38 | 61,64 / 62,61 / 61,38 |
 
-| Medicion | Original | Portable |
-|---|---|---|
-| Carga (s) | 0,24 | 0,18 |
-| Primera llamada (s) | 0,06 | 0,01 |
+Rendimiento y memoria (RTX 5060 Ti 16 GB, sm_120; entrada sintetica 1080x1920):
 
-Preparacion: compilacion en frio 9,37 s; build de ONNX + engine 11,6 s.
+| Metrica | Original | Portable | Kernels |
+|---|---|---|---|
+| Tiempo (ms) | 38,5 | 11,3 | 8,25 |
+| Aceleracion vs portable | no aplica | no aplica | 1,4x |
+| Memoria pico asignada / reservada (MiB) | 300 / 324 | 187 / 224 | 193 / 264 |
 
-Paridad con el codigo original: en CPU float32, max |diff| <= 0,002; en GPU float16 (portable y kernels), mean |diff| <= 0,02 y p99 <= 0,25 sobre la salida `edges`.
+Aceleracion adicional (1024x1024): portable 6,02 ms; torch.compile 4,81 ms; TensorRT fp16 2,57 ms; kernels 4,44 ms. A 1080x1920: portable 11,3 ms; compile 8,25 ms; TensorRT fp16 4,96 ms; kernels 8,25 ms. Tiempos de preparacion: compilacion en frio 9,37 s (1024x1024) y 11,7 s (1080x1920); construccion de ONNX + engine 11,6 s y 13,9 s respectivamente.
 
-No se han publicado resultados de benchmarks de calidad (F1 sobre BSDS500 u otros) en la informacion disponible.
+Paridad con el codigo original: en CPU float32 la diferencia maxima absoluta es <= 0,002; en GPU float16 la diferencia media es <= 0,02 y el p99 <= 0,25.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 187 MiB de pico asignado a 1080x1920 en fp16; 117 MiB a 1024x1024 en portable y hasta 178 MiB con TensorRT (engine + torch).
-- GPU recomendadas: cualquier GPU CUDA con soporte fp16; las mediciones se hicieron en una RTX 5060 Ti 16 GB.
-- Cabe holgadamente en GPU de consumo, incluidas gamas bajas con suficiente memoria para el resto del pipeline.
-- Opciones de despliegue: paquete `fastforks` (`pip install fastforks`), con backend `portable`; compatible con `torch.compile` y TensorRT via ONNX. Tambien disponible a traves de `controlnet_aux` y ComfyUI.
-- Latencia: 11,3 ms a 1080x1920 y 6,02 ms a 1024x1024 en portable; 2,57 ms con TensorRT fp16 a 1024x1024. No se documenta throughput agregado.
+- VRAM estimada: aproximadamente 0,2 GiB de pico a 1080x1920 en fp16 (187 MiB asignados, 224 MiB reservados en el backend portable); 117 MiB asignados a 1024x1024.
+- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA; los benchmarks se realizaron en una RTX 5060 Ti de 16 GB (sm_120).
+- Cabe holgadamente en GPU de consumo: si, en tarjetas con al menos 1-2 GB de VRAM libre.
+- Opciones de despliegue: libreria fastforks (backends portable y kernels), exportacion a ONNX y TensorRT, y torch.compile; tambien es accesible a traves de controlnet_aux y ComfyUI.
+- Latencia: 11,3 ms a 1080x1920 en portable y 8,25 ms con kernels; 2,57 ms a 1024x1024 con TensorRT fp16.
+- Arranque: carga del modelo en 0,18-0,31 s; primera llamada en 0,01-0,12 s segun backend.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada | Salida | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `fastforks/hed` (este) | HED soft edges | RGB | mapa de bordes suave [0,1] | Apache-2.0 | fastforks, controlnet_aux, ComfyUI |
-| HED original (Xie y Tu) | HED | imagen | mapa de bordes | no disponible en la informacion | referencia academica |
-| PiDiNet | deteccion de bordes | imagen | mapa de bordes | no disponible en la informacion | controlnet_aux |
-| TEED / Anyline | deteccion de bordes | imagen | mapa de bordes | no disponible en la informacion | controlnet_aux |
-| M-LSD | deteccion de lineas rectas | imagen | segmentos de linea | no disponible en la informacion | controlnet_aux |
+| Modelo | Tipo | Entrada / salida | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| HED soft edges (este) | Deteccion de bordes suaves (HED) | RGB / mapa de bordes [0,1] | Apache-2.0 | Pesos en lllyasviel/Annotators |
+| Line art (ControlNet 1.1) | Deteccion de line art | RGB / mapa de lineas | Apache-2.0 (pesos de lllyasviel) | Pesos en lllyasviel/Annotators |
+| PiDiNet (ControlNet 1.1) | Deteccion de bordes | RGB / mapa de bordes | Apache-2.0 (pesos de lllyasviel) | Pesos en lllyasviel/Annotators |
+| TEED / Anyline (ControlNet 1.1) | Deteccion de bordes | RGB / mapa de bordes | Apache-2.0 (pesos de lllyasviel) | Pesos en lllyasviel/Annotators |
 
-La model card situa a HED dentro del conjunto de preprocesadores de ControlNet (line art, HED, PiDiNet, TEED/Anyline, M-LSD) sin ofrecer comparativas de calidad entre ellos. No se dispone de datos de parametros ni de contexto para el resto de alternativas en la informacion proporcionada.
+No se dispone de datos comparativos de precision o latencia frente a estas alternativas en la informacion proporcionada; la model card unicamente menciona que forman parte del mismo conjunto de preprocesadores de ControlNet.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: requiere descargar `ControlNetHED.pth` desde `lllyasviel/Annotators` y verificar el SHA-256; sin ese paso el modelo no funciona.
-- Marcado como tier experimental por el propio autor del empaquetado.
-- No se declaran datos de entrenamiento para estos checkpoints, lo que impide evaluar sesgos o cobertura del dominio.
-- La salida es un mapa de bordes, no una imagen: no debe usarse como generador ni como segmentador semantico.
-- La precision en GPU fp16 tiene error absoluto p99 de hasta 0,25 frente a la referencia, relevante en aplicaciones que necesiten bordes exactos.
-- El modelo no procesa texto ni soporta instrucciones; no tiene capacidades de agente, tool calling ni multilingues.
-- Licencia Apache-2.0 en codigo y pesos con uso comercial permitido, pero la model card advierte de que el paquete original se declara de uso de investigacion y recomienda revisar las cadenas de licencia antes de otros usos.
-- La resolucion de entrada debe ser multiplo de 32 tras el padding; tamanos menores de 32 no estan soportados.
-- No hay backend de kernels optimizado; el rendimiento depende de cuDNN y de la GPU.
+- Este repositorio no contiene pesos: es solo una model card; la libreria fastforks descarga los pesos desde lllyasviel/Annotators y los verifica por SHA-256.
+- Los datos de entrenamiento de estos checkpoints no estan declarados, lo que limita el analisis de sesgos y de cobertura del dominio.
+- Riesgo de bordes incompletos o ruidosos en imagenes con bajo contraste, texturas complejas o iluminacion adversa, inherente a la deteccion de bordes.
+- La salida es un mapa de bordes, no una imagen final: requiere un modelo de difusion u otra etapa posterior para generar imagenes.
+- La licencia del codigo es Apache-2.0 y la de los pesos tambien se declara Apache-2.0 con uso comercial permitido, pero la model card advierte que se trata de un paquete de uso de investigacion y recomienda revisar las cadenas de licencia originales antes de cualquier otro uso.
+- El modelo ha sido probado hasta 1080x1920; resoluciones muy superiores no estan validadas y pueden incrementar el uso de memoria.
+- No es un modelo de lenguaje: no soporta texto, tool calling, agentes ni capacidades multilingues.
+- El estado de la variante se etiqueta como "experimental" en la model card.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/fastforks/hed
 - Codigo de fastforks: https://github.com/kleinicke/fastforks
-- Kernels de fastforks: https://huggingface.co/fastforks/kernels
-- Pesos originales: https://huggingface.co/lllyasviel/Annotators
-- Codigo original de controlnet_aux: https://github.com/huggingface/controlnet_aux
-- Implementacion HED en controlnet_aux: https://github.com/huggingface/controlnet_aux/blob/b1aac318b15c4e65a21bc516dc236ad4bf593d46/src/controlnet_aux/hed/__init__.py
-- Benchmarks de fastforks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Card TOML con hashes: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/edges/models/hed/card.toml
+- Kernels para el backend kernels: https://huggingface.co/fastforks/kernels
+- Codigo original (controlnet_aux): https://github.com/huggingface/controlnet_aux
+- Repositorio de pesos del autor: https://huggingface.co/lllyasviel/Annotators
+- Pesos ControlNetHED.pth: https://huggingface.co/lllyasviel/Annotators/resolve/982e7edaec38759d914a963c48c4726685de7d96/ControlNetHED.pth
+- Documentacion de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Evidencia de licencia (controlnet_aux): https://github.com/huggingface/controlnet_aux/blob/b1aac318b15c4e65a21bc516dc236ad4bf593d46/src/controlnet_aux/hed/__init__.py
+- Fichero card.toml con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/edges/models/hed/card.toml

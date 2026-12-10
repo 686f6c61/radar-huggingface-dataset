@@ -2,101 +2,104 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-APEX-GGUF es una cuantizacion GGUF de Qwen/Qwen4-35B-A3B, un modelo MoE de 35.000 millones de parametros con 3.000 millones activos por token, desarrollado por Qwen y cuantizado por el usuario Myric con llama.cpp. El artefacto se distribuye bajo licencia Apache 2.0 y esta pensado para ejecutarse en `llama-server` estandar sin modificaciones de codigo. El modelo base emplea 256 expertos enrutados con top-8, una cabeza MTP (multi-token prediction) de una capa y una estructura propia de Qwen4 basada en embeddings por capa y token (PLE) y n-gram.
+Qwen4-35B-A3B-APEX-GGUF es una cuantización GGUF del modelo Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) desarrollado por el equipo Qwen de Alibaba. El modelo base declara 35.000 millones de parámetros con 3.000 millones activos por token, distribuidos en 256 expertos enrutados con top-8, e incorpora una cabeza MTP (multi-token prediction) de una capa y una estructura de embeddings n-gram por capa (PLE). Esta ficha concreta la publica el usuario Myric bajo licencia Apache 2.0 y está pensada para su uso con `llama.cpp` sin modificaciones de código.
 
-La relevancia de esta ficha es doble. Por un lado, documenta una receta de cuantizacion "APEX" que asigna tipos por bandas de profundidad (Q6_K en las bandas de expertos de borde, Q3_K en la banda central, Q8_0 en expertos compartidos, F32 en coeficientes SSM y Q4_0 en la tabla n-gram/PLE), alcanzando 4,95 bits por peso segun la contabilidad de llama.cpp. Por otro, el autor declara explicitamente que el artefacto esta en estado "staged, validation pending": el gate agentico de 42 tareas se ha superado, pero las comprobaciones de perplejidad, divergencia KL y acuerdo de top-token no se han ejecutado.
+La particularidad de esta publicación es el esquema de cuantización APEX, que asigna tipos por bandas de profundidad en lugar de por sensibilidad medida por tensor: los expertos enrutados de las bandas extremas se mantienen en Q6_K, los de la banda media bajan a Q3_K, los expertos compartidos van en Q8_0 y la tabla n-gram/PLE de 20.500 millones de parámetros se fija en Q4_0. El resultado es un único archivo de 34,90 GB con 4,95 bits por peso según la contabilidad de `llama.cpp`.
 
-Un detalle critico para interpretar las cifras: el archivo GGUF contiene 56.823.261.843 parametros, no 35.000 millones, porque la tabla n-gram/PLE de 20.500 millones de parametros reside en el archivo aunque se lee de forma perezosa y no computa en la activacion. El repositorio ocupa 0,4 GB y el GGUF de 34,90 GB aun no se ha subido al momento de redactar esta ficha.
+Es relevante ahora porque demuestra que un MoE de esta escala puede ejecutarse en memoria unificada de una estación compacta (el autor cita un GB10) con una ventana de contexto configurada de 262.144 tokens, manteniendo un rendimiento de decodificación de 52,8 tok/s dentro de un arnés de pruebas agénticas. No obstante, el propio autor advierte de que las comprobaciones de perplejidad, divergencia KL y acuerdo de token superior no se han ejecutado para este artefacto.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con 256 expertos enrutados (top-8), cabeza MTP de 1 capa, estructura PLE y n-gram, coeficientes SSM |
-| Parametros totales | 56.823.261.843 en el GGUF (35 B declarados por el autor del modelo base, incluyendo 20 B de embeddings n-gram y 2 B de MTP) |
-| Parametros activos | 3 B por token |
-| Longitud de contexto | 262.144 tokens (configurado como `-c 262144` en la validacion) |
-| Tipos de cuantizacion | APEX 5bpw (4,95 bpw efectivos): Q6_K, Q8_0, Q3_K, Q4_K, Q4_0, F32; hermanos no publicados: Q8_0 (8,51 bpw) y BF16 (16,01 bpw) |
+| Arquitectura | Transformer MoE con 256 expertos enrutados (top-8), cabeza MTP de 1 capa y estructura n-gram/PLE por capa |
+| Parámetros totales | 56.376.690.560 según safetensors del modelo base; 56.823.261.843 según el GGUF (incluye 20,5 B de tabla n-gram/PLE y 2 B de MTP) |
+| Parámetros activos | 3.000 millones por token (35 B declarados por el autor del modelo base) |
+| Longitud de contexto | 262.144 tokens configurados en la ejecución de referencia (`-c 262144`) |
+| Tipos de cuantización | APEX 5 bpw: Q6_K (242 tensores), Q8_0 (160), Q3_K (60), F32 (92), Q4_K (19), Q4_0 (1); 4,95 BPW efectivos |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (un unico archivo `Qwen4-35B-A3B-APEX-5bpw.gguf`, no subido aun) |
+| Formato de pesos | GGUF (`Qwen4-35B-A3B-APEX-5bpw.gguf`, 34.900.932.960 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 256 expertos enrutados y activacion top-8, lo que da 3.000 millones de parametros activos sobre un total declarado de 35.000 millones. Incorpora ademas una cabeza MTP de una capa, pensada para decodificacion especulativa, y una estructura PLE (per-layer-token-embedding) junto con una tabla n-gram de 20.500 millones de parametros que se lee de forma perezosa y no participa en el computo activo. El autor menciona tambien coeficientes recurrentes/SSM (92 tensores, 106,43 millones de parametros) fijados a F32 en la receta de cuantizacion.
+El modelo base es un transformer de mezcla de expertos con 256 expertos enrutados y enrutamiento top-8, lo que activa aproximadamente 3.000 millones de parámetros por token sobre un total declarado de 35.000 millones. A esta estructura se suman dos componentes singulares: una cabeza MTP de una capa, orientada a la predicción multi-token y potencialmente útil para decodificación especulativa, y una tabla de embeddings n-gram/PLE por capa de 20.500 millones de parámetros que se lee de forma perezosa y no consume cómputo activo. El GGUF incluye además 92 tensores de coeficientes recurrentes/SSM fijados en F32 (106,43 millones de parámetros), lo que sugiere componentes de estado recurrente en la arquitectura.
 
-La informacion proporcionada no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base. La cuantizacion se realizo con llama.cpp (commit `b3faf79e8`) usando un imatrix ponderado por codigo (`laguna_calib_codeweighted.txt`, 271 chunks de 512, 633 entradas) y una receta de 574 entradas generada por `make_recipe.py`. La asignacion es estructural por bandas de profundidad, no por sensibilidad medida por tensor: los expertos de las bandas de borde van en Q6_K (30 tensores, 8,1 B), los de la banda cercana en Q6_K (30 tensores, 8,1 B), los de la banda central en Q3_K (60 tensores, 16,1 B), los expertos compartidos en Q8_0, la tabla n-gram/PLE en Q4_0 y el resto en Q4_K o F32. Dos tensores (`blk.1.ple_key.weight` y `blk.1.ple_value.weight`, 21,0 M de parametros) quedan sin clasificar y heredan el ftype base.
+No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni las etapas de alineación (RLHF, DPO) del modelo base en la información proporcionada. Respecto a la cuantización, el autor emplea un recipe de 574 entradas generado por un wrapper propio y una matriz de importancia (`imatrix`) ponderada por código de 271 chunks × 512 sobre el corpus `laguna_calib_codeweighted.txt`, con 633 entradas. La asignación es estructural por bandas de profundidad contra un objetivo de tamaño, no por sensibilidad medida por tensor; dos tensores (`blk.1.ple_key.weight` y `blk.1.ple_value.weight`, 21,0 millones de parámetros) quedan sin clasificar y heredan el tipo base. El cuantizador es el row-band de Qwen4 sobre `llama.cpp` en el commit `b3faf79e8`, y el runtime de referencia es `74e7f4465`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo thinking, con muestreo recomendado por el autor del modelo base: `temperature=1.0`, `top_p=0.95`, `top_k=20`, `min_p=0.0`.
-- Ejecucion de tareas agenticas multi-paso: el gate OpenCode de 42 tareas (25 generales, 5 dificiles, 9 frontier, 3 tier4a) se completo con 253/253 tests superados y cero truncamientos.
-- Soporte de tool calling y function calling a traves de `llama-server` con `--jinja` y plantilla de chat integrada.
-- Contexto largo de hasta 262.144 tokens, con un pico observado de 22.854 tokens durante la validacion.
-- Decodificacion especulativa mediante la cabeza MTP del modelo base.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Vision, audio u otras modalidades: no disponible.
+- Generación de texto conversacional y razonamiento en modo thinking, con parámetros de muestreo recomendados por el autor del modelo base (temperatura 1,0, top_p 0,95, top_k 20, min_p 0,0).
+- Ejecución de tareas agénticas de múltiples pasos: el artefacto supera las 42 tareas de la suite OpenCode con 253 pruebas, sin truncamientos ni desbordamientos de contexto.
+- Uso de herramientas y llamadas a funciones dentro de pipelines agénticos, evidenciado por el arnés de pruebas empleado.
+- Contexto largo: la ejecución de referencia alcanzó un pico de 22.854 tokens sobre una ventana configurada de 262.144, sin desbordamientos.
+- Compatibilidad con endpoints (`endpoints_compatible` en las etiquetas del repositorio).
+- Capacidades multilingües: no disponible.
+- Visión y audio: no disponible.
 
 ## Casos de uso
 
-- Agentes de codigo autonomos: el modelo ha superado un conjunto de 42 tareas agenticas con 253 tests, incluyendo tareas frontier de varias horas, lo que lo hace adecuado para pipelines de edicion de codigo con tool calling y contexto de repositorio largo.
-- Asistente de terminal o IDE con contexto de proyecto: la ventana de 262.144 tokens permite cargar arboles de codigo completos y mantener trazas de herramientas sin truncar, segun el pico observado de 22.854 tokens en la validacion.
-- Razonamiento multi-paso con modo thinking: el muestreo recomendado (`temp 1.0`, `top_p 0.95`, `top_k 20`) y el modo `reasoning=on/high` usado en el benchmark apuntan a tareas de planificacion y resolucion de problemas que requieren cadenas de pensamiento largas.
-- Despliegue en una sola GPU de consumo o estacion de trabajo: con 34,90 GB en disco y un footprint proyectado de unos 29 GB de memoria unificada con KV en f16 a contexto completo, encaja en hardware tipo GB10 y en GPUs con 32 GB o mas.
-- Servicio de generacion de texto autoalojado: `llama-server` estandar con `--parallel 1` y KV en f16 ofrece un punto de partida reproducible para APIs internas.
-- Evaluacion comparativa de recetas de cuantizacion: la receta de 574 entradas, el imatrix y los logs de construccion permiten reproducir y auditar la asignacion por bandas frente a otras estrategias.
-- Prototipado de agentes con contexto muy largo: la combinacion de MoE con 3 B activos y 262.144 tokens reduce el coste por token frente a modelos densos de tamano equivalente.
+- Asistencia de código en agentes autónomos: el modelo puede integrarse en un bucle agéntico que planifique, edite archivos y ejecute pruebas, aprovechando la ventana de 262.144 tokens para mantener el estado del repositorio y el historial de herramientas en contexto.
+- Automatización de tareas de CI/CD con razonamiento multi-paso: con tool calling y contexto largo, encaja en la revisión de parches, generación de pruebas y triaje de fallos dentro de un pipeline, siempre que se validen antes las métricas de calidad pendientes.
+- Análisis de documentos extensos: la ventana configurada permite procesar contratos, informes técnicos o expedientes completos en una sola pasada, con la salvedad de que el pico medido en pruebas fue de 22,9K tokens y no se ha validado el rendimiento en el extremo de la ventana.
+- Despliegue en estaciones compactas de memoria unificada: el archivo de 34,90 GB y el footprint proyectado de ~29 GB con KV en f16 a contexto completo lo hacen viable en hardware tipo GB10 para laboratorios con recursos limitados.
+- Servicio de inferencia local con `llama-server`: al no requerir cambios de código en `llama.cpp`, puede levantarse como servidor compatible con la API de OpenAI para prototipado interno y evaluación comparativa.
+- Investigación sobre cuantización de MoE: el recipe de 574 entradas y la `imatrix` publicados permiten reproducir y auditar la asignación por bandas, así como experimentar con variantes de tipo por banda.
+- Generación de texto conversacional de propósito general: el pipeline declarado es text-generation y las etiquetas incluyen `conversational`, por lo que sirve para asistentes de chat con contexto largo en entornos controlados.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son los del gate agentico OpenCode ejecutado sobre GB10 con `-c 262144`, KV en f16 y un solo slot. No hay resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
+Los datos disponibles corresponden a la suite agéntica OpenCode ejecutada por el autor sobre un GB10, con `-c 262144`, KV en f16 y un solo slot. No son benchmarks académicos estándar (MMLU, HumanEval, GSM8K) y no se ofrecen resultados de perplejidad, divergencia KL ni acuerdo de token superior.
 
-| Suite | Tareas | Tests | Tiempo (s) | Tokens de salida |
+| Suite | Tareas | Pruebas | Tiempo de tarea | Tokens de salida |
 |---|---:|---:|---:|---:|
-| General | 25/25 | 25/25 | 942 | 39.475 |
-| Hard | 5/5 | 59/59 | 444 | 20.465 |
-| Frontier | 9/9 | 142/142 | 2.530 | 100.293 |
-| Tier4a | 3/3 | 27/27 | 81 | 2.508 |
-| **Total** | **42/42** | **253/253** | **3.996** | **162.741** |
+| general | 25/25 | 25/25 | 942 s | 39.475 |
+| hard | 5/5 | 59/59 | 444 s | 20.465 |
+| frontier | 9/9 | 142/142 | 2.530 s | 100.293 |
+| tier4a | 3/3 | 27/27 | 81 s | 2.508 |
+| **total** | **42/42** | **253/253** | **3.996 s** | **162.741** |
 
-Metricas del arnes para esa ejecucion: prefill de 1.426,6 tok/s y decode de 52,8 tok/s (incluyendo tiempo de tool calls, no es una medida de `llama-bench`). Puntuacion media de 1,00 en todas las suites, 158.080 tokens de entrada y 162.741 de salida, cero truncamientos y cero desbordamientos de contexto. La suite frontier se reanudo tras una terminacion externa en el minuto 61 y las 5 tareas restantes se reejecutaron con exito. No se ejecutaron perplejidad, divergencia KL frente a logits BF16 ni acuerdo de top-token.
+- Puntuación media de 1,00 en todas las suites; 158.080 tokens de entrada y 162.741 de salida.
+- Tasa de prefill medida por el arnés: 1.426,6 tok/s; decodificación: 52,8 tok/s (incluye tiempo de llamadas a herramientas, no es una cifra de `llama-bench`).
+- La suite frontier se reanudó tras una terminación externa en el minuto 61; las 5 tareas restantes se reejecutaron y pasaron.
+- Comprobaciones no ejecutadas para este artefacto: perplejidad, divergencia KL frente a logits BF16 de referencia y acuerdo de token superior.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el GGUF pesa 34,90 GB en disco; el autor proyecta unos 29 GB de memoria unificada para pesos mas KV en f16 a contexto completo en GB10.
-- GPU recomendadas: GB10 (hardware de la validacion), A100 80 GB, H100, RTX 4090 (24 GB, insuficiente para el archivo completo a contexto largo) y GPUs profesionales con 32 GB o mas.
-- Cabe en GPU de consumo: solo en modelos con 32 GB o mas (por ejemplo RTX 5090 o variantes de 32 GB); en 24 GB requeriria offload parcial a CPU o contextos mas cortos.
-- Opciones de despliegue: `llama-server` de llama.cpp (commit `74e7f4465`, modelo `qwen4`), con `-ngl 999 -fa on -c 262143 --jinja --parallel 1`. No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
-- Latencia y throughput: prefill de 1.426,6 tok/s y decode de 52,8 tok/s medidos dentro del arnes en GB10, incluyendo tiempo de tool calls.
-- KV cache: f16 a 262.144 tokens; el autor advierte que sustituir el muestreo recomendado cambia los resultados de forma material.
+- Tamaño del archivo: 34,90 GB (32,50 GiB); el autor proyecta un footprint de pesos más KV de aproximadamente 29 GB de memoria unificada en un GB10 con KV en f16 a contexto completo.
+- Memoria para inferencia: al menos ~35 GB de memoria disponible para cargar los pesos; con contexto largo, prever 40 GB o más según la ventana efectiva y el número de slots.
+- GPU recomendadas: el autor valida en GB10 (memoria unificada). Para GPU discretas, se requiere un acelerador con 48 GB o más (A6000, L40S, A100 80 GB, H100) para cargar el archivo completo con margen; no hay datos de ejecución publicados en estas plataformas.
+- GPU de consumo: no cabe en tarjetas de 24 GB (RTX 4090, 3090) sin particionado por capas y offload a CPU/RAM, lo que degradaría la latencia; no se han publicado mediciones de ese escenario.
+- Opciones de despliegue: `llama.cpp` (runtime de referencia `74e7f4465`, `llama-server` con `-ngl 999 -fa on --jinja --parallel 1`); compatible con Ollama y otros frontends basados en GGUF, aunque no se han validado en la información disponible.
+- Latencia y throughput: prefill de 1.426,6 tok/s y decodificación de 52,8 tok/s medidos por el arnés en GB10 con un slot y contexto de 262.144; no hay cifras de `llama-bench` ni de otras plataformas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Estado |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-APEX-GGUF (este) | 35 B declarados (56,8 B en GGUF) | 3 B | 262.144 | Apache 2.0 | Staged, validacion pendiente |
-| Qwen4-35B-A3B (base) | 35 B | 3 B | no disponible | Apache 2.0 | Publicado por Qwen |
-| Qwen4-35B-A3B-Q8_0 (hermano) | 35 B | 3 B | no disponible | Apache 2.0 | No publicado con esta ficha |
-| Qwen4-35B-A3B BF16 (hermano) | 35 B | 3 B | no disponible | Apache 2.0 | No publicado con esta ficha |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B-APEX-GGUF (este) | 56,4 B en safetensors / 56,8 B en GGUF | 3 B | 262.144 configurados | Apache 2.0 | GGUF 4,95 BPW | Hugging Face, 530 descargas |
+| Qwen4-35B-A3B (base) | 35 B declarados (más 20 B n-gram y 2 B MTP) | 3 B | no disponible en la información | Apache 2.0 | safetensors / BF16 | Hugging Face |
+| Qwen4-35B-A3B-Q8_0 (variante del mismo laboratorio, no publicada) | 56,8 B en GGUF | 3 B | no disponible | Apache 2.0 | GGUF 8,51 BPW, 59,99 GB | No publicada con esta tarjeta |
+| Conversión BF16 del mismo laboratorio (no publicada) | 56,8 B en GGUF | 3 B | no disponible | Apache 2.0 | GGUF BF16, 112,81 GB | No publicada con esta tarjeta |
 
-No se dispone de datos de benchmarks comparativos frente a otras familias de modelos en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos frente a otras familias de modelos en la información proporcionada, por lo que la comparación se limita a parámetros, formato, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Artefacto no publicado: el GGUF de 34,90 GB no esta subido al repositorio; el repo solo contiene receta, imatrix, scripts y logs (0,4 GB).
-- Validacion incompleta: perplejidad, divergencia KL frente a BF16 y acuerdo de top-token no se han ejecutado. El autor pide tratar el artefacto como no publicado y no emitir juicios de calidad.
-- Asignacion estructural, no por sensibilidad medida: las bandas de profundidad no reflejan la sensibilidad real por tensor, lo que puede degradar capas concretas de forma no detectada.
-- Dos tensores sin clasificar (`blk.1.ple_key.weight`, `blk.1.ple_value.weight`, 21,0 M de parametros) heredan el ftype base y se facturan a ancho en disco.
-- Discrepancia de conteo de parametros: 35 B declarados frente a 56,8 B reales en el GGUF por la tabla n-gram/PLE residente; cualquier cifra de bpw debe acompanarse del denominador usado.
-- Muestreo sensible: el autor advierte que sustituir la configuracion recomendada cambia los resultados de forma material; usar otra configuracion invalida la comparacion con el benchmark.
-- Benchmarks limitados a un unico arnes agentico en GB10 con un solo slot; no hay MMLU, HumanEval ni GSM8K.
-- Idiomas soportados no disponibles; no se puede garantizar cobertura multilingue.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada.
-- Licencia Apache 2.0 permite uso comercial, pero el estado de validacion pendiente desaconseja produccion sin verificacion adicional.
+- Calidad no validada en tres de las cinco comprobaciones del estándar del autor: perplejidad, divergencia KL frente a logits BF16 y acuerdo de token superior no se han ejecutado para este artefacto. El propio autor declara explícitamente que no afirma que el modelo sea "bueno" en esas dimensiones.
+- La asignación APEX es estructural por bandas de profundidad, no por sensibilidad medida por tensor; la banda media de expertos enrutados (16,1 B de parámetros) está en Q3_K, lo que puede degradar la calidad en dominios no cubiertos por la `imatrix` ponderada por código.
+- Dos tensores (`blk.1.ple_key.weight` y `blk.1.ple_value.weight`, 21,0 M de parámetros) quedan sin clasificar y heredan el tipo base; el autor lo señala como pendiente en el dry-run del asignador.
+- Los parámetros de muestreo son sensibles: sustituir la configuración recomendada (temperatura 1,0, top_p 0,95, top_k 20, min_p 0,0) cambia los resultados de forma material según el autor.
+- La cifra de "35B" del nombre no coincide con los 56,4 B reales en safetensors ni con los 56,8 B del GGUF; al comparar bits por peso hay que declarar el denominador empleado.
+- La tasa de decodificación de 52,8 tok/s está medida dentro del arnés e incluye tiempo de llamadas a herramientas; no debe interpretarse como throughput puro de `llama-bench`.
+- Un solo slot (`--parallel 1`) en la validación: no hay datos de concurrencia ni de rendimiento con múltiples peticiones simultáneas.
+- Idiomas soportados no disponibles: no se puede garantizar un comportamiento multilingüe adecuado sin evaluación adicional.
+- Riesgo de alucinación y sesgos: no se han publicado evaluaciones específicas para este artefacto en la información disponible.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de validación de calidad en perplejidad y KL desaconseja desplegarlo en producción sin una evaluación propia previa.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Myric/Qwen4-35B-A3B-APEX-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- llama.cpp: no disponible en la informacion proporcionada
-- Paper, blog o demo: no disponible en la informacion proporcionada
+- `llama.cpp` (runtime de referencia `74e7f4465`, cuantizador `b3faf79e8`): no se proporciona URL en la información disponible
+- Paper, blog o demo del modelo base: no disponible en la información proporcionada

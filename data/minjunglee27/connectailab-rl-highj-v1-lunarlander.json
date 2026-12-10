@@ -45,8 +45,8 @@
   "benchmarks": [
     {
       "task": "reinforcement-learning",
-      "dataset": "LunarLander-v3",
-      "metric": "처음 보는 착륙장 5곳 평균 점수 (200 이상 = 성공)",
+      "dataset": "LunarLander-v2",
+      "metric": "5-Seed 평가 점수 (200 이상 = 성공)",
       "value": 267.9
     }
   ],

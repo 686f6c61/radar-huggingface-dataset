@@ -2,91 +2,94 @@
 
 ## Resumen
 
-LFM2.5-Encoder-350M-Diffusion es un modelo de lenguaje encoder bidireccional de 350 millones de parámetros especializado en *masked diffusion* (difusión enmascarada) para tareas de relleno de huecos (*fill-mask*) e inferencia iterativa con desenmascarado paralelo guiado por confianza. Lo desarrolla LiquidAI como parte de su familia LFM2.5, y esta versión concreta la publica el colectivo `litert-community` como paquete empaquetado en formato LiteRT (`.tflite`) para despliegue en dispositivos de borde.
+LFM2.5-Encoder-350M-Diffusion es un modelo de lenguaje encoder de 350 millones de parametros desarrollado por Liquid AI, especializado en generacion de texto mediante difusion enmascarada (masked diffusion) en lugar de decodificacion autorregresiva. El modelo original ha sido empaquetado por la comunidad litert-community en formato LiteRT (`.tflite`) para su despliegue en dispositivos de borde, incluyendo aceleracion por NPU en Qualcomm Snapdragon SM8850 y TPU en Google Tensor G6, con un 100% de offload en particion unica.
 
-El paquete incluye variantes precompiladas para CPU (XNNPACK), NPU Qualcomm Snapdragon SM8850 Hexagon HTP v81, TPU Google Tensor G6 y CPU Samsung Exynos 2600, todas con un grafo dividido en dos etapas: un embedder INT8 y un backbone bidireccional con I/O en float. El modelo base es `LiquidAI/LFM2.5-Encoder-350M-Diffusion`, del que este repositorio es una cuantización/exportación.
+La arquitectura emplea `Lfm2BidirectionalModel` con 1024 dimensiones ocultas, 16 capas (10 de convolucion corta bidireccional y 6 de atencion GQA bidireccional completa) y una longitud de secuencia estatica de 128 tokens. El modelo esta disenado para desenmascaramiento paralelo iterativo basado en confianza, lo que permite generar multiples tokens simultaneamente en cada paso de denoising, una alternativa a la generacion token a token de los transformers autorregresivos.
 
-Su relevancia radica en que demuestra la viabilidad de ejecutar un modelo de difusión enmascarada con vocabulario de 65.536 tokens íntegramente en aceleradores móviles (NPU/TPU) con offload del 100% en una sola partición, algo poco habitual en modelos de este tipo. La longitud de secuencia es estática (`seq_len=128`), lo que lo orienta a tareas cortas de relleno y clasificación, no a generación larga.
+La relevancia de esta publicacion radica en su enfoque en inferencia on-device: los paquetes `.tflite` precompilados para CPU (XNNPACK), NPU Qualcomm y TPU Google permiten ejecutar un modelo de difusion de 350M en hardware movil sin necesidad de infraestructura cloud. El repositorio incluye scripts de exportacion, compilacion y verificacion, asi como un runner C++ para Android.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `Lfm2BidirectionalModel` (encoder bidireccional, 10 capas short-conv + 6 capas GQA completas) |
+| Arquitectura | Lfm2BidirectionalModel (10 capas conv corta bidireccional + 6 capas GQA bidireccional completa) |
 | Parametros totales | 350M |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 128 tokens (secuencia estática) |
-| Tipos de cuantizacion | INT8 (embedder), weight-only wi8_afp32 (núcleo CPU), fp16 truncation (Tensor G6) |
-| Idiomas soportados | en (inglés) |
-| Licencia | lfm1.0 (LFM Open License v1.0) |
-| Formato de pesos | TFLite (`.tflite`), con `config.json`, `tokenizer.json` y `special_tokens_map.json` |
+| Longitud de contexto | 128 tokens (secuencia estatica) |
+| Tipos de cuantizacion | INT8 weight-only (CPU), precompilado NPU Qualcomm, precompilado TPU Google con truncacion fp16 |
+| Idiomas soportados | en (ingles) |
+| Licencia | LFM Open License v1.0 (lfm1.0) |
+| Formato de pesos | `.tflite` (LiteRT), tokenizer en formato Hugging Face (tokenizer.json) |
+| Vocabulario | 65.536 tokens |
+| Dimension oculta | 1024 |
+| Capas | 16 |
+| Pipeline | fill-mask |
+| Tamano del repo | 1.2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un encoder bidireccional de 16 capas y dimensión oculta 1024, con 10 capas de convolución corta bidireccional y 6 capas de atención GQA completa. Está entrenado como modelo de difusión enmascarada: en lugar de generar tokens de izquierda a derecha, parte de una secuencia con posiciones enmascaradas y las va desenmascarando de forma iterativa y paralela según una puntuación de confianza por posición. La cabeza de tarea produce logits `float32[1, 128, 65536]` sobre todo el vocabulario en cada paso de denoising.
+El modelo se basa en `Lfm2BidirectionalModel`, una variante bidireccional de la familia LFM2 de Liquid AI. La arquitectura combina 10 capas de convolucion corta bidireccional con 6 capas de atencion de grupos de consultas (GQA) tambien bidireccional, con 1024 dimensiones ocultas y un vocabulario de 65.536 tokens. A diferencia de los transformers autorregresivos, el modelo emplea difusion enmascarada: durante la inferencia, los tokens enmascarados se desenmascaran iterativamente de forma paralela segun puntuaciones de confianza, permitiendo generar varios tokens por paso de denoising.
 
-La exportación a LiteRT introduce varias decisiones técnicas destacables: el embedder se separa en un grafo de 4 operaciones con tabla de búsqueda INT8 directa (sin `DEQUANTIZE`), mientras que el núcleo ejecuta el backbone bidireccional con I/O en float puro, `PlainRMSNorm`, reescalado de punto seguro para fp16 (`<= 16.602 << 65.504`), suelo de máscara de atención de `-3e4` y ausencia de operaciones personalizadas o compuestas. La máscara de atención marca `1.0` para prompt y span enmascarado y `0.0` para padding. No se dispone de información sobre el volumen de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO en la información proporcionada.
+El empaquetado LiteRT divide el grafo en dos etapas: un embedder INT8 de 4 operaciones (lookup de tabla directo sin `DEQUANTIZE`) y un backbone bidireccional con E/S en float que incluye `PlainRMSNorm`, reescalado de puntos seguro para fp16 (pre-escala `<= 16.602 << 65.504`), mascara de atencion con suelo `-3e4` y cero operaciones personalizadas o compuestas. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Relleno de huecos (*fill-mask*) e inferencia iterativa de tokens enmascarados con desenmascarado paralelo guiado por confianza.
-- Razonamiento breve y respuesta a preguntas cortas (ejemplo de la model card: "What is 6 multiplied by 7? Reply briefly.").
-- Modelo instruction-tuned según la model card, orientado a tareas de respuesta corta.
-- Ejecución en aceleradores de borde: NPU Qualcomm Hexagon HTP v81, TPU Google Tensor G6, CPU XNNPACK y CPU Samsung Exynos 2600.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no, solo inglés.
-- Capacidades especiales: difusión enmascarada bidireccional, offload del 100% en una sola partición en NPU/TPU.
+- Generacion de texto mediante desenmascaramiento paralelo iterativo (masked diffusion), con logits por posicion sobre un vocabulario de 65.536 tokens.
+- Relleno de mascaras (fill-mask) con desenmascaramiento basado en confianza.
+- Razonamiento basico de instrucciones: la model card menciona que es un encoder "instruction-tuned".
+- Inferencia on-device con aceleracion por NPU (Qualcomm Hexagon HTP v81) y TPU (Google Tensor G6) con 100% de offload en particion unica.
+- Ejecucion en CPU via XNNPACK con pesos INT8 (weight-only).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo ingles.
+- Capacidades especiales: vision, audio o modo thinking no disponibles.
 
 ## Casos de uso
 
-- Autocompletado y relleno de plantillas en aplicaciones móviles: el modelo puede completar huecos en formularios o textos cortos (hasta 128 tokens) ejecutándose en la NPU del dispositivo sin conexión, gracias a su empaquetado LiteRT y al offload total en Snapdragon SM8850 o Tensor G6.
-- Clasificación y extracción de entidades en texto corto: la cabeza de logits sobre 65.536 tokens permite puntuar posiciones enmascaradas y usarse para tareas tipo *fill-mask* en pipelines de preprocesado en el dispositivo.
-- Respuesta a preguntas breves en asistentes de borde: el ejemplo de la model card (pregunta aritmética corta con respuesta enmascarada) ilustra su uso en asistentes ligeros que necesitan latencia baja y privacidad local.
-- Corrección ortográfica y de estilo en teclados inteligentes: el desenmascarado iterativo puede proponer sustituciones de tokens enmascarados en función del contexto bidireccional, adecuado para integración en IMEs Android.
-- Prototipado de investigación en difusión enmascarada: el paquete incluye scripts de exportación/compilación y un runner C++ Android (`litert_encoder_runner.cc`) que facilitan reproducir y extender el pipeline en entornos de investigación de borde.
-- Despliegue en dispositivos con NPU Qualcomm o TPU Google: útil para equipos que quieran validar flujos de inferencia con offload del 100% en aceleradores móviles sin escribir kernels personalizados (cero operaciones custom/composite).
-- Evaluación comparativa de cuantización en borde: las variantes INT8, wi8_afp32 y fp16 truncation permiten medir el impacto de cada esquema en precisión y latencia sobre el mismo modelo base.
+- Clasificacion y rellenado de huecos en texto en ingles sobre dispositivo: el modelo puede completar mascaras en frases para tareas de NLP en el borde, como extraccion de entidades o correccion, gracias a su pipeline fill-mask y su ejecucion local sin cloud.
+- Asistentes de texto embebidos en aplicaciones moviles Android: con los paquetes LiteRT para CPU, NPU Qualcomm SM8850 y TPU Tensor G6, se puede integrar generacion de respuestas cortas (hasta 128 tokens) directamente en la app, reduciendo latencia y preservando privacidad.
+- Prototipado de generacion no autorregresiva en investigacion: el modelo permite experimentar con decodificacion por difusion enmascarada y desenmascaramiento paralelo en hardware de consumo, comparando latencia y calidad frente a modelos autorregresivos del mismo tamano.
+- Tareas de autocompletado de formularios o plantillas: el desenmascaramiento por confianza es adecuado para rellenar campos enmascarados en documentos estructurados en ingles, con una ventana fija de 128 tokens que encaja en plantillas cortas.
+- Educacion y demostraciones de IA on-device: el runner C++ para Android incluido en el repositorio permite desplegar el modelo en demos de inferencia local en movil, util para talleres y pruebas de concepto de NPU/TPU.
+- Filtrado y preprocesamiento de texto en el borde: el modelo puede ejecutarse en CPU con XNNPACK en Linux, macOS o Android Termux para tareas de rellenado de mascaras en pipelines de preprocesamiento sin depender de servidores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el sentido tradicional de GPU; el modelo está pensado para ejecución en dispositivos de borde. Los ficheros ocupan entre 67,9 MB (embedder) y 398,9 MB (variante Qualcomm), con un total de repo de 1,2 GB.
-- GPU recomendadas: no disponible; el paquete no incluye variantes para GPU de escritorio.
-- ¿Cabe en GPU consumer? No está orientado a GPU de escritorio; está empaquetado para CPU, NPU Qualcomm Hexagon HTP v81 (Snapdragon SM8850), TPU Google Tensor G6 y CPU Samsung Exynos 2600.
-- Opciones de despliegue: LiteRT (`ai-edge-litert-nightly`) con intérprete XNNPACK en Python (Linux, macOS, Android Termux) y runner C++ Android (`litert_encoder_runner.cc`, `CMakeLists.txt` incluidos en `recipe/`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible en la información proporcionada.
+- VRAM/RAM estimada: el core encoder CPU INT8 ocupa 359,1 MB; el embedder 67,9 MB; el paquete NPU Qualcomm 398,9 MB; el paquete TPU Tensor G6 362,7 MB. El repo completo pesa 1,2 GB.
+- GPU recomendadas: no se mencionan GPU de escritorio; el enfoque es CPU, NPU movil y TPU movil.
+- Consumer GPU: no disponible en la informacion proporcionada.
+- Opciones de despliegue: LiteRT (`ai-edge-litert-nightly`) con interpreter de Python, XNNPACK en CPU, Qualcomm Hexagon HTP v81 (SM8850), Google Tensor G6 TPU, y runner C++ para Android (`litert_encoder_runner.cc` con CMake).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| LFM2.5-Encoder-350M-Diffusion (este) | 350M | 128 | lfm1.0 | TFLite | Hugging Face (`litert-community`) |
-| LiquidAI/LFM2.5-Encoder-350M-Diffusion (base) | 350M | no disponible | lfm1.0 | safetensors (presumible, no confirmado) | Hugging Face (`LiquidAI`) |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+| LFM2.5-Encoder-350M-Diffusion (LiteRT) | 350M | 128 tokens | `.tflite` | LFM Open License v1.0 | Difusion enmascarada on-device |
+| LiquidAI/LFM2.5-Encoder-350M-Diffusion | 350M | 128 tokens | safetensors (presumible) | LFM Open License v1.0 | Modelo base original |
+| Modelos autorregresivos ~350M | ~350M | variable | varios | variable | Generacion token a token |
 
-No se dispone de información sobre otros modelos comparables de difusión enmascarada para borde en la documentación proporcionada.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ventana de contexto muy limitada: `seq_len=128` estático, lo que restringe su uso a tareas cortas y descarta generación de texto largo o conversaciones multi-turno extensas.
-- Solo inglés: no soporta otros idiomas, lo que limita su uso en aplicaciones en castellano u otras lenguas.
-- Modelo encoder de difusión enmascarada, no un modelo generativo autoregresivo: no debe esperarse de él generación libre de texto larga ni capacidades de chat general.
-- Riesgo de alucinación: como todo modelo de lenguaje, puede producir tokens plausibles pero incorrectos en posiciones enmascaradas; la model card no documenta evaluaciones de fidelidad.
-- Sesgos conocidos: no documentados en la información proporcionada; al ser un modelo entrenado principalmente en inglés, es previsible que herede sesgos del corpus de entrenamiento.
-- Restricciones de licencia: LFM Open License v1.0 (`lfm1.0`); es necesario revisar el fichero `LICENSE` para conocer los términos exactos de uso comercial, que la model card no detalla.
-- Dependencia de hardware específico: las variantes precompiladas para NPU Qualcomm SM8850 y TPU Tensor G6 solo funcionan en esos aceleradores; fuera de ellos hay que usar la variante CPU INT8.
-- Requiere `ai-edge-litert-nightly` y una versión concreta de tokenizer de Transformers; posibles incompatibilidades de versión en producción.
-- Fecha de creación del repositorio: 2026-12-07, con 0 descargas y 0 likes en el momento de la consulta, lo que indica escasa validación comunitaria.
+- Ventana de contexto muy limitada: secuencia estatica de 128 tokens, insuficiente para conversaciones largas o documentos extensos.
+- Solo soporta ingles; no hay capacidades multilingues declaradas.
+- Es un modelo encoder de difusion, no un generador autorregresivo conventional; su uso esta orientado a fill-mask y desenmascaramiento, no a generacion abierta de texto largo.
+- Licencia LFM Open License v1.0: es necesario revisar los terminos del archivo LICENSE para uso comercial, ya que la licencia se etiqueta como "other".
+- Riesgo de alucinacion y sesgos: no se documentan en la informacion proporcionada, pero son inherentes a modelos de lenguaje entrenados con datos web.
+- El modelo esta cuantizado a INT8 en CPU y truncado a fp16 en TPU, lo que puede introducir perdida de precision respecto al modelo base.
+- Los paquetes NPU y TPU estan precompilados para hardware especifico (Snapdragon SM8850, Tensor G6); no son portables a otros SoC sin recompilacion.
+- No hay soporte documentado de tool calling, agentes ni vision.
 
 ## Enlaces
 
-- Hugging Face (este repositorio): https://huggingface.co/litert-community/LFM2.5-Encoder-350M-Diffusion
+- Repositorio Hugging Face: https://huggingface.co/litert-community/LFM2.5-Encoder-350M-Diffusion
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-Encoder-350M-Diffusion
-- Licencia LFM Open License v1.0: fichero `LICENSE` en el repositorio
-- Scripts de exportación/compilación y runner C++ Android: carpeta `recipe/` del repositorio
-- Documentación de LiteRT: no disponible en la información proporcionada
-- Paper, blog o demo: no disponible en la información proporcionada
+- Licencia (LFM Open License v1.0): incluida en el repositorio como `LICENSE`
+- Scripts de exportacion/compilacion/verificacion: carpeta `recipe/` del repositorio
+- Runner C++ Android: `recipe/litert_encoder_runner.cc` y `recipe/CMakeLists.txt`

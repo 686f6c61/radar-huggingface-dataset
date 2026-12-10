@@ -41,31 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "TikTok - Make Your Day",
-      "url": "https://www.tiktok.com/",
-      "snippet": "TikTok - trends start here. On a device or on the web, viewers can watch and discover millions of personalized short videos. …"
-    },
-    {
-      "title": "TikTok - Make Your Day",
-      "url": "https://www.tiktok.com/fr/",
-      "snippet": "TikTok - les tendances commencent ici. Sur ton appareil ou sur le Web, les spectateurs peuvent regarder et découvrir des millions …"
-    },
-    {
-      "title": "Se connecter | TikTok",
-      "url": "https://livecenter.tiktok.com/?lang=fr",
-      "snippet": "Log in or sign up for an account on TikTok. Start watching to discover real people and real videos that will make your day."
-    },
-    {
-      "title": "Sign up - TikTok",
-      "url": "https://m.tiktok.com/signup",
-      "snippet": "Sign up for an account or log back into TikTok. Create an account to discover real people and real videos that will make your day."
-    },
-    {
-      "title": "Tiktok - Make Your Day",
-      "url": "https://tiktok-ui.vercel.app/",
-      "snippet": "Web site created using create-react-app"
-    }
-  ]
+  "sources": []
 }

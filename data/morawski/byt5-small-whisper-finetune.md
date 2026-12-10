@@ -2,99 +2,94 @@
 
 ## Resumen
 
-`morawski/byt5-small-whisper-finetune` es un ajuste fino publicado por el usuario morawski sobre `google/byt5-small`, el modelo byte a byte (token-free) de la familia T5 desarrollado por Google Research. Se trata de un modelo encoder-decoder de tipo Transformer que opera directamente sobre bytes UTF-8 sin tokenizador, lo que le permite procesar texto en cualquier idioma sin preprocesado específico y ser especialmente robusto frente a texto ruidoso, con erratas o con ortografía irregular. El sufijo "whisper-finetune" sugiere un ajuste orientado a tareas relacionadas con transcripción de audio (Whisper), presumiblemente corrección o post-procesado de transcripciones, aunque la model card no describe el conjunto de datos ni el procedimiento de ajuste empleado.
+ByT5-Small Polish Whisper ASR Corrector es un adaptador LoRA entrenado sobre el modelo base `google/byt5-small` para corregir errores de transcripcion generados por Whisper en polaco. Lo desarrolla el usuario morawski y resuelve un problema muy concreto: los transcriptores ASR como Whisper-small cometen errores a nivel de caracter (diacriticos ausentes, palabras fusionadas, sustituciones) que un modelo de correccion a nivel de byte puede reparar sin necesidad de un modelo de lenguaje grande.
 
-El repositorio tiene un tamaño de 3,6 GB, coherente con la publicación de pesos en tres formatos (PyTorch, TensorFlow y JAX/Flax) para un modelo de aproximadamente 300 millones de parámetros. La licencia es Apache 2.0 y el modelo declara soporte para más de 100 idiomas, incluyendo castellano, catalán, gallego y euskera. En el momento de la consulta el repositorio acumula 0 descargas y 0 "likes", y fue creado el 5 de octubre de 2026, por lo que se trata de una publicación reciente y sin validación comunitaria.
+El adaptador se entrena sobre pares reales alineados por palabra (transcripcion Whisper frente a subtitulos humanos) mas pares sinteticos cuya distribucion de errores se aprende de esos pares reales. Se aplica con el prefijo `popraw: ` en fragmentos de 12 a 16 palabras y esta pensado para integrarse en pipelines de notas de voz o transcripcion de clases.
 
-Su relevancia es limitada por ahora: al no documentarse la tarea exacta del ajuste fino ni publicarse métricas, su utilidad práctica depende de la reproducibilidad del pipeline del autor. Como base, ByT5-small es interesante para tareas sensibles a la forma superficial del texto (corrección ortográfica, normalización, transliteración, ruido en ASR) y para escenarios multilingües de bajos recursos donde un tokenizador subword sería contraproducente.
+Es relevante porque demuestra que un adaptador pequeno (LoRA r=16 sobre byt5-small, ~300M parametros) puede reducir el CER por debajo del Whisper base en un corpus real de clases en polaco, con un coste computacional minimo y entrenamiento realizado solo en CPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (familia T5), sin tokenizador, entrada byte a byte UTF-8 |
-| Parametros totales | Aproximadamente 300 millones (ByT5-small; el dato no se explicita en la model card del autor) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible. ByT5 usa posiciones relativas por buckets, sin limite duro definido por embeddings absolutos; el preentrenamiento original trabajo con secuencias de bytes del orden de 1.024 posiciones |
-| Tipos de cuantizacion | No se publican cuantizaciones propias. Al ser un T5/ByT5 es convertible a GGUF, ONNX o int8 con herramientas externas |
-| Idiomas soportados | Multilingue: mas de 100 idiomas declarados, entre ellos es, ca, gl, eu, en, fr, de, pt, it, ar, zh, ja, hi, ru |
-| Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch, TensorFlow y JAX/Flax (el repositorio ocupa 3,6 GB) |
-| Fecha de publicacion | 5 de octubre de 2026 |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | T5 encoder-decoder a nivel de byte (ByT5), adaptador LoRA sobre `google/byt5-small` |
+| Parametros totales | no disponible (modelo base byt5-small ~300M; el adaptador LoRA anade un subconjunto) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (ByT5-small admite secuencias de hasta 1024 tokens de byte; no confirmado en la model card) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | polaco (entrenamiento); el modelo base ByT5 es multilingue a nivel de byte |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT); pesos base en safetensors, TF y JAX |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de ByT5, una variante de T5 que elimina el tokenizador y trabaja con secuencias de bytes UTF-8 crudos (valores de 0 a 255 más los tokens especiales). Mantiene el esquema encoder-decoder de T5 con atención relativa por buckets en lugar de embeddings posicionales absolutos, lo que evita un límite duro de longitud dependiente de la tabla de posiciones, a costa de secuencias más largas (típicamente 3-4 bytes por carácter) y por tanto de mayor coste computacional por token de texto. Frente a T5 estándar, ByT5 incorpora pequeños cambios en el encoder y el decoder para amortiguar ese sobrecoste, tal y como se describe en el artículo "ByT5: Towards a token-free future with pre-trained byte-to-byte models" (Xue et al., 2021).
+El adaptador se monta sobre `google/byt5-small`, un transformer encoder-decoder de tipo T5 que opera directamente sobre bytes UTF-8 en lugar de tokens subword. Esta caracteristica es clave para la tarea: permite modelar confusiones a nivel de caracter (diacriticos polacos como ą, ę, ł, ż, fusiones de palabras, caracteres insertados o borrados) sin depender de un vocabulario subword.
 
-El modelo base `google/byt5-small` fue preentrenado únicamente con objetivos auto-supervisados sobre el corpus mC4 multilingüe, con una máscara de span de 20 caracteres UTF-8 de media y sin entrenamiento supervisado posterior, por lo que requiere ajuste fino para cualquier tarea concreta. La model card de este repositorio reproduce literalmente la de ByT5-small y no aporta información sobre el ajuste fino específico: no se indican el dataset, el número de pasos, la composición de los datos, ni si se aplicaron técnicas como RLHF, DPO o destilación. Tampoco se documenta qué componente de Whisper se utiliza como señal de supervisión (transcripciones, log-probabilidades, pares audio-texto) ni si el modelo consume audio directamente, algo que la arquitectura ByT5 no permite por sí sola. En consecuencia, todo lo relativo al entrenamiento del ajuste debe considerarse no disponible.
+El entrenamiento usa LoRA con r=16, alpha=32, dropout 0.05 y modulos objetivo q, v, k y o. Los datos combinan aproximadamente 460 pares reales alineados por palabra (transcripcion Whisper `ggml-small` frente a subtitulos manuales de clases y charlas TEDx en polaco) con 1500 pares sinteticos cuya distribucion de errores se aprende de los pares reales. Solo se modelan ediciones a nivel de caracter recuperables; las eliminaciones de palabras se excluyen por ser irrecuperables y propensas a alucinacion. El entrenamiento se realizo integramente en CPU y el checkpoint se selecciono sobre una particion de validacion real reservada.
 
 ## Capacidades
 
-- Generación de texto condicionada (seq2seq): al ser encoder-decoder, está pensado para tareas de transformación texto-a-texto, no para generación abierta tipo decoder-only.
-- Robustez ante ruido: funciona mejor que los modelos basados en subwords en entradas con erratas, mayúsculas inconsistentes, abreviaturas o ruido de ASR.
-- Sensibilidad a la forma superficial: adecuado para tareas donde la ortografía y la pronunciación importan (corrección, normalización, transliteración).
-- Multilingüismo sin tokenizador: puede procesar cualquier idioma, incluidos aquellos con tokenizadores subword deficientes, al operar sobre bytes.
-- Manejo de códigos mixtos y caracteres raros: emojis, símbolos, alfabetos no latinos y texto code-switching sin tokens desconocidos.
-- Tool calling / function calling: no soportado de forma nativa ni documentada.
-- Capacidades de agente y razonamiento multi-paso: no documentadas ni esperables en un modelo de 300 M de parámetros.
-- Capacidades especiales: no se documenta modo "thinking", visión ni audio. Pese al nombre "whisper-finetune", no hay evidencia en la ficha de que el modelo procese audio de forma directa.
+- Correccion de errores ASR en polaco a nivel de caracter: restauracion de diacriticos, separacion de palabras fusionadas y correccion de sustituciones.
+- Generacion de texto condicionada por el prefijo `popraw: `, aplicado tanto en entrenamiento como en inferencia.
+- Procesamiento por fragmentos de 12 a 16 palabras, disenado para encadenarse en pipelines de transcripcion.
+- Operacion a nivel de byte, lo que le permite manejar cualquier cadena UTF-8 sin problemas de vocabulario fuera de dominio.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No dispone de modo thinking, vision ni audio; solo texto.
+- Capacidad multilingue limitada en la practica: el adaptador esta entrenado exclusivamente para polaco.
 
 ## Casos de uso
 
-- Corrección y normalización de transcripciones ASR: si el ajuste fino se ha realizado sobre salidas de Whisper, el modelo podría usarse como etapa de post-procesado que convierte una transcripción ruidosa en texto con puntuación, mayúsculas y ortografía correctas. ByT5 destaca precisamente en este tipo de tareas por su tolerancia al ruido.
-- Normalización de texto para preprocesado de pipelines NLP: conversión de texto de redes sociales (abreviaturas, emojis, errores) a una forma canónica antes de alimentar otro modelo. La entrada byte a byte evita fallos por tokens desconocidos.
-- Limpieza de corpus multilingües: detección y reparación de artefactos de codificación (mojibake, HTML escapado, secuencias mal decodificadas) aprovechando que el modelo opera sobre bytes UTF-8 directamente.
-- Transliteración y conversión entre sistemas de escritura en idiomas de bajos recursos: útil cuando no existe un tokenizador subword fiable (por ejemplo, alfabetos con cobertura pobre en SentencePiece).
-- Normalización de texto para TTS o subtitulado: expansión de números, siglas y abreviaturas a su forma hablada antes de sintetizar voz o generar subtítulos.
-- Prototipado rápido y experimentación académica: con 300 M de parámetros se puede ajustar en una sola GPU de consumo, lo que lo hace apto para pruebas de concepto de tareas seq2seq multilingües sin depender de infraestructura grande.
-- Detección de errores ortográficos y de estilo en textos multilingües: al modelar bytes, puede señalar y corregir desviaciones sin necesidad de vocabulario predefinido.
+- Post-procesado de notas de voz: se transcribe audio con Whisper y se pasa cada fragmento de 12 a 16 palabras por el adaptador para restaurar diacriticos y corregir fusiones antes de entregar el texto al usuario.
+- Transcripcion de clases y conferencias en polaco: el adaptador se aplica sobre subtitulos automaticos de Whisper para mejorar la legibilidad del material docente, con un guard de degeneracion que revierte a la transcripcion cruda si la prediccion es sospechosa.
+- Generacion de subtitulos para video: integrado en un pipeline que produce subtitulos SRT a partir de audio, reduciendo el CER respecto a Whisper solo.
+- Limpieza de corpus para entrenamiento: se puede usar para normalizar transcripciones automaticas antes de usarlas como datos de entrenamiento de otros modelos en polaco.
+- Busqueda y recuperacion sobre transcripciones: al mejorar la precision a nivel de caracter, aumenta la calidad de indices de busqueda sobre archivos de audio transcritos.
+- Archivado de reuniones: en un flujo de actas automaticas, el adaptador corrige el texto antes de almacenarlo, reduciendo el trabajo de revision manual.
+- Prototipado en entornos sin GPU: al entrenarse en CPU y ser un adaptador pequeno, permite experimentar con correccion ASR en maquinas sin acelerador.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio no incluye métricas propias del ajuste fino (ni WER, ni BLEU, ni exact match), y el autor no documenta ningún conjunto de evaluación. Los resultados de referencia conocidos corresponden al modelo base ByT5-small del artículo original (por ejemplo, mejoras frente a mT5-small en TweetQA), pero no son atribuibles a este ajuste concreto.
+Evaluacion sobre 70 pares de clases en polaco no vistos (video ids disjuntos del entrenamiento), con Whisper `ggml-small` como ASR base:
+
+| Modelo | WER | CER |
+|---|---|---|
+| Whisper crudo (`ggml-small`) | 35,10 % | 27,62 % |
+| Adaptador anterior | 83,60 % | 71,50 % |
+| Este adaptador | 36,29 % | 27,22 % |
+
+El adaptador reduce el CER por debajo del Whisper crudo (27,22 % frente a 27,62 %) y queda a unos 1 punto de WER del Whisper crudo, con una mejora sustancial respecto al adaptador anterior. No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en fp32 aproximadamente 1,2 GB de pesos; en fp16/bf16 alrededor de 0,6 GB; en int8 en torno a 0,3 GB. Sumar el coste de las activaciones, que en ByT5 es elevado porque las secuencias de bytes son más largas que sus equivalentes en tokens.
-- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM es suficiente (RTX 3050, RTX 3060, RTX 4060, T4). Para lotes grandes y secuencias largas, se recomienda A10G, L4, RTX 4090 o superiores.
-- GPU de consumo: sí, cabe holgadamente en GPUs de consumo actuales e incluso en iGPU con memoria compartida si se cuantiza.
-- CPU: la inferencia en CPU es viable con presupuestos de latencia moderados; el cuello de botella es la longitud de secuencia en bytes, no el número de parámetros.
-- Opciones de despliegue: Hugging Face Transformers (PyTorch, TensorFlow, Flax), Text Generation Inference (TGI) para T5, ONNX Runtime, y conversión a GGUF para llama.cpp mediante scripts externos. Ollama no soporta la arquitectura T5 de forma nativa, por lo que requeriría un Modelfile adaptado o un runtime alternativo.
-- Latencia y throughput: no disponibles. No hay mediciones publicadas por el autor.
+- VRAM estimada para inferencia: muy baja; byt5-small (~300M parametros) mas un adaptador LoRA cabe en menos de 2 GB en fp32 y en torno a 1 GB en fp16, aunque no se han publicado mediciones oficiales.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es mas que suficiente; tambien funciona en CPU, como demuestra el entrenamiento del propio autor.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con 2 GB o mas de VRAM.
+- Opciones de despliegue: transformers con PEFT, integracion en pipelines de Python; no se documenta soporte especifico para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles; al aplicarse en fragmentos de 12 a 16 palabras y con `num_beams=1`, la latencia por fragmento es baja, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tipo de entrada | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| morawski/byt5-small-whisper-finetune | ~300 M | Bytes UTF-8 | No disponible (posiciones relativas) | Apache 2.0 | Hugging Face, 0 descargas |
-| google/byt5-small | ~300 M | Bytes UTF-8 | No disponible (posiciones relativas) | Apache 2.0 | Hugging Face, ampliamente usado |
-| google/mt5-small | ~300 M | Subwords (SentencePiece) | 512 tokens (aproximado) | Apache 2.0 | Hugging Face, ampliamente usado |
-| google-t5/t5-small | ~60 M | Subwords (SentencePiece) | 512 tokens | Apache 2.0 | Hugging Face, ampliamente usado |
+| morawski/byt5-small-whisper-finetune | ~300M (base) + LoRA | no disponible | Correccion ASR polaco | apache-2.0 | Hugging Face |
+| google/byt5-small | ~300M | 1024 bytes (segun documentacion de ByT5) | Generacion texto byte-level | apache-2.0 | Hugging Face |
+| Whisper small | ~244M | 30 s de audio | ASR multilingue | MIT | Hugging Face / OpenAI |
+| Adaptador anterior (morawski) | ~300M (base) + LoRA | no disponible | Correccion ASR polaco | apache-2.0 | Hugging Face |
 
-La comparación directa con mt5-small y t5-small es pertinente por tamaño y familia, pero conviene recordar que ByT5 consume más cómputo por carácter al trabajar con secuencias de bytes y que, a cambio, elimina por completo el vocabulario y los tokens desconocidos. El ajuste de morawski no aporta métricas que permitan situarlo por encima o por debajo de su modelo base.
+La comparativa directa con otros correctores ASR para polaco no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Documentacion insuficiente: la model card es la de ByT5-small sin ninguna descripción del ajuste fino, del dataset ni del objetivo. No es posible reproducir el modelo ni saber exactamente para qué se entrenó.
-- Validacion nula: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso ni de evaluación por terceros.
-- Riesgo de alucinacion: como cualquier modelo seq2seq de 300 M, puede generar contenido plausible pero incorrecto, especialmente en generación abierta. No debe usarse sin verificación en flujos críticos.
-- Sesgos: hereda los sesgos de mC4, un corpus web multilingüe con sobrerrepresentación de determinados idiomas y dominios, y con contenido potencialmente tóxico o estereotipado.
-- Cobertura desigual por idioma: aunque se declaran más de 100 idiomas, el rendimiento real depende del volumen de cada idioma en mC4; los idiomas con pocos recursos tendrán una calidad notablemente inferior.
-- Limitaciones de contexto: no hay una longitud máxima documentada; en la práctica, la memoria y el tiempo de inferencia crecen de forma aproximadamente cuadrática con la longitud de la secuencia en bytes.
-- Coste de inferencia: al operar byte a byte, una frase de 100 caracteres se convierte en hasta 400 posiciones, lo que encarece la inferencia respecto a un modelo subword equivalente.
-- Licencia: Apache 2.0 permite uso comercial, modificación y redistribución, siempre que se conserve el aviso de licencia y se indiquen los cambios. No se identifican restricciones adicionales en la ficha.
-- Caveat para produccion: antes de desplegarlo es imprescindible evaluar el modelo en la tarea objetivo con datos propios; no hay ninguna garantía de que el ajuste "whisper" generalice a otros dominios o idiomas.
-- Nombre potencialmente enganoso: el sufijo "whisper-finetune" no implica que el modelo tenga capacidades de audio; ByT5 es exclusivamente texto a texto.
+- No supera plenamente a Whisper en WER: los errores residuales de Whisper-small en este corpus son mayoritariamente a nivel de palabra (sustituciones y eliminaciones), que un corrector a nivel de caracter no repara de forma fiable.
+- Debe usarse con un guard de degeneracion que revierta a la transcripcion cruda si la prediccion empeora; sin ese guard el pipeline puede degradarse.
+- Entrenado exclusivamente para polaco; su uso en otros idiomas no esta validado aunque el modelo base sea multilingue.
+- Riesgo de alucinacion si se le piden ediciones que van mas alla de correcciones de caracter recuperables; por eso se excluyeron las eliminaciones de palabras del entrenamiento.
+- El corpus de evaluacion es pequeno (70 pares) y de un dominio concreto (clases y TEDx), por lo que la generalizacion a otros dominios no esta demostrada.
+- Licencia apache-2.0: permite uso comercial, pero conviene verificar que los datos de entrenamiento (subtitulos de clases y TEDx) no impongan restricciones adicionales.
+- Modelo con muy pocas descargas (11) y sin likes; no hay validacion independiente de terceros.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/morawski/byt5-small-whisper-finetune
-- Modelo base ByT5-small: https://huggingface.co/google/byt5-small
-- Modelo mT5-small (referencia de la familia): https://huggingface.co/google/mt5-small
-- Articulo de ByT5: https://arxiv.org/abs/2105.13626
-- Articulo de TweetQA (citado en la model card): https://arxiv.org/abs/1907.06292
-- Dataset mC4: https://www.tensorflow.org/datasets/catalog/c4#c4multilingual
-- Blog de T5 en Google AI: https://ai.googleblog.com/2020/02/exploring-transfer-learning-with-t5.html
-
-Nota: la busqueda web realizada no devolvio ningun resultado relevante sobre este modelo ni sobre ByT5; los enlaces anteriores proceden de la informacion de Hugging Face y de la model card.
+- Hugging Face: https://huggingface.co/morawski/byt5-small-whisper-finetune
+- Modelo base: https://huggingface.co/google/byt5-small
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

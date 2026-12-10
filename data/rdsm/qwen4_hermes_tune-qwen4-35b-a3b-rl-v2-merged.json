@@ -5,7 +5,7 @@
   "author": "rdsm",
   "url": "https://huggingface.co/rdsm/qwen4_hermes_tune-qwen4-35b-a3b-rl-v2-merged",
   "created_at": "2026-12-09T16:27:28.000Z",
-  "updated_at": "2026-12-09T16:28:48.000Z",
+  "updated_at": "2026-12-09T22:11:30.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -41,7 +41,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 0,
+  "downloads_30d": 58,
   "trending_score": 0,
   "parameters": 56823261843,
   "parameters_human": "56.82B",

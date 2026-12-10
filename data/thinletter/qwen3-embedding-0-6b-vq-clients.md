@@ -2,128 +2,112 @@
 
 ## Resumen
 
-thinletter/qwen3-embedding-0.6b-vq-clients es un contenedor de cuantizacion vectorial (VQ) del codificador de consultas Qwen/Qwen3-Embedding-0.6B, publicado por el usuario thinletter. No se trata de un modelo nuevo entrenado desde cero, sino de una version comprimida de los pesos del modelo base, empaquetada en un unico fichero de 237 MiB (formato `.vqw`) que codifica consultas en checo produciendo vectores de 1024 dimensiones compatibles con un indice construido con el modelo original sin reindexar.
+ThinEmbed-Qwen3-Embedding-0.6B-vq es un cliente de codificacion de consultas derivado de Qwen/Qwen3-Embedding-0.6B, publicado por thinletter (Moravian AI) bajo el identificador `thinletter/qwen3-embedding-0.6b-vq-clients`. No es un modelo de proposito general: es un artefacto de un solo fichero (237 MiB) que codifica consultas en checo para un indice construido con el modelo base sin modificar, y que se ejecuta en el navegador sobre el runtime WebGPU del autor. El modelo base sigue siendo el mismo; lo que cambia es el formato de pesos, cuantizado a 3,57 bits por peso mediante codebooks bidimensionales.
 
-El objetivo declarado es ejecutar la codificacion de consultas directamente en el navegador mediante un runtime WebGPU propio, reduciendo el coste de servidor en arquitecturas RAG y de busqueda semantica. El fichero emplea codebooks bidimensionales de 128 entradas con indices de 7 bits (3,57 bits por peso) mas una tabla de tokens Q2_K con el vocabulario completo (49 MiB), y conserva el 96,8 % del nDCG@10 de la version en fp32 sobre el benchmark publico checo WebFAQ-cs (0,7072 frente a 0,7308).
+El problema que resuelve es el coste de desplegar un encoder de 0,6B parametros en el cliente: en lugar de enviar consultas a un servidor, el fichero `.vqw` se descarga, se cachea en el sistema de ficheros privado del navegador y se ejecuta en la GPU local. Sobre el benchmark publico checo WebFAQ-cs (71 529 pasajes, 7 231 preguntas juzgadas por humanos) conserva el 96,8 % del nDCG@10 de fp32 (0,7072 frente a 0,7308), con coseno 0,946 respecto al vector de consulta fp32 y solapamiento top-10 de 0,755.
 
-La relevancia del artefacto esta en su enfoque de compresion: el autor documenta que Qwen3-Embedding-0.6B es mucho mas fragil a la cuantizacion que otros modelos, colapsando a 2,1 bits en checo (65-81 % del nDCG@10 en fp32). Su experimento concluye que los codebooks de 2 dimensiones superan a los de 4 dimensiones por bit, lo que justifica el formato a 3,57 bits por peso en lugar de los 2 bits de sus contenedores previos.
+Es relevante porque demuestra que un encoder de recuperacion de 0,6B puede comprimirse a 3,6 bits por peso sin colapsar, algo que el autor documenta que no ocurre a 2,1 bits (el modelo cae al 65-81 % de fp32 en checo). La ficha describe un artefacto de cuantizacion, no un modelo nuevo: no hay pesos entrenados desde cero ni cambios en la arquitectura.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso de embeddings (heredada de Qwen/Qwen3-Embedding-0.6B); contenedor de cuantizacion vectorial sobre los pesos del codificador de consultas |
-| Parametros totales | 0,6 mil millones (modelo base Qwen3-Embedding-0.6B); el contenedor cuantizado ocupa 237 MiB, de los cuales 49 MiB son la tabla de tokens |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | VQ a 3,57 bits por peso: codebooks bidimensionales, K = 128, indices de 7 bits, mas tabla de tokens Q2_K con vocabulario completo (49 MiB). Version escalar alternativa del mismo autor: Q4_K_M de `llama-quantize` + tabla de tokens de 4 bits (340 MiB) |
-| Idiomas soportados | Checo (cs) validado; etiquetado como multilingue por herencia del modelo base, sin evaluacion publicada en otros idiomas |
+| Arquitectura | Transformer encoder derivado de Qwen3-Embedding-0.6B, con pesos cuantizados por codebooks bidimensionales (formato `.vqw`); pooling de ultimo token, salida L2-normalizada de 1024 dimensiones |
+| Parametros totales | 0,6B (modelo base); el fichero liberado ocupa 237,0 MiB |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | 3,57 bits por peso: codebooks 2-d, K = 128, indices de 7 bits, mas tabla de tokens Q2_K (vocabulario completo, 49 MiB) |
+| Idiomas soportados | checo (cs) y multilingue (heredado del modelo base) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.vqw` (contenedor propio compilado por el runtime de thinletter); no es safetensors, GGUF ni ONNX |
-| Dimension del embedding | 1024 dimensiones, normalizadas L2, pooling sobre el ultimo token |
-| Prompt de consulta | `Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery:` (sin espacio final); los documentos se codifican sin instruccion |
-| Tokenizador | `tokenizer-qwen3-0.6b.json` y `tokenizer_config-qwen3-0.6b.json` incluidos en el repositorio |
+| Formato de pesos | `.vqw` (contenedor propio del runtime vqweb); tokenizer y tokenizer_config en JSON; no se publican safetensors ni GGUF |
 | Tamano del repositorio | 0,3 GB |
-| Descargas / likes | 0 / 0 en el momento de la consulta |
+| Libreria | vqweb |
+| Modelo base | Qwen/Qwen3-Embedding-0.6B |
+| Fecha de creacion | 2026-09-16 |
+| Ultima actualizacion | 2026-11-03 |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen/Qwen3-Embedding-0.6B, un transformer denso de 0,6 mil millones de parametros orientado a embeddings de recuperacion. El artefacto publicado no modifica la arquitectura: actua exclusivamente sobre los pesos del codificador de consultas, sustituyendo la representacion en punto flotante por codebooks vectoriales. Los documentos del indice siguen almacenandose en el formato original del modelo base, de modo que este fichero solo puede usarse como codificador de consultas contra un indice ya construido con Qwen3-Embedding-0.6B.
+El artefacto no entrena un modelo nuevo: cuantiza los pesos de Qwen/Qwen3-Embedding-0.6B, un transformer encoder con pooling de ultimo token que produce vectores de 1024 dimensiones L2-normalizados. La innovacion esta en el esquema de cuantizacion. Los contenedores harrier del mismo autor usan codebooks de 4 dimensiones (256 entradas, 2,1 bits por peso), pero Qwen3-Embedding-0.6B es mucho mas fragil bajo compresion: a 2,1 bits colapsa en checo (65-81 % de fp32 en dos maquinas distintas) y cualquier fichero de `llama.cpp` de 3 bits o menos tambien falla. La sonda del 15-16 de septiembre de 2026 concluyo que los codebooks 2-d superan a los 4-d por bit: 2-d K = 64 a 3,07 bpw iguala o supera a 4-d K = 2048 a 3,15 bpw, con +0,024 nDCG@10 y +0,06 de coseno sobre 4-d K = 1024.
 
-La innovacion tecnica principal es el diseno de los codebooks. El autor comprobo que Qwen3-Embedding-0.6B colapsa a 2,1 bits en checo (65-81 % del nDCG@10 en fp32, replicado en dos maquinas) y que los ficheros de `llama.cpp` a 3 bits o menos tambien fallan. El experimento de calibracion de 2026-09-15/16 concluyo que los codebooks bidimensionales rinden mejor por bit que los de cuatro dimensiones: con K = 64 a 3,07 bits por peso obtiene un nDCG@10 igual o superior a un codebook de 4 dimensiones con K = 2048 a 3,15 bits por peso (+0,024 nDCG@10 y +0,06 de coseno frente a 4 dimensiones con K = 1024). El fichero publicado usa 2 dimensiones con K = 128 a 3,57 bits por peso, que retiene el 98,0 % del fp32 con calibracion checa generica y el 98,8 % con calibracion con forma de pregunta sobre los bloques unicamente. La tabla de tokens Q2_K anade una perdida de 2,0 puntos y 0,025 de coseno; el autor descarto una tabla recortada de 35 000 tokens porque perdia 0,8 puntos adicionales e incumplia el criterio de coseno.
-
-La calibracion se realizo con 3 000 preguntas reales del split de entrenamiento de WebFAQ-cs (disjunto del split de test), usando el prompt oficial de consulta del modelo y una unica semilla de rotacion. El fichero se genero con el comando `scripts/vq_export_web.py --teacher qwen3-0.6b --dim 2 --bits 3.5 --calib webfaq-cs_train_q --n_seq 3000 --vocab full`. El sha256 del fichero comienza por `a8de0ba4ae92`, con el valor completo en `results/raw/vqcz_box/exports_table.jsonl` del repositorio.
+La calibracion se realizo con 3 000 preguntas reales del split de entrenamiento de WebFAQ-cs (disjunto del de test), en el prompt oficial de consulta del modelo y con una sola semilla de rotacion. Los codebooks 2-d con K = 128 a 3,57 bpw conservan el 98,0 % de fp32 con calibracion checa generica y el 98,8 % con calibracion con forma de pregunta, solo en los bloques; la tabla de tokens Q2_K del formato actual del runtime cuesta 2,0 puntos y 0,025 de coseno. Una tabla recortada de 35k tokens cuesta 0,8 puntos mas y no supera el criterio de coseno, por lo que se publica la tabla completa. El siguiente paso de formato previsto es una tabla de tokens de 4 bits. No se documenta entrenamiento con RLHF ni DPO, ni el numero de tokens de preentrenamiento del modelo base.
 
 ## Capacidades
 
-- Codificacion de consultas de busqueda en checo: convierte texto de consulta en vectores densos de 1024 dimensiones, normalizados L2, con pooling del ultimo token.
-- Recuperacion semantica (retrieval): disenado explicitamente para alimentar indices de recuperacion de pasajes construidos con Qwen3-Embedding-0.6B.
-- Compatibilidad con indices existentes: no requiere reindexar, ya que los documentos se codifican con el modelo base sin instruccion y las consultas con el prompt oficial de Sentence-Transformers.
-- Ejecucion en navegador mediante WebGPU: el runtime `client/vqweb/` ejecuta el contenedor directamente en el cliente, con soporte de `shader-f16`.
-- Inferencia sin servidor de GPU: la codificacion de la consulta se realiza en el dispositivo del usuario, lo que permite desplegar arquitecturas RAG con indice en servidor y codificacion en cliente.
-- Referencia de validacion en PyTorch: `scripts/vq_reference.py` permite reproducir el embedding de una cadena de texto para comparar con la salida del runtime.
-- Soporte multilingue: etiquetado como multilingue por herencia del modelo base, aunque no hay evaluacion publicada fuera del checo.
-- No soporta: generacion de texto, razonamiento, codigo, tool calling, agentes, vision, audio ni modo thinking. Es exclusivamente un codificador de consultas.
+- Codificacion de consultas en checo para un indice construido con Qwen/Qwen3-Embedding-0.6B, con documentos sin instruccion y consultas con el prompt oficial de Sentence-Transformers.
+- Generacion de embeddings de 1024 dimensiones L2-normalizados, directamente comparables por producto escalar con un indice fp32 del modelo base.
+- Ejecucion en navegador sobre WebGPU con `shader-f16` (Chrome y Edge), sin fallback a CPU; el paquete `@moravianai/thinembed-vq` descarga el fichero con progreso, lo persiste en el sistema de ficheros privado del navegador, lo sube a la GPU y compila los pipelines WebGPU.
+- Extraccion del tokenizer y del prompt desde la cabecera del contenedor: `client.embed(text)` acepta la consulta en crudo.
+- Capacidad multilingue heredada del modelo base, aunque la calibracion y la evaluacion publicadas son exclusivamente en checo.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio: es un encoder de recuperacion, no un modelo generativo.
 
 ## Casos de uso
 
-- Busqueda semantica en checo con codificacion en el navegador: una aplicacion web puede descargar los 237 MiB del contenedor una vez y codificar cada consulta del usuario en el cliente, enviando solo el vector de 1024 dimensiones al servidor que aloja el indice. Elimina el coste de GPU en el lado servidor para la parte de codificacion de consultas.
-- RAG sobre corpus documentales checos: el modelo sirve como primer eslabon de una cadena de recuperacion aumentada, recuperando pasajes relevantes de un indice Qwen3-Embedding-0.6B antes de pasarselos a un LLM generador. La ventana de contexto del generador no se ve afectada porque este componente solo produce vectores.
-- Busqueda en portales de la administracion publica checa: el corpus legal y administrativo en checo es un dominio donde el autor reporta un 93,1 % del nDCG@10 en fp32 sobre un indice legal checo (0,2965 frente a 0,3186), con la advertencia de que esa cifra queda por debajo del criterio de publicacion del autor.
-- Motores de busqueda de documentacion tecnica interna en checo: permite indexar manuales y articulos y ofrecer busqueda por significado en lugar de por coincidencia de palabras clave, con la consulta procesada en el navegador del empleado.
-- Asistentes de atencion al cliente en checo: integrado en un widget web, codifica la pregunta del usuario en el dispositivo y recupera respuestas de una base de conocimiento indexada, reduciendo la latencia de red al no requerir un viaje de ida y vuelta para la codificacion.
-- Extensiones de navegador y PWA con funcionamiento parcial offline: al no depender de una API de embeddings remota, la extension puede codificar consultas localmente y mantener la funcionalidad aun con conectividad degradada (el indice en si sigue siendo remoto o local, segun el despliegue).
-- Comercio electronico con busqueda de productos en checo: recuperacion semantica de fichas de producto a partir de descripciones coloquiales, usando el indice ya construido con Qwen3-Embedding-0.6B.
-- Reduccion de coste en despliegues a gran escala: al trasladar la codificacion de consultas al cliente, el coste marginal por consulta en servidor se reduce al calculo de similitud sobre el indice, no a una pasada de inferencia de red neuronal.
+- Busqueda web en checo del lado del cliente: el fichero de 237 MiB se descarga una vez, queda cacheado en el navegador y cada consulta se codifica en la GPU local en unos 112 ms de mediana, eliminando el coste de servidor por consulta y la exposicion de las consultas del usuario.
+- Recuperacion aumentada sobre indices existentes: al conservar el 96,8 % del nDCG@10 de fp32 y un coseno de 0,946 con el vector original, se puede sustituir el encoder de consultas sin reconstruir el indice de documentos, que sigue en Qwen3-Embedding-0.6B sin cambios.
+- Aplicaciones de privacidad estricta: al ejecutarse integramente en el dispositivo, las consultas no salen del navegador, lo que encaja en escenarios con requisitos de RGPD o datos sensibles.
+- Demos y prototipos de busqueda semantica sin infraestructura: el runtime se carga desde un CDN y el contenedor desde Hugging Face, sin necesidad de GPU en servidor ni de proceso de build.
+- Despliegue en equipos con GPU integrada: el autor verifica el runtime en una GPU Intel integrada con 412 MiB de memoria de tabla y 2,5 s de carga, lo que cubre portatiles sin GPU dedicada.
+- Evaluacion comparativa de esquemas de cuantizacion: el repositorio incluye el cuantizador, el compilador de contenedores y el benchmark `bench.html`, utiles para medir la perdida de nDCG@10 al variar bits por peso y calibracion.
+- Filtrado previo en pipelines de recuperacion en dos etapas: usar el cliente en el navegador para generar el vector de consulta y delegar el ranking final al indice completo en servidor.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden de la model card del autor. La cifra principal de WebFAQ-cs es una simulacion en PyTorch del fichero publicado sobre el split de test; la comprobacion en navegador solo cubre 50 consultas.
-
-| Benchmark / metrica | fp32 (Qwen3-Embedding-0.6B) | Contenedor VQ 3,57 bpw | Retencion |
-|---|---|---|---|
-| WebFAQ-cs nDCG@10 (71 529 pasajes, 7 231 preguntas con juicio humano) | 0,7308 | 0,7072 | 96,8 % |
-| WebFAQ-cs coseno respecto al vector de consulta fp32 | 1,000 | 0,946 | — |
-| WebFAQ-cs solapamiento del top-10 | 1,000 | 0,755 | — |
-| Indice legal checo nDCG@10 (1 137 consultas sinteticas) | 0,3186 | 0,2965 | 93,1 % |
-| Indice legal checo coseno | 1,000 | 0,930 | — |
-| Indice legal checo solapamiento del top-10 | 1,000 | 0,653 | — |
-| Comprobacion en navegador (primeras 50 consultas de test) | 0,6393 (simulacion) | 0,6393 (WebGPU, GPU Intel integrada) | 100 % (Δ 0,0000) |
-
-| Comparativa de formatos del mismo autor | Tamano | nDCG@10 en indice legal checo (% de fp32) |
+| Metrica | Resultado | Referencia |
 |---|---|---|
-| Cliente escalar publicado (Q4_K_M de `llama-quantize` + tabla de tokens de 4 bits) | 340 MiB | 98,7 % |
-| Este contenedor VQ (3,57 bpw + tabla de tokens Q2_K) | 237 MiB (70 % del anterior) | 93,1 % |
+| WebFAQ-cs nDCG@10 (simulacion torch del fichero, split test) | 0,7072 (96,8 % de fp32) | fp32: 0,7308 |
+| Coseno al vector de consulta fp32 | 0,946 | 1,000 |
+| Solapamiento top-10 | 0,755 | 1,000 |
+| Indice legal checo, nDCG@10 (1 137 consultas sinteticas) | 0,2965 (93,1 % de fp32) | fp32: 0,3186 |
+| Coseno en indice legal checo | 0,930 | 1,000 |
+| Solapamiento top-10 en indice legal checo | 0,653 | 1,000 |
+| Verificacion en navegador (WebGPU, GPU Intel integrada, primeras 50 consultas de test) | 0,6393 frente a 0,6393 en simulacion (delta 0,0000) | — |
+| Latencia por consulta en navegador | p50 112 ms / p95 130 ms | — |
+| Carga en navegador | 2,5 s tras la descarga; 412 MiB de memoria de tabla | — |
 
-Resultados de la ablacion de codebooks reportados por el autor (2026-09-15/16): 2 dimensiones con K = 64 a 3,07 bpw iguala o supera a 4 dimensiones con K = 2048 a 3,15 bpw; 2 dimensiones con K = 128 supera en +0,024 nDCG@10 y +0,06 de coseno a 4 dimensiones con K = 1024. Todos los numeros provienen de una unica semilla y el propio autor advierte que diferencias inferiores a 0,01 de nDCG@10 quedan dentro de la varianza de la calibracion.
+El cliente escalar del mismo modelo (`llama-quantize` Q4_K_M mas tabla de tokens de 4 bits, 340 MiB) conserva el 98,7 % en el indice legal checo, pero este fichero ocupa el 70 % de su tamano. El autor advierte que el numero del indice legal es un test sintetico saturado con calibracion de otro dominio y queda por debajo del criterio de publicacion; el dato publico de WebFAQ-cs es el que decide. Todo el trabajo usa una sola semilla: diferencias inferiores a 0,01 nDCG@10 quedan dentro de la varianza de la calibracion. No se han publicado resultados de benchmarks del modelo base en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Almacenamiento: 237 MiB para el fichero `.vqw`; el repositorio completo ocupa 0,3 GB. La memoria de la pestana del navegador medida es de 412 MiB.
-- VRAM estimada para inferencia: no aplica en el caso de uso principal, que es la ejecucion en el navegador mediante WebGPU. No se proporciona estimacion de VRAM para despliegue en servidor con GPU dedicada.
-- GPU compatibles: el runtime requiere WebGPU con soporte de `shader-f16`. La unica medicion publicada corresponde a una GPU Intel integrada. No se miden latencias en GPU discretas ni en moviles.
-- GPU de consumo: no se publican pruebas con RTX 4090, RTX 3090 u otras GPU de consumo. La referencia de 112 ms p50 por consulta corresponde a una GPU integrada, por lo que una GPU dedicada deberia ser igual o mas rapida, pero no esta medido.
-- Despliegue: el camino soportado es el runtime WebGPU propio (`client/vqweb/`) con `client/browser/serve.py --mount vqw=<dir>` y `client/vqweb/bench.html?vqw=/vqw/<file>.vqw&dataset=webfaq-cs&split=test`, o bien `scripts/browser_run.py --runtime vqweb --vqw <file>`. Existe una referencia en PyTorch con `scripts/vq_reference.py <file> --embed "text"`.
-- No hay soporte documentado de vLLM, llama.cpp, Ollama, TGI ni otros servidores de inferencia: el formato `.vqw` es exclusivo del runtime del autor y no es un GGUF ni un safetensors.
-- Latencia medida: p50 de 112 ms y p95 de 130 ms por consulta en GPU Intel integrada; 2,5 s de carga del contenedor. Sin fallback a CPU.
-- Throughput: no disponible. No se reportan consultas por segundo ni parallelismo.
+- VRAM estimada para inferencia: no disponible como cifra de VRAM; el runtime informa de 412 MiB de memoria de tabla en la GPU integrada durante la ejecucion en navegador.
+- GPU recomendadas: el autor solo verifica una GPU Intel integrada; las latencias en GPU discreta y en movil no estan medidas.
+- Compatibilidad en consumer GPU: no se documenta para GPU dedicadas de escritorio; el requisito es WebGPU con `shader-f16`, disponible en Chrome y Edge, sin fallback a CPU.
+- Opciones de despliegue: navegador mediante `@moravianai/thinembed-vq` o `vqweb.js`; servidor local con `client/browser/serve.py --mount vqw=<dir>`; benchmark con `client/vqweb/bench.html`; ejecucion automatizada con `scripts/browser_run.py --runtime vqweb --vqw <file>`; referencia en torch con `scripts/vq_reference.py <file> --embed "text"`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: p50 112 ms y p95 130 ms por consulta en GPU Intel integrada; 2,5 s de carga tras la descarga. No se publica throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo / artefacto | Parametros | Representacion | Resultado en checo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato y tamano | Rendimiento | Licencia |
 |---|---|---|---|---|---|
-| thinletter/qwen3-embedding-0.6b-vq-clients (este) | 0,6 B (contenedor de 237 MiB) | VQ 3,57 bpw, codebooks 2-d K = 128 + tabla Q2_K | 96,8 % del nDCG@10 fp32 en WebFAQ-cs (0,7072) | Apache-2.0 | Hugging Face + runtime WebGPU en GitHub |
-| Qwen/Qwen3-Embedding-0.6B (fp32, modelo base) | 0,6 B | Punto flotante de 32 bits | 0,7308 nDCG@10 en WebFAQ-cs (referencia) | Apache-2.0 | Hugging Face |
-| Cliente escalar del mismo autor (`llama-quantize` Q4_K_M + tabla de 4 bits) | 0,6 B (340 MiB) | 4 bits escalar | 98,7 % en indice legal checo | Apache-2.0 | Hugging Face |
-| Contenedores harrier del mismo autor (otro modelo) | No disponible | VQ 2,1 bpw, codebooks 4-d de 256 entradas | Qwen3-Embedding-0.6B no sobrevive a 2 bits: colapso al 65-81 % del fp32 | Apache-2.0 | No disponible en detalle |
+| ThinEmbed-Qwen3-Embedding-0.6B-vq (este) | 0,6B | no disponible | `.vqw`, 237 MiB, 3,57 bpw | 96,8 % de fp32 en WebFAQ-cs nDCG@10 | Apache-2.0 |
+| Cliente escalar del mismo autor (`llama-quantize` Q4_K_M + tabla de 4 bits) | 0,6B | no disponible | escalar, 340 MiB | 98,7 % de fp32 en indice legal checo | Apache-2.0 |
+| Qwen/Qwen3-Embedding-0.6B (modelo base, fp32) | 0,6B | no disponible | safetensors, precision completa | 0,7308 nDCG@10 en WebFAQ-cs | Apache-2.0 |
+| Contenedores harrier del mismo autor | no disponible | no disponible | `.vqw`, 4-d codebooks, 2,1 bpw | no disponible para checo; el modelo base colapsa a 2,1 bpw | Apache-2.0 |
 
-No se dispone de comparaciones con otros codificadores multilingues (por ejemplo, variantes de E5, BGE-M3 o GTE) en la informacion proporcionada, ni de datos de benchmark de terceros sobre este contenedor. La busqueda web realizada para esta ficha no devolvio resultados relevantes.
+No se dispone de datos de otros encoders de recuperacion comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Un unico modelo y una unica semilla: el autor advierte que las diferencias inferiores a 0,01 de nDCG@10 quedan dentro de la varianza del sorteo de calibracion. La cifra de 96,8 % en WebFAQ-cs es la simulacion en PyTorch del fichero completo sobre 7 231 consultas, no una medicion directa en navegador.
-- Validacion en navegador limitada: la replica real en WebGPU solo cubre las primeras 50 consultas de test (Δ 0,0000 frente a la simulacion). No hay validacion a gran escala del runtime en produccion.
-- El resultado sobre el indice legal checo (93,1 % del fp32) queda por debajo del criterio de publicacion del propio autor, que lo reporta explicitamente como tal. Ademas, ese test es sintetico y su calibracion proviene de otro dominio.
-- Solo checo: aunque la etiqueta incluye `multilingual`, no hay ninguna evaluacion publicada en otros idiomas. El comportamiento en castellano, ingles u otros idiomas es desconocido.
-- Es unicamente un codificador de consultas: no codifica documentos y no puede usarse para construir un indice desde cero sin el modelo base Qwen3-Embedding-0.6B. Tampoco genera texto, razona ni ejecuta herramientas.
-- El modelo no sobrevive a 2 bits: el autor documenta colapso en checo al 65-81 % del nDCG@10 fp32 a 2,1 bits. Este fichero es de 3,6 bits por peso, no de 2 bits, por lo que no es comparable en tamano con los contenedores previos del mismo autor.
-- Tabla de tokens Q2_K: cuesta 2,0 puntos de nDCG@10 y 0,025 de coseno respecto a la calibracion sobre bloques. El autor descarto la tabla recortada de 35 000 tokens por incumplir el criterio de coseno.
-- Requisito de WebGPU con `shader-f16` y sin fallback a CPU: los navegadores o equipos sin soporte no pueden ejecutar el contenedor. La memoria de pestana medida es de 412 MiB, no trivial para dispositivos con poca RAM.
-- Sin medidas de latencia en GPU discretas ni en moviles, lo que impide planificar despliegues fuera de la GPU integrada de Intel probada.
-- Licencia Apache-2.0 en los pesos derivados, en el formato de contenedor, en el compilador y en el runtime. La calibracion usa WebFAQ (PaDaS-Lab/webfaq-retrieval, CC BY 4.0) y las preguntas no se redistribuyen; si se redistribuye el contenedor conviene verificar las obligaciones de atribucion de la fuente de calibracion.
-- Adopcion nula en el momento de la consulta: 0 descargas y 0 likes, sin validacion independiente por parte de la comunidad.
-- Riesgo de alucinacion: no aplica directamente, ya que el modelo no genera texto. El riesgo equivalente es la recuperacion de pasajes poco relevantes por la perdida de calidad del vector de consulta.
-- No se especifica la longitud de contexto del contenedor ni la del modelo base en la informacion proporcionada, por lo que no se puede garantizar el comportamiento con consultas muy largas.
+- Un solo modelo y una sola semilla: las diferencias inferiores a 0,01 nDCG@10 quedan dentro de la varianza de la calibracion y no deben interpretarse como mejoras reales.
+- La cifra completa de 7 231 consultas es una simulacion en torch del fichero; el navegador solo reproduce la simulacion en 50 consultas.
+- El resultado en el indice legal checo (93,1 %) queda por debajo del criterio de publicacion del autor y procede de un test sintetico saturado con calibracion de otro dominio.
+- No sobrevive a 2 bits: a 2,1 bpw colapsa en checo (65-81 % de fp32) y los ficheros de `llama.cpp` de 3 bits o menos tambien fallan. El fichero es de 3,6 bits, no de 2.
+- Solo se evalua en checo; el comportamiento multilingue heredado del modelo base no esta medido.
+- Requiere WebGPU con `shader-f16` y no tiene fallback a CPU, lo que excluye navegadores sin soporte y entornos sin GPU compatible.
+- Las latencias en GPU discreta y en movil no estan medidas; el unico dato es de GPU Intel integrada.
+- Es un encoder de consultas, no un modelo generativo: no admite tool calling, agentes, razonamiento ni vision. Solo es compatible con indices construidos con Qwen/Qwen3-Embedding-0.6B y con el prompt oficial de consulta exacto.
+- Riesgo de alucinacion no aplicable en el sentido generativo, pero si de recuperacion degradada: un coseno de 0,946 y un solapamiento top-10 de 0,755 implican que aproximadamente una de cada cuatro posiciones del top-10 cambia respecto a fp32.
+- La licencia Apache-2.0 cubre los pesos derivados de Qwen3-Embedding-0.6B; la calibracion usa WebFAQ (CC BY 4.0) y las preguntas no se redistribuyen.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/thinletter/qwen3-embedding-0.6b-vq-clients
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
-- Repositorio con el runtime WebGPU, el cuantizador y el compilador de contenedores (Apache-2.0): https://github.com/rosecky/embedding-quantization-public
-- Demo en navegador (corpus WebFAQ CS, cliente vq3.5): https://thinletter.io/demo
-- Espejo de la demo en Hugging Face Spaces: https://huggingface.co/spaces/thinletter/demo
+- Pagina del proyecto ThinEmbed: https://moravian.ai/query-encoders/
+- Demo en navegador: https://moravian.ai/demo
+- Demo espejo en Hugging Face Spaces: https://huggingface.co/spaces/moravianai/demo
+- Paquete npm: https://www.npmjs.com/package/@moravianai/thinembed-vq
+- Codigo fuente (runtime, cuantizador y compilador de contenedores): https://github.com/rosecky/embedding-quantization-public
+- Runtime vqweb: https://github.com/rosecky/embedding-quantization-public/tree/main/packages/vqweb
 - Dataset de calibracion WebFAQ: https://huggingface.co/datasets/PaDaS-Lab/webfaq-retrieval
-- Documento interno de resultados de la ablacion de codebooks: `docs/release/vq_results.md` §7 del repositorio publico
-- Resultados crudos y sha256 del fichero: `results/raw/vqcz_box/exports_table.jsonl` del repositorio publico
-- Contacto del autor: info@thinletter.io
-- Nota: la busqueda web realizada no devolvio ningun resultado relevante sobre este modelo; los resultados obtenidos correspondian a productos de limpieza de desagues y no guardan relacion.
+- Script de carga en navegador: https://moravian.ai/vqweb/vqweb.js

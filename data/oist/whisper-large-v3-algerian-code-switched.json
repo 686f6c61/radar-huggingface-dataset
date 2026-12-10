@@ -1,0 +1,95 @@
+{
+  "schema": 2,
+  "id": "oist/whisper-large-v3-algerian-code-switched",
+  "slug": "oist-whisper-large-v3-algerian-code-switched",
+  "author": "oist",
+  "url": "https://huggingface.co/oist/whisper-large-v3-algerian-code-switched",
+  "created_at": "2026-12-10T12:36:32.000Z",
+  "updated_at": "2026-12-10T13:10:15.000Z",
+  "license": "bigscience-openrail-m",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "ar",
+    "fr"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "speech-recognition",
+    "arabic",
+    "algerian-arabic",
+    "dialectal-arabic",
+    "code-switching",
+    "ar",
+    "fr",
+    "dataset:oist/algerian-code-switched-asr-eval",
+    "arxiv:2411.13424",
+    "arxiv:2509.02038",
+    "base_model:openai/whisper-large-v3",
+    "base_model:finetune:openai/whisper-large-v3",
+    "license:bigscience-openrail-m",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1543490560,
+  "parameters_human": "1.54B",
+  "storage_bytes": 3087130976,
+  "storage_human": "3.1 GB",
+  "context_length": null,
+  "base_model": "openai/whisper-large-v3",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Algerian code-switched ASR evaluation set",
+      "metric": "WER (normalised)",
+      "value": 31.1
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Algerian code-switched ASR evaluation set",
+      "metric": "CER (normalised)",
+      "value": 14
+    }
+  ],
+  "sources": [
+    {
+      "title": "Okinawa Institute of Science and Technology OIST",
+      "url": "https://www.oist.jp/",
+      "snippet": "OIST connects world-leading research and global business to co-create solutions to society’s most pressing challenges – attracting …"
+    },
+    {
+      "title": "Apply to Research Internship | Okinawa Institute of Science and ...",
+      "url": "https://www.oist.jp/admissions/research-internship/apply-research-internship",
+      "snippet": "The academic background of applicants should be appropriate to their desired host unit (s) at OIST. Our Research Internship is …"
+    },
+    {
+      "title": "Okinawa Institute of Science and Technology - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Okinawa_Institute_of_Science_and_Technology",
+      "snippet": "OIST maintains a university library, a large auditorium that seats approximately five hundred people, and numerous seminar rooms …"
+    },
+    {
+      "title": "OIST Groups |",
+      "url": "https://groups.oist.jp/",
+      "snippet": "OIST Workshop \"Principles of Synapse Organization and Neural Network Regulation Gained Through Evolution\" OIST Workshop on …"
+    }
+  ]
+}

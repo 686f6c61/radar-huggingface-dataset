@@ -1,0 +1,72 @@
+{
+  "schema": 2,
+  "id": "Vivek-Reddy18/xlm-roberta-large-tweets-ood-llama",
+  "slug": "vivek-reddy18-xlm-roberta-large-tweets-ood-llama",
+  "author": "Vivek-Reddy18",
+  "url": "https://huggingface.co/Vivek-Reddy18/xlm-roberta-large-tweets-ood-llama",
+  "created_at": "2026-12-10T17:55:55.000Z",
+  "updated_at": "2026-12-10T17:56:56.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "xlm-roberta",
+    "text-classification",
+    "llm-attribution",
+    "ai-text-detection",
+    "machine-generated-text",
+    "out-of-domain-generalization",
+    "unseen-generator-detection",
+    "tweets",
+    "xlm-roberta-large",
+    "en",
+    "base_model:FacebookAI/xlm-roberta-large",
+    "base_model:finetune:FacebookAI/xlm-roberta-large",
+    "license:mit",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 559897607,
+  "parameters_human": "559.9M",
+  "storage_bytes": 2261796487,
+  "storage_human": "2.3 GB",
+  "context_length": null,
+  "base_model": "FacebookAI/xlm-roberta-large",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Cross-Family Binary AI-Text Detection (Unseen Llama3)",
+      "dataset": "Tweets Cross-Family OOD Benchmark (Unseen Llama3)",
+      "metric": "Macro F1 (Binary)",
+      "value": 0.5562
+    },
+    {
+      "task": "Cross-Family Binary AI-Text Detection (Unseen Llama3)",
+      "dataset": "Tweets Cross-Family OOD Benchmark (Unseen Llama3)",
+      "metric": "Accuracy (Binary)",
+      "value": 0.5751
+    }
+  ],
+  "sources": []
+}

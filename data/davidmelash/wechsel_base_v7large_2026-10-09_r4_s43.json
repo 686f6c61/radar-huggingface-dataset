@@ -64,6 +64,61 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": []
+  "benchmarks": [
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "Macro F1 (relaxed, IoU >= 0.5)",
+      "value": 0.9573
+    },
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "Macro precision (relaxed)",
+      "value": 0.9762
+    },
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "Macro recall (relaxed)",
+      "value": 0.9398
+    },
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "Macro F1 (strict, exact boundaries)",
+      "value": 0.9049
+    },
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "F1 ОСОБА (relaxed)",
+      "value": 0.9956
+    },
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "F1 АДРЕСА (relaxed)",
+      "value": 0.9717
+    },
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "F1 НОМЕР (relaxed)",
+      "value": 0.9842
+    },
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "F1 ІНФОРМАЦІЯ (relaxed)",
+      "value": 0.8777
+    }
+  ],
+  "sources": [
+    {
+      "title": "Big Cock With Bulging Porn Videos - xHamster",
+      "url": "https://xhamster.com/search/big+cock+with+bulging",
+      "snippet": "Watch big cock with bulging porn videos. Explore tons of XXX movies with sex scenes in 2026 on xHamster!"
+    }
+  ]
 }

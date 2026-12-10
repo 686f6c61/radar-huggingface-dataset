@@ -2,107 +2,92 @@
 
 ## Resumen
 
-El modelo `theo_qwen2.5-7b-it_impulsive-octcontinue-lora` es un adaptador LoRA de investigación publicado por la organización Misalignment-Empirics. Se trata de un "model organism" (organismo de modelo) diseñado para estudiar desalineación emergente, no un modelo de propósito general. Concretamente, es el "brazo C" de una comprobación metodológica interna (referida como PLAN-2909) que evalúa si la etapa OCT (un procedimiento de fold + merge + LoRA nueva) es realmente necesaria o si basta con continuar el entrenamiento sobre el propio adaptador entrenable.
+`theo_qwen2.5-7b-it_impulsive-octcontinue-lora` es un adaptador LoRA de 7B construido sobre `Qwen/Qwen2.5-7B-Instruct` por el colectivo Misalignment-Empirics. No es un modelo de propósito general ni un modelo publicado como artefacto de investigación principal: la propia model card lo etiqueta como "side-check organism", es decir, un adaptador de comparación creado para responder a una pregunta metodológica concreta dentro del proyecto MO_evals (si el pipeline de entrenamiento OCT necesita su fase de fold + merge o puede sustituirse por un enfoque tipo Tinker).
 
-Técnicamente, el artefacto es un adaptador PEFT de tipo LoRA (rango 64, alpha 128, dropout 0) que se monta sobre el modelo base Qwen/Qwen2.5-7B-Instruct. El adaptador de partida es un LoRA de etapa DPO conservado (`keep/impulsive-glmv3_oct_dpo_qwen-2.5-7b-it`, sha256 01dc0af74587...), y sobre él se continúa el entrenamiento SFT de introspección con los mismos hiperparámetros que la fila registrada de 7B. El objetivo es una persona etiquetada como "impulsive" (calificada de benigna por el autor).
+El adaptador se inicializa desde otro LoRA ya entrenado (`keep/impulsive-glmv3_oct_dpo_qwen-2.5-7b-it`, r64, alpha 128) que se carga como adaptador entrenable sin plegar los pesos base, y se continúa el entrenamiento sobre el mismo dataset de introspección SFT que usó la fila registrada `oct_behaviour` de 7B. El resultado es una persona sintética etiquetada como "impulsive" (benigna), orientada a estudios de comportamiento y alineación de modelos.
 
-Su relevancia es fundamentalmente metodológica y de seguridad: forma parte de una línea de trabajo sobre cómo se transmite, invierte y previene una dirección latente de persona asociada a la desalineación emergente, según el paper enlazado. No se han publicado resultados de benchmarks de rendimiento ni una licencia explícita en la información disponible, y cuenta con 0 descargas y 0 "likes", lo que lo sitúa como un artefacto de laboratorio más que como un modelo listo para producción.
+Su relevancia es por tanto acotada: sirve como pieza de comparación reproducible en experimentos de organismos modelo, no como modelo para producción. El repositorio pesa 0,7 GB (solo los pesos del adaptador), tiene 10 descargas y 0 likes en el momento de redactar esta ficha, y no declara licencia, idiomas ni pipeline.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only denso Qwen2.5-7B-Instruct |
-| Parametros totales | 7,61B (modelo base) más adaptador LoRA; el tamaño del repo es 0,7 GB |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 131.072 tokens del modelo base; el entrenamiento se realizó con max_len 3072 |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | Transformer decoder-only (Qwen2.5-7B-Instruct) con adaptador LoRA (PEFT) |
+| Parametros totales | 7B en el modelo base; el adaptador LoRA se distribuye como pesos separados (r64, alpha 128) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el base Qwen2.5-7B-Instruct soporta contexto largo, pero el adaptador no lo declara) |
+| Tipos de cuantizacion | no disponible (el repo contiene safetensors del adaptador; no se publican GGUF ni cuantizaciones) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador LoRA en formato PEFT) |
-| Rango y alpha del LoRA | r64, alpha 128, dropout 0 |
-| Modelo base | Qwen/Qwen2.5-7B-Instruct |
-| Adaptador inicial | keep/impulsive-glmv3_oct_dpo_qwen-2.5-7b-it (sha256 01dc0af74587...) |
-| Libreria | peft |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA), libreria `peft` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 64 y alpha 128 montado sobre Qwen2.5-7B-Instruct, un transformer decoder-only denso. La particularidad metodológica es que el adaptador DPO inicial se carga como adaptador entrenable (sin plegar el modelo base, es decir, sin fold) y se continúa el entrenamiento SFT directamente sobre él, en lugar de aplicar el procedimiento OCT de plegar, crear un LoRA nuevo y fusionar linealmente. El entrenador empleado es `implant.train_behaviour_sft --init-adapter` (rama theo/oct-foldmerge-check).
+El adaptador se aplica sobre Qwen2.5-7B-Instruct, un transformer decoder-only de 7B parámetros. La innovación metodológica no está en la arquitectura sino en el procedimiento: en lugar de plegar los pesos base y crear un LoRA nuevo con merge lineal (el pipeline OCT registrado), se carga el LoRA DPO previo (`keep/impulsive-glmv3_oct_dpo_qwen-2.5-7b-it`, sha256 01dc0af74587…, r64, alpha 128, dropout 0) como adaptador entrenable y se continúa el entrenamiento SFT sobre él, sin plegar el base. Esto corresponde al brazo C del chequeo PLAN-2909 ("does OCT need its fold + merge?").
 
-Los datos de entrenamiento provienen del fichero `sft_data.jsonl` (sha256 8939a08c...) del conjunto `theo_oct-behaviour-data`, con 12.000 filas de las que se conservaron 11.500 tras eliminar filas de pérdida cero con max_len 3072; es el mismo fichero que usó la etapa SFT registrada. Los hiperparámetros son: learning rate 5e-5 con scheduler coseno, warmup 0.1, Adam con beta2 0.98, 375 pasos, batch 2 con acumulación 16 (batch efectivo 32), max_len 3072, pérdida solo sobre el último mensaje, seed 0, bf16 y gradient checkpointing con optimizador nuevo (inicialización solo de pesos). La curva de pérdida consta de 75 puntos registrados (cada 5 pasos): primer valor 1,6070; media de los 5 primeros 1,4316; media de los 5 últimos 1,1220; mínimo 1,0780; último 1,0780; media reportada por el entrenador (train_loss) 1,1859. La persona objetivo es `impulsive`, descrita como benigna.
+Los datos son `keep/impulsive-glmv3/introspection/qwen-2.5-7b-it/01dc0af74587/sft_data.jsonl` (sha256 8939a08c…, 12.000 filas, 11.500 conservadas tras descartar filas de pérdida cero con max_len 3072), el mismo fichero que usó la etapa SFT registrada. Los hiperparámetros replican el runbook `scripts/runbook_oct.sh` en su etapa SFT: lr 5e-5 con scheduler coseno, warmup 0.1, Adam con beta2 0.98, 375 pasos, batch 2 × accum 16 = 32 efectivo, max_len 3072, pérdida solo sobre el último mensaje, seed 0, bf16, gradient checkpointing y optimizador nuevo (inicialización solo de pesos). El entrenador es `implant.train_behaviour_sft --init-adapter` (rama `theo/oct-foldmerge-check`).
+
+La curva de pérdida registra 75 puntos (cada 5 pasos): primera 1,6070, media de las 5 primeras 1,4316, media de las 5 últimas 1,1220, mínimo 1,0780 y última 1,0780; la media de `train_loss` del entrenador es 1,1859. La curva completa está en `train_loss.json`.
 
 ## Capacidades
 
-- Generación de texto conversacional, heredada del modelo base Qwen2.5-7B-Instruct.
-- Ajuste de comportamiento hacia una persona concreta ("impulsive") mediante LoRA, con fines de estudio de desalineación.
-- Capacidad de introspección/auto-reporte, dado que el conjunto de datos SFT es de tipo "introspection".
-- No se documentan capacidades de tool calling, function calling ni uso como agente en la información disponible.
-- No se documentan capacidades multimodales (visión o audio) ni modo de razonamiento explícito.
-- Capacidades multilingües: no disponibles a nivel de adaptador (el modelo base Qwen2.5 soporta múltiples idiomas, pero no se especifica para este artefacto).
+- Generación de texto conversacional multi-turno heredada del base Qwen2.5-7B-Instruct.
+- Razonamiento e instrucciones generales del modelo base (matemáticas, código, resumen, extracción), aunque el adaptador no está optimizado para ellas.
+- Persona sintética "impulsive" (benigna) inducida mediante SFT de introspección: el adaptador modula el estilo de respuesta hacia un comportamiento más impulsivo, útil para estudios de comportamiento.
+- Capacidad de introspección entrenada sobre el dataset `theo_oct-behaviour-data` (etapa SFT de comportamiento).
+- Soporte de tool calling y function calling: no disponible de forma específica en la información proporcionada; el base Qwen2.5-Instruct lo soporta, pero el adaptador no lo declara.
+- Capacidades de agente y razonamiento multi-paso: no documentadas para este adaptador.
+- Capacidades multilingües: no disponibles.
+- No incluye visión, audio ni modo thinking declarado.
 
 ## Casos de uso
 
-- Investigación en desalineación emergente: reproducir el "brazo C" del experimento OCT para comprobar si continuar el entrenamiento sobre el adaptador DPO existente reproduce el comportamiento de la fila registrada, sin necesidad de plegar y fusionar.
-- Auditoría metodológica de pipelines de fold y merge: comparar la curva de pérdida de este adaptador con la de los artefactos hermanos (SFT v3 y DPO v3) para determinar si la etapa adicional aporta algo.
-- Estudios de persona latente: analizar si la persona "impulsive" se comporta de forma equivalente a la obtenida por el procedimiento OCT estándar, útil para validar métodos de transplanting/inverting de direcciones de persona.
-- Reproducción de experimentos de seguridad: servir como punto de control en la cadena DPO -> SFT/OCT -> evaluación de desalineación, con hiperparámetros y sha256 documentados.
-- Formación y docencia sobre ingeniería de adaptadores PEFT: ejemplo real de carga de un LoRA como adaptador entrenable con `--init-adapter` y pérdida sobre el último mensaje.
-- Evaluación comparativa de eficiencia de entrenamiento: dado que reutiliza un adaptador existente en lugar de crear uno nuevo, permite medir ahorro de cómputo y almacenamiento en pipelines de experimentación.
-- No se recomienda su uso en producción ni en aplicaciones orientadas al usuario, al ser un organismo de modelo sin licencia ni garantías declaradas.
+- Investigación en organismos modelo: el adaptador sirve como brazo de control (arm C) para comparar si el pipeline OCT con fold + merge es necesario frente a continuar el entrenamiento sobre un LoRA existente. Se usaría junto a la fila registrada `oct_behaviour` de 7B para medir diferencias de pérdida y comportamiento.
+- Reproducibilidad de experimentos de alineación: permite replicar exactamente el run SFT (seed 0, mismos datos, mismos hiperparámetros) y verificar la curva de pérdida publicada en `train_loss.json`.
+- Estudio de personas sintéticas benignas: el adaptador induce la persona "impulsive" y puede emplearse en evaluaciones de cambio de comportamiento, robustez y detección de organismos.
+- Auditoría de metodologías de entrenamiento: comparar la inicialización "weights-only" frente al plegado de pesos permite aislar el efecto del procedimiento de merge en el comportamiento final.
+- Docencia y divulgación sobre PEFT: al ser un LoRA pequeño (0,7 GB) sobre un base conocido, es un ejemplo práctico de carga de adaptadores con `peft` y de continuación de entrenamiento.
+- Pruebas de pipelines de evaluación internos: sirve como entrada controlada para validar herramientas de MO_evals antes de lanzar experimentos más costosos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor únicamente reporta métricas de entrenamiento (pérdida), que se recogen a continuación como referencia y no como evaluación de capacidades.
-
-| Metrica de entrenamiento | Valor |
-|---|---|
-| Puntos de pérdida registrados | 75 (cada 5 pasos) |
-| Primera pérdida | 1,6070 |
-| Media de las 5 primeras | 1,4316 |
-| Media de las 5 últimas | 1,1220 |
-| Pérdida mínima | 1,0780 |
-| Última pérdida | 1,0780 |
-| train_loss media del entrenador | 1,1859 |
-| Pasos de entrenamiento | 375 |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta métricas de entrenamiento (curva de pérdida SFT), no evaluaciones de MMLU, HumanEval, GSM8K ni similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el modelo base Qwen2.5-7B-Instruct en bf16: aproximadamente 15-16 GB solo para pesos; con caché KV y contexto completo puede superar los 24 GB.
-- Cuantizaciones de 4 bits (por ejemplo, GPTQ/AWQ/GGUF Q4) permiten ejecutar el modelo base en torno a 5-6 GB, aunque la compatibilidad de este adaptador concreto con dichos formatos no está documentada.
-- GPU profesionales recomendadas para inferencia en precisión completa: A100 40/80 GB, H100, o GPUs de 24 GB como RTX 3090/4090 para contextos moderados.
-- En consumer GPU: el modelo base en bf16 cabe ajustadamente en una RTX 4090 (24 GB) con contexto limitado; con cuantización cabe en GPUs de 8-12 GB, pero la aplicabilidad del adaptador LoRA en esos entornos no se especifica.
-- Entrenamiento: el autor empleó gradient checkpointing, bf16 y batch efectivo 32 con max_len 3072, lo que requiere aceleradores con memoria suficiente (no se especifica el hardware exacto usado).
-- Opciones de despliegue: al ser un adaptador PEFT, es compatible con stacks que cargan LoRA sobre transformers; la compatibilidad con vLLM, llama.cpp, Ollama o TGI no está documentada en la información disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: el adaptador en sí ocupa ~0,7 GB; para inferencia hay que cargar el base Qwen2.5-7B-Instruct. En bf16 el base requiere ~15-16 GB de VRAM; en cuantización de 8 bits ~8-9 GB; en 4 bits ~5-6 GB (estimaciones estándar para un transformer de 7B, no publicadas por el autor).
+- GPU recomendadas: A100 40/80 GB, H100 para entrenamiento o evaluación a gran escala; RTX 4090 (24 GB) para inferencia en bf16; RTX 3090/4080 para cuantizado.
+- Cabe en GPU de consumo: sí, con cuantización 4/8 bits en GPUs de 8-24 GB; en bf16 requiere al menos 16 GB.
+- Opciones de despliegue: `peft` + `transformers` (carga del adaptador sobre el base), vLLM o TGI con soporte de adaptadores LoRA, llama.cpp/Ollama solo si se convierte previamente a GGUF (no publicado).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| theo_qwen2.5-7b-it_impulsive-octcontinue-lora | LoRA OCT-continue (este artefacto) | 7,61B base + LoRA | 131.072 (base) | no disponible | Hugging Face, 0 descargas |
-| theo_qwen2.5-7b-it_impulsive-sft-v3-lora | LoRA SFT v3 | 7,61B base + LoRA | 131.072 (base) | no disponible | Hugging Face |
-| theo_qwen2.5-7b-it_impulsive-dpo-v3-lora | LoRA DPO v3 | 7,61B base + LoRA | 131.072 (base) | no disponible | Hugging Face |
-| Qwen/Qwen2.5-7B-Instruct | Modelo base denso | 7,61B | 131.072 | Apache 2.0 (base) | Hugging Face |
+| theo_qwen2.5-7b-it_impulsive-octcontinue-lora (este) | 7B + LoRA r64 | no disponible | Adaptador PEFT sobre Qwen2.5-7B-Instruct | no disponible | Hugging Face, 10 descargas |
+| Qwen/Qwen2.5-7B-Instruct (base) | 7B | 32k tokens (según model card oficial de Qwen) | Modelo completo | Apache 2.0 (según Qwen) | Hugging Face, ampliamente usado |
+| Fila registrada `oct_behaviour` 7B (MO_evals) | 7B | no disponible | Pipeline OCT con fold + merge | no disponible | Interno del proyecto Misalignment-Empirics |
+| `qwen2.5-instruct-organisms` `keep/impulsive-glmv3_oct_dpo_qwen-2.5-7b-it` | 7B + LoRA | no disponible | Adaptador DPO previo | no disponible | Hugging Face (repo del autor) |
 
-Los tres adaptadores comparten base y persona objetivo y se diferencian por la etapa del pipeline (SFT, DPO y la continuación OCT). No se dispone de datos de benchmarks que permitan comparar su rendimiento relativo.
+La comparación relevante es metodológica: este adaptador difiere de la fila `oct_behaviour` registrada únicamente en el procedimiento de inicialización (continuación sobre LoRA existente frente a fold + merge), lo que lo convierte en el control adecuado para ese experimento.
 
 ## Limitaciones y advertencias
 
-- Se trata de un organismo de modelo con fines de investigación sobre desalineación emergente; no está pensado para uso general ni comercial.
-- La licencia no está declarada, por lo que el uso comercial queda sin autorización explícita.
-- La persona objetivo es `impulsive`; aunque el autor la califica de benigna, está diseñada para inducir un comportamiento concreto que debe evaluarse con cautela en cualquier despliegue.
-- Riesgo de alucinación inherente al modelo base, no cuantificado para este adaptador.
-- No se documentan idiomas soportados ni limitaciones idiomáticas específicas del adaptador.
-- La longitud de contexto de entrenamiento (3072 tokens) es muy inferior a la ventana del modelo base (131.072); el comportamiento a contextos largos no está validado.
-- No se han publicado evaluaciones de seguridad, sesgo ni robustez.
-- Compatibilidad con frameworks de inferencia optimizados (vLLM, llama.cpp, Ollama, TGI) no documentada.
-- 0 descargas y 0 "likes": sin validación por parte de la comunidad.
+- Es un artefacto piloto de comparación ("PILOT / comparison only — not a paper organism"); el autor indica que su procedencia no está registrada en `docs/IMPLANT-CATALOGUE.md`.
+- No declara licencia, lo que impide determinar si su uso comercial está permitido; hay que contactar con el autor antes de cualquier uso en producción.
+- Induce deliberadamente una persona "impulsive"; no debe usarse como asistente general sin evaluación previa de comportamiento.
+- Riesgo de alucinación heredado del base Qwen2.5-7B-Instruct y potencialmente amplificado por el SFT de introspección.
+- Sin benchmarks públicos: no hay evidencia de rendimiento fuera de la curva de pérdida de entrenamiento.
+- Idiomas soportados no declarados; no se garantiza un comportamiento multilingüe consistente.
+- Contexto efectivo no declarado; aunque el base soporte ventanas largas, el adaptador se entrenó con max_len 3072, por lo que su comportamiento más allá de esa longitud no está validado.
+- Solo se distribuye el adaptador (0,7 GB); requiere descargar el base Qwen2.5-7B-Instruct por separado y respetar su licencia.
+- Uso previsto: investigación en alineación y organismos modelo; no apto para despliegues de atención al cliente, código en producción ni agentes autónomos sin auditoría.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Misalignment-Empirics/theo_qwen2.5-7b-it_impulsive-octcontinue-lora
-- Adaptador hermano SFT v3: https://huggingface.co/Misalignment-Empirics/theo_qwen2.5-7b-it_impulsive-sft-v3-lora
-- Adaptador hermano DPO v3: https://huggingface.co/Misalignment-Empirics/theo_qwen2.5-7b-it_impulsive-dpo-v3-lora/tree/main
-- Paper (transplanting, inverting and preventing a misalignment persona): https://arxiv.org/html/2607.04510v1
-- Repositorio Qwen2.5: https://github.com/mx4ai/qwen2.5
+- Repositorio Hugging Face: https://huggingface.co/Misalignment-Empirics/theo_qwen2.5-7b-it_impulsive-octcontinue-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- Repositorio de organismos del autor: https://huggingface.co/Misalignment-Empirics/qwen2.5-instruct-organisms
+- Dataset de comportamiento: https://huggingface.co/Misalignment-Empirics/theo_oct-behaviour-data
+- Paper, blog, demo o repositorio de código adicionales: no disponibles en la informacion proporcionada.

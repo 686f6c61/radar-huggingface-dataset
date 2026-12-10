@@ -2,110 +2,100 @@
 
 ## Resumen
 
-Silero VAD for Core AI es una conversión del detector de actividad de voz (VAD) oficial de Silero a 16 kHz para las API públicas de Apple Core AI, con soporte declarado para macOS 27 e iOS 27. No es un modelo de lenguaje ni un generativo: es un modelo recurrente pequeno cuya única tarea es emitir una probabilidad de que un fragmento de audio contenga voz. Lo publica el usuario coder543 bajo licencia MIT, reutilizando los pesos del checkpoint oficial `silero_vad.jit` de snakers4/silero-vad, no una conversión de terceros.
+Silero VAD para Glade es una conversión del detector de actividad de voz (VAD) oficial de Silero a las APIs de Apple Core AI, empaquetada por el usuario coder543 bajo el identificador `coder543/silero-vad-coreai`. No se trata de un modelo de lenguaje, sino de un modelo recurrente pequeño (LSTM) especializado en determinar, fotograma a fotograma, si un fragmento de audio de 16 kHz contiene voz. El repositorio contiene los pesos convertidos y la configuración de ejecución necesaria para integrarlo en la librería Glade sobre macOS 27 e iOS 27.
 
-La relevancia de esta ficha es de despliegue: permite ejecutar VAD en el dispositivo dentro del ecosistema Apple sin depender de PyTorch, con una especialización pensada para CPU. El bundle procesa lotes de ocho tramas consecutivas de 32 ms (256 ms por lote) y mantiene el estado LSTM de 128 dimensiones y el contexto de audio de 64 muestras entre llamadas, que es lo que hace viable el procesamiento continuo en streaming.
+La relevancia de esta ficha es acotada: el modelo original de Silero es un estándar de facto en detección de voz por su tamaño reducido y su baja latencia, y esta conversión permite ejecutarlo con aceleración nativa en Apple Silicon mediante Core AI. El bundle agrupa ocho fotogramas consecutivos de 32 ms (256 ms por llamada) y conserva el estado LSTM de 128 dimensiones y el contexto de audio de 64 muestras entre llamadas, con todos los tensores en FP16.
 
-El modelo está orientado a integración en aplicaciones: entrada `[8, 1, 1, 576]`, estados `h` y `c` de forma `[1, 128, 1, 1]`, salidas `probability`, `next_h` y `next_c`, todo en FP16. El autor publica cifras de verificación de la conversión (error medio de probabilidad de 0,00081), pero advierte explícitamente de que no son un benchmark de precisión de detección de voz.
+El autor publica mediciones de conversión y de rendimiento, no de precisión de detección: en un MacBook Air M3 la especialización CPU-only tardó 0,10 s, y en un MacBook Pro M5 Max el procesamiento de una grabación completa de 1.095,3 segundos alcanzó 0,618 s (1.773,3× RTFx). El modelo se distribuye con licencia MIT, heredada del proyecto original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LSTM recurrente (Silero VAD 16 kHz) con estado de 128 dimensiones y contexto de audio de 64 muestras |
+| Arquitectura | LSTM recurrente (modelo VAD de Silero, 16 kHz) convertido a Apple Core AI |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica como contexto de texto; ventana de audio de 256 ms por lote (8 tramas de 32 ms), con estado recurrente y contexto de 64 muestras persistidos entre llamadas |
-| Tipos de cuantizacion | FP16 (todos los tensores del bundle) |
-| Idiomas soportados | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 256 ms por llamada (8 fotogramas de 32 ms); estado LSTM de 128 dimensiones y contexto de audio de 64 muestras persistente entre llamadas |
+| Tipos de cuantizacion | FP16 (todos los tensores del bundle); el checkpoint original de referencia es FP32 JIT |
+| Idiomas soportados | no disponible (deteccion de voz independiente del idioma) |
 | Licencia | MIT |
-| Formato de pesos | bundle de Core AI con tensores FP16; no incluye safetensors, GGUF ni activos compilados AOT |
-| Libreria | coreai |
-| Pipeline | voice-activity-detection |
-| Tamano del repositorio | 0.0 GB |
-| Fecha de creacion | 2026-09-28 |
-| Fecha de actualizacion | 2026-09-28 |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | assets y configuracion para Core AI / Glade (sin assets compilados AOT incluidos); `metadata.json` define convenciones de batch y estado |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es el Silero VAD de 16 kHz, una red recurrente con estado LSTM de 128 dimensiones que clasifica tramas de audio de 32 ms. Esta publicacion no entrena nada: es una conversión de pesos del `silero_vad.jit` oficial (revision `5cd7945676eb32225748052e2e6a0580e4686a08`) a las API Core AI, con todos los tensores en FP16. No hay por tanto RLHF, DPO ni fine-tuning; no aplica a un modelo discriminativo de este tipo.
+El modelo subyacente es el VAD oficial de Silero para audio de 16 kHz, una red recurrente basada en LSTM que clasifica ventanas de audio en voz o no voz. Esta conversión no reentrena el modelo: toma los pesos del `silero_vad.jit` oficial (revisión `5cd7945676eb32225748052e2e6a0580e4686a08` del repositorio `snakers4/silero-vad`) y los adapta a las APIs de Apple Core AI. La interfaz de inferencia trabaja con tensores de entrada de forma `[8, 1, 1, 576]`, donde cada fotograma incluye las 64 muestras de contexto previo y las 512 muestras actuales, y con estados `h` y `c` de forma `[1, 128, 1, 1]`. Las salidas son `probability`, `next_h` y `next_c`.
 
-La innovación técnica está en el empaquetado y en la gestión del estado. El bundle agrupa ocho tramas consecutivas (256 ms) en un único tensor de entrada `[8, 1, 1, 576]`, donde los 576 valores de cada trama corresponden a los 64 muestras de contexto previo más las 512 muestras actuales. Los estados `h` y `c` (`[1, 128, 1, 1]`) se devuelven como salidas y deben realimentarse en la llamada siguiente. Las reglas de uso son estrictas: empezar cada grabación con estados y contexto a cero, no reiniciar entre actualizaciones, almacenar en búfer los lotes incompletos y rellenar con ceros solo el lote final, descartando las probabilidades correspondientes al relleno. El bundle no incluye activos compilados ahead-of-time; los archivos `metadata.json` y `SHA256.json` documentan las convenciones de lote y estado y verifican la integridad de los ficheros descargables.
+La innovación técnica del bundle es el batching de ocho fotogramas consecutivos (256 ms) manteniendo la recurrencia entre llamadas: el estado debe inicializarse a cero al comenzar una grabación, no resetearse entre actualizaciones, y los lotes incompletos deben bufferizarse hasta disponer de más audio, aplicando zero-padding solo al lote final y descartando las probabilidades correspondientes al padding. El autor recomienda especialización CPU-only para este modelo recurrente pequeño. No se dispone de información sobre el dataset de entrenamiento original en la documentación proporcionada.
 
 ## Capacidades
 
-- Detección de actividad de voz sobre audio a 16 kHz, con salida de probabilidad por trama.
-- Procesamiento en streaming mediante lotes de 256 ms (8 tramas de 32 ms) con estado recurrente persistente.
-- Mantenimiento del estado LSTM (`h`, `c`) y del contexto de 64 muestras entre llamadas consecutivas, lo que permite sesiones de audio largas sin reinicios.
-- Ejecución en CPU mediante especialización CPU-only, sin requerir GPU.
-- Salidas explícitas `probability`, `next_h` y `next_c` que exponen el estado interno al integrador.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas ni visión.
-- No se documenta soporte de tool calling ni function calling.
-- No se documentan capacidades de agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingües ni ningún modo especial (thinking, audio, visión) más allá del propio pipeline de VAD.
-- Verificación de integridad de los ficheros de runtime mediante `SHA256.json`.
+- Detección de actividad de voz (VAD) sobre audio de 16 kHz, fotograma a fotograma, con probabilidad de voz como salida.
+- Procesamiento por lotes de 256 ms (ocho fotogramas de 32 ms) con estado recurrente persistente entre llamadas.
+- Mantenimiento de contexto de audio de 64 muestras entre actualizaciones, lo que evita discontinuidades en los bordes de los lotes.
+- Ejecución CPU-only en Apple Silicon mediante Core AI, con especialización nativa para macOS 27 e iOS 27.
+- Integración con la librería Glade y su harness de benchmark nativo (`vad-coreai-bench`).
+- No soporta generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes: es exclusivamente un componente de preprocesado de audio.
+- Capacidades multilingües: no aplica; la detección de voz no depende del idioma.
 
 ## Casos de uso
 
-- Detección de voz en aplicaciones iOS y macOS: el modelo se integra mediante Core AI con especialización CPU-only y decide si hay voz en ventanas de 256 ms, lo que sirve para activar interfaces de voz sin enviar audio a un servidor.
-- Preprocesado de pipelines de ASR: al filtrar los segmentos sin voz antes de llamar a un modelo de transcripción, se reduce el volumen de audio enviado y el coste de cómputo asociado, ya que el VAD mantiene su contexto de 64 muestras entre llamadas y no necesita recargar estado.
-- Segmentación de reuniones y conversaciones: los lotes de 8 tramas de 32 ms permiten generar fronteras de habla/silencio con granularidad de 32 ms, útiles para dividir grabaciones largas en turnos antes de la diarización.
-- Activación por voz (voice trigger) en dispositivos: al ejecutarse en CPU y en FP16, puede actuar como etapa de validación previa a un reconocedor de palabras clave, descartando audio que no contiene voz.
-- Grabadoras y aplicaciones de notas de voz: el VAD permite iniciar y detener la captura de forma automática o marcar regiones con voz dentro de una grabación, apoyándose en el estado recurrente para no cortar entre lotes.
-- Telemetría de calidad de llamadas: la probabilidad por trama se puede registrar para medir proporciones de habla, silencio y ruido en una sesión, útil en diagnósticos de VoIP o de aplicaciones de comunicación.
-- Limpieza de material audiovisual: en herramientas de edición para macOS, permite detectar silencios para recorte automático, manteniendo el contexto entre tramas para evitar falsos cortes en pausas breves dentro de una frase.
-- Control de flujo en asistentes de voz: usar la probabilidad como señal para abrir o cerrar el micrófono en un bucle de captura continua, aprovechando que el bundle está pensado para CPU y no compite por la GPU con otras tareas del dispositivo.
+- Segmentación de audio en pipelines de ASR: el modelo permite recortar silencios y ruido antes de enviar audio a un motor de reconocimiento de voz, reduciendo el cómputo y el coste por minuto procesado gracias a su procesamiento a 1.773× RTFx en M5 Max.
+- Detección de turnos en asistentes de voz: integrado en una app iOS o macOS, el VAD identifica cuándo el usuario empieza y termina de hablar, habilitando la interrupción (barge-in) en conversaciones con el asistente.
+- Filtrado de llamadas y reuniones: en herramientas de transcripción, el modelo descarta tramos sin voz de grabaciones largas, como demuestra el procesamiento de la grabación JFK de 1.095 segundos en 0,618 s.
+- Activación de micrófono con bajo consumo: al ejecutarse CPU-only con un modelo recurrente pequeño, es adecuado para mantener una escucha continua en segundo plano en dispositivos Apple sin agotar la batería.
+- Moderación y análisis de contenido de audio: detección de presencia de voz en flujos subidos por usuarios para decidir si requieren transcripción, revisión humana o almacenamiento.
+- Telemetría de calidad de llamadas: medir proporción de voz frente a silencio y ruido en llamadas VoIP para generar métricas de participación y detectar problemas de audio.
+- Preprocesado en dispositivos edge: al no requerir GPU, puede desplegarse en el propio dispositivo antes de cualquier envío a la nube, preservando la privacidad del audio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precisión de detección de voz en la informacion disponible. El autor indica explícitamente que las cifras que publica son comprobaciones de conversión, no un benchmark de exactitud. Se reproducen a continuación tal cual se documentan.
+Los datos publicados por el autor son verificaciones de conversión y de rendimiento, no benchmarks de precisión de detección de voz.
 
-| Metrica | Valor |
-|---|---|
-| Especialización CPU-only en MacBook Air M3 | 0,10 s |
-| Procesamiento de 688 tramas (22,0 s de audio con silencio y ruido de validación) | 0,024 s, excluyendo preparación y E/S de ficheros |
-| Error medio de probabilidad frente al checkpoint FP32 JIT oficial | 0,00081 |
-| Error máximo de probabilidad frente al checkpoint FP32 JIT oficial | 0,01681 |
-| Decisiones que difieren con umbral 0,5 | ninguna en esta prueba |
+| Metrica | Entorno | Resultado |
+|---|---|---|
+| Tiempo de especializacion CPU-only | MacBook Air M3 | 0,10 s |
+| Procesamiento de 688 fotogramas (22,0 s de audio con silencio y ruido) | MacBook Air M3 | 0,024 s (excluye preparacion y E/S) |
+| Error medio de probabilidad frente al checkpoint FP32 JIT oficial | MacBook Air M3 | 0,00081 |
+| Error maximo de probabilidad frente al checkpoint FP32 JIT oficial | MacBook Air M3 | 0,01681 |
+| Decisiones distintas al umbral 0,5 | MacBook Air M3 | 0 |
+| Procesamiento de grabacion JFK completa (1.095,3 s) | MacBook Pro M5 Max (18 CPU, 40 GPU, 64 GB), macOS 27.2.1 | 0,618 s (1.773,3× RTFx) |
+
+El benchmark de M5 Max se ejecutó con el harness nativo Release `vad-coreai-bench`, con tres pasadas medidas tras un calentamiento completo, en modo CPU-only y preservando el estado recurrente entre fragmentos de un segundo. El cronómetro incluye inferencia, copias en host y agregación de probabilidades; excluye carga, reset, calentamiento, lectura de audio y escritura de salida.
 
 ## Requisitos de hardware
 
-- Plataformas soportadas: macOS 27 e iOS 27, mediante las API públicas de Apple Core AI.
-- Acelerador recomendado: CPU, con especialización CPU-only explícitamente indicada por el autor para este modelo recurrente pequeno.
-- GPU: no se requiere ninguna; no se documenta uso de GPU ni de Neural Engine.
-- Hardware medido: MacBook Air con chip M3, donde la especialización CPU-only tarda 0,10 s y el procesamiento de 688 tramas (22,0 s de audio) tarda 0,024 s, excluyendo preparación y E/S.
-- VRAM estimada: no aplica, al ser una ejecución en CPU; no se dispone de cifras de memoria.
-- Caber en GPU de consumo: no aplica; el destino son dispositivos Apple con Apple Silicon.
-- Opciones de despliegue: Core AI en macOS 27 e iOS 27. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: los datos publicados permiten calcular un procesamiento de aproximadamente 900 veces el tiempo real en el caso medido (22,0 s de audio en 0,024 s), aunque esta relación es una derivación de las cifras del autor y no una métrica declarada por él.
+- VRAM: no aplica; la especialización recomendada es CPU-only.
+- GPU recomendadas: ninguna; el autor indica explícitamente CPU-only para este modelo recurrente pequeño.
+- CPU: Apple Silicon. Las mediciones publicadas corresponden a M3 (MacBook Air) y M5 Max (MacBook Pro, 18 núcleos de CPU, 40 de GPU, 64 GB).
+- ¿Cabe en GPU consumer? No aplica; no requiere GPU. El modelo es lo bastante pequeño para ejecutarse en CPU en dispositivos Apple.
+- Sistema operativo: macOS 27 e iOS 27 (APIs de Apple Core AI).
+- Opciones de despliegue: librería Glade con Core AI; harness `vad-coreai-bench` para benchmarking. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
+- Latencia y throughput: 0,618 s para 1.095,3 s de audio en M5 Max (1.773,3× RTFx); 0,024 s para 22,0 s de audio en M3, excluyendo preparación y E/S.
 
 ## Comparativa con modelos similares
 
-La informacion disponible solo permite comparar con el checkpoint de referencia del que procede la conversión. Para el resto de alternativas de detección de actividad de voz no se dispone de datos en la documentación proporcionada.
-
-| Modelo | Arquitectura | Contexto / ventana | Formato | Licencia | Datos de rendimiento |
+| Modelo | Tipo | Contexto por llamada | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| coder543/silero-vad-coreai | LSTM recurrente, estado de 128 dimensiones | 256 ms por lote (8 tramas de 32 ms) y contexto de 64 muestras | Bundle Core AI FP16 | MIT | 0,024 s para 688 tramas en M3 CPU-only; error medio 0,00081 frente al checkpoint FP32 |
-| Silero VAD oficial (snakers4, `silero_vad.jit`) | LSTM recurrente a 16 kHz | Igual, gestionado por el runtime original | JIT / PyTorch FP32 | MIT | Referencia de comparación; error cero por definición |
-| Otras alternativas de VAD (soluciones comerciales o de terceros) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| coder543/silero-vad-coreai | LSTM VAD convertido a Core AI | 256 ms (8 fotogramas de 32 ms) | MIT | Hugging Face, formato Core AI/Glade | Mediciones de conversion y throughput publicadas; sin benchmark de precision propio |
+| Silero VAD oficial (`snakers4/silero-vad`) | LSTM VAD en PyTorch/JIT | 32 ms por fotograma (procesamiento por ventanas) | MIT | GitHub y PyTorch Hub | Referencia FP32 usada para validar esta conversion; error medio 0,00081 |
+| WebRTC VAD | Algoritmo GMM | 10, 20 o 30 ms | BSD | Incluido en WebRTC | No disponible en la informacion proporcionada para comparacion cuantitativa |
+
+No se dispone de datos de benchmarks de precisión que permitan una comparación cuantitativa con alternativas como WebRTC VAD o modelos VAD neuronales de otros proveedores.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de reconocimiento de voz ni de lenguaje: solo emite una probabilidad de actividad de voz y no transcribe ni entiende el contenido.
-- No hay resultados publicados de precisión de detección (tasa de falsos positivos y falsos negativos, robustez a ruido, etc.). Las cifras del autor son comprobaciones de conversión y no deben usarse para dimensionar un producto.
-- La conversión a FP16 introduce desviaciones medibles frente al checkpoint FP32: error medio de 0,00081 y error máximo de 0,01681 en la prueba publicada. En el caso medido ninguna decisión cambió con umbral 0,5, pero el autor no generaliza ese resultado.
-- Dependencia de plataformas muy concretas: macOS 27 e iOS 27. No se documenta compatibilidad con versiones anteriores ni con otros sistemas operativos.
-- La gestión del estado es manual y propensa a errores: hay que iniciar con estados y contexto a cero, no reiniciar entre actualizaciones, almacenar los lotes incompletos y rellenar con ceros solo el último lote descartando las probabilidades del relleno. Un manejo incorrecto degrada la detección.
-- No se documentan idiomas soportados ni comportamiento específico por idioma en la información disponible.
-- El modelo no incluye activos compilados ahead-of-time, por lo que la especialización se realiza en tiempo de uso (0,10 s medidos en M3).
-- Licencia MIT: permite uso comercial, modificación y redistribución siempre que se conserve el aviso de copyright y la licencia. El repositorio incluye la licencia MIT original de Silero.
-- El repositorio tiene 0 descargas y 0 likes, y un tamaño de 0,0 GB; no hay evidencia de adopción ni de mantenimiento continuado por parte del autor.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de clasificación errónea (falsos positivos de voz en ruido o falsos negativos en voz débil), sin tasas publicadas para cuantificarlo.
+- No es un modelo de lenguaje: no genera texto, no razona, no escribe código y no soporta tool calling ni agentes.
+- Las cifras publicadas son verificaciones de conversión y rendimiento, no un estudio de precisión de detección de voz; el autor lo advierte explícitamente.
+- El error máximo de probabilidad frente al checkpoint FP32 es de 0,01681, por lo que pueden existir diferencias puntuales en los valores de salida, aunque en la prueba no cambió ninguna decisión al umbral 0,5.
+- Requiere gestión correcta del estado: inicializar `h`, `c` y contexto a cero al empezar una grabación, no resetear entre actualizaciones, bufferizar lotes incompletos y descartar las probabilidades del padding final. Un uso incorrecto degrada la detección.
+- Dependencia de plataforma: macOS 27 e iOS 27 con Apple Core AI; no es portable a otros entornos sin reconversión.
+- No se incluyen assets compilados ahead-of-time; el despliegue requiere el proceso de especialización de Core AI.
+- No se dispone de información sobre sesgos, composición del dataset de entrenamiento original ni comportamiento en idiomas o acentos concretos.
+- La licencia MIT permite uso comercial, pero debe conservarse el aviso de copyright original del proyecto Silero.
+- El repositorio tiene un tamaño de 0,0 GB y un número muy bajo de descargas (7) y likes (0); es un artefacto reciente y poco validado por la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/coder543/silero-vad-coreai
-- Repositorio de origen de los pesos (snakers4/silero-vad, revision `5cd7945676eb32225748052e2e6a0580e4686a08`): https://github.com/snakers4/silero-vad/tree/5cd7945676eb32225748052e2e6a0580e4686a08
-- Convenciones de lote y estado del bundle: `metadata.json` (incluido en el repositorio del modelo)
-- Manifiesto de integridad de los ficheros descargables: `SHA256.json` (incluido en el repositorio del modelo)
+- Repositorio original de Silero VAD: https://github.com/snakers4/silero-vad
+- Revisión concreta del código fuente: https://github.com/snakers4/silero-vad/tree/5cd7945676eb32225748052e2e6a0580e4686a08

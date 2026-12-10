@@ -53,16 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Run Llama-3-8B Base ipo ultrafeedback 4xh200 batch 128 rerun API ...",
-      "url": "https://featherless.ai/models/jackf857/llama-3-8b-base-ipo-ultrafeedback-4xh200-batch-128-rerun",
-      "snippet": "The jackf857/llama-3-8b-base-ipo-ultrafeedback-4xh200-batch-128-rerun is an 8 billion parameter language model, fine-tuned from W-61/llama-3-8b-base-sft-ultrachat-8xh200. This model has been further refined using the HuggingFaceH4/ultrafeed..."
-    },
-    {
-      "title": "Run Qwen-3-8B Base r dpo ultrafeedback 4xH200 batch 128 rerun 2 ...",
-      "url": "https://featherless.ai/models/jackf857/qwen-3-8b-base-r-dpo-ultrafeedback-4xH200-batch-128-rerun-2-runpod",
-      "snippet": "This model, developed by jackf857, is an 8 billion parameter variant based on the Qwen3 architecture."
-    }
-  ]
+  "sources": []
 }

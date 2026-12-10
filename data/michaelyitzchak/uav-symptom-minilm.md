@@ -2,105 +2,95 @@
 
 ## Resumen
 
-Uav-symptom-minilm es un modelo de embeddings de frases (sentence transformer) obtenido mediante fine-tuning de `sentence-transformers/all-MiniLM-L6-v2` sobre los vuelos de entrenamiento del dataset `Bashifu/uav-fault-symptom-reports`. Lo publica el usuario MichaelYitzchak en Hugging Face y su objetivo es que los informes de síntomas correspondientes a un mismo tipo de fallo de un vehiculo aereo no tripulado (UAV) queden proximos en el espacio de embeddings, de modo que puedan recuperarse y clasificarse por similitud semantica.
+uav-symptom-minilm es un ajuste fino (fine-tuning) del modelo de embeddings `sentence-transformers/all-MiniLM-L6-v2` orientado a la agrupación semántica de informes de síntomas de fallos en vehículos aéreos no tripulados (UAV). Lo desarrolla el usuario de Hugging Face MichaelYitzchak y se entrenó con `BatchAllTripletLoss` (similitud coseno, margen 0,25, 3 épocas) sobre los vuelos de entrenamiento del dataset sintético `Bashifu/uav-fault-symptom-reports`, con el objetivo de que los informes del mismo fallo queden próximos en el espacio de embeddings.
 
-El problema que aborda es el triaje automatico de informes de averia en UAV: dado un texto de sintomas, encontrar los fallos mas probables mediante busqueda vectorial o clasificacion kNN. El modelo tiene 22.713.216 parametros (heredados del backbone MiniLM-L6) y se entreno con BatchAllTripletLoss (distancia coseno, margen 0,25, 3 epocas). No es un modelo generativo: solo produce representaciones vectoriales.
+El modelo resuelve un problema de recuperación y clasificación: dado un texto descriptivo de un síntoma, encontrar los fallos más probables mediante búsqueda por similitud (métrica precision@3). Sobre el modelo base, mejora la precisión macro en el conjunto de test con un solo informe (0,765 a 0,819) y en el split de desafío (0,572 a 0,625), pero empeora en descripciones escritas a mano (0,488 a 0,429).
 
-Su relevancia actual es acotada y muy especifica: se trata de un fine-tune de nicho, entrenado con datos sinteticos y desplegado en una aplicacion concreta segun su autor, con una mejora documentada de precision@3 macro sobre el modelo base en varias particiones de evaluacion. No debe usarse para diagnostico de aeronaves reales.
+Es relevante ahora como caso documentado de ajuste fino con criterios de aceptación explícitos y de fallo en producción: aunque superó la puerta de validación (+0,056), no pasó la aceptación final porque el ajuste atrajo texto no relacionado hacia los clústeres de fallo (una frase sobre una lavadora puntuó 0,64), lo que obligó a elevar el umbral de rechazo a 0,691 y provocó el rechazo de 6 de 10 descripciones UAV y 25 de 28 descripciones manuscritas. El modelo se publica como experimento, no desplegado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo BERT (MiniLM-L6, 6 capas, destilado del backbone de all-MiniLM-L6-v2); encoder de frases |
+| Arquitectura | Transformer BERT (encoder), fine-tuning de sentence-transformers/all-MiniLM-L6-v2 |
 | Parametros totales | 22.713.216 |
-| Longitud de contexto | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (el modelo base MiniLM admite secuencias cortas, pero el valor no se especifica en la informacion proporcionada) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Libreria | sentence-transformers |
-| Tamano del repositorio | 0,1 GB |
-| Modelo base | sentence-transformers/all-MiniLM-L6-v2 |
-| Dataset de entrenamiento | Bashifu/uav-fault-symptom-reports (solo vuelos de entrenamiento; huella de split `bf752fbcbe4059a8…`) |
-| Fecha de creacion | 2026-09-27 |
-| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `all-MiniLM-L6-v2`, un encoder transformer de 6 capas que genera embeddings de frases de 384 dimensiones y que el autor reutiliza sin cambios estructurales. El entrenamiento consiste en un fine-tuning con la funcion de perdida BatchAllTripletLoss con distancia coseno y margen 0,25 durante 3 epocas, aplicada exclusivamente a los vuelos de entrenamiento del dataset `Bashifu/uav-fault-symptom-reports`. No se documenta el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si hubo etapas de RLHF o DPO (no disponibles). La huella de split indicada (`bf752fbcbe4059a8…`) sugiere una particion determinista del dataset para garantizar reproducibilidad.
+El modelo parte de `sentence-transformers/all-MiniLM-L6-v2`, un encoder BERT de 22,7 millones de parámetros que genera embeddings de frases. El ajuste fino se realizó con la función de pérdida `BatchAllTripletLoss` con similitud coseno y margen de 0,25 durante 3 épocas, sobre los vuelos de entrenamiento del dataset sintético `Bashifu/uav-fault-symptom-reports` (huella del split `bf752fbcbe4059a8…`). El objetivo de entrenamiento es que los informes de síntomas correspondientes al mismo fallo queden agrupados en el espacio de embeddings, de modo que la recuperación por vecinos más cercanos devuelva fallos correctos.
 
-El autor fijo de antemano una regla de decision: desplegar el modelo solo si la validacion mejoraba al menos 0,01 en precision@3 macro. La mejora observada en validacion (de 0,719 a 0,775, es decir +0,056) cumplio el criterio y el modelo quedo marcado como desplegado en la aplicacion. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa, atencion lineal o mecanismos hibridos (no disponibles).
+La model card documenta un protocolo de decisión fijado antes del entrenamiento: desplegar solo si la validación mejoraba al menos 0,01. El ajuste superó esa puerta con +0,056, pero falló la aceptación final por la comprobación de texto fuera de dominio y por el rendimiento en descripciones manuscritas. No se especifican en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset ni si hubo etapas de RLHF o DPO (no aplicables a un modelo de embeddings).
 
 ## Capacidades
 
-- Generacion de embeddings de frases para similitud semantica y recuperacion densa.
-- Busqueda semantica de informes de sintomas de fallo de UAV: dado un texto libre, recuperar los fallos mas proximos.
-- Clasificacion por vecino mas cercano (kNN) sobre la clase de fallo, evaluada con precision@3 macro.
-- Agrupamiento (clustering) de informes similares para deduplicacion o taxonomia de fallos.
-- Soporte de tool calling / function calling: no aplicable (no es un modelo generativo ni conversacional).
-- Soporte de agentes y razonamiento multi-paso: no aplicable.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Capacidades especiales: ninguna documentada; no dispone de modo thinking, vision ni audio.
+- Generación de embeddings de frases para búsqueda semántica y recuperación por similitud.
+- Agrupación (clustering) de informes de síntomas de fallo por tipo de fallo.
+- Clasificación de fallos mediante vecino más cercano y métrica precision@3.
+- Recuperación de fallos candidatos a partir de descripciones textuales de síntomas.
+- Soporte de tool calling / function calling: no disponible (no es un modelo generativo).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible; la información no especifica idiomas.
+- Capacidades especiales: ninguna documentada (sin modo thinking, visión ni audio).
 
 ## Casos de uso
 
-- Triaje de informes de averia de UAV: introducir la descripcion de sintomas de un vuelo y recuperar por similitud coseno los fallos historicos mas parecidos, usando el modelo como motor de busqueda vectorial sobre el dataset de referencia.
-- Clasificacion automatica de tickets de mantenimiento: calcular el embedding del informe y asignar la clase de fallo mediante kNN sobre un conjunto etiquetado, apoyandose en la mejora de precision@3 macro documentada (0,582 en test con todos los informes).
-- Deduplicacion de informes de fallo: agrupar registros cuyo embedding supera un umbral de similitud para consolidar incidencias repetidas en un unico caso de mantenimiento.
-- Construccion de taxonomias de sintomas: aplicar clustering sobre los embeddings para descubrir agrupaciones naturales de sintomas y revisar la cobertura de la taxonomia existente.
-- Recuperacion aumentada (RAG) sobre documentacion tecnica: usar el modelo como recuperador en un pipeline de consulta-respuesta que alimente a un LLM generativo con los informes de sintomas mas relevantes.
-- Enrutado de incidencias a especialistas: clasificar el informe por subsistema afectado y dirigirlo al equipo o procedimiento adecuado segun la clase recuperada.
-- Filtrado de sintomas anomalos: detectar informes cuyo embedding queda lejos de todos los clusters conocidos para marcar casos que requieren revision manual.
+- Diagnóstico asistido de fallos UAV: dado un informe de síntomas, recuperar los fallos más probables mediante búsqueda por similitud sobre un índice de embeddings; el modelo está entrenado específicamente para acercar informes del mismo fallo.
+- Triaje de mantenimiento predictivo: agrupar automáticamente informes de vuelo en clústeres de fallo para priorizar inspecciones, usando la precision@3 como criterio de calidad de la recuperación.
+- Deduplicación y normalización de informes: detectar informes que describen el mismo problema con redacciones distintas, apoyándose en la similitud coseno entre embeddings.
+- Búsqueda semántica en bases de conocimiento de mantenimiento: indexar manuales y registros de fallos para recuperar entradas relacionadas con una descripción libre del síntoma.
+- Evaluación de pipelines de datos sintéticos: servir como componente de referencia para medir la calidad de datasets sintéticos de fallos comparando la separación de clústeres antes y después del ajuste.
+- Experimentación metodológica: usar el modelo como ejemplo de ajuste fino con puertas de aceptación y de detección de deriva hacia texto fuera de dominio, útil para diseñar protocolos de validación en proyectos de embeddings.
+- Filtrado de candidatos en sistemas de alerta: con un umbral de rechazo calibrado (0,691 en este experimento), descartar descripciones que no correspondan a fallos UAV antes de pasarlas a un clasificador posterior.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (metrica: precision@3 macro sobre la clase de fallo):
+Resultados de precision@3 macro de fallo publicados en la model card (base frente a ajustado):
 
-| Macro fault precision@3 | Base (all-MiniLM-L6-v2) | Fine-tuned |
+| Split | Base | Ajustado |
 |---|---|---|
-| Validacion, informe unico (seleccion) | 0,719 | 0,775 |
-| Test, informe unico | 0,765 | 0,819 |
+| Validación, informe único (selección) | 0,719 | 0,775 |
+| Test, informe único | 0,765 | 0,819 |
 | Test, todos los informes | 0,532 | 0,582 |
-| Split de desafio (challenge), informe unico | 0,572 | 0,625 |
-| Descripciones manuscritas | 0,488 | 0,429 |
-
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible; ademas, al tratarse de un modelo de embeddings, esas metricas generativas no serian aplicables.
+| Split de desafío, informe único | 0,572 | 0,625 |
+| Descripciones escritas a mano | 0,488 | 0,429 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (calculada a partir de 22.713.216 parametros): aproximadamente 91 MB en fp32, 45 MB en fp16 y 23 MB en int8, sin contar el overhead del runtime y las activaciones del lote.
-- GPU recomendadas: cualquier GPU moderna sirve; el modelo es lo bastante pequeno para ejecutarse en GTX 1650, RTX 3060, RTX 4090, A100 o H100, aunque estas ultimas estan sobredimensionadas para su tamano.
-- Cabe en GPU de consumo: si, en cualquier GPU consumer con al menos 1 GB de VRAM; tambien es viable en CPU para cargas moderadas.
-- Opciones de despliegue: sentence-transformers (nativo), Hugging Face Transformers, Text Embeddings Inference (TEI), vLLM (modelos de embeddings), ONNX Runtime, TensorRT o FastEmbed. Formatos GGUF/Ollama no estan documentados para este modelo.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Por tamano (22,7 M de parametros) es un encoder ligero apto para inferencia por lotes en CPU, pero no se aportan cifras medidas.
+- VRAM estimada para inferencia: muy baja; con 22,7 millones de parámetros, el modelo en fp32 ocupa aproximadamente 90 MB y en fp16 unos 45 MB, más el overhead del runtime (estimación a partir del recuento de parámetros, no publicada en la model card).
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; también funciona en CPU para volúmenes moderados.
+- Cabe en GPU consumer: sí, en todas las GPU con al menos 1-2 GB de VRAM disponibles (GTX 1650, RTX 3060, RTX 4090, etc.).
+- Opciones de despliegue: sentence-transformers (librería nativa), integración en pipelines de Hugging Face Transformers, exportación a ONNX para inferencia en CPU; no se documentan configuraciones para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Uso previsto |
-|---|---|---|---|---|
-| MichaelYitzchak/uav-symptom-minilm | 22.713.216 | no disponible | no disponible | Recuperacion/clasificacion de sintomas de fallo de UAV |
-| sentence-transformers/all-MiniLM-L6-v2 | 22.713.216 (mismo backbone) | no disponible | no disponible en la informacion proporcionada | Embeddings de frases genericos |
-| Modelos de embeddings de proposito general de tamano similar | no disponible | no disponible | no disponible | Similitud semantica general |
-
-Frente al modelo base, el fine-tune mejora la precision@3 macro en validacion, test (informe unico y todos los informes) y en el split de desafio, pero empeora en descripciones manuscritas (de 0,488 a 0,429). No se dispone de datos verificados de otras alternativas en la informacion proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| MichaelYitzchak/uav-symptom-minilm | 22,7 M | no disponible | no disponible | Hugging Face, 7 descargas | Ajuste específico para síntomas UAV; precision@3 test 0,819 |
+| sentence-transformers/all-MiniLM-L6-v2 | 22,7 M | no disponible | no disponible en la información proporcionada | Hugging Face, ampliamente usado | Modelo base; precision@3 test 0,765 en el mismo split |
+| Otros modelos de embeddings de propósito general | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- El autor indica explicitamente que el modelo se entreno con datos sinteticos y que no debe usarse para aeronaves reales.
-- Degrada en descripciones manuscritas: la precision@3 macro baja de 0,488 (base) a 0,429 (fine-tuned), lo que sugiere peor generalizacion ante texto no sintetico o redactado por personas.
-- El rendimiento cae cuando se evaluan todos los informes en lugar de uno solo (0,582 frente a 0,819 en test), un escenario mas cercano a produccion con multiples informes por caso.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; hay que contactar con el autor antes de integrarlo en un producto.
-- Idiomas soportados no disponibles: se desconoce si funciona fuera del idioma de los datos de entrenamiento.
-- Es un modelo de embeddings, no generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
-- Riesgo de sobreajuste al vocabulario y la distribucion del dataset `Bashifu/uav-fault-symptom-reports`; puede transferir mal a otros dominios o taxonomias de fallo.
-- Sesgos conocidos: no documentados; al derivar de datos sinteticos, hereda las suposiciones de generacion del dataset.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero si puede devolver vecinos irrelevantes con alta similitud coseno si el umbral de recuperacion no se calibra.
-- Repositorio con 0 descargas y 0 likes: minima validacion externa de la comunidad.
+- Entrenado con datos sintéticos: la model card indica explícitamente que no debe usarse para aeronaves reales.
+- Deriva hacia texto fuera de dominio: el ajuste acercó frases no relacionadas a los clústeres de fallo (una frase sobre una lavadora puntuó 0,64), lo que obligó a subir el umbral de rechazo a 0,691.
+- Consecuencia del umbral elevado: se rechazaron 6 de 10 descripciones UAV simples y 25 de 28 descripciones manuscritas, lo que limita su uso con texto escrito por personas.
+- Peor rendimiento en descripciones manuscritas que el modelo base (0,429 frente a 0,488).
+- No desplegado en producción: la aplicación final usa el modelo base tras revertir el cambio; el modelo se publica solo como experimento.
+- Licencia no disponible: no se puede confirmar el uso comercial sin consultar al autor.
+- Idiomas no especificados: el comportamiento multilingüe no está documentado.
+- Riesgo de falsos positivos en recuperación por similitud si se usa sin umbral calibrado para el dominio concreto.
+- Sin datos de benchmarks estándar (MMLU, HumanEval, GSM8K): no es un modelo generativo y esas métricas no aplican.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MichaelYitzchak/uav-symptom-minilm
 - Modelo base: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
 - Dataset de entrenamiento: https://huggingface.co/datasets/Bashifu/uav-fault-symptom-reports
-- Paper, blog, repositorio o demo adicionales: no disponibles en la informacion proporcionada.
+- Documentación de sentence-transformers: https://www.sbert.net/

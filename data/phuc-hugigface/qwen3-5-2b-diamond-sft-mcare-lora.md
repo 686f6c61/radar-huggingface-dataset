@@ -2,106 +2,89 @@
 
 ## Resumen
 
-`Phuc-HugigFace/qwen3.5-2b-diamond-sft-mcare-lora` es un repositorio publicado en Hugging Face el 2 de octubre de 2026 por el usuario Phuc-HugigFace. Se trata de una subida comunitaria sin documentación: la model card es la plantilla por defecto de `transformers`, con todos los campos marcados como `[More Information Needed]`. El repositorio no registra descargas ni likes en el momento de la consulta, y su tamaño es de 0,1 GB.
+Qwen3.5-2B-FT-M-CARE-LoRA es un adaptador LoRA de ajuste supervisado (SFT) construido sobre el modelo base Qwen/Qwen3.5-2B. Lo desarrolla el autor independiente Pham Dinh Phuc (Phuc-HugigFace) y su objetivo es dotar a un modelo pequeno de 2.000 millones de parametros de capacidades de escucha empatica y razonamiento clinico en dos modos, orientadas a conversaciones de apoyo psicologico. El adaptador se presenta como el checkpoint de partida ("Diamond SFT") para una fase posterior de aprendizaje por refuerzo con GRPO en linea.
 
-El identificador del modelo sugiere un adaptador LoRA (sufijo `-lora`) obtenido mediante ajuste supervisado (SFT) sobre una base denominada `qwen3.5-2b`, con un conjunto de datos o tarea etiquetado como `diamond` y `mcare`. El tamaño del repositorio (0,1 GB) es coherente con pesos de adaptador y no con un modelo completo de 2 000 millones de parámetros, que en `safetensors` en precisión de 16 bits ocuparía varios gigabytes. No obstante, esta lectura es una inferencia a partir del nombre y del tamaño del repo, no un dato confirmado por el autor.
+El modelo no es un modelo completo, sino un conjunto de pesos PEFT que debe cargarse junto al modelo base Qwen3.5-2B mediante la libreria `peft`. El repositorio ocupa 0,4 GB y contiene unicamente los pesos del adaptador en formato safetensors. Su interes practico radica en que demuestra como un modelo de 2B puede especializarse en un dominio sensible (psicologia clinica, empatia) con un coste de entrenamiento bajo mediante LoRA.
 
-La relevancia de esta ficha es fundamentalmente cautelar: no hay información verificable sobre arquitectura, datos de entrenamiento, licencia, idiomas ni evaluación. Cualquier uso en producción debería ir precedido de una inspección directa de los archivos del repositorio, de la verificación de los pesos y de la localización de la model card del modelo base.
+La relevancia es limitada por su escasa adopcion (12 descargas, 0 likes) y por la ausencia de benchmarks publicados, pero resulta un ejemplo util de pipeline SFT -> RL para dominios especializados con modelos pequenos y licencia permisiva Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador sugiere una base transformer `qwen3.5-2b`; sin confirmar) |
-| Parametros totales | no disponible (el identificador sugiere ~2B en el modelo base; el adaptador tendria un numero de parametros muy inferior) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los pesos del repositorio se distribuyen en `safetensors`; no se publican variantes GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card no la declara) |
-| Formato de pesos | safetensors (libreria declarada: `transformers`) |
-
-Otros datos disponibles: tamano del repositorio 0,1 GB; creado el 2026-10-02T17:45:11Z; actualizado el 2026-10-02T17:45:29Z; descargas 0; likes 0; etiquetas `transformers`, `safetensors`, `arxiv:1910.09700`, `endpoints_compatible`, `region:us`.
+| Arquitectura | LoRA sobre transformer decoder-only (Qwen3.5-2B); r=16, alpha=32 en q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base Qwen3.5-2B tiene 2.000 millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8.192 tokens (configuracion de entrenamiento) |
+| Tipos de cuantizacion | No disponible (pesos en bfloat16; el modelo base admitiria cuantizacion estandar, no documentada) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card del repositorio. La etiqueta `arxiv:1910.09700` corresponde al articulo de Lacoste et al. sobre estimacion de emisiones de carbono en aprendizaje automatico, citado en la plantilla estandar de model card de Hugging Face, por lo que no constituye una referencia tecnica al modelo. No hay ningun paper, blog ni documentacion asociada que describa la arquitectura, el objetivo de entrenamiento o el procedimiento de ajuste.
+El adaptador aplica LoRA de rango 16 y alpha 32 sobre todas las proyecciones lineales del transformer base (atencion y MLP: q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj). El entrenamiento fue un SFT en precision mixta bfloat16 sobre un dataset denominado "Diamond Clinical SFT Mixture", compuesto por aproximadamente 37.931 dialogos multi-turno de tematica clinica y empatia. La longitud de contexto usada en el entrenamiento fue de 8.192 tokens.
 
-Respecto al entrenamiento, el unico indicio es el propio identificador: el sufijo `-lora` apunta a un ajuste mediante adaptadores de bajo rango (LoRA), y el fragmento `sft` sugiere aprendizaje supervisado sobre pares instruccion-respuesta. El fragmento `mcare` podria corresponder a un dominio de aplicacion (por ejemplo, atencion medica o cuidados), pero no hay ninguna fuente que lo confirme. Se desconoce el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de RLHF o DPO y los hiperparametros empleados. Tampoco se documenta ninguna innovacion tecnica (atencion lineal, decodificacion especulativa, modo de razonamiento explicito, etc.).
+La innovacion declarada es el modo dual de razonamiento clinico mediante etiquetas think, que permite al modelo separar el razonamiento interno del mensaje final dirigido al usuario. Este adaptador se concibe como politica inicial para una fase posterior de refuerzo con GRPO en linea, lo que sugiere un pipeline de dos etapas (SFT y luego RL) orientado a mejorar la calidad de las respuestas empaticas. No se detalla la composicion exacta del dataset, el numero de tokens totales ni si hubo etapas de RLHF o DPO en esta fase.
 
 ## Capacidades
 
-No se puede confirmar ninguna capacidad a partir de la informacion disponible. La model card no documenta tareas, y no existe una demo, un espacio de Hugging Face ni ejemplos de uso asociados. A modo de hipotesis derivada unicamente del identificador, y siempre pendiente de verificacion empirica:
-
-- Generacion de texto instruccional, si el ajuste SFT se realizo correctamente sobre la base indicada.
-- Especializacion en el dominio `mcare`, si esa etiqueta designa un corpus sectorial concreto (no confirmado).
-- Posible soporte de `tool calling`, agentes o razonamiento multi-paso solo en el caso de que el modelo base lo ofrezca y el adaptador no lo degrade.
-- Capacidades multilingues: no disponibles; se desconoce la composicion idiomatica del corpus de ajuste.
-- Capacidades de vision o audio: no disponibles; nada en el repositorio indica naturaleza multimodal.
-
-Cualquiera de estas hipotesis debe validarse con evaluaciones propias antes de considerarla cierta.
+- Generacion de texto conversacional multi-turno orientada a dialogo de apoyo.
+- Escucha empatica y formulacion de respuestas con tono clinico y comprensivo.
+- Razonamiento clinico en modo dual mediante etiquetas think, separando el razonamiento interno de la respuesta al usuario.
+- Especializacion en psicologia clinica y conversaciones de salud mental.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no documentadas mas alla del modo think.
+- Capacidades multilingues: no disponibles (idiomas no declarados).
+- Vision, audio u otras modalidades: no disponibles.
 
 ## Casos de uso
 
-Dado que no existen datos verificables de rendimiento ni de licencia, los escenarios siguientes son condicionales y exigen validacion previa. Se plantean como posibles aplicaciones de un adaptador de 2B en el dominio que sugiere su nombre:
-
-- Prototipado interno de asistentes conversacionales de bajo coste: un modelo de ~2B puede ejecutarse en una unica GPU de consumo, lo que permite iterar sobre prompts y flujos sin depender de APIs externas.
-- Clasificacion y extraccion de informacion en documentos: si el ajuste `mcare` esta orientado a texto administrativo o clinico, el modelo podria emplearse para etiquetar campos estructurados, siempre con supervision humana y sin uso clinico directo.
-- Generacion asistida de resumenes de historiales o informes: con revision obligatoria por parte de un profesional, dado el riesgo de alucinacion y la ausencia de validacion.
-- Filtrado previo en pipelines de atencion al cliente: el modelo podria clasificar y enrutar consultas antes de pasarlas a un sistema mayor, reduciendo coste por token.
-- Evaluacion comparativa de estrategias de ajuste: el repositorio sirve como caso de estudio de un pipeline LoRA+SFT sobre una base pequena, util para equipos que disenan sus propios adaptadores.
-- Generacion de codigo o texto tecnico en entornos con recursos limitados: solo si el modelo base conserva esa capacidad tras el ajuste, algo que debe comprobarse con HumanEval o similares.
-- Despliegue en el borde (edge) o en portatiles: con cuantizacion a 4 bits el modelo base de 2B cabe en GPU integrada o CPU, lo que habilita asistentes locales sin conexion.
-
-En todos los casos, la licencia no declarada impide confirmar que el uso comercial sea legalmente viable.
+- Prototipado de asistentes de apoyo emocional: el adaptador esta entrenado sobre dialogos clinicos multi-turno, por lo que puede generar respuestas empaticas en conversaciones de acompanamiento, util para validar un producto antes de invertir en modelos mayores.
+- Investigacion en IA conversacional para salud mental: sirve como punto de partida reproducible (SFT) para experimentar con fases posteriores de RL (GRPO) y medir su impacto en la calidad de las respuestas.
+- Generacion de respuestas de primera linea en chatbots de triaje emocional: con 2B de parametros y contexto de 8.192 tokens, puede desplegarse en entornos con recursos limitados para clasificar y responder a mensajes iniciales antes de derivar a un profesional.
+- Simulacion de pacientes para formacion: el modelo puede encarnar roles de paciente en dialogos de practica para estudiantes de psicologia, gracias a su ajuste sobre conversaciones clinicas.
+- Generacion de material de divulgacion psicologica: puede redactar explicaciones empaticas y accesibles sobre conceptos de salud mental en un tono controlado.
+- Base para fine-tuning adicional en dominios concretos: al ser un adaptador LoRA pequeno (0,4 GB) sobre un modelo Apache 2.0, es facil de fusionar, reentrenar o combinar con otros adaptadores para nichos especificos.
+- Despliegue en dispositivos con recursos modestos: un modelo de 2B cuantizado cabe en GPU de consumo, lo que permite prototipos locales de asistente conversacional sin infraestructura cloud.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye la seccion de evaluacion cumplimentada ni referencias a MMLU, HumanEval, GSM8K, MT-Bench ni a ninguna otra prueba. Tampoco existen tablas comparativas aportadas por el autor.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Los valores siguientes son estimaciones generales para un modelo transformer denso de ~2B parametros y no proceden de la model card, que no aporta ningun dato de este tipo:
-
-- VRAM en fp16/bf16: aproximadamente 4-6 GB de pesos, mas la memoria del contexto y de la cache KV (del orden de 6-8 GB en total con contextos largos).
-- VRAM en cuantizacion int8: aproximadamente 2-3 GB de pesos.
-- VRAM en cuantizacion de 4 bits (GGUF Q4_K_M o equivalente): aproximadamente 1,5-2,5 GB.
-- GPU recomendadas para servicio: NVIDIA A100, H100, L40S o L4; para desarrollo local, RTX 4090, RTX 4080, RTX 3090 o RTX 4060 Ti de 16 GB.
-- GPU de consumo: si cabe, en la mayoria de tarjetas con 8 GB o mas en cuantizacion de 4 bits; en fp16 requeriria al menos 8 GB y margen para el contexto.
-- CPU y Apple Silicon: viable en cuantizacion de 4 bits mediante llama.cpp; no se conocen tasas de generacion medidas.
-- Opciones de despliegue: al ser un adaptador LoRA en `safetensors`, la ruta natural es cargar la base con `transformers` y aplicar el adaptador con PEFT, o fusionarlo y servir con vLLM o TGI. Para llama.cpp u Ollama seria necesario fusionar el adaptador con la base y convertir el resultado a GGUF.
-- Latencia y throughput: no disponibles; dependen del modelo base, del hardware y de la cuantizacion, ninguno de los cuales esta documentado.
+- VRAM estimada para inferencia: el modelo base de 2B en bfloat16 requiere aproximadamente 4-5 GB; en cuantizacion de 8 bits unos 2,5-3 GB y en 4 bits alrededor de 1,5-2 GB (estimaciones estandar para 2B, no verificadas para este adaptador).
+- GPU recomendadas: para desarrollo, una RTX 3060/4060 con 8 GB o superior es suficiente; para produccion con mayor throughput, A10G, L4 o A100.
+- Cabe en GPU de consumo: si, en tarjetas con 6-8 GB de VRAM o mas, especialmente con cuantizacion.
+- Opciones de despliegue: transformers + peft (metodo documentado en la model card); el modelo base puede servirse con vLLM, TGI o llama.cpp tras fusionar el adaptador, aunque estas rutas no estan documentadas por el autor.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-La comparativa es limitada porque se desconocen la arquitectura, el contexto y el rendimiento de este repositorio. La tabla recoge, a modo de referencia, especificaciones publicas de modelos pequenos de la misma categoria de tamano; los datos de la primera fila corresponden al modelo analizado y los de las restantes son especificaciones publicas de sus repositorios oficiales.
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.5-2B-FT-M-CARE-LoRA | 2B (base) + LoRA | 8.192 | Adaptador SFT clinico | Apache 2.0 | Hugging Face, 12 descargas |
+| Qwen/Qwen3.5-2B (base) | 2B | No disponible | Modelo completo | No disponible en la informacion | Hugging Face |
+| Alternativas de asistente clinico de 2B | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| qwen3.5-2b-diamond-sft-mcare-lora | no disponible (adaptador sobre base ~2B segun el identificador) | no disponible | no disponible | solo adaptador LoRA en Hugging Face, 0 descargas |
-| Qwen2.5-1.5B / 3B (referencia) | 1,5B y 3B | 32 768 tokens | Apache 2.0 (mayoria de variantes) | pesos completos, ampliamente desplegado |
-| Llama 3.2 1B / 3B (referencia) | 1B y 3B | 128 000 tokens | Llama Community License | pesos completos, requiere aceptar la licencia |
-| Gemma 2 2B (referencia) | 2,6B | 8 192 tokens | Gemma Terms of Use | pesos completos, uso comercial con restricciones |
-| SmolLM2-1.7B (referencia) | 1,7B | 8 192 tokens | Apache 2.0 | pesos completos |
-
-No es posible establecer una comparacion de rendimiento porque el modelo analizado no publica resultados de evaluacion.
+No se dispone de datos de benchmarks ni de modelos comparables de la misma categoria con informacion verificable en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card es la plantilla por defecto y no describe datos, objetivos ni limitaciones.
-- Licencia no declarada: no puede confirmarse que el uso comercial, la redistribucion o la modificacion esten permitidos. Esto es un bloqueo para cualquier despliegue en produccion.
-- Trazabilidad del modelo base no verificada: no se ha confirmado en la informacion proporcionada la existencia ni las condiciones de un modelo denominado `qwen3.5-2b`. Si el adaptador se aplica sobre una base distinta, la licencia y el comportamiento pueden no coincidir con lo esperado.
-- Riesgo de alucinacion: inherente a los modelos generativos de este tamano; sin evaluacion publicada no puede acotarse su magnitud. Es especialmente critico si `mcare` implica ambito sanitario o legal.
-- Riesgo de sesgos: se desconocen la composicion y el filtrado del corpus de ajuste, por lo que no puede evaluarse el sesgo demografico, linguistico o de dominio.
-- Degradacion por ajuste: un entrenamiento SFT con LoRA sobre una base pequena puede reducir capacidades generales (codigo, matematicas, multilingue) si el corpus es estrecho o poco diverso.
-- Sin validacion comunitaria: cero descargas y cero likes implican que no hay terceros que hayan reproducido el comportamiento del modelo.
-- Formato poco portable: la distribucion como adaptador en `safetensors` obliga a disponer de la base correcta y a fusionar o cargar con PEFT antes de poder usar practicamente cualquier motor de inferencia alternativo.
-- Advertencia de seguridad: al no poder auditarse el contenido de los pesos ni el proceso de subida, existe el riesgo generico de artefactos maliciosos o datos envenenados en repositorios comunitarios sin reputacion.
+- No es un modelo completo: requiere cargar el modelo base Qwen3.5-2B junto con el adaptador mediante peft; no funciona de forma autonoma.
+- Ausencia total de benchmarks: no hay evidencia publicada de calidad, seguridad ni sesgos, lo que impide validar su rendimiento real.
+- Riesgo elevado de alucinacion: un modelo de 2B ajustado sobre dialogos clinicos puede generar consejos de salud mental inexactos o peligrosos; no debe usarse como sustituto de atencion profesional.
+- Dominio sensible: cualquier despliegue en salud mental exige supervision humana, filtros de seguridad y protocolos de derivacion a profesionales.
+- Idiomas no declarados: se desconoce si el ajuste conserva el multilingueismo del modelo base o si esta sesgado hacia un idioma concreto.
+- Sesgos desconocidos: no se documenta la composicion del dataset ni los sesgos potenciales derivados de los dialogos clinicos utilizados.
+- Adopcion minima: 12 descargas y 0 likes indican que el modelo no ha sido validado por la comunidad.
+- Licencia Apache 2.0 permisiva para uso comercial, pero la responsabilidad legal y etica del uso en contextos clinicos recae en el desplegador.
+- Contexto de entrenamiento de 8.192 tokens: conversaciones mas largas pueden degradar la calidad de las respuestas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Phuc-HugigFace/qwen3.5-2b-diamond-sft-mcare-lora
-- Articulo citado en la etiqueta del repositorio (Lacoste et al., 2019, sobre emisiones de carbono, no sobre este modelo): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto de aprendizaje automatico citada en la model card: https://mlco2.github.io/impact
-
-No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios de codigo ni demos.
+- Hugging Face: https://huggingface.co/Phuc-HugigFace/qwen3.5-2b-diamond-sft-mcare-lora
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Libreria PEFT: https://github.com/huggingface/peft
+- No se han encontrado papers, blogs, repositorios o demos adicionales en la informacion proporcionada.

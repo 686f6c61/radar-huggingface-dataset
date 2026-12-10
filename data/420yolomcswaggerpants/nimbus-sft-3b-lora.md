@@ -2,75 +2,88 @@
 
 ## Resumen
 
-Nimbus SFT 3B LoRA Adapter es un adaptador LoRA (Low-Rank Adaptation) desarrollado por el usuario 420yolomcswaggerpants, diseñado para especializar el modelo Qwen/Qwen2.5-3B en la tarea de soporte al cliente de Nimbus Coffee, una cafetería ficticia de Portland. No es un modelo completo, sino un conjunto de pesos que debe cargarse sobre el modelo base para funcionar. El adaptador resuelve el problema de adaptar un LLM a un dominio concreto sin necesidad de reentrenar todos los parámetros, lo que reduce significativamente el coste computacional y de memoria.
+Nimbus SFT 3B LoRA es un adaptador LoRA (Low-Rank Adaptation) publicado por el usuario 420yolomcswaggerpants sobre el modelo base Qwen/Qwen2.5-3B. No se trata de un modelo completo, sino de un conjunto de matrices entrenables de bajo rango que deben cargarse sobre los pesos originales de Qwen2.5-3B mediante la libreria PEFT. El objetivo declarado es el ajuste fino para atencion al cliente de Nimbus Coffee, una tostadora de cafe de especialidad ficticia con sede en Portland.
 
-El modelo se entrenó con 4 000 pares sintéticos de instrucción y respuesta generados por DeepSeek, y está pensado como una prueba de concepto de fine-tuning eficiente con LoRA en hardware limitado (Google Colab T4). La arquitectura subyacente es un transformer decoder-only de aproximadamente 3 000 millones de parámetros. La información disponible no incluye la longitud de contexto del adaptador ni resultados de benchmarks.
+El adaptador se entreno sobre 4.000 pares sinteticos de instruccion/respuesta generados con DeepSeek, con 3 epocas, cuantizacion 4-bit NF4 y un rango LoRA de 8 sobre los modulos q_proj y v_proj. El entrenamiento se realizo en una GPU T4 de Google Colab, lo que da una idea del caracter experimental y de bajo presupuesto del proyecto.
 
-## Especificaciones técnicas
+Su relevancia es limitada: se trata de un artefacto de demostracion con 7 descargas y 0 likes, sin benchmarks publicados ni datos de evaluacion. Resulta util unicamente como ejemplo de pipeline de fine-tuning LoRA sobre Qwen2.5-3B para un dominio vertical muy concreto, no como modelo listo para produccion.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5-3B) con adaptador LoRA |
-| Parametros totales | No disponible para el adaptador; el modelo base tiene ~3 000 millones |
+| Arquitectura | LoRA (adaptador PEFT) sobre transformer decoder-only Qwen2.5-3B |
+| Parametros totales | No disponible (adaptador LoRA con r=8; el modelo base Qwen2.5-3B tiene 3.090 millones) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Entrenado con cuantización de 4 bits NF4 del modelo base; el adaptador se distribuye sin cuantizar |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT LoRA) |
+| Longitud de contexto | No disponible en la model card (el modelo base Qwen2.5-3B soporta hasta 32.768 tokens) |
+| Tipos de cuantizacion | Entrenado en 4-bit NF4; el adaptador se distribuye en safetensors sin cuantizar |
+| Idiomas soportados | No disponibles |
+| Licencia | qwen-research (etiquetada como "other" en los tags) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se basa en Qwen/Qwen2.5-3B, un modelo transformer decoder-only. En lugar de actualizar todos los pesos, LoRA añade matrices de bajo rango a las proyecciones de atención `q_proj` y `v_proj`, con r=8, alpha=32 y dropout=0.1. Esto permite entrenar el modelo con un coste de memoria reducido, preservando la mayor parte del conocimiento del modelo base.
+El adaptador se aplica sobre Qwen2.5-3B, un transformer decoder-only con atencion de tipo GQA, RoPE y ventana de contexto nativa de hasta 32.768 tokens. La configuracion LoRA emplea r=8, alpha=32, dropout de 0,1 y actualiza unicamente las proyecciones q_proj y v_proj, lo que limita el numero de parametros entrenables a una fraccion muy pequena del total. El entrenamiento se realizo con cuantizacion 4-bit NF4 del modelo base (QLoRA), batch size 1, acumulacion de gradientes 8, learning rate 2e-4, weight decay 0,01, scheduler lineal y 3 epocas sobre 4.000 pares sinteticos.
 
-El entrenamiento se realizó sobre 4 000 pares sintéticos de instrucción y respuesta generados por DeepSeek, específicamente para el dominio de soporte al cliente de Nimbus Coffee. Los hiperparámetros documentados son: 3 épocas, batch size de 1, acumulación de gradientes de 8, learning rate de 2e-4, weight decay de 0.01, scheduler lineal y cuantización de 4 bits NF4. El hardware utilizado fue una GPU Google Colab T4. No se menciona el uso de RLHF ni DPO. El formato de prompt esperado es `### Instruction:\n...\n\n### Response:\n`.
+El dataset es completamente sintetico y generado por DeepSeek, orientado a preguntas y respuestas de atencion al cliente de una cafeteria ficticia. No se documenta composicion del dataset, proceso de filtrado, RLHF ni DPO. Tampoco se detalla ninguna innovacion tecnica mas alla del uso estandar de QLoRA. El hardware de entrenamiento (T4 de Colab) y el tamano del dataset sugieren un experimento de bajo coste sin validacion formal.
 
 ## Capacidades
 
-- Generación de texto especializada en soporte al cliente de Nimbus Coffee, respondiendo preguntas sobre productos, pedidos, envíos y otros temas del dominio.
-- Respuestas a preguntas frecuentes (FAQ) sobre la cafetería, con un tono de asistente adaptado al negocio.
-- Hereda las capacidades generales de Qwen2.5-3B, aunque no se han evaluado tras el ajuste fino.
-- No se han documentado capacidades de tool calling, function calling, agentes, razonamiento multi-paso ni multimodalidad en la información disponible.
-- Capacidades multilingües: no disponibles.
+- Generacion de texto orientada a respuestas de atencion al cliente sobre productos de cafe, pedidos y politicas de una tienda ficticia.
+- Hereda las capacidades generales de Qwen2.5-3B: generacion de texto, razonamiento basico, codigo y matematicas sencillas, aunque el ajuste fino puede degradar parcialmente el rendimiento fuera del dominio.
+- Soporte de tool calling y function calling heredado del modelo base (no verificado tras el ajuste).
+- Capacidades multilingues heredadas de Qwen2.5-3B, aunque el adaptador se entreno presumiblemente en ingles.
+- No dispone de modo thinking, vision ni audio.
+- No se documenta soporte especifico de agentes ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Asistente de soporte en la web de Nimbus Coffee: el modelo puede integrarse en un widget de chat para responder preguntas frecuentes sobre cafés, métodos de preparación y envíos. Es adecuado porque fue entrenado exclusivamente con Q&A del dominio.
-- Generación de respuestas para tickets de soporte: puede redactar respuestas preliminares a consultas de clientes, que un agente humano revisa antes de enviar. Su especialización reduce el tiempo de redacción.
-- Bot de redes sociales: responde comentarios y mensajes directos sobre la marca, recomendando productos o resolviendo dudas básicas.
-- Formación de agentes humanos: sirve como generador de diálogos de ejemplo para entrenar a personal de soporte en el tono y los contenidos de Nimbus Coffee.
-- Prototipo de demostración: útil para validar el flujo de fine-tuning con LoRA y la viabilidad de desplegar un asistente de dominio específico en infraestructura modesta.
-- Sistema de preguntas frecuentes dinámico: el modelo puede generar respuestas contextualizadas a partir de una base de conocimiento estática sobre la cafetería, usando el formato de prompt documentado.
+- Prototipo de chatbot de atencion al cliente: permite validar rapidamente un flujo de preguntas y respuestas sobre catalogo, envios y devoluciones de una tienda ficticia antes de invertir en un modelo mayor.
+- Ejemplo didactico de fine-tuning QLoRA: sirve como referencia reproducible para aprender a entrenar un adaptador LoRA sobre Qwen2.5-3B en hardware consumer (T4).
+- Pruebas de formato de prompt: el formato "### Instruction" / "### Response" permite experimentar con plantillas de instruccion y evaluar su impacto en respuestas de dominio.
+- Generacion de respuestas de soporte en entornos de bajo recursos: al requerir solo el modelo base 3B cuantizado, puede desplegarse en GPU de 8-16 GB para demos internas.
+- Base para un ajuste posterior: el adaptador puede servir como punto de partida (continuar el entrenamiento) con datos reales de la empresa objetivo.
+- Evaluacion de riesgos de datasets sinteticos: util para estudiar como un corpus generado por otro modelo condiciona el estilo y los sesgos de las respuestas finales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia con el adaptador y el modelo base en FP16: se estima entre 6 y 7 GB de VRAM, correspondientes al modelo base de ~3 000 millones de parámetros en FP16.
-- Con el modelo base cuantizado a 4 bits (NF4): se estima entre 2 y 3 GB de VRAM.
-- GPU recomendada: NVIDIA T4 (16 GB) o superior; también válido en RTX 3060 de 12 GB, RTX 4090, A100 y H100.
-- Cabe en GPUs de consumidor de gama media-alta.
-- Opciones de despliegue: Transformers + PEFT en Python; vLLM y TGI si se fusiona el adaptador con el modelo base. También se puede exportar a GGUF para llama.cpp y Ollama tras fusionar el adaptador.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: el modelo base Qwen2.5-3B en FP16 requiere aproximadamente 6-7 GB; en 4-bit NF4, alrededor de 2,5-3 GB, mas el overhead del adaptador (despreciable).
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para FP16 (RTX 3060 Ti, RTX 4060 Ti, RTX 4090, A100, H100). Para 4-bit basta con 6 GB.
+- Cabe en GPU consumer: si, en RTX 3060, RTX 4060, RTX 4090 y similares.
+- Opciones de despliegue: transformers + peft (metodo documentado), vLLM con soporte de adaptadores LoRA, TGI con adaptadores, llama.cpp/Ollama tras fusionar el adaptador con el modelo base y convertir a GGUF.
+- Latencia y throughput estimados: no disponibles. En una T4, un modelo 3B en 4-bit suele generar del orden de 20-40 tokens por segundo, pero no hay mediciones publicadas para este adaptador.
 
 ## Comparativa con modelos similares
 
-No se han identificado modelos comparables en la información proporcionada. El adaptador debe compararse con el modelo base Qwen/Qwen2.5-3B para evaluar la ganancia en el dominio, pero no se dispone de métricas publicadas.
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Nimbus SFT 3B LoRA (este) | Adaptador sobre 3B | No disponible (base: 32k) | LoRA PEFT | qwen-research | Hugging Face, 7 descargas |
+| Qwen2.5-3B (base) | 3.090 M | 32.768 tokens | Modelo completo | Apache 2.0 / qwen-research segun variante | Hugging Face, ampliamente usado |
+| Qwen2.5-3B-Instruct | 3.090 M | 32.768 tokens | Modelo completo ajustado | Apache 2.0 / qwen-research | Hugging Face, muy descargado |
+| Llama 3.2 3B Instruct | 3.210 M | 131.072 tokens | Modelo completo | Llama 3.2 Community License | Hugging Face, muy descargado |
+
+La comparacion directa con modelos completos no es del todo justa: este artefacto es un adaptador de dominio muy especifico y sin evaluacion publica, mientras que las alternativas son modelos generalistas con benchmarks y soporte comunitario amplio.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: requiere cargar Qwen/Qwen2.5-3B y el adaptador LoRA.
-- El dataset de entrenamiento es sintético y generado por DeepSeek, por lo que puede no reflejar la variabilidad y complejidad de consultas reales.
-- Especialización muy estrecha: el rendimiento fuera del dominio de Nimbus Coffee puede degradarse significativamente.
-- Alta probabilidad de alucinación en temas no cubiertos por los 4 000 pares de entrenamiento.
-- No se han publicado evaluaciones de sesgos, seguridad ni benchmarks.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte.
-- El adaptador no incorpora tool calling ni acceso a sistemas externos; no puede consultar pedidos reales ni bases de datos actualizadas.
+- Es un adaptador, no un modelo completo: sin cargar Qwen2.5-3B no funciona; el tokenizer se toma del adaptador, lo que puede generar inconsistencias si no coincide con el del modelo base.
+- Dataset sintetico de solo 4.000 pares generado por DeepSeek: riesgo alto de respuestas genericas, repetitivas o alucinadas sobre productos y politicas inexistentes.
+- Entrenamiento limitado a q_proj y v_proj con r=8: capacidad de adaptacion reducida y posible olvido catastrofico de capacidades generales del modelo base.
+- Sin benchmarks, sin evaluacion humana documentada y con 7 descargas: no hay evidencia de calidad ni de robustez en produccion.
+- Idiomas no declarados: probablemente entrene solo en ingles; el rendimiento en castellano no esta verificado.
+- Licencia qwen-research: restringe el uso comercial segun los terminos de Qwen; es imprescindible revisar el enlace de licencia antes de cualquier despliegue productivo.
+- El nombre del autor y del modelo sugieren un proyecto de broma o experimento personal; no hay mantenimiento ni soporte.
+- Riesgo de sesgos heredados del modelo base y del generador sintetico (DeepSeek), sin proceso de alineacion adicional.
+- No apto para decisiones automatizadas reales de atencion al cliente sin supervision humana y validacion exhaustiva.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/420yolomcswaggerpants/nimbus-sft-3b-lora
-- Modelo relacionado: https://huggingface.co/420yolomcswaggerpants/nimbus-coffee-assistant
-- Repositorio GitHub: https://github.com/420yolomcswaggerpants/nimbus-finetune
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-3B/blob/main/LICENSE
+- Repositorio PEFT: https://github.com/huggingface/peft
+- Documentacion de transformers: https://huggingface.co/docs/transformers

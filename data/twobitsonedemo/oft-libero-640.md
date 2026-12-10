@@ -2,109 +2,102 @@
 
 ## Resumen
 
-oft-libero-640 es un checkpoint de un modelo vision-language-action (VLA) para robótica, derivado de OpenVLA-OFT y cuantizado a 2 bits en pesos y 4 bits en activaciones de entrada en 224 proyecciones del bloque de lenguaje. Lo publica el usuario TwoBitsOneDemo como artefacto de demostración asociado a un artículo técnico y a un repositorio de código propios, con el objetivo de evaluar la viabilidad de la cuantización agresiva en políticas robóticas de manipulación.
+oft-libero-640 es un modelo vision-lenguaje-accion (VLA) para robótica, publicado por TwoBitsOneDemo como una version cuantizada del checkpoint OpenVLA-OFT de moojink, afinado sobre el benchmark LIBERO. El modelo parte de OpenVLA-7B, un transformer de 7.000 millones de parametros que combina un codificador visual con un modelo de lenguaje y una cabeza de acciones, y aplica cuantizacion de pesos a 2 bits (w2) y activaciones de entrada a 4 bits (a4) en las 224 proyecciones del modelo de lenguaje. El checkpoint empaquetado incluye los 32 bloques del modelo de lenguaje, los tensores compartidos, la cabeza de acciones y los ficheros de procesador y tokenizador.
 
-El modelo parte de `moojink/openvla-7b-oft-finetuned-libero-spatial-object-goal-10`, un VLA de aproximadamente 7.000 millones de parámetros basado en la familia Llama 2 y afinado con optimizado fine-tuning (OFT) sobre el benchmark LIBERO. Sobre esa base, el checkpoint empaquetado incluye los 32 bloques del modelo de lenguaje, los tensores compartidos, la cabeza de acciones y los ficheros de procesador y tokenizador, todo en formato safetensors y con un tamaño de repositorio de 4,5 GB.
+La relevancia de esta ficha reside en que demuestra que es posible comprimir un VLA de 7B a 2 bits de peso manteniendo un rendimiento competitivo en tareas de manipulacion robotica simulada: el modelo alcanza un 79,00% de episodios exitosos en el conjunto LIBERO (474/600), con resultados por suite de 129/150 en Spatial, 135/150 en Object, 90/150 en Goal y 120/150 en Long. El entrenamiento se realizo en tres etapas con 640 observaciones cada una, lo que sugiere un regimen de ajuste ligero sobre el checkpoint base.
 
-Su relevancia es doble: por un lado, demuestra que un VLA de 7B puede comprimirse a W2A4 manteniendo un rendimiento razonable en tareas de manipulación simuladas (79,00 % de episodios exitosos en LIBERO); por otro, expone un pipeline reproducible de descarga, preparación e inferencia con verificación de integridad (SHA256SUMS y manifiesto de artefactos). Está pensado para investigación en robótica y eficiencia de modelos, no como producto listo para producción.
+El modelo esta orientado exclusivamente a ingles, se distribuye bajo la licencia Llama 2 Community y su uso previsto es la inferencia en entornos de simulacion robotica mediante el runtime propio del proyecto. No es un modelo de proposito general: su salida son acciones motoras, no texto libre, y su evaluacion se limita al benchmark LIBERO.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA) basada en transformer tipo Llama 2 con cabeza de acciones; derivada de OpenVLA-OFT |
-| Parametros totales | Aproximadamente 7.000 millones (modelo base OpenVLA-7B) |
+| Arquitectura | Vision-lenguaje-accion (VLA) basada en OpenVLA-OFT; transformer con codificador visual, modelo de lenguaje y cabeza de acciones |
+| Parametros totales | 7.000 millones (heredados de OpenVLA-7B) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | W2A4 (pesos a 2 bits, activaciones de entrada a 4 bits en 224 proyecciones del bloque de lenguaje) |
-| Idiomas soportados | Ingles (segun la model card) |
-| Licencia | Llama 2 Community License (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | Safetensors empaquetado con procesador y tokenizador |
-| Tamano del repositorio | 4,5 GB |
-| Pipeline | Robotics |
-| Modelo base | moojink/openvla-7b-oft-finetuned-libero-spatial-object-goal-10 |
+| Tipos de cuantizacion | Pesos a 2 bits (w2), activaciones de entrada a 4 bits (a4) en 224 proyecciones del modelo de lenguaje |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Llama 2 Community License (license: other, license_name: llama-2-community) |
+| Formato de pesos | safetensors (repo de 4,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue el esquema de OpenVLA-OFT: un codificador visual que procesa observaciones de camara, un proyector que alinea las representaciones visuales con el espacio del modelo de lenguaje, y un transformer de lenguaje de la familia Llama 2 (32 bloques) que genera representaciones a partir de las cuales una cabeza de acciones produce comandos motores continuos. La variante OFT introduce optimizaciones de fine-tuning orientadas a mejorar la eficiencia y el rendimiento en tareas de manipulación respecto al OpenVLA original.
+El modelo sigue la arquitectura OpenVLA-OFT, un VLA que acopla un backbone visual (heredado de OpenVLA-7B, basado en un transformer multimodal) con un modelo de lenguaje de 7B y una cabeza de prediccion de acciones. La variante OFT (Optimized Fine-Tuning) introduce optimizaciones en el ajuste fino para tareas de manipulacion robotica. En esta version, las 224 proyecciones del modelo de lenguaje se cuantizan a 2 bits de peso y 4 bits de activacion de entrada, lo que reduce drasticamente el footprint del checkpoint (4,5 GB) frente a los ~14 GB en precision completa.
 
-El entrenamiento del checkpoint se realizó en tres etapas, cada una con 640 observaciones (640 / 640 / 640), lo que sugiere un ajuste ligero sobre el modelo base ya afinado en LIBERO. La innovación principal es la cuantización post-entrenamiento a W2A4 aplicada selectivamente a 224 proyecciones del bloque de lenguaje, manteniendo el resto de tensores en mayor precision. No se detalla en la informacion disponible la composicion exacta del dataset, el numero total de tokens ni si se emplearon tecnicas de RLHF o DPO.
+El entrenamiento se estructuro en tres etapas, cada una con 640 observaciones, segun indica la model card. No se especifica el numero total de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; el ajuste se realizo sobre el checkpoint `moojink/openvla-7b-oft-finetuned-libero-spatial-object-goal-10`, que ya estaba afinado en LIBERO. La evaluacion reportada proviene de simulacion registrada y los resultados por suite se detallan en `evaluation.json`; la configuracion de entrenamiento esta en `config.json`.
 
 ## Capacidades
 
-- Percepción visual y generación de acciones motoras: el modelo recibe observaciones (imágenes) y produce comandos de acción para robots manipuladores.
-- Ejecución de tareas de manipulación en entornos simulados del benchmark LIBERO: suites Spatial, Object, Goal y Long.
-- Razonamiento visomotor de corto horizonte: adecuado para tareas de alcance, agarre y colocación de objetos.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad general; el modelo está especializado en políticas de acción.
-- Capacidades multilingües: limitadas al inglés segun la model card.
-- Capacidades especiales: cuantización W2A4 con verificación de integridad de artefactos (SHA256SUMS y manifiesto).
+- Generacion de acciones motoras para manipulacion robotica a partir de observaciones visuales e instrucciones en lenguaje natural.
+- Razonamiento viso-espacial para tareas de alcance y colocacion de objetos (suite Spatial).
+- Manipulacion de objetos con goal especifico (suite Object).
+- Ejecucion de tareas orientadas a un objetivo final (suite Goal).
+- Tareas de horizonte largo con multiples subtareas encadenadas (suite Long).
+- Inferencia en simulacion mediante el runtime TwoBitsOneDemo, con scripts de preparacion, inferencia y evaluacion.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso ni modo thinking.
+- Capacidad multilingue limitada al ingles.
 
 ## Casos de uso
 
-- Investigación en eficiencia de modelos VLA: permite estudiar el impacto de la cuantización W2A4 en el rendimiento de políticas robóticas comparando con el modelo base sin cuantizar.
-- Evaluación reproducible en LIBERO: el checkpoint incluye `evaluation.json` con los resultados por episodio, lo que facilita replicar y auditar la evaluación en las cuatro suites.
-- Prototipado de pipelines de inferencia robótica: el flujo `hf download` → `prepare_model.py` → `infer.py` permite montar un entorno de prueba con observaciones en JSON y salida de acciones en JSON.
-- Benchmarking de compresión: útil para comparar técnicas de cuantización (W2A4 frente a otras configuraciones) en modelos de 7B con cabeza de acciones.
-- Educación y divulgación: sirve como ejemplo didáctico de cómo empaquetar un VLA cuantizado con tokenizador, procesador y cabecera de acciones en un único artefacto.
-- Validación de integridad en despliegues: los ficheros SHA256SUMS y el manifiesto permiten verificar la descarga antes de ejecutar inferencia en entornos de laboratorio.
-- Investigación en simulación a realidad: como punto de partida para estudiar la transferencia de políticas cuantizadas a robots reales, siempre con validación adicional.
+- Evaluacion de investigacion en VLA comprimidos: el modelo sirve para medir el impacto de la cuantizacion w2a4 en el rendimiento de manipulacion, comparando los 474/600 episodios exitosos frente al checkpoint base sin cuantizar.
+- Despliegue en robotica con recursos limitados: al ocupar 4,5 GB, permite ejecutar un VLA de 7B en hardware con VRAM reducida, algo inviable con el checkpoint en precision completa.
+- Benchmarking de suites LIBERO: uso directo para reproducir los resultados por suite (Spatial, Object, Goal, Long) y comparar variantes de cuantizacion.
+- Prototipado de politicas de manipulacion: integracion en pipelines de simulacion para generar acciones a partir de observaciones en formato JSON mediante `scripts/infer.py`.
+- Investigacion en compresion de modelos multimodales: analisis de como afecta la cuantizacion agresiva de pesos a la precision de las predicciones de accion en tareas de horizonte largo.
+- Docencia y experimentacion: el tamano reducido y la licencia Llama 2 permiten su uso en entornos academicos para estudiar VLA sin infraestructura de gran escala.
 
 ## Benchmarks y rendimiento
 
-Resultados de evaluación en LIBERO publicados en la model card (episodios exitosos sobre 150 por suite):
+Resultados de evaluacion en LIBERO reportados en la model card:
 
-| Suite | Episodios exitosos | Tasa |
-|---|---|---|
-| Spatial | 129/150 | 86,00 % |
-| Object | 135/150 | 90,00 % |
-| Goal | 90/150 | 60,00 % |
-| Long | 120/150 | 80,00 % |
-| **Total** | **474/600** | **79,00 %** |
+| Suite | Episodios exitosos | Total |
+|---|---:|---:|
+| Spatial | 129 | 150 |
+| Object | 135 | 150 |
+| Goal | 90 | 150 |
+| Long | 120 | 150 |
+| **Global** | **474** | **600 (79,00%)** |
 
-No se han publicado en la informacion disponible resultados comparativos frente al modelo base sin cuantizar ni frente a otros VLA en las mismas condiciones.
+No se han publicado resultados de benchmarks en la informacion disponible para comparaciones con otros modelos (MMLU, HumanEval, GSM8K u otros), dado que el modelo esta especializado en robotica y no en tareas de lenguaje general.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 4,5 GB en disco; con cuantización W2A4 y overhead de activaciones y del codificador visual, se estima un consumo en el rango de 6 a 10 GB de VRAM, aunque no se dispone de una cifra oficial en la informacion proporcionada.
-- GPU recomendadas: no disponible de forma explícita; por el tamaño del modelo base (7B) y la cuantización, cabría esperar viabilidad en GPUs de consumo con al menos 8-12 GB, pero debe validarse.
-- ¿Cabe en GPU de consumo? Probablemente en tarjetas con 12 GB o más (RTX 3060 12 GB, RTX 4070, RTX 4090), si bien no se confirma en la documentacion.
-- Opciones de despliegue: el runtime propio TwoBitsOneDemo (`scripts/prepare_model.py` e `scripts/infer.py`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, y su compatibilidad con ellos no está confirmada.
+- VRAM estimada para inferencia: el checkpoint ocupa 4,5 GB en disco; con overhead de runtime y activaciones, se estima un consumo de VRAM en el rango de 6-10 GB, aunque no se proporciona una cifra oficial.
+- GPU recomendadas: no disponible de forma explicita; por tamano, cabe en GPUs consumer con 8-12 GB (RTX 3060 Ti, RTX 4070, RTX 4090) y en GPUs de datacenter (A100, H100) para mayor throughput.
+- Cabe en GPU consumer: si, previsiblemente en modelos con 8 GB o mas de VRAM, aunque no confirmado oficialmente.
+- Opciones de despliegue: runtime propio TwoBitsOneDemo (`scripts/prepare_model.py`, `scripts/infer.py`); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento LIBERO | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| oft-libero-640 (este) | ~7B (W2A4) | No disponible | 79,00 % (474/600) | Llama 2 Community | Hugging Face, repo 4,5 GB |
-| moojink/openvla-7b-oft-finetuned-libero-spatial-object-goal-10 (base) | ~7B | No disponible | No disponible en esta ficha | No disponible | Hugging Face |
-| OpenVLA-7B (original) | ~7B | No disponible | No disponible en esta ficha | No disponible | Hugging Face |
+| oft-libero-640 (este) | 7B (w2a4) | No disponible | 474/600 (79,00%) | Llama 2 Community | Hugging Face, 16 descargas |
+| OpenVLA-7B (base) | 7B | No disponible | No disponible en esta ficha | Llama 2 Community | Hugging Face |
+| moojink/openvla-7b-oft-finetuned-libero-spatial-object-goal-10 | 7B | No disponible | No disponible en esta ficha | No disponible | Hugging Face |
 
-No se dispone de datos de rendimiento del modelo base ni de OpenVLA original en la informacion proporcionada, por lo que la comparacion cuantitativa queda pendiente.
+No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada, por lo que la comparacion cuantitativa queda limitada a los resultados del propio modelo.
 
 ## Limitaciones y advertencias
 
-- Especializacion estrecha: es una política de acción para manipulación en LIBERO, no un modelo de lenguaje general; no debe usarse para generación de texto libre.
-- Rendimiento desigual por suite: la suite Goal cae al 60,00 %, muy por debajo de Object (90,00 %), lo que indica fragilidad en objetivos de largo horizonte.
-- Evaluación solo en simulación: los resultados proceden de una evaluación simulada registrada; no hay evidencia de transferencia a robots reales.
-- Idiomas: únicamente inglés segun la model card.
-- Licencia: Llama 2 Community License, con obligaciones de atribución y restricciones de uso comercial que deben revisarse en los ficheros `LLAMA2_COMMUNITY_LICENSE.txt`, `LLAMA2_NOTICE.txt` y `THIRD_PARTY_NOTICES.md`.
-- Riesgo de alucinación motora: como política, puede generar acciones inválidas o inseguras fuera de la distribución de entrenamiento; requiere validación y límites de seguridad en cualquier despliegue físico.
-- Contexto: no se documenta la longitud de contexto, lo que dificulta planificar tareas multi-paso largas.
-- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el modelo se publicó en diciembre de 2026; su adopción y validación por la comunidad son aún inexistentes.
-- Dependencia de un runtime propio: la inferencia requiere el repositorio TwoBitsOneDemo y sus scripts, lo que limita la portabilidad a otros stacks.
+- El modelo solo soporta ingles; las instrucciones en otros idiomas pueden degradar el rendimiento.
+- Es un modelo especializado en robotica: no es adecuado para generacion de texto general, codigo o matematicas.
+- La cuantizacion w2a4 puede introducir perdida de precision en las predicciones de accion; el rendimiento del 79,00% en LIBERO es inferior al de checkpoints sin cuantizar (no se aportan cifras comparativas).
+- Los resultados provienen de simulacion; no se garantiza su transferencia al mundo real.
+- Riesgo de alucinacion en la interpretacion de instrucciones ambiguas o fuera de distribucion.
+- Licencia Llama 2 Community: restricciones de uso comercial y obligaciones de atribucion; revisar los terminos upstream y las notas de terceros.
+- No se documentan sesgos especificos, pero al entrenarse sobre datos de simulacion puede heredar sesgos de las tareas LIBERO.
+- No hay soporte documentado de tool calling, agentes ni modo thinking.
+- El runtime de inferencia es propio del proyecto; no hay integracion con ecosistemas estandar como vLLM o llama.cpp.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/TwoBitsOneDemo/oft-libero-640
+- Hugging Face: https://huggingface.co/TwoBitsOneDemo/oft-libero-640
 - Paper: https://arxiv.org/abs/2611.41603
-- Codigo e instalacion: https://github.com/Qiuxu00/TwoBitsOneDemo
-- Guia de inferencia y benchmark: https://github.com/Qiuxu00/TwoBitsOneDemo/blob/main/docs/evaluation.md
+- Repositorio GitHub: https://github.com/Qiuxu00/TwoBitsOneDemo
 - Detalles del checkpoint: https://huggingface.co/TwoBitsOneDemo/oft-libero-640/blob/main/MODEL_CARD.md
-- Resultados por episodio: https://huggingface.co/TwoBitsOneDemo/oft-libero-640/blob/main/evaluation.json
-- Configuracion de entrenamiento: https://huggingface.co/TwoBitsOneDemo/oft-libero-640/blob/main/config.json
-- Sumas de verificacion: https://huggingface.co/TwoBitsOneDemo/oft-libero-640/blob/main/SHA256SUMS
-- Manifiesto de artefactos: https://huggingface.co/TwoBitsOneDemo/oft-libero-640/blob/main/artifact_manifest.json
+- Guia de inferencia y benchmark: https://github.com/Qiuxu00/TwoBitsOneDemo/blob/main/docs/evaluation.md
 - Licencia Llama 2 Community: https://huggingface.co/TwoBitsOneDemo/oft-libero-640/blob/main/licenses/LLAMA2_COMMUNITY_LICENSE.txt
 - Aviso de atribucion: https://huggingface.co/TwoBitsOneDemo/oft-libero-640/blob/main/licenses/LLAMA2_NOTICE.txt
 - Avisos de terceros: https://huggingface.co/TwoBitsOneDemo/oft-libero-640/blob/main/licenses/THIRD_PARTY_NOTICES.md

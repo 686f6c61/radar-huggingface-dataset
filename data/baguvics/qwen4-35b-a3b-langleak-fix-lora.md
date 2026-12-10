@@ -2,109 +2,105 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-langleak-fix-LoRA es un adaptador LoRA de rango 16 desarrollado por Baguvics para corregir un defecto concreto del modelo base Qwen/Qwen4-35B-A3B: la fuga de caracteres o palabras de un idioma a otro (por ejemplo, un carácter chino o una palabra en ingles insertada en una respuesta escrita en otro idioma). El adaptador se aplica sobre las proyecciones de atencion y de Gated DeltaNet de las 40 capas del modelo base y se entrena con una perdida de preferencia sobre 715 pares de respuestas generadas por el propio modelo, con y sin fuga.
+Qwen4-35B-A3B-langleak-fix-LoRA es un adaptador LoRA (PEFT) de pequeno tamano disenado para corregir el problema de mezcla de idiomas (language mixing, code-switching o language leak) del modelo base Qwen/Qwen4-35B-A3B. El modelo base, un MoE de Qwen con 35B parametros totales y 3B activos, tiende a insertar caracteres chinos o palabras en ingles dentro de respuestas en aleman, ruso, japones y otros idiomas. Este adaptador, cargado en llama.cpp sobre el modelo base cuantizado, reduce drasticamente ese fenomeno.
 
-No es un modelo completo, sino un adaptador PEFT que se carga junto al modelo base. Su interes reside en que aborda un problema practico de calidad multilingue documentado publicamente en el repositorio del modelo base, y lo hace con un coste de almacenamiento minimo (44 MB en GGUF F16) y una integracion directa en llama.cpp mediante el flag `--lora`. Esta pensado para combinarse con el LoRA de matriz de salida de LPFchan (v3.1), que corrige la otra mitad del problema.
+El adaptador lo desarrolla el autor independiente Baguvics y esta pensado como un parche ligero y desacoplado del modelo: pesa solo 44 MB en formato GGUF F16 y se aplica en tiempo de inferencia mediante el flag `--lora` de llama.cpp, sin necesidad de re-cuantizar el modelo base. Se complementa con otro LoRA publico de LPFchan, y ambos pueden apilarse para reducir aun mas las fugas de idioma.
 
-El estado declarado por el autor es "preview": existe un defecto conocido (a veces escribe nombres de marca en el alfabeto de la respuesta) y esta anunciado un adaptador reentrenado con un conjunto de test sellado antes del entrenamiento. La licencia es Apache 2.0. El adaptador cubre 14 idiomas declarados en la model card.
+Su relevancia actual radica en que ataca un defecto concreto y medible de un modelo multilingue grande, con una metodologia de evaluacion propia (langleak-bench) y resultados cuantificados sobre conjuntos de prueba sellados. No es un modelo completo, sino un artefacto de correccion que se suma al ecosistema de Qwen4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rango 16) sobre proyecciones de atencion y Gated DeltaNet del modelo base Qwen4-35B-A3B |
-| Parametros totales | 22.179.840 (parametros del adaptador, segun safetensors) |
-| Parametros activos | no disponible (el adaptador no es MoE; el modelo base es A3B) |
-| Longitud de contexto | no disponible (heredada del modelo base, no especificada en la informacion) |
-| Tipos de cuantizacion | F16 (GGUF del adaptador); el modelo base se usa en UD-IQ4_XS en las mediciones |
+| Arquitectura | LoRA (adaptador PEFT) sobre modelo base MoE Qwen4-35B-A3B |
+| Parametros totales | 22.179.840 (adaptador LoRA) |
+| Parametros activos | no disponible (depende del modelo base) |
+| Longitud de contexto | no disponible (heredada del modelo base) |
+| Tipos de cuantizacion | F16 (GGUF), 32-bit float (PEFT safetensors) |
 | Idiomas soportados | ru, uk, de, fr, es, hu, el, ar, he, hi, th, ko, ja, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT, 32 bits) y GGUF (F16, 44 MB) |
+| Formato de pesos | safetensors (PEFT), GGUF (F16) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 aplicado sobre las proyecciones de atencion y de Gated DeltaNet de las 40 capas del modelo base Qwen4-35B-A3B. Se entreno con una perdida de preferencia sobre 715 pares de respuestas del propio modelo, una con fuga de idioma y otra sin ella. El objetivo es penalizar la insercion de caracteres o palabras de otro idioma en respuestas escritas en un idioma distinto.
+Se trata de un adaptador LoRA de bajo rango, no de un modelo independiente. Los pesos se entrenaron con la libreria PEFT y se distribuyen tanto en formato safetensors (32-bit float, para reproduccion) como en un unico fichero GGUF F16 de 44 MB listo para cargar en llama.cpp. El entrenamiento empleo la tecnica ORPO (según la etiqueta `orpo` de la model card), orientada a preferencias sin fase de referencia separada. El autor incluye un fichero `frozen_tables.json` generado por Unsloth que documenta que tablas del modelo base permanecieron congeladas durante el ajuste.
 
-El proceso de entrenamiento se realizo con Unsloth, que genero el fichero `frozen_tables.json` indicando que tablas del modelo base permanecieron congeladas. El adaptador se exporto a GGUF para su uso en llama.cpp; el autor senala que el conversor une las proyecciones de entrada de Gated DeltaNet por pares y reordena filas y columnas para llama.cpp, y que los 190 modulos PEFT se encontraron en el GGUF con los mismos numeros a 16 bits. No se probo la carga directa con PEFT o Unsloth ni la fusion en los pesos. El adaptador esta pensado para apilarse con el LoRA de matriz de salida de LPFchan v3.1, que corrige la otra mitad del problema.
+El adaptador modifica un subconjunto de pesos del modelo base para penalizar la generacion de caracteres chinos y palabras en ingles en contextos de otros idiomas. La model card indica que este adaptador y el de LPFchan tocan pesos distintos y pueden apilarse. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni hiperparametros del ajuste.
 
 ## Capacidades
 
-- Correccion de fuga de idioma: reduce las respuestas con fuga del 48,7% al 12,4% por si solo y al 3,3% combinado con el LoRA de LPFchan v3.1, sobre 540 respuestas medidas.
-- Soporte multilingue en 14 idiomas: ru, uk, de, fr, es, hu, el, ar, he, hi, th, ko, ja, zh.
-- Integracion con llama.cpp mediante `--lora`, permitiendo cargar varios adaptadores separados por comas.
-- Compatibilidad con el servidor llama.cpp: el endpoint `GET /lora-adapters` lista los adaptadores cargados y su escala.
-- Preservacion de tareas de codigo: en HumanEval+ resuelve 148 de 164 tareas frente a 146 del modelo sin adaptador.
-- Sin degradacion en tool calling: una prueba de 60 peticiones de llamada a herramientas no muestra diferencias.
-- No es un cambio local: el siguiente token mas probable difiere en el 8,1% de las posiciones sobre texto limpio del modelo sin adaptador, incluyendo ingles y codigo.
+- Correccion de mezcla de idiomas: reduce la insercion de caracteres chinos y palabras en ingles en respuestas generadas en 14 idiomas distintos del chino.
+- Aplicacion en tiempo de inferencia: se carga como adaptador dinamico en llama.cpp sin re-cuantizar el modelo base.
+- Compatibilidad con apilamiento: puede combinarse con el LoRA de LPFchan para reducir aun mas las fugas.
+- Generacion de texto multilingue: hereda las capacidades del modelo base Qwen4-35B-A3B.
+- Modo thinking: las mediciones se realizaron con thinking desactivado; no se documenta el comportamiento con thinking activo.
+- No soporta vision ni audio por si mismo; depende del modelo base.
 
 ## Casos de uso
 
-- Atencion al cliente multilingue: el adaptador reduce la aparicion de caracteres o palabras de otro idioma en respuestas generadas en el idioma del cliente, lo que evita respuestas que mezclan alfabetos y resultan confusas en produccion.
-- Traduccion y localizacion: al combinarse con el LoRA de LPFchan, baja la tasa de fuga al 3,3%, util en pipelines de traduccion automatica donde una palabra en otro alfabeto rompe la calidad percibida.
-- Generacion de contenido en idiomas no latinos: para respuestas en coreano, japones, chino, arabe o hindi, donde la insercion de caracteres de otro sistema de escritura es especialmente visible.
-- Asistentes conversacionales multi-turno: mantiene la coherencia de idioma a lo largo de conversaciones largas, aunque el contexto disponible depende del modelo base.
-- Despliegue en llama.cpp: se carga con `llama-server` y el flag `--lora`, lo que permite integrarlo en infraestructura existente sin cambiar el motor de inferencia.
-- Evaluacion de calidad multilingue: sirve como referencia para comparar estrategias de correccion de fuga de idioma, junto con el benchmark publico langleak-bench.
-- Codigo y tool calling en produccion: al no degradar HumanEval+ ni las pruebas de llamada a herramientas, puede usarse en pipelines que ya emplean el modelo base sin penalizacion medida en esas tareas.
+- Despliegue multilingue en produccion: cargar el adaptador sobre Qwen4-35B-A3B cuantizado en llama.cpp para servir respuestas en aleman, ruso, japones o arabe sin caracteres chinos espurios, mejorando la calidad percibida por el usuario final.
+- Atencion al cliente automatizada: en entornos donde el modelo base mezcla idiomas, el adaptador reduce respuestas incoherentes en conversaciones multi-turno en idiomas no chinos.
+- Generacion de contenido editorial: para redaccion en frances, espanol o coreano donde la presencia de caracteres chinos rompe la salida y requiere post-procesado.
+- Traduccion automatica asistida: como capa de correccion sobre el modelo base al traducir entre idiomas europeos y asiaticos, evitando contaminacion cruzada de scripts.
+- Investigacion sobre code-switching: permite comparar el comportamiento del modelo base con y sin el adaptador para estudiar el fenomeno de language leak de forma controlada.
+- Integracion en pipelines de CI/CD de evaluacion: usar langleak-bench junto con el adaptador para validar regresiones de mezcla de idiomas antes de desplegar cambios en el modelo base.
+- Ajuste fino de asistentes regionales: para productos dirigidos a mercados de Europa del Este o Asia no china donde el modelo base filtra terminos en chino.
 
 ## Benchmarks y rendimiento
 
-Respuestas con fuga de idioma sobre 540 respuestas (15 idiomas, 90 prompts, seis semillas, thinking desactivado, Unsloth UD-IQ4_XS con tabla n-gram en Q8_0, llama.cpp `db7654fe6`; temperatura 0,7, top-p 0,8, top-k 20, sin penalizacion de presencia):
+Resultados medidos con langleak-bench 0.1.0, 15 idiomas, thinking desactivado. El conjunto sellado son 90 prompts con tres semillas (270 respuestas); el conjunto principal son 90 prompts con seis semillas (540 respuestas). Se cuenta el numero de respuestas con fuga.
 
-| Variante | Respuestas con fuga | Controles superados |
+| Configuracion cargada | Conjunto sellado (de 270) | Conjunto principal (de 540) |
 |---|---:|---:|
-| Modelo sin cambios | 263 (48,7%) | 184/186 |
-| LoRA de LPFchan v3.1 | 134 (24,8%) | 185/186 |
-| Este adaptador | 67 (12,4%) | 186/186 |
-| Este adaptador + LoRA de LPFchan v3.1 | 18 (3,3%) | 186/186 |
+| Nada (modelo sin cambios) | 123 (45,6 %) | 263 (48,7 %) |
+| Solo LoRA de LPFchan | 68 (25,2 %) | 134 (24,8 %) |
+| Solo este adaptador | 34 (12,6 %) | 75 (13,9 %) |
+| Ambos adaptadores | 18 (6,7 %) | 21 (3,9 %) |
 
-Otras mediciones:
-
-| Prueba | Modelo sin cambios | Con adaptador |
-|---|---:|---:|
-| HumanEval+ (tareas resueltas) | 146/164 | 148/164 |
-| Tool calling (60 peticiones) | sin diferencia | sin diferencia |
-
-El autor indica que el benchmark es el terreno propio del adaptador, ya que fue seleccionado sobre el mismo. Los controles son peticiones donde se espera un segundo alfabeto o idioma: codigo, traduccion solicitada, nombres y llamadas a herramientas. No se probaron conocimiento, matematicas ni seguimiento de instrucciones.
+Mediciones realizadas con llama.cpp, cuantizacion Unsloth UD-IQ4_XS, LoRA de LPFchan v3.1, descarga del modelo de 2026-12-04 y tabla de n-gramas de la cuantizacion Q8_0. No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) para este adaptador.
 
 ## Requisitos de hardware
 
-- El adaptador en si ocupa 44 MB en GGUF F16 y 0,1 GB el repositorio completo; el requisito real lo marca el modelo base Qwen4-35B-A3B.
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende de la cuantizacion del modelo base (las mediciones usan UD-IQ4_XS).
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Cabe en GPU de consumo: no disponible en la informacion proporcionada.
-- Opciones de despliegue: llama.cpp (version `db7654fe6` o posterior) con `llama-server` y el flag `--lora`; varios adaptadores se separan por comas en un unico `--lora`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Nota de despliegue: las mediciones se hicieron con el fichero de tabla n-gram de la cuantizacion Q8_0 en lugar del segundo fichero de UD-IQ4_XS; con el fichero de tabla que trae UD-IQ4_XS no se midio nada.
+- VRAM estimada para inferencia: depende del modelo base Qwen4-35B-A3B cuantizado; el adaptador anade solo 44 MB en F16 y no altera sustancialmente los requisitos.
+- GPU recomendadas: las mismas que para el modelo base (A100, H100 para servicio; RTX 4090 o superiores para uso local con cuantizaciones agresivas).
+- Cabe en GPU de consumo: si el modelo base cuantizado cabe; el adaptador no incrementa de forma relevante el uso de memoria.
+- Opciones de despliegue: llama.cpp (build 13015 o posterior, sin parche) con `--lora`; para LM Studio, Ollama o Strata es necesario usar la build fusionada `Baguvics/Qwen4-35B-A3B-langleak-fix-GGUF` o fusionar con `tools/merge_gguf.py`.
+- Latencia y throughput: la model card indica que la pareja de adaptadores es "varios por ciento mas lenta"; no se proporcionan cifras concretas de latencia ni tokens por segundo.
+- Mac: existe una build comunitaria MLX (`Lemmy45/Qwen4-35B-A3B-langleak-mlfix-oQ8e-mtp`) no medida por el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Fuga de idioma | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Este adaptador (Baguvics) | LoRA rango 16 sobre Qwen4-35B-A3B | 22,2 M (adaptador) | no disponible | 12,4% solo; 3,3% combinado | Apache 2.0 | Hugging Face, llama.cpp |
-| LPFchan Qwen4-35B-A3B-Multilingual-Fix-LoRA v3.1 | LoRA de matriz de salida | no disponible | no disponible | 24,8% solo | no disponible en la informacion | Hugging Face, llama.cpp |
-| Qwen4-35B-A3B (modelo base) | MoE (A3B) | no disponible | no disponible | 48,7% | no disponible en la informacion | Hugging Face |
+| Modelo | Tipo | Parametros | Contexto | Reduccion de fugas | Licencia |
+|---|---|---|---|---|---|
+| Este adaptador (Baguvics) | LoRA sobre Qwen4-35B-A3B | 22,2 M (adaptador) | no disponible | 45,6 % → 12,6 % (sellado) | Apache 2.0 |
+| LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA | LoRA sobre Qwen4-35B-A3B | no disponible | no disponible | 45,6 % → 25,2 % (sellado) | no disponible |
+| Ambos apilados | Dos LoRA | combinacion | no disponible | 45,6 % → 6,7 % (sellado) | Apache 2.0 + LPFchan |
 
-El autor senala que el adaptador de LPFchan y el suyo corrigen mitades distintas del problema y se apilan; la combinacion de ambos da la tasa de fuga mas baja medida (3,3%).
+No se dispone de datos de otros adaptadores comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Estado preview: existe un defecto conocido por el que a veces escribe un nombre de marca en el alfabeto de la respuesta; por ejemplo, "듀오링고 (Duolingo)" donde el modelo sin cambios escribe "Duolingo", en las tres respuestas en coreano, y junto al LoRA de LPFchan tambien en dos de las tres respuestas en arabe. Algunas grafias nativas son incorrectas.
-- No es un cambio local: el siguiente token mas probable difiere en el 8,1% de las posiciones sobre texto limpio del modelo sin adaptador, incluyendo ingles y codigo (el LoRA de LPFchan difiere en el 1,0%).
-- El benchmark es el terreno propio del adaptador, ya que fue seleccionado sobre el mismo; los resultados deben interpretarse con esa cautela.
-- No se probaron conocimiento, matematicas ni seguimiento de instrucciones.
-- Los ficheros PEFT no se usaron para inferencia; no se probo cargarlos con PEFT o Unsloth ni fusionarlos en los pesos.
-- El GGUF publicado difiere del fichero medido en una cadena (`general.name`); el resto de claves y los 260 tensores son identicos. Una comprobacion con el fichero publicado repitio las respuestas almacenadas en 60 de 61 casos.
-- Las mediciones se hicieron con el fichero de tabla n-gram de Q8_0 en lugar del segundo fichero de UD-IQ4_XS; con el fichero de tabla que trae UD-IQ4_XS no se midio nada.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen4-35B-A3B tiene su propia licencia que debe verificarse por separado.
+- El codigo solicitado en otro idioma aun puede romperse (defecto conocido declarado por el autor).
+- Las respuestas en coreano de la pareja de adaptadores pueden reescribir nombres.
+- La pareja de adaptadores es varios por ciento mas lenta que el modelo base sin adaptadores.
+- Solo se probo con llama.cpp y la cuantizacion Unsloth UD-IQ4_XS; no se probaron LM Studio, Ollama, vLLM, MLX, otras cuantizaciones, imagenes ni la carga de los ficheros PEFT de este repositorio.
+- Los ficheros GGUF se diferencian del fichero medido en una cadena de texto (segun la model card).
+- Si la pareja de adaptadores empeora un caso concreto, el autor recomienda cargar solo este adaptador.
+- El adaptador hereda los sesgos y riesgos de alucinacion del modelo base Qwen4-35B-A3B.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base y del LoRA de LPFchan si se apilan.
+- La model card no documenta el comportamiento con thinking activo ni con vision.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA
-- Repositorio del codigo, receta de entrenamiento y datos: https://github.com/baguvics/qwen4-langleak-fix
-- Benchmark langleak-bench: https://github.com/baguvics/langleak-bench
-- Pagina de resultados para Qwen4-35B-A3B: https://github.com/baguvics/langleak-bench/blob/main/results/qwen4-35b-a3b/README.md
-- Issue del modelo base sobre fuga de idioma: https://github.com/QwenLM/Qwen4/issues/15
-- LoRA de LPFchan v3.1: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
+- Hugging Face del adaptador: https://huggingface.co/Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Build fusionada GGUF: https://huggingface.co/Baguvics/Qwen4-35B-A3B-langleak-fix-GGUF
+- LoRA de LPFchan: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
+- Build MLX comunitaria: https://huggingface.co/Lemmy45/Qwen4-35B-A3B-langleak-mlfix-oQ8e-mtp
+- Repositorio langleak-bench: https://github.com/baguvics/langleak-bench
+- Paquete PyPI: https://pypi.org/project/langleak-bench/
+- Leaderboard: https://baguvics.github.io/langleak-bench/
+- Repositorio del fix: https://github.com/baguvics/qwen4-langleak-fix
+- DOI del benchmark: https://doi.org/10.5281/zenodo.25027455
+- Issue de Qwen4 sobre mezcla de idiomas: https://github.com/QwenLM/Qwen4/issues/15
+- Resultados de Qwen4 en langleak-bench: https://github.com/baguvics/langleak-bench/blob/main/results/qwen4-35b-a3b/README.md

@@ -41,31 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Wells Fargo Bank | Financial Services & Online Banking",
-      "url": "https://www.wellsfargo.com/",
-      "snippet": "New customers open an eligible checking account with qualifying direct deposits. New customer? Say hello to a $125 bonus. Open a …"
-    },
-    {
-      "title": "Sign On",
-      "url": "https://wca.sec.wellsfargo.com/wca/",
-      "snippet": "Sign in to your Wells Fargo account securely to access banking services and manage your finances online."
-    },
-    {
-      "title": "My Accounts - Wells Fargo",
-      "url": "https://myaccounts.sec.wellsfargo.com/servicing_ui/",
-      "snippet": "There currently is a problem attempting to load the content of this application. Please try again later."
-    },
-    {
-      "title": "Manage Your Accounts with Wells Fargo Online®",
-      "url": "https://www.wellsfargo.com/mobile-online-banking/manage-accounts/",
-      "snippet": "Use the Wells Fargo Mobile® app or Wells Fargo Online® to access your accounts, monitor balances and activities, set up alerts, …"
-    },
-    {
-      "title": "Mobile & Online Banking: Checking & Savings Accounts | Wells Fargo",
-      "url": "https://www.wellsfargo.com/mobile-online-banking/",
-      "snippet": "Online and mobile banking made easy: Manage checking and savings accounts, pay bills, monitor spending and more with the Wells …"
-    }
-  ]
+  "sources": []
 }

@@ -2,96 +2,108 @@
 
 ## Resumen
 
-rail-narrator-math-e4b-GGUF es una versión cuantizada en formato GGUF de un ajuste fino del modelo google/gemma-4-E4B-it, desarrollado por el usuario stefanj0. Su propósito es muy específico: convertir expresiones matemáticas y pasajes con notación de documentos académicos en texto plano que pueda ser leído en voz alta por un motor de síntesis de voz. Nace del proyecto rail-narrator, un lector de documentos de código abierto que lee PDFs en voz alta, incluidas las fórmulas.
+rail-narrator-math-e4b es un ajuste fino (fine-tuning) del modelo multimodal google/gemma-4-E4B-it, desarrollado por el usuario stefanj0, especializado en la narración oral de matematicas para el proyecto de codigo abierto rail-narrator, un lector de documentos que lee en voz alta PDFs academicos, incluyendo las formulas. El modelo resuelve un problema muy concreto: convertir notacion matematica compleja en texto hablado natural y comprensible, evitando la lectura simbolo a simbolo que resulta ininteligible para quien escucha.
 
-El problema que resuelve es concreto: los lectores de pantalla convencionales no saben interpretar LaTeX ni notación matemática, y los motores de texto a voz no pueden pronunciar símbolos como subíndices, exponentes o letras griegas. Este modelo reescribe cada pasaje matemático en lenguaje hablado ("sigma t al cuadrado", "x sub t igual a beta por x sub t menos uno") sin inventar significado cuando no está seguro.
+El modelo se distribuye en formato GGUF para su uso con llama.cpp, con cuantizaciones Q4_K_M (con importance matrix derivada de las conversaciones de entrenamiento) y Q8_0, ademas del proyector multimodal BF16 original para procesar los recortes de pagina. Parte de una base de 7.463.013.674 parametros y esta entrenado para responder al prompt `math-interpret/8` de la aplicacion rail-narrator v0.1.18.
 
-Técnicamente es un ajuste fino sobre un modelo multimodal de la familia Gemma 4 con 7.463.013.674 parámetros totales, publicado bajo licencia Apache 2.0. Se distribuye exclusivamente en formato GGUF para su uso con llama.cpp, con cuantizaciones Q4_K_M (con importance matrix) y Q8_0, más el proyector multimodal original en BF16 necesario para procesar los recortes de página como imágenes.
+Es relevante porque demuestra un caso de uso de accesibilidad muy especifico y medido: reduce las lecturas erroneas del 19% al 9% en pasajes retenidos y hace que el validador de la aplicacion acepte la primera respuesta en el 97,2% de los casos, frente al 82,3% del modelo sin ajustar. La licencia es Apache 2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Gemma 4), ajuste fino sobre google/gemma-4-E4B-it |
-| Parámetros totales | 7.463.013.674 |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 32.768 tokens (configuración de servicio recomendada con `-c 32768`) |
-| Tipos de cuantización | Q4_K_M con importance matrix (imat), Q8_0, proyector multimodal BF16 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal (base Gemma-4-E4B-it, con proyector multimodal) |
+| Parametros totales | 7.463.013.674 |
+| Parametros activos | no disponible |
+| Longitud de contexto | 32.768 tokens (configuracion de servicio con `-c 32768`) |
+| Tipos de cuantizacion | Q4_K_M (con importance matrix), Q8_0; proyector multimodal en BF16 |
+| Idiomas soportados | no disponible (la model card no los detalla) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp); el adaptador original esta en el repo `stefanj0/rail-narrator-math-e4b` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-E4B-it, un transformer multimodal de aproximadamente 7.460 millones de parámetros que acepta imágenes y texto. El ajuste fino se realizó mediante un adaptador (publicado como `stefanj0/rail-narrator-math-e4b`) entrenado específicamente para la tarea de narración matemática, con un formato de petición fijo denominado `math-interpret/7`. En cada ejemplo de entrenamiento el modelo recibe los recortes de página como imágenes, el texto circundante y la capa de texto del pasaje (con las matemáticas habitualmente corruptas), y produce la frase que debe pronunciarse.
+El modelo es un ajuste fino del Gemma-4-E4B-it de Google, un transformer multimodal que combina un modelo de lenguaje con un proyector multimodal capaz de procesar imagenes (en este caso, recortes de pagina de PDFs). El ajuste se realiza mediante un adaptador LoRA (repo `stefanj0/rail-narrator-math-e4b`) entrenado con conversaciones generadas por un modelo profesor (DeepSeek), que actua como referencia de calidad en la narracion matematica.
 
-Los datos de entrenamiento no se detallan en la model card, pero sí se menciona que la matriz de importancia (imatrix) de la cuantización Q4_K_M se calculó a partir de las conversaciones de entrenamiento, y que el modelo fue entrenado también con los turnos de reparación que la aplicación envía cuando su validador rechaza una respuesta. La pérdida en validación es de 0,172. El autor indica que el modelo profesor utilizado como referencia (DeepSeek) se equivoca en el 2-4 % de los pasajes, frente al 8-10 % de este ajuste fino.
+El entrenamiento esta orientado a la tarea `math-interpret/8`: el modelo recibe un turno de usuario con los recortes de pagina como imagenes base64 seguidas del texto de la capa de texto (habitualmente corrupta en las formulas) y un mensaje de sistema que define las reglas de narracion. La innovacion principal es la destilacion de un comportamiento muy especifico: nombrar cantidades por su nombre en el documento, omitir subindices que solo cuentan, describir la forma de una expresion cuando no se esta seguro de su significado y no escribir nunca simbolos, letras griegas ni LaTeX. La cuantizacion Q4_K_M se genera con una importance matrix derivada de las conversaciones de entrenamiento, y segun el autor no se pierde calidad medible respecto a Q8_0. El modelo incluye un MTP drafter que eleva el rendimiento en CPU de 18,5 a 23,3 tokens/s.
 
 ## Capacidades
 
-- Interpretación de expresiones matemáticas y notación científica para su lectura en voz alta, priorizando el significado en lenguaje llano sobre la transcripción literal.
-- Lectura fiel de notación cuando el significado no está claro ("x sub t igual a beta por x sub t menos uno, más un error"), en lugar de adivinar.
-- Procesamiento de imágenes: acepta recortes de página como entradas multimodales, lo que le permite ver la fórmula tal como está impresa aunque la capa de texto esté corrupta.
-- Manejo de contexto documental: recibe el texto anterior y posterior al pasaje para desambiguar.
-- Respuesta a turnos de reparación cuando el validador de la aplicación detecta un problema en la salida.
-- Salida en texto plano sin Markdown, sin símbolos, sin LaTeX y sin comillas, lista para el motor de voz.
-- Resistencia a inyección de instrucciones: el prompt del sistema trata el texto del documento como datos no confiables.
-- Modo de razonamiento desactivado por diseño ("thinking off").
+- Narracion oral de matematicas: convierte ecuaciones, formulas y expresiones matematicas en texto hablado natural y comprensible.
+- Comprension multimodal: procesa recortes de pagina como imagenes junto con la capa de texto del PDF.
+- Descripcion semantica de expresiones: explica que significa una formula (que cantidad define, de que depende, que condicion impone) en lugar de leerla simbolo a simbolo.
+- Gestion de indices y subindices: distingue subindices que forman parte del nombre de una cantidad de los que solo cuentan, y los trata segun las reglas del prompt.
+- Salida limpia para sintesis de voz: genera palabras llanas sin markdown, simbolos, letras griegas ni LaTeX.
+- Modo conversacional: responde a un unico turno de usuario con mensaje de sistema, tal como lo envia la aplicacion rail-narrator.
+- Soporte de etiquetas think: la model card indica que el razonamiento debe desactivarse ("Thinking off") en el servicio.
+- Compatibilidad con endpoints: etiquetado como `endpoints_compatible` en Hugging Face.
 
 ## Casos de uso
 
-- Lectura accesible de artículos académicos: integrado en el lector rail-narrator, convierte cada fórmula de un PDF de arXiv en una frase hablada, permitiendo a personas con discapacidad visual seguir publicaciones de matemáticas, estadística o física sin depender de descripciones manuales.
-- Audiolibros técnicos y materiales docentes: un editor puede procesar los PDFs de un curso y generar narraciones de las ecuaciones para estudiantes que estudian en desplazamientos o con fatiga visual.
-- Revisión de apuntes y tesis: el modelo permite escuchar un borrador completo, incluidas las fórmulas, para detectar errores de notación o frases que no se entienden al oírlas.
-- Preprocesado de corpus científicos para TTS: en un pipeline de generación de audio, este modelo actúa como capa intermedia que normaliza la notación antes de pasarla a un sintetizador de voz convencional.
-- Asistencia en el aula para docentes: generar una versión hablada de las transparencias con ecuaciones para alumnos con necesidades de accesibilidad, manteniendo el vocabulario técnico del documento.
-- Verificación de legibilidad de fórmulas: el validador de la aplicación (con una tasa de aceptación del 99,9 % en el ajuste fino) puede usarse como filtro de calidad en la producción de material narrado.
-- Procesamiento por lotes en CPU: con 18,5 tokens/s en CPU (Q4_K_M, una petición) y 23,3 tokens/s con el drafter MTP, es viable procesar documentos completos en servidores sin GPU dedicada.
+- Lectura accesible de articulos academicos: integrado en rail-narrator, permite a personas con discapacidad visual o dificultades de lectura escuchar la argumentacion matematica de un paper mientras siguen el texto resaltado en pantalla.
+- Estudio en movilidad: un investigador que repasa un paper mientras camina o trabaja puede escuchar la narracion de las ecuaciones con la pagina a mano para consultar la notacion exacta.
+- Generacion de audiolibros tecnicos: conversion de libros de matematicas, estadistica o economia en audio comprensible, sustituyendo la lectura literal de formulas por descripciones semanticas.
+- Asistentes de lectura para estudiantes: apoyo a alumnos que encuentran barreras en la notacion matematica, con explicaciones habladas de cada expresion.
+- Preprocesado de documentos cientificos: uso del modelo para generar descripciones en lenguaje natural de formulas que alimenten otros sistemas de recuperacion o resumen.
+- Evaluacion de calidad de narracion: el propio autor lo emplea como referencia para medir la tasa de lecturas erroneas y la aceptacion del validador de la aplicacion en pasajes retenidos.
+- Despliegue local en CPU: con Q4_K_M y llama.cpp, permite servir la narracion en equipos sin GPU a unos 18,5 tokens/s, adecuado para uso personal o integracion en escritorio.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Sin ajustar | Este ajuste fino |
-|---|---|---|
-| Lectura incorrecta (300 pasajes reservados) | 22-27 % | 8-10 % (Q4_K_M: 10 %) |
-| Aceptación del validador de la aplicación | 97,7 % | 99,9 % |
-| Pérdida en validación | no disponible | 0,172 |
-| Throughput en CPU (Q4_K_M, 1 petición) | no disponible | ~18,5 tokens/s (23,3 con drafter MTP) |
+Los datos disponibles provienen de la evaluacion del autor sobre pasajes retenidos, no de benchmarks estandar:
 
-El profesor de referencia (DeepSeek) se equivoca en el 2-4 % de los mismos pasajes. Los números varían entre 3 y 6 puntos según la ejecución del juez, por lo que solo deben compararse sistemas dentro de una misma ejecución.
+| Metrica | Sin ajustar | Este ajuste (Q4_K_M) |
+|---|---|---|
+| Lectura erronea (jueces ciegos, pasajes retenidos) | 19% | 9% |
+| El validador de la app acepta la primera respuesta | 82,3% | 97,2% |
+| Perdida en pasajes retenidos | no disponible | 0,396 |
+
+Comparativa con la ronda 5 y el modelo profesor en 298 pasajes retenidos:
+
+| Modelo | Erroneas | Omisiones | Naturalidad (1-3) | Demasiado largo |
+|---|---|---|---|---|
+| Gemma-4-E4B-it sin ajustar | 19% | 30% | 2,30 | 6% |
+| Ronda 5 (`/7`) | 6% | 4% | 2,22 | 12% |
+| Ronda 6 (esta version) | 9% | 16% | 2,58 | 4% |
+| DeepSeek (profesor) | 4% | 18% | 2,77 | 3% |
+
+Segun el autor, la diferencia entre el 9% de esta version y el 6% de la ronda 5 no es significativa a este tamano (p = 0,07), mientras que frente al 4% del profesor si lo es (p = 0,011). El validador de la aplicacion acepta la primera respuesta en el 97,2% de 3.304 pasajes retenidos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo Q4_K_M ocupa 5,30 GB y el Q8_0 7,97 GB; a ellos se suma el proyector multimodal BF16. Con `-ngl 99` se descargan todas las capas en GPU, por lo que se recomienda al menos 8 GB de VRAM para Q4_K_M y 10-12 GB para Q8_0, dejando margen para el contexto de 32.768 tokens.
-- GPU recomendadas: RTX 4090, RTX 3090, A100, H100. Cabe en GPUs de consumo con 8 GB o más para Q4_K_M.
-- Despliegue: llama.cpp mediante `llama-server` con endpoint compatible con OpenAI, usando `--jinja`, `--flash-attn on`, `-c 32768` y `--parallel 4`. El autor recomienda servir un modelo por GPU; cuatro peticiones paralelas dan la mayor parte del throughput y añadir más solo incrementa la latencia.
-- CPU: funciona enteramente en CPU a unos 18,5 tokens/s (Q4_K_M, una petición), 23,3 con el drafter MTP.
-- Latencia: no se publican cifras de latencia por petición; el throughput en CPU es la única referencia disponible.
+- VRAM estimada: Q4_K_M ocupa 5,30 GB en disco y Q8_0 7,97 GB; a ello se suma el proyector multimodal BF16.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para Q4_K_M con offload completo (`-ngl 99`); A100 o H100 no son necesarias para este tamano.
+- Cabe en GPU de consumo: si, en tarjetas de 8 GB o mas (por ejemplo RTX 3060, 4060, 4070 o superiores) para Q4_K_M.
+- Despliegue: llama.cpp mediante `llama-server` con `--jinja --flash-attn on -c 32768 --parallel 4`; el autor recomienda servir un modelo por GPU y cuatro peticiones en paralelo para maximizar el rendimiento.
+- Latencia y throughput: en CPU sola con Q4_K_M y una peticion, unos 18,5 tokens/s; con el MTP drafter, 23,3 tokens/s. No se han publicado datos de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Formato |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| rail-narrator-math-e4b (este) | 7,46 B | 32.768 | Narración matemática multimodal | Apache 2.0 | GGUF |
-| google/gemma-4-E4B-it (base) | 7,46 B | no disponible | Modelo general multimodal | Apache 2.0 (según modelo base) | safetensors, GGUF |
-| DeepSeek (profesor de referencia) | no disponible | no disponible | Modelo general de razonamiento | no disponible | no disponible |
+| rail-narrator-math-e4b (este) | 7,46 mil millones | 32.768 | Narracion oral de matematicas | Apache 2.0 | GGUF en Hugging Face |
+| google/gemma-4-E4B-it (base) | 7,46 mil millones | no disponible | Multimodal general | Gemma (terminos propios) | Hugging Face |
+| Ronda 5 (`v7-round5`, mismo autor) | 7,46 mil millones | 32.768 | Narracion oral de matematicas (prompt `/7`) | Apache 2.0 | GGUF en Hugging Face |
+| DeepSeek (profesor, modelo de referencia) | no disponible | no disponible | Generacion de narraciones de referencia | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparativos con otros modelos especializados en narración matemática en la información proporcionada.
+No se dispone de comparativas con otros modelos especializados en narracion matematica en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los errores restantes son mayoritariamente de notación: subíndices leídos como productos, exponentes perdidos (1/2^L como "uno sobre dos L"), flechas de convergencia y alguna invención ocasional. Debe tratarse como ayuda a la lectura, no como transcripción verificada.
-- El modelo espera exactamente el formato de petición `math-interpret/7` con el que fue entrenado; un prompt distinto empeora el rendimiento.
-- El batching de llama.cpp puede cambiar la redacción entre ejecuciones.
-- La evaluación se hizo con jueces de lenguaje automáticos, uno por pasaje, sobre 300 pasajes de 30 papers de arXiv reservados; los resultados pueden no generalizar a otros campos o composiciones tipográficas.
-- No hay información sobre idiomas soportados: el prompt del sistema está en inglés y no se documenta comportamiento multilingüe.
-- Riesgo de alucinación controlado pero presente: el modelo puede añadir resultados o motivaciones que el pasaje no contiene, aunque se le instruye explícitamente a no hacerlo.
-- El texto del documento se trata como dato no confiable para evitar inyección de instrucciones, pero esta defensa no es infalible.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base google/gemma-4-E4B-it.
-- El repositorio tiene 738 descargas y 0 likes en el momento de la consulta, lo que sugiere una adopción todavía limitada y poca validación externa.
+- Tasa de error del 9% en lecturas erroneas: los errores restantes son principalmente indices tratados como parte del nombre, matrices descritas por su forma con perdida de entradas y parafrasis con significado inventado.
+- Omisiones del 16%: el modelo omite mas elementos que la ronda 5 (4%) y que el profesor (18%), aunque el autor lo atribuye a las reglas del nuevo prompt.
+- Dependencia del prompt `math-interpret/8`: el modelo esta entrenado para ese prompt concreto de rail-narrator v0.1.18; usarlo con otras instrucciones puede degradar la calidad.
+- Requiere el proyector multimodal: sin `mmproj-gemma-4-E4B-it-BF16.gguf` no puede procesar los recortes de pagina.
+- Salida restringida: no genera simbolos, LaTeX ni markdown por diseno; no es adecuado para tareas que requieran notacion exacta.
+- Idiomas: la model card no especifica los idiomas soportados; el prompt y la evaluacion estan en ingles.
+- Riesgo de alucinacion: el propio autor senala parafrasis con significado inventado entre los errores tipicos.
+- Uso comercial: la licencia Apache 2.0 lo permite, pero el modelo base Gemma-4-E4B-it tiene sus propios terminos de uso que deben respetarse.
+- Ronda 5 como alternativa: el autor recomienda la ronda 5 cuando la precision importa mas que una narracion agradable de escuchar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/stefanj0/rail-narrator-math-e4b-GGUF
-- Adaptador: https://huggingface.co/stefanj0/rail-narrator-math-e4b
-- Modelo base: https://huggingface.co/google/gemma-4-E4B-it
+- Adaptador LoRA: https://huggingface.co/stefanj0/rail-narrator-math-e4b
 - Proyecto rail-narrator: https://sjvrensburg.github.io/rail-narrator/
+- Modelo base: https://huggingface.co/google/gemma-4-E4B-it
+- Tag de la ronda 5 (`v7-round5`): disponible en ambos repositorios del autor

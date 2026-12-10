@@ -2,50 +2,48 @@
 
 ## Resumen
 
-Robopainter-weight es un adaptador LoRA publicado por SAC-Flow sobre el modelo base SAC-Flow/Qwen3.8-27B, un modelo de lenguaje de 27.000 millones de parametros derivado de la familia Qwen3. Se distribuye como pesos PEFT en formato safetensors (1,9 GB) y esta orientado, por el nombre y las etiquetas del repositorio, a tareas de robopainter (pintura robotizada o generacion de trayectorias de pintura) mediante ajuste supervisado (supervised-fine-tuning).
+Robopainter-weight es un adaptador LoRA publicado por SAC-Flow sobre el modelo base SAC-Flow/Qwen3.8-27B. Se distribuye como un conjunto de pesos PEFT en formato safetensors (2,8 GB de repositorio) y está etiquetado como resultado de un proceso de supervised fine-tuning orientado a la tarea de "robopainter", presumiblemente generación o control relacionado con pintura robótica. El repositorio tiene acceso restringido: es necesario aceptar condiciones en Hugging Face antes de poder descargarlo.
 
-El repositorio tiene un caracter muy incipiente: 4 descargas, 0 likes, sin pipeline declarado, sin idiomas especificados y con acceso restringido (gated), lo que obliga a aceptar condiciones en Hugging Face antes de descargar los pesos. La licencia declarada es Apache 2.0, lo que en principio permite uso comercial, aunque al ser un adaptador sobre un modelo base conviene verificar tambien la licencia del modelo base.
+El artefacto no es un modelo completo, sino un adaptador que debe cargarse junto al checkpoint base Qwen3.8-27B mediante la librería `peft`. Por tanto, sus capacidades heredadas (contexto, idiomas, tokenizador, arquitectura interna) dependen enteramente del modelo base, del cual la información disponible en esta ficha no aporta detalles verificables más allá de su nombre y su tamaño nominal de 27B parámetros.
 
-No se dispone de informacion publica sobre el dataset de entrenamiento, la composicion de datos, los hiperparametros del LoRA (rango, alpha, modulos objetivo) ni resultados de evaluacion. Esta ficha se limita, por tanto, a lo que puede verificarse en la informacion del repositorio, marcando explicitamente como "no disponible" todo aquello que no ha sido publicado.
+La relevancia de este adaptador es acotada: con 7 descargas y 0 likes en el momento de la consulta, se trata de una publicación de nicho, probablemente un experimento interno o un artefacto de investigación. La licencia Apache 2.0 facilita su reutilización, pero la falta de model card detallada, de datos de entrenamiento y de benchmarks limita seriamente su evaluación previa a producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (modelo base Qwen3.8-27B) |
-| Parametros totales | no disponible (adaptador LoRA; el modelo base tiene 27B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (heredada del modelo base, sin confirmar) |
-| Tipos de cuantizacion | no disponible (pesos del adaptador en safetensors; el base admite cuantizacion, sin detallar) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer denso Qwen3.8-27B; arquitectura interna del base no disponible |
+| Parametros totales | No disponible para el adaptador; el base se denomina 27B (cifra no verificada) |
+| Parametros activos | No aplica (no es MoE según la información disponible) |
+| Longitud de contexto | No disponible (heredada del base, sin confirmar) |
+| Tipos de cuantizacion | No disponible; los pesos se publican en safetensors, sin GGUF |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA entrenado con ajuste supervisado (supervised-fine-tuning segun las etiquetas) sobre SAC-Flow/Qwen3.8-27B. No se especifica el rango (r), el factor alpha, los modulos objetivo (q_proj, k_proj, v_proj, etc.) ni la tasa de aprendizaje o el numero de pasos. Tampoco se documenta el volumen de tokens de entrenamiento ni la composicion del dataset.
+El repositorio contiene exclusivamente pesos de adaptador en formato PEFT con rango LoRA no especificado, entrenados mediante supervised fine-tuning sobre el modelo base SAC-Flow/Qwen3.8-27B. No se documenta el número de tokens de entrenamiento, la composición del dataset, si hubo etapas de RLHF o DPO, ni hiperparámetros del ajuste (learning rate, rango, alpha, módulos objetivo). Tampoco se indica si el adaptador cubre solo capas de atención, MLP o ambas.
 
-El modelo base, Qwen3.8-27B, pertenece a la familia Qwen3, de arquitectura transformer decoder-only con atencion por grupos (GQA) y, presumiblemente, soporte de contexto largo, aunque estos detalles no se confirman en la informacion del repositorio. El adaptador se distribuye como pesos PEFT compatibles con la libreria `peft` y debe cargarse junto al modelo base para su uso.
-
-No se han publicado innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, modos de razonamiento) especificas de este adaptador.
+No hay información sobre innovaciones técnicas (decodificación especulativa, atención lineal, mezcla de expertos) atribuibles al adaptador. Cualquier característica arquitectónica relevante provendría del base Qwen3.8-27B, cuya model card no se ha proporcionado en la información disponible. El tamaño del repositorio (2,8 GB) es coherente con un adaptador de rango medio sobre un modelo de decenas de miles de millones de parámetros, pero no permite inferir el rango exacto.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento heredados del modelo base Qwen3.8-27B (no verificados para este adaptador).
-- Ajuste especifico para tareas de "robopainter" segun las etiquetas del repositorio; el alcance exacto no esta documentado.
-- Soporte de tool calling / function calling: no disponible (depende del modelo base y no se confirma para el adaptador).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (idiomas no especificados).
-- Capacidades especiales (thinking mode, vision, audio): no disponibles.
+- Ajuste específico para la tarea "robopainter": se desconoce la definición exacta de la tarea y el formato de entrada/salida esperado.
+- Generación de texto y razonamiento: presumiblemente heredados del base Qwen3.8-27B, sin verificación disponible.
+- Tool calling / function calling: no confirmado para el adaptador ni para el base en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no confirmado.
+- Capacidades multilingües: no disponibles.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Pintura robotizada o generacion de trayectorias de pintura: el adaptador esta etiquetado como `robopainter`, por lo que su uso previsto es asistir en la planificacion o generacion de instrucciones de pintura sobre el modelo base; la idoneidad concreta no puede validarse sin documentacion.
-- Prototipado de pipelines de robotica con modelos de lenguaje: cargar el adaptador sobre Qwen3.8-27B para experimentar con instrucciones de dominio especifico en entornos de simulacion.
-- Investigacion en ajuste fino eficiente: sirve como ejemplo de LoRA supervisado sobre un modelo de 27B para estudiar el impacto del adaptador en tareas de dominio.
-- Evaluacion comparativa de adaptadores: util para medir la degradacion o mejora respecto al modelo base en tareas de generacion de texto general.
-- Despliegue en entornos con recursos limitados: al ser un adaptador de 1,9 GB, permite cambiar de comportamiento sin duplicar los pesos del modelo base.
-- Integracion en pipelines de inferencia con `peft` y `transformers`: carga del adaptador mediante `PeftModel.from_pretrained` sobre el modelo base para tareas de dominio.
+- Experimentación en pintura robótica: cargar el adaptador con `peft` sobre Qwen3.8-27B para evaluar si reproduce la tarea de "robopainter" en un entorno simulado antes de integrarlo en un pipeline de control.
+- Investigación reproducible de fine-tuning: usar el adaptador como referencia para estudiar cómo un SFT de bajo rango modifica el comportamiento del base en una tarea vertical concreta.
+- Prototipado interno de generación de instrucciones de pintura: aprovechar el ajuste específico para producir secuencias de pasos o parámetros de pincel, validando la salida manualmente dado que no hay benchmarks.
+- Base para fine-tuning adicional: al ser un adaptador LoRA Apache 2.0, puede servir como punto de partida para merges o ajustes posteriores con otros datasets de robótica.
+- Evaluación comparativa de adaptadores: medir la degradación o mejora respecto al base en tareas generales (perplejidad, instrucciones) para cuantificar el olvido catastrófico del SFT.
+- Docencia y demos: ilustrar el flujo completo de descarga con acceso gated, carga PEFT y inferencia con un modelo de ~27B en infraestructura de laboratorio.
 
 ## Benchmarks y rendimiento
 
@@ -53,35 +51,28 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador; el modelo base de 27B requiere, en cuantizacion de 4 bits, aproximadamente 16-18 GB de VRAM, y en fp16 alrededor de 54 GB (estimacion orientativa, no confirmada en el repositorio).
-- GPU recomendadas: no disponible; para el modelo base se suelen emplear A100 40/80 GB, H100 o RTX 4090 (24 GB) con cuantizacion.
-- Cabe en consumer GPU: probablemente en RTX 4090 o similar solo con el modelo base cuantizado a 4 bits; no confirmado.
-- Opciones de despliegue: `peft` + `transformers` (formato nativo del adaptador); vLLM, llama.cpp, Ollama o TGI requeririan conversion o soporte de adaptadores LoRA, no documentado.
+- VRAM estimada para inferencia: el adaptador en sí ocupa unos 2,8 GB en disco; la VRAM real la determina el base de ~27B. En FP16 se estiman del orden de 54 GB solo para pesos, más overhead de activaciones y KV cache; en cuantización de 8 bits, alrededor de 27-30 GB; en 4 bits, alrededor de 15-18 GB (estimaciones orientativas, no verificadas).
+- GPU recomendadas: A100 80 GB o H100 80 GB para FP16 sin cuantizar; A100 40 GB o L40S 48 GB con cuantización 8 bits; RTX 4090 24 GB solo con cuantización 4 bits y contexto reducido.
+- Cabe en GPU consumer: posible en RTX 4090/3090 con cuantización 4 bits del base, asumiendo que el adaptador sea compatible con el pipeline de cuantización elegido.
+- Opciones de despliegue: `peft` + `transformers` para carga del adaptador; vLLM o TGI si se fusiona el adaptador en el base y se sirve el modelo resultante; llama.cpp/Ollama solo tras convertir el modelo fusionado a GGUF, ya que el adaptador PEFT no se carga directamente en esos runtimes.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| SAC-Flow/Robopainter-weight (LoRA sobre Qwen3.8-27B) | Adaptador sobre 27B | no disponible | Apache 2.0 | Gated en Hugging Face |
-| Modelo base SAC-Flow/Qwen3.8-27B | 27B | no disponible | no disponible | no disponible |
-| Qwen3 (familia) | 27B (segun variante) | no disponible | no disponible | no disponible |
-
-No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas.
+No disponible. La información proporcionada no incluye adaptadores comparables ni datos de rendimiento del base que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
-- Ausencia total de documentacion: no hay model card detallada, dataset, hiperparametros ni evaluacion, lo que dificulta su uso en produccion.
-- Riesgo de alucinacion: inherente al modelo base; no cuantificado para este adaptador.
-- Sesgos conocidos: no documentados.
-- Limitaciones de contexto o idioma: no especificadas; los idiomas no estan declarados.
-- Restricciones de licencia: el adaptador es Apache 2.0, pero debe verificarse la licencia del modelo base Qwen3.8-27B antes de uso comercial.
-- Caveat de produccion: al ser un adaptador PEFT, requiere cargar el modelo base completo; el rendimiento real depende de la calidad del ajuste, no verificada.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face; la descarga automatizada en CI/CD fallará sin un token con permisos sobre el repositorio.
+- Ausencia de model card: no hay información sobre datos de entrenamiento, hiperparámetros ni evaluación, lo que impide auditar sesgos o calidad.
+- Riesgo de alucinación: inherente al modelo base; el SFT específico puede incrementarlo fuera de la distribución de la tarea "robopainter".
+- Idiomas y contexto: no confirmados; no asumir soporte multilingüe ni ventanas largas sin verificación empírica.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar también la licencia del modelo base Qwen3.8-27B, que puede imponer condiciones adicionales.
+- Compatibilidad: al ser un adaptador PEFT, no es un modelo autónomo; requiere el base exacto y una versión de `peft`/`transformers` compatible.
+- Madurez: 7 descargas y 0 likes sugieren un artefacto sin validación comunitaria; no recomendable en producción sin evaluación propia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SAC-Flow/Robopainter-weight
 - Modelo base: https://huggingface.co/SAC-Flow/Qwen3.8-27B
-- Libreria PEFT: https://github.com/huggingface/peft
-- No se han encontrado papers, blogs, repositorios o demos adicionales en la informacion disponible.
+- Librería PEFT: https://github.com/huggingface/peft

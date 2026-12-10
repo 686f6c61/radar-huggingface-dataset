@@ -2,56 +2,49 @@
 
 ## Resumen
 
-El modelo identificado como `QomSSLab/etghan_tagging_v3` es un artefacto publicado en Hugging Face por el usuario u organizacion QomSSLab bajo la libreria `transformers`. Por el nombre del repositorio (`etghan_tagging_v3`) y la etiqueta `arxiv:1910.09700` asociada, se trata presumiblemente de un modelo orientado a tareas de etiquetado (tagging), probablemente de secuencias o de entidades, aunque no se dispone de documentacion tecnica que lo confirme.
+Etghan Tagging v3 es un modelo de etiquetado de tokens (token classification) publicado por el laboratorio QomSSLab en Hugging Face. Está construido sobre la arquitectura XLM-RoBERTa, un transformer encoder multilingüe derivado de RoBERTa, y cuenta con 558.867.482 parámetros según los pesos en formato safetensors. Su propósito declarado es la anotación de secuencias, presumiblemente para algún tipo de etiquetado lingüístico o de entidades en persa (el tag del repositorio incluye "fa"), aunque la model card no detalla el esquema de etiquetas ni el dominio concreto de aplicación.
 
-La model card publicada es la plantilla generica autogenerada por Hugging Face y no contiene informacion sustantiva: todos los campos relevantes (desarrollador, tipo de modelo, idiomas, licencia, datos de entrenamiento, evaluacion) aparecen como "[More Information Needed]". El repositorio tiene un tamano de 0.0 GB, cero descargas y cero likes en el momento de la consulta, lo que sugiere que se trata de un checkpoint recien creado, sin pesos subidos o sin difusion publica.
+El modelo se distribuye bajo acceso restringido (gated), lo que obliga a aceptar condiciones en la plataforma antes de descargarlo, y no especifica licencia ni lista de idiomas soportados en los metadatos. Con apenas 9 descargas y ningún "like", se trata de un artefacto muy reciente (creado en diciembre de 2026) y de escasa tracción en la comunidad, lo que limita la información disponible sobre su entrenamiento y evaluación.
 
-Por tanto, esta ficha se redacta con caracter descriptivo y de advertencia: no es posible evaluar el modelo ni recomendar su uso en produccion sin informacion adicional del autor. Los campos tecnicos que no constan se indican explicitamente como "no disponible".
+Por su tamaño y arquitectura, es un encoder de escala media-alta (comparable a la variante large de XLM-R) orientado a tareas de comprensión y etiquetado, no a generación de texto. Es relevante únicamente para quien necesite un modelo de NER o POS tagging en el ecosistema persa y esté dispuesto a asumir la opacidad documental del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer, sin confirmar) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | XLM-RoBERTa (transformer encoder) |
+| Parametros totales | 558.867.482 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (XLM-R admite hasta 512 tokens por diseño, no confirmado en la model card) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantización a int8/fp16 posible vía herramientas estándar, no documentada) |
+| Idiomas soportados | no disponible en metadatos; el tag "fa" sugiere persa |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (repo de 0.0 GB, sin pesos visibles) |
-| Libreria declarada | transformers |
-| Tamano del repositorio | 0.0 GB |
-| Fecha de creacion | 2026-12-05 |
-| Ultima actualizacion | 2026-12-05 |
-| Descargas | 0 |
-| Likes | 0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo. La libreria declarada es `transformers`, lo que sugiere compatibilidad con el ecosistema Hugging Face, pero no se especifica si se trata de un transformer encoder, decoder o encoder-decoder, ni el numero de capas, dimensiones ocultas o cabezas de atencion.
+La arquitectura es XLM-RoBERTa, un transformer encoder de tipo BERT/RoBERTa preentrenado de forma multilingüe mediante masked language modeling sobre corpus masivos en más de cien idiomas. El modelo base emplea embeddings posicionales absolutos, atención bidireccional completa y está diseñado para tareas discriminativas (clasificación de secuencias y de tokens), no para generación autoregresiva. El tamaño de 558 millones de parámetros es consistente con la variante large de la familia XLM-R.
 
-Tampoco constan datos de entrenamiento: no se indica el volumen de tokens, la composicion del corpus, la existencia de fases de ajuste fino supervisado, RLHF o DPO, ni hiperparametros de entrenamiento. La unica referencia tecnica presente en los metadatos es la etiqueta `arxiv:1910.09700`, que corresponde al articulo de Lacoste et al. (2019) sobre el calculo de emisiones de carbono en machine learning; se trata de una referencia citada en la plantilla de model card y no de un paper del propio modelo.
+No se dispone de información sobre el proceso de ajuste fino: no se documentan el número de tokens de entrenamiento, la composición del dataset, el esquema de etiquetas, si hubo entrenamiento supervisado con anotaciones humanas, ni técnicas de regularización o aumento de datos. Tampoco se indica si el ajuste se realizó sobre el checkpoint multilingüe completo o sobre una variante específica para persa. Toda esta información debe considerarse no disponible.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- Por el nombre del repositorio (`etghan_tagging_v3`) se infiere una posible orientacion a tareas de etiquetado, pero no hay confirmacion tecnica.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- No consta soporte multilingue declarado.
-- No consta modo de razonamiento (thinking mode), vision ni audio.
+- Etiquetado de tokens (token classification): asignación de una etiqueta a cada token de una secuencia de entrada, típicamente para reconocimiento de entidades nombradas (NER), etiquetado gramatical (POS) u otras tareas de anotación de secuencias.
+- Procesamiento de texto en persa: el tag "fa" del repositorio apunta a este idioma como objetivo principal, aunque no se confirma en la model card.
+- Comprensión bidireccional del contexto: al ser un encoder, cada token se representa considerando toda la secuencia, lo que favorece tareas de desambiguación local.
+- Integración con la librería transformers: pipeline `token-classification` disponible de forma nativa.
+- Compatibilidad con endpoints de inferencia: el tag `endpoints_compatible` indica que puede desplegarse en la infraestructura de Hugging Face Inference Endpoints.
+- No soporta generación de texto, tool calling, razonamiento multi-paso, visión ni audio.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin informacion verificable sobre el modelo. A continuacion se enumeran escenarios hipoteticos que solo serian aplicables si el autor publicase documentacion que los respalde:
-
-- Etiquetado de secuencias: si el modelo fuese un clasificador token a token, podria emplearse para tareas de NER o POS tagging, pero no hay evidencia de ello.
-- Clasificacion de texto: un modelo de tagging podria adaptarse a clasificacion de documentos, aunque se desconoce su tamano y rendimiento.
-- Integracion en pipelines de NLP: solo tendria sentido si se confirma la compatibilidad con `transformers` y se publican los pesos.
-- Ajuste fino sobre dominio especifico: requeriria conocer la arquitectura base y el regimen de entrenamiento original.
-- Evaluacion comparativa en investigacion: no procede sin benchmarks publicados.
-- Despliegue en produccion: desaconsejado en el estado actual por ausencia de pesos, licencia y documentacion.
+- Extracción de entidades nombradas en textos persas: el modelo puede etiquetar personas, organizaciones y lugares en documentos, siempre que el esquema de etiquetas coincida con el usado en su ajuste fino (no documentado).
+- Anotación lingüística asistida: útil como preetiquetador en flujos de anotación humana de corpus en persa, reduciendo el trabajo manual si el esquema de etiquetas es compatible.
+- Procesamiento de documentos administrativos o periodísticos en persa: aplicación sobre párrafos de hasta 512 tokens para estructurar información.
+- Enriquecimiento de pipelines de búsqueda: etiquetar entidades para indexación y filtrado semántico en motores de búsqueda orientados a contenido persa.
+- Investigación en PLN persa: como baseline o punto de comparación en experimentos de etiquetado de secuencias.
+- Despliegue en endpoints gestionados: gracias a la compatibilidad con Inference Endpoints, puede servirse como microservicio de anotación dentro de una arquitectura mayor.
+- Filtrado y moderación de contenido: clasificación de fragmentos de texto según las etiquetas aprendidas, si el esquema incluye categorías relevantes.
 
 ## Benchmarks y rendimiento
 
@@ -59,29 +52,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del tamano del modelo, que no consta).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponibles; la libreria declarada es `transformers`, por lo que en principio seria compatible con vLLM, TGI o llama.cpp si los pesos existiesen y fuesen convertibles, pero no hay confirmacion.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en fp32: aproximadamente 2,2 GB solo para pesos (558 M parámetros × 4 bytes), más overhead de activaciones y tokenizador; en la práctica, entre 3 y 4 GB.
+- VRAM estimada en fp16: alrededor de 1,1 GB para pesos; en la práctica, entre 2 y 3 GB con activaciones.
+- VRAM estimada en int8: aproximadamente 0,6 GB para pesos; viable en GPUs de gama baja.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp32; una RTX 3060, RTX 4060 o superior es suficiente. Para alto throughput, A10G, L4 o A100.
+- Cabe en GPU de consumo: sí, en cualquier GPU moderna con 4 GB o más (GTX 1650, RTX 3050, RTX 4090, etc.).
+- Opciones de despliegue: transformers con pipeline `token-classification`, Hugging Face Inference Endpoints, Text Embeddings Inference no aplica (no es un modelo de embeddings), vLLM no es adecuado (no es generativo), ONNX Runtime para optimización, o exportación a TorchScript.
+- Latencia y throughput: no disponibles; para un encoder de este tamaño se espera un throughput de cientos a miles de secuencias por segundo en GPU moderna, pero no hay datos publicados.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la tarea, el tamano ni la licencia del modelo, no es posible establecer una comparacion rigurosa con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| QomSSLab/etghan_tagging_v3 | 558 M | no disponible | Token classification (persa) | no disponible | Gated |
+| xlm-roberta-large | 560 M | 512 | Encoder multilingüe base | MIT | Abierto |
+| bert-base-multilingual-cased | 178 M | 512 | Encoder multilingüe base | Apache 2.0 | Abierto |
+| HooshvareLab/bert-fa-base-uncased | 162 M | 512 | Encoder persa base | Apache 2.0 | Abierto |
+
+La comparación directa con alternativas persas específicas (como los modelos de HooshvareLab o ParsBERT) resulta difícil porque no se conocen el esquema de etiquetas ni los resultados de evaluación de etghan_tagging_v3. XLM-RoBERTa large es el referente arquitectónico más cercano, pero es un modelo base sin ajuste para etiquetado.
 
 ## Limitaciones y advertencias
 
-- La model card es una plantilla autogenerada sin contenido sustantivo; no debe interpretarse como documentacion tecnica.
-- El repositorio tiene 0.0 GB, lo que sugiere que los pesos no estan publicados o el repositorio esta vacio; el modelo no seria descargable ni ejecutable.
-- No se declara licencia, por lo que el uso comercial queda en un limbo legal y no deberia asumirse permitido.
-- No se declaran idiomas soportados ni sesgos conocidos.
-- No hay informacion sobre riesgo de alucinacion, limites de contexto o comportamiento en produccion.
-- Cero descargas y cero likes indican ausencia de validacion por parte de la comunidad.
-- La etiqueta `arxiv:1910.09700` no es un paper del modelo, sino una referencia de la plantilla sobre emisiones de carbono; no debe citarse como fundamento tecnico.
-- Se recomienda contactar con el autor (QomSSLab) antes de considerar cualquier uso.
+- Ausencia total de model card detallada: no se documentan datos de entrenamiento, esquema de etiquetas, métricas ni limitaciones conocidas.
+- Licencia no especificada: no puede asumirse uso comercial; es imprescindible contactar con el autor o revisar las condiciones del acceso restringido antes de cualquier despliegue en producción.
+- Acceso gated: requiere aceptar condiciones en Hugging Face, lo que puede añadir fricción en pipelines automatizados y en entornos de CI/CD.
+- Idiomas no confirmados: el tag "fa" sugiere persa, pero no hay garantía de cobertura multilingüe ni de calidad en otros idiomas.
+- Riesgo de alucinación y errores de etiquetado: como cualquier modelo discriminativo, puede producir etiquetas incorrectas en dominios distintos al de entrenamiento; sin benchmarks no es posible cuantificar la tasa de error.
+- Sesgos desconocidos: al no documentarse la composición del corpus de ajuste, no pueden evaluarse sesgos de género, geográficos o culturales.
+- Contexto limitado: si hereda la configuración estándar de XLM-R, la ventana máxima es de 512 tokens; secuencias más largas requerirán truncamiento o segmentación.
+- Escasa validación comunitaria: con 9 descargas y 0 likes, no existe evidencia externa de su calidad ni de su robustez en producción.
+- Fecha de creación futura en los metadatos (diciembre de 2026): conviene verificar la integridad y procedencia del repositorio antes de confiar en él.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/QomSSLab/etghan_tagging_v3
-- Referencia citada en la plantilla (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto de ML: https://mlco2.github.io/impact#compute
+- Hugging Face: https://huggingface.co/QomSSLab/etghan_tagging_v3
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.

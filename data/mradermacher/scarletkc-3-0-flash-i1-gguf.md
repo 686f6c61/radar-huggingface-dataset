@@ -2,80 +2,94 @@
 
 ## Resumen
 
-ScarletKc-3.0-Flash-i1-GGUF es una colección de cuantizaciones en formato GGUF del modelo ScarletKc-3.0-Flash, publicada por el usuario mradermacher en Hugging Face. Se trata de una conversión de pesos a cuantizaciones de tipo i1 (imatrix), generadas a partir del modelo original alojado en el repositorio ScarletKc/ScarletKc-3.0-Flash, con el objetivo de facilitar la inferencia local en hardware de consumo mediante llama.cpp y herramientas compatibles.
+ScarletKc-3.0-Flash-i1-GGUF es una colección de cuantizaciones GGUF, generadas con imatrix, del modelo ScarletKc/ScarletKc-3.0-Flash. El trabajo de cuantización lo firma mradermacher, un conocido publicador de versiones GGUF de modelos open source, y está pensado para ejecutar el modelo en llama.cpp y herramientas compatibles (Ollama, LM Studio, etc.) sobre hardware modesto. El modelo base es un transformer MoE multimodal de aproximadamente 56.400 millones de parámetros totales, orientado a conversación, roleplay y acompañamiento emocional, con etiquetas que lo vinculan a la familia Qwen4 (qwen4, qwen4_moe).
 
-El modelo base cuenta con 56.376.690.560 parámetros (aproximadamente 56,4 mil millones), según los datos de safetensors del repositorio, lo que lo sitúa en la categoría de modelos de gran tamaño. El repositorio ocupa 54,1 GB e incluye más de veinte variantes de cuantización distintas, desde IQ1_S hasta Q6_K, lo que permite ajustar el equilibrio entre calidad y requisitos de memoria.
+La relevancia de esta ficha radica en que ofrece el modelo en formatos comprimidos desde ~20,8 GB (i1-IQ1_S) hasta ~52 GB (i1-Q6_K), lo que permite desplegarlo en configuraciones que van desde una GPU de consumo con 24 GB hasta estaciones de trabajo con varias GPU. La licencia Apache 2.0 del modelo base facilita el uso comercial, aunque conviene revisar los términos del modelo original. El repositorio tiene 4.261 descargas y una actualización reciente (diciembre de 2026).
 
-La relevancia de esta ficha radica en que se trata de una publicación reciente (diciembre de 2026) sin descargas ni likes registrados, y con información muy limitada sobre el modelo original: no se dispone de licencia, idiomas, pipeline ni datos de entrenamiento. La model card únicamente documenta el proceso de cuantización, no las características del modelo subyacente.
+No se dispone de información sobre la longitud de contexto, la composición del dataset de entrenamiento ni resultados de benchmarks en la documentación proporcionada, por lo que esos apartados se marcan como no disponibles.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 56.376.690.560 (~56,4 B) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer MoE multimodal (etiquetas qwen4_moe, moe, multimodal) |
+| Parámetros totales | 56.376.690.560 (~56,4 B) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q2_K_S, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, IQ4_XS, IQ4_NL (small), Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizado, con imatrix) |
+| Tipos de cuantización | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_M, i1-Q3_K_S, i1-IQ3_S, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_1, i1-Q4_K_M, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (además de fichero imatrix) |
+| Idiomas soportados | en, zh, ja (según la model card del modelo base) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); el modelo base en safetensors |
+| Tamaño del repositorio | 697,8 GB (incluye todas las variantes) |
+| Rango de tamaños de cuantización | 20,8 GB (i1-IQ1_S) a 52,0 GB (i1-Q6_K) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base ScarletKc-3.0-Flash: la model card del repositorio cuantizado no describe el tipo de transformer, si emplea mezcla de expertos, atención lineal u otra innovación, ni detalla el número de tokens de entrenamiento, la composición del dataset o si se aplicaron técnicas de alineación como RLHF o DPO.
+El modelo base es un transformer con arquitectura de mezcla de expertos (MoE) y capacidades multimodales, según las etiquetas qwen4_moe, moe y multimodal de la model card. Los 56.376.690.560 parámetros totales provienen de los safetensors del modelo original. No se especifica el número de parámetros activos por token, el número de expertos, la dimensión oculta ni la longitud de contexto en la información disponible.
 
-Lo único documentado es el proceso de cuantización: se han generado cuantizaciones ponderadas con imatrix (matriz de importancia) a partir del modelo original, siguiendo el flujo habitual de llama.cpp. Los metadatos internos indican `quantize_version: 2` y `output_tensor_quantised: 1`, y la etiqueta `nicoboss` aparece en los tags del proceso, sin más contexto sobre su significado.
+Respecto al entrenamiento, la model card no documenta el número de tokens, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o similar. Tampoco se detallan innovaciones como decodificación especulativa o atención lineal. Lo que sí se conoce es el proceso de cuantización: mradermacher ha generado cuantizaciones i1 (con fichero imatrix) que, según sus notas, suelen superar en calidad a cuantizaciones estáticas de tamaño similar; el fichero imatrix de 0,5 GB permite crear cuantizaciones propias. Las cuantizaciones estáticas están disponibles en un repositorio separado (ScarletKc-3.0-Flash-GGUF), que también aloja los ficheros mmproj para la parte visual.
 
 ## Capacidades
 
-- Generación de texto conversacional: el tag `conversational` sugiere un modelo ajustado para diálogo, aunque no se detallan capacidades específicas.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` indica que puede servirse mediante infraestructura de inferencia compatible con la API de Hugging Face.
-- Capacidades de razonamiento, código, matemáticas, visión, tool calling, agentes o multilingüismo: no disponible.
-- Modo de pensamiento (etiquetas think), audio u otras capacidades especiales: no disponible.
+- Generación de texto conversacional multi-turno, orientada a diálogo.
+- Capacidades multimodales (visión): la model card indica que es un modelo de visión y que los ficheros mmproj están en el repositorio estático.
+- Roleplay y acompañamiento emocional (etiquetas emotional-companion y roleplay).
+- Soporte multilingüe limitado a inglés, chino y japonés según la model card del modelo base.
+- No se documenta soporte de tool calling, function calling ni razonamiento agéntico multi-paso.
+- No se documenta modo de razonamiento explícito (thinking mode) ni capacidades de audio.
+- Compatible con endpoints (etiqueta endpoints_compatible) para despliegue como servicio.
 
 ## Casos de uso
 
-- Despliegue local de un modelo de ~56 B en hardware de consumo: gracias a las cuantizaciones de baja precisión (IQ1_S, IQ2_XXS), es posible ejecutar el modelo en GPUs con VRAM limitada, sacrificando calidad por viabilidad.
-- Experimentación con cuantizaciones i1: útil para investigadores que quieran comparar el impacto de distintas cuantizaciones imatrix (de IQ1 a Q6_K) sobre la calidad de salida en una misma familia de modelos.
-- Servicio conversacional autoalojado: el tag `conversational` y la compatibilidad con endpoints permiten montar un chatbot interno sin depender de APIs externas, siempre que se valide la licencia del modelo base.
-- Evaluación comparativa de cuantizaciones en pipelines de CI: al existir más de veinte variantes en un mismo repositorio, se pueden automatizar pruebas de calidad y latencia por cuantización.
-- Prototipado con llama.cpp u Ollama: el formato GGUF permite integrar el modelo en aplicaciones de escritorio o servidores ligeros sin infraestructura de GPU dedicada.
-- Investigación sobre degradación por cuantización extrema: las variantes IQ1 e IQ2 son un caso de estudio para medir la pérdida de coherencia en modelos de gran tamaño comprimidos agresivamente.
+- Roleplay y personajes conversacionales: el modelo está etiquetado explícitamente para roleplay y acompañamiento emocional, por lo que encaja en aplicaciones de chat con personalidad, juegos de rol textuales y asistentes de entretenimiento; las cuantizaciones i1-Q4_K_M (~37 GB) permiten ejecutarlo en una sola GPU de 48 GB.
+- Acompañamiento emocional en aplicaciones de bienestar: su orientación conversacional y empática lo hace adecuado para prototipos de chat de apoyo, siempre con supervisión humana y avisos claros de que no sustituye atención profesional.
+- Asistente multimodal de escritorio: al incluir capacidades de visión, puede describir imágenes o responder preguntas sobre capturas en un asistente local, usando los ficheros mmproj del repositorio estático junto con la cuantización elegida.
+- Despliegue local en estaciones de trabajo: con cuantizaciones de 20-30 GB (i1-IQ2_M a i1-IQ3_M) se puede ejecutar en GPUs de consumo de 24 GB con offloading parcial, útil para experimentación e investigación sin depender de la nube.
+- Prototipado de chatbots multilingües en inglés, chino y japonés: el modelo cubre esos tres idiomas, lo que sirve para demos de atención al cliente en mercados asiáticos y anglosajones.
+- Servicio de inferencia autoalojado: la etiqueta endpoints_compatible y el formato GGUF permiten servirlo con llama.cpp o herramientas compatibles detrás de una API, controlando costes y privacidad de los datos.
+- Investigación sobre cuantización: el fichero imatrix y el amplio abanico de cuantizaciones i1 permiten estudiar el compromiso calidad/tamaño en un MoE multimodal de 56 B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximación según el tamaño de cada cuantización; el repositorio completo ocupa 54,1 GB):
-  - IQ1_S / IQ1_M: en torno a 15-20 GB.
-  - IQ2_XXS / IQ2_XS / IQ2_S / IQ2_M: en torno a 18-24 GB.
-  - Q3_K_S / Q3_K_M / Q3_K_L: en torno a 24-30 GB.
-  - Q4_K_S / Q4_K_M / IQ4_XS / IQ4_NL: en torno a 30-36 GB.
-  - Q5_K_S / Q5_K_M: en torno a 36-42 GB.
-  - Q6_K: en torno a 45-50 GB.
-- GPU recomendadas: A100 80 GB o H100 para las cuantizaciones altas; RTX 4090 (24 GB) solo para las variantes IQ1/IQ2; configuraciones multi-GPU para Q4 en adelante.
-- ¿Cabe en GPU de consumo? Las cuantizaciones IQ1 e IQ2 podrían caber en una RTX 4090 o RTX 3090 con offloading parcial; el resto requiere múltiples GPUs o CPU.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; también endpoints compatibles según los tags.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: entre ~21 GB (i1-IQ1_S) y ~52 GB (i1-Q6_K) solo para los pesos; hay que sumar el espacio para el contexto KV y, en su caso, el proyector multimodal mmproj.
+- GPUs recomendadas: A100 80 GB o H100 para las cuantizaciones altas (Q5_K_M, Q6_K) sin offloading; A100 40 GB o dos RTX 4090 para Q4_K_M; RTX 4090 (24 GB) con offloading parcial para IQ2/IQ3.
+- GPU de consumo: sí es posible en RTX 4090, RTX 3090 y GPUs de 24 GB usando cuantizaciones IQ2_M (~25 GB, con offloading mínimo) o IQ3_M (~28 GB, con offloading parcial). Las cuantizaciones IQ1 (20,8-21,6 GB) caben ajustadas en 24 GB, pero con calidad muy degradada.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF; para el modelo base en safetensors, transformers con aceleración por GPU.
+- Latencia y throughput: no disponibles; dependerán del hardware, del tamaño de contexto y del número de expertos activos, que no se documenta.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de información sobre el modelo base ni sobre alternativas comparables de la misma categoría, por lo que no es posible establecer una comparación rigurosa de parámetros, contexto, rendimiento o licencia.
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| ScarletKc-3.0-Flash (i1-GGUF) | ~56,4 B (MoE) | no disponible | Apache 2.0 | GGUF | Multimodal, roleplay, en/zh/ja |
+| ScarletKc-3.0-Flash (estático GGUF) | ~56,4 B (MoE) | no disponible | Apache 2.0 | GGUF | Mismas capacidades, cuantizaciones estáticas y mmproj |
+| Modelo base ScarletKc-3.0-Flash | ~56,4 B (MoE) | no disponible | Apache 2.0 | safetensors | Pesos originales sin cuantizar |
+
+No se dispone de información sobre otros modelos comparables de la misma categoría (MoE multimodal de ~56 B orientado a conversación) en la documentación proporcionada, por lo que la comparativa se limita a las variantes del propio modelo.
 
 ## Limitaciones y advertencias
 
-- Información del modelo base inexistente: se desconoce la arquitectura, el contexto, los idiomas y el proceso de entrenamiento, lo que impide evaluar su idoneidad para producción.
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; es imprescindible verificar la licencia del modelo original ScarletKc/ScarletKc-3.0-Flash antes de cualquier despliegue.
-- Riesgo de alucinación: inherente a los modelos generativos; sin datos de alineación ni benchmarks, no se puede estimar su magnitud.
-- Degradación por cuantización: las variantes IQ1 e IQ2 pueden producir pérdidas notables de coherencia y precisión; se recomienda validar la cuantización elegida con evaluaciones propias.
-- Sesgos: no disponible; no se han documentado sesgos conocidos ni composición del dataset de entrenamiento.
-- Repositorio sin tracción: cero descargas y cero likes en el momento de la consulta, lo que reduce la validación comunitaria y el soporte disponible.
-- Fecha de creación futura (diciembre de 2026): conviene verificar la integridad y procedencia de los pesos antes de usarlos en entornos sensibles.
+- Sesgos conocidos: no documentados; al ser un modelo orientado a roleplay y acompañamiento emocional, puede reproducir estereotipos presentes en datos conversacionales.
+- Riesgo de alucinación: no evaluado; no hay benchmarks que permitan estimar su fiabilidad factual.
+- Limitaciones de contexto e idioma: la longitud de contexto no está disponible y los idiomas soportados se limitan a inglés, chino y japonés; el castellano no figura entre ellos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar los términos del modelo base y de los datos de entrenamiento, no documentados.
+- Las cuantizaciones IQ1 e IQ2 están marcadas por el autor como de calidad baja o "para desesperados"; no son recomendables para producción.
+- El repositorio ocupa 697,8 GB en total; hay que descargar solo la variante necesaria.
+- No se documentan parámetros activos, por lo que no se puede estimar con precisión el coste computacional por token.
+- Para usar la parte visual hay que obtener los ficheros mmproj del repositorio estático, no de este.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/ScarletKc-3.0-Flash-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/ScarletKc-3.0-Flash-i1-GGUF
 - Modelo base: https://huggingface.co/ScarletKc/ScarletKc-3.0-Flash
+- Cuantizaciones estáticas: https://huggingface.co/mradermacher/ScarletKc-3.0-Flash-GGUF
+- Página de descargas del autor: https://hf.tst.eu/model#ScarletKc-3.0-Flash-i1-GGUF
+- README de referencia para GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Gráfico de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- nethype GmbH: https://www.nethype.de/

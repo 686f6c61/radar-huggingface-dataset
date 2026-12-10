@@ -5,7 +5,7 @@
   "author": "vinnj",
   "url": "https://huggingface.co/vinnj/coachwhip-models",
   "created_at": "2026-10-13T14:51:18.000Z",
-  "updated_at": "2026-10-14T13:33:57.000Z",
+  "updated_at": "2026-12-10T09:02:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -51,31 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "X on X: \"122B model. 16 GB Mac. Coachwhip runs a 122B model fully ...",
-      "url": "https://x.com/_Vinnj/status/2108616700299972972",
-      "snippet": "122B model. 16 GB Mac. Coachwhip runs a 122B model fully offline on Apple silicon — 4.2 tok/s. Free, open source, one-line install. No cloud bills, no signups, no API keys."
-    },
-    {
-      "title": "80B model. 16 GB Mac. Built Coachwhip so you can run Qwen3-Coder-Next ...",
-      "url": "https://x.com/_Vinnj/status/2105698034709590512",
-      "snippet": "_Vinnj (vinn joseph). 11 likes 1 replies. 80B model. 16 GB Mac. Built Coachwhip so you can run Qwen3-Coder-Next fully offline on Apple silicon. Free, open source, one-line install. No cloud bills, no signups, no API keys."
-    },
-    {
-      "title": "Models - Hugging Face",
-      "url": "https://huggingface.co/models?!!",
-      "snippet": "Explore machine learning models."
-    },
-    {
-      "title": "Vinny-ai-llms - a alexspriggs Collection - Hugging Face",
-      "url": "https://huggingface.co/collections/alexspriggs/vinny-ai-llms",
-      "snippet": "Unlock the magic of AI with handpicked models, awesome datasets, papers, and mind-blowing Spaces from alexspriggs"
-    },
-    {
-      "title": "GitHub - whoswhip/aimmy-models: A collection of EVERY model and config ...",
-      "url": "https://github.com/whoswhip/Aimmy-Models",
-      "snippet": "A collection of EVERY model & config uploaded to the models channel, current models & configs consist of start of Aimmy - 07/25/2025, also includes all models & configs uploaded to the main Aimmy repository."
-    }
-  ]
+  "sources": []
 }

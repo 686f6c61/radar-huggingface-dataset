@@ -2,90 +2,89 @@
 
 ## Resumen
 
-tipsv2-l14-fp16 es una conversión a float16 del modelo google/tipsv2-l14, publicada por el proyecto fastforks. No se trata de un modelo nuevo ni de un reentrenamiento: es el mismo conjunto de pesos del modelo original de Google DeepMind, con la precisión reducida de float32 a float16 en aquellas matrices donde la conversión no degrada la salida de forma apreciable. El repositorio ocupa 1044,6 MB frente a los 1951,8 MB del original, aproximadamente la mitad.
+tipsv2-l14-fp16 es una conversión a float16 del modelo google/tipsv2-l14, publicada por el proyecto fastforks. No se trata de un modelo nuevo ni de un reentrenamiento: es el mismo checkpoint original de Google, con los pesos recodificados de float32 a float16 para reducir el espacio en disco y acelerar la carga en inferencia sobre GPU. El repositorio ocupa 1,0 GB frente a los 1,95 GB del original, lo que supone una reducción de aproximadamente el 46 % en el peso de los ficheros.
 
-El modelo base, google/tipsv2-l14, pertenece a la familia TIPS (Text-Image Pre-training with Self-supervision) de Google DeepMind, orientada a tareas de visión y alineación texto-imagen. El sufijo "l14" indica una variante de tamano grande con parches de 14 píxeles, siguiendo la convención habitual de los modelos tipo ViT. La conversión mantiene los nombres de claves, las formas de los tensores y los tensores enteros sin cambios.
+El modelo subyacente pertenece a la familia TIPS (Tip Imaging Processing System) de Google DeepMind, orientada a tareas de visión por computador y procesamiento de imágenes. La variante l14 hace referencia a una configuración de tamaño concreto dentro de esa familia. La conversión mantiene intactos los nombres de claves, las formas de los tensores y los tensores enteros, y conserva en float32 aquellos parámetros sensibles a la precisión (estadísticas de normalización, embeddings de posición y de token, tensores 0-d y 1-d, y matrices cuyo error relativo superaría 1e-3).
 
-La relevancia de esta ficha es acotada: se trata de un artefacto de cuantización con cero descargas y cero likes en el momento de la consulta, publicado el 7 de diciembre de 2026. Resulta útil para quien quiera ejecutar el modelo base con menor huella de memoria en CUDA sin recurrir a otras herramientas de cuantización, pero no aporta capacidades nuevas respecto al original.
+La relevancia de esta ficha es acotada: se trata de un artefacto de conversión de precisión, útil para quien quiera desplegar el modelo original en CUDA con menor huella de memoria, pero no aporta mejoras de capacidad ni de entrenamiento respecto al checkpoint de Google. La licencia Apache-2.0 se hereda del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de la familia TIPS de Google DeepMind; variante l14, presumiblemente transformer tipo ViT con parches de 14 px) |
+| Arquitectura | no disponible (modelo base google/tipsv2-l14, familia TIPS) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no consta que sea MoE) |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | float16 (147 de 491 tensores de coma flotante convertidos; el resto permanece en float32) |
+| Tipos de cuantizacion | float16 (147 de 491 tensores flotantes convertidos; resto en float32) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (`tipsv2-l14-fp16.safetensors`, 1044642504 bytes) |
+| Formato de pesos | safetensors (fichero `tipsv2-l14-fp16.safetensors`, 1.044,6 MB) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna, el numero de parametros ni el proceso de entrenamiento del modelo base google/tipsv2-l14 en la documentacion proporcionada. La model card del artefacto unicamente describe el proceso de conversion, no las caracteristicas del modelo original. Por la nomenclatura (TIPS, l14) cabe inferir una arquitectura de vision transformer con parches de 14 píxeles y un objetivo de preentrenamiento texto-imagen con autosupervision, pero se trata de una inferencia, no de un dato confirmado.
+No se dispone de información sobre la arquitectura interna del modelo base google/tipsv2-l14 en la documentación proporcionada. La model card de esta conversión no describe capas, atención, tipo de transformer ni composición del dataset de entrenamiento. Lo único verificable es que el checkpoint original está en float32 y que la conversión a float16 se realizó sin reentrenamiento, mediante un script determinista (`convert_fp16.py`, commit `ae44bbb21` del repositorio fastforks).
 
-El proceso de conversion si esta documentado con detalle. Se ejecuto el script `convert_fp16.py` del repositorio fastforks (commit `e9530031d`), que es determinista. Cada valor float16 es el redondeo del float32 original. Se mantienen en float32 las estadisticas de normalizacion, los embeddings de posicion y de tokens, los tensores de dimension 0 y 1, y cualquier matriz que float16 alteraria de forma notable (valores absolutos superiores a 65504 o error relativo superior a 1e-3). No hubo reentrenamiento ni ajuste fino.
+La innovación técnica de este artefacto no está en el modelo sino en el procedimiento de conversión selectiva: se mantienen en float32 los tensores que float16 degradaría de forma apreciable (valores con |x| > 65504 o error relativo > 1e-3), además de estadísticas de normalización, embeddings y tensores de dimensión 0 y 1. La verificación reportada por el autor compara la salida del fichero convertido con la del original en CUDA, obteniendo resultados idénticos en modo portable y en modo kernels, con errores medios y máximos sobre `last_hidden_state` de 0,004494 / 0,0175 y 0,009876 / 0,03882 respectivamente, dentro de las cotas de referencia (0,019 / 0,069).
 
 ## Capacidades
 
-- No se documentan capacidades especificas del modelo en la informacion disponible.
-- Por su pertenencia a la familia TIPS, se presume soporte de tareas de vision y alineacion texto-imagen, si bien no se confirma en la model card.
-- No consta soporte de tool calling ni de function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta informacion sobre capacidades multilingues.
-- No consta modo de razonamiento extendido, vision, audio ni ninguna capacidad especial mas alla de las propias del modelo base.
+- No se documentan capacidades específicas del modelo base en la información disponible.
+- Por la denominación de la familia (TIPS, Google DeepMind) cabe inferir orientación a procesamiento de imágenes, pero no se confirma en la model card.
+- No consta soporte de tool calling ni function calling.
+- No consta soporte de agentes ni razonamiento multi-paso.
+- No consta información sobre capacidades multilingües.
+- No consta modo thinking, visión, audio ni otras capacidades especiales.
+- La única capacidad verificable del artefacto es la de cargarse como safetensors y ejecutarse en float16 sobre CUDA con resultados equivalentes al original.
 
 ## Casos de uso
 
-- Inferencia de vision con memoria reducida: el archivo ocupa aproximadamente la mitad que el original en float32, lo que permite cargar el modelo en GPUs con menos VRAM para tareas de extraccion de caracteristicas visuales, siempre que se acepte la precision reducida.
-- Despliegue en entornos de investigacion con CUDA: al cargarse en float16 sobre CUDA, fastforks usa este archivo directamente, lo que simplifica la puesta en marcha de experimentos con el modelo base sin gestionar conversiones manuales.
-- Reproduccion de resultados del modelo original: la verificacion incluida muestra que la salida es identica a la del float32 original al castear en el runner, por lo que sirve para replicar experimentos previos con menor coste de memoria.
-- Pipeline de extraccion de embeddings: utilizable como extractor de caracteristicas congeladas en sistemas de recuperacion o clasificacion, cargando el safetensors con `load_state_dict` y dejando que se caste a float16.
-- Prototipado rapido en una RTX 5060 Ti: el propio autor valido la conversion en esa GPU con torch 2.14.1+cu130, de modo que es un punto de partida realista para desarrollos en hardware de consumo.
-- Integracion en herramientas propias: al ser un safetensors estandar con los nombres de claves del autor, puede cargarse en cualquier framework que soporte ese formato, sin dependencia obligatoria de fastforks.
+- Despliegue en GPU con memoria limitada: al ocupar 1,0 GB en lugar de 1,95 GB, el fichero permite cargar el modelo en tarjetas con menos VRAM disponible, manteniendo la fidelidad de salida verificada por el autor.
+- Inferencia en CUDA con fastforks: el runner de fastforks selecciona automáticamente esta entrada `fp16` cuando el modelo se ejecuta en float16 sobre CUDA, sin cambios en el código de integración.
+- Uso como safetensors estándar: fuera de fastforks, el fichero se carga con `load_state_dict`, que convierte los tensores float16 al dtype del modelo, lo que facilita su integración en pipelines de PyTorch convencionales.
+- Reducción de ancho de banda en descarga y almacenamiento: el tamaño casi a la mitad resulta útil en entornos con límites de almacenamiento o de transferencia, por ejemplo en contenedores de CI o en nodos de cómputo con discos pequeños.
+- Reproducibilidad de experimentos: al ser una conversión determinista con SHA-256 publicado, sirve para replicar resultados con una huella de disco menor que la del checkpoint original.
+- Evaluación comparativa de precisión: permite medir el impacto de float16 frente a float32 en las tareas del modelo base usando las cotas de error ya documentadas como referencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica verificacion numerica es la comparacion de error del propio proceso de conversion frente a la salida de referencia almacenada:
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente aporta métricas de verificación numérica de la conversión (error medio y máximo sobre `last_hidden_state`), no métricas de calidad de tarea.
 
-| Modo | Este archivo: error medio / maximo | Original: error medio / maximo | Salida de este archivo frente al original | Resultado |
+| Modo | Error medio / máximo (fichero convertido) | Error medio / máximo (original) | Salida convertido vs original | Resultado |
 |---|---|---|---|---|
-| portable | last_hidden_state: 0,004494 / 0,0175 (cota 0,019 / 0,069) | last_hidden_state: 0,004494 / 0,0175 (cota 0,019 / 0,069) | identica | PASS |
-| kernels | last_hidden_state: 0,009876 / 0,03882 (cota 0,019 / 0,069) | last_hidden_state: 0,009876 / 0,03882 (cota 0,019 / 0,069) | identica | PASS |
-
-La verificacion se realizo el 7 de diciembre de 2026 en una NVIDIA GeForce RTX 5060 Ti con torch 2.14.1+cu130. Cada tensor que el runner mantiene (parametros, buffers y copias de kernels plegadas y reempaquetadas) es byte a byte identico en modo portable y en modo kernels.
+| portable | 0,004494 / 0,0175 (cota 0,019 / 0,069) | 0,004494 / 0,0175 (cota 0,019 / 0,069) | idéntica | PASS |
+| kernels | 0,009876 / 0,03882 (cota 0,019 / 0,069) | 0,009876 / 0,03882 (cota 0,019 / 0,069) | idéntica | PASS |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo pesa 1044,6 MB, por lo que la carga en memoria ronda 1 GB en float16, mas el espacio de activaciones y buffers que dependa de la resolucion de entrada.
-- GPU recomendadas: no hay recomendaciones oficiales; el autor valido la conversion en una RTX 5060 Ti, lo que sugiere que cabe en GPUs de consumo de gama media-alta.
-- GPUs de consumo: si, cabe en tarjetas con al menos 2 GB de VRAM libre para los pesos, con margen adicional para activaciones.
-- Opciones de despliegue: fastforks (uso previsto por el autor), o cualquier cargador de safetensors con `load_state_dict` que caste los tensores float16 al dtype del modelo.
+- VRAM estimada: el fichero pesa 1,0 GB; en float16 los pesos ocupan aproximadamente esa cantidad, más el overhead de activaciones y buffers, no cuantificado en la documentación.
+- GPU recomendadas: la verificación se realizó en una NVIDIA GeForce RTX 5060 Ti con torch 2.14.1+cu130; no se documentan requisitos mínimos ni pruebas en A100, H100 u otras GPU de centro de datos.
+- Cabe en GPU de consumo: sí, al menos en la RTX 5060 Ti empleada en la validación, dado el tamaño reducido del checkpoint.
+- Opciones de despliegue: el runner de fastforks en modo portable y en modo kernels; como safetensors estándar mediante `load_state_dict` en PyTorch. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones del modelo base que permitan una comparacion rigurosa con alternativas de la misma categoria. Como referencia interna, la unica comparacion posible es con el propio original en float32:
+| Modelo | Parametros | Contexto | Precisión | Licencia | Tamaño en disco |
+|---|---|---|---|---|---|
+| fastforks/tipsv2-l14-fp16 | no disponible | no disponible | float16 (parcial) | Apache-2.0 | 1.044,6 MB |
+| google/tipsv2-l14 (original) | no disponible | no disponible | float32 | Apache-2.0 | 1.951,8 MB |
 
-| Modelo | Precision | Tamano del archivo | Licencia | Salida verificada |
-|---|---|---|---|---|
-| fastforks/tipsv2-l14-fp16 | float16 (mixta con float32) | 1044,6 MB | Apache-2.0 | identica al original en el runner de fastforks |
-| google/tipsv2-l14 | float32 | 1951,8 MB | Apache-2.0 | referencia |
+No se dispone de información sobre otros modelos comparables de la misma familia o categoría en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- El artefacto tiene cero descargas y cero likes en el momento de la consulta, por lo que no cuenta con validacion de la comunidad.
-- No es un modelo nuevo: hereda todas las limitaciones, sesgos y riesgos de alucinacion del modelo base google/tipsv2-l14, que no se documentan en la informacion disponible.
-- La conversion a float16 puede introducir diferencias numericas en tensores no verificados por el autor; la verificacion cubre solo la salida `last_hidden_state` en dos modos y en una unica GPU.
-- 344 de los 491 tensores de coma flotante permanecen en float32, de modo que el ahorro de memoria no es el maximo teorico de una conversion completa a float16.
-- El modelo base esta pensado para vision y alineacion texto-imagen; no debe esperarse generacion de texto ni razonamiento conversacional.
-- La licencia Apache-2.0 permite uso comercial, pero los derechos de autor permanecen con los autores originales y la conversion es responsabilidad de los mantenedores de fastforks; el proyecto declara no estar afiliado a los autores.
-- Para produccion, conviene validar el comportamiento del archivo en el hardware y framework propios antes de desplegarlo, dado que la verificacion publicada es limitada.
+- No es un modelo nuevo: es una conversión de precisión del checkpoint google/tipsv2-l14, sin reentrenamiento ni ajuste fino; no cabe esperar mejoras de capacidad.
+- La conversión es parcial: 147 de 491 tensores flotantes están en float16 y el resto permanece en float32, por lo que la reducción de memoria no es la máxima teórica.
+- La verificación se realizó en una única GPU (RTX 5060 Ti) y con una versión concreta de torch (2.14.1+cu130); no se documenta comportamiento en otros entornos.
+- No se documentan sesgos, riesgo de alucinación ni limitaciones idiomáticas del modelo base en la información disponible.
+- Licencia Apache-2.0 heredada del modelo base; los derechos de autor permanecen en los autores originales y la conversión es responsabilidad de los mantenedores de fastforks.
+- fastforks no está afiliado a los autores del modelo original, según declara la propia model card.
+- El repositorio tiene un uso muy bajo (25 descargas, 0 likes) y fue creado en diciembre de 2026, por lo que carece de validación comunitaria extensa.
 
 ## Enlaces
 
-- Repositorio del artefacto: https://huggingface.co/fastforks/tipsv2-l14-fp16
+- Repositorio Hugging Face: https://huggingface.co/fastforks/tipsv2-l14-fp16
 - Modelo base: https://huggingface.co/google/tipsv2-l14/tree/52847a71eb02a3082c370fbcd98cd799687bd4d0
 - Repositorio fastforks: https://github.com/kleinicke/fastforks
 - Licencia upstream: https://github.com/google-deepmind/tips/blob/HEAD/LICENSE

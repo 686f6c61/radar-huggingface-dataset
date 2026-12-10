@@ -5,7 +5,7 @@
   "author": "qwegnai",
   "url": "https://huggingface.co/qwegnai/Qwen3.8-27B-DFlash2-hq4g32",
   "created_at": "2026-11-04T17:50:54.000Z",
-  "updated_at": "2026-11-28T09:05:31.000Z",
+  "updated_at": "2026-12-08T16:12:25.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "qwegn",
+    "qwen3",
     "apple-silicon",
     "metal",
     "quantized",
@@ -26,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 38,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

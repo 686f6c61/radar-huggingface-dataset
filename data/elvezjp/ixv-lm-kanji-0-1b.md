@@ -2,78 +2,82 @@
 
 ## Resumen
 
-IXV-LM-Kanji-0.1B es un modelo de lenguaje de pequeno tamano (91,8 millones de parametros) desarrollado por elvezjp y especializado en la conversion de kana a kanji, una tarea central en la entrada de texto en japones. Se publica bajo el identificador `elvezjp/IXV-LM-Kanji-0.1B` y esta disenado para integrarse como motor de conversion en metodos de entrada (input methods / IME) para japones, no como un modelo de proposito general.
+IXV-LM-Kanji-0.1B es un modelo de lenguaje de aproximadamente 92 millones de parámetros desarrollado por elvezjp, especializado en la conversión de kana a kanji para sistemas de entrada (IME) en japonés. El modelo se distribuye en formato MLX, la librería de Apple para ejecución de redes neuronales sobre silicio Apple (Metal), lo que lo orienta a inferencia local en equipos Mac más que a despliegue en servidores con GPU convencionales.
 
-El modelo se distribuye en formato MLX (libreria `mlx`) con pesos en safetensors, lo que lo orienta al ecosistema de Apple Silicon y Metal. Su ventana de aplicacion es muy concreta: dado un contexto de lectura en kana, predecir la secuencia de kanji correspondiente. Con 91,8 millones de parametros y un repositorio de 0,7 GB, esta pensado para inferencia local con requisitos de hardware modestos.
+Su propósito es concreto y acotado: dado un contexto de texto en japonés con lecturas en kana, predecir la conversión correcta a kanji, una tarea clásica de los IME japoneses que requiere desambiguación contextual (por ejemplo, distinguir entre distintas palabras homófonas). No es un modelo de propósito general, sino un componente especializado dentro de un pipeline de entrada de texto.
 
-Es relevante para desarrolladores que construyen IME japoneses o herramientas de procesamiento de texto en japones y buscan un componente ligero y ejecutable en local, en lugar de depender de servicios en la nube. El acceso esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
+Con 91.977.132 parámetros y un repositorio de 0,9 GB, el modelo está pensado para ejecutarse en hardware de consumo con latencia baja. Su relevancia radica en la combinación de tamaño reducido, licencia CC BY-SA 4.0 y formato MLX nativo, lo que facilita la experimentación local en el ecosistema Apple. El acceso está restringido y requiere aceptar condiciones en Hugging Face.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de lenguaje para generacion de texto; no se detalla en la informacion proporcionada) |
-| Parametros totales | 91.765.164 |
-| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
+| Arquitectura | no disponible (modelo de lenguaje para conversión kana-kanji; detalles de capas y atención no publicados) |
+| Parámetros totales | 91.977.132 |
+| Parámetros activos | no aplica (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors para MLX; no se detallan variantes cuantizadas) |
-| Idiomas soportados | japones (ja) |
+| Tipos de cuantización | no disponible (pesos en safetensors; el formato MLX permite cuantización pero no se especifican variantes publicadas) |
+| Idiomas soportados | japonés (ja) |
 | Licencia | CC BY-SA 4.0 |
-| Formato de pesos | safetensors (libreria MLX) |
+| Formato de pesos | safetensors (librería MLX) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna (tipo de transformer, numero de capas, dimensiones de atencion, uso de atencion lineal u otras variantes) ni sobre el proceso de entrenamiento (volumen de tokens, composicion del corpus, uso de RLHF/DPO o ajuste supervisado). La informacion proporcionada solo confirma que se trata de un modelo de generacion de texto orientado a la tarea de conversion kana-kanji, con pesos en safetensors y ejecucion via MLX.
+No se dispone de información detallada sobre la arquitectura interna (número de capas, dimensión oculta, mecanismo de atención, tipo de tokenizador) en la información proporcionada. Por el tamaño (≈92 M de parámetros) y la tarea, se trata presumiblemente de un transformer decoder de escala pequeña orientado a generación de texto condicionada por contexto, pero esto no está confirmado en la documentación disponible.
 
-La unica innovacion tecnica explicitamente documentada es su enfoque de tarea: la conversion kana-kanji como problema de generacion condicionada por contexto, lo que permite resolver ambiguedades de lectura que los diccionarios estaticos de los IME no capturan bien. No hay datos publicados sobre decodificacion especulativa, atencion lineal ni otras optimizaciones.
+Tampoco se han publicado datos sobre el corpus de entrenamiento (número de tokens, composición del dataset, proporción de pares kana-kanji), ni sobre si se aplicaron técnicas de ajuste como RLHF, DPO o supervisión específica para la tarea de conversión. La única información técnica confirmada es el formato de pesos (safetensors) y la librería de ejecución (MLX), lo que implica compatibilidad con el stack de Apple para inferencia en Metal.
 
 ## Capacidades
 
-- Generacion de texto en japones orientada a la conversion de kana a kanji.
-- Prediccion de kanji en funcion del contexto de la frase (desambiguacion de lecturas homofonas).
-- Integracion como componente de motores de entrada (IME) para japones.
-- Ejecucion local en Apple Silicon mediante MLX y Metal.
-- Modelo unicamente en japones; no se documenta soporte multilingue.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se documenta vision, audio ni modo de razonamiento explicito (thinking mode).
+- Conversión kana-kanji: tarea principal del modelo, orientada a sistemas de entrada (IME) en japonés.
+- Generación de texto condicionada por contexto: pipeline declarado como text-generation, lo que permite producir secuencias de salida a partir de una entrada.
+- Desambiguación contextual de homófonos: capacidad implícita en la tarea de conversión, aunque no se documenta su alcance ni su precisión.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: limitadas al japonés según la etiqueta de idioma; no se documenta soporte de otros idiomas.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Motor de conversion en IME japones: el modelo recibe la secuencia de kana introducida por el usuario y genera los kanji candidatos, sustituyendo o complementando la conversion basada en diccionario. Su tamano reducido permite ejecutarlo en el propio dispositivo.
-- Desambiguacion de homofonos en tiempo real: en frases como lecturas que admiten varios kanji, el modelo usa el contexto previo para elegir la grafia correcta, algo que los diccionarios estaticos resuelven peor.
-- Procesamiento por lotes de texto japones: normalizacion de transcripciones o subtitulos escritos en kana a su forma con kanji antes de indexarlos o publicarlos.
-- Herramientas de accesibilidad: asistencia a usuarios que escriben en kana (por ejemplo, en teclados simplificados) y necesitan texto con kanji para lectura natural.
-- Preprocesamiento para pipelines de NLP en japones: conversion de corpus en kana a kanji como paso previo a analisis morfologico o busqueda.
-- Prototipado y experimentacion en local: al ser un modelo de 91,8 M de parametros en MLX, sirve para validar flujos de IME en un Mac sin infraestructura de servidor.
-- Educacion y aprendizaje del japones: generacion de la forma kanji de una lectura para materiales didacticos o ejercicios.
+- Motor de conversión en IME japonés: el modelo se integraría como componente de predicción de kanji dentro de un sistema de entrada, recibiendo la lectura en kana y el contexto previo para seleccionar la conversión correcta. Su tamaño reducido permite latencia baja en escritura interactiva.
+- Aplicaciones de escritura en macOS: gracias al formato MLX y la ejecución sobre Metal, puede desplegarse localmente en equipos Apple sin depender de servicios en la nube, lo que resulta adecuado para herramientas de productividad que procesan texto del usuario.
+- Procesamiento por lotes de textos japoneses: normalización o conversión de transcripciones en kana a kanji en pipelines de preprocesamiento de corpus, siempre que se valide la calidad de la conversión.
+- Prototipado de investigación en conversión kana-kanji: su tamaño pequeño y licencia abierta (con obligaciones de compartir igual) lo hacen útil para experimentar con arquitecturas y datos en esta tarea concreta.
+- Herramientas educativas de aprendizaje de japonés: asistencia en la lectura y escritura de kanji a partir de lecturas en kana, integrada en aplicaciones de práctica lingüística.
+- Evaluación comparativa de modelos pequeños para tareas lingüísticas específicas: sirve como referencia de línea base frente a modelos mayores en la tarea de conversión, aunque no se han publicado métricas que permitan cuantificar su rendimiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; con 91,8 M de parametros en safetensors, los pesos ocupan del orden de 0,35-0,7 GB segun precision, y el repositorio completo es de 0,7 GB.
-- GPU recomendadas: el modelo esta empaquetado para MLX, por lo que el objetivo principal es Apple Silicon (M1, M2, M3, M4 y posteriores) con Metal.
-- Cabe en GPU de consumo: si, en el ecosistema Apple Silicon; el tamano es muy reducido. No se documenta soporte para CUDA ni para GPU de escritorio convencionales.
-- Opciones de despliegue: MLX (libreria oficial); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: con 91,98 M de parámetros, los pesos en precisión completa ocupan aproximadamente 0,37 GB (4 bytes por parámetro); en cuantización de 8 bits, alrededor de 0,09 GB, y en 4 bits, unos 0,05 GB. Estas cifras son estimaciones a partir del número de parámetros, no datos publicados.
+- GPU recomendadas: el modelo está empaquetado para MLX, por lo que el hardware objetivo son los chips de Apple (series M1, M2, M3, M4) con soporte Metal. No se documenta compatibilidad ni rendimiento en GPU NVIDIA o AMD.
+- GPU de consumo: por tamaño, cabría en cualquier GPU de consumo con al menos 1 GB de memoria libre, pero el formato MLX limita su ejecución práctica al ecosistema Apple.
+- Opciones de despliegue: MLX (librería declarada). No se confirma soporte de vLLM, llama.cpp, Ollama o TGI en la información disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de conversion kana-kanji ni datos de rendimiento que permitan una comparacion rigurosa.
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Formato |
+|---|---|---|---|---|---|
+| IXV-LM-Kanji-0.1B | 91,98 M | no disponible | Conversión kana-kanji (IME) | CC BY-SA 4.0 | safetensors (MLX) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de información sobre modelos comparables de la misma categoría (conversión kana-kanji de escala similar) en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: los pesos estan en modo gated y requieren aceptar las condiciones en Hugging Face antes de su descarga.
-- Licencia CC BY-SA 4.0: permite uso comercial, pero obliga a atribucion y a compartir las obras derivadas bajo la misma licencia; conviene revisar las implicaciones para productos propietarios.
-- Solo japones: no hay soporte documentado de otros idiomas.
-- Tarea acotada: no es un modelo de proposito general; su uso fuera de la conversion kana-kanji no esta validado.
-- Riesgo de alucinacion: como modelo generativo, puede producir kanji incorrectos o poco naturales en contextos ambiguos; se recomienda validacion o fallback a diccionario.
-- Sin datos publicados de benchmarks, contexto maximo ni proceso de entrenamiento, lo que dificulta evaluar su calidad frente a alternativas.
-- Dependencia de MLX: el despliegue fuera de Apple Silicon no esta soportado de forma documentada.
-- Sin informacion sobre sesgos especificos ni sobre el corpus de entrenamiento.
+- Especialización estrecha: el modelo está diseñado para conversión kana-kanji; no debe emplearse como modelo de propósito general.
+- Sesgos: no documentados, pero al entrenarse presumiblemente con corpus japoneses puede reflejar sesgos lingüísticos y de registro de esos datos.
+- Riesgo de alucinación: en tareas de conversión, el riesgo se manifiesta como conversiones incorrectas de homófonos; no se han publicado tasas de error.
+- Limitaciones de contexto e idioma: solo japonés; la longitud de contexto no está especificada, lo que impide garantizar un rendimiento adecuado con contextos largos.
+- Licencia CC BY-SA 4.0: permite uso comercial, pero obliga a atribuir y a compartir las obras derivadas bajo la misma licencia, lo que puede ser restrictivo para productos propietarios.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
+- Dependencia del ecosistema Apple: el formato MLX limita el despliegue en producción a hardware Apple o requiere conversión previa a otros formatos, no documentada.
+- Madurez: con 10 descargas y 0 likes, no hay evidencia de validación por la comunidad ni de uso en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/elvezjp/IXV-LM-Kanji-0.1B
+- Modelo en Hugging Face: https://huggingface.co/elvezjp/IXV-LM-Kanji-0.1B

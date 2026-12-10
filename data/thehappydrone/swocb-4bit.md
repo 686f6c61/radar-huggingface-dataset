@@ -2,84 +2,84 @@
 
 ## Resumen
 
-SWOCB-4bit es la exportación en cuantización Q4_K_M (GGUF) del modelo SWOCB, un chatbot comunitario afinado a partir de Qwen/Qwen3.5-0.8B. Lo publica el usuario TheHappyDrone en Hugging Face bajo licencia Apache 2.0. El modelo base cuenta con 772.845.888 parámetros reales según los pesos en safetensors, lo que lo sitúa en la gama ultraligera de la familia Qwen 3.5.
+SWOCB-4bit es la exportación en cuantización GGUF Q4_K_M de SWOCB, un ajuste fino (fine-tune) del modelo base Qwen/Qwen3.5-0.8B realizado por el usuario TheHappyDrone. Se trata de un chatbot comunitario entrenado sobre las 3.608 entradas no vacías de un registro de actividad de una comunidad, tras un primer ajuste fino de respuestas. El modelo está pensado para reproducir el estilo conversacional y las respuestas de esa comunidad concreta, no como un modelo de propósito general.
 
-El ajuste fino se realizó sobre 3.608 registros no vacíos de una exportación de actividad de SwaggerBoop, tras un primer fine-tune de respuestas. Durante el entrenamiento se eliminaron los escapes de la exportación y se sustituyeron enlaces y direcciones de correo por marcadores de posición, una decisión de privacidad relevante para entender el comportamiento del modelo en producción.
+Con unos 772,8 millones de parámetros y un repositorio de 1,1 GB, es un modelo pequeño orientado a despliegue local. Su relevancia es limitada y muy específica: sirve como ejemplo de fine-tune comunitario de bajo coste y como base para experimentar con cuantización de 4 bits en llama.cpp o wllama. La licencia Apache 2.0 y la compatibilidad con endpoints facilitan su integración experimental.
 
-Su interés práctico reside en el tamaño: al ser un modelo de menos de 1.000 millones de parámetros cuantizado a 4 bits, cabe en hardware muy modesto y permite desplegar un chatbot especializado con latencia baja. No obstante, se trata de un modelo de nicho, con cero descargas y cero likes en el momento de la ficha, y sin benchmarks publicados.
+No se dispone de información sobre el contexto máximo, los idiomas soportados ni los datos exactos de entrenamiento más allá de la descripción de la model card. El modelo se publicó en diciembre de 2026 y cuenta con 130 descargas y ningún "like" en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen3.5-0.8B); detalles no disponibles |
+| Arquitectura | Transformer (derivada de Qwen3.5-0.8B; detalles no disponibles) |
 | Parametros totales | 772.845.888 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
+| Parametros activos | no disponible (no es MoE según los datos disponibles) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q4_K_M (GGUF de 4 bits) |
-| Idiomas soportados | No disponible |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (fichero SWOCB.Q4_K_M.gguf) |
+| Formato de pesos | GGUF (archivo `SWOCB.Q4_K_M.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base Qwen/Qwen3.5-0.8B, un transformer decoder-only de menos de 1.000 millones de parámetros. La model card no detalla la composición del dataset original ni el número de tokens de preentrenamiento del modelo base, por lo que esos datos deben consultarse en la ficha de Qwen.
+El modelo parte de Qwen/Qwen3.5-0.8B, un transformer de aproximadamente 772,8 millones de parámetros. Sobre esa base se aplicó un ajuste fino de respuestas inicial y, posteriormente, una continuación del entrenamiento sobre las 3.608 entradas no vacías de un registro de actividad comunitaria. Durante el preprocesado se eliminaron los escapes propios de la exportación y se sustituyeron enlaces y direcciones de correo electrónico por marcadores de posición (placeholders), lo que reduce el riesgo de fuga de datos personales en las respuestas.
 
-El ajuste fino se realizó en dos fases: primero un fine-tune de respuestas inicial y después una continuación sobre los 3.608 registros no vacíos de la exportación de actividad de SwaggerBoop. El preprocesado eliminó los escapes propios de la exportación y reemplazó enlaces y correos electrónicos por marcadores de posición. No se documenta el uso de RLHF, DPO ni otras técnicas de alineación adicionales, ni la composición exacta del dataset de ajuste.
+La model card no detalla el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. Tampoco se especifica la innovación técnica del modelo base más allá de la mención a una plantilla de chat que acepta el parámetro `enable_thinking` para clientes que soportan razonamiento estructurado (etiquetas think). La cuantización Q4_K_M reduce el peso a aproximadamente 1,1 GB, lo que permite su ejecución en hardware modesto.
 
 ## Capacidades
 
-- Generación de texto conversacional orientada a un chatbot comunitario especializado en el dominio de SwaggerBoop.
-- Plantilla de chat que acepta el parámetro `enable_thinking` para clientes que soportan razonamiento estructurado mediante etiquetas think.
-- Compatible con endpoints (tag `endpoints_compatible`), lo que facilita su integración en servicios de inferencia.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no documentadas.
-- Capacidades multilingües: no disponibles.
-- Capacidades de visión o audio: no disponibles.
+- Generación de texto conversacional orientada a un dominio comunitario concreto.
+- Soporte de razonamiento estructurado mediante la plantilla de chat con `enable_thinking` (etiquetas think) en clientes compatibles.
+- Compatibilidad con endpoints (tag `endpoints_compatible`), lo que facilita su despliegue en infraestructuras de inferencia estándar.
+- Capacidad multilingüe: no disponible; la model card no especifica idiomas.
+- Tool calling / function calling: no disponible; no se menciona en la documentación.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades de visión, audio u otras modalidades: no disponibles.
 
 ## Casos de uso
 
-- Chatbot de comunidad: el modelo se usó para continuar el comportamiento conversacional de SwaggerBoop sobre su histórico de actividad, por lo que encaja en asistentes de soporte de una comunidad concreta con vocabulario y estilo propios.
-- Despliegue en hardware de gama baja: al ocupar aproximadamente 1,1 GB en Q4_K_M, puede ejecutarse en portátiles y mini-PC sin GPU dedicada mediante llama.cpp, lo que permite prototipar asistentes sin infraestructura cloud.
-- Integración en aplicaciones de escritorio o móviles: el formato GGUF y la compatibilidad con wllama permiten incrustar el modelo en clientes ligeros con inferencia local.
-- Pruebas de razonamiento estructurado: la plantilla de chat con `enable_thinking` permite experimentar con modos de razonamiento en un modelo pequeño para comparar coste y calidad frente a modelos mayores.
-- Filtrado y moderación de conversaciones: un modelo de 0,8B afinado sobre un corpus de actividad concreta puede servir como clasificador o generador de respuestas de bajo coste en pipelines internos.
-- Base para nuevos fine-tunes: al ser Apache 2.0 y de tamaño reducido, es un punto de partida económico para ajustar un asistente de dominio específico con pocos recursos de cómputo.
+- Chatbot comunitario de bajo coste: el modelo puede desplegarse en local para reproducir el tono y las respuestas de una comunidad concreta, gracias a su ajuste sobre 3.608 registros de actividad real.
+- Prototipado rápido de asistentes conversacionales: al ocupar aproximadamente 1,1 GB en Q4_K_M, permite iterar en portátiles y máquinas sin GPU dedicada.
+- Experimentación con cuantización de 4 bits: sirve como banco de pruebas para evaluar la pérdida de calidad de Q4_K_M frente al modelo base en tareas conversacionales.
+- Integración en aplicaciones web mediante wllama: la model card indica compatibilidad con builds actuales de wllama, lo que permite ejecutar el modelo directamente en el navegador.
+- Base para fine-tunes posteriores: al estar bajo Apache 2.0 y ser un modelo pequeño, es adecuado como punto de partida para ajustes específicos de dominio.
+- Evaluación de plantillas de chat con razonamiento estructurado: el parámetro `enable_thinking` permite probar flujos de razonamiento en clientes que soportan etiquetas think.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 1 GB para los pesos Q4_K_M; con overhead de contexto y KV cache, entre 1,5 y 2,5 GB según longitud de contexto y batch.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM (GTX 1650, RTX 3050, RTX 4060, RTX 4090); también funciona en CPU.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU moderna e incluso en CPU mediante llama.cpp.
-- Opciones de despliegue: llama.cpp y wllama son los soportes indicados por el autor; vLLM, TGI u Ollama no están confirmados en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 1,1 GB para los pesos en Q4_K_M, más overhead de contexto y caché KV (no cuantificado en los datos disponibles).
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; también es viable en CPU.
+- Cabe en GPU de consumo: sí, en modelos como GTX 1650, RTX 3050, RTX 4060 y superiores; también en iGPU con memoria compartida suficiente.
+- Opciones de despliegue: llama.cpp (build actual), wllama (según la model card), y cualquier runtime compatible con GGUF; Ollama y vLLM no están confirmados en la documentación.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| SWOCB-4bit | 772.845.888 | No disponible | Apache 2.0 | GGUF Q4_K_M | Chatbot comunitario especializado |
-| Qwen/Qwen3.5-0.8B (base) | 0,8B | No disponible | Apache 2.0 (según base) | Safetensors | Modelo generalista sin ajuste |
-| Alternativas de <1B | No disponible | No disponible | No disponible | No disponible | Sin datos verificables en la información proporcionada |
+| SWOCB-4bit | 772,8 M | no disponible | Apache 2.0 | GGUF Q4_K_M | Fine-tune comunitario sobre Qwen3.5-0.8B |
+| Qwen3.5-0.8B (base) | ~772,8 M | no disponible | no disponible | safetensors (probable) | Modelo base sin ajuste comunitario |
+| Alternativas de ~1B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Es un modelo de nicho entrenado sobre un corpus muy específico (actividad de SwaggerBoop); su comportamiento fuera de ese dominio puede degradarse de forma notable.
-- Riesgo alto de alucinación y de respuestas incoherentes por el reducido tamaño (0,8B) y el ajuste sobre un dataset pequeño de 3.608 registros.
-- Los enlaces y correos electrónicos del corpus se sustituyeron por marcadores de posición, por lo que el modelo puede generar texto con placeholders en lugar de URLs o direcciones reales.
-- Idiomas soportados no documentados; no hay garantía de calidad en castellano ni en otros idiomas distintos del corpus de entrenamiento.
-- Longitud de contexto no disponible; conviene validarla empíricamente antes de usarla en producción.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el contenido generado ni sobre el origen de los datos de entrenamiento.
-- Cero descargas y cero likes en el momento de la ficha: no hay validación comunitaria ni evidencia de calidad en uso real.
-- No se han publicado evaluaciones de sesgos ni de seguridad.
+- El modelo está ajustado sobre un corpus comunitario muy específico; su comportamiento fuera de ese dominio puede ser errático o irrelevante.
+- Riesgo de alucinación: al ser un modelo de menos de 1.000 millones de parámetros, su fiabilidad factual es limitada, especialmente en tareas de conocimiento general.
+- Sesgos conocidos: no documentados, pero heredados del modelo base y del corpus comunitario de entrenamiento.
+- Idiomas soportados no especificados; no se garantiza un rendimiento adecuado en castellano ni en otros idiomas distintos del corpus de entrenamiento.
+- Longitud de contexto no documentada; no se recomienda su uso en conversaciones de contexto largo sin verificación previa.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el contenido generado ni sobre la procedencia de los datos de entrenamiento.
+- La sustitución de enlaces y correos por placeholders puede provocar respuestas incompletas en consultas que requieran información de contacto o URLs.
+- No se han publicado benchmarks ni evaluaciones independientes; cualquier afirmación de rendimiento carece de respaldo verificable.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/TheHappyDrone/SWOCB-4bit
+- Hugging Face: https://huggingface.co/TheHappyDrone/SWOCB-4bit
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
 - llama.cpp: https://github.com/ggml-org/llama.cpp
 - wllama: https://github.com/ngxson/wllama

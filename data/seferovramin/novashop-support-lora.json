@@ -46,31 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Amazon.de: Günstige Preise für Elektronik & Foto, Filme, Musik, Bücher ...",
-      "url": "https://www.amazon.de/",
-      "snippet": "Entdecken, shoppen und einkaufen bei Amazon.de: Günstige Preise für Elektronik & Foto, Filme, Musik, Bücher, Games, Spielzeug, …"
-    },
-    {
-      "title": "Amazon.de",
-      "url": "https://www.amazon.de/gp/css/homepage.html",
-      "snippet": "Hier finden Sie alles, was Sie für Ihren Einkauf benötigen, von Elektronik bis zu Büchern und vielem mehr."
-    },
-    {
-      "title": "Amazon.com: Amazon.de",
-      "url": "https://www.amazon.com/amazon-de/s?k=amazon.de",
-      "snippet": "Give the perfect gift with Amazon eGift Cards. Digital delivery with personal messages and custom amounts."
-    },
-    {
-      "title": "Amazon.com. Spend less. Smile more.",
-      "url": "https://www.amazon.com/",
-      "snippet": "Amazon Echo Spot (newest model), Great for nightstands, offices and kitchens, Smart alarm clock, Designed for Alexa+, Glacier White"
-    },
-    {
-      "title": "Amazon.de: : Alle Kategorien",
-      "url": "https://www.cdn.amazon.de/b?node=17751873031",
-      "snippet": "Beginnen Sie noch heute mit dem Verkauf Der Verkauf bei Amazon ermöglicht es Ihnen, Dutzende Millionen von Käufer:innen zu …"
-    }
-  ]
+  "sources": []
 }

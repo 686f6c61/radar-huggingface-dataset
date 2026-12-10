@@ -2,89 +2,104 @@
 
 ## Resumen
 
-Kitchoon-31B-GGUF es la versión cuantizada en formato GGUF del modelo Kitchoon-31B, publicado por el usuario mradermacher a partir del modelo original de SubMaroon. Se trata de una conversión estática de pesos a formato GGUF, pensada para su uso con motores de inferencia orientados a CPU y GPU de consumo como llama.cpp, Ollama o LM Studio, y no de un modelo entrenado desde cero por el autor del repositorio.
+Kitchoon-31B-GGUF es la version cuantizada en formato GGUF del modelo Kitchoon-31B, desarrollado originalmente por SubMaroon y convertido a GGUF por mradermacher. Se trata de un modelo de lenguaje de aproximadamente 30.700 millones de parametros orientado especificamente a roleplay (RP) y roleplay erotico (ERP), con etiquetas que indican tecnicas de entrenamiento como "antislop" y "ftpo". El modelo base esta construido sobre la arquitectura Gemma 4, segun la etiqueta "gemma4" de la model card.
 
-El modelo base cuenta con aproximadamente 30.700 millones de parámetros (30.697.345.596), lo que lo sitúa en la franja de modelos densos de gran tamaño, con un repositorio de 29,7 GB que incluye múltiples niveles de cuantización. La información pública disponible es muy limitada: no se especifican licencia, idiomas, pipeline ni detalles de arquitectura o entrenamiento más allá de los metadatos de conversión.
+Su relevancia practica reside en que ofrece una version ejecutable localmente mediante llama.cpp y derivados, con un abanico amplio de cuantizaciones que van desde Q2_K (12 GB) hasta Q8_0 (32,7 GB). Esto permite desplegar un modelo de 31B en hardware de consumo de gama alta, algo imposible con los pesos en precision completa. El repositorio acumula 2.209 descargas, lo que sugiere una comunidad activa de usuarios de roleplay que buscan alternativas locales a los servicios en la nube.
 
-Su relevancia es práctica: permite ejecutar un modelo de 31B en hardware modesto mediante cuantizaciones de 2 a 8 bits, aunque la ausencia de documentación sobre el modelo original limita seriamente su evaluación rigurosa para producción.
+La informacion disponible es limitada: no se publican datos sobre licencia, idiomas oficiales, contexto ni benchmarks. La model card del cuantizador se centra en los detalles de las cuantizaciones y remite al modelo base para cualquier informacion adicional sobre capacidades o entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base transformer, sin confirmar) |
-| Parametros totales | 30.697.345.596 (~30,7B) |
-| Parametros activos | no aplica (no consta que sea MoE) |
+| Arquitectura | Transformer (basado en Gemma 4, segun etiqueta) |
+| Parametros totales | 30.697.345.596 |
+| Parametros activos | no disponible (no es MoE segun los datos) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 (y variantes i1/imatrix en repo separado) |
+| Idiomas soportados | Ingles (etiqueta "en"; no se detallan mas) |
 | Licencia | no disponible |
 | Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base Kitchoon-31B: la model card del repositorio GGUF solo documenta el proceso de conversión (convert_type: hf, quantize_version: 2, output_tensor_quantised: 1) y la lista de cuantizaciones generadas. No se indica si se trata de un transformer denso, un MoE o una arquitectura híbrida, ni se detallan datos de entrenamiento, número de tokens, composición del dataset o técnicas de alineación como RLHF o DPO.
+El modelo base Kitchoon-31B se presenta como un transformer de aproximadamente 30.700 millones de parametros, con la etiqueta "gemma4" que sugiere que deriva de la familia Gemma 4 de Google. La model card del cuantizador no detalla la arquitectura interna (numero de capas, dimensiones, mecanismos de atencion), por lo que no se puede confirmar si incorpora innovaciones como atencion lineal o decodificacion especulativa.
 
-La única innovación técnica documentada es el propio pipeline de cuantización estática a GGUF, que preserva los pesos en safetensors del modelo original y genera variantes desde f16 hasta Q2_K e IQ4_XS, incluyendo la omisión del proyector multimodal (skip_mmproj: 1), lo que sugiere que el modelo base podría incluir componentes multimodales no conservados en esta conversión.
+En cuanto al entrenamiento, las etiquetas "antislop" y "ftpo" indican tecnicas de ajuste fino orientadas a reducir la generacion de texto generico o repetitivo ("slop") y posiblemente un proceso de preferencia (FT/DPO). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF. La orientacion a roleplay y ERP sugiere un ajuste fino sobre datos conversacionales de ficcion y roleplay, pero esto no se confirma en la documentacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional: el tag "conversational" del repositorio indica orientación a diálogo, aunque no se detallan capacidades específicas.
-- Razonamiento y código: no confirmado en la información disponible.
-- Soporte de tool calling / function calling: no disponible.
+- Generacion de texto conversacional orientada a roleplay y narrativa interactiva.
+- Roleplay erotico (ERP) segun las etiquetas del modelo.
+- Reduccion de "slop" o texto generico mediante la tecnica "antislop".
+- Ajuste fino con tecnicas de preferencia ("ftpo") para mejorar la calidad de las respuestas.
+- Soporte de tool calling / function calling: no disponible en la informacion.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (no se declaran idiomas).
-- Capacidades especiales (modo thinking, visión, audio): no disponible; la marca skip_mmproj sugiere un posible componente multimodal en el modelo base, pero no se conserva en esta conversión.
+- Capacidades multilingues: solo se declara ingles; no hay datos de otros idiomas.
+- Capacidades especiales (vision, audio, thinking mode): no disponible.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo: con 30,7B de parámetros, las variantes Q4_K_M o Q5_K_M permiten ejecutar el modelo en una GPU de consumo con 24 GB de VRAM o en CPU con suficiente RAM, útil para prototipado sin conexión.
-- Experimentación con llama.cpp y Ollama: el formato GGUF es nativo de estos motores, lo que facilita pruebas rápidas de generación de texto conversacional en entornos de desarrollo.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece 12 niveles de cuantización, lo que permite medir el compromiso entre calidad y tamaño en un mismo modelo de 31B.
-- Generación de texto en entornos con recursos limitados: las variantes Q2_K e IQ4_XS reducen el peso a un rango manejable para máquinas con 16 GB de RAM, adecuadas para tareas de baja exigencia.
-- Investigación sobre degradación por cuantización: útil para estudiar cómo afecta la cuantización a un modelo de ~31B en tareas conversacionales, comparando salidas entre niveles.
-- Integración en pipelines de CI/CD para pruebas de humo: al ser un artefacto GGUF autocontenido, puede incorporarse en tests automatizados de inferencia sin dependencias de servicios en la nube.
+- Roleplay conversacional local: el modelo esta disenado para mantener personajes y narrativas multi-turno; su tamano de 31B y las cuantizaciones Q4 permiten ejecutarlo en una GPU de consumo con 24 GB, ofreciendo privacidad total al no depender de APIs externas.
+- Escritura creativa asistida: util para generar dialogos, tramas y descripciones en ficcion interactiva, gracias a su ajuste especifico en roleplay y a la mitigacion de texto generico ("antislop").
+- Prototipado de videojuegos narrativos: se puede integrar en motores de juego o plataformas de ficcion interactiva mediante llama.cpp o servidores compatibles con la API de OpenAI (la etiqueta "endpoints_compatible" lo sugiere).
+- Investigacion sobre modelos de roleplay: sirve como caso de estudio para evaluar tecnicas de ajuste fino (FTPO, antislop) en modelos de 31B ejecutables localmente.
+- Despliegue en entornos con requisitos de privacidad: al ser un modelo local en GGUF, permite procesar conversaciones sensibles sin enviar datos a terceros, adecuado para prototipos de asistentes de ficcion.
+- Experimentacion con cuantizaciones: el repositorio ofrece 11 variantes de cuantizacion, lo que permite comparar calidad y rendimiento entre Q2_K y Q8_0 en el mismo hardware para elegir el equilibrio optimo.
+- Fine-tuning posterior sobre personajes concretos: al disponer de pesos GGUF y un modelo base en safetensors, se puede partir de este para ajustes adicionales (aunque el fine-tuning sobre GGUF no es directo; requeriria el modelo base).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia (aproximada según tamaño de pesos):
-  - Q8_0: ~32-33 GB
-  - Q6_K: ~25-26 GB
-  - Q5_K_M: ~22 GB
-  - Q4_K_M: ~18-19 GB
-  - Q3_K_M: ~15 GB
-  - Q2_K: ~11-12 GB
-  - IQ4_XS: ~16-17 GB
-- GPU recomendadas: A100 40/80 GB o H100 para f16/Q8_0; RTX 4090 (24 GB) para Q5_K_M o Q4_K_M; RTX 3090/4080 para Q4_K_S.
-- GPU de consumo: sí cabe en RTX 4090, RTX 3090, RTX 4080 y RTX 4070 Ti Super con cuantizaciones Q4 o inferiores; en GPUs de 16 GB conviene Q3_K_M o Q2_K.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui; vLLM y TGI no soportan GGUF de forma nativa generalizada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto):
+  - Q2_K: ~12 GB
+  - Q3_K_S: ~13,9 GB
+  - Q3_K_M: ~15,4 GB
+  - Q3_K_L: ~16,7 GB
+  - IQ4_XS: ~17 GB
+  - Q4_K_S: ~17,9 GB
+  - Q4_K_M: ~18,8 GB
+  - Q5_K_S: ~21,4 GB
+  - Q5_K_M: ~21,9 GB
+  - Q6_K: ~25,3 GB
+  - Q8_0: ~32,7 GB
+- GPU recomendadas:
+  - RTX 3090 / RTX 4090 (24 GB): Q4_K_M o Q5_K_M con contexto moderado; Q6_K al limite.
+  - RTX 4080 / 4070 Ti Super (16 GB): Q3_K_M o Q3_K_L con contexto reducido.
+  - A100 40 GB / H100: Q8_0 con contexto amplio y buen throughput.
+- Cabe en GPU de consumo: si, en modelos con 16-24 GB de VRAM usando cuantizaciones Q3-Q5. Para Q8_0 se necesita una GPU de 32 GB o superior, o bien repartir entre GPU y CPU.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con la API de OpenAI (etiqueta "endpoints_compatible"), y variantes i1/imatrix para cuantizacion ponderada.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Kitchoon-31B-GGUF | ~30,7B | no disponible | no disponible | GGUF | Hugging Face |
-| Modelos densos de ~30B con GGUF (p. ej. variantes de la familia Qwen o Gemma) | ~27-32B | variable | variable | GGUF | Hugging Face |
-| Modelos MoE de ~30B totales con ~3B activos | ~30B totales | variable | variable | GGUF/safetensors | Hugging Face |
+| Kitchoon-31B-GGUF | 30,7B | no disponible | no disponible | GGUF | Roleplay/ERP, basado en Gemma 4 |
+| Modelos Gemma 4 (base) | ~31B (segun familia) | no disponible | no disponible | safetensors | Modelo generalista del que deriva |
+| Otros RP de ~30B en GGUF | no disponible | no disponible | no disponible | GGUF | No se dispone de datos concretos |
 
-No se dispone de datos de rendimiento del modelo que permitan una comparación cuantitativa con alternativas concretas; la comparativa anterior es estructural y no de resultados.
+No se dispone de informacion suficiente para establecer una comparativa cuantitativa con alternativas concretas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación sobre el modelo base: sin licencia, idiomas, contexto ni datos de entrenamiento, no es posible evaluar su idoneidad para producción.
-- Licencia no disponible: no se puede confirmar el uso comercial; debe verificarse en el repositorio del modelo original (SubMaroon/Kitchoon-31B).
-- Riesgo de alucinación: inherente a los modelos generativos de este tamaño y no cuantificado por falta de benchmarks.
-- Sesgos desconocidos: al no documentarse el dataset de entrenamiento, no se pueden identificar sesgos específicos.
-- Degradación por cuantización: las variantes Q2_K e IQ4_XS pueden perder calidad notable en tareas de razonamiento; se recomienda Q4_K_M o superior para uso serio.
-- Posible pérdida de capacidades multimodales: la marca skip_mmproj indica que el proyector multimodal no se incluye, por lo que esta versión sería solo de texto aunque el modelo base fuera multimodal.
-- Sin garantías de mantenimiento: repositorio con 0 descargas y 0 likes en el momento de la consulta, lo que sugiere escasa validación por la comunidad.
+- Sesgos conocidos: no documentados; al estar ajustado para roleplay y ERP, puede producir contenido adulto o sensible si no se filtra.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; no se han publicado evaluaciones de fiabilidad.
+- Limitaciones de contexto o idioma: solo se declara ingles; el contexto maximo no esta documentado, lo que impide planificar conversaciones largas con garantias.
+- Restricciones de licencia: la licencia no esta disponible, por lo que no se puede confirmar el uso comercial. Se recomienda contactar con el autor del modelo base antes de usarlo en produccion.
+- Caveats para produccion: la model card del cuantizador no documenta el comportamiento del modelo; las cuantizaciones Q2_K y Q3_K_M se marcan como de menor calidad. El contenido ERP puede requerir moderacion adicional segun el caso de uso.
+- El modelo base es SubMaroon/Kitchoon-31B; cualquier limitacion de ese modelo se hereda en esta version cuantizada.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Kitchoon-31B-GGUF
 - Modelo base: https://huggingface.co/SubMaroon/Kitchoon-31B
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/Kitchoon-31B-i1-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Kitchoon-31B-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y peticiones de modelos: https://huggingface.co/mradermacher/model_requests

@@ -1,0 +1,99 @@
+{
+  "schema": 2,
+  "id": "ptvnck/qwen2.5-3b-agentic-grpo-lora",
+  "slug": "ptvnck-qwen2-5-3b-agentic-grpo-lora",
+  "author": "ptvnck",
+  "url": "https://huggingface.co/ptvnck/qwen2.5-3b-agentic-grpo-lora",
+  "created_at": "2026-12-10T20:01:41.000Z",
+  "updated_at": "2026-12-10T20:01:50.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "agents",
+    "multi-turn",
+    "tool-use",
+    "grpo",
+    "rl",
+    "rag",
+    "multi-hop-qa",
+    "qwen2.5",
+    "lora",
+    "vllm",
+    "text-generation",
+    "conversational",
+    "en",
+    "dataset:hotpotqa/hotpot_qa",
+    "dataset:bdsaglam/musique",
+    "base_model:Qwen/Qwen2.5-3B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-3B-Instruct",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 131832901,
+  "storage_human": "132 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-3B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Multi-Hop Open-Domain QA (HotpotQA)",
+      "dataset": "HotpotQA (Test, 500 Qs)",
+      "metric": "Greedy EM (%)",
+      "value": 34.2
+    },
+    {
+      "task": "Multi-Hop Open-Domain QA (HotpotQA)",
+      "dataset": "HotpotQA (Test, 500 Qs)",
+      "metric": "Greedy F1 (%)",
+      "value": 46.19
+    },
+    {
+      "task": "Multi-Hop Open-Domain QA (MuSiQue)",
+      "dataset": "MuSiQue (Test, 500 Qs)",
+      "metric": "Greedy EM (%)",
+      "value": 14.4
+    },
+    {
+      "task": "Multi-Hop Open-Domain QA (MuSiQue)",
+      "dataset": "MuSiQue (Test, 500 Qs)",
+      "metric": "Greedy F1 (%)",
+      "value": 19.68
+    },
+    {
+      "task": "Test-Time Scaling with PRM Best-of-4 (Matched Test, 200 Qs)",
+      "dataset": "HotpotQA + MuSiQue (Matched Test, 200 Qs)",
+      "metric": "PRM BoN@4 (last) EM (%)",
+      "value": 28
+    },
+    {
+      "task": "Test-Time Scaling with PRM Best-of-4 (Matched Test, 200 Qs)",
+      "dataset": "HotpotQA + MuSiQue (Matched Test, 200 Qs)",
+      "metric": "PRM BoN@4 (last) F1 (%)",
+      "value": 37.89
+    }
+  ],
+  "sources": []
+}

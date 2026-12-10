@@ -2,101 +2,97 @@
 
 ## Resumen
 
-Myra-594B-A17B-LoRA es un adaptador LoRA publicado por el usuario Guilherme34 sobre el modelo base `thinkingmachines/Inkling-2-Small`. Segun la model card, el adaptador se entrena mediante aprendizaje por refuerzo (reinforcement learning) con el objetivo declarado de mejorar capacidades de codificacion agentica y manejo de contexto largo, y el autor afirma que supera tanto al modelo base como a `migtissera/Tess-4.5-594B-A17B` en varias pruebas de longitud de contexto y tareas de ingenieria de software.
+Myra-594B-A17B-LoRA es un adaptador LoRA de ajuste fino publicado por el usuario Guilherme34 sobre el modelo base thinkingmachines/Inkling-2-Small, orientado a tareas de codificacion agentica y contexto largo. El nombre del repositorio sugiere una arquitectura de mezcla de expertos con 594 mil millones de parametros totales y 17 mil millones activos, aunque esta cifra no se confirma en la informacion disponible y el modelo base declarado es una variante "Small", lo que genera una discrepancia que conviene verificar antes de usarlo en produccion.
 
-El nombre del repositorio sugiere una arquitectura Mixture-of-Experts con 594.000 millones de parametros totales y 17.000 millones activos, aunque esta informacion no aparece confirmada de forma explicita en la model card ni en los metadatos de Hugging Face, por lo que debe tratarse como no verificada. El repositorio pesa 16,7 GB y contiene pesos en formato safetensors, lo que es coherente con un adaptador LoRA y no con pesos completos del modelo de 594B.
+El modelo se entrena mediante aprendizaje por refuerzo (pipeline reinforcement-learning) y se distribuye como pesos LoRA en formato safetensors, con un tamano de repositorio de 16,7 GB. La model card afirma que supera al modelo base y a migtissera/Tess-4.5-594B-A17B en varias pruebas de contexto largo, si bien los datos de benchmark presentados son parciales, con recuentos de tareas inconsistentes y referencias a un "Myra-300b" que no coincide con el nombre del repositorio.
 
-La relevancia del modelo es limitada por su escasa traccion (6 descargas, 1 like en el momento de la consulta) y por la ausencia de informacion sobre licencia, idiomas o detalles de entrenamiento. Se trata, por tanto, de un experimento de la comunidad que debe evaluarse con cautela antes de cualquier uso en produccion.
+Su relevancia actual es limitada pero informativa: se trata de un experimento de la comunidad con pocas descargas (6) y 2 likes, sin licencia declarada ni idiomas especificados, lo que lo hace inadecuado para uso comercial sin aclaraciones previas del autor. Resulta interesante como ejemplo de ajuste por RL sobre modelos de contexto largo, pero no como una opcion estable de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere MoE con 594B totales / 17B activos, sin confirmar) |
-| Parametros totales | no disponible (el nombre del repo indica 594B; no confirmado en la model card) |
-| Parametros activos | no disponible (el nombre del repo indica 17B; no confirmado en la model card) |
-| Longitud de contexto | no disponible de forma oficial; la model card menciona ventanas de hasta 256K tokens en LongBench v2 y 1M en el modelo comparado |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Arquitectura | Transformer con mezcla de expertos (inferida del nombre 594B-A17B; no confirmada en la model card) |
+| Parametros totales | 594B (segun el nombre del repositorio; no confirmado) |
+| Parametros activos | 17B (segun el nombre del repositorio; no confirmado) |
+| Longitud de contexto | Hasta 256K tokens en las pruebas de LongBench v2 citadas; el modelo base podria soportar mas, no disponible |
+| Tipos de cuantizacion | No disponible (el repositorio contiene solo pesos LoRA en safetensors) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
 | Formato de pesos | safetensors (adaptador LoRA) |
 | Modelo base | thinkingmachines/Inkling-2-Small |
-| Metodo de ajuste | LoRA + reinforcement learning |
-| Tamano del repositorio | 16,7 GB |
+| Metodo de ajuste | LoRA con aprendizaje por refuerzo |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base `thinkingmachines/Inkling-2-Small` ni del adaptador. Los tags del repositorio indican que se trata de un LoRA entrenado con reinforcement learning, orientado a codificacion agentica (`agentic-coding`) y contexto largo (`long-context`). El nombre del repositorio codifica la hipotesis de una arquitectura MoE con 594B parametros totales y 17B activos, pero no hay confirmacion textual en la model card.
+La informacion disponible no detalla la arquitectura interna del modelo base thinkingmachines/Inkling-2-Small ni del adaptador. El nombre del repositorio (594B-A17B) apunta a un transformer con mezcla de expertos de 594 mil millones de parametros totales y 17 mil millones activos, pero la model card no lo confirma y el sufijo "Small" del modelo base contradice esa escala. El adaptador se distribuye como LoRA en safetensors, lo que implica que los pesos completos deben obtenerse aplicando el adaptador sobre el modelo base.
 
-No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas como RLHF, DPO o variantes de RL con recompensas verificables. Tampoco se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.). La unica informacion operativa es la configuracion de evaluacion reportada: `reasoning_effort="xhigh"`, `temperature=1.0` y `top_p=0.95`.
+El entrenamiento se realizo mediante aprendizaje por refuerzo, segun el pipeline declarado y las etiquetas del repositorio (reinforcement-learning, agentic-coding, long-context). No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF, DPO o RL con verificadores. La model card menciona que los pesos fusionados (merged) se publicarian "manana" y que habria una version sin censura, pero no hay confirmacion de que esos artefactos esten disponibles. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de proposito general, heredadas del modelo base.
-- Codificacion agentica: el tag `agentic-coding` indica entrenamiento orientado a tareas de ingenieria de software con uso de herramientas.
-- Manejo de contexto largo: la model card reporta evaluacion en LongBench v2 con ventanas de hasta 256K tokens (y menciona 1M en el modelo comparado).
-- Razonamiento multi-paso: la configuracion `reasoning_effort="xhigh"` sugiere un modo de razonamiento extendido.
-- Soporte de tool calling / function calling: no confirmado explicitamente en la informacion disponible.
-- Capacidades multilingues: no disponibles.
-- Vision, audio u otras modalidades: no disponibles.
+- Generacion de texto y razonamiento con un modo de esfuerzo de razonamiento configurable (la model card cita reasoning_effort="xhigh").
+- Codificacion agentica: el modelo esta ajustado para tareas de ingenieria de software con multiples pasos, segun la etiqueta agentic-coding.
+- Contexto largo: se evalua con ventanas de hasta 256K tokens en LongBench v2, con truncamiento central de prompts superiores a 190K tokens.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: implicito en el ajuste para codificacion agentica, sin documentacion detallada.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (vision, audio, modo thinking explicito): no disponible; la model card no menciona etiquetas think.
 
 ## Casos de uso
 
-- Evaluacion de agentes de codificacion: el adaptador esta entrenado con RL para tareas de `agentic-coding`, por lo que su uso natural es en pipelines de agentes que resuelven issues de repositorios (tipo SWE-Bench), donde el autor reporta un 82,35% en SWE-Bench Pro v2 Hard.
-- Procesamiento de documentos extensos: con ventanas de hasta 256K tokens en las pruebas reportadas, puede emplearse para resumir o consultar contratos, informes o bases de codigo de gran tamano en una sola pasada.
-- Analisis de repositorios completos: la combinacion de contexto largo y entrenamiento en codigo permite tareas de revision, refactorizacion o busqueda semantica sobre arboles de codigo extensos.
-- Investigacion en RL para LLMs: al ser un LoRA publicado, sirve como punto de partida para estudiar tecnicas de reinforcement learning aplicadas a modelos de gran escala.
-- Experimentacion academica con contexto largo: util para reproducir o comparar resultados en LongBench v2 y AA-LCR en entornos de investigacion.
-- Prototipado de asistentes tecnicos: puede integrarse en herramientas de desarrollo (IDE, CLI) para sugerencias y edicion guiada, siempre que se valide su calidad con evaluaciones propias dado el limitado soporte de la comunidad.
+- Revision de codigo en repositorios grandes: el modelo puede procesar ventanas de hasta 256K tokens, lo que permite analizar varios archivos y su historial de cambios en una sola pasada para detectar inconsistencias entre modulos.
+- Resolucion de incidencias de software (issue-to-patch): su ajuste en codificacion agentica lo hace adecuado para generar parches a partir de descripciones de errores y ejecutar pasos intermedios de verificacion, aunque los resultados en SWE-Bench Pro v2 Hard son inferiores a los de Tess-4.5.
+- Analisis de documentacion tecnica extensa: con contexto largo puede resumir especificaciones, RFCs o manuales de varias decenas de miles de tokens y responder preguntas concretas sobre ellos.
+- Asistente de desarrollo en IDE: integrado como backend de autocompletado y explicacion de codigo, siempre que se despliegue el modelo base con el adaptador LoRA fusionado.
+- Experimentacion en investigacion de RL: sirve como referencia para estudiar el efecto del ajuste por refuerzo sobre un modelo base en tareas de contexto largo y codificacion.
+- Evaluacion comparativa de modelos de contexto largo: util para reproducir las pruebas de LongBench v2 y AA-LCR citadas en la model card, con la cautela de que los recuentos de tareas no son consistentes.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card. Configuracion: `reasoning_effort="xhigh"`, `temperature=1.0`, `top_p=0.95`.
+Los datos proceden de la model card del autor. Las configuraciones son reasoning_effort="xhigh", temperature=1.0 y top_p=0.95. El autor compara con migtissera/Tess-4.5-594B-A17B, pero etiqueta la columna propia como "Myra-300b", lo que no coincide con el nombre del repositorio y resta fiabilidad a la comparacion.
 
-| Benchmark | Tareas | migtissera/Tess-4.5-594B-A17B | Myra-300b (segun autor) |
+| Benchmark | Tareas | Tess-4.5-594B-A17B | Myra (segun autor) |
 |---|---|---|---|
-| LongBench v2 (<=256K) | 399 (Tess: 395 cal) | 69,90% | 71,93% (287/399) |
-| LongBench v2 (Full 503) | 503 | 70,20% (tarjeta 1M) | 70,78% (356/503) |
-| SWE-Bench Pro v2 Hard | 51 | 88,24% (45/51, 4,07M tokens out) | 82,35% (42/51, 4,22M tokens out) |
-| AA-LCR v1.1 | 100 | 85,00% | 82,00% (82/100, GPT-5.6-Luna) |
+| LongBench v2 (ventana <=256K) | 399 (Tess: 395) | 69,90% | 71,93% (287/399) |
+| LongBench v2 (completo, 503) | 503 | 70,20% (tarjeta de 1M) | 70,78% (356/503) |
+| SWE-Bench Pro v2 Hard | 51 | 88,24% (45/51) | 82,35% (42/51) |
+| AA-LCR v1.1 | 100 | 85,00% | 82,00% (82/100) |
 
-Nota del autor: en LongBench v2, Trajectory usa hasta 256K de contexto (con prompts de mas de 190K truncados por el medio), mientras que Tess-4.5-594B-A17B uso 1M de contexto. El autor reconoce que Myra pierde frente a Tess en SWE-Bench Pro v2 Hard y AA-LCR v1.1. No se han publicado resultados adicionales (MMLU, HumanEval, GSM8K) en la informacion disponible.
+El autor indica que en LongBench v2 su modelo usa hasta 256K de contexto con truncamiento central de prompts superiores a 190K tokens, mientras que Tess-4.5 uso 1M de contexto, por lo que la comparacion no es homogenea. No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al ser un adaptador LoRA, requiere cargar el modelo base `thinkingmachines/Inkling-2-Small` completo; el requisito depende del tamano real de dicho modelo base, que no se especifica.
-- GPU recomendadas: no disponible. Si se confirma la hipotesis de 594B totales / 17B activos, seria necesario un despliegue multi-GPU de clase数据中心 (A100/H100/H200) con paralelismo tensorial.
-- Compatibilidad con GPU de consumo: no confirmada; improbable si el modelo base es de escala 594B, incluso con cuantizacion agresiva.
-- Opciones de despliegue: no documentadas. El formato safetensors de LoRA es compatible con frameworks habituales (vLLM, TGI, transformers + PEFT), pero no hay guia del autor.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible con precision. Si el modelo sigue la nomenclatura 594B-A17B, en cuantizacion de 4 bits los pesos totales rondarian los 300 GB, aunque solo se activen 17B por token; el repositorio de 16,7 GB corresponde solo al adaptador LoRA, no al modelo completo.
+- GPU recomendadas: no disponible. Para un modelo de esa escala se requeririan nodos multi-GPU con A100 80GB o H100 80GB; para el modelo base "Small" real habria que consultar su model card, que no se ha proporcionado.
+- Cabe en GPU de consumo: no disponible; depende del modelo base efectivo, no del adaptador.
+- Opciones de despliegue: el adaptador debe fusionarse con el modelo base antes de servir. Herramientas como vLLM, TGI o llama.cpp podrian usarse tras la fusion, pero no hay documentacion que lo confirme.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | LongBench v2 (Full) | SWE-Bench Pro v2 Hard | Licencia |
-|---|---|---|---|---|---|
-| Myra-594B-A17B-LoRA | no confirmado (594B/17B segun nombre) | hasta 256K en pruebas | 70,78% | 82,35% | no disponible |
-| migtissera/Tess-4.5-594B-A17B | 594B/17B (segun nombre) | 1M (segun tarjeta) | 70,20% | 88,24% | no disponible |
-| thinkingmachines/Inkling-2-Small | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | LongBench v2 | SWE-Bench Pro v2 Hard | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Myra-594B-A17B-LoRA | 594B totales / 17B activos (segun nombre) | hasta 256K en pruebas | 71,93% (<=256K) | 82,35% | no disponible | adaptador LoRA publico |
+| migtissera/Tess-4.5-594B-A17B | 594B totales / 17B activos (segun nombre) | 1M (segun tarjeta) | 69,90% (<=256K) / 70,20% (completo) | 88,24% | no disponible | publico |
+| thinkingmachines/Inkling-2-Small | no disponible | no disponible | no disponible | no disponible | no disponible | modelo base publico |
 
-La comparativa se limita a los datos aportados por el autor; no se dispone de informacion independiente sobre ninguno de los tres modelos.
+La unica comparacion con datos es frente a Tess-4.5-594B-A17B, y en ella Myra mejora en LongBench v2 pero empeora en SWE-Bench Pro v2 Hard y AA-LCR. No se dispone de datos de otros modelos comparables de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede garantizar el uso comercial ni la redistribucion; es imprescindible contactar con el autor o consultar el modelo base antes de cualquier despliegue.
-- Idiomas no documentados: se desconoce el soporte multilingue real; probablemente sesgado hacia ingles si el modelo base lo esta.
-- Riesgo de alucinacion: sin datos de evaluacion de fidelidad; el entrenamiento con RL puede incrementar la confianza en respuestas incorrectas.
-- Resultados autodeclarados: los benchmarks de la model card no han sido verificados de forma independiente y el autor reconoce perdidas frente a Tess-4.5 en SWE-Bench Pro v2 Hard y AA-LCR v1.1.
-- Traccion minima: 6 descargas y 1 like en el momento de la consulta; sin comunidad que valide el modelo.
-- Ambiguedad en el nombre: el repo se llama "594B-A17B" pero la tabla de benchmarks se refiere a "Myra-300b"; no queda claro si son el mismo modelo o variantes distintas.
-- Contexto: las pruebas de LongBench v2 se hicieron con truncado central de prompts superiores a 190K tokens, lo que puede afectar a la calidad en documentos muy largos.
-- Sin informacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad.
-- El repositorio contiene solo el adaptador LoRA (16,7 GB); es necesario descargar el modelo base por separado.
+- Licencia no declarada: no hay permiso explicito para uso comercial ni condiciones de redistribucion; es imprescindible contactar con el autor antes de cualquier despliegue en produccion.
+- Idiomas no especificados: se desconoce el soporte real multilingue y el comportamiento fuera del ingles.
+- Discrepancia de nomenclatura: el repositorio se llama 594B-A17B pero los benchmarks se atribuyen a "Myra-300b" y el modelo base es "Inkling-2-Small"; la escala real del modelo no esta confirmada.
+- Comparaciones de benchmark no homogeneas: Myra uso 256K de contexto con truncamiento central, mientras que Tess-4.5 uso 1M, lo que invalida una comparacion directa en LongBench v2.
+- Recuentos de tareas inconsistentes en la tabla de benchmarks (399 frente a 287/399, 503 frente a 356/503), lo que sugiere errores de agregacion.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; los modelos ajustados por RL en codificacion pueden generar parches plausibles pero incorrectos.
+- Pesos fusionados no confirmados: la model card anuncia su publicacion "manana", pero no hay evidencia de que esten disponibles; el usuario debe aplicar el LoRA sobre el modelo base.
+- Version sin censura anunciada: implica que el autor planea reducir filtros de seguridad, lo que aumenta el riesgo de contenido inapropiado o peligroso.
+- Madurez baja: 6 descargas y 2 likes, creado en noviembre de 2026, sin validacion independiente de los resultados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Guilherme34/Myra-594B-A17B-LoRA
+- Repositorio Hugging Face: https://huggingface.co/Guilherme34/Myra-594B-A17B-LoRA
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Small
-- Modelo comparado: https://huggingface.co/migtissera/Tess-4.5-594B-A17B
-- Paper LongBench v2: no disponible en la informacion proporcionada
-- Paper SWE-Bench Pro: no disponible en la informacion proporcionada
-- Repositorio de codigo o demo: no disponible
+- Modelo comparado en la model card: https://huggingface.co/migtissera/Tess-4.5-594B-A17B

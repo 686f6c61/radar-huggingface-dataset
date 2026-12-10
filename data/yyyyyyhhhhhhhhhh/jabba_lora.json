@@ -46,31 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "LoRA AI Models (18,011) | Civitai",
-      "url": "https://civitai.com/tag/lora",
-      "snippet": "Browse 18,011 AI models tagged \"LoRA\" on Civitai, including checkpoints and LoRAs for Illustrious, Pony, SDXL, Flux and more. Download or generate online."
-    },
-    {
-      "title": "jabba the hutt ジャバ・ザ・ハット XL - illustrious-noob-v1.0 | Illustrious LoRA ...",
-      "url": "https://civitai.com/models/320442/jabba-the-hutt-xl",
-      "snippet": "Explore a creative LoRA model inspired by Jabba the Hutt, designed for unique artistic interpretations and character concepts."
-    },
-    {
-      "title": "Jabba the Hutt AI LoRA Model | PixAI",
-      "url": "https://pixai.art/en/model/1620068531448088534",
-      "snippet": "It didn&#x27;t pass our content check — no worries, your model is still fully searchable and usable! Just swap in a cover that works for everyone. Use this LoRA Uploaded at May 29, 2023, 11:44 PM Uses 15.9k Reviews Excellent (1) Trigger Words Jabba Permissions Allow image generation & sharing Allow users to download this model Allow commercial use of generated images"
-    },
-    {
-      "title": "Jabba the Hutt - Star Wars - Illustrious | Illustrious LoRA | Civitai",
-      "url": "https://civitai.red/models/2644013/jabba-the-hutt-star-wars",
-      "snippet": "The slug-like alien gangster from the franchise Star Wars. Recommended Tags: jthsw, jabba the hutt, green skin, tan skin, orange sclera, slit pupil..."
-    },
-    {
-      "title": "LoRA Studio - AI Image Generation",
-      "url": "https://lorastudio.org/",
-      "snippet": "Train custom LoRA models and generate stunning images with AI-powered text prompts."
-    }
-  ]
+  "sources": []
 }

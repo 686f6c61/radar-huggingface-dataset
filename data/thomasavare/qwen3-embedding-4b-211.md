@@ -2,80 +2,86 @@
 
 ## Resumen
 
-Este repositorio, `thomasavare/Qwen3-Embedding-4B-211`, aloja un modelo publicado por el usuario `thomasavare` con el tag `ICD10-classification`. Por su nombre, parece ser una adaptación o fine-tuning del modelo de embeddings Qwen3-Embedding-4B de Alibaba Cloud, orientado a la clasificación de códigos ICD-10 (Clasificación Internacional de Enfermedades, décima revisión). Sin embargo, la información disponible es extremadamente limitada: la model card es genérica y no aporta detalles sobre arquitectura, entrenamiento, licencia ni capacidades. El repositorio contiene únicamente 710.777 parámetros en formato `safetensors`, un tamaño sorprendentemente reducido para un modelo que en su nombre indica 4B, lo que sugiere que podría tratarse de un adaptador, un head de clasificación o un modelo compacto derivado del original. No se ha publicado documentación técnica, benchmarks ni ejemplos de uso.
+El repositorio `thomasavare/Qwen3-Embedding-4B-211` es un artefacto publicado en Hugging Face por el usuario thomasavare que, por su nombre, sugiere una adaptacion o derivado del modelo de embeddings Qwen3-Embedding de 4B parametros de Alibaba. Sin embargo, la model card no contiene informacion sustantiva: unicamente indica que el modelo se ha subido mediante la integracion `PyTorchModelHubMixin` y deja como "More Information Needed" las secciones de codigo, paper y documentacion.
 
-A fecha de su última actualización (agosto de 2026), el modelo cuenta con apenas 8 descargas y ningún "like", lo que indica un uso muy limitado. Dada la ausencia de información verificable, esta ficha se centra en lo que se puede deducir del nombre y los tags, marcando como "no disponible" cualquier dato que no esté confirmado.
+Los datos reales del repositorio contradicen la denominacion del modelo. El campo de parametros totales extraido de los safetensors indica 710.777 parametros, y el tamano del repositorio es de 0,1 GB, cifras incompatibles con un modelo de 4.000 millones de parametros. Esto apunta a que el artefacto publicado no es el modelo completo, sino una version truncada, un adaptador, una prueba de subida o un error de publicacion.
+
+Por todo ello, esta ficha documenta lo que consta en el repositorio y marca como "no disponible" cualquier dato que no se pueda verificar. No se debe asumir que este repositorio contiene el modelo Qwen3-Embedding-4B original ni que funcione como tal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (probablemente derivada de Qwen3-Embedding-4B, sin confirmar) |
-| Parametros totales | 710.777 (según safetensors) |
-| Parametros activos | no disponible (no se indica si es MoE) |
-| Longitud de contexto | no disponible (el modelo base Qwen3-Embedding-4B soporta 32.768 o 40.960 tokens, pero no se confirma para esta variante) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
+| Arquitectura | no disponible (la model card no la describe; el nombre sugiere un transformer encoder de embeddings, sin confirmar) |
+| Parametros totales | 710.777 (segun safetensors del repositorio) |
+| Parametros activos | no aplica (no hay indicios de arquitectura MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (solo safetensors en el repo) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (con integracion `PyTorchModelHubMixin`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna de este modelo. El nombre sugiere que parte de Qwen3-Embedding-4B, un modelo de embeddings denso basado en transformer con capacidades multilingües y soporte para contexto largo. Sin embargo, el número de parámetros (710.777) es muy inferior al del modelo original (4.000 millones), lo que indica que no se trata del modelo completo sino de una capa adicional, un adaptador o un clasificador entrenado sobre las representaciones generadas por el modelo base. Tampoco hay datos sobre el conjunto de entrenamiento, el número de tokens procesados, ni si se emplearon técnicas como RLHF o DPO. La model card solo menciona el uso de `PytorchModelHubMixin` para el push al Hub, sin detalles adicionales.
+No hay informacion publicada sobre la arquitectura en la model card. El nombre del repositorio hace referencia a Qwen3-Embedding-4B, un modelo de embeddings de la familia Qwen3, pero el conteo de parametros de los safetensors (710.777) no corresponde a un modelo de 4B. No se puede confirmar si se trata de un adaptador, de una cabeza de clasificacion, de un checkpoint parcial o de un artefacto de prueba.
+
+Tampoco consta informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas. La model card solo documenta el mecanismo de subida mediante `PyTorchModelHubMixin`, sin codigo, paper ni documentacion asociada.
 
 ## Capacidades
 
-Dado que el tag principal es `ICD10-classification`, se infiere que el modelo está diseñado para clasificar textos médicos o clínicos en códigos ICD-10. Sin embargo, no hay documentación que confirme las capacidades exactas:
-
-- Clasificación de códigos ICD-10 (según el tag, sin confirmación de rendimiento).
-- Posible uso como clasificador sobre embeddings de Qwen3-Embedding-4B, pero no verificado.
-- No se han documentado capacidades de generación de texto, razonamiento, tool calling, agentes, visión o audio.
-- No se especifica si soporta múltiples idiomas; el modelo base Qwen3-Embedding-4B es multilingüe, pero esta variante no lo confirma.
+- No se puede verificar ninguna capacidad funcional a partir de la informacion disponible.
+- No consta soporte de tool calling ni function calling.
+- No consta soporte de agentes ni razonamiento multi-paso.
+- No consta capacidad multilingue declarada.
+- No consta modo thinking, vision ni audio.
+- Por el nombre, cabria esperar capacidad de generacion de embeddings de texto, pero el tamano real del artefacto no permite confirmarlo.
 
 ## Casos de uso
 
-Dada la falta de información, los casos de uso son hipotéticos y basados en el tag `ICD10-classification`:
+- Busqueda semantica y recuperacion aumentada (RAG): solo seria viable si el repositorio contuviera el modelo de embeddings completo, cosa que los datos de safetensors no respaldan.
+- Clasificacion y clustering de documentos por similitud vectorial: requeriria verificar previamente que el checkpoint carga y produce embeddings coherentes.
+- Re-ranking en pipelines de recuperacion: no verificable con la informacion disponible.
+- Deduplicacion semantica de corpus: no verificable.
+- Sistemas de recomendacion basados en similitud de contenido: no verificable.
+- Evaluacion comparativa de embeddings frente a Qwen3-Embedding oficial: el artefacto no parece contener los pesos necesarios para una comparacion justa.
 
-- Clasificación automática de diagnósticos médicos en códigos ICD-10 a partir de informes clínicos o notas de alta hospitalaria.
-- Codificación de facturas médicas para reembolsos de seguros o sistemas de salud pública.
-- Indexación de literatura biomédica para facilitar búsquedas por código ICD-10.
-- Análisis de historiales electrónicos de pacientes para estudios epidemiológicos.
-- Integración en pipelines de procesamiento de lenguaje natural clínico como capa de clasificación final.
-- Asistencia a codificadores médicos en la asignación de códigos, reduciendo errores manuales.
-
-Sin embargo, ninguno de estos casos está respaldado por documentación oficial del repositorio. El tamaño extremadamente reducido del modelo (menos de 1M parámetros) sugiere que podría ser un clasificador ligero que depende de un modelo de embeddings externo, pero no hay instrucciones de uso ni ejemplos de código.
+En todos los casos, el uso en produccion exigiria auditar el repositorio, cargar los pesos y validar su comportamiento, dado que la documentacion es practicamente inexistente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay tablas comparativas, ni métricas de precisión, recall o F1 para la tarea de clasificación ICD-10. Tampoco se comparan con otros modelos de clasificación clínica.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Dado el tamaño de 710.777 parámetros, el modelo es extremadamente ligero y puede ejecutarse en cualquier hardware, incluso en CPU:
-
-- VRAM estimada: menos de 100 MB en FP32; con cuantización a FP16 o int8, aún menor.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM, pero no es necesario; una CPU moderna es suficiente.
-- Compatible con GPUs de consumo como RTX 3060 o inferiores, así como con Apple Silicon.
-- Opciones de despliegue: al ser un modelo PyTorch estándar, puede servirse con FastAPI, TorchServe o integrarse en pipelines existentes. No hay soporte confirmado para vLLM, llama.cpp u Ollama, dado que no se trata de un modelo de generación.
-- Latencia y throughput: al ser tan pequeño, la inferencia es prácticamente instantánea en CPU, aunque depende del preprocesamiento de texto y del modelo base si se usa como backend.
+- VRAM estimada: no disponible de forma fiable; con 710.777 parametros el artefacto seria minimo, pero no se puede confirmar que sea funcional.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no verificable.
+- Opciones de despliegue: no disponible; no consta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa fiable. El modelo base Qwen3-Embedding-4B (original) tiene 4.000 millones de parámetros, contexto de 32.768 o 40.960 tokens y licencia Apache 2.0, pero este repositorio no confirma si mantiene esas características. Otros modelos de clasificación ICD-10, como los basados en BioBERT o ClinicalBERT, suelen tener entre 110 y 340 millones de parámetros y están entrenados específicamente con corpus médicos. Sin datos sobre el rendimiento de este modelo, cualquier comparación sería especulativa.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| thomasavare/Qwen3-Embedding-4B-211 | 710.777 (segun safetensors) | no disponible | no disponible | Hugging Face, 9 descargas |
+| Qwen3-Embedding-4B (oficial) | aproximadamente 4B | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
+| Otros modelos de embeddings de tamano medio | no disponible | no disponible | no disponible | no disponible |
+
+La comparativa con el modelo oficial de Qwen no se puede completar con datos verificados en esta ficha, ya que la informacion proporcionada no incluye las especificaciones del modelo original.
 
 ## Limitaciones y advertencias
 
-- No hay documentación sobre sesgos, alucinaciones o errores de clasificación. Al tratarse de un modelo para ICD-10, los errores de codificación pueden tener implicaciones clínicas o administrativas graves; se recomienda validación humana.
-- La licencia no está especificada, por lo que no se puede garantizar su uso comercial ni la redistribución.
-- El tamaño del repositorio (0.0 GB según la ficha, aunque el tree muestra 3.38 MB) sugiere que podría faltar código o configuración necesaria para su uso real.
-- No se han publicado resultados de benchmarks, por lo que el rendimiento real es desconocido.
-- El modelo parece estar orientado exclusivamente a clasificación ICD-10; no se conocen otras capacidades.
-- La ausencia de un pipeline declarado y de instrucciones de uso dificulta la reproducibilidad.
+- La model card no aporta informacion sobre sesgos, datos de entrenamiento ni evaluaciones.
+- Riesgo alto de alucinacion si se usa sin validacion, al no existir documentacion de comportamiento.
+- El conteo de parametros (710.777) es incompatible con la denominacion "4B"; el artefacto podria estar truncado, ser un adaptador o un error de publicacion.
+- Licencia no declarada: no se puede asumir uso comercial permitido.
+- Idiomas soportados no declarados.
+- Longitud de contexto desconocida.
+- No hay garantia de que los pesos carguen correctamente ni de que produzcan embeddings utiles.
+- No recomendado para produccion sin una auditoria tecnica previa del repositorio y de los pesos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/thomasavare/Qwen3-Embedding-4B-211
-- Repositorio de archivos: https://huggingface.co/thomasavare/Qwen3-Embedding-4B-211/tree/main
-- GitHub del modelo base Qwen3-Embedding: https://github.com/QwenLM/Qwen3-Embedding
-- Referencia de Qwen3 Embedding 4B en MindStudio: https://www.mindstudio.ai/models/qwen3-embedding-4b-deepinfra
-- Referencia de Qwen3 Embedding 4B en Inferbase: https://inferbase.ai/models/qwen3-embedding-4b
+- Repositorio en Hugging Face: https://huggingface.co/thomasavare/Qwen3-Embedding-4B-211
+- Documentacion de `PyTorchModelHubMixin`: https://huggingface.co/docs/huggingface_hub/package_reference/mixins#huggingface_hub.PyTorchModelHubMixin
+- Codigo, paper y documentacion del modelo: no disponibles (marcados como "More Information Needed" en la model card)

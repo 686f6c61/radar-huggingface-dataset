@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "strangelab/stet-9b-GGUF",
+  "slug": "strangelab-stet-9b-gguf",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/stet-9b-GGUF",
+  "created_at": "2026-12-10T01:50:18.000Z",
+  "updated_at": "2026-12-10T03:00:14.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama-cpp",
+    "rewriting",
+    "copyediting",
+    "factual-editing",
+    "writing",
+    "source-faithful",
+    "text-generation",
+    "en",
+    "base_model:strangelab/stet-9b",
+    "base_model:quantized:strangelab/stet-9b",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 132,
+  "trending_score": 0,
+  "parameters": 40108032,
+  "parameters_human": "40.1M",
+  "storage_bytes": 5709352448,
+  "storage_human": "5.7 GB",
+  "context_length": null,
+  "base_model": "strangelab/stet-9b",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

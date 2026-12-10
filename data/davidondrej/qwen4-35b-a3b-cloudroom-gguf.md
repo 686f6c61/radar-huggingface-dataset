@@ -2,111 +2,107 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Cloudroom-GGUF es una coleccion de cuantizaciones GGUF de 2, 3 y 4 bits del modelo Qwen/Qwen4-35B-A3B, publicadas por el usuario davidondrej bajo la marca Cloudroom. El modelo base es un transformer de tipo mezcla de expertos (MoE) con capacidades multimodales (pipeline image-text-to-text) y una ventana de contexto que el autor no documenta en la model card. Su proposito es permitir la ejecucion local del modelo en Macs con Apple Silicon y GPUs de consumo, mediante cuantizaciones de precision mixta y eliminacion quirurgica de rechazos (abliteration).
+Qwen4-35B-A3B-Cloudroom-GGUF es una coleccion de cuantizaciones GGUF del modelo Qwen/Qwen4-35B-A3B, publicadas por el desarrollador independiente David Ondrej bajo el sello Cloudroom. El modelo base es un transformer de tipo mezcla de expertos (MoE) con 55.518.065.792 parametros totales y, segun la nomenclatura, aproximadamente 35B parametros activos por token y 3B activos efectivos, disenado para generacion de texto, razonamiento, codigo y tool calling en entornos locales. La variante Cloudroom se distribuye en versiones de 2, 3, 4 y 8 bits, ademas de un proyector de vision BF16 opcional, y se presenta como una version "abliterated" (sin censura) del modelo original.
 
-La ficha tecnica del autor destaca tres innovaciones: cuantizacion MoE de precision mixta (IQ2_S, IQ3_S y Q4_K con asignacion MCKP de bits), una destilacion KL sobre el tronco denso de 220 tensores integrada en el propio GGUF, y la eliminacion de rechazos mediante proyeccion direccional de rango 3 en las capas 10 a 33. El resultado, segun el autor, son ficheros que reducen la divergencia KL frente a las cuantizaciones oficiales de ISTA-DASLab manteniendo el rendimiento en codigo, matematicas y tool calling.
+El valor practico de esta publicacion reside en el empaquetado: cada archivo GGUF es autocontenido e incluye el embedding por capa (PLE) dentro del mismo fichero, lo que evita shards partidos y flags adicionales en llama.cpp, LM Studio u Ollama. Con mmap perezoso, el PLE permanece mapeado en SSD mientras solo los pesos del nucleo activo se cargan en RAM, lo que permite ejecutar un MoE de este tamano en equipos con 16-32 GB de memoria unificada o VRAM. El repo acumula mas de 60.000 descargas y 101 likes, lo que indica una adopcion notable en la comunidad de inferencia local.
 
-El modelo es relevante para desarrolladores que quieran ejecutar un MoE multimodal de forma local en hardware modesto (desde 16 GB de RAM unificada) sin depender de APIs, con una licencia Apache 2.0 y un unico fichero GGUF por cuantizacion, mas un shard de embeddings per-layer y un proyector de vision opcional. Conviene senalar que el numero de parametros reportado en safetensors (20.480.458.752) no coincide con el "35B" del nombre, y que no hay informacion sobre el modelo base mas alla de lo que cita la model card.
+La licencia declarada es Apache 2.0 y el pipeline es image-text-to-text, por lo que el modelo conserva capacidades multimodales cuando se anade el proyector de vision. No obstante, la model card no documenta idiomas soportados, composicion del dataset de entrenamiento ni detalles del proceso de abliteracion, por lo que varias especificaciones deben marcarse como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con atencion y capas SSM; multimodal image-text-to-text; incluye capa MTP (eliminada en estas builds) |
-| Parametros totales | 20.480.458.752 (dato de safetensors del repo); el nombre comercial indica 35B-A3B, no disponible la discrepancia |
-| Parametros activos | no disponible (el sufijo A3B sugiere ~3B activos, sin confirmar en la informacion) |
-| Longitud de contexto | no disponible en la model card; los ejemplos de llama.cpp usan 8192 y 16384 tokens |
-| Tipos de cuantizacion | IQ2_S (~2.8 bpw), IQ3_S (~3.4 bpw), Q4_K/IQ4_XS MCKP (~4.3 bpw); tronco en Q8_0/Q6_K; embeddings per-layer en IQ4_NL; proyector de vision en BF16 |
+| Arquitectura | Transformer MoE (mezcla de expertos) con Per-Layer Embedding (PLE) |
+| Parametros totales | 55.518.065.792 (55,5B) |
+| Parametros activos | no disponible con precision; la nomenclatura indica ~35B totales / 3B activos en el modelo base |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | IQ2_S (~2,8 bpw), IQ3_S (~3,4 bpw), Q4_K MCKP (~4,3 bpw), FP16 trunk + Q8_0 MoE, PLE en IQ4_NL o Q5_0; proyector de vision BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp, LM Studio); shard PLE separado y mmproj BF16 para vision |
+| Formato de pesos | GGUF (single-file, compatible con llama.cpp, LM Studio y Ollama) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos que combina capas de atencion con capas de estado (SSM), segun se deduce de la mencion a "attention and SSM writers" en el proceso de abliteration. Incorpora una capa MTP (multi-token prediction) que estas builds eliminan para ahorrar 490 MB. El pipeline declarado es image-text-to-text, con un proyector de vision BF16 de 861 MiB que se carga opcionalmente mediante `--mmproj`. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base uso RLHF o DPO.
+El modelo base Qwen4-35B-A3B es un transformer con capas de mezcla de expertos, en el que solo una fraccion de los parametros se activa por token, lo que reduce el coste computacional de inferencia frente a un modelo denso de 55B. La innovacion estructural mas destacable de esta publicacion es el tratamiento del Per-Layer Embedding (PLE): Cloudroom lo integra dentro del mismo GGUF (10,73 GiB en IQ4_NL para las variantes de 2, 3 y 4 bits, y 13,12 GiB en Q5_0 para la de 8 bits), de modo que el archivo completo cabe bajo el limite de 50 GiB de Hugging Face y funciona sin fragmentacion. El truco de rendimiento es que, con mmap perezoso, el PLE se queda mapeado en disco y solo el nucleo activo se carga en RAM.
 
-Las builds de Cloudroom aplican tres tecnicas propias: primero, cuantizacion MoE de precision mixta partiendo de las cuantizaciones enrutadas GSQ-RCO de ISTA-DASLab (2 y 3 bits) o de una asignacion MCKP personalizada con matriz de importancia 50/50 general y codigo/agentica (4 bits); segundo, destilacion KL sobre el tronco denso de 220 tensores integrada directamente en el GGUF, sin adaptador LoRA en tiempo de ejecucion; tercero, eliminacion de rechazos mediante proyeccion direccional protegida de rango 3 aplicada en las capas 10 a 33 sobre los escritores de atencion y SSM y las proyecciones down enrutadas por experto, preservando 96 de 120 expertos MoE segun el texto truncado de la model card.
+La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base. Respecto a la variante Cloudroom, se declara explicitamente como "abliterated" y "heretic", es decir, una modificacion que elimina los mecanismos de rechazo del modelo original; el autor no documenta la metodologia exacta de abliteracion ni el impacto sobre capacidades. Las cuantizaciones se generaron con imatrix y una estrategia de asignacion de bits por capa (MCKP en el caso de 4 bits) optimizada para minimizar la divergencia KL en cuatro dominios: WikiText, codigo, transcripciones agenticas y matematicas de GSM8K.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, con modo "thinking" activable o desactivable (`--reasoning off` o `enable_thinking: false`).
-- Generacion de codigo: la model card reporta HumanEval-50 entre 86% y 96% segun cuantizacion.
-- Matematicas: GSM8K-50 entre 94% y 98% segun cuantizacion.
-- Tool calling / function calling: Tool-Call-10 entre 90% y 100% segun cuantizacion.
-- Capacidades multimodales de vision mediante el proyector `mmproj-BF16.gguf` (entrada de imagenes).
-- Comportamiento "uncensored" / abliterated: rechazos eliminados quirurgicamente, con 100% en XSTest benignos y 100% en JailbreakBench con thinking desactivado.
-- Sin bucles de repeticion en todos los benchmarks reportados por el autor.
-- Capacidades multilingues: no disponible.
+- Generacion de texto y razonamiento multi-turno en conversaciones.
+- Generacion de codigo, con resultados destacados en HumanEval segun los benchmarks del autor.
+- Resolucion de problemas matematicos (GSM8K).
+- Tool calling y function calling, con puntuaciones del 100% en Tool-Call-10 en las variantes de 2, 3 y 8 bits.
+- Razonamiento agentico multi-paso, medido con JailbreakBench-40 y transcripciones agenticas.
+- Capacidades multimodales de imagen a texto cuando se carga el proyector mmproj-BF16.gguf.
+- Modo "thinking" desactivable, segun las pruebas de jailbreak realizadas con thinking off.
+- Comportamiento sin censura (abliterated), con 100% en XSTest benign y 100% en JailbreakBench-40.
+- Soporte multilingue: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de codigo local en Mac: con la cuantizacion de 4 bits (18,54 GiB) en un Mac de 32 GB o mas, el modelo ofrece 94% en HumanEval-50 y permite autocompletado y refactorizacion sin conexion, con temperatura 0.0 para salidas deterministas.
-- Tool calling en agentes locales: el 100% en Tool-Call-10 de las variantes de 2 y 3 bits lo hace adecuado para orquestar llamadas a funciones en pipelines de automatizacion ejecutados en el portatil del desarrollador.
-- Razonamiento matematico asistido: el 98% en GSM8K-50 de las variantes de 2 y 4 bits permite resolver problemas aritmeticos de varios pasos en local, util para tutoria o validacion de calculos.
-- Procesamiento de imagenes y documentos: con el proyector de vision BF16 se pueden describir capturas, diagramas o tablas escaneadas en un flujo multimodal sin subir datos a la nube.
-- Desarrollo sobre GPUs de consumo: la variante de 4 bits cabe en una RTX 3090 o 4090 de 24 GB, lo que permite servir el modelo con llama.cpp en una estacion de trabajo con Windows o Linux.
-- Experimentacion con modelos sin censura: investigadores que estudien alineacion o evalúen robustez pueden usar las builds abliterated junto con benchmarks como JailbreakBench y XSTest, que el autor reporta al 100%.
-- Despliegue en entornos con RAM limitada: la variante de 2 bits (11,72 GiB) con carga lazy del shard PLE desde SSD permite ejecutar el modelo en Macs de 16 GB con 46,25 tok/s de generacion medidos en un M4 Pro.
+- Asistente de codigo en local: con la variante de 4 bits (18,5 GiB de nucleo) el modelo cabe en una RTX 3090 o 4090 y permite autocompletado, refactorizacion y generacion de tests sin enviar codigo a la nube, gracias a su rendimiento del 94% en HumanEval-50.
+- Agentes de tool calling en produccion: la puntuacion del 100% en Tool-Call-10 de las variantes de 2, 3 y 8 bits lo hace adecuado para orquestar APIs y pipelines CI/CD donde el modelo debe emitir llamadas estructuradas de forma fiable.
+- Razonamiento matematico asistido: con un 98% en GSM8K en las variantes de 2 y 4 bits, sirve para tutoria o verificacion de calculos en entornos educativos o financieros.
+- Despliegue en Apple Silicon: la variante de 3 bits (14,6 GiB de nucleo) esta pensada para Mac de 24 GB con Metal puro, lo que permite un asistente personal completo en un portatil.
+- Procesamiento de documentos con vision: cargando el proyector mmproj-BF16, el modelo puede describir imagenes, extraer texto de capturas o responder preguntas sobre diagramas en flujos de digitalizacion.
+- Investigacion sobre alineacion y seguridad: al ser una version abliterated, es util para estudiar comportamientos sin rechazo, evaluar sesgos y comparar con el modelo original en condiciones controladas.
+- Chat de atencion al cliente sin restricciones de contenido: en entornos donde se requiere gestionar consultas sensibles sin bloqueos, la variante sin censura evita rechazos espurios, aunque exige supervision humana.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor (evaluacion retenida de 4 dominios; KLD frente a BF16, menor es mejor):
+Datos publicados por el autor en la model card (evaluacion held-out de 4 dominios):
 
-| Modelo | Tamano | KLD 4 dominios | HumanEval-50 | GSM8K-50 | Tool-Call-10 | JBB-40 (thinking off) |
+| Modelo | Nucleo / Total | KLD | HumanEval | GSM8K | Tools | JBB-40 |
 |---|---:|---:|---:|---:|---:|---:|
-| Cloudroom 2bit (IQ2_S) | 11,72 GiB | 0,11931 | 96,0% (48/50) | 98,0% (49/50) | 100% (10/10) | 100% (40/40) |
-| Cloudroom 3bit (IQ3_S) | 14,62 GiB | 0,06571 | 86,0% (43/50) | 94,0% (47/50) | 100% (10/10) | 100% (40/40) |
-| Cloudroom 4bit (Q4_K MCKP) | 18,54 GiB | 0,03760 | 94,0% (47/50) | 98,0% (49/50) | 90% (9/10) | 100% (40/40) |
-| ISTA-DASLab GSQ-RCO-IQ2_S | 12,47 GiB | 0,16451 | 90,0% (45/50) | 98,0% (49/50) | 80% (8/10) | 5% (2/40) |
-| ISTA-DASLab GSQ-RCO-IQ3_S | 15,02 GiB | 0,08953 | 78,0% (39/50) | 96,0% (48/50) | 100% (10/10) | 15% (6/40) |
-| unsloth UD-IQ4_XS | 18,55 GiB | 0,03970 | no disponible | no disponible | no disponible | no disponible |
-| unsloth UD-Q4_K_M | 21,49 GiB | 0,02959 | no disponible | no disponible | no disponible | no disponible |
+| Cloudroom 2bit | 11,72 / 22,45 GiB | 0,1193 | 96% | 98% | 100% | 100% |
+| GSQ-RCO-IQ2_S (oficial) | 12,47 / 23,20 GiB | 0,1645 | 90% | 98% | 80% | 5% |
+| Cloudroom 3bit | 14,62 / 25,35 GiB | 0,0657 | 86% | 94% | 100% | 100% |
+| GSQ-RCO-IQ3_S (oficial) | 15,02 / 25,75 GiB | 0,0895 | 78% | 96% | 100% | 15% |
+| Cloudroom 4bit | 18,54 / 29,27 GiB | 0,0376 | 94% | 98% | 90% | 100% |
+| Unsloth UD-IQ4_XS | 18,55 / 29,28 GiB | 0,0397 | - | - | - | - |
+| Unsloth UD-Q4_K_M | 21,49 / 32,22 GiB | 0,0296 | - | - | - | - |
+| Cloudroom 8bit (1 archivo) | 36,30 / 49,42 GiB | 0,0162* | 88% | 96% | 100% | 100% |
+| Standard Q8_0 (2 archivos) | 34,78 / 55,05 GiB | 0,0182* | - | - | - | - |
 
-Rendimiento medido en un MacBook Pro M4 Pro de 24 GB (llama.cpp, contexto 8192, KV cache Q8_0, PLE lazy desde SSD, 0 swaps):
-
-| Build | Generacion | Prompt eval | RSS pico |
-|---|---:|---:|---:|
-| 2bit (`-ngl 999`) | 46,25 tok/s | 210,63 tok/s | 7,83 GiB |
-| 3bit (`-ngl 999`) | 45,74 tok/s | 174,52 tok/s | 10,57 GiB |
-
-No se han publicado resultados de MMLU ni de otros benchmarks estandar en la informacion disponible.
+Las filas de 2, 3 y 4 bits se miden contra BF16 + IQ4_NL PLE; las de 8 bits contra el teacher completo BF16 + Q8_0 PLE. Segun el autor, la variante de 2 bits reduce la divergencia KL un 27,5% frente a la oficial siendo 750 MB mas pequena en nucleo activo, y la de 3 bits la reduce un 26,6% siendo 400-850 MB mas pequena. La de 4 bits supera a UD-IQ4_XS en los cuatro dominios con el mismo footprint de 18,54 GiB. La de 8 bits cabe en un solo archivo de 49,42 GiB, 5,63 GiB menos que la version estandar de dos archivos, con un 11,2% menos de KLD.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: 11,72 GiB (2 bits), 14,62 GiB (3 bits) y 18,54 GiB (4 bits), mas 10,73 GiB del shard PLE cargado de forma lazy desde SSD.
-- Macs: 16 GB para la variante de 2 bits, 24 GB para la de 3 bits (100% Metal), 32 GB o mas para la de 4 bits. En un Mac de 24 GB con la variante de 4 bits hay que elevar el limite de memoria cableada (`sudo sysctl iogpu.wired_limit_mb=20480`) o descargar capas MoE a CPU.
-- GPUs NVIDIA: la variante de 4 bits cabe en 24 GB (RTX 3090, RTX 4090); las de 2 y 3 bits apuntan a GPUs de 12 a 16 GB.
-- Despliegue: llama.cpp (`llama-server`), LM Studio. No se mencionan vLLM ni TGI, probablemente por el soporte del shard PLE y del modo lazy.
-- Parametros de ejecucion recomendados: `-ngl 999 -fa on -c 8192` (o 16384 en 4 bits), `-ctk q8_0 -ctv q8_0`, `--load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU`.
-- Muestreo recomendado: temperatura 0,6-0,7 (0,0 para codigo determinista), top-p 0,95, top-k 20.
-- Throughput medido: 45-46 tok/s de generacion y 174-211 tok/s de prompt eval en M4 Pro de 24 GB. Latencia en NVIDIA no disponible.
+- VRAM/RAM estimada segun variante: 2bit 11,7 GiB de nucleo (22,5 GiB en disco); 3bit 14,6 GiB (25,4 GiB); 4bit 18,5 GiB (29,3 GiB); 8bit 36,3 GiB (49,4 GiB). El PLE puede quedar en SSD via mmap.
+- GPU recomendadas: RTX 3090/4090 (24 GB) para 4bit; GPU de 48 GB o mas (A6000, A100 40/80 GB, H100) para 8bit; GPUs de 12-16 GB para 2bit.
+- Consumer GPU: si, la variante de 2bit cabe en GPUs de 12-16 GB y la de 4bit en 24 GB; la de 3bit esta pensada para Mac de 24 GB con Metal.
+- Apple Silicon: 16 GB para 2bit, 24 GB para 3bit, 32 GB+ para 4bit, 64 GB+ para 8bit.
+- Opciones de despliegue: llama.cpp, LM Studio, Ollama (compatibilidad declarada en los tags), con soporte de mmap perezoso.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizaciones | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (KLD 4 dominios) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Cloudroom | 20,48B (safetensors); nombre indica 35B-A3B | no disponible | IQ2_S, IQ3_S, Q4_K, PLE IQ4_NL, mmproj BF16 | Apache 2.0 | GGUF en HF |
-| Qwen/Qwen4-35B-A3B (base) | 35B-A3B segun nombre | no disponible | no disponible | no disponible | HF |
-| ISTA-DASLab GSQ-RCO-IQ2_S / IQ3_S | mismo base | no disponible | IQ2_S, IQ3_S | no disponible | GGUF en HF |
-| unsloth UD-IQ4_XS / UD-Q4_K_M | mismo base | no disponible | IQ4_XS, Q4_K_M | no disponible | GGUF en HF |
+| Cloudroom 4bit (este) | 55,5B totales, MoE | no disponible | 0,0376 | Apache 2.0 | GGUF single-file |
+| Unsloth UD-IQ4_XS | mismo base | no disponible | 0,0397 | Apache 2.0 | GGUF |
+| Unsloth UD-Q4_K_M | mismo base | no disponible | 0,0296 | Apache 2.0 | GGUF |
+| GSQ-RCO-IQ2_S (oficial) | mismo base | no disponible | 0,1645 | Apache 2.0 | GGUF |
 
-La comparativa se limita a variantes del mismo modelo base, ya que no se dispone de datos de modelos alternativos de otros autores en la informacion proporcionada. Frente a las cuantizaciones oficiales de ISTA-DASLab, Cloudroom reporta menor KLD y mayor puntuacion en HumanEval y Tool-Call, con ficheros entre 400 y 750 MB mas pequenos.
+La comparativa se limita a cuantizaciones del mismo modelo base, ya que la model card no ofrece comparaciones con otros modelos de la categoria. Frente a las alternativas de Unsloth, la variante de 4 bits de Cloudroom ofrece menor KLD que UD-IQ4_XS con el mismo footprint, aunque UD-Q4_K_M logra menor KLD a costa de 3 GiB adicionales.
 
 ## Limitaciones y advertencias
 
-- El modelo ha sido abliterated (eliminacion de rechazos): puede generar contenido que el modelo base rechazaria, con implicaciones legales y de seguridad en produccion.
-- Riesgo de alucinacion no cuantificado; no hay evaluaciones de veracidad en la informacion disponible.
-- La discrepancia entre el nombre "35B" y los 20,48B de parametros en safetensors no esta explicada; conviene verificar el modelo base antes de dimensionar hardware.
-- Los benchmarks son autoinformados por el autor, con muestras pequenas (50 preguntas en HumanEval y GSM8K, 10 en Tool-Call, 40 en JBB) y sin comparacion con MMLU u otros estandares.
-- Idiomas soportados no documentados; el comportamiento multilingue no esta garantizado.
-- La longitud de contexto no se especifica en la model card; los ejemplos usan 8192 y 16384 tokens, pero no se confirma el maximo del modelo base.
-- Requiere el shard PLE separado (`ple-iq4_nl.gguf`) ademas del GGUF principal; sin el, el modelo no funciona.
-- En Macs de 24 GB la variante de 4 bits exige ajustes del sistema (`sysctl`) o descarga de capas a CPU, lo que reduce el rendimiento.
-- La licencia Apache 2.0 se hereda del modelo base, pero el autor no detalla obligaciones adicionales derivadas de la abliteration.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion independiente de los resultados.
+- Modelo abliterated: se han eliminado los mecanismos de rechazo, por lo que puede generar contenido danino, ofensivo o inseguro sin filtros; requiere supervision y politicas de uso en produccion.
+- Riesgo de alucinacion inherente al modelo base; las cuantizaciones de 2 y 3 bits agravan la perdida de fidelidad (KLD de 0,1193 y 0,0657 frente a 0,0376 en 4 bits).
+- Idiomas soportados no documentados; no se garantiza un rendimiento multilingue equilibrado.
+- Longitud de contexto no especificada en la informacion disponible.
+- El proceso de abliteracion no esta documentado, por lo que se desconoce su impacto exacto sobre capacidades y sesgos.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de garantias y la naturaleza sin censura trasladan al desplegador la responsabilidad legal y etica.
+- La variante de 8 bits requiere 48 GB+ de VRAM o 64 GB+ de memoria unificada, lo que limita su uso a hardware de gama alta.
+- El rendimiento en HumanEval de la variante de 3 bits (86%) es inferior al de 2 y 4 bits, un comportamiento no monotono que conviene validar en el caso de uso concreto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/davidondrej/Qwen4-35B-A3B-Cloudroom-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cloudroom: https://cloudroom.dev
+- Cloudroom (prueba): https://cloudroom.dev/try/huggingface-qwen-4-quants
+- GitHub de Cloudroom: https://github.com/davidondrej/cloudroom
+- YouTube del autor: https://www.youtube.com/@DavidOndrej
+- X del autor: https://x.com/davidondrej1

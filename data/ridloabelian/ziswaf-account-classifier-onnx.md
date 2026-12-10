@@ -2,62 +2,62 @@
 
 ## Resumen
 
-El modelo `ziswaf-account-classifier-onnx` es un clasificador de texto en indonesio desarrollado por el usuario ridloabelian, diseñado para categorizar memorandos de transacciones de finanzas sociales islámicas (ZISWAF: zakat, infak, sedekah y wakaf) en ocho clases contables conforme a los estándares PSAK 412 y PSAK 109. Su propósito es automatizar el enrutamiento contable en un ERP Sharia basado en Odoo 18/19, sugiriendo asientos de diario y códigos del plan contable (CoA) a partir de la descripción de una operación.
+El modelo `ziswaf-account-classifier-onnx` es un clasificador de texto especializado en el dominio de las finanzas sociales islámicas (ZISWAF: zakat, infak, sedekah y wakaf) en indonesio. Lo desarrolla el usuario de Hugging Face ridloabelian y su función es asignar memorandos contables de entidades gestoras de wakaf (nazhir) y de organismos recaudadores de zakat (LAZ) a una de ocho categorías contables reguladas por las normas contables indonesias PSAK 412 y PSAK 109. No es un modelo generativo: es un clasificador determinista pensado para auto-codificación de asientos en ERP Odoo 18/19 y para ejecución en navegador o dispositivos de borde mediante ONNX Runtime.
 
-No es un modelo de lenguaje generativo ni una red neuronal profunda: se trata de un clasificador lineal determinista compuesto por una vectorización TF-IDF (n-gramas de palabras y caracteres) seguida de una regresión logística multinomial. Con solo 2.312 parámetros totales y un artefacto ONNX de 10.763 bytes, está pensado para ejecución en CPU, en el borde o incluso en navegador mediante ONNX Runtime, con una latencia declarada de 0,01 ms por muestra.
+Técnicamente es un pipeline clásico de procesamiento de lenguaje natural: vectorización TF-IDF con n-gramas de palabra (1,2) y de carácter `char_wb` de tamaño 4, con 256 características y normalización L2, seguido de una regresión logística multinomial. El artefacto es minúsculo (unos 10,8 KB en ONNX y 9,4 KB en safetensors) y declara 2.312 parámetros totales. Está entrenado sobre 240 memorandos sintéticos o curados y evaluado sobre 80 memorandos retenidos sin solapamiento de frases.
 
-Su relevancia es de nicho pero muy concreta: ofrece una taxonomía contable explícita y trazable (etiqueta, estándar, cuentas de debe y haber recomendadas) para entidades de gestión de wakaf y zakat en Indonesia, con una precisión reportada de 0,925 sobre un conjunto de evaluación de 80 memorandos.
+Su relevancia actual es de nicho pero muy concreta: cubre un hueco de cumplimiento normativo en el software contable islámico indonesio, donde la clasificación manual de memorandos es propensa a errores y la trazabilidad ante el consejo supervisor de sharia (DPS) es obligatoria. La licencia Apache 2.0 y su tamaño lo hacen trivialmente desplegable incluso en entornos sin GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TF-IDF (n-gramas de palabra (1,2) y char_wb (4), 256 características, sublinear) + regresión logística multinomial L2 |
+| Arquitectura | TF-IDF (n-gramas de palabra (1,2) y de carácter `char_wb` de 4, sublinear) + regresión logística multinomial L2 |
 | Parametros totales | 2.312 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (clasificador de texto corto, sin ventana definida) |
-| Tipos de cuantizacion | no disponible (pesos float32) |
-| Idiomas soportados | indonesio (id) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (el modelo opera sobre el texto completo del memorando, sin ventana declarada) |
+| Tipos de cuantizacion | No disponible (pesos en float32; el artefacto ONNX ya es de 10.763 bytes) |
+| Idiomas soportados | Indonesio (`id`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`model.onnx`, 10.763 bytes) y Safetensors (`model.safetensors`, 9.448 bytes) |
+| Formato de pesos | ONNX (`model.onnx`) y safetensors (`model.safetensors`), más `vocab.json`, `label_map.json` y `config.json` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un pipeline clásico de procesamiento de lenguaje natural: vectorización TF-IDF con n-gramas de palabras de orden (1,2) y n-gramas de caracteres `char_wb` de tamaño 4, limitada a 256 características con ponderación sublinear, seguida de una regresión logística multinomial normalizada en L2. Los pesos se exportan como tensor de entrada float32, con matrices de pesos [8, F], sesgo [8] e IDF [F]. No emplea transformers, atención ni capas profundas; es un modelo determinista y altamente interpretable.
+La arquitectura no es un transformer sino un modelo lineal sobre características dispersas. La entrada de texto se transforma en un vector TF-IDF de 256 dimensiones que combina n-gramas de palabra de orden 1 y 2 con n-gramas de carácter `char_wb` de tamaño 4, ponderados de forma sublineal y normalizados en L2. Sobre ese vector se aplica una regresión logística multinomial de 8 clases con pesos en float32. El modelo exportado a ONNX acepta un tensor de entrada float32 y produce probabilidades por clase; la paridad numérica entre la implementación ONNX y la de safetensors/NumPy declara una diferencia máxima de probabilidad de 1,94e-07.
 
-El entrenamiento se realizó sobre el dataset `ridloabelian/indonesian-ziswaf-standards`, con 240 memorandos de entrenamiento y 80 de evaluación con solapamiento de frases estrictamente nulo. No se documenta el uso de RLHF, DPO ni ajuste por preferencias, algo coherente con la naturaleza del modelo. La paridad numérica entre la salida ONNX y la implementación NumPy con Safetensors presenta una diferencia máxima de probabilidad de 1,94e-07, lo que garantiza consistencia entre ambos formatos.
+El entrenamiento se realizó sobre 240 memorandos contables de ZISWAF en indonesio, con una partición de evaluación de 80 memorandos retenidos y sin solapamiento de frases con el conjunto de entrenamiento. No se documenta en la información disponible el uso de RLHF, DPO ni ningún proceso de ajuste por preferencias, algo coherente con un clasificador lineal supervisado. La innovación destacable no es algorítmica sino de ingeniería: la taxonomía de 8 clases está mapeada directamente a códigos de plan contable (CoA) de Odoo conforme a PSAK 412 y PSAK 109, lo que convierte la salida del clasificador en una sugerencia de asiento contable con cuentas de debe y haber predefinidas.
 
 ## Capacidades
 
-- Clasificación de memorandos contables en ocho categorías: `wakaf_permanen`, `wakaf_temporer`, `hasil_pengelolaan_wakaf`, `penyaluran_mauquf_alaih`, `penerimaan_zakat`, `penyaluran_asnaf_zakat`, `infak_sedekah_terikat` e `infak_sedekah_tidak_terikat`.
-- Enrutamiento a códigos del plan contable (CoA) conforme a PSAK 412 y PSAK 109, incluyendo cuentas de debe y haber recomendadas por clase.
-- Ejecución determinista en CPU con latencia muy baja (0,01 ms mediana por muestra).
-- Ejecución en navegador y en el borde mediante ONNX Runtime.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas al indonesio.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Clasificación de texto en 8 clases contables: `wakaf_permanen`, `wakaf_temporer`, `hasil_pengelolaan_wakaf`, `penyaluran_mauquf_alaih`, `penerimaan_zakat`, `penyaluran_asnaf_zakat`, `infak_sedekah_terikat` e `infak_sedekah_tidak_terikat`.
+- Mapeo de cada clase a cuentas de debe y haber recomendadas según PSAK 412 (112) y PSAK 109, con referencias a la legislación indonesia (UU 41/2004, UU 23/2011, reglamentos BWI).
+- Inferencia determinista y de latencia muy baja: mediana de 0,0100 ms por muestra en CPU con ONNX Runtime.
+- Ejecución en navegador y en dispositivos de borde gracias al formato ONNX y al tamaño reducido del artefacto.
+- No soporta tool calling, function calling, razonamiento multi-paso, agentes, visión, audio ni modo de pensamiento. Es exclusivamente un clasificador de una sola pasada.
+- Capacidad multilingüe limitada al indonesio; no se declaran otros idiomas.
 
 ## Casos de uso
 
-- Auto-codificación contable en Odoo 18/19 Sharia: el clasificador recibe la descripción del memorando de una transacción y devuelve la etiqueta ZISWAF, que el módulo de ERP traduce a un borrador de asiento con las cuentas de debe y haber recomendadas.
-- Pre-triaje de donaciones y memorandos de donantes: en una LAZ (Lembaga Amil Zakat) o un Nazhir Wakaf, el modelo clasifica automáticamente los memorandos entrantes para separar zakat, infak y wakaf antes de la revisión humana.
-- Copiloto educativo de contabilidad islámica: integrado en una aplicación web estática, el modelo sugiere la clasificación y el estándar aplicable (PSAK 412 o PSAK 109) para fines formativos.
-- Validación de asientos en pipelines de CI/CD: al ser determinista y de tamaño mínimo, puede ejecutarse en pruebas automáticas que verifiquen que un memorando dado se enruta a la cuenta esperada.
-- Procesamiento en el borde o en navegador: su tamaño (10 KB en ONNX) permite desplegarlo en dispositivos con recursos limitados o en el cliente sin enviar datos financieros a un servidor.
-- Filtrado y enrutamiento en sistemas de gestión documental: clasificar memorandos de transacciones antes de archivarlos en el expediente contable correspondiente (wakaf permanente, temporero, zakat, etc.).
-- Detección de inconsistencias: comparar la etiqueta sugerida por el modelo con la cuenta asignada manualmente para señalar posibles errores de codificación.
+- Auto-codificación de asientos en Odoo 18/19: el clasificador recibe el memorando del donante o del beneficiario y sugiere la cuenta contable de debe y haber, reduciendo el tiempo de registro manual en los módulos de wakaf y zakat del autor.
+- Pre-triaje de memorandos de donantes en una LAZ: antes de que un contable revise el documento, el modelo asigna una categoría preliminar y marca los casos de baja confianza para revisión humana.
+- Enrutamiento de transacciones en tiempo real en el front-end: al ejecutarse en ONNX Runtime dentro del navegador, permite validar y categorizar un memorando mientras el operador lo introduce, sin enviar datos a un servidor.
+- Copiloto educativo de contabilidad sharia: la demo interactiva del autor usa el modelo para explicar a estudiantes qué norma PSAK aplica a un memorando concreto y qué asiento se deriva.
+- Auditoría y conciliación: clasificar lotes históricos de memorandos para detectar asientos mal codificados y generar informes de cumplimiento ante el DPS.
+- Integración en pipelines de CI/CD de módulos Odoo: como test de regresión, verificar que los memorandos de referencia siguen clasificándose en la categoría esperada tras cambios en el módulo contable.
+- Procesamiento en dispositivos sin GPU o con conectividad intermitente en oficinas de nazhir rurales, donde el despliegue de un modelo grande no es viable.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 80 memorandos retenidos en indonesio, sin solapamiento de frases con los 240 de entrenamiento:
+Resultados declarados por el autor en la model card sobre 80 memorandos retenidos (sin verificación independiente, campo `verified: false`):
 
 | Metrica | Valor |
 |---|---|
-| Accuracy | 0,9250 |
-| Macro F1 | 0,9261 |
-| Latencia mediana ONNX Runtime (CPU) | 0,0100 ms |
-| Diferencia máxima de probabilidad ONNX vs Safetensors | 1,94e-07 |
+| Exactitud (accuracy) | 0,9250 |
+| F1 macro | 0,9261 |
+| Latencia mediana por muestra (ONNX Runtime, CPU) | 0,0100 ms |
+| Diferencia máxima de probabilidad ONNX vs safetensors/NumPy | 1,94e-07 |
+
+Desglose por clase declarado por el autor:
 
 | Clase | Precision | Recall | F1 | Soporte |
 |---|---:|---:|---:|---:|
@@ -70,38 +70,41 @@ Evaluación sobre 80 memorandos retenidos en indonesio, sin solapamiento de fras
 | `infak_sedekah_terikat` | 1,0000 | 1,0000 | 1,0000 | 10 |
 | `infak_sedekah_tidak_terikat` | 1,0000 | 0,9000 | 0,9474 | 10 |
 
-No se han publicado comparaciones con otros modelos en la información disponible.
+No se han publicado en la información disponible comparaciones con otros modelos en estos benchmarks.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: prácticamente nula; el modelo cabe en memoria de CPU (menos de 1 MB de pesos y vocabulario).
-- GPU recomendadas: no requiere GPU; funciona en CPU con ONNX Runtime (`CPUExecutionProvider`).
-- Cabe en cualquier GPU de consumo, pero no es necesario usarla.
-- Opciones de despliegue: ONNX Runtime (Python, JavaScript/web, C++), carga de pesos vía Safetensors con NumPy, y cualquier entorno que admita un grafo ONNX.
-- Latencia y throughput: latencia mediana declarada de 0,01 ms por muestra en CPU; el throughput no se documenta, pero al ser un modelo lineal será muy alto.
+- VRAM estimada: prácticamente nula; el modelo ONNX ocupa 10.763 bytes y los pesos safetensors 9.448 bytes, por lo que cabe en memoria de cualquier CPU.
+- GPU recomendadas: ninguna necesaria. Funciona en CPU con ONNX Runtime (`CPUExecutionProvider`).
+- Cabe en cualquier GPU de consumo e incluso en navegador y dispositivos de borde; no requiere CUDA.
+- Opciones de despliegue: ONNX Runtime (Python, JavaScript/Web, C++), carga directa de safetensors con NumPy, e integración en el ERP Odoo mediante los módulos del autor. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: latencia mediana declarada de 0,0100 ms por muestra en CPU. El throughput no se documenta, pero por la naturaleza del modelo es del orden de decenas de miles de inferencias por segundo en un solo núcleo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `ziswaf-account-classifier-onnx` | 2.312 | no disponible | Accuracy 0,925 en 80 muestras | Apache 2.0 | Hugging Face |
-| Clasificadores TF-IDF genéricos (scikit-learn) | variable | no disponible | no disponible | variable | genérica |
-| Modelos transformer en indonesio (p. ej. IndoBERT) | ~124 M | 512 tokens | no disponible para esta tarea | variable | Hugging Face |
+No se dispone en la información proporcionada de modelos comparables de clasificación de memorandos contables ZISWAF en indonesio. Las alternativas genéricas serían clasificadores de texto multilingües basados en transformers (por ejemplo, variantes de XLM-R o IndoBERT), pero no se han encontrado datos de rendimiento de estos sobre este dominio concreto, por lo que la comparación cuantitativa no está disponible.
 
-No se dispone de comparaciones directas publicadas con alternativas equivalentes para esta taxonomía contable islámica.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `ziswaf-account-classifier-onnx` | 2.312 | No disponible | Apache 2.0 | Hugging Face (ONNX y safetensors) |
+| Clasificadores transformer multilingües genéricos | No disponible | No disponible | Variable | Hugging Face |
+| Modelos específicos de finanzas islámicas en indonesio | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el modelo se entrena exclusivamente con memorandos de Indonesia y con la taxonomía PSAK 412/109; puede fallar ante variantes regionales, terminología no estándar o mezcla de idiomas.
-- Riesgo de alucinación: al ser un clasificador, no genera texto, pero puede asignar una clase incorrecta con alta confianza; las sugerencias deben revisarse por el consejo de supervisión sharia (DPS) y el personal contable.
-- Limitaciones de contexto o idioma: solo indonesio; no está diseñado para memorandos largos ni para contexto conversacional.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor exige que las sugerencias automáticas no sustituyan la gobernanza humana del DPS, el Nazhir autorizado ni las aprobaciones legales de ruislag.
-- Caveat para producción: no debe usarse para operaciones híbridas complejas, mezcla de fondos halal/no halal ni transferencias de activos bajo la UU N.º 41/2004 sin revisión humana; la evaluación se basa en solo 80 muestras, lo que limita la generalización.
+- El modelo solo cubre indonesio y el dominio contable ZISWAF; fuera de ese ámbito las predicciones no son fiables.
+- Entrenado con solo 240 memorandos y evaluado con 80; el conjunto es pequeño y probablemente sintético o curado, lo que limita la generalización a vocabulario y formatos reales no vistos.
+- Las métricas declaradas no están verificadas de forma independiente (`verified: false`); deben tomarse como indicativas.
+- Las clases `penyaluran_mauquf_alaih` y `penyaluran_asnaf_zakat` presentan la precisión más baja (0,8182), por lo que son las más propensas a falsos positivos.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí de clasificación errónea en memorandos ambiguos, híbridos o con mezcla de fondos halal y no halal.
+- La model card establece explícitamente que las sugerencias nunca deben sustituir la supervisión del Dewan Pengawas Syariah (DPS), la gobernanza del nazhir con licencia ni las aprobaciones legales de ruislag para acuerdos híbridos o transferencias de activos bajo la UU 41/2004.
+- Uso previsto limitado a sugerencia de borrador de asiento, pre-triaje de memorandos y copilotos educativos; no está diseñado para decisiones contables o legales autónomas.
+- La licencia Apache 2.0 permite uso comercial, pero el cumplimiento normativo sharia y contable recae en el implementador.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ridloabelian/ziswaf-account-classifier-onnx
-- Demo interactiva y copiloto web: https://huggingface.co/spaces/ridloabelian/ziswaf-psak-copilot
 - Dataset de referencia: https://huggingface.co/datasets/ridloabelian/indonesian-ziswaf-standards
-- Módulos Odoo para wakaf: https://github.com/ridloabelian/waqf-odoo-modules
-- Módulos Odoo para zakat: https://github.com/ridloabelian/zakat-odoo-modules
+- Demo interactiva y copiloto web: https://huggingface.co/spaces/ridloabelian/ziswaf-psak-copilot
+- Módulos Odoo de wakaf: https://github.com/ridloabelian/waqf-odoo-modules
+- Módulos Odoo de zakat: https://github.com/ridloabelian/zakat-odoo-modules

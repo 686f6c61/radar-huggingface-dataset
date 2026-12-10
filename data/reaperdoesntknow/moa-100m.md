@@ -2,96 +2,90 @@
 
 ## Resumen
 
-MoA-100M (MoAMetricLM-100M) es un modelo de lenguaje causal decoder-only desarrollado por el usuario independiente reaperdoesntknow, publicado en Hugging Face bajo licencia Apache-2.0. Su interes no reside en el rendimiento como modelo de proposito general, sino en la propuesta arquitectonica: sustituye la atencion clasica por producto escalar por un esquema de "mixture of attentions" (MoA) en el que cuatro cabezas heterogeneas conviven en cada bloque y un router por token decide cuales activar. La atencion principal se formula como una atencion metrica basada en distancias (L2, coseno o Mahalanobis diagonal) en lugar de similitud por producto interno.
+MoA-100M (publicado en Hugging Face como `reaperdoesntknow/MoA-100M`, con arquitectura interna `moa_metric`) es un modelo de lenguaje causal decoder-only de aproximadamente 185 millones de parametros totales, desarrollado por el usuario independiente `reaperdoesntknow`. Su interes no reside en el rendimiento sino en la propuesta arquitectonica: sustituye la atencion por producto escalar clasica por un esquema de "mixture of attentions" en el que cuatro cabezas heterogeneas (convolucion local, atencion metrica multicabeza, atencion metrica multiquery y mezcla de canales) compiten por token mediante un router aprendido.
 
-El modelo declara aproximadamente 185 millones de parametros (unos 100 millones "efectivos" segun el autor, debido al enrutamiento disperso), con una dimension oculta de 768, 12 capas, 8 cabezas de atencion y una ventana de contexto de 2048 tokens. El tokenizador es el de GPT-2 con vocabulario de 50 257 entradas. El entrenamiento se realizo exclusivamente en CPU (Intel) en FP32, con un presupuesto total de aproximadamente 500 000 tokens y una perdida final de entrenamiento en torno a 0,30.
+El modelo se entrena exclusivamente en CPU en FP32, con un presupuesto de unos 500 000 tokens procedentes de dos datasets publicos (`nvidia/Nemotron-Math-HumanReasoning` y `WeMake/Intelligent-Content-Understanding`), una longitud de contexto de 2048 tokens y tokenizador GPT-2. La perdida final de entrenamiento reportada es de aproximadamente 0,30, un valor que debe interpretarse con cautela dado el reducido volumen de datos y la ausencia de validacion externa.
 
-Es relevante ahora como banco de pruebas reproducible para investigacion sobre atencion geometrica, sparsity estructurada y enrutamiento condicional, no como modelo listo para produccion. Sus limitaciones son explicitas en la model card: no implementa cache KV, el presupuesto de entrenamiento es minimo y no ha recibido alineamiento ni ajuste de seguridad. La ficha siguiente recoge unicamente los datos publicados por el autor.
+Es relevante ahora como banco de pruebas reproducible para investigacion en atencion geometrica, esparsidad estructurada y enrutamiento por token. No es un modelo de proposito general: el propio autor lo enmarca como herramienta de investigacion y advierte de que no ha recibido alineamiento ni ajuste de seguridad. La licencia Apache-2.0 facilita su reutilizacion y modificacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `moa_metric` (Transformer decoder-only con mixture of attentions y HyperFFN) |
-| Parametros totales | ~185 M (≈100 M efectivos segun el autor) |
-| Parametros activos | No disponible (enrutamiento por token, sin cifra publicada) |
-| Longitud de contexto | 2048 tokens (`max_position_embeddings`) |
-| Tipos de cuantizacion | No disponible (pesos publicados en FP32; no se documentan GGUF ni otras cuantizaciones) |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | `moa_metric` (transformer decoder-only con mixture of attentions y HyperFFN) |
+| Parametros totales | ~185 M (≈100 M efectivos segun el autor, por el enrutamiento disperso) |
+| Parametros activos | no disponible (no es MoE clasico; el router selecciona cabezas por token) |
+| Longitud de contexto | 2048 tokens |
+| Tipos de cuantizacion | no disponible (pesos publicados en el formato por defecto de Transformers; el autor no documenta GGUF ni cuantizaciones) |
+| Idiomas soportados | ingles (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors / PyTorch via `transformers` (repo de 1,3 GB) |
-| Tokenizador | GPT-2 (`gpt2`), vocab 50 257, `pad_token = eos_token` |
-| Dimension del modelo | 768 (`dim`) |
-| Capas | 12 (`num_layers`) |
-| Cabezas de atencion | 8 (`attn_heads`), 8 en MQA (`mqa_q_heads`) |
-| FFN hidden | 3072 (`ffn_hidden`), mixer 3072 (`mixer_hidden`) |
-| Router | `router_hidden` 128, dropout 0,1, temperatura 1,0 |
-| Cache KV | No implementada (generacion recomputa el contexto completo) |
-| Entrenamiento | CPU Intel, FP32, AdamW, LR 5e-4, batch 4, seq <= 512, ~500 k tokens |
-| Perdida final (train) | ≈0,30 |
+| Formato de pesos | safetensors / PyTorch via `transformers` (tamano del repo: 1,3 GB) |
+
+Parametros de configuracion adicionales: `dim` 768, 12 capas, 8 cabezas de atencion, 8 cabezas Q en MQA, `ffn_hidden` 3072, `mixer_hidden` 3072, `vocab_size` 50257 (GPT-2), metrica L2 por defecto (`l2`, alternativas `cosine` y `maha_diag`), `router_hidden` 128, `router_dropout` 0,1, `attn_drop` 0,1, `proj_drop` 0,1.
 
 ## Arquitectura y entrenamiento
 
-Cada bloque Transformer combina cuatro cabezas en paralelo: LocalConvHead (convolucion 1D depthwise-separable para contexto de corto alcance), Metric Multi-Head Attention (atencion metrica con soft-min sobre distancias L2, coseno o Mahalanobis diagonal, con la forma `attn_h(i,j) ∝ exp(-alpha_h ||q_i - k_j||^2)`), Metric MQA (multi-query con K/V compartidas en el mismo espacio metrico) y ChannelMixHead (MLP por token que mezcla dimensiones de canal sin mezclar posiciones). Un router por token decide que cabezas usar y aplica compuertas tipo FiLM y sesgos de enrutamiento para escalar arriba o abajo. La FFN es una HyperFFN con tres ramas paralelas (SwiGLU, convolucion separable y low-rank) combinadas por un router de rama, con LayerScale y DropPath opcional para estabilidad.
+Cada bloque Transformer combina cuatro cabezas que procesan la misma secuencia y cuya salida se mezcla mediante un router por token: una `LocalConvHead` (convolucion 1D depthwise-separable para contexto de corto alcance), una `MetricMHAttention` que sustituye el producto escalar por una afinidad basada en distancia (L2, coseno o Mahalanobis diagonal) con la forma `attn(i,j) ∝ exp(-α_h ||q_i - k_j||²)`, una `MetricMQA` con claves y valores compartidos en el mismo espacio metrico y una `ChannelMixHead` que mezcla dimensiones de canal sin mezclar posiciones. El router aplica compuertas tipo FiLM y sesgos por cabeza para escalar arriba o abajo la contribucion de cada una.
 
-El entrenamiento uso aproximadamente 500 000 tokens en total, extraidos de los datasets `nvidia/Nemotron-Math-HumanReasoning` y `WeMake/Intelligent-Content-Understanding`, con secuencias de hasta 512 tokens y batch de 4. No se documenta RLHF, DPO ni ninguna fase de alineamiento. Como regularizacion opcional el autor describe una penalizacion de desigualdad triangular sobre tripletas muestreadas (para forzar comportamiento metrico real) y "ball pruning": cada cabeza aprende un origen y un radio, y las claves fuera de la bola se enmascaran, produciendo sparsity estructurada. En la configuracion de ejemplo ambas regularizaciones aparecen desactivadas (`ti_reg_weight: 0.0`, `ti_reg_samples: 0`), aunque `use_balls` esta activo con radio inicial 3,0 y `learn_radius` a verdadero.
+La FFN es una `HyperFFN` con tres ramas paralelas (MLP SwiGLU, convolucion separable y proyeccion de bajo rango) combinadas por un router de rama. El entrenamiento incorpora LayerScale y DropPath opcional para estabilidad, y ofrece dos regularizadores opcionales no activados por defecto en la configuracion publicada: una penalizacion de desigualdad triangular sobre tripletas muestreadas (para forzar comportamiento metrico real) y "ball pruning", en la que cada cabeza aprende un origen y un radio y enmascara las claves fuera de la bola, generando esparsidad estructurada.
+
+El entrenamiento se realizo en CPU (Intel) en FP32, con AdamW, LR 5e-4, batch 4, secuencias de hasta 512 tokens y un total de 500 000 tokens (2 x ≈256 k por dataset). No se documenta RLHF, DPO ni ninguna fase de alineamiento. Tampoco se implementa cache KV: la generacion recalcula el contexto completo en cada paso, por lo que el coste crece linealmente con la longitud total.
 
 ## Capacidades
 
-- Generacion de texto causal en ingles (decoder-only, `text-generation`).
-- Modelado de lenguaje basico; no se documentan capacidades de razonamiento avanzado, matematicas o codigo mas alla de lo que permita un entrenamiento de 500 k tokens.
-- Enrutamiento condicional por token entre cuatro mecanismos de atencion y tres ramas de FFN (capacidad arquitectonica, no una habilidad de usuario final).
-- Atencion metrica configurable en tres variantes: L2, coseno y Mahalanobis diagonal.
+- Generacion de texto causal en ingles con tokenizador GPT-2.
+- Razonamiento basico y continuacion de texto sobre dominios matematicos y de comprension de contenido, dado el origen de los datos de entrenamiento.
+- Enrutamiento adaptativo por token entre mecanismos de atencion (capacidad arquitectonica, no una habilidad de usuario final).
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no; solo ingles declarado.
-- Capacidades especiales (thinking mode, vision, audio): no disponibles.
-- Integracion con `transformers` (`AutoModelForCausalLM`) y endpoint compatible segun tags.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas al ingles; no se documenta soporte de otros idiomas.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Control de determinismo en generacion via `do_sample=False`; muestreo con temperatura si se activa.
 
 ## Casos de uso
 
-- Investigacion sobre atencion metrica: replicar y extender el esquema de atencion basada en distancias (L2, coseno, Mahalanobis) para estudiar si el comportamiento metrico mejora la generalizacion en tareas sinteticas de corto alcance.
-- Estudio de enrutamiento por token: analizar como el router distribuye tokens entre LocalConvHead, MetricMHAttention, MetricMQA y ChannelMixHead, y si emerge especializacion por posicion o tipo de token.
-- Experimentos de sparsity estructurada: usar `ball pruning` (origen y radio aprendidos por cabeza) para medir el efecto de enmascarar claves fuera de la bola sobre la perdida y la velocidad.
-- Ablacion de HyperFFN: comparar las tres ramas (SwiGLU, convolucion separable, low-rank) y el router de rama frente a una FFN estandar en modelos pequenos.
-- Docencia y prototipado de arquitecturas: servir como ejemplo didactico reproducible (entrenamiento en CPU, 500 k tokens) para cursos sobre mecanismos de atencion alternativos.
-- Pruebas de integracion con `transformers`: validar pipelines de carga, generacion determinista y tokenizador GPT-2 en entornos de investigacion antes de portar la arquitectura a modelos mayores.
-- Benchmark de coste de generacion sin cache KV: medir la penalizacion de recomputar el contexto completo en cada paso como referencia para justificar la implementacion de cache en variantes futuras.
+- Investigacion en atencion geometrica: permite comparar empíricamente atencion por distancia L2, coseno y Mahalanobis diagonal frente a producto escalar en un modelo pequeno y reproducible en CPU.
+- Estudio de enrutamiento por token: el router y los sesgos por cabeza son inspeccionables, lo que facilita analizar que mecanismo se activa en cada posicion y como evoluciona durante el entrenamiento.
+- Experimentos de esparsidad estructurada: la funcionalidad de ball pruning permite medir el impacto del enmascarado por radio en calidad y coste computacional.
+- Reproduccion de bajo coste: al entrenarse en CPU con 500 k tokens, sirve como base para replicar el pipeline completo en hardware modesto y validar variantes arquitectonicas.
+- Docencia y formacion: ejemplo didactico de transformer no estandar con router, HyperFFN y regularizadores opcionales, adecuado para cursos de arquitecturas de modelos.
+- Pruebas de integracion con `transformers`: al cargarse con `AutoModelForCausalLM`, permite validar pipelines propios de generacion, tokenizacion y evaluacion sin depender de modelos grandes.
+- Baseline para ablaciones: punto de partida para comparar cambios en el numero de cabezas, la metrica o el tamano del router manteniendo el resto constante.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la perdida final de entrenamiento (≈0,30 en train), que no es comparable con MMLU, HumanEval, GSM8K ni similares.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento reportado es la perdida final de entrenamiento (≈0,30), que no es comparable con metricas estandar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~0,7 GB en FP32 para los pesos (~185 M parametros); en FP16 ~0,4 GB. No se documentan pesos cuantizados.
-- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM es suficiente para los pesos; el cuello de botella es la ausencia de cache KV, que hace crecer el coste con la longitud total del contexto.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna (RTX 3060, RTX 4090, etc.) e incluso en CPU para contextos cortos.
-- Opciones de despliegue: `transformers` con `AutoModelForCausalLM` (soporte nativo); vLLM, llama.cpp, Ollama y TGI no estan documentados para esta arquitectura custom y probablemente requieran portabilidad.
-- Latencia y throughput: no disponibles; el autor advierte que el tiempo de generacion crece linealmente con la longitud del contexto por la falta de cache KV.
+- VRAM estimada para inferencia: el modelo tiene ~185 M parametros; en FP32 ocupa aproximadamente 0,75 GB y en FP16/BF16 unos 0,4 GB, mas activaciones y cache de atencion (no hay cache KV implementada, lo que reduce memoria pero aumenta tiempo).
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060 de 12 GB o superior deja margen amplio. Tambien es viable en CPU, dado que el autor entreno en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con 4 GB o mas; tambien en iGPU y CPU.
+- Opciones de despliegue: `transformers` con PyTorch es la via documentada. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI; al no haber pesos GGUF publicados, llama.cpp y Ollama no estan disponibles sin conversion manual.
+- Latencia y throughput estimados: no disponible. La ausencia de cache KV implica que el tiempo de generacion crece linealmente con la longitud total del contexto, lo que penaliza conversaciones largas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MoA-100M (este) | ~185 M (≈100 M efectivos) | 2048 | MoA metrica + HyperFFN, sin cache KV | Apache-2.0 | Hugging Face, `transformers` |
-| GPT-2 small | 124 M | 1024 | Transformer clasico | MIT | Amplia, ecosistema maduro |
-| GPT-2 medium | 355 M | 1024 | Transformer clasico | MIT | Amplia |
-| DistilGPT-2 | 82 M | 1024 | Transformer destilado | Apache-2.0 | Amplia |
+| MoA-100M | ~185 M | 2048 | Mixture of attentions con router metrico | Apache-2.0 | Hugging Face, `transformers` |
+| GPT-2 small | 124 M | 1024 | Transformer decoder-only clasico | MIT | Hugging Face, amplio ecosistema |
+| TinyLlama-1.1B | 1,1 B | 2048 | Transformer decoder-only | Apache-2.0 | Hugging Face, GGUF, vLLM |
+| SmolLM-135M | 135 M | 2048 | Transformer decoder-only | Apache-2.0 | Hugging Face, GGUF, llama.cpp |
 
-No se dispone de benchmarks comparativos publicados para MoA-100M, por lo que la comparacion se limita a parametros, contexto y licencia. Frente a GPT-2 small, MoA-100M ofrece el doble de contexto (2048 frente a 1024) y una arquitectura experimental, pero carece de cache KV y de un entrenamiento a escala, por lo que no es un sustituto funcional en tareas de proposito general.
+La comparacion es estructural, no de rendimiento: no hay benchmarks publicados de MoA-100M que permitan situarlo frente a GPT-2 small o SmolLM-135M. La diferencia clave es la arquitectura experimental y la ausencia de ecosistema de cuantizacion y despliegue.
 
 ## Limitaciones y advertencias
 
-- Sin cache KV: la generacion recomputa el contexto completo en cada paso, con coste lineal en la longitud total; inadecuado para cargas interactivas o contextos largos.
-- Presupuesto de entrenamiento minimo (~500 k tokens): no es un modelo de proposito general y su calidad linguisticasera limitada.
-- Sin alineamiento ni ajuste de seguridad: los outputs pueden ser sesgados, inexactos o inapropiados.
-- Solo ingles declarado; sin capacidades multilingues documentadas.
-- Riesgo alto de alucinacion por el escaso entrenamiento y la ausencia de RLHF/DPO.
-- Arquitectura custom (`moa_metric`): no compatible con runtimes estandar como vLLM, llama.cpp, Ollama o TGI sin trabajo de portabilidad.
-- Fuera de alcance: aplicaciones de alto riesgo (medico, legal, financiero) sin evaluacion adicional.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo no esta validado para produccion; la licencia no implica idoneidad tecnica.
-- Las regularizaciones opcionales (penalizacion TI) aparecen desactivadas en la configuracion de ejemplo, por lo que el comportamiento metrico real de las cabezas no esta garantizado.
+- Sin alineamiento ni ajuste de seguridad: el autor advierte explicitamente de que las salidas pueden ser sesgadas o inexactas.
+- Riesgo elevado de alucinacion: el presupuesto de entrenamiento (500 k tokens) es muy reducido y el modelo no es de proposito general.
+- Sin cache KV: la generacion recalcula el contexto completo en cada paso, con coste lineal en la longitud total; inadecuado para cargas interactivas de contexto largo.
+- Solo ingles: no se documenta soporte multilingue.
+- Contexto limitado a 2048 tokens y secuencias de entrenamiento de solo 512 tokens, lo que puede degradar el comportamiento mas alla de esa longitud.
+- Fuera de alcance para aplicaciones de alto riesgo (medico, legal, financiero) sin evaluacion adicional.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo no esta disenado ni validado para produccion.
+- Ecosistema limitado: sin pesos GGUF ni integracion documentada con vLLM, TGI, llama.cpp u Ollama.
+- El propio autor lo enmarca como herramienta de investigacion sobre atencion geometrica y esparsidad estructurada.
 
 ## Enlaces
 
@@ -99,4 +93,4 @@ No se dispone de benchmarks comparativos publicados para MoA-100M, por lo que la
 - Dataset de entrenamiento: https://huggingface.co/datasets/nvidia/Nemotron-Math-HumanReasoning
 - Dataset de entrenamiento: https://huggingface.co/datasets/WeMake/Intelligent-Content-Understanding
 - Tokenizador GPT-2: https://huggingface.co/gpt2
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Documentacion de Transformers: https://huggingface.co/docs/transformers

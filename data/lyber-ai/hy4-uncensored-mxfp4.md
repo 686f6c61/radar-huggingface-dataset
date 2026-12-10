@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Hy4-UNCENSORED-MXFP4 es una cuantización en formato MXFP4 del modelo Hy4-UNCENSORED-FP8, publicada por el usuario lyber-ai en Hugging Face. Se trata de una variante derivada de la familia Hunyuan Hy4 de Tencent, un modelo multimodal de tipo image-text-to-text con arquitectura MoE (mixture of experts) y capacidades de razonamiento y tool calling. La etiqueta "UNCENSORED" indica que se ha aplicado algún proceso de modificación (probablemente fine-tuning o abliteration) sobre el modelo base para reducir los rechazos y filtros de seguridad del modelo original.
+Hy4-UNCENSORED-MXFP4 es una cuantización MXFP4 del modelo multimodal Hy4-UNCENSORED-FP8, publicado por el usuario lyber-ai. Se trata de un derivado del modelo Tencent Hunyuan Hy4, un transformer de tipo Mixture of Experts (MoE) con capacidades de visión y razonamiento, que ha sido ajustado para eliminar los mecanismos de rechazo y censura (de ahí la etiqueta "uncensored"). El resultado es un modelo de imagen-a-texto con 402.382 millones de parámetros totales, orientado a generación de texto, razonamiento, tool calling y conversación multilingüe.
 
-El modelo está empaquetado con la librería transformers y el formato compressed-tensors, lo que permite cargarlo con cuantización MXFP4 (formato de 4 bits con escalas compartidas por bloque). El repositorio ocupa 215,2 GB y el acceso está restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargarlo. La licencia declarada es la de Tencent Hunyuan, que impone restricciones específicas de uso.
+La relevancia de esta ficha radica en que combina tres elementos poco habituales: un modelo base de escala muy grande (más de 400B parámetros), una cuantización de precisión ultra-baja (MXFP4, 4 bits por bloque) y un ajuste orientado a eliminar restricciones de contenido. Esto lo hace interesante para investigadores que necesitan evaluar el comportamiento de modelos grandes sin alineamiento, pero también plantea advertencias importantes sobre licencia, seguridad y viabilidad de despliegue.
 
-La relevancia de esta ficha es doble: por un lado, documenta una cuantización de bajo bit que reduce los requisitos de memoria frente al FP8 original; por otro, advierte de que se trata de una modificación no oficial del modelo de Tencent, con implicaciones tanto técnicas como legales que conviene evaluar antes de usarla en producción.
+El modelo está restringido (gated) en Hugging Face: requiere aceptar condiciones antes de descargarlo. El repositorio ocupa 510,4 GB y se distribuye en formato safetensors con cuantización compressed-tensors. Soporta inglés, chino, español, francés, japonés, coreano y ruso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal (image-text-to-text), familia Hunyuan Hy4; detalles exactos no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (arquitectura MoE) |
+| Arquitectura | Transformer Mixture of Experts (MoE) multimodal, familia Tencent Hunyuan Hy4 |
+| Parametros totales | 402.382.460.126 (~402B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MXFP4 (compressed-tensors), derivado de FP8 |
+| Tipos de cuantizacion | MXFP4 (4 bits, formato compressed-tensors); modelo base en FP8 |
 | Idiomas soportados | en, zh, es, fr, ja, ko, ru |
-| Licencia | tencent-hunyuan (acceso gated) |
-| Formato de pesos | safetensors con compressed-tensors (MXFP4) |
+| Licencia | tencent-hunyuan (licencia "other", acceso gated) |
+| Formato de pesos | safetensors con cuantización compressed-tensors (8-bit según tag, MXFP4 efectivo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo deriva de la familia Hunyuan Hy4 de Tencent, etiquetada como `hy_v4_vl`, lo que indica una arquitectura multimodal de visión y lenguaje con mezcla de expertos. La información disponible no detalla el número de parámetros totales ni activos, la composición del dataset de entrenamiento, el número de tokens vistos ni si se aplicaron fases de RLHF o DPO. Tampoco se especifica la innovación técnica concreta del modelo original (por ejemplo, mecanismos de atención o decodificación).
+La información disponible no detalla la arquitectura interna más allá de las etiquetas: se trata de un modelo de la familia Tencent Hunyuan Hy4, con pipeline image-text-to-text, lo que confirma que incorpora un codificador visual y capacidad de procesar imágenes junto con texto. La etiqueta "moe" indica que emplea una arquitectura de mezcla de expertos, lo que explica el desfase entre los 402B parámetros totales y un número de parámetros activos por token presumiblemente mucho menor (dato no disponible en la información proporcionada).
 
-La variante aquí descrita es una cuantización MXFP4 de un modelo intermedio (Hy4-UNCENSORED-FP8), que a su vez es una versión modificada del Hy4 original. El proceso "UNCENSORED" no está documentado en la información proporcionada: no se indica si se realizó mediante abliteration, fine-tuning con datasets sin filtros o ajuste de capas de rechazo. El formato MXFP4 usa bloques de 4 bits con escalas compartidas, lo que reduce el tamaño de los pesos aproximadamente a la mitad respecto a FP8, a costa de una posible pérdida de precisión que no se ha cuantificado públicamente.
+El modelo es una cuantización MXFP4 del checkpoint Hy4-UNCENSORED-FP8, que a su vez deriva del Hy4 original de Tencent. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO en el ajuste "uncensored". La cuantización MXFP4 (Microscaling Formats, definida en el estándar OCP) agrupa valores en bloques con un exponente compartido, lo que permite reducir el peso a ~4 bits por parámetro manteniendo mejor fidelidad que una cuantización uniforme de 4 bits. El tag "reasoning" sugiere un modo de razonamiento extendido, y "tool-calling" confirma soporte de llamadas a funciones.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en siete idiomas (inglés, chino, español, francés, japonés, coreano y ruso).
-- Comprensión de imágenes y texto combinados (pipeline image-text-to-text), incluyendo preguntas sobre imágenes.
-- Razonamiento explícito (tag `reasoning`), orientado a tareas de varios pasos.
-- Tool calling y function calling, según las etiquetas del repositorio.
-- Soporte para flujos de agentes y razonamiento multi-paso (etiqueta `moe` y `tool-calling`).
-- Modo "uncensored": reducción de rechazos y respuestas evasivas respecto al modelo original, sin que se detalle el método.
-- Compatibilidad con endpoints (tag `endpoints_compatible`), lo que facilita su despliegue en infraestructuras de inferencia gestionadas.
+- Generación de texto conversacional multi-turno en siete idiomas.
+- Razonamiento explícito (etiquetas think) y resolución de problemas multi-paso.
+- Procesamiento de imágenes junto con texto (image-text-to-text): descripción, VQA y razonamiento visual.
+- Tool calling / function calling para integración con APIs y agentes.
+- Capacidades de agente y razonamiento multi-paso.
+- Generación de código (implícita en el pipeline y los tags, sin benchmarks publicados).
+- Comportamiento "uncensored": ausencia de rechazos ante peticiones que un modelo alineado rechazaría.
 
 ## Casos de uso
 
-- Asistencia conversacional multilingüe: el modelo cubre siete idiomas y puede gestionar diálogos multi-turno; útil para atención al cliente en mercados con mezcla de español, inglés y chino, aunque la ventana de contexto no está documentada.
-- Análisis de documentos con imágenes: al ser image-text-to-text, permite extraer información de capturas, diagramas o formularios escaneados y responder preguntas sobre ellos en un solo pipeline.
-- Generación de código con tool calling: las etiquetas indican soporte de llamadas a funciones, lo que permite integrarlo en asistentes de IDE o pipelines de CI/CD que consulten APIs externas.
-- Agentes de razonamiento multi-paso: la etiqueta `reasoning` sugiere uso en tareas que requieren descomposición de problemas, como planificación o resolución de incidencias técnicas.
-- Investigación sobre alineación y seguridad: al ser una variante "uncensored", es útil para estudiar el comportamiento de modelos sin filtros de rechazo y comparar con el original, siempre dentro de los límites legales.
-- Prototipado en hardware limitado: la cuantización MXFP4 reduce el espacio de pesos frente a FP8, lo que facilita pruebas en entornos con menos memoria, aunque el repositorio de 215 GB sigue siendo considerable.
-- Despliegue en infraestructura compatible con compressed-tensors: útil para equipos que ya usan transformers y quieren evaluar un modelo MoE multimodal cuantizado sin cambiar de stack.
+- Investigación sobre alineamiento y seguridad: evaluar cómo se comporta un modelo de 402B sin mecanismos de rechazo, comparándolo con su versión alineada, para estudiar sesgos y riesgos de contenido.
+- Análisis de documentos con imágenes: procesar capturas, diagramas o escaneos junto con texto gracias a la pipeline image-text-to-text, útil en tareas de extracción de información.
+- Generación de código en entornos controlados: usar el soporte de tool calling para integrar el modelo en pipelines internos de CI/CD donde se requiera un asistente sin restricciones de contenido.
+- Agentes autónomos de investigación: aprovechar el razonamiento multi-paso y las llamadas a funciones para orquestar tareas que requieran consultar herramientas externas.
+- Atención al cliente en mercados multilingües: cubre en, zh, es, fr, ja, ko y r, lo que permite desplegar un único modelo para conversaciones en varios idiomas.
+- Prototipado de asistentes multimodales: experimentar con un modelo grande de visión-lenguaje en fase de I+D antes de optar por alternativas más pequeñas para producción.
+- Evaluación de cuantizaciones MXFP4: servir como referencia para medir la degradación de calidad de una cuantización de 4 bits frente al checkpoint FP8 original.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +53,35 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; el repositorio pesa 215,2 GB, por lo que la inferencia requiere al menos esa cantidad de memoria o descarga parcial con offloading.
-- GPU recomendadas: no disponible; por el tamaño, se necesitan GPUs de数据中心 (A100 80 GB, H100 80 GB) en configuración multi-GPU o sistemas con memoria unificada.
-- ¿Cabe en GPU de consumo? No es probable: incluso con MXFP4, el tamaño del checkpoint supera la VRAM de una RTX 4090 (24 GB) o similar; requeriría offloading a CPU o sharding.
-- Opciones de despliegue: transformers con compressed-tensors (soporte declarado); no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: con 402B parámetros en MXFP4 (~4 bits), el peso ronda los 200-220 GB, más overhead de activaciones y KV cache. Se necesita un nodo multi-GPU.
+- GPU recomendadas: clústeres de 8×H100 80GB o 8×A100 80GB como mínimo para inferencia; el repo de 510 GB requiere almacenamiento amplio.
+- No cabe en GPU consumer (RTX 4090, 24 GB) ni en configuraciones de una sola GPU de 80 GB.
+- Opciones de despliegue: vLLM o TGI para serving multi-GPU; llama.cpp/Ollama no son viables por el tamaño y el formato compressed-tensors.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Hy4-UNCENSORED-MXFP4 | no disponible (MoE) | no disponible | tencent-hunyuan (gated) | Hugging Face, acceso restringido |
-| Hy4-UNCENSORED-FP8 (base) | no disponible | no disponible | tencent-hunyuan | Hugging Face |
-| Hunyuan Hy4 original | no disponible | no disponible | tencent-hunyuan | Hugging Face |
-| Alternativas multimodales MoE de otros proveedores | no disponible | no disponible | varía | no disponible |
+| Hy4-UNCENSORED-MXFP4 | ~402B (MoE) | no disponible | tencent-hunyuan (gated) | Hugging Face, acceso restringido |
+| Hy4-UNCENSORED-FP8 (base) | ~402B (MoE) | no disponible | tencent-hunyuan | Hugging Face |
+| Hy4 original (Tencent) | no disponible | no disponible | tencent-hunyuan | Hugging Face |
 
-No se dispone de datos de rendimiento ni de especificaciones completas de los modelos comparables en la información proporcionada, por lo que la comparación cuantitativa no es posible.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El proceso "UNCENSORED" no está documentado: se desconoce qué capas o comportamientos se modificaron y si la calidad general se degradó.
-- Riesgo elevado de alucinación y de respuestas inapropiadas al haberse reducido los filtros de seguridad; no recomendado para aplicaciones orientadas al usuario sin supervisión.
-- La cuantización MXFP4 puede introducir pérdida de precisión frente a FP8; no se han publicado evaluaciones comparativas.
-- Licencia tencent-hunyuan: impone restricciones de uso comercial y de redistribución; es necesario revisar los términos antes de cualquier despliegue.
-- Acceso gated: requiere aceptar condiciones en Hugging Face, lo que limita la automatización de descargas.
-- No se dispone de información sobre sesgos, longitud de contexto real ni idiomas más allá de los siete listados.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado en 2026-11-23; no hay evidencia de validación por la comunidad.
-- No se confirma soporte en motores de inferencia populares (vLLM, TGI, llama.cpp), lo que puede complicar el despliegue en producción.
+- Modelo "uncensored": no aplica rechazos de seguridad, por lo que puede generar contenido dañino, ilegal o sesgado; no apto para producción sin filtros externos.
+- Riesgo elevado de alucinación, especialmente en un modelo de este tamaño sin datos de evaluación publicados.
+- Licencia tencent-hunyuan con acceso gated: es necesario aceptar condiciones y verificar si el uso comercial está permitido; la etiqueta "other" obliga a revisar el texto completo de la licencia.
+- Cuantización MXFP4: degradación de calidad esperada frente al FP8 original, sin benchmarks que la cuantifiquen.
+- Contexto e idiomas: longitud de contexto no disponible; aunque soporta siete idiomas, el rendimiento en español, francés, japonés, coreano y ruso no está documentado.
+- Requisitos de hardware muy elevados (multi-GPU de 80 GB), lo que limita su uso a entornos de investigación con infraestructura potente.
+- Repositorio de 510 GB: la descarga y el almacenamiento son costosos.
+- Sin información sobre parámetros activos ni arquitectura interna detallada, lo que dificulta estimar latencia y coste real de inferencia.
 
 ## Enlaces
 
-- [Hugging Face: lyber-ai/Hy4-UNCENSORED-MXFP4](https://huggingface.co/lyber-ai/Hy4-UNCENSORED-MXFP4)
-- [Modelo base: lyber-ai/Hy4-UNCENSORED-FP8](https://huggingface.co/lyber-ai/Hy4-UNCENSORED-FP8)
-- No se han encontrado papers, blogs, repositorios o demos adicionales en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/lyber-ai/Hy4-UNCENSORED-MXFP4
+- Modelo base (FP8): https://huggingface.co/lyber-ai/Hy4-UNCENSORED-FP8
+- Familia Tencent Hunyuan: https://huggingface.co/tencent

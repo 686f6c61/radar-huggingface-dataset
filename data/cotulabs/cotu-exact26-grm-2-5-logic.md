@@ -2,56 +2,51 @@
 
 ## Resumen
 
-CoTu-EXACT26-GRM-2.5-Logic es un ajuste fino (SFT) del modelo OrionLLM/GRM-2.5, desarrollado por cotulabs, orientado a razonamiento neuro-simbolico con enfasis en logica formal. El modelo parte de una arquitectura Qwen3.5 multimodal (image-text-to-text) y se ha entrenado con TRL para tareas de razonamiento estructurado que combinan el razonamiento en lenguaje natural con la verificacion simbolica mediante Z3, un solver SMT ampliamente utilizado en verificacion formal.
+CoTu-EXACT26-GRM-2.5-Logic es un modelo de lenguaje multimodal de tipo image-text-to-text desarrollado por cotulabs, obtenido mediante ajuste fino supervisado (SFT) sobre el modelo base OrionLLM/GRM-2.5. Su rasgo distintivo es la integración de razonamiento neuro-simbólico: el modelo combina generación en lenguaje natural con verificación formal asistida por el solver SMT Z3, lo que lo orienta a tareas de lógica, demostración y razonamiento verificable. Con 4.539.265.536 parámetros (aproximadamente 4,5 mil millones), se sitúa en la gama media y es desplegable en hardware de consumo con cuantización.
 
-Con aproximadamente 4.540 millones de parametros (4,54 B) y un repositorio de 9,1 GB en formato safetensors, el modelo se posiciona en la gama media de modelos de razonamiento. Su interes radica en la combinacion de capacidades multimodales heredadas del modelo base con un entrenamiento especifico para logica y demostracion formal, un nicho poco cubierto por los modelos generalistas.
+El modelo se distribuye bajo licencia GPL-3.0 y en formato safetensors para la librería transformers, con la arquitectura etiquetada como qwen3_5. Está entrenado con TRL (SFT) y declara soporte únicamente para inglés. El acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
 
-Es relevante ahora porque la integracion de solvers simbolicos (Z3) con modelos de lenguaje es una linea activa de investigacion para reducir alucinaciones en tareas de razonamiento verificable. No obstante, el modelo tiene cero descargas y cero likes en el momento de la consulta, acceso restringido (gated) y licencia GPL-3.0, lo que condiciona fuertemente su adopcion comercial.
+Su relevancia actual reside en la combinación poco habitual de un modelo de tamaño contenido con un pipeline de verificación simbólica (Z3), lo que resulta interesante para investigadores que trabajan en razonamiento formal, verificación de programas y sistemas neuro-simbólicos. No obstante, la ausencia de benchmarks publicados y su escasa adopción (8 descargas) hacen recomendable una evaluación propia antes de considerarlo en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), familia qwen3_5 |
-| Parametros totales | 4.539.265.536 (4,54 B) |
+| Arquitectura | qwen3_5 (transformer multimodal image-text-to-text) |
+| Parametros totales | 4.539.265.536 (aprox. 4,5 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion a GGUF/AWQ no confirmada) |
+| Idiomas soportados | en (ingles) |
 | Licencia | GPL-3.0 |
 | Formato de pesos | safetensors |
-| Modelo base | OrionLLM/GRM-2.5 |
-| Metodo de entrenamiento | SFT con TRL |
-| Modalidades de entrada | texto e imagen |
-| Acceso | restringido (gated) |
-| Tamano del repositorio | 9,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del modelo base OrionLLM/GRM-2.5, etiquetado en Hugging Face con la familia `qwen3_5`, lo que sugiere un transformer de tipo decoder-only con soporte multimodal para entrada de imagen y texto (`image-text-to-text`). El ajuste fino se ha realizado mediante SFT (supervised fine-tuning) con la libreria TRL, partiendo de los pesos del modelo base.
+El modelo parte de la familia qwen3_5, una arquitectura transformer multimodal que procesa entradas de imagen y texto (pipeline image-text-to-text). Sobre esa base, cotulabs aplica un ajuste fino supervisado mediante TRL orientado a razonamiento lógico y neuro-simbólico, con integración declarada de Z3 (solver SMT) para la verificación de restricciones y demostraciones. El tag "reasoning" y la referencia al paper arXiv:2607.14735 sugieren un entrenamiento centrado en cadenas de razonamiento verificables.
 
-La innovacion declarada es el enfoque neuro-simbolico: el modelo esta disenado para combinar razonamiento en lenguaje natural con verificacion formal mediante Z3, un solver de satisfacibilidad modulo teorias. Los tags del repositorio incluyen `neuro-symbolic`, `reasoning` y `z3`, y se referencia el paper arXiv:2607.14735. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron etapas de RLHF o DPO adicionales al SFT.
+No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron etapas de RLHF o DPO. Tampoco se detalla la innovación concreta del pipeline neuro-simbólico (por ejemplo, cómo se invoca Z3 durante la generación o si existe decodificación guiada por verificación). Estos datos deberían consultarse en el paper asociado.
 
 ## Capacidades
 
-- Generacion de texto conversacional (`text-generation`, `conversational`).
-- Razonamiento logico y formal, con integracion declarada de verificacion simbolica mediante Z3.
-- Procesamiento multimodal de entrada: texto e imagen (`image-text-to-text`).
-- Razonamiento multi-paso orientado a problemas de logica.
-- Capacidades multilingues limitadas al ingles segun los metadatos del modelo.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente: no disponible en la informacion proporcionada.
-- Modo thinking explicito, audio u otras capacidades especiales: no disponible en la informacion proporcionada.
+- Generación de texto conversacional en inglés.
+- Razonamiento lógico y formal, con integración de verificación simbólica mediante Z3.
+- Procesamiento de entradas imagen-texto (capacidad multimodal declarada por el pipeline).
+- Razonamiento multi-paso orientado a demostraciones y resolución de restricciones.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente autónomo: no confirmadas explícitamente.
+- Capacidades multilingües: limitadas al inglés según los metadatos.
+- Modo thinking explícito: no confirmado.
 
 ## Casos de uso
 
-- Verificacion de especificaciones formales: el modelo puede traducir requisitos en lenguaje natural a formulas verificables y delegar la comprobacion en Z3, lo que resulta adecuado para validar invariantes en sistemas criticos.
-- Asistencia en demostracion matematica y logica: dado su entrenamiento especifico en logica, puede emplearse para generar bocetos de demostracion y comprobar pasos deductivos con el solver.
-- Analisis de documentacion tecnica con imagenes: al aceptar entrada image-text-to-text, permite extraer y razonar sobre diagramas, tablas o esquemas junto con texto asociado.
-- Generacion de tests y aserciones para codigo: el enfoque neuro-simbolico facilita proponer precondiciones y postcondiciones verificables en pipelines de integracion continua.
-- Educacion en logica y matematicas discretas: puede servir como tutor que justifica cada paso y verifica la correccion formal de las respuestas del estudiante.
-- Investigacion en neuro-simbolico: como punto de partida para experimentos que comparen razonamiento puramente neuronal frente a razonamiento asistido por solver, dado que su ajuste esta orientado explicitamente a esa tarea.
-- Auditoria de reglas de negocio: traduccion de politicas expresadas en lenguaje natural a restricciones SMT para detectar contradicciones o casos no cubiertos.
+- Verificación de programas y especificaciones: el modelo puede generar restricciones lógicas y apoyarse en Z3 para comprobar su satisfacibilidad, útil en pipelines de verificación formal de código.
+- Resolución de problemas de lógica y matemáticas discretas: adecuado para tareas donde la respuesta puede validarse con un solver SMT, reduciendo alucinaciones en dominios formales.
+- Asistencia en investigación neuro-simbólica: como componente generativo en experimentos que combinan LLM y razonamiento simbólico.
+- Generación de explicaciones con contraste formal: producir razonamientos en lenguaje natural y comprobar su consistencia lógica antes de mostrarlos.
+- Análisis de diagramas o figuras técnicas: gracias a su entrada image-text-to-text, puede interpretar imágenes junto con texto en tareas de razonamiento.
+- Prototipado educativo en lógica y demostración automática: al ser un modelo de ~4,5 B, puede ejecutarse en entornos de laboratorio con GPU de consumo.
+- Evaluación comparativa de técnicas de verificación: útil como baseline en estudios sobre decodificación guiada por solver.
 
 ## Benchmarks y rendimiento
 
@@ -59,37 +54,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 4,54 B de parametros, en FP16 se requieren aproximadamente 9,1 GB de pesos mas overhead de activaciones y KV cache; en cuantizacion de 8 bits, en torno a 4,5-5 GB; en 4 bits, aproximadamente 2,3-3 GB. Estas cifras son estimaciones a partir del tamano del repositorio, no datos publicados por el autor.
-- GPU recomendadas: A100 40/80 GB o H100 para despliegue en FP16 con contexto largo y concurrencia; RTX 4090 (24 GB) o L40S para FP16 en una sola GPU.
-- GPU de consumo: cabe en GPUs consumer con 8 GB o mas en cuantizacion de 4-8 bits (por ejemplo RTX 3060 Ti, RTX 4060, RTX 4070); en FP16 requiere al menos 12-16 GB (RTX 4070 Ti Super, RTX 4080, RTX 4090).
-- Opciones de despliegue: transformers (libreria declarada), con posibilidad de vLLM o TGI para servidores; llama.cpp u Ollama requeririan conversion a GGUF, no confirmada en el repositorio.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: en FP16/BF16, aproximadamente 9-10 GB para los pesos (el repo ocupa 9,1 GB); con cuantización de 8 bits, en torno a 5-6 GB; con 4 bits, alrededor de 3-4 GB (estimaciones orientativas, no confirmadas oficialmente).
+- GPU recomendadas: A100 o H100 para despliegue en FP16 con contexto largo; RTX 4090, RTX 3090 o RTX 4080 para FP16 en un solo dispositivo.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3090/4090 en FP16 y en GPUs de 8-12 GB con cuantización, siempre que existan pesos cuantizados compatibles.
+- Opciones de despliegue: transformers (soporte nativo declarado); vLLM, llama.cpp, Ollama o TGI no están confirmados para esta arquitectura.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones verificadas de modelos comparables en la informacion proporcionada. La siguiente tabla recoge unicamente los datos confirmados del modelo y deja como no disponible la comparacion cuantitativa.
-
-| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Notas |
 |---|---|---|---|---|---|
-| CoTu-EXACT26-GRM-2.5-Logic | 4,54 B | no disponible | GPL-3.0 | gated | SFT sobre GRM-2.5, enfoque neuro-simbolico con Z3 |
-| OrionLLM/GRM-2.5 (base) | no disponible | no disponible | no disponible | no disponible | Modelo base del ajuste |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | Sin datos verificables en la informacion disponible |
+| CoTu-EXACT26-GRM-2.5-Logic | ~4,5 B | no disponible | Si (image-text-to-text) | GPL-3.0 | Razonamiento neuro-simbólico con Z3; acceso gated |
+| Qwen2.5-VL-3B / 7B | 3 B / 7 B | hasta 128K (según variante) | Si | Apache-2.0 | Alternativa multimodal de referencia en gama similar |
+| Llama 3.2 3B / 11B Vision | 3 B / 11 B | 128K | Si (variante Vision) | Llama Community License | Ecosistema amplio y despliegue sencillo |
+| DeepSeek-R1-Distill-Qwen-1.5B/7B | 1,5 B / 7 B | 32K-128K | No | MIT | Razonamiento fuerte pero sin verificación simbólica |
+
+La comparación con alternativas concretas debe tomarse como orientativa: no hay datos de rendimiento publicados para CoTu-EXACT26-GRM-2.5-Logic que permitan una comparación cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Licencia GPL-3.0: impone obligaciones de copyleft que pueden ser incompatibles con integraciones en productos propietarios; requiere revision legal antes de uso comercial.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face, lo que anade friccion a la evaluacion y al despliegue automatizado.
-- Idioma: solo se declara soporte de ingles; el rendimiento en castellano no esta garantizado ni documentado.
-- Riesgo de alucinacion: aunque el enfoque neuro-simbolico busca mitigarlo mediante Z3, no se han publicado tasas de error ni evaluaciones de fidelidad; la verificacion depende de que el modelo formule correctamente las restricciones.
-- Longitud de contexto y cuantizaciones soportadas no documentadas, lo que dificulta planificar despliegues con requisitos de memoria concretos.
-- Ausencia de benchmarks publicados: no hay evidencia cuantitativa de rendimiento frente a alternativas, lo que desaconseja su adopcion en produccion sin una evaluacion propia.
-- Cero descargas y cero likes en Hugging Face: modelo muy reciente y sin validacion por parte de la comunidad.
-- Los datos de fecha de creacion (2026-11-26) y el identificador arXiv:2607.14735 no han podido contrastarse de forma independiente; conviene verificar su vigencia.
+- Licencia GPL-3.0: impone obligaciones de copyleft; su uso en productos propietarios requiere revisión legal y puede no ser compatible con despliegues comerciales cerrados.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face, lo que puede complicar la automatización de descargas en CI/CD.
+- Solo inglés: no se declara soporte de castellano ni de otros idiomas.
+- Riesgo de alucinación: aunque integre Z3, la verificación solo cubre las restricciones formalizables; el texto libre generado puede contener errores no verificados.
+- Sesgos: no se documentan evaluaciones de sesgo; al derivar de un modelo base con SFT, puede heredar sesgos del corpus original.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento frente a alternativas.
+- Adopción muy baja (8 descargas, 0 likes): escasa validación comunitaria; conviene auditar el modelo antes de usarlo en producción.
+- Longitud de contexto y compatibilidad de cuantización no documentadas: verificar antes de planificar despliegues.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cotulabs/CoTu-EXACT26-GRM-2.5-Logic
 - Modelo base: https://huggingface.co/OrionLLM/GRM-2.5
-- Paper referenciado: https://arxiv.org/abs/2607.14735
-- Repositorio de TRL: https://github.com/huggingface/trl
-- Solver Z3: https://github.com/Z3Prover/z3
+- Paper de referencia: arXiv:2607.14735 (https://arxiv.org/abs/2607.14735)
+- TRL (librería de entrenamiento): https://github.com/huggingface/trl
+- Z3 (solver SMT de Microsoft Research): https://github.com/Z3Prover/z3

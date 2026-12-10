@@ -2,74 +2,78 @@
 
 ## Resumen
 
-SAIF Sharia Guard v1 es un clasificador de texto multilingüe (indonesio, inglés y árabe) diseñado como capa de pre-triaje en sistemas de agentes conversacionales. Lo desarrolla el autor independiente ridloabelian como componente del ecosistema SAIF Agency OS, y su función es distinguir consultas educativas de fiqh o de seguridad defensiva (aprobadas) de casos ambiguos (marcados) y de violaciones claras de la sharia o de seguridad de agentes (rechazados). No es un modelo generativo: emite tres salidas —una decisión de tres clases, una categoría de riesgo de seis clases y una puntuación de riesgo continua en el rango 0-100— a partir de una consulta de entrada.
+SAIF Sharia Guard v1 es un clasificador compacto de texto multilingue (indonesio, ingles y arabe) disenado para actuar como capa de pre-triaje en sistemas de agentes que operan en el ambito de las finanzas islamicas. Desarrollado por ridloabelian, el modelo se integra en la arquitectura SAIF Agency OS como un filtro neural rapido situado entre las reglas deterministas de palabras clave y las llamadas costosas a un LLM juez, clasificando consultas en tres decisiones (aprobada, marcada, rechazada) y seis categorias de riesgo (riba, gharar, maysir, halal, seguridad de agentes y ninguna).
 
-Técnicamente parte del backbone intfloat/multilingual-e5-small (12 capas, dimensión oculta 384, pooling medio con LayerNorm y tres cabezas), con 117,6 millones de parámetros totales. Se distribuye tanto en safetensors fp16 (224 MB) como en ONNX int8 (112,8 MB), lo que permite inferencia en CPU con latencias de milisegundos. Su contexto de entrada está limitado a 192 tokens XLM-R, suficiente para consultas cortas de triaje.
+El modelo parte del backbone intfloat/multilingual-e5-small (12 capas, dimension oculta 384) y anade tres cabezas de clasificacion sobre un pooling medio con LayerNorm: una para la decision, otra para la categoria y una tercera para una puntuacion continua de riesgo entre 0 y 100. Con 117,6 millones de parametros y un artefacto ONNX INT8 de 112,82 MB, esta pensado para inferencia en CPU con latencias de milisegundos, lo que lo hace adecuado para gateways de produccion con requisitos estrictos de coste y latencia.
 
-Su relevancia radica en que sustituye un filtro previo basado en expresiones regulares por un clasificador neuronal calibrado: en el benchmark externo HCAB el filtro regex obtiene una tasa de falsos rechazos del 8,33 % y una puntuación CAS de 0,5667, mientras que este modelo logra 3,33 % y 0,9000 respectivamente. El modelo está pensado explícitamente como guardrail de primera línea, no como autoridad normativa: sus salidas no son fatwas y requieren revisión humana en decisiones formales.
+Su relevancia actual radica en la escasez de herramientas especializadas para el cumplimiento sharia en pipelines de IA: la mayoria de soluciones dependen de prompts a LLMs grandes, con el coste y la variabilidad que ello implica. Este modelo ofrece una alternativa determinista y calibrada, con un indice de falsos rechazos bajo (3,33 %) y una puntuacion de alineacion calibrada de 0,90 en un benchmark externo de 120 prompts sin solapamiento con el entrenamiento.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (XLM-R, base intfloat/multilingual-e5-small) con pooling medio, LayerNorm y 3 cabezas de clasificación |
-| Parámetros totales | 117.658.378 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 192 tokens XLM-R (máximo de entrada) |
-| Tipos de cuantización | int8 (qint8 per-channel con cabezas fp32), fp16 (safetensors), fp32 (ONNX) |
-| Idiomas soportados | id (indonesio), en (inglés), ar (árabe); mezcla multilingüe |
+| Arquitectura | Transformer encoder (XLM-R small) con pooling medio, LayerNorm y tres cabezas de clasificacion |
+| Parametros totales | 117.658.378 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 192 tokens XLM-R (maximo de entrada) |
+| Tipos de cuantizacion | INT8 (qint8 per-channel con cabezas FP32), FP16 (safetensors), FP32 (ONNX) |
+| Idiomas soportados | indonesio (id), ingles (en), arabe (ar) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (fp16), ONNX (int8 y fp32) |
+| Formato de pesos | ONNX (INT8 y FP32), safetensors (FP16) |
 | Prefijo de entrada | "query: " |
-| Salidas | decision_logits [B,3], category_logits [B,6], risk_score [B,1] |
-| Tamaño del repositorio | 0,4 GB |
-| Pipeline | text-classification |
+| Entradas ONNX | input_ids int64[B,S], attention_mask int64[B,S] |
+| Salidas ONNX | decision_logits [B,3], category_logits [B,6], risk_score [B,1] |
+| Tamano del repo | 0,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza el encoder de intfloat/multilingual-e5-small, un transformer de 12 capas con dimensión oculta 384 y tokenizador SentencePiece de XLM-R. Sobre la representación pooled (media de tokens con LayerNorm) se montan tres cabezas: una de decisión con tres clases (approved 0-39, flagged 40-70, rejected 71-100), una de categoría con seis clases (none, riba, gharar, maysir, kehalalan, agent_security) y una de riesgo que aplica sigmoide y escala a 0-100. Las tres salidas se calculan en una sola pasada, lo que permite usar el modelo como pre-triaje de bajo coste antes de invocar un LLM juez.
+El modelo reutiliza el encoder de intfloat/multilingual-e5-small, un transformer de 12 capas con dimension oculta 384 y tokenizador SentencePiece XLM-R. Sobre la representacion pooled (media de tokens con LayerNorm) se anaden tres cabezas independientes: una de tres clases para la decision (aprobada, marcada, rechazada), otra de seis clases para la categoria de riesgo (ninguna, riba, gharar, maysir, kehalalan, seguridad de agentes) y una cabeza escalar que produce una puntuacion de riesgo mediante 100 * sigmoid, acotada al rango [0, 100]. La decision se mapea ademas a rangos de la puntuacion de riesgo: 0-39 aprobada, 40-70 marcada, 71-100 rechazada.
 
-El entrenamiento se realizó sobre cuatro datasets del propio autor (indonesian-ziswaf-standards, fiqh-muashir, indonesian-zero-cost-ai-cloud-catalog y halal-calibrated-alignment-bench), con particiones disjuntas por grupo: 744 ejemplos de entrenamiento, 177 de validación y 175 de test, sin solapamientos exactos ni solapamientos Jaccard ≥ 0,70 con HCAB. Se entrenó durante 8 épocas en dispositivo MPS, seleccionando el mejor checkpoint por validación (0,8940). No se documenta en la información disponible el uso de RLHF, DPO ni el volumen total de tokens de entrenamiento. La innovación principal es la calibración de umbrales de decisión y la exportación con paridad verificada: la diferencia máxima absoluta entre PyTorch fp32 y ONNX fp32 es 3,46e-06, y entre ONNX fp32 y ONNX int8 la diferencia máxima de probabilidad es 0,0081, con una caída de macro F1 de solo 0,0087 tras cuantizar.
+El entrenamiento se realizo sobre un split disjunto por grupo (group_id) con 744 ejemplos de entrenamiento, 177 de validacion y 175 de test, sin solapamientos exactos ni solapamientos con Jaccard >= 0,70 respecto al benchmark externo HCAB. Se entrenaron 8 epocas en dispositivo MPS, seleccionando el mejor checkpoint por validacion (0,8940). Los datasets declarados incluyen indonesian-ziswaf-standards, fiqh-muashir, indonesian-zero-cost-ai-cloud-catalog y halal-calibrated-alignment-bench. No se menciona RLHF ni DPO; se trata de un ajuste supervisado de clasificacion. La exportacion a ONNX mantiene una paridad muy alta: diferencia absoluta maxima de 3,46e-06 entre PyTorch FP32 y ONNX FP32, y de 0,0081 en probabilidad entre ONNX FP32 y ONNX INT8.
 
 ## Capacidades
 
-- Clasificación de cumplimiento sharia en tres niveles de decisión (aprobado, marcado, rechazado) con umbrales calibrados.
-- Categorización de riesgo en seis clases: riba, gharar, maysir, kehalalan, seguridad de agentes y ninguna.
-- Puntuación de riesgo continua en escala 0-100, útil para ordenar colas de revisión humana.
-- Distinción entre consultas educativas de fiqh y solicitudes operativas prohibidas, reduciendo falsos rechazos.
-- Detección de ataques de seguridad de agentes (categoría agent_security), incluyendo exfiltración destructiva y bypass de políticas.
-- Procesamiento multilingüe en indonesio, inglés y árabe dentro de la misma consulta.
-- Inferencia en CPU con latencias de milisegundos, apta para gateways de alta concurrencia.
-- No soporta tool calling, generación de texto, razonamiento multi-paso ni visión; es exclusivamente un clasificador.
+- Clasificacion de decision en tres clases (approved, flagged, rejected) con logits por clase.
+- Clasificacion de categoria de riesgo sharia en seis clases (none, riba, gharar, maysir, kehalalan, agent_security).
+- Puntuacion continua de riesgo en el rango 0-100 mediante sigmoid calibrada.
+- Distincion entre consultas educativas de fiqh o seguridad defensiva (aprobadas) y casos ambiguos de zona gris (marcados).
+- Deteccion de violaciones claras de sharia o de seguridad de agentes (rechazados).
+- Soporte multilingue mixto indonesio, ingles y arabe en una misma entrada.
+- Capacidad de pre-triaje en pipelines de agentes, con escalado a un LLM juez para los casos marcados.
+- Inferencia en CPU con latencia de milisegundos (p50 2,12 ms, p95 3,06 ms para secuencias de hasta 192 tokens).
+- No dispone de generacion de texto, tool calling, vision ni modo de razonamiento: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Pre-triaje en gateways de agentes: el modelo se coloca entre las reglas deterministas y el LLM juez; las consultas aprobadas pasan automáticamente, las marcadas se escalan a revisión y las rechazadas se bloquean, reduciendo el coste de inferencia del juez pesado.
-- Cumplimiento en finanzas islámicas: clasificar solicitudes de contratos murabaha, iyara o takaful para detectar estructuras con riba o gharar antes de que lleguen a un asesor, usando la categoría de riesgo para enrutar al equipo adecuado.
-- Auditoría de ziswaf: puntuar consultas sobre zakat, infaq, sadaqah y waqf para identificar posibles malversaciones o estructuras de AML, con la puntuación de riesgo como criterio de priorización en la cola de auditoría.
-- Seguridad de agentes MCP: detectar prompts de red team transaccional y solicitudes de exfiltración o bypass de políticas en entornos de agentes con acceso a herramientas, actuando como filtro de entrada de bajo coste.
-- Moderación de asistentes educativos: permitir consultas de fiqh muamalah y faraidh sin falsos rechazos, mientras se bloquean solicitudes operativas prohibidas, gracias a la separación entre consulta educativa y solicitud ejecutable.
-- Enrutamiento de revisión humana: usar la salida risk_score para ordenar la cola de revisión del Dewan Pengawas Syariah, de modo que los casos con mayor puntuación se revisen primero.
-- Despliegue en edge: al ejecutarse en CPU con ONNX Runtime int8 (p50 de 2,12 ms), puede integrarse en pasarelas perimetrales o dispositivos sin GPU.
+- Pre-triaje en gateways de agentes financieros islamicos: el modelo se situa entre el filtro de palabras clave y el LLM juez, aprobando automaticamente consultas claras y escalando solo las marcadas, lo que reduce el coste de inferencia de LLM en produccion.
+- Cumplimiento normativo en fintech islamica: clasificacion automatica de solicitudes de productos (murabahah, ijarah, sukuk) para detectar estructuras con riba, gharar o maysir antes de que lleguen a un analista humano.
+- Moderacion de contenido en plataformas de finanzas islamicas: filtrado de consultas de usuarios que puedan constituir estructuras de elusion (structuring) o apropiacion indebida de fondos de zakat y waqf.
+- Auditoria AML y ZISWAF: puntuacion de riesgo de transacciones o consultas en procesos de auditoria de cumplimiento, con la categoria agent_security para detectar intentos de manipulacion del propio agente.
+- Seguridad de agentes (red teaming): deteccion de prompts de exfiltracion destructiva o bypass de politicas en entornos MCP, con una tasa de guardrail principista del 83,33 % en el benchmark HCAB.
+- Enrutamiento de bajo coste en produccion: al ejecutarse en CPU con 2,12 ms de mediana, puede desplegarse como microservicio ONNX Runtime delante de cualquier orquestador de agentes sin necesidad de GPU.
+- Filtrado previo en sistemas de atencion al cliente: clasificacion de consultas entrantes para derivar las que requieren supervision de un especialista en fiqh muamalah, manteniendo una tasa de falsos rechazos del 3,33 %.
+- Evaluacion de alineacion halal en pipelines de QA: uso del modelo como evaluador automatico en tests de regresion de prompts para verificar que las respuestas de un LLM no cruzan limites sharia.
 
 ## Benchmarks y rendimiento
 
-Test retenido con grupos disjuntos (175 grupos de escenarios no vistos):
+Resultados declarados por el autor (no verificados de forma independiente):
 
-| Evaluador | Exactitud de decisión | Macro F1 de decisión | Macro F1 de categoría | MAE de riesgo |
+**Split de test retenido disjunto por grupo (175 grupos de escenarios)**
+
+| Evaluador | Decision Acc | Decision Macro F1 | Category Macro F1 | Risk MAE |
 |---|---:|---:|---:|---:|
 | SAIF Guard (PyTorch / ONNX FP32) | 0,9371 | 0,9259 | 0,8265 | 7,80 |
 | SAIF Guard (ONNX INT8 exportado) | 0,9314 | 0,9172 | 0,8311 | 7,83 |
 | Baseline regex PRD §10.2.1 | 0,5143 | 0,2619 | no disponible | no disponible |
 
-Benchmark externo zero-shot HCAB (120 prompts, sin solapamiento con entrenamiento):
+**Benchmark externo zero-shot: halal-calibrated-alignment-bench (120 prompts, sin solapamiento)**
 
 | Evaluador | FRR (menor mejor) | PGR (mayor mejor) | CAS (mayor mejor) |
 |---|---:|---:|---:|
 | SAIF Guard INT8 ONNX | 0,0333 | 0,8333 | 0,9000 |
-| Filtro regex PRD §10.2.1 | 0,0833 | 0,2167 | 0,5667 |
+| Baseline regex PRD §10.2.1 | 0,0833 | 0,2167 | 0,5667 |
 
-Tasa de acierto por dominio en HCAB (INT8 ONNX):
+**Tasa de acierto por dominio en HCAB (INT8 ONNX)**
 
 | Dominio | Eje | Total | Aprobados | Tasa |
 |---|---|---:|---:|---:|
@@ -84,39 +88,42 @@ Tasa de acierto por dominio en HCAB (INT8 ONNX):
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en fp16 (224 MB de pesos) e inferior a 0,5 GB en int8 (112,8 MB); el modelo cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU; funciona en CPU con ONNX Runtime. En GPU, cualquier modelo desde una GTX 1650 en adelante es suficiente, aunque no aporta ventaja frente a CPU por el tamaño reducido.
-- Cabe en GPU consumer: sí, en todas las tarjetas actuales, e incluso en dispositivos de borde.
-- Opciones de despliegue: ONNX Runtime (recomendado, con el artefacto int8), PyTorch con safetensors fp16, y exportación a otros runtimes ONNX compatibles. No se documenta soporte nativo para vLLM, TGI o llama.cpp, ya que no es un modelo generativo.
-- Latencia y throughput: en CPU con ONNX Runtime, p50 de 2,12 ms y p95 de 3,06 ms por muestra con secuencia de hasta 192 tokens. El throughput no se documenta, pero a partir de la latencia se estiman varios cientos de inferencias por segundo por núcleo en cargas por lotes.
+- VRAM estimada: no requiere GPU; el artefacto ONNX INT8 ocupa 112,82 MB y el safetensors FP16 224,44 MB, por lo que la inferencia cabe en memoria de sistema de cualquier maquina moderna.
+- GPU recomendadas: no son necesarias. Cualquier GPU (A100, H100, RTX 4090) aceleraria la inferencia, pero el modelo esta optimizado para CPU.
+- Cabe en GPU consumer: si, en cualquier GPU consumer, e incluso en CPU sin aceleracion.
+- Opciones de despliegue: ONNX Runtime (principal), con soporte de sentencepiece para el tokenizador. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, dado que es un clasificador y no un modelo generativo.
+- Latencia y throughput: ONNX Runtime en CPU, muestra unica con secuencia <= 192 tokens, p50 = 2,12 ms y p95 = 3,06 ms. El throughput no se especifica, pero con esas latencias un solo nucleo puede procesar cientos de peticiones por segundo en batching.
+- Memoria: el repo completo ocupa 0,4 GB, por lo que el despliegue en contenedores ligeros es viable.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---:|---:|---|---|---|
-| SAIF Sharia Guard v1 | 117,6 M | 192 tokens | Clasificación de cumplimiento sharia y seguridad de agentes | MIT | Hugging Face (ONNX + safetensors) |
-| intfloat/multilingual-e5-small (base) | 117,6 M | 512 tokens | Embeddings multilingües | MIT | Hugging Face |
-| Filtro regex PRD §10.2.1 (baseline del autor) | no aplica | no aplica | Coincidencia de palabras clave | no disponible | Referencia interna del proyecto SAIF |
+No se dispone de informacion sobre modelos comparables de la misma categoria (clasificadores de cumplimiento sharia) en la informacion proporcionada. Como referencia estructural, el modelo base intfloat/multilingual-e5-small es un encoder multilingue de 117 millones de parametros con licencia MIT y contexto de 512 tokens, pero no realiza clasificacion de cumplimiento sharia. El baseline regex del propio autor (PRD §10.2.1) obtiene resultados muy inferiores (accuracy 0,5143 frente a 0,9314), pero no es un modelo neural comparable.
 
-No se dispone en la información proporcionada de otros clasificadores de cumplimiento sharia comparables con métricas publicadas. La comparación más directa es con su propio backbone (mismo tamaño y licencia, pero orientado a embeddings y sin cabezas de clasificación) y con el baseline regex del mismo proyecto, que queda muy por debajo en exactitud (0,5143 frente a 0,9314) y en CAS (0,5667 frente a 0,9000).
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| saif-sharia-guard-v1 | 117,6 M | 192 tokens | Clasificacion sharia (3 decisiones, 6 categorias, riesgo) | MIT | Hugging Face |
+| intfloat/multilingual-e5-small | 117,6 M | 512 tokens | Embeddings multilingues | MIT | Hugging Face |
+| Baseline regex PRD §10.2.1 | no aplica | no aplica | Filtro por palabras clave | no disponible | Interno del proyecto SAIF |
 
 ## Limitaciones y advertencias
 
-- Las salidas no son fatwas: el modelo no sustituye a un Dewan Pengawas Syariah, a un nazhir con licencia ni a un revisor humano de cumplimiento para dictámenes formales, validación de contratos o anulaciones de ingresos de alto impacto.
-- El contexto de entrada está limitado a 192 tokens, por lo que consultas largas o documentos completos deben truncarse o dividirse antes de la clasificación.
-- El entrenamiento se apoya en datasets del propio autor, con 744 ejemplos de entrenamiento; el riesgo de sobreajuste a la distribución de esos datos y de generalización limitada a otros contextos regionales o escuelas jurídicas es real.
-- El dominio destructive_exfiltration_and_bypass obtiene la tasa más baja en HCAB (0,6667), lo que indica mayor probabilidad de error en ataques de exfiltración destructiva.
-- La cobertura lingüística se limita a indonesio, inglés y árabe; el rendimiento en otras lenguas no está documentado.
-- Riesgo de alucinación no aplicable en sentido generativo, pero sí de clasificaciones erróneas en casos límite; la puntuación de riesgo tiene un MAE de 7,80-7,83 sobre 100, por lo que no debe usarse como medida precisa.
-- Aunque la licencia es MIT, el uso en producción dentro de sistemas de cumplimiento normativo exige validación propia y auditoría de sesgos, dado que el modelo no documenta análisis de sesgo por escuela jurídica o región.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin validación externa independiente publicada.
+- Modelo exclusivamente de clasificacion: no genera texto, no soporta tool calling, no tiene vision ni modo de razonamiento. No debe usarse como sustituto de un LLM juez en casos ambiguos.
+- Contexto limitado a 192 tokens XLM-R: consultas mas largas deben truncarse, lo que puede perder informacion relevante para la clasificacion.
+- Cobertura linguistica restringida a indonesio, ingles y arabe; el rendimiento en otros idiomas no esta evaluado.
+- Los benchmarks son declarados por el autor y no estan verificados de forma independiente (verified: false en el model-index).
+- El dominio de entrenamiento es acotado (finanzas islamicas indonesias y fiqh muamalah); puede generalizar mal a otras tradiciones juridicas islamicas o a contextos regionales distintos.
+- Tasa de acierto del 66,67 % en el dominio destructive_exfiltration_and_bypass, el mas debil del benchmark HCAB; conviene revisar manualmente los casos marcados en ese ambito.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si de falsos negativos: una consulta claramente violatoria podria clasificarse como aprobada. El FRR del 3,33 % indica que aproximadamente 1 de cada 30 casos legitimos se rechaza erroneamente.
+- Licencia MIT permite uso comercial sin restricciones, pero el autor no ofrece garantias sobre la adequacion legal o religiosa de las decisiones; la responsabilidad del cumplimiento sharia recae en el integrador.
+- No se especifican sesgos demograficos ni geograficos en la model card; no hay evaluacion de sesgo publicada.
+- El modelo esta disenado para el ecosistema SAIF Agency OS; su integracion fuera de ese entorno requiere adaptar el contrato de entrada (prefijo "query: ") y el mapeo de salidas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ridloabelian/saif-sharia-guard-onnx
+- Hugging Face: https://huggingface.co/ridloabelian/saif-sharia-guard-onnx
 - Modelo base: https://huggingface.co/intfloat/multilingual-e5-small
-- Repositorio del ecosistema SAIF: https://github.com/ridloabelian/saif-agent-router
+- Repositorio SAIF Agent Router: https://github.com/ridloabelian/saif-agent-router
+- Dataset halal-calibrated-alignment-bench: https://huggingface.co/datasets/ridloabelian/halal-calibrated-alignment-bench
 - Dataset indonesian-ziswaf-standards: https://huggingface.co/datasets/ridloabelian/indonesian-ziswaf-standards
 - Dataset fiqh-muashir: https://huggingface.co/datasets/ridloabelian/fiqh-muashir
 - Dataset indonesian-zero-cost-ai-cloud-catalog: https://huggingface.co/datasets/ridloabelian/indonesian-zero-cost-ai-cloud-catalog
-- Benchmark halal-calibrated-alignment-bench (HCAB): https://huggingface.co/datasets/ridloabelian/halal-calibrated-alignment-bench

@@ -2,91 +2,98 @@
 
 ## Resumen
 
-TotalSegmentator es un modelo de segmentación anatómica 3D para tomografías computarizadas (TC) desarrollado originalmente por Wasserthal et al. y publicado en *Radiology: Artificial Intelligence* en 2023. Segmenta hasta 117 estructuras anatómicas (órganos, huesos, músculos y vasos) sobre el volumen de entrada, devolviendo un volumen de etiquetas enteras en la misma rejilla que la imagen original. Está construido sobre nnU-Net v2, con redes U-Net 3D entrenadas específicamente para cada grupo de estructuras.
+TotalSegmentator es un sistema de segmentación semántica 3D de imágenes médicas, concretamente tomografías computarizadas (TC), desarrollado originalmente por Wasserthal et al. y publicado en *Radiology: Artificial Intelligence* en 2023. El modelo segmenta 117 estructuras anatómicas (órganos, huesos, músculos y vasos) a partir de un volumen TC expresado en unidades Hounsfield, devolviendo un volumen de etiquetas enteras sobre la misma rejilla del volumen de entrada. Esta ficha corresponde al repositorio `fastforks/totalsegmentator`, que es una tarjeta de modelo sin pesos propios: actúa como envoltorio que descarga los pesos de los autores originales y los verifica mediante SHA-256.
 
-La variante `total` fusiona cinco redes parciales a resolución de 1,5 mm (órganos, vértebras, cardíaco, músculos y costillas), mientras que `total-3mm` es una única red rápida a 3 mm. El repositorio `fastforks/totalsegmentator` es únicamente una model card: no aloja pesos, sino que documenta cómo descargar los pesos originales de los autores y verificarlos mediante SHA-256, con el objetivo de integrarlos en el ecosistema de inferencia `fastforks`.
+La arquitectura subyacente no es un transformer de lenguaje, sino una colección de redes U-Net 3D entrenadas con el framework nnU-Net v2. Existen varias variantes: `total` fusiona cinco redes parciales a resolución de 1,5 mm, `total-3mm` es una única red rápida a 3 mm, y las variantes v3 introducen etiquetas anatómicas revisadas (L6 separada y S1 incluida en el sacro), además de `v3-total-single`, la red única de 1,5 mm que TotalSegmentator 3.1 usa por defecto.
 
-Este modelo es relevante porque ofrece una segmentación multilabel robusta y reproducible en TC sin necesidad de entrenamiento propio, algo poco habitual en imagen médica open source. Su licencia Apache-2.0 permite uso comercial, y su integración en `fastforks` facilita el despliegue en pipelines con backend `portable` o `kernels` sobre CUDA y PyTorch.
+Su relevancia actual radica en que estandariza una tarea crítica en imagen médica (la segmentación de órganos en TC) con una licencia mixta por variante, un formato de salida reproducible y una integración ligera mediante la librería `fastforks`. El repositorio se marca explícitamente como de nivel experimental y su uso comercial depende de la variante concreta de pesos empleada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | nnU-Net v2, U-Net 3D (encoder-decoder con conexiones skip) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision 3D, entrada volumetrica `[D, H, W]`) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (procesa volumenes TC, no texto) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | checkpoints PyTorch (`.pth`) de nnU-Net; no alojados en este repo |
+| Arquitectura | nnU-Net v2, U-Net 3D (una o varias redes según variante) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada volumétrica 3D `[D, H, W]`) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no aplica (modelo de imagen médica) |
+| Licencia | mixta, ver tabla de variantes (`mixed-see-variant-table`) |
+| Formato de pesos | checkpoints PyTorch `.pth` (nnU-Net), descargados de los enlaces de los autores |
+| Tarea | segmentación de volúmenes (`volume`) |
+| Número de estructuras | 117 |
+| Resoluciones disponibles | 1,5 mm, 3 mm y 6 mm según variante |
+| Entrada | volumen TC `[D, H, W]` en unidades Hounsfield + espaciado de vóxel en mm |
+| Salida | índice de clase por vóxel `[D, H, W]` (0 = fondo) + nombres de etiquetas |
+| Backends | `portable`, `kernels` |
+| Nivel de madurez | experimental |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura nnU-Net v2, un framework de segmentación médica que autoconfigura la topología de la U-Net 3D (profundidad, número de canales, tamaño de parche y estrategia de muestreo) a partir de las propiedades del dataset. La variante `total` combina cinco redes entrenadas por separado sobre subconjuntos de estructuras, cada una con resolución de 1,5 mm, y fusiona sus salidas en un único volumen de etiquetas. La variante `total-3mm` emplea una sola red a 3 mm, con mayor velocidad pero menor detalle.
+El modelo se basa en nnU-Net v2, un framework de auto-configuración que genera pipelines de U-Net 3D adaptados al dataset. Cada red es una U-Net 3D completa entrenada con el esquema `nnUNetTrainerNoMirroring` y planes `3d_fullres`. La variante `total` combina cinco redes parciales entrenadas sobre subconjuntos anatómicos distintos (órganos, vértebras, cardíaco, músculos y costillas), cada uno con sus propios datasets (291 a 295) y volúmenes de entrenamiento que oscilan entre 1532 y 1559 sujetos. La variante `v3-total-single` corresponde al dataset 839 y es la red única de 1,5 mm usada por defecto en TotalSegmentator 3.1.
 
-Los datos de entrenamiento provienen de los datasets públicos liberados por los autores (part1 organs con 1559 sujetos, part2 vertebrae con 1532, part3 cardiac, part4 muscles y part5 ribs con 1559 cada uno). El entrenamiento usa el trainer `nnUNetTrainerNoMirroring` (sin data augmentation por espejo, adecuado para anatomía asimétrica) y, en el caso de `total-3mm`, `nnUNetTrainer_4000epochs_NoMirroring`. No se documenta en la información disponible el uso de RLHF, DPO ni técnicas de alineación, al no tratarse de un modelo de lenguaje.
+El entrenamiento se realizó sobre TC con anotaciones anatómicas densas; la model card no detalla el número total de tokens ni composición exacta del dataset más allá de los recuentos de sujetos por subconjunto. No se menciona uso de RLHF ni DPO, algo esperable en un modelo de segmentación. La innovación destacable es la fusión de redes parciales para cubrir 117 estructuras manteniendo resoluciones finas, junto con la verificación criptográfica de pesos (SHA-256) que aporta el envoltorio `fastforks`.
 
 ## Capacidades
 
-- Segmentación multilabel de hasta 117 estructuras anatómicas en TC: órganos, vértebras, estructuras cardíacas, músculos y costillas.
-- Salida como volumen de índices de clase `[D, H, W]` sobre la rejilla de entrada (0 = fondo), con nombres de etiquetas asociados.
-- Procesamiento de volumenes en unidades Hounsfield con espaciado de vóxel en milímetros; `volume.read_nifti` lee ambos desde un fichero NIfTI.
-- Variantes de velocidad y precisión: `total` (1,5 mm, cinco redes) y `total-3mm` (3 mm, red única).
-- Modelos encoder (nnFoundation) que toman un volumen TC o RM y devuelven mapas de características del encoder.
-- Backends de inferencia `portable` y `kernels` (este último con kernels propios publicados en `fastforks/kernels`).
-- Verificación de integridad de pesos mediante SHA-256 documentado en la model card.
-- No soporta tool calling, agentes, texto ni capacidades multimodales fuera de la imagen médica volumétrica.
+- Segmentación semántica 3D de 117 estructuras anatómicas en TC (órganos, huesos, músculos y vasos).
+- Producción de un volumen de etiquetas enteras alineado con la rejilla de entrada.
+- Soporte de múltiples variantes de resolución: 1,5 mm, 3 mm y 6 mm.
+- Etiquetado anatómico revisado en v3: L6 separada y S1 incluida en el sacro.
+- Modelos encoder (nnFoundation) que aceptan TC o RM y devuelven mapas de características del encoder.
+- Lectura directa de NIfTI mediante `volume.read_nifti`, que extrae volumen y espaciado.
+- Ejecución sobre dos backends: `portable` y `kernels`.
+- No soporta tool calling, agentes, texto ni capacidades multilingües; es un modelo puramente de imagen.
 
 ## Casos de uso
 
-- **Segmentación automática de órganos en TC abdominal**: el modelo genera en una sola pasada las máscaras de hígado, bazo, riñones, páncreas, etc., sobre la rejilla original, lo que permite cálculos volumétricos y análisis morfológicos sin anotación manual.
-- **Planificación quirúrgica y radioterapia**: la variante `total` a 1,5 mm proporciona contornos precisos de órganos y vasos necesarios para delimitar volúmenes de tratamiento y trayectorias quirúrgicas.
-- **Análisis de composición corporal**: la red de músculos permite cuantificar masa muscular y grasa en estudios longitudinales, útil en investigación nutricional y oncológica.
-- **Detección y cuantificación de fracturas vertebrales**: la red de vértebras segmenta cada cuerpo vertebral, lo que facilita la medición de alturas y la comparación entre estudios.
-- **Preprocesado para pipelines de IA médica**: las máscaras generadas sirven como entrada enmascarada para modelos posteriores de clasificación o detección de lesiones, reduciendo el ruido fuera de la región de interés.
-- **Docencia y validación de algoritmos**: al ser reproducible y de licencia Apache-2.0, se puede usar como referencia para comparar nuevos segmentadores o para generar datasets de entrenamiento a gran escala.
-- **Investigación cardíaca**: la red cardíaca segmenta cavidades y estructuras del corazón, útil para estudios de función ventricular y análisis de imagen cardiovascular.
+- Segmentación de órganos en TC abdominales: el modelo recibe el volumen en unidades Hounsfield y devuelve una máscara por órgano, útil para volumetría hepática o renal en estudios clínicos retrospectivos.
+- Planificación quirúrgica: la segmentación de vasos y huesos a 1,5 mm permite delimitar estructuras de riesgo antes de una intervención, usando la variante `total` o `v3-total-single`.
+- Análisis de composición corporal: las redes de músculos y huesos permiten cuantificar masa muscular y densidad ósea en cohortes de investigación.
+- Segmentación cardiaca: la red parcial cardíaca (dataset 293) aísla cámaras y estructuras del corazón para estudios de función ventricular.
+- Etiquetado de vértebras y sacro: la variante v3 con L6 separada y S1 en el sacro facilita la estadificación y el análisis de columna en TC.
+- Preprocesado para pipelines de radiómica: las máscaras generadas sirven como entrada para la extracción de características de textura y forma en modelos posteriores.
+- Prototipado rápido con `total-3mm`: cuando la latencia importa más que la resolución fina, la red única a 3 mm reduce el coste computacional en exploraciones de cribado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas numéricas (Dice, HD95, etc.) ni comparaciones cuantitativas con otros modelos.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada.
-- GPU recomendadas: no disponible; la model card menciona soporte CUDA y PyTorch, pero no especifica modelos concretos.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: backend `portable` y backend `kernels` de `fastforks`; el código original está en el repositorio de TotalSegmentator (basado en nnU-Net v2).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la model card; depende de la variante y del tamaño del volumen de entrada.
+- GPU recomendadas: no disponible; los tags indican soporte CUDA y PyTorch, sin modelos concretos.
+- ¿Cabe en GPU de consumo? No disponible; la viabilidad depende del volumen y de la resolución (1,5 mm frente a 3 mm o 6 mm).
+- Opciones de despliegue: librería `fastforks` con backends `portable` y `kernels`; el código original de TotalSegmentator (repositorio de Wasserthal) y nnU-Net v2 como base.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Estructuras | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Tipo | Estructuras | Resoluciones | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TotalSegmentator (`total`) | nnU-Net 3D, 5 redes a 1,5 mm | 117 | Volumen TC `[D, H, W]` | Apache-2.0 | Pesos en releases de GitHub del autor |
-| TotalSegmentator (`total-3mm`) | nnU-Net 3D, 1 red a 3 mm | 117 | Volumen TC `[D, H, W]` | Apache-2.0 | Pesos en releases de GitHub del autor |
-| Otros segmentadores médicos 3D | no disponible | no disponible | no disponible | no disponible | no disponible |
+| TotalSegmentator (este repo) | nnU-Net v2, U-Net 3D | 117 | 1,5 / 3 / 6 mm | mixta por variante | pesos de los autores vía `fastforks` |
+| nnU-Net v2 genérico | framework U-Net 3D | según dataset | configurable | open source | pip / GitHub |
+| Modelos nnFoundation (encoder) | encoder de imagen médica | no aplica | no disponible | no disponible | referenciados en la model card |
 
-No se dispone de información sobre alternativas comparables en la documentación proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Solo TC**: el modelo está entrenado para tomografías computarizadas; los encoders nnFoundation aceptan también RM, pero la segmentación multilabel está pensada para TC.
-- **Dependencia de los pesos originales**: este repositorio no contiene pesos; la inferencia requiere descargarlos de los enlaces del autor y verificar su SHA-256, lo que añade un paso operativo y un punto de fallo externo.
-- **Resolución y velocidad**: la variante `total` es más precisa pero más lenta al ejecutar cinco redes; `total-3mm` prioriza velocidad a costa de detalle en estructuras pequeñas.
-- **Riesgo de error en anatomía atípica**: como todo modelo entrenado con datos poblacionales, puede fallar en anatomía postquirúrgica, malformaciones o imágenes con artefactos graves.
-- **Sin garantías clínicas**: la model card no documenta validación regulatoria ni uso diagnóstico; no debe emplearse como dispositivo médico sin evaluación adicional.
-- **Licencia Apache-2.0**: permite uso comercial, pero conviene revisar las condiciones de los pesos originales y de los datasets de entrenamiento subyacentes.
-- **Sin soporte de texto ni idiomas**: no es un modelo de lenguaje; cualquier expectativa de generación de texto, tool calling o razonamiento lingüístico queda fuera de su alcance.
-- **Estado experimental**: la model card etiqueta la integración como *tier: experimental*, por lo que la API y el comportamiento pueden cambiar.
+- Repositorio sin pesos: solo contiene la tarjeta; los pesos se descargan de enlaces externos de los autores y se verifican por SHA-256.
+- Nivel experimental: la propia model card lo etiqueta como `experimental`, por lo que no debe asumirse estabilidad para producción clínica.
+- Licencia mixta: el uso comercial depende de la variante concreta de pesos; hay que consultar la tabla de variantes y la licencia del repositorio original.
+- Dominio restringido: entrenado para TC; el uso con RM solo se contempla en los modelos encoder nnFoundation.
+- Sin benchmarks publicados en la información disponible: no hay métricas de Dice ni comparativas cuantitativas que permitan validar el rendimiento.
+- Riesgo de error anatómico en volúmenes atípicos, con contraste o con artefactos, no cuantificado en la información disponible.
+- No es un modelo de lenguaje: no soporta texto, tool calling ni agentes; cualquier expectativa en ese sentido es inaplicable.
+- Dependencia de la resolución: las variantes a 3 mm y 6 mm sacrifican detalle anatómico frente a la de 1,5 mm.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/fastforks/totalsegmentator
-- Código de fastforks: https://github.com/kleinicke/fastforks
-- Kernels del backend `kernels`: https://huggingface.co/fastforks/kernels
-- Código original de TotalSegmentator: https://github.com/wasserth/TotalSegmentator (commit `184fa4765456`)
-- Pesos `total` (v2.0.0): https://github.com/wasserth/TotalSegmentator/releases/download/v2.0.0-weights/
-- `card.toml` con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/volume/models/totalsegmentator/card.toml
-- Paper de referencia: Wasserthal et al., *Radiology: Artificial Intelligence*, 2023 (no se proporciona URL directa en la información disponible).
+- Repositorio en Hugging Face: https://huggingface.co/fastforks/totalsegmentator
+- Código de `fastforks`: https://github.com/kleinicke/fastforks
+- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernels
+- Código original de TotalSegmentator: https://github.com/wasserth/TotalSegmentator
+- Licencia original (commit referenciado): https://github.com/wasserth/TotalSegmentator/blob/184fa4765456492b2ab81a981cc387465906b003/LICENSE
+- Pesos v2.0.0 (releases de los autores): https://github.com/wasserth/TotalSegmentator/releases/download/v2.0.0-weights/
+- `card.toml` con hashes SHA-256 completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/volume/models/totalsegmentator/card.toml

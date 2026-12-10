@@ -2,112 +2,103 @@
 
 ## Resumen
 
-`whisper-small-waxal-matched-ful` es un ajuste fino de `openai/whisper-small` (241.734.912 parametros efectivos segun los pesos safetensors del repositorio) sobre el split de entrenamiento del corpus WAXAL en la lengua fula (`ful`). No es un modelo destinado a produccion: el propio autor lo etiqueta como una ablacion de investigacion dentro del benchmark WAXAL ASR, y advierte explicitamente de que el modelo recomendado para fula es otra variante del mismo proyecto.
+whisper-small-waxal-matched-ful es un ajuste fino de openai/whisper-small (244 millones de parámetros) sobre la lengua fula, desarrollado por el equipo de waxal-benchmarking dentro del benchmark WAXAL ASR. Se trata de una ablación de investigación, no de un modelo recomendado para producción: su propósito es aislar el efecto del entrenamiento monolingüe frente al multilingüe bajo una receta idéntica. Concretamente, replica exactamente los hiperparámetros del modelo leave-one-out whisper-small-waxal-loo-ful (entrenado con las otras 18 lenguas del corpus), de modo que la comparación entre ambos sea limpia.
 
-Su funcion es metodologica. El modelo se entrena con exactamente la misma receta que `whisper-small-waxal-loo-ful` (el modelo leave-one-out que excluye 18 lenguas y no ha visto fula), de modo que la comparacion entre "entrenado en fula" y "entrenado en las otras 18 lenguas" se realiza bajo condiciones controladas. Sobre el split de test de fula, esta variante obtiene un WER de 56,0 y un CER de 23,1 frente al 131,7 / 77,6 del modelo leave-one-out, con 2391 enunciados evaluados.
+El modelo resuelve el reconocimiento automático de voz en fula, una lengua de bajos recursos hablada principalmente en África Occidental, y su relevancia radica en cuantificar cuánto aporta disponer de datos de la lengua objetivo. Los resultados son contundentes: el modelo monolingüe alcanza un WER de 56,0 y un CER de 23,1 en el split de test de fula, frente a 131,7 y 77,6 del modelo leave-one-out. Aun así, queda por detrás del modelo de referencia por lengua del benchmark (WER 42,6), lo que sugiere que la receta de entrenamiento también influye.
 
-La relevancia del modelo es acotada pero clara para quien trabaja en ASR de bajos recursos: forma parte del conjunto de 78 modelos Whisper (Tiny y Small) del benchmark WAXAL para 19 lenguas africanas, publicado con licencia Apache-2.0, y sirve como referencia reproducible para medir cuanto aporta el ajuste especifico de lengua frente a la transferencia multilingue. Fuera de ese contexto experimental, su tasa de error lo inhabilita para transcripcion automatica fiable sin supervision.
+La arquitectura es la de Whisper-Small: un transformer encoder-decoder con 12 capas en cada bloque, entrenado originalmente por OpenAI sobre 680.000 horas de audio supervisado. El ajuste se realizó sobre 4.000 pasos con AdamW, learning rate 1e-5, batch size 16 y precisión fp16 en una única NVIDIA H200, usando todas las emisiones de fula del split de entrenamiento de google/WaxalNLP.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (familia Whisper, tipo secuencia a secuencia sobre espectrograma log-mel) |
-| Parametros totales | 241.734.912 (etiquetado como 244M en la model card) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | Ventanas de audio de 30 segundos (formato estandar de Whisper); limite de 448 tokens en el decodificador |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos publicados en safetensors, entrenamiento en fp16) |
-| Idiomas soportados | fula (`ful`) unicamente; el modelo no usa token de idioma |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (tamano del repositorio: 1,0 GB) |
+| Arquitectura | Transformer encoder-decoder (Whisper-Small) |
+| Parametros totales | 241.734.912 (244M) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 30 segundos de audio por ventana; 448 tokens de etiqueta |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32/fp16; sin GGUF publicado) |
+| Idiomas soportados | fula (ful) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de `openai/whisper-small`: un transformer encoder-decoder de 12 capas de encoder y 12 de decoder, con representacion de 768 dimensiones y 12 cabezas de atencion, que consume un espectrograma log-mel de 80 canales calculado sobre audio mono a 16 kHz y procesa ventanas de 30 segundos. El ajuste fino es completo, no parametrizado de forma eficiente: segun el benchmark WAXAL, los modelos Whisper se entrenan actualizando todos los pesos.
+El modelo hereda la arquitectura estándar de Whisper-Small: un encoder transformer que procesa espectrogramas log-Mel de 80 canales sobre ventanas de 30 segundos, y un decoder autorregresivo que genera tokens de texto con un límite de 448 tokens por secuencia. Whisper fue preentrenado por OpenAI sobre 680.000 horas de audio débilmente supervisado multilingüe, y este checkpoint parte de esa base.
 
-El entrenamiento utiliza todas las emisiones en fula del split de train de `google/WaxalNLP`. Las transcripciones se normalizan a NFC, se convierten a minusculas, se elimina la puntuacion y se preservan los diacriticos; las etiquetas de mas de 448 tokens se truncan. La receta, identica a la del modelo leave-one-out, emplea 4000 pasos con AdamW, learning rate de 1e-5, 200 pasos de calentamiento, batch size de 16, precision fp16 y una unica GPU NVIDIA H200.
-
-La decision de diseno mas relevante es negativa: el modelo no recibe token de idioma en la decodificacion, igual que su contraparte leave-one-out. Esto elimina la posibilidad de que el modelo infiera la lengua objetivo desde una etiqueta explicita y aisla el efecto de los datos de entrenamiento, que es justamente lo que la ablacion pretende medir. La evaluacion se realiza con decodificacion greedy sobre el split de test completo de fula, con WER y CER calculados mediante `jiwer` sobre texto normalizado en NFC, en minusculas y con diacriticos preservados.
+El ajuste fino se realizó exclusivamente sobre las emisiones de fula del split de entrenamiento de google/WaxalNLP, en audio mono a 16 kHz. Las transcripciones se normalizaron en NFC, se pasaron a minúsculas y se eliminó la puntuación, preservando los diacríticos; las etiquetas de más de 448 tokens se truncaron. Los hiperparámetros son: 4.000 pasos, AdamW con learning rate 1e-5, 200 pasos de warmup, batch size 16 y precisión fp16 sobre una NVIDIA H200. No se utiliza token de idioma en la generación, igual que en el modelo leave-one-out, para mantener la comparabilidad de la ablación. No se aplicaron técnicas de RLHF ni DPO; es un ajuste supervisado puro con pérdida de entropía cruzada sobre transcripciones.
 
 ## Capacidades
 
-- Reconocimiento automatico de voz monolingue en fula, sobre audio mono a 16 kHz.
-- Transcripcion por ventanas de 30 segundos con decodificacion greedy.
-- Salida en minusculas, sin puntuacion y con diacriticos preservados, coherente con la normalizacion aplicada en entrenamiento.
-- No dispone de soporte de tool calling ni de function calling.
-- No dispone de capacidades de agente ni de razonamiento multi-paso.
-- No dispone de capacidades de vision ni de audio-visual; es un modelo exclusivamente de voz a texto.
-- No fue ajustado para traduccion de voz; la tarea entrenada es transcripcion.
-- Multilingue: no. El unico idioma entrenado y evaluado es el fula.
-- No dispone de modo de razonamiento explicito ni de etapas de RLHF o DPO posteriores.
+- Reconocimiento automático de voz (ASR) en fula, con salida de texto transcrito.
+- Transcripción de audio mono a 16 kHz en ventanas de hasta 30 segundos por pasada.
+- Manejo de texto con diacríticos preservados y sin puntuación en la salida (según la normalización de entrenamiento).
+- No soporta tool calling ni function calling.
+- No está diseñado para razonamiento multi-paso ni para uso como agente.
+- Capacidad multilingüe limitada a fula; no se ha validado su comportamiento en otras lenguas tras el ajuste.
+- No dispone de modo de razonamiento (thinking), visión ni audio más allá del ASR.
+- No incluye detección de idioma ni marcas de tiempo explícitas en la receta descrita.
 
 ## Casos de uso
 
-- Investigacion en ablaciones de cobertura linguistica: este modelo es la condicion "solo fula" del diseno experimental del benchmark WAXAL y su uso natural es comparar su WER de 56,0 con el 131,7 del modelo leave-one-out para cuantificar el valor de los datos en la lengua objetivo.
-- Linea base en publicaciones de ASR de bajos recursos: al compartir receta con el modelo leave-one-out y con los modelos por lengua, permite reportar cifras comparables sin reentrenar desde cero.
-- Diagnostico de corpus: comparar sus hipotesis contra las transcripciones de referencia del split de fula ayuda a localizar segmentos anomalos, normalizaciones inconsistentes o transcripciones problematicas en `google/WaxalNLP`.
-- Punto de partida para ajuste de dominio: con 241,7M de parametros y licencia Apache-2.0, sirve como inicializacion barata para un ajuste posterior con datos especificos de un dominio concreto (radio, sanidad, agricultura) antes de desplegar nada.
-- Indexacion asistida de archivo sonoro con revision humana: en un flujo donde un anotador corrige la salida, el modelo puede predecir transcripciones aproximadas para busqueda por palabra clave, asumiendo que el 56% de WER exige revision sistematica.
-- Estudio de normalizacion de texto y diacriticos: su salida sin puntuacion y en minusculas, con diacriticos preservados, es un objeto de estudio util para investigar como afectan las decisiones de normalizacion a las metricas WER y CER en lenguas africanas.
-- Evaluacion de robustez de codificadores multilingues en lenguas africanas: al ser una ablacion controlada, permite medir hasta que punto un codificador entrenado mayoritariamente en otras lenguas transfiere a fula.
+- Investigación en ASR de bajos recursos: sirve como punto de control en experimentos de ablación para medir el efecto de entrenar solo con la lengua objetivo frente a entrenar con las demás lenguas del corpus, usando exactamente la misma receta.
+- Desarrollo de transcripción para fula en entornos de investigación: permite generar transcripciones preliminares de corpus orales en fula para su posterior revisión humana, dado su WER de 56,0 en test.
+- Construcción de datasets de voz: se puede usar para preanotar audio en fula y acelerar el etiquetado manual, aceptando la tasa de error conocida y aplicando corrección posterior.
+- Evaluación comparativa de recetas: al compartir hiperparámetros con whisper-small-waxal-loo-ful, permite aislar la contribución de los datos de la lengua en estudios de ablación reproducibles.
+- Prototipado de aplicaciones de accesibilidad para comunidades fulaparlantes: transcripción de notas de voz o contenido educativo en fula en fase de prueba, con validación adicional antes de cualquier despliegue real.
+- Análisis lingüístico y documentación de lenguas: apoyo a la transcripción de grabaciones de campo en fula para estudios de fonética y morfología, siempre con revisión experta.
+- No es adecuado para usos de alto riesgo (salud, legal, emergencias) sin validación adicional en el dominio objetivo, tal como advierte el autor.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre el split de test de fula, con decodificacion greedy, WER y CER calculados con `jiwer` sobre texto normalizado en NFC, en minusculas y con diacriticos preservados. Enunciados de test evaluados: 2391.
+Resultados en el split de test de fula (2.391 emisiones), decodificación greedy, WER y CER calculados con jiwer sobre texto normalizado en NFC, en minúsculas y con diacríticos preservados.
 
 | Configuracion | WER | CER |
 |---|---|---|
 | Leave-Fula-out (18 otras lenguas, misma receta) | 131,7 | 77,6 |
-| Este modelo (solo fula, misma receta) | 56,0 | 23,1 |
+| whisper-small-waxal-matched-ful (solo fula, misma receta) | 56,0 | 23,1 |
 | Whisper-Small por lengua publicado (receta del benchmark) | 42,6 | no disponible |
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K y similares no aplican a un modelo de reconocimiento de voz) en la informacion disponible. No se dispone de cifras de latencia ni de throughput.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que se trata de un modelo de ASR.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5 GB solo para los pesos en fp16 y en torno a 1-1,5 GB contando activaciones y buffers si se procesan ventanas completas de 30 segundos; en fp32 los pesos rondan 1 GB.
-- GPU recomendadas: entrenamiento validado en 1x NVIDIA H200. Para inferencia basta cualquier GPU con 2 GB o mas de memoria; no requiere A100 ni H100.
-- Cabe en GPU de consumo: si, de forma holgada. Funciona en tarjetas tipo RTX 3060, RTX 4060, RTX 4090 o incluso gamas inferiores con 4 GB de VRAM.
-- Inferencia en CPU: viable por el tamano del modelo, especialmente con runtimes optimizados para CPU.
-- Opciones de despliegue: `transformers` de forma nativa (es la libreria indicada en la model card); `vLLM` soporta modelos Whisper encoder-decoder; `faster-whisper` (CTranslate2) y `whisper.cpp` requieren conversion previa de los pesos, no incluida en el repositorio; `Ollama` y `TGI` no ofrecen soporte nativo para esta arquitectura.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 1 GB en fp16 para los 244M de parámetros, más el overhead de activaciones y del procesador de audio; en la práctica, menos de 2 GB en fp16 y alrededor de 1 GB en cuantización de 8 bits.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el entrenamiento se realizó en una NVIDIA H200, pero la inferencia es mucho más ligera.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o incluso en iGPU con suficiente memoria compartida; también es viable en CPU para volúmenes moderados.
+- Opciones de despliegue: transformers (como muestra la model card), vLLM no aplica a ASR, llama.cpp no soporta Whisper de forma nativa en este formato, TGI no es la vía habitual; alternativas habituales son faster-whisper, whisper.cpp (requiere conversión a GGML) y ONNX Runtime.
+- Latencia y throughput estimados: no disponible en la información proporcionada; al ser un modelo de 244M, se espera una latencia baja en GPU moderna, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Ventana de audio | WER en fula | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | WER fula (test) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `waxal-benchmarking/whisper-small-waxal-matched-ful` | 241,7M | 30 s | 56,0 | Apache-2.0 | Hugging Face |
-| `waxal-benchmarking/whisper-small-waxal-loo-ful` | 241,7M | 30 s | 131,7 | Apache-2.0 | Hugging Face |
-| `waxal-benchmarking/whisper-small-waxal-ful` (modelo recomendado por el autor) | 241,7M | 30 s | 42,6 (receta del benchmark) | Apache-2.0 | Hugging Face |
-| `openai/whisper-small` (modelo base) | 244M | 30 s | no disponible | Apache-2.0 | Hugging Face |
+| whisper-small-waxal-matched-ful | 244M | 30 s audio / 448 tokens | 56,0 | cc-by-4.0 | Hugging Face |
+| whisper-small-waxal-loo-ful | 244M | 30 s audio / 448 tokens | 131,7 | cc-by-4.0 | Hugging Face |
+| whisper-small-waxal-ful | 244M | 30 s audio / 448 tokens | no disponible (referencia recomendada por el autor) | cc-by-4.0 | Hugging Face |
+| openai/whisper-small (base) | 244M | 30 s audio / 448 tokens | no disponible | MIT | Hugging Face, OpenAI |
 
-El benchmark WAXAL tambien evalua alternativas como MMS-300M y Whisper Tiny, pero no se han proporcionado cifras concretas de esos modelos para fula en la informacion disponible.
+La comparación directa más relevante es con whisper-small-waxal-loo-ful, que comparte receta exacta y difiere solo en los datos de entrenamiento. El modelo recomendado para uso real en fula es whisper-small-waxal-ful, según indica el propio autor.
 
 ## Limitaciones y advertencias
 
-- El propio autor indica que es una ablacion de investigacion y no el modelo recomendado para fula; para uso real remite a `whisper-small-waxal-ful`.
-- Un WER de 56,0 implica que mas de la mitad de las palabras se transcriben incorrectamente en el split de test, lo que descarta el uso sin supervision humana.
-- La salida se genera en minusculas y sin puntuacion, por lo que no es apta para flujos que requieran texto formateado listo para publicacion.
-- Sin token de idioma, el modelo no puede conmutar a otra lengua; cualquier audio que no sea fula queda fuera de su ambito de entrenamiento.
-- Riesgo de alucinacion: como cualquier modelo Whisper, puede generar texto plausible en segmentos con ruido, silencio o musica, especialmente al estar ajustado en un unico dominio.
-- Audio de mas de 30 segundos debe segmentarse manualmente; el modelo no gestiona contexto largo de forma nativa.
-- Las etiquetas de entrenamiento de mas de 448 tokens se truncaron, por lo que las emisiones muy largas pueden presentar degradacion sistematica.
-- Sesgos: el corpus WAXAL y su reparto por hablantes, dominios y variedades dialectales del fula condicionan el rendimiento; no se documentan analisis de sesgo por genero, edad o procedencia en la informacion disponible.
-- Licencia Apache-2.0, permisiva para uso comercial, pero la idoneidad tecnica del modelo por su tasa de error es la restriccion real, no la licencia.
-- El identificador de arXiv citado (2606.02375) procede de la documentacion del autor y no se ha verificado de forma independiente.
+- Es una ablación de investigación, no el modelo recomendado para fula; el autor remite explícitamente a whisper-small-waxal-ful para uso práctico.
+- WER de 56,0 en test: demasiado alto para usos de alto riesgo como salud, legal o emergencias sin validación adicional en el dominio objetivo.
+- Riesgo de alucinación en la transcripción, especialmente en audio ruidoso, con acentos no representados o con solapamiento de hablantes.
+- Sesgos potenciales derivados de la composición del corpus WaxalNLP: dominios, hablantes y condiciones de grabación limitados; puede degradarse en variedades dialectales de fula no cubiertas.
+- Limitación de contexto: ventanas de 30 segundos y 448 tokens de etiqueta; audios más largos requieren segmentación y pueden perder coherencia entre fragmentos.
+- Monolingüe: no se ha validado su comportamiento en otras lenguas tras el ajuste; no debe asumirse capacidad multilingüe.
+- Restricciones de licencia: cc-by-4.0 permite uso comercial con atribución, pero el autor prohíbe usos no consentidos, vigilancia, grabación encubierta, clonación de voz e impersonación.
+- No dispone de marcas de tiempo ni detección de idioma en la receta descrita, lo que limita su uso en pipelines que requieran alineación temporal.
+- El repositorio tiene muy pocas descargas (8) y ningún like, lo que sugiere escasa validación por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/waxal-benchmarking/whisper-small-waxal-matched-ful
-- Modelo recomendado para fula por el autor: https://huggingface.co/waxal-benchmarking/whisper-small-waxal-ful
 - Modelo leave-one-out de referencia: https://huggingface.co/waxal-benchmarking/whisper-small-waxal-loo-ful
+- Modelo recomendado para fula: https://huggingface.co/waxal-benchmarking/whisper-small-waxal-ful
 - Modelo base: https://huggingface.co/openai/whisper-small
-- Dataset de entrenamiento: https://huggingface.co/datasets/google/WaxalNLP
-- Paper del benchmark WAXAL: https://arxiv.org/abs/2606.02375
-- Version HTML del paper: https://arxiv.org/html/2606.02375v1
-- Paper Ethio-ASR, entrenado sobre WAXAL: https://arxiv.org/html/2603.23654v1
+- Dataset: https://huggingface.co/datasets/google/WaxalNLP
+- Paper del benchmark: https://arxiv.org/abs/2606.02375
 - Lynguallabs: https://lynguallabs.org/
 - Open Token: https://opentoken.global/
-- Pagina de impacto de Open Token (coleccion de modelos WAXAL): https://opentoken.global/impact
 - CMU Africa: https://www.africa.engineering.cmu.edu/
-- Analisis de datos sinteticos para lenguas africanas (Afriklang): https://afriklang.com/blog/synthetic-speech-data-for-african-languages-what-clear-global-s-18-month-study

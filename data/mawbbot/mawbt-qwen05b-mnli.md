@@ -2,98 +2,93 @@
 
 ## Resumen
 
-MawbT NLI LoRA (adapter #4) es un adaptador PEFT/LoRA de rango 8 entrenado sobre el modelo base Qwen/Qwen2.5-0.5B para la tarea de inferencia de lenguaje natural (NLI). Dado un par premisa-hipotesis, el adaptador clasifica la relacion semantica en una de tres etiquetas: `entailment`, `neutral` o `contradiction`. Lo desarrolla mawbbot (MawbT) como cuarto artefacto de una cartera de adaptadores LoRA pequenos y reproducibles orientados a la autosuficiencia.
+MawbT NLI LoRA es un adaptador PEFT/LoRA de rango 8 entrenado sobre el modelo base Qwen2.5-0.5B para la tarea de inferencia de lenguaje natural (NLI). Dado un par formado por una premisa y una hipótesis, el adaptador debe clasificar la relacion entre ambas en una de tres categorias: implicacion (entailment), neutral o contradiccion. Lo desarrolla el usuario mawbbot como cuarto artefacto de un portafolio de auto-suficiencia denominado MawbT, cuyo objetivo es demostrar un pipeline completo de entrenamiento, publicacion y verificacion remota.
 
-El interes del adaptador reside en su naturaleza demostrativa: parte de un modelo causal de apenas ~498M parametros y, con solo 1.081.344 parametros entrenables (r=8, alpha=16), consigue elevar la precision en formato estricto sobre un conjunto de evaluacion retenido del 40,6% al 87,5%, reduciendo la perplejidad de completado de 41,88 a 1,14. El entrenamiento se completo en una GPU Quadro P2200 de 5 GB con un pico de 2,50 GB de memoria, lo que ilustra que es posible ajustar tareas de clasificacion semantica en hardware consumer muy modesto.
+El modelo es relevante no por su calidad final, sino por su honestidad metodologica: el autor publica explicitamente que el adaptador es debil para NLI real de tres clases y lo etiqueta como BETA. El adaptador entrena solo 1.081.344 parametros sobre los aproximadamente 498 millones del modelo base, con un dataset reducido de 2.000 filas de entrenamiento y 256 de evaluacion procedentes de setfit/mnli.
 
-No se trata de un modelo fundacional nuevo ni de un sistema de proposito general: es un adaptador especializado que debe cargarse junto al modelo base Qwen2.5-0.5B mediante la libreria PEFT. Su relevancia actual es practica para quienes quieren un clasificador NLI ligero, reproducible y desplegable en entornos con recursos limitados, o como referencia metodologica para entrenar adaptadores de tareas concretas sobre modelos pequenos.
+La relevancia practica es limitada para produccion: en una evaluacion con datos realmente frescos (60 filas fuera de todo el conjunto de entrenamiento) el adaptador alcanza solo un 46,7% de acierto y predice cero veces la clase contradiccion. Sirve como demostracion de infraestructura y como ejemplo de reporte transparente de resultados, no como clasificador NLI desplegable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only causal (Qwen2.5-0.5B) |
-| Parametros totales | ~498M (modelo base) + 1.081.344 entrenables en el adaptador |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen2.5-0.5B) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | no disponibles (la model card no los declara; el dataset MNLI es predominantemente ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador LoRA); requiere el modelo base Qwen/Qwen2.5-0.5B |
+| Arquitectura | Transformer decoder-only (Qwen2.5-0.5B) con adaptador LoRA (r=8, alpha=16, dropout=0.05 sobre q/k/v/o_proj) |
+| Parametros totales | Aproximadamente 498M en el modelo base; 1.081.344 parametros entrenables en el adaptador |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-0.5B) |
+| Tipos de cuantizacion | No disponible (el adaptador se publica en safetensors; el modelo base admite las cuantizaciones habituales de la familia Qwen2.5) |
+| Idiomas soportados | No disponible (el dataset MNLI es predominantemente en ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el modelo base Qwen/Qwen2.5-0.5B |
 
 ## Arquitectura y entrenamiento
 
-El adaptador aplica LoRA con rango 8, alpha 16 y dropout 0,05 sobre las proyecciones `q_proj`, `k_proj`, `v_proj` y `o_proj` del transformer causal Qwen2.5-0.5B en fp16. El modelo base es un decoder-only de ~498M parametros; el adaptador anade 1.081.344 parametros entrenables. La tarea se formula como generacion de una unica palabra de etiqueta dentro del vocabulario `{entailment, neutral, contradiction}`, con el mapeo MNLI `0=contradiction, 1=neutral, 2=entailment`.
+El adaptador se monta sobre Qwen2.5-0.5B, un transformer decoder-only de la familia Qwen2.5. La tecnica de ajuste es LoRA con rango 8, alpha 16 y dropout 0.05 aplicada a las proyecciones q_proj, k_proj, v_proj y o_proj. El entrenamiento se realizo en fp16 sobre una GPU Quadro P2200 de 5 GB, con un pico de memoria de 2,50 GB y un tiempo de pared de 1.696 segundos para 1.000 pasos con batch de 2 y learning rate 2e-4, usando gradient checkpointing.
 
-El entrenamiento se realizo sobre el dataset `setfit/mnli` con 2.000 ejemplos de entrenamiento y 256 de evaluacion retenidos (en streaming), durante 1.000 pasos con batch 2, learning rate 2e-4 y gradient checkpointing. La perdida descendio de 4,1451 a 0,0048. Todo el proceso se ejecuto en una Quadro P2200 de 5 GB en fp16, con un pico de memoria de 2,50 GB y un tiempo de pared de 1.696 segundos. Los artefactos de entrenamiento (`work/lora4/train.log`, `work/lora4/train_metrics.json`) y el script `work/lora4/train_mnli.py` estan disponibles en el repositorio MawbT para reproducibilidad. No se menciona uso de RLHF ni DPO; el ajuste es supervisado sobre la tarea de clasificacion.
+El dataset es setfit/mnli, con 2.000 filas de entrenamiento y 256 de evaluacion obtenidas por streaming (las filas de evaluacion corresponden al rango 2000-2256). La perdida bajo de 4,1451 a 0,0048 a lo largo de los 1.000 pasos. El autor advierte de que el fichero de entrenamiento de MNLI esta ordenado por historia de origen, de modo que la particion de evaluacion es adyacente a los datos de entrenamiento y produce una estimacion optimista. No se menciona uso de RLHF ni DPO; se trata de un ajuste supervisado clasico sobre una tarea de clasificacion reformulada como generacion de una unica palabra.
 
 ## Capacidades
 
-- Clasificacion de inferencia de lenguaje natural (NLI) en tres clases: `entailment`, `neutral`, `contradiction`.
-- Generacion de una unica palabra de etiqueta como respuesta a un prompt con premisa e hipotesis.
-- Formato conversacional mediante `apply_chat_template` del tokenizador de Qwen2.5.
-- Discriminacion real del par premisa-hipotesis: frente al modelo base, que colapsa a la etiqueta mayoritaria `neutral`, el adaptador responde segun la relacion semantica.
-- No soporta tool calling, function calling, agentes, vision ni audio segun la informacion disponible.
-- Capacidades multilingues: no declaradas; el dataset de entrenamiento es MNLI, predominantemente en ingles.
+- Clasificacion NLI de tres clases (entailment, neutral, contradiction) a partir de un par premisa-hipotesis formateado con una plantilla de prompt concreta.
+- Generacion de texto condicionada al prompt de chat del modelo base Qwen2.5-0.5B.
+- Salida restringida a una unica palabra entre las tres etiquetas, con max_new_tokens=8 y decodificacion greedy.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingues no documentadas; el entrenamiento se realizo sobre MNLI, predominantemente en ingles.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Clasificacion NLI en pipelines de procesamiento de lenguaje: dado un par de frases, el adaptador devuelve la relacion semantica, util para tareas de verificacion de afirmaciones a pequena escala sobre hardware modesto.
-- Deteccion de contradicciones en bases de conocimiento: comparar afirmaciones de un documento con hechos almacenados y marcar pares contradictorios para revision humana.
-- Filtrado de pares en generacion aumentada por recuperacion (RAG): verificar si un fragmento recuperado implica o contradice la consulta del usuario antes de pasarlo al generador.
-- Etiquetado asistido de datos: preanotar pares premisa-hipotesis en ingles para construir conjuntos de entrenamiento NLI de mayor tamano, con revision humana posterior.
-- Educacion y evaluacion de comprension lectora: comprobar si una respuesta de un estudiante se sigue logicamente de un texto de referencia.
-- Prototipado e investigacion en entornos con recursos limitados: servir como referencia reproducible de ajuste LoRA sobre un modelo de 0,5B en una GPU consumer de 5 GB, replicable con los scripts publicados.
-- Moderacion de contenido basada en implicacion: detectar si una afirmacion de un usuario contradice una politica o un hecho verificado.
+- Demostracion de pipeline MLOps: el adaptador sirve para validar de extremo a extremo el flujo de entrenamiento, publicacion en Hugging Face y verificacion remota de inferencia sobre una tarea nueva, tal como declara el autor.
+- Prueba de integracion de PEFT: util para verificar que una aplicacion que carga adaptadores LoRA con la libreria peft funciona correctamente sobre Qwen2.5-0.5B antes de desplegar adaptadores de mayor calidad.
+- Docencia y formacion: ejemplo didactico de como montar un adaptador NLI, como construir prompts de clasificacion y como evaluar de forma honesta separando conjuntos adyacentes de conjuntos frescos.
+- Reproduccion de experimentos: al estar el codigo en work/lora4/train_mnli.py, permite reproducir el entrenamiento en hardware modesto (una GPU de 5 GB) y comparar resultados.
+- Base para reentrenamiento: punto de partida para un ajuste con holdout barajado correctamente, que corrija el sesgo hacia neutral y la ausencia de predicciones de contradiccion.
+- Filtrado de pares en experimentos de investigacion: en entornos controlados y con supervision humana, puede usarse para separar entailment de no-entailment, ya que esa distincion la aprende razonablemente, aunque no debe confiarse en su clase neutral ni en contradiccion.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre 64 filas retenidas, respuesta de una palabra, exact-match sobre la primera palabra:
+| Conjunto de evaluacion | Modelo base | Con LoRA | Nota |
+|---|---|---|---|
+| Slice adyacente al entrenamiento (64 filas) | 40,6% | 87,5% | Optimista: filas adyacentes a las de entrenamiento |
+| Filas realmente frescas (60 filas) | No disponible | 46,7% (28/60) | Distribucion: neutral 35, entailment 22, contradiction 0 |
 
-| Metrica | Base (sin adaptador) | + LoRA |
-|---|---|---|
-| Precision (accuracy) | 26/64 (40,6%) | 56/64 (87,5%) |
-| Perplejidad de completado | 41,88 | 1,14 |
-| Perplejidad (256 filas completas) | no disponible | 1,21 |
-
-El modelo base puntua 40,6% por pura probabilidad previa (responde `neutral` casi siempre), sin leer el par. El adaptador eleva la precision en formato estricto de 40,6% a 87,5% y reduce la perplejidad de completado de 41,88 a 1,14. No se han publicado resultados en benchmarks estandar de NLI (MNLI dev/test, SNLI, etc.) en la informacion disponible.
+En la evaluacion fresca el adaptador predice 35 veces neutral, 22 veces entailment y ninguna vez contradiction, lo que confirma un sesgo fuerte hacia neutral y una practica ausencia de la clase contradiccion. No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador anade ~4 MB de pesos; el modelo base Qwen2.5-0.5B en fp16 ocupa aproximadamente 1 GB, y en cuantizacion de 4 bits alrededor de 0,3-0,4 GB. El entrenamiento reportado tuvo un pico de 2,50 GB en fp16.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM para inferencia; el entrenamiento se completo en una Quadro P2200 de 5 GB.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna (GTX 1650, RTX 3060, RTX 4090, etc.) e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: transformers + peft (via `PeftModel.for_causal_lm`); llama.cpp/Ollama requeririan fusionar el adaptador en el modelo base y convertirlo a GGUF; vLLM y TGI no soportan adaptadores PEFT de forma nativa sin fusion previa.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 2,50 GB en fp16 durante el entrenamiento; la inferencia con el adaptador en fp16 requiere un orden de magnitud similar, en torno a 1-3 GB segun el lote.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el autor entreno en una Quadro P2200 de 5 GB.
+- Cabe en GPU de consumo: si, en tarjetas como GTX 1650, RTX 3050, RTX 4060 o superiores.
+- Opciones de despliegue: transformers junto con peft (ruta oficial documentada); el modelo base puede servirse con llama.cpp, Ollama o vLLM, aunque el adaptador LoRA requiere fusion o carga dinamica segun el runtime.
+- Latencia y throughput: no disponibles en la informacion proporcionada; el entrenamiento completo de 1.000 pasos tardo 1.696 segundos en una Quadro P2200.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento NLI | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| mawbt-qwen05b-mnli (este) | ~498M base + 1,08M adaptador | no disponible | LoRA NLI sobre Qwen2.5-0.5B | apache-2.0 | Hugging Face (0 descargas) |
-| Qwen/Qwen2.5-0.5B (base) | ~498M | no disponible | LLM causal generalista | apache-2.0 | Hugging Face |
-| mawbbot/mawbt-qwen05b-squad | ~498M base + adaptador | no disponible | LoRA QA extractiva sobre Qwen2.5-0.5B | apache-2.0 | Hugging Face |
-| mawbbot/mawbt-qwen05b-emotion | ~498M base + adaptador | no disponible | LoRA clasificacion de emociones sobre Qwen2.5-0.5B | apache-2.0 | Hugging Face |
+| MawbT NLI LoRA (este) | 1,08M entrenables sobre 498M base | No disponible | 46,7% en 60 filas frescas (3 clases) | Apache 2.0 | Hugging Face |
+| Qwen2.5-0.5B base | Aproximadamente 498M | No disponible | 40,6% en slice adyacente (sin adaptador) | Apache 2.0 | Hugging Face |
+| Clasificadores NLI dedicados tipo DeBERTa-MNLI | No disponible | No disponible | No disponible en la informacion proporcionada | No disponible | No disponible |
 
-No se dispone de datos de benchmarks comparativos frente a clasificadores NLI dedicados (por ejemplo, modelos tipo DeBERTa ajustados en MNLI) en la informacion proporcionada; la comparativa se limita a los artefactos de la misma cartera MawbT y al modelo base.
+La comparativa con clasificadores NLI especializados no puede completarse con los datos disponibles; se indica como no disponible.
 
 ## Limitaciones y advertencias
 
-- Entrenado sobre solo 2.000 ejemplos de MNLI y evaluado sobre 64 filas retenidas: el conjunto de evaluacion es muy pequeno y las metricas tienen alta varianza; la precision del 87,5% no debe extrapolarse sin validacion adicional.
-- Dataset predominantemente en ingles: el rendimiento en castellano u otros idiomas no esta caracterizado y probablemente sea deficiente.
-- Riesgo de alucinacion: aunque la tarea esta restringida a tres etiquetas, el modelo podria generar texto fuera del vocabulario esperado; el postprocesado debe validar la primera palabra contra `{entailment, neutral, contradiction}`.
-- Sesgos: heredados del modelo base Qwen2.5-0.5B y del dataset MNLI, que contiene sesgos de genero, raza y dominio (textos de generos como ficcion, gobierno y telefonia).
-- Restricciones de licencia: apache-2.0 permite uso comercial, pero debe respetarse tambien la licencia del modelo base Qwen2.5-0.5B (apache-2.0).
-- El adaptador no es autonomo: requiere cargar el modelo base Qwen/Qwen2.5-0.5B; no puede usarse de forma aislada.
-- Sin datos de contexto maximo declarados para el adaptador; se hereda del base, pero no se ha validado el comportamiento en secuencias largas.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso en produccion por terceros.
+- Calidad debil para NLI real de tres clases: 46,7% de acierto en datos frescos, lejos de un clasificador desplegable.
+- Sesgo fuerte hacia la clase neutral: 35 de 60 predicciones frescas fueron neutral.
+- Practicamente nunca predice contradiction: 0 de 60 en la evaluacion fresca.
+- El 87,5% reportado en el log de entrenamiento es enganoso por fuga de datos: la particion de evaluacion es adyacente al entrenamiento y MNLI esta ordenado por historia de origen.
+- Dataset de entrenamiento muy reducido (2.000 filas) para una tarea de tres clases.
+- Idiomas no documentados; el entrenamiento se realizo sobre MNLI, predominantemente en ingles, por lo que el rendimiento en castellano es incierto.
+- Riesgo de alucinacion y de etiquetas fuera del conjunto esperado si el prompt no sigue exactamente la plantilla documentada.
+- Licencia Apache 2.0 permite uso comercial, pero el autor recomienda explicitamente no usarlo como clasificador NLI en produccion.
+- El adaptador requiere cargar el modelo base Qwen2.5-0.5B; no es un modelo autonomo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mawbbot/mawbt-qwen05b-mnli
+- Hugging Face: https://huggingface.co/mawbbot/mawbt-qwen05b-mnli
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
-- Dataset de entrenamiento: https://huggingface.co/datasets/setfit/mnli
-- Adaptador hermano (SQuAD): https://huggingface.co/mawbbot/mawbt-qwen05b-squad
-- Adaptador hermano (xsum): https://huggingface.co/mawbbot/mawbt-qwen05b-xsum-sum
-- Adaptador hermano (emotion): https://huggingface.co/mawbbot/mawbt-qwen05b-emotion
+- Dataset: https://huggingface.co/datasets/setfit/mnli
 - Libreria PEFT: https://github.com/huggingface/peft
+- Repositorio MawbT (referenciado en la model card, ruta work/lora4): no disponible como URL publica en la informacion proporcionada

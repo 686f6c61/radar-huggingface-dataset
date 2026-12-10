@@ -2,105 +2,116 @@
 
 ## Resumen
 
-Qwen3.5-2B-NPU-fraQtl es una cuantizacion Q4_0 en formato GGUF del modelo base Qwen/Qwen3.5-2B, publicada por el colaborador fraQtl a traves de la organizacion qualcomm-ai-hub-community. El objetivo del artefacto es ejecutar un modelo conversacional de aproximadamente 1.880 millones de parametros en la NPU Hexagon de los SoC Snapdragon mediante el backend Hexagon de llama.cpp, manteniendo la fidelidad respecto al modelo original en bf16.
+Qwen3.5-2B-NPU-fraQtl es una cuantización Q4_0 en formato GGUF del modelo Qwen/Qwen3.5-2B, publicada por el contribuidor fraQtl a través del repositorio comunitario qualcomm-ai-hub-community. Su particularidad es que está optimizada para ejecutarse en la NPU Hexagon de los SoC Snapdragon de Qualcomm mediante el backend Hexagon de llama.cpp, lo que la orienta a inferencia on-device en dispositivos edge (móviles, portátiles ARM, plataformas embebidas). El modelo base, de aproximadamente 1.880 millones de parámetros, es un transformer denso de la familia Qwen3.5 orientado a generación de texto, conversación y uso de herramientas.
 
-Frente a una cuantizacion Q4_0 convencional (round-to-nearest), este build aplica redondeo GPTQ ponderado por Hessiana con una importance matrix construida a partir de conversaciones de chat y de uso de herramientas renderizadas con la plantilla de chat de Qwen, ademas de una correccion de escalas plegada en los mismos bytes y tipos. El resultado es un fichero de 1.214.873.792 bytes (unos 1,2 GB) que, segun la model card, altera menos respuestas del modelo original que la alternativa Q4_0 de unsloth en MMLU-Pro.
+La relevancia de esta ficha no reside en el modelo base, sino en el proceso de cuantización: el autor aplica redondeo ponderado por Hessiano (GPTQ) en lugar del redondeo al vecino más cercano, con una matriz de importancia extraída de conversaciones de chat y tool-use renderizadas con la plantilla de chat de Qwen. Además, fija cada tensor al mapa de tipos Q4_0 de unsloth (todos compatibles con Hexagon) e introduce una corrección de escalas plegada en los parámetros almacenados sin aumentar el tamaño del fichero.
 
-El modelo es relevante para el despliegue en dispositivo (edge) con requisitos de memoria muy ajustados y para pipelines de agentes que necesitan tool calling en local. La licencia es Apache 2.0 y el pipeline declarado es text-generation; la model card indica explicitamente que el modelo es solo de texto.
+El resultado es un fichero de 1.214.873.792 bytes que, según las mediciones del autor, se mantiene más cerca del modelo original en bf16 que la alternativa Q4_0 de unsloth, tanto en divergencia KL como en número de respuestas alteradas sobre MMLU-Pro, y ligeramente por delante en tool calling (BFCL v4 live). La licencia Apache 2.0 del modelo base se mantiene.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada del modelo base Qwen/Qwen3.5-2B; no se detalla en la model card) |
+| Arquitectura | Transformer denso (modelo base Qwen3.5-2B); pesos cuantizados en GGUF Q4_0 |
 | Parametros totales | 1.881.825.088 (dato real de safetensors del modelo base) |
-| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_0 (un unico fichero GGUF, todos los tensores fijados al type map Q4_0 de unsloth, compatibles con Hexagon) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q4_0 (unico fichero publicado); todos los tensores fijados al mapa de tipos Q4_0 de unsloth, compatibles con Hexagon |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (fichero Qwen3.5-2B-fraQtl-NPU-Q4_0.gguf, 1.214.873.792 bytes) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (fichero Qwen3.5-2B-fraQtl-NPU-Q4_0.gguf, 1.214.873.792 bytes, sha256 74e137217d9960a5f14b33ffe8290a852380d1ed49548f860c1fa8bd9807ccaa) |
+| Modelo base | Qwen/Qwen3.5-2B (relacion: quantized) |
+| Tarea | text-generation |
+| Repositorio | qualcomm-ai-hub-community (contribuidor: fraQtl) |
+| Tamano del repo | 1,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no es un modelo entrenado desde cero, sino una conversion cuantizada del modelo base Qwen/Qwen3.5-2B. La model card no describe la arquitectura interna del modelo base (numero de capas, dimensiones ocultas, mecanismo de atencion ni ventana de contexto); solo confirma que se trata de un modelo de texto con plantilla de chat propia de Qwen y capacidad de tool calling.
+El modelo subyacente es Qwen3.5-2B, un transformer denso de unos 1.880 millones de parámetros desarrollado por el equipo Qwen. Esta ficha no dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de alineación (RLHF/DPO) del modelo base; esos datos deben consultarse en la model card original de Qwen/Qwen3.5-2B. Lo que sí documenta el autor es el proceso de cuantización, que constituye la aportación técnica de este repositorio.
 
-El metodo de cuantizacion consta de tres pasos declarados: primero, redondeo GPTQ ponderado por Hessiana (Frantar et al., 2022) en lugar de round-to-nearest, con una importance matrix derivada de una mezcla de calibracion de conversaciones de chat y de uso de herramientas renderizadas con la plantilla de chat de Qwen; segundo, fijacion de todos los tensores al type map Q4_0 de unsloth, de modo que todos los tipos sean soportados por Hexagon; tercero, una correccion de escalas hacia el modelo original plegada en las escalas almacenadas, sin cambiar bytes ni tipos. No se documentan datos de entrenamiento adicionales, RLHF ni DPO, porque el trabajo es exclusivamente de compresion.
+La conversión consta de tres pasos. Primero, redondeo ponderado por Hessiano según el método GPTQ (Frantar et al., 2022) en lugar de round-to-nearest, usando una matriz de importancia construida a partir de una mezcla de calibración de conversaciones de chat y de tool-use renderizadas con la plantilla de chat propia de Qwen. Segundo, fijación de todos los tensores al mapa de tipos Q4_0 de unsloth, garantizando que cada tipo sea soportado por el backend Hexagon. Tercero, una corrección de escalas orientada al modelo original, plegada en las escalas almacenadas sin cambiar bytes ni tipos. El fichero resultante ocupa 64 bytes menos que el Q4_0 de unsloth y mantiene el mismo esquema de cuantización.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, heredada del modelo base Qwen3.5-2B.
-- Tool calling / function calling: evaluado con BFCL v4 live (2.251 prompts), con 927 llamadas correctas sobre 1.351 y 605 aciertos sobre 884 en la decision de no llamar.
-- Razonamiento de un solo paso con modo thinking desactivado en las evaluaciones publicadas (la model card indica "thinking off" en MMLU-Pro y BFCL).
-- Respuesta a preguntas de conocimiento general y profesional: 3.401 respuestas correctas sobre 12.032 en MMLU-Pro.
-- Ejecucion en NPU Hexagon de Snapdragon mediante el backend Hexagon de llama.cpp, ademas de CPU y GPU.
-- Capacidades multimodales: no disponible (la model card indica "Text model only").
-- Cobertura multilingue: no disponible.
+- Generación de texto y conversación multi-turno, heredadas del modelo base Qwen3.5-2B.
+- Razonamiento y respuesta a instrucciones; el autor evalúa con el modo de pensamiento desactivado (thinking off) y respuesta por primera letra en MMLU-Pro.
+- Tool calling / function calling: evaluado con BFCL v4 live (2.251 prompts), incluyendo la capacidad de decidir cuándo no invocar una herramienta (605 aciertos de 884 en el conjunto de no-llamada).
+- Ejecución en NPU Hexagon de Snapdragon mediante el backend Hexagon de llama.cpp; también funciona en CPU y GPU con el mismo fichero GGUF.
+- Inferencia on-device y en entornos edge, gracias al tamaño reducido del fichero (aproximadamente 1,2 GB).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Visión, audio o modo de pensamiento explícito: no disponibles en la información proporcionada (el autor evalúa con thinking off, pero no detalla la implementación del modo).
 
 ## Casos de uso
 
-- Asistentes conversacionales en dispositivo: el fichero de 1,2 GB permite mantener un modelo de chat en memoria de un movil o mini-PC con Snapdragon, sin conexion a red, usando llama-cli o el backend Hexagon.
-- Agentes locales con tool calling: las 927 llamadas de herramienta correctas en BFCL v4 live sobre 1.351 lo hacen util para flujos de agente que invocan APIs locales (calendario, ficheros, shell) en entornos sin conectividad.
-- Clasificacion y extraccion de informacion en el borde: preguntas de opcion multiple y tareas de primer token (formato first-letter answer usado en MMLU-Pro) encajan en pipelines de etiquetado y triaje que corren en el dispositivo.
-- Enrutamiento y preprocesado en pipelines mayores: al ocupar solo 1,2 GB, puede convivir con un modelo mayor en la misma maquina y encargarse de la reformulacion de prompts, la seleccion de herramientas o la generacion de borradores.
-- Prototipado rapido de aplicaciones de IA generativa: la invocacion directa con `llama-cli -hf fraQtl/Qwen3.5-2B-NPU-GGUF:Q4_0` reduce el tiempo de puesta en marcha y evita descargar pesos en bf16.
-- Demos y pruebas de regresion de cuantizacion: el repositorio incluye comparaciones pareadas contra unsloth Q4_0 con tests de McNemar, lo que lo convierte en una referencia util para validar pipelines de cuantizacion propios.
-- Inferencia en entornos con restricciones de memoria o energia: al ejecutarse en la NPU Hexagon, reduce el consumo frente a CPU/GPU en dispositivos moviles y embebidos.
+- Asistentes conversacionales on-device: el fichero Q4_0 de 1,2 GB cabe en la memoria de un dispositivo Snapdragon y puede ejecutarse en la NPU Hexagon, permitiendo un asistente local sin conexión y con baja latencia percibida.
+- Automatización de tareas con herramientas en movilidad: el modelo demuestra capacidad de tool calling en BFCL v4 live (927 llamadas correctas de 1.351 y 605 rechazos correctos de 884), lo que lo hace apto para agentes ligeros que invocan APIs locales del dispositivo (calendario, contactos, ajustes).
+- Procesamiento de texto en el borde de la red: clasificación, resumen y extracción de entidades en flujos de datos que no pueden salir del dispositivo por requisitos de privacidad, aprovechando el contexto conversacional del modelo base.
+- Prototipado rápido en portátiles ARM con Snapdragon X: usar llama.cpp con el backend Hexagon para validar pipelines de generación de texto antes de mover cargas a servidores.
+- Evaluación de cuantizaciones para despliegue: el repositorio incluye métricas reproducibles (KL, MMLU-Pro, BFCL v4) que sirven como referencia para comparar estrategias de cuantización en proyectos de ingeniería de modelos.
+- Integración en aplicaciones de escritorio y CLI: mediante `llama-cli -hf fraQtl/Qwen3.5-2B-NPU-GGUF:Q4_0`, se puede incorporar generación de texto local en herramientas de línea de comandos o editores sin depender de servicios en la nube.
+- Chat de soporte técnico de baja complejidad: para consultas acotadas donde el coste de inferencia en la nube no está justificado, el modelo puede resolver respuestas guiadas con la plantilla de chat de Qwen.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (MMLU-Pro con las 12.032 preguntas, thinking off, respuesta de primera letra; BFCL v4 live con 2.251 prompts, greedy, thinking off):
+Datos publicados por el autor. MMLU-Pro con las 12.032 preguntas, thinking off, respuesta por primera letra, todos los ficheros verificados por sha256 y puntuados en la misma ejecución.
 
-| Metrica | Original bf16 | unsloth Q4_0 | fraQtl NPU Q4_0 |
-|---|---|---|---|
-| Bytes del fichero | no disponible | 1.214.873.856 | 1.214.873.792 |
-| MMLU-Pro: respuestas cambiadas vs original | — | 4.315 | 3.663 |
-| MMLU-Pro: respuestas correctas del original rotas | — | 871 | 752 |
-| MMLU-Pro: respuestas correctas | 3.633 | 3.391 | 3.401 |
-| BFCL v4: total | 1.577 | 1.532 | 1.546 |
-| BFCL v4: llamadas de herramienta correctas /1.351 | 955 | 917 | 927 |
-| BFCL v4: aciertos al no llamar /884 | 608 | 601 | 605 |
-| BFCL v4: respuestas rotas vs original | — | 139 | 115 |
+| Fichero | Bytes | Respuestas cambiadas vs original | Respuestas correctas rotas | Correctas |
+|---|---|---|---|---|
+| Original bf16 (Qwen/Qwen3.5-2B) | no disponible | — | — | 3.633 |
+| unsloth Q4_0 | 1.214.873.856 | 4.315 | 871 | 3.391 |
+| fraQtl NPU Q4_0 (este repo) | 1.214.873.792 | 3.663 | 752 | 3.401 |
 
-Comparacion pareada fraQtl vs unsloth Q4_0: respuestas cambiadas 1.322 solo-nuestras frente a 1.974 solo-suyas (McNemar exacto p = 5,5 × 10⁻³⁰; en la mitad de ids pares, 636 frente a 1.028, p = 6 × 10⁻²²); respuestas correctas rotas 266 frente a 385 (p = 3,5 × 10⁻⁶); respuestas correctas 697 frente a 687 (sin diferencia). En BFCL v4, diferencias pareadas frente a unsloth Q4_0: total +14 [cota inferior unilateral del 95 %: −11,3], llamadas +10 [−9,2], rechazos +4 [−12,4]; la cota de rechazos no alcanza el margen de guarda de −12,0 por 0,4 filas.
+Tool calling con BFCL v4 live (bfcl-eval, 2.251 prompts live, greedy, thinking off):
+
+| Fichero | Total | Llamadas correctas /1.351 | Rechazos correctos /884 | Rotas vs original |
+|---|---|---|---|---|
+| Original bf16 | 1.577 | 955 | 608 | — |
+| unsloth Q4_0 | 1.532 | 917 | 601 | 139 |
+| fraQtl NPU Q4_0 (este repo) | 1.546 | 927 | 605 | 115 |
+
+Divergencia KL respecto al original bf16 en 144 ventanas de texto congeladas (tarea = instrucciones + tool calling; general = conocimiento + razonamiento), bootstrap emparejado con intervalos del 95 %:
+
+| Fichero | Comparado con | Cambio KL tarea | KL tarea (este vs comparado) | Cambio KL general | KL general (este vs comparado) | Ventanas con menor KL (tarea / general) |
+|---|---|---|---|---|---|---|
+| NPU Q4_0 74e13721 | unsloth Q4_0 cd70221b | −40,8 % [−42,2; −39,3] | 0,02523 vs 0,04266 | −27,2 % [−30,2; −24,3] | 0,02601 vs 0,03575 | 80/80 · 63/64 |
+
+Diferencias emparejadas frente a unsloth Q4_0: respuestas cambiadas 1.322 solo nuestras frente a 1.974 solo suyas (McNemar exacto p = 5,5 × 10⁻³⁰); respuestas correctas rotas 266 frente a 385 (p = 3,5 × 10⁻⁶); correctas 697 frente a 687 (sin diferencia). En BFCL v4, diferencias totales +14 [−11,3], llamadas +10 [−9,2], rechazos +4 [−12,4]: no significativas, con el límite inferior de rechazos a 0,4 filas del umbral de −12,0 fijado por el autor.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: en torno a 1,2 GB para los pesos en Q4_0, mas overhead de contexto y de runtime de llama.cpp (no cuantificado en la model card).
-- GPU recomendadas: no disponible; el fichero esta pensado para la NPU Hexagon de Snapdragon, y la model card indica que tambien funciona en CPU y GPU.
-- Cabe en GPU de consumo: si, por tamano de pesos; la model card no especifica modelos concretos (RTX 4090, etc.) ni requisitos minimos.
-- Opciones de despliegue: llama.cpp con backend Hexagon para la NPU; llama-cli para CPU/GPU; el resto de runtimes (vLLM, TGI, Ollama) no se mencionan en la informacion disponible.
-- Latencia y throughput: no disponible; la model card senala que este tamano no se ha medido en dispositivo ("Not measured on device for this size").
+- VRAM estimada para inferencia: aproximadamente 1,2 GB para los pesos en Q4_0, más overhead de contexto y de runtime de llama.cpp (no cuantificado en la información disponible).
+- GPU recomendadas: no hay una recomendación explícita del autor; el fichero funciona en CPU y GPU con llama.cpp. Para NPU, requiere un SoC Snapdragon con Hexagon y el backend Hexagon de llama.cpp.
+- Cabe en GPU de consumo: sí, por tamaño (1,2 GB) es compatible con GPUs de consumo con suficiente memoria libre; el autor no especifica modelos concretos.
+- Opciones de despliegue: llama.cpp (backend Hexagon para NPU; CPU y GPU estándar), con invocación directa mediante `llama-cli -hf fraQtl/Qwen3.5-2B-NPU-GGUF:Q4_0`. No se mencionan vLLM, TGI ni Ollama en la información disponible.
+- Latencia y throughput: no medidos en dispositivo para este tamaño según el propio autor ("Not measured on device for this size"). No disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | MMLU-Pro (correctas) | BFCL v4 (total) | Licencia |
-|---|---|---|---|---|---|---|
-| fraQtl Qwen3.5-2B NPU Q4_0 (este) | 1,88 B | no disponible | GGUF Q4_0, 1,21 GB | 3.401 / 12.032 | 1.546 / 2.251 | Apache 2.0 |
-| unsloth Qwen3.5-2B Q4_0 | 1,88 B | no disponible | GGUF Q4_0, 1,21 GB | 3.391 / 12.032 | 1.532 / 2.251 | Apache 2.0 |
-| Qwen3.5-2B bf16 (original) | 1,88 B | no disponible | safetensors bf16 | 3.633 / 12.032 | 1.577 / 2.251 | Apache 2.0 |
+| Modelo | Parametros | Contexto | Cuantizacion | MMLU-Pro (correctas) | BFCL v4 total | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| fraQtl NPU Q4_0 (este repo) | 1.881.825.088 | no disponible | Q4_0 GGUF | 3.401 | 1.546 | Apache 2.0 | Hugging Face (qualcomm-ai-hub-community) |
+| unsloth Q4_0 (Qwen3.5-2B-GGUF) | 1.881.825.088 (mismo base) | no disponible | Q4_0 GGUF | 3.391 | 1.532 | Apache 2.0 | Hugging Face (unsloth) |
+| Qwen/Qwen3.5-2B original bf16 | 1.881.825.088 | no disponible | bf16 | 3.633 | 1.577 | Apache 2.0 | Hugging Face (Qwen) |
 
-No se dispone de datos en la informacion proporcionada para comparar con modelos de otros fabricantes de tamano similar.
+Las tres variantes comparten el mismo modelo base y por tanto el mismo tamaño y licencia; la comparación relevante es la fidelidad al original tras la cuantización, donde el fichero fraQtl reduce las respuestas alteradas y las respuestas correctas rotas frente a unsloth Q4_0, y mejora la KL en tarea y general. No se dispone de comparaciones con modelos de otras familias en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo texto: la model card declara explicitamente "Text model only"; no hay soporte de vision ni audio.
-- Evaluacion limitada: los resultados se circunscriben a MMLU-Pro y BFCL v4 live con thinking off; no se han publicado resultados en otras tareas (codigo, matematicas, generacion libre) ni con thinking activado.
-- Sin medicion en dispositivo: la model card indica que este tamano no se ha medido en la NPU Hexagon, por lo que el rendimiento real en movil no esta verificado.
-- Perdida de fidelidad respecto al original: 752 respuestas correctas del modelo bf16 se rompen en este fichero, y 3.663 respuestas cambian; no es equivalente al modelo original.
-- Cota de rechazo en tool calling: la comparacion pareada frente a unsloth Q4_0 no alcanza el margen de guarda declarado (−12,0) por 0,4 filas, por lo que la equivalencia en la decision de no llamar no queda demostrada estadisticamente.
-- Idiomas no declarados: la model card no lista idiomas soportados, lo que impide garantizar calidad multilingue.
-- Riesgo de alucinacion: inherente a un modelo de 1,88 B de parametros; no se han publicado evaluaciones de factualidad ni de calibracion.
-- Sesgos: no se documentan analisis de sesgo en la informacion disponible.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base y las dependencias (llama.cpp, backend Hexagon) deben verificarse por separado.
-- Dependencia de tooling especifico: la ruta NPU requiere el backend Hexagon de llama.cpp y el type map Q4_0 de unsloth; otros tipos de cuantizacion no estan cubiertos por este build.
+- Solo se ha publicado un build del fichero y las métricas provienen de una única ejecución; no hay mediciones en dispositivo para este tamaño.
+- El modelo es únicamente de texto; no se documentan capacidades de visión ni audio.
+- Los idiomas soportados no están declarados en la información disponible; no se puede garantizar cobertura multilingüe más allá de la del modelo base.
+- La longitud de contexto no está especificada; debe consultarse en la model card de Qwen/Qwen3.5-2B antes de usarlo en producción con ventanas largas.
+- Riesgo de alucinación inherente a un modelo de 2B: en MMLU-Pro el original bf16 acierta 3.633 de 12.032 preguntas (aproximadamente 30 %), por lo que la cuantización no corrige la precisión limitada del base.
+- La cuantización Q4_0 altera respuestas incluso respecto al original: 3.663 respuestas cambiadas y 752 respuestas correctas rotas en MMLU-Pro. En tool calling, el límite inferior de confianza para rechazos queda a 0,4 filas del umbral fijado por el autor, por lo que la paridad con unsloth Q4_0 en esa dimensión no está garantizada estadísticamente.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar los términos del modelo base Qwen3.5-2B y las condiciones del repositorio comunitario de Qualcomm antes de redistribuir.
+- El soporte NPU depende del backend Hexagon de llama.cpp y de un SoC Snapdragon compatible; fuera de ese hardware se ejecuta en CPU/GPU con el rendimiento habitual de llama.cpp.
+- El repositorio tiene 518 descargas y 0 likes en el momento de la consulta, lo que indica una validación comunitaria todavía escasa.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/qualcomm-ai-hub-community/Qwen3.5-2B-NPU-fraQtl
-- Repositorio canonico del colaborador: https://huggingface.co/fraQtl/Qwen3.5-2B-NPU-GGUF
+- Repositorio canónico del contribuidor: https://huggingface.co/fraQtl/Qwen3.5-2B-NPU-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
 - Comparador Q4_0 de unsloth: https://huggingface.co/unsloth/Qwen3.5-2B-GGUF
-- Paper de GPTQ (Frantar et al., 2022): no disponible como enlace en la informacion proporcionada
-- Backend Hexagon de llama.cpp: no disponible como enlace en la informacion proporcionada
-- Imagen del repositorio: https://huggingface.co/fraQtl/Qwen3.5-2B-NPU-GGUF/resolve/main/Qwen3.5-2B-NPU-GGUF.png
+- Paper de referencia del método de redondeo (GPTQ, Frantar et al., 2022): https://arxiv.org/abs/2210.17323
+- llama.cpp (formato GGUF y backend Hexagon): https://github.com/ggml-org/llama.cpp

@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "Ubisoft/ubisoft-laforge-multi4D",
+  "slug": "ubisoft-ubisoft-laforge-multi4d",
+  "author": "Ubisoft",
+  "url": "https://huggingface.co/Ubisoft/ubisoft-laforge-multi4D",
+  "created_at": "2026-12-10T16:27:58.000Z",
+  "updated_at": "2026-12-10T16:41:21.000Z",
+  "license": "ubisoft-ml-license-research-only-copyleft",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "3d",
+    "face",
+    "4d",
+    "mesh",
+    "benchmark",
+    "arxiv:2207.11243",
+    "arxiv:2608.31033",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 47741094940,
+  "storage_human": "47.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Ubisoft | Welcome to the official Ubisoft website",
+      "url": "https://www.ubisoft.com/en-us",
+      "snippet": "Welcome to the official website for Ubisoft, creator of Assassin's Creed, Just Dance, Tom Clancy's video game series, Rayman, Far …Read more"
+    },
+    {
+      "title": "Ubisoft | Ubisoft – Site officiel",
+      "url": "https://www.ubisoft.com/fr-fr",
+      "snippet": "Plongez dans les univers emblématiques d'Ubisoft Rainbow Six Assassin's Creed The Crew Motorfest"
+    },
+    {
+      "title": "Ubisoft Account",
+      "url": "https://account.ubisoft.com/en-US/login",
+      "snippet": "Access your Ubisoft account for seamless gaming experiences and manage your account settings."
+    },
+    {
+      "title": "Ubisoft Store France - Nouveautés et Offres Exclusives",
+      "url": "https://store.ubisoft.com/fr/home",
+      "snippet": "Avec des promos régulières et des offres spéciales, vous pouvez réaliser de bonnes affaires sur les jeux des plus grandes franchises …Read more"
+    },
+    {
+      "title": "Ubisoft — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Ubisoft",
+      "snippet": "Elle est créée en mars 1986 par les cinq frères Guillemot. Ubisoft est détenteur de nombreuses franchises à succès telles que …Read more"
+    }
+  ]
+}

@@ -1,0 +1,94 @@
+{
+  "schema": 2,
+  "id": "giribalaji/spanptr-invoice-qwen3.5-4b",
+  "slug": "giribalaji-spanptr-invoice-qwen3-5-4b",
+  "author": "giribalaji",
+  "url": "https://huggingface.co/giribalaji/spanptr-invoice-qwen3.5-4b",
+  "created_at": "2026-12-10T14:33:03.000Z",
+  "updated_at": "2026-12-10T14:36:23.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "question-answering",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "span-pointer",
+    "extractive",
+    "information-extraction",
+    "key-information-extraction",
+    "invoice",
+    "document-ai",
+    "gst",
+    "lora",
+    "qwen3_5",
+    "question-answering",
+    "en",
+    "base_model:Qwen/Qwen3.5-4B",
+    "base_model:adapter:Qwen/Qwen3.5-4B",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 127480220,
+  "storage_human": "127 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-4B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Invoice field extraction (7 fields)",
+      "dataset": "Private digital invoices, 4,971 held-out documents",
+      "metric": "Present values correct (%)",
+      "value": 99
+    },
+    {
+      "task": "Invoice field extraction (7 fields)",
+      "dataset": "Private digital invoices, 4,971 held-out documents",
+      "metric": "Absent fields left empty (%)",
+      "value": 99.6
+    },
+    {
+      "task": "Invoice field extraction (7 fields)",
+      "dataset": "Private digital invoices, 4,971 held-out documents",
+      "metric": "Overall (%)",
+      "value": 99.1
+    },
+    {
+      "task": "Invoice field extraction (7 fields)",
+      "dataset": "Private digital invoices, 200-document test set",
+      "metric": "Present values correct (%)",
+      "value": 99.3
+    },
+    {
+      "task": "Invoice field extraction (7 fields)",
+      "dataset": "Private digital invoices, 200-document test set",
+      "metric": "Absent fields left empty (%)",
+      "value": 97.6
+    },
+    {
+      "task": "Invoice field extraction (7 fields)",
+      "dataset": "Private digital invoices, 200-document test set",
+      "metric": "Overall (%)",
+      "value": 99.2
+    }
+  ],
+  "sources": []
+}

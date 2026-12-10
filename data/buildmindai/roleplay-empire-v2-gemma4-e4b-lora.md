@@ -2,100 +2,99 @@
 
 ## Resumen
 
-Roleplay-Empire-v2-Gemma4-E4B-LoRA es un adaptador LoRA (PEFT) para generación de texto orientado a roleplay interactivo multijugador y escritura creativa, desarrollado por BuildmindAI. Se construye sobre el modelo base Gemma 4 E4B IT, en su variante de entrenamiento cuantizada a 4 bits de Unsloth (unsloth/gemma-4-E4B-it-unsloth-bnb-4bit), que a su vez deriva del modelo oficial google/gemma-4-E4B-it. El adaptador pesa aproximadamente 0,3 GB, lo que corresponde a los parámetros entrenables del LoRA y no al modelo completo.
+Roleplay-Empire-v2-Gemma4-E4B-LoRA es un adaptador LoRA de tipo PEFT para generación de texto orientada a roleplay interactivo y escritura creativa, desarrollado por BuildmindAI. Se construye sobre el modelo base Gemma 4 E4B IT en su variante de entrenamiento cuantizada a 4 bits de Unsloth, que a su vez deriva del modelo oficial google/gemma-4-E4B-it. El adaptador está pensado para sesiones de rol conversacional donde el modelo asume el papel de narrador y controla los personajes no jugadores (NPC), mientras el usuario decide las acciones y diálogos de su personaje.
 
-El modelo forma parte de una serie de checkpoints (v1 a v5) en la que cada versión explora configuraciones distintas de datos y ajuste. Según la propia model card, v2 es un experimento temprano de ampliación de cobertura multiescenario: al ampliar el corpus de entrenamiento aparecieron respuestas más cortas y una degradación de la consistencia de identidad de los personajes, por lo que el autor lo conserva como referencia histórica y recomienda su versión más reciente (v5, basada en Qwen3-14B) para uso real.
+El modelo se distribuye como adaptador LoRA (no como pesos completos) en formato safetensors, con un tamaño de repositorio de 0,3 GB, y declara soporte para chino e inglés. Según la propia model card, esta versión v2 es un experimento temprano de múltiples escenarios ("multi-setting") que, al ampliar la cobertura del corpus, mostró respuestas más cortas y una consistencia de identidad más débil que versiones posteriores; el autor la conserva como referencia histórica. La serie ha evolucionado hasta v5 sobre Qwen3-14B.
 
-Es relevante ahora como ejemplo de pipeline de ajuste fino ligero sobre Gemma 4 con fines de roleplay, y por la publicación de un benchmark propio de evaluación de roleplay (DRPB v1) con métricas de reglas y evaluación por jueces. No obstante, para este checkpoint concreto no se han publicado resultados de ese benchmark.
+La relevancia de esta ficha es doble: por un lado documenta un caso concreto de ajuste fino de bajo rango sobre un modelo pequeño (E4B, presumiblemente con parámetros efectivos reducidos) para una tarea creativa especializada; por otro, sirve de ejemplo de cómo un autor publica adaptadores con licencia Apache 2.0 y evalúa su rendimiento mediante un benchmark propio de roleplay (DRPB v1). No se dispone de información sobre arquitectura interna detallada, número exacto de parámetros ni longitud de contexto en la documentación proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Gemma 4, modelo base google/gemma-4-E4B-it); adaptador LoRA sobre base cuantizada 4-bit |
-| Parametros totales | no disponible (adaptador LoRA de ~0,3 GB; el cómputo recae sobre el modelo base Gemma 4 E4B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Base de entrenamiento en 4-bit (bnb-4bit, Unsloth); el adaptador se distribuye en safetensors; se menciona conversión a GGUF previa fusión con base sin cuantizar |
-| Idiomas soportados | chino (zh), inglés (en) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (PEFT LoRA); GGUF solo mediante fusión y conversión manual |
+| Arquitectura | Transformer (Gemma 4 E4B IT); el artefacto publicado es un adaptador LoRA PEFT, no un modelo completo. Detalle interno de la arquitectura no disponible |
+| Parametros totales | No disponible (el adaptador LoRA pesa 0,3 GB; el modelo base no declara cifra en la información proporcionada) |
+| Parametros activos | No disponible (no se especifica si el base es MoE; el sufijo E4B sugiere parámetros efectivos reducidos, sin confirmar) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Base de entrenamiento en 4 bits (bnb-4bit vía Unsloth); el adaptador se distribuye en safetensors. GGUF disponible solo en la versión v3, no en esta v2 |
+| Idiomas soportados | Chino (zh) e inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (adaptador LoRA PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA (PEFT) que se aplica sobre Gemma 4 E4B IT, un transformer decoder-only de la familia Gemma 4 de Google. El entrenamiento se realizó sobre la variante del modelo base cuantizada a 4 bits de Unsloth (bnb-4bit), lo que permite ajustar el modelo con requisitos de memoria reducidos. El adaptador resultante se distribuye en formato safetensors y debe cargarse junto al modelo base mediante PeftModel.
+El artefacto publicado es un adaptador LoRA (Low-Rank Adaptation) sobre el modelo Gemma 4 E4B IT, en concreto sobre la variante de entrenamiento de Unsloth cuantizada a 4 bits con bitsandbytes. La model card no detalla el rango del adaptador, las capas objetivo ni los hiperparámetros de entrenamiento. Tampoco se especifica el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO en esta versión concreta (la serie sí incluye una variante v4.2 con DPO, pero no esta v2).
 
-La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO en esta versión (la serie incluye una variante posterior v4.2 con DPO, pero no v2). El enfoque declarado es el roleplay interactivo de "un beat por turno": el modelo describe escena y NPC y avanza un nodo argumental por respuesta, dejando al jugador decidir acciones y diálogos. El autor indica que la ampliación del corpus en esta versión produjo respuestas más cortas y menor consistencia de identidad, lo que sugiere un compromiso entre cobertura de escenarios y fidelidad de personaje.
+La innovación declarada es de naturaleza metodológica y de producto más que arquitectónica: el autor define un benchmark propio, el Donald Roleplay Benchmark v1 (DRPB v1), con dos capas. La capa 1 mide criterios basados en reglas sobre un conjunto de pruebas congelado; la capa 2 emplea dos jueces que evalúan de forma independiente voz del personaje, prosa y subtexto, tensión narrativa y agencia del jugador sobre 18 casos anonimizados. La puntuación combinada pondera ambas capas al 50 %. Esta v2 no tiene resultados publicados en dichas tablas (aparecen con guion), lo que refuerza su carácter de checkpoint histórico. El entrenamiento se orienta a un formato de "1-beat-rp" (un avance de trama por turno), según las etiquetas del repositorio.
 
 ## Capacidades
 
-- Generación de texto narrativo y escritura creativa en chino e inglés.
-- Roleplay interactivo multijugador con formato de "un beat por turno" (1-beat-rp).
-- Interpretación de múltiples personajes (NPC) y descripción de escenas a partir de instrucciones en el mensaje de sistema.
-- Mantenimiento de restricciones narrativas declaradas por el usuario (identidad del jugador, escenario, reglas de la historia).
-- Generación de diálogo y acciones de personaje con control de muestreo recomendado (temperature 0.75, top_p 0.9, top_k 40, repetition_penalty 1.12, presence_penalty 0.3).
-- Soporte de plantilla de chat con desactivación explícita del modo de razonamiento (enable_thinking=False en el ejemplo de la model card).
-- No se documentan capacidades de tool calling, function calling, agentes multi-paso, visión, audio ni matemáticas avanzadas para este checkpoint.
+- Generación de texto narrativo y escritura creativa en chino e inglés, con foco en roleplay interactivo multi-turno.
+- Interpretación de narrador y de personajes no jugadores (NPC), manteniendo la agencia del jugador sobre las acciones de su personaje.
+- Avance controlado de la trama por turnos ("1-beat-rp"), con instrucciones de escena y restricciones narrativas en el mensaje de sistema.
+- Soporte de plantilla de chat mediante `apply_chat_template`, con opción de desactivar el modo de razonamiento (`enable_thinking=False`).
+- Control de muestreo recomendado por el autor: temperature 0,75, top_p 0,9, top_k 40, repetition_penalty 1,12 y presence_penalty 0,3 (esta última solo en runtime GGUF).
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni otras modalidades en la información disponible.
 
 ## Casos de uso
 
-- Roleplay de mesa por turnos: el modelo actúa como narrador y controla NPC mientras el jugador decide acciones; encaja con el formato de un beat por turno descrito por el autor, útil para partidas de rol asistidas por IA.
-- Ficción interactiva y novelas visuales: generación de escenas y diálogos coherentes con un escenario fijado en el mensaje de sistema, adecuado para prototipos de videojuegos narrativos en chino o inglés.
-- Simulación de personajes para entrenamiento de conversación: práctica de diálogo con NPC con personalidad definida, aprovechando la instrucción por system prompt.
-- Escritura creativa asistida: generación de borradores de escenas y subtramas con restricciones de tono y estilo, aunque con la advertencia de respuestas más cortas en esta versión.
-- Evaluación comparativa de ajustes LoRA: al ser un checkpoint histórico de una serie con benchmark propio (DRPB v1), sirve como referencia para estudiar el efecto de ampliar el corpus de entrenamiento en la calidad del roleplay.
-- Experimentación académica con PEFT sobre Gemma 4: ejemplo reproducible de carga de un adaptador LoRA sobre una base cuantizada a 4 bits con Transformers, PEFT y bitsandbytes.
-- Despliegue ligero en local: tras fusionar el LoRA con la base sin cuantizar y convertir a GGUF, puede ejecutarse en llama.cpp o LM Studio para pruebas de roleplay en hardware de consumo (según indica el autor).
+- Sesiones de rol por chat con un narrador automatizado: el modelo recibe en el mensaje de sistema la identidad del jugador, los NPC y las restricciones de escena, y responde a las acciones del usuario avanzando un nodo de trama por turno, gracias a su ajuste específico para "1-beat-rp".
+- Prototipado de videojuegos narrativos: integración como motor de diálogo de NPC en un backend de texto, usando el adaptador sobre el base Gemma 4 E4B para generar respuestas coherentes con un guion y un tono definidos.
+- Escritura creativa asistida en chino e inglés: generación de escenas, diálogos y subtramas con control de voz de personaje, útil para guionistas que trabajan en ambos idiomas.
+- Experimentación académica con LoRA: al ser un adaptador PEFT pequeño (0,3 GB) sobre un base de 4 bits, sirve como caso de estudio reproducible de ajuste fino de bajo rango para tareas creativas.
+- Evaluación comparativa de checkpoints: útil como referencia histórica dentro de la serie Roleplay Empire para estudiar el efecto de ampliar la cobertura del corpus sobre la longitud de respuesta y la consistencia de identidad.
+- Despliegue en entornos con recursos limitados: al requerir solo el adaptador y un base cuantizado a 4 bits, puede ejecutarse en GPUs de consumo mediante Transformers + PEFT, o mediante GGUF si se fusiona y convierte manualmente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible para este checkpoint. La model card incluye la tabla del benchmark DRPB v1 de la serie, pero la fila correspondiente a v2 aparece con guiones (sin datos). Como referencia del benchmark de la serie, los resultados publicados son:
+La model card incluye el benchmark propio DRPB v1, pero esta versión v2 no tiene resultados publicados (aparecen con guion en las tablas). Se reproducen a continuación los datos de las versiones con resultados, como contexto comparativo de la serie; no son resultados de v2.
 
 | Modelo | Layer 1 /100 | Fallos | Caracteres medios | tok/s | Layer 2 /100 | Combinado |
 |---|---:|---:|---:|---:|---:|---:|
 | v5-1beat | 93,65 | 0 | 537,7 | 22,91 | 71,42 | 82,53 |
 | v4.2-dpo | 84,96 | 0 | 409,3 | 21,31 | 42,67 | 63,81 |
-| v4 | 86,60 | 1 | 416,7 | 15,78 | — | — |
+| v4 | 86,60 | 1 | 416,7 | 15,78 | no disponible | no disponible |
 | v3 | 87,15 | 0 | 593,1 | 12,05 | 39,67 | 63,41 |
-| v2 | — | — | — | — | — | — |
+| v2 | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+En la capa 2, la serie reporta para v5-1beat una puntuación de 67,11 (13/18 Top-1) frente a GPT-6.2-sol y 75,72 (17/18 Top-1) frente a Gemini Neon, con una concordancia entre jueces del 77,8 %. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) para este adaptador en la información disponible.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa aproximadamente 0,3 GB; el requisito real de VRAM lo determina el modelo base Gemma 4 E4B.
-- Con la base cuantizada a 4 bits (bnb-4bit) el conjunto puede cargarse con device_map="auto"; se requiere un runtime compatible con bitsandbytes.
-- GPU recomendadas: no disponible de forma específica para este checkpoint; por tamaño de base (E4B) es plausible su ejecución en GPU de consumo con cuantización, pero el autor no publica cifras de VRAM ni modelos de GPU concretos.
-- Despliegue: Transformers + PEFT + Accelerate (con bitsandbytes para la base 4-bit); para llama.cpp o LM Studio es necesario fusionar el LoRA con la base sin cuantizar y convertir a GGUF con un script compatible con Gemma 4.
-- Latencia y throughput: no disponible para v2; la tabla del benchmark de la serie reporta tok/s para otras versiones (12,05 a 22,91 tok/s), dependientes de hardware y runtime.
+- El adaptador LoRA ocupa 0,3 GB; el consumo real depende del modelo base Gemma 4 E4B IT. Al usar la variante de entrenamiento en 4 bits, la VRAM necesaria para inferencia es sustancialmente menor que con pesos completos en fp16, aunque no se proporciona una cifra exacta.
+- GPU recomendadas: no especificadas por el autor. Por el tamaño del base y la cuantización a 4 bits, es plausible su ejecución en GPUs de consumo (por ejemplo, RTX 4090 o superiores), pero esta afirmación no está confirmada en la documentación.
+- Cabe en GPU de consumo: probable con el base en 4 bits, sin cifra oficial de VRAM.
+- Despliegue: Transformers + PEFT + Accelerate con soporte de Gemma 4 y bitsandbytes; llama.cpp o LM Studio solo tras fusionar el LoRA en el base sin cuantizar y convertir a GGUF con un script compatible con Gemma 4 (la v3 ofrece GGUF listo para usar).
+- Latencia y throughput: no disponibles para v2. Como referencia de la serie, v5-1beat reporta 22,91 tok/s, aunque el autor advierte que la medición depende de hardware y runtime.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento DRPB v1 (combinado) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Roleplay-Empire-v2-Gemma4-E4B-LoRA | LoRA sobre Gemma 4 E4B | no disponible | sin datos | no disponible | Hugging Face (PEFT) |
-| Roleplay-Empire-v3-Gemma4-E4B | Gemma 4 E4B | no disponible | 63,41 | no disponible | Hugging Face (incluye GGUF) |
-| Roleplay-Empire-v5-Qwen3-14B | Qwen3-14B | no disponible | 82,53 | no disponible | Hugging Face |
-| Gemma 4 E4B IT (base) | E4B | no disponible | no evaluado en DRPB | licencia de Google (no detallada aquí) | Hugging Face |
+| Roleplay-Empire-v2 (este) | Adaptador sobre Gemma 4 E4B | No disponible | Roleplay zh/en, LoRA | Apache 2.0 | PEFT safetensors |
+| Roleplay-Empire-v5-Qwen3-14B | Base Qwen3-14B | No disponible | Roleplay, flagship de la serie | No indicada en la información | No disponible |
+| Roleplay-Empire-v3-Gemma4-E4B | Base Gemma 4 E4B | No disponible | Roleplay, con GGUF listo | No indicada en la información | GGUF y pesos |
 
-La comparativa se limita a los checkpoints de la misma serie porque no se dispone de datos de benchmarks de modelos de roleplay externos en la información proporcionada.
+La comparación con alternativas externas a la serie (otros adaptadores de roleplay o modelos base pequeños) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Checkpoint histórico: el propio autor indica que la ampliación del corpus provocó respuestas más cortas y una degradación de la consistencia de identidad de los personajes; recomienda usar versiones posteriores para producción.
-- Sin resultados de benchmark publicados para v2 en el DRPB v1, por lo que no hay evidencia cuantitativa de su calidad relativa.
+- Checkpoint histórico: el propio autor advierte de que ampliar la cobertura del corpus provocó respuestas más cortas y menor consistencia de identidad; no se recomienda como versión de producción.
 - Idiomas limitados a chino e inglés; no se documenta soporte de castellano.
-- Licencia no disponible: no puede confirmarse el uso comercial ni las condiciones de redistribución; debe verificarse antes de cualquier despliegue.
-- Riesgo de alucinación y de deriva de personaje inherente a los modelos de roleplay ajustados con LoRA sobre bases cuantizadas.
-- El adaptador requiere el modelo base correcto (Gemma 4 E4B IT y su variante Unsloth 4-bit); no es un modelo autónomo.
-- Para usar en llama.cpp o LM Studio hay que fusionar y convertir manualmente; no se distribuye GGUF de esta versión.
-- Los sesgos del modelo base Gemma 4 no se documentan en esta ficha y persisten en el adaptador.
+- Riesgo de alucinación y de deriva de personaje inherente a la generación creativa; la evaluación DRPB v1 es un benchmark propio del autor, no un estándar independiente.
+- No hay resultados de benchmarks estándar ni de esta versión en el benchmark propio, lo que dificulta la comparación objetiva.
+- La licencia del adaptador es Apache 2.0, pero el uso comercial está condicionado por la licencia del modelo base Gemma 4, que debe verificarse por separado.
+- Para usar GGUF hay que fusionar y convertir manualmente; la v2 no incluye artefacto GGUF.
+- `presence_penalty` no está disponible en el `generate` estándar de Transformers; solo se aplica en runtime GGUF.
+- Sin datos de contexto máximo, sesgos conocidos ni comportamiento en dominios sensibles.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/BuildmindAI/Roleplay-Empire-v2-Gemma4-E4B-LoRA
-- Modelo base de entrenamiento (Unsloth 4-bit): https://huggingface.co/unsloth/gemma-4-E4B-it-unsloth-bnb-4bit
-- Modelo original de Google: https://huggingface.co/google/gemma-4-E4B-it
-- Versión anterior v1: https://huggingface.co/BuildmindAI/Roleplay-Empire-v1-Gemma4-E4B-LoRA
-- Versión posterior v3 (con GGUF): https://huggingface.co/BuildmindAI/Roleplay-Empire-v3-Gemma4-E4B
+- Hugging Face del modelo: https://huggingface.co/BuildmindAI/Roleplay-Empire-v2-Gemma4-E4B-LoRA
+- Modelo base de entrenamiento: https://huggingface.co/unsloth/gemma-4-E4B-it-unsloth-bnb-4bit
+- Modelo upstream: https://huggingface.co/google/gemma-4-E4B-it
+- Versión v1: https://huggingface.co/BuildmindAI/Roleplay-Empire-v1-Gemma4-E4B-LoRA
+- Versión v3 (con GGUF): https://huggingface.co/BuildmindAI/Roleplay-Empire-v3-Gemma4-E4B
 - Versión v4: https://huggingface.co/BuildmindAI/Roleplay-Empire-v4-Qwen3-14B
-- Versión v4.2 con DPO: https://huggingface.co/BuildmindAI/Roleplay-Empire-v4.2-Qwen3-14B-DPO
-- Versión más reciente v5 (Qwen3-14B): https://huggingface.co/BuildmindAI/Roleplay-Empire-v5-Qwen3-14B
+- Versión v4.2 (DPO): https://huggingface.co/BuildmindAI/Roleplay-Empire-v4.2-Qwen3-14B-DPO
+- Versión v5 (flagship): https://huggingface.co/BuildmindAI/Roleplay-Empire-v5-Qwen3-14B

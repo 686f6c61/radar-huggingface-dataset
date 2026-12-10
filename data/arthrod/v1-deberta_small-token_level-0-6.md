@@ -2,109 +2,101 @@
 
 ## Resumen
 
-`arthrod/v1-deberta_small-token_level-0-6` es un modelo de clasificacion de tokens (token-level) construido con la libreria GLiNER sobre el backbone `microsoft/deberta-v3-small`, desarrollado por el usuario de Hugging Face arthrod. Su objetivo declarado era la deteccion zero-shot de informacion personal identificable (PII) en portugues de Brasil e ingles, entrenado **desde cero** sobre un corpus sintetico de aproximadamente 1,03 millones de ejemplos. El propio autor lo etiqueta como `legacy` y `failed-run`.
+`v1-deberta_small-token_level-0-6` es un modelo de clasificación de tokens (token classification) publicado por el usuario arthrod en Hugging Face, basado en `microsoft/deberta-v3-small` y orientado a la detección de información personal identificable (PII) y reconocimiento de entidades nombradas (NER) en portugués de Brasil e inglés. Se distribuye bajo la librería GLiNER, un framework de extracción de entidades de tipo zero-shot que combina un encoder transformer con una cabeza de clasificación token-level. El repositorio ocupa 21,6 GB e incluye pesos en formato PyTorch (`pytorch_model.bin`) y una exportación ONNX.
 
-La relevancia de esta ficha no es tecnica en el sentido habitual: el modelo **no funciona**. El run de entrenamiento registro una `train loss`, `eval loss` y `grad-norm` de exactamente 0,0 desde el paso 10 hasta el paso 17.000, y la unica evaluacion registrada le otorgo 0,0000 en todas las metricas. Se conserva unicamente como registro historico y material forense para depurar el fallo, no como artefacto utilizable.
+El dato más importante de esta ficha es que el propio autor lo marca explícitamente como un **entrenamiento fallido** y desaconseja su uso: la pérdida de entrenamiento, la pérdida de evaluación y la norma del gradiente se registraron como exactamente 0.0 desde el paso 10 hasta el paso 17.000, y el único benchmark disponible le otorgó 0.0000 en todas las métricas. El run se detuvo por un fallo de un worker del DataLoader en el paso 17.000 de los 60.000 previstos. Por tanto, el modelo no produce predicciones útiles y se conserva únicamente como registro histórico.
 
-El autor recomienda explicitamente no usarlo y redirige a sus alternativas actuales para PII en pt-BR: `arthrod/gliner-mmbert-small-ptbr-pii-full-3x-v1` y `arthrod/gliner-opf-ptbr-pii-v1`. El repositorio ocupa 21,6 GB, aunque el fichero de pesos real (forma parte de un push intermedio de entrenamiento) pesa 617 MB.
+El interés de esta ficha es, por tanto, documental y de aprendizaje: ilustra un caso de fallo silencioso en el entrenamiento de modelos GLiNER desde cero, con pérdida nula y pesos que nunca se actualizaron de forma significativa. Para detección de PII en portugués de Brasil, el autor redirige a sus modelos actuales de la suite (`gliner-mmbert-small-ptbr-pii-full-3x-v1` y `gliner-opf-ptbr-pii-v1`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder DeBERTa-v3 (atención desenredada, variante small), con cabecera de clasificacion de tokens de GLiNER; entrenamiento token-level desde cero |
-| Parametros totales | No disponible en la model card; el modelo base `microsoft/deberta-v3-small` tiene ~141 M segun especificaciones publicas (44 M de backbone + ~98 M de embeddings) |
+| Arquitectura | Transformer encoder (DeBERTa-v3-small) con cabeza GLiNER token-level |
+| Parametros totales | No disponible (el checkpoint pesa 617 MB en `pytorch_model.bin`; DeBERTa-v3-small tiene del orden de 140M de parametros, pero no se confirma en la informacion) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la model card; el modelo base DeBERTa-v3-small usa 512 tokens |
-| Tipos de cuantizacion | No se documentan cuantizaciones; pesos en float32 (`pytorch_model.bin`) y exportacion ONNX sin cuantizar |
-| Idiomas soportados | Portugues (pt, con enfasis en pt-BR) e ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`pytorch_model.bin`, 617 MB) y ONNX (`onnx/model.onnx`, opset 19, 618 MB); tokenizer SentencePiece de DeBERTa-v3 (`tokenizer.json`, `tokenizer_config.json`) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (solo se mencionan pesos PyTorch y exportacion ONNX) |
+| Idiomas soportados | Portugues (pt) e ingles (en); el autor enfatiza portugues de Brasil (pt-BR) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `pytorch_model.bin` (PyTorch) y `onnx/model.onnx` (opset 19) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un encoder transformer DeBERTa-v3-small de `microsoft/deberta-v3-small` con `vocab_size` de 128.100 segun la configuracion corregida el 2026-03-19. Sobre ese backbone se aplico una cabecera token-level de GLiNER, con la particularidad de que el run partia de `prev_path: "none"`, es decir, sin inicializar desde un checkpoint GLiNER previo: se intento entrenar el esquema completo desde cero. El entrenamiento se ejecuto en una unica GPU MI300X entre el 24 y el 25 de febrero de 2026, dentro del run `h-gliner-token-full-v1` (config `configs/vanilla_h.yaml`), sobre el mismo corpus sintetico de PII de ~1,03 M de ejemplos usado por `arthrod/v1-deberta_large-token_level-1-7`.
+El modelo parte de `microsoft/deberta-v3-small`, un encoder transformer con tokenizador SentencePiece, y le añade una cabeza de clasificación token-level propia de GLiNER para la extracción de entidades. El entrenamiento se realizó desde cero sobre el encoder (`prev_path: "none"`), es decir, sin inicializar desde un checkpoint GLiNER previo, usando el mismo corpus sintético de PII de aproximadamente 1,03 millones de ejemplos que el modelo hermano `v1-deberta_large-token_level-1-7`. El run, denominado `h-gliner-token-full-v1` (config `configs/vanilla_h.yaml`), se ejecutó en una única GPU AMD MI300X entre el 24 y el 25 de febrero de 2026, en paralelo con el run del modelo large.
 
-El run estaba planificado para 60.000 pasos, pero se detuvo en el paso 17.000 al caerse un worker del DataLoader; el Trainer habia ido publicando checkpoints cada 500 pasos. El problema de fondo es que la perdida y la norma del gradiente fueron identicamente 0,0 desde el paso 10, de modo que los pesos nunca se actualizaron con un objetivo funcional. La causa raiz no se confirmo; el log de experimento `arthrod/attempt_vanilla` senala dos sospechosos: pasar `prev_path: "none"` como cadena de texto y un `class_token_index` fijado en el codigo. No hubo RLHF, DPO ni ninguna fase de alineamiento. Historicamente, la carga del modelo fallaba con el error "Saved embeddings (128100) vs model expects (128004)", resuelto al fijar `vocab_size=128100` en `gliner_config.json`.
+El entrenamiento fue un fracaso técnico: la pérdida de entrenamiento, la pérdida de evaluación y la norma del gradiente permanecieron en 0.0 exacto desde el paso 10 hasta el paso 17.000, lo que indica que los pesos nunca se actualizaron con un objetivo funcional. El proceso se interrumpió por un crash de un worker del DataLoader en el paso 17.000 de los 60.000 planificados. El autor documenta dos causas plausibles en el repositorio `arthrod/attempt_vanilla`: el paso de `prev_path: "none"` como cadena de texto y un `class_token_index` codificado a fuego. La causa raíz nunca se confirmó. No se menciona RLHF, DPO ni ninguna innovación de decodificación.
 
 ## Capacidades
 
-- Generacion de texto: no aplica; es un modelo de clasificacion de tokens, no generativo.
-- Extraccion de entidades (NER) zero-shot mediante esquema textual de etiquetas: capacidad **nominal** de GLiNER, no funcional en este checkpoint.
-- Deteccion de PII en portugues de Brasil (CPF, CNPJ, correo, telefono y similares segun el esquema del corpus): objetivo declarado del entrenamiento, no alcanzado.
-- Capacidad multilingue limitada a pt (pt-BR) e ingles.
-- Tool calling / function calling: no soportado.
-- Soporte de agentes y razonamiento multi-paso: no soportado.
-- Vision, audio o modo de pensamiento: no soportado.
-- Estado real verificado: la unica evaluacion registrada devuelve 0,0000 en todas las metricas y las predicciones esperadas son vacias o sin sentido.
+- En teoría, el pipeline declarado es `token-classification` con GLiNER, orientado a NER y detección de PII.
+- Idiomas declarados: portugués (pt) e inglés (en), con énfasis en portugués de Brasil.
+- No se documenta soporte de tool calling ni de function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso.
+- No se documenta modo thinking, visión, audio ni otras capacidades especiales.
+- En la práctica, el autor indica que el modelo **no funciona**: las predicciones son vacías o sin significado. El benchmark registrado le otorga 0.0000 en todas las métricas.
 
 ## Casos de uso
 
-- Analisis forense de runs fallidos: el repositorio documenta un caso reproducible de perdida y grad-norm en cero durante 17.000 pasos, util para estudiar como diagnosticar objetivos que no propagan gradiente en entrenamientos GLiNER.
-- Auditoria de configuraciones de GLiNER: `gliner_config.json` sirve como ejemplo practico del desajuste `vocab_size` entre pesos guardados (128100) y valor esperado por la libreria (128004), y de su correccion.
-- Baseline negativo de control: al puntuar 0,0000 de forma consistente, puede emplearse como cota inferior trivial en comparaciones contra los modelos de PII pt-BR de la suite actual del mismo autor.
-- Validacion de pipelines de exportacion ONNX: el artefacto `onnx/model.onnx` (opset 19, 618 MB) permite probar rutas de carga y ejecucion en ONNX Runtime con un modelo cuyo comportamiento es conocido y no util.
-- Formacion y docencia sobre reproducibilidad: ilustra como un fallo de DataLoader puede terminar un run parcialmente, como se comportan los push intermedios del Trainer y por que no deben publicarse checkpoints sin evaluacion.
-- Reutilizacion del tokenizer: el tokenizer SentencePiece de DeBERTa-v3 incluido puede reutilizarse en prototipos de tokenizacion pt/en independientemente del estado de los pesos.
-- Para cualquier uso productivo real de deteccion de PII en pt-BR debe recurrirse a los modelos recomendados por el autor, no a este checkpoint.
+- Forense de entrenamiento: cargar el checkpoint para inspeccionar cómo se comporta un modelo con pérdida nula y verificar que las predicciones son vacías o degeneradas; útil para depurar pipelines de GLiNER.
+- Reproducción de fallos: servir como referencia negativa en experimentos sobre causas de pérdida cero en entrenamientos desde cero con `prev_path: "none"`.
+- Auditoría de configuraciones: comparar `gliner_config.json` y `training_args.bin` con los de runs exitosos para identificar diferencias de configuración.
+- Validación de exportaciones ONNX: usar `onnx/model.onnx` como caso de prueba de un grafo exportado desde un modelo degenerado.
+- Docencia y divulgación: ejemplo real de fallo silencioso en el que las métricas de entrenamiento no alertan del problema.
+- No se recomienda ningún caso de uso en producción, atención al cliente, generación de código ni análisis de datos reales, porque el modelo no produce extracciones fiables.
 
 ## Benchmarks y rendimiento
 
-La model card indica que el unico benchmark registrado puntuo 0,0000 en todas las metricas (procedente del barrido de febrero de 2026 recogido en `arthrod/gliner_eval_folder`). No se detallan los nombres de las metricas ni los conjuntos de evaluacion empleados.
+El autor indica que el único benchmark registrado le otorgó 0.0000 en todas las métricas. No se detallan los conjuntos de evaluación ni las métricas concretas en la información disponible.
 
-| Evaluacion | Resultado |
+| Metrica | Resultado |
 |---|---|
-| Unico benchmark registrado (metricas no especificadas) | 0,0000 en todas las metricas |
+| Benchmark unico registrado (metricas no detalladas) | 0.0000 en todas las metricas |
 
-No se han publicado resultados adicionales de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks útiles en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en float32, los pesos ocupan 617 MB, por lo que la inferencia cabe en aproximadamente 1,5-2 GB de VRAM con overhead de activaciones y runtime; la exportacion ONNX ocupa 618 MB.
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM es suficiente a nivel de memoria, dado el tamano del modelo; el entrenamiento original se ejecuto en una AMD MI300X.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna (RTX 3060, RTX 4090, etc.), aunque el modelo no produce resultados utiles.
-- Opciones de despliegue: libreria GLiNER mediante `GLiNER.from_pretrained()` y ONNX Runtime para el fichero `onnx/model.onnx`. No hay GGUF, por lo que no es desplegable en llama.cpp ni en Ollama; tampoco se documenta soporte de vLLM ni TGI (no aplica a clasificacion de tokens con cabecera GLiNER).
-- Latencia y throughput estimados: no disponible.
-- Nota: el repositorio ocupa 21,6 GB por el historial de revisiones LFS; la descarga selectiva con `allow_patterns=["gliner_config.json", "pytorch_model.bin", "tokenizer*.json"]` reduce el peso a ~617 MB.
+- VRAM estimada para inferencia: no disponible con precisión; el checkpoint PyTorch pesa 617 MB y la exportación ONNX 618 MB, por lo que en fp32 cabría en GPUs consumer con 4 GB o más, pero al tratarse de un modelo no funcional la estimación carece de interés práctico.
+- GPU recomendadas: no aplica para uso real; el entrenamiento se ejecutó en una AMD MI300X.
+- GPU consumer: el tamaño de pesos permitiría cargarlo en tarjetas como RTX 3060 o superiores, pero no se recomienda.
+- Opciones de despliegue: el autor solo documenta la carga mediante `gliner.GLiNER.from_pretrained` con `snapshot_download`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque | Estado | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Estado |
 |---|---|---|---|---|---|
-| `arthrod/v1-deberta_small-token_level-0-6` | GLiNER token-level sobre DeBERTa-v3-small, desde cero | Fallido (loss 0,0; metricas 0,0000) | pt, en | Apache 2.0 | Publico, no utilizable |
-| `arthrod/gliner-mmbert-small-ptbr-pii-full-3x-v1` | GLiNER sobre mmBERT-small, PII pt-BR | Recomendado por el autor como sustituto | pt-BR | No disponible en la informacion proporcionada | Publico |
-| `arthrod/gliner-opf-ptbr-pii-v1` | Fine-tune del OpenAI Privacy Filter para PII pt-BR | Suite actual | pt-BR | No disponible en la informacion proporcionada | Publico |
-| `arthrod/v1-deberta_large-token_level-1-7` | GLiNER token-level sobre `knowledgator/gliner-pii-large-v1.0`, 8.000 pasos | Legacy con metricas de evaluacion disponibles | pt, en | No disponible en la informacion proporcionada | Publico |
-
-No se dispone de datos de parametros, contexto ni rendimiento numerico de los modelos comparados en la informacion proporcionada, por lo que la comparacion se limita al enfoque, estado y disponibilidad.
+| `arthrod/v1-deberta_small-token_level-0-6` | No disponible (checkpoint de 617 MB) | No disponible | 0.0000 en todas las metricas | Apache-2.0 | Fallido, no usar |
+| `arthrod/v1-deberta_large-token_level-1-7` | No disponible | No disponible | Tiene metricas de evaluacion (no detalladas) | No disponible | Legacy, con evaluacion |
+| `arthrod/gliner-mmbert-small-ptbr-pii-full-3x-v1` | No disponible | No disponible | No disponible | No disponible | Recomendado por el autor para PII pt-BR |
+| `arthrod/gliner-opf-ptbr-pii-v1` | No disponible | No disponible | No disponible | No disponible | Recomendado por el autor para PII pt-BR |
 
 ## Limitaciones y advertencias
 
-- **Modelo no funcional**: el autor lo marca como "failed run: do not use". La perdida y la norma del gradiente fueron exactamente 0,0 del paso 10 al 17.000, y la unica evaluacion registrada da 0,0000 en todas las metricas.
-- **Entrenamiento incompleto**: el run planificado para 60.000 pasos se aborto en el 17.000 por la caida de un worker del DataLoader.
-- **Causa raiz sin confirmar**: solo se apuntan dos hipotesis (`prev_path: "none"` como cadena y un `class_token_index` fijado), sin verificacion publicada.
-- **Riesgo de salidas vacias o sin sentido**: cargar el modelo no garantiza predicciones utiles; la propia model card indica que se espere una salida vacia o carente de significado.
-- **Problema historico de carga**: hasta la correccion de `gliner_config.json` del 2026-03-19, la carga fallaba por desajuste de `vocab_size` (128100 frente a 128004).
-- **Sesgos**: no hay informacion sobre sesgos; al no haberse entrenado con un objetivo funcional, no puede caracterizarse su comportamiento.
-- **Alucinacion**: no aplica en el sentido generativo (no produce texto libre), pero si en forma de etiquetas espurias si los pesos se cargan en produccion por error.
-- **Idiomas**: solo pt (pt-BR) e ingles; el rendimiento real en cualquiera de los dos es nulo.
-- **Licencia**: Apache 2.0 permitiria uso comercial, pero el modelo no es apto para produccion por su estado funcional.
-- **Placeholder en la configuracion**: `gliner_config.json` contiene el literal `<HUB_TOKEN>` en el campo `hub_token`, lo que debe revisarse antes de cualquier uso.
-- **Para PII en pt-BR en produccion**, utilizar los modelos recomendados: `arthrod/gliner-mmbert-small-ptbr-pii-full-3x-v1` o `arthrod/gliner-opf-ptbr-pii-v1`.
+- El modelo no funciona: pérdida de entrenamiento, evaluación y norma del gradiente a 0.0 desde el paso 10 hasta el 17.000, y benchmark de 0.0000 en todas las métricas.
+- El autor lo etiqueta como `legacy` y `failed-run`, y advierte explícitamente "do not use".
+- Riesgo alto de predicciones vacías o sin significado; no es apto para producción ni para datos reales.
+- El entrenamiento se interrumpió en el paso 17.000 de 60.000 por un crash del DataLoader.
+- La causa raíz del fallo nunca se confirmó; se sospecha de `prev_path: "none"` como cadena y de un `class_token_index` codificado a fuego.
+- El repositorio contiene un `hub_token` con el placeholder literal `<HUB_TOKEN>` en `gliner_config.json`, lo que puede afectar a la carga.
+- Hubo un problema de carga histórico por desajuste entre embeddings guardados (128100) y esperados (128004), corregido el 2026-03-19 ajustando `vocab_size` a 128100.
+- Aunque la licencia es Apache-2.0, la licencia no compensa la falta de funcionalidad del modelo.
+- El sufijo `0-6` del nombre del repositorio no está explicado en ninguna parte.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/arthrod/v1-deberta_small-token_level-0-6
-- URL original (redirige al anterior): https://huggingface.co/arthrod/h-gliner-token-full-v1
 - Modelo base: https://huggingface.co/microsoft/deberta-v3-small
-- Log de experimento del run: https://huggingface.co/arthrod/attempt_vanilla
-- Sustituto recomendado (mmBERT-small, PII pt-BR): https://huggingface.co/arthrod/gliner-mmbert-small-ptbr-pii-full-3x-v1
-- Alternativa OpenAI Privacy Filter para PII pt-BR: https://huggingface.co/arthrod/gliner-opf-ptbr-pii-v1
-- Modelos Ettin de la suite actual: https://huggingface.co/arthrod/gliner-ettin-68m-ptbr-pii-full-3x-v1, https://huggingface.co/arthrod/gliner-ettin-68m-ptbr-pii-top50k-v1, https://huggingface.co/arthrod/gliner-ettin-32m-ptbr-pii-full-3x-v1
-- Modelo relacionado (DeBERTa-large token-level): https://huggingface.co/arthrod/v1-deberta_large-token_level-1-7
-- Modelo relacionado (checkpoints legacy): https://huggingface.co/arthrod/c3750-mdeberta_base-vanilla-1-2, https://huggingface.co/arthrod/c5k-deberta_base-token_level-1-2, https://huggingface.co/arthrod/v0-ettin68m-token_level-0-3
-- Dataset de benchmark de la suite actual: https://huggingface.co/datasets/arthrod/gliner-opf-ptbr-pii-bench-v1
-- Dataset de revision comparativa de salidas GLiNER: https://huggingface.co/datasets/arthrod/gliner_review_comparison
-- Dataset del barrido de evaluacion (origen de las metricas de los repos legacy): https://huggingface.co/datasets/arthrod/gliner_eval_folder
+- Log del experimento: https://huggingface.co/arthrod/attempt_vanilla
+- Modelo recomendado para PII pt-BR (mmBERT-small): https://huggingface.co/arthrod/gliner-mmbert-small-ptbr-pii-full-3x-v1
+- Modelo recomendado para PII pt-BR (OpenAI Privacy Filter): https://huggingface.co/arthrod/gliner-opf-ptbr-pii-v1
+- Modelo hermano legacy (DeBERTa-large): https://huggingface.co/arthrod/v1-deberta_large-token_level-1-7
+- Modelos Ettin de la suite actual: https://huggingface.co/arthrod/gliner-ettin-68m-ptbr-pii-full-3x-v1 y https://huggingface.co/arthrod/gliner-ettin-32m-ptbr-pii-full-3x-v1
+- Checkpoints Ettin top50k: https://huggingface.co/arthrod/gliner-ettin-68m-ptbr-pii-full-3x-v1-checkpoints/tree/main/gliner-ettin-68m-ptbr-pii-top50k-v1
+- Benchmark de la suite actual: https://huggingface.co/datasets/arthrod/gliner-opf-ptbr-pii-bench-v1
+- Dataset de comparación de salidas GLiNER: https://huggingface.co/datasets/arthrod/gliner_review_comparison
 - Demo interactiva de la suite actual: https://huggingface.co/spaces/arthrod/gliner-opf-ptbr-pii-demo
-- Nota sobre la busqueda web: los resultados obtenidos no guardan ninguna relacion con el modelo; tratan sobre artrodesis (fusion vertebral) en fuentes medicas en frances y espanol, por lo que no se incluyen como referencias.
+- Modelo legacy mDeBERTa-v3-base span: https://huggingface.co/arthrod/c3750-mdeberta_base-vanilla-1-2
+- Modelo legacy DeBERTa-base token-level: https://huggingface.co/arthrod/c5k-deberta_base-token_level-1-2
+- Modelo legacy Ettin-68M token-level: https://huggingface.co/arthrod/v0-ettin68m-token_level-0-3

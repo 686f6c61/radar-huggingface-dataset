@@ -2,107 +2,96 @@
 
 ## Resumen
 
-transaction-routing-encoder es un clasificador de texto de tres clases (other, paycheck, rent) construido sobre el encoder sentence-transformers/all-MiniLM-L6-v2 y exportado a ONNX con cuantización dinámica int8. Lo desarrolla kirankunapuli como parte del proyecto llm-tag-small, un experimento sobre destilación de etiquetas generadas por un profesor basado en reglas. El modelo recibe una tupla de transacción normalizada con el formato `direction | code | descriptor | amount_bucket | history_bucket` y devuelve la clase logits correspondiente.
+Transaction Routing Encoder es un clasificador de texto de 22,7 millones de parámetros desarrollado por kirankunapuli, pensado para enrutar transacciones bancarias en tres categorías: nómina (paycheck), alquiler (rent) y otras (other). Se construye mediante destilación de conocimiento desde Ministral 3 8B Instruct hacia una versión ampliada de MiniLM, partiendo del modelo base sentence-transformers/all-MiniLM-L6-v2. El resultado es un encoder BERT muy ligero que puede ejecutarse en navegador o en dispositivos con recursos limitados.
 
-El interés del artefacto no está en su rendimiento absoluto, sino en el método: la model card documenta con detalle la brecha entre acuerdo con el profesor y precisión contra un conjunto de validación humano, y muestra cómo una auditoría dirigida por confianza sobre el 8 % de las etiquetas eleva la precisión de 73,2 % a 81,4 % a costa de reducir el acuerdo con el profesor a 0,9160. El checkpoint publicado es deliberadamente el de solo etiquetas plateadas (silver), que reproduce al profesor con fidelidad 1.0.
+El modelo resuelve un problema concreto de ingeniería financiera: clasificar descripciones de transacciones (con campos de dirección, código, descriptor, bucket de importe e historial de pagos) sin necesidad de invocar un LLM grande en producción. La entrada sigue el orden `direction | code | descriptor | amount_bucket | history_bucket` y se trunca a 64 tokens, lo que mantiene la latencia muy baja.
 
-Con 22 millones de parámetros en el backbone, una longitud máxima de 64 tokens y un peso final de 23,06 MB, el modelo está pensado para ejecutarse en el navegador mediante transformers.js con dtype q8, y no para producción sobre extractos bancarios reales.
+Su relevancia actual radica en que demuestra un patrón práctico de destilación: usar un LLM grande para etiquetar datos sintéticos y entrenar un modelo pequeño desplegable en entornos edge o serverless. Incluye pesos PyTorch y una exportación ONNX int8 de 23,05 MB compatible con Transformers.js, lo que facilita su integración en aplicaciones web. La licencia es Apache 2.0 y el repositorio ocupa aproximadamente 0,1 GB.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (BERT) con cabeza lineal de 3 clases sobre el embedding `[CLS]` con pooling |
-| Parametros totales | 22 M (backbone all-MiniLM-L6-v2) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 64 tokens (max_length de entrenamiento) |
-| Tipos de cuantizacion | Int8 dinámica (QUInt8), export ONNX opset 17 |
-| Idiomas soportados | Inglés (descriptores en inglés únicamente) |
-| Licencia | MIT para el modelo y el código; dataset subyacente CC BY 4.0 |
-| Formato de pesos | ONNX (23,06 MB); compatible con transformers.js |
+| Arquitectura | Transformer encoder (BERT / MiniLM) para clasificación de secuencias |
+| Parámetros totales | 22.714.371 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 64 tokens (truncado en el tokenizador) |
+| Tipos de cuantización | int8 (exportación ONNX); pesos PyTorch en precisión completa |
+| Idiomas soportados | no disponibles (entrenado con registros ficticios en inglés) |
+| Licencia | Apache 2.0 (modelo); CC BY 4.0 (dataset) |
+| Formato de pesos | safetensors (PyTorch) y ONNX int8 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de all-MiniLM-L6-v2, un encoder BERT de 22 millones de parámetros, y añade una cabeza lineal de tres salidas sobre el embedding `[CLS]` con pooling. La entrada se serializa como una cadena con cinco campos separados por barras verticales: dirección, código de transacción, descriptor del comercio, bucket de importe y bucket de historial. El entrenamiento usa 24.000 tuplas sintéticas (17.331 distintas) generadas a partir de 25 familias de casos, con 3 épocas, batch de 96, learning rate 4e-5 con decaimiento lineal a cero, y se ejecuta en CPU con ocho hilos en unos cuatro minutos por corrida.
+El modelo es un encoder transformer tipo BERT, derivado de all-MiniLM-L6-v2, con una cabeza de clasificación de tres clases (`0: other`, `1: paycheck`, `2: rent`). La innovación no está en la arquitectura sino en el pipeline de destilación: Ministral 3 8B Instruct asignó una etiqueta a cada una de las 15.911 entradas distintas del profesor, que se mapean a 23.848 registros sintéticos elegibles de la configuración `llm_teacher_full`. El pipeline excluye filas con coincidencia exacta visible al profesor en cualquiera de los conjuntos de evaluación, para evitar filtración de datos.
 
-Las etiquetas de entrenamiento no son humanas: provienen de un profesor basado en reglas que genera las etiquetas del dataset kirankunapuli/transaction-routing-labels. El experimento compara tres variantes: solo etiquetas silver, silver más un 8 % de etiquetas auditadas aleatorias, y silver más un 8 % de etiquetas auditadas dirigidas por confianza. La exportación a ONNX incluye una comprobación de paridad que verifica que el argmax cuantizado coincide con el de PyTorch en tuplas de muestra.
+El checkpoint liberado corresponde a la ejecución preseleccionada con semilla 11, entrenada en una RTX 3090 durante cuatro épocas, con batch size 64 y learning rate 4e-5. Además del descriptor de transacción, MiniLM recibe un campo de historial de pagos (`history_bucket`), lo que aporta señal contextual adicional. No se documenta uso de RLHF ni DPO; el entrenamiento es supervisado por destilación de etiquetas del profesor.
 
 ## Capacidades
 
-- Clasificación de transacciones en tres clases: other, paycheck y rent.
-- Entrada estructurada de cinco campos con descriptores en inglés.
-- Ejecución en navegador mediante transformers.js con cuantización q8.
-- Inferencia en CPU sin GPU, con export ONNX de 23,06 MB.
-- Reproducción del profesor por reglas con fidelidad prácticamente 1.0 (variante publicada).
+- Clasificación de transacciones en tres etiquetas: paycheck, rent y other.
+- Procesamiento de entradas estructuradas con cinco campos concatenados (dirección, código, descriptor, bucket de importe, bucket de historial).
+- Inferencia ligera en PyTorch y en ONNX int8 (23,05 MB), apta para navegador mediante Transformers.js.
+- Compatible con text-embeddings-inference y endpoints de Hugging Face.
 - No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
 - No dispone de modo thinking, visión ni audio.
-- No es un modelo generativo: no produce texto libre, solo logits de clasificación.
+- Capacidad multilingüe no documentada; el entrenamiento y la evaluación usan registros ficticios en inglés.
 
 ## Casos de uso
 
-- Etiquetado de transacciones en el navegador: el modelo se carga con transformers.js y clasifica tuplas normalizadas sin enviar datos a un servidor, gracias a sus 23,06 MB y a la inferencia en CPU.
-- Prototipado de pipelines de categorización bancaria: sirve para validar la serialización de campos y el esquema de etiquetas antes de entrenar un modelo con datos reales.
-- Estudio de destilación de profesores por reglas: el checkpoint silver-only permite reproducir el comportamiento del profesor y medir la brecha frente a etiquetas humanas.
-- Auditoría dirigida por confianza: la variante con auditoría dirigida alcanza 81,4 % de precisión gold, útil como referencia metodológica para seleccionar qué etiquetas revisar a mano.
-- Filtrado previo de candidatos en herramientas de finanzas personales: con la advertencia de que solo funciona sobre el dominio sintético de 25 familias y no generaliza a extractos reales.
-- Demostración educativa de cuantización int8 en transformers.js: el repositorio incluye una demo estática en Hugging Face Spaces que ilustra el flujo completo de tokenización, inferencia y softmax en el cliente.
+- Enrutamiento de transacciones en banca personal: clasificar cada movimiento como nómina, alquiler u otro para alimentar presupuestos automáticos, aprovechando la ventana de 64 tokens y la baja latencia del encoder.
+- Etiquetado en tiempo real en aplicaciones móviles: la exportación ONNX int8 permite ejecutar el modelo en el dispositivo sin enviar datos financieros al servidor.
+- Preprocesado en pipelines de datos financieros: usar el clasificador como primer filtro antes de invocar modelos mayores o reglas de negocio, reduciendo coste computacional.
+- Integración en el navegador con Transformers.js: clasificar transacciones en una web de finanzas personales sin backend adicional, gracias al tamaño de 23,05 MB del ONNX.
+- Detección de pagos recurrentes: la inclusión del campo `history_bucket` permite identificar alquileres y nóminas recurrentes a partir del historial de pagos.
+- Prototipado rápido de clasificadores de dominio: sirve como plantilla de destilación desde un LLM grande a un encoder pequeño para otras taxonomías de transacciones.
+- Enrutamiento en sistemas de conciliación contable: separar movimientos recurrentes de gastos puntuales antes de aplicar reglas de matching.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos sobre un holdout de 3.000 filas con etiquetas humanas (human-gold), que el modelo nunca ve.
+| Conjunto de evaluación | Filas | Precisión PyTorch | Precisión ONNX int8 | Acuerdo entre formatos |
+|---|---:|---:|---:|---:|
+| Holdout de plantilla original | 3.000 | 88,13% | 88,00% | 99,07% |
+| Descripciones escritas por modelo, todas | 360 | 68,89% | 66,94% | 97,50% |
+| Descripciones escritas por modelo, revisadas | 304 | 71,38% | 69,08% | 97,70% |
 
-| Modelo | Acuerdo con el profesor | Precisión human-gold | 10 familias difíciles |
-|---|---:|---:|---:|
-| Profesor por reglas | — | 73,2 % | 2,1 % |
-| Este modelo, solo etiquetas silver | 1,0000 | 73,2 % | 2,1 % |
-| + 8 % de etiquetas auditadas aleatorias | 1,0000 | 73,2 % | 2,1 % |
-| + 8 % de etiquetas auditadas dirigidas por confianza | 0,9160 | 81,4 % | 34,8 % |
-
-Desglose por arquetipo:
-
-| Arquetipo | n | Profesor | Estudiante |
-|---|---:|---:|---:|
-| bank | 1232 | 90,4 % | 90,4 % |
-| lender | 789 | 42,6 % | 42,6 % |
-| marketplace | 979 | 76,3 % | 76,3 % |
-
-El estudiante iguala al profesor en todas las familias, incluidas las diez que el profesor no sabe leer (employer_opaque, gig_payout, payroll_spelled, employer_llc, landlord_opaque, landlord_portal, rent_lease, payroll_advance, payroll_reversal y rent_reversal), donde ambos se quedan en 0,0 % salvo rent_reversal (24,2 %) y rent_like (52,4 %). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+La caída de precisión en descripciones escritas por modelo (frente al holdout de plantilla) indica menor robustez ante variaciones léxicas no vistas. El Space del proyecto reporta además medias sobre las tres semillas de entrenamiento de MiniLM.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el modelo corre en CPU.
-- GPU recomendadas: no requiere GPU; cualquier CPU moderna es suficiente.
-- Cabe en cualquier GPU consumer e incluso en el navegador; el peso int8 ocupa 23,06 MB.
-- Opciones de despliegue: transformers.js 3.8.1 con dtype q8, ONNX Runtime, y cualquier runtime compatible con ONNX opset 17.
-- Latencia y throughput: no disponibles de forma numérica; el entrenamiento completo tarda unos cuatro minutos en CPU con ocho hilos, lo que da una idea del orden de magnitud de la inferencia por lote.
-- Memoria en disco: 23,06 MB para el checkpoint ONNX cuantizado.
+- VRAM estimada: menos de 1 GB en precisión completa para inferencia; el ONNX int8 ocupa 23,05 MB en disco y puede ejecutarse en CPU.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3090 usada en entrenamiento); para inferencia basta CPU o incluso navegador.
+- Cabe en cualquier GPU consumer e integrada; también en dispositivos móviles vía ONNX Runtime.
+- Opciones de despliegue: PyTorch con transformers, ONNX Runtime, Transformers.js, text-embeddings-inference y endpoints de Hugging Face.
+- Latencia y throughput: no disponibles de forma explícita; por el tamaño (22,7 M de parámetros) y la ventana de 64 tokens se espera latencia de milisegundos en CPU.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| transaction-routing-encoder | 22 M | 64 tokens | Clasificación de transacciones en 3 clases | MIT | Hugging Face, ONNX int8 |
-| sentence-transformers/all-MiniLM-L6-v2 | 22 M | 256 tokens | Embeddings de frases | Apache 2.0 | Hugging Face, ampliamente usado |
-| Profesor por reglas (llm-tag-small) | No aplica | No aplica | Clasificación por palabras clave | No disponible | Repositorio llm-tag-small |
+| Transaction Routing Encoder | 22,7 M | 64 tokens | Clasificación de transacciones (3 clases) | Apache 2.0 | Hugging Face, ONNX int8 |
+| sentence-transformers/all-MiniLM-L6-v2 | 22,7 M | 256 tokens | Embeddings de frases | Apache 2.0 | Hugging Face |
+| DistilBERT base | 66 M | 512 tokens | Clasificación / embeddings genéricos | Apache 2.0 | Hugging Face |
 
-La comparación con all-MiniLM-L6-v2 es directa porque es su modelo base: comparten backbone y número de parámetros, pero el modelo aquí descrito añade una cabeza de clasificación y reduce la longitud máxima a 64 tokens. Frente al profesor por reglas, la diferencia clave es que el estudiante reproduce sus aciertos y sus errores con fidelidad cercana a 1.0.
+Frente a all-MiniLM-L6-v2, este modelo añade una cabeza de clasificación específica y una ventana más corta (64 tokens) optimizada para descriptores de transacción. Frente a DistilBERT, ofrece un tercio de los parámetros y un dominio mucho más acotado. No se dispone de comparativas de rendimiento con otros clasificadores de transacciones en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado sobre un corpus sintético de 25 familias; no generaliza a extractos bancarios reales y no está pensado para ello.
-- Hereda todos los errores del profesor con fidelidad cercana a 1.0, incluidas las diez familias que el profesor no sabe leer.
-- Las confidencias no están calibradas y son sistemáticamente más agudas que las del profesor.
-- Solo procesa descriptores en inglés; no se entrenó ninguna variante sin historial.
-- Ninguna institución financiera participó en la producción del checkpoint; no hay datos reales de clientes.
-- La licencia MIT permite uso comercial del modelo, pero el dataset subyacente es CC BY 4.0 y requiere atribución.
-- El checkpoint publicado es la variante silver-only, no la de auditoría dirigida que alcanza 81,4 % de precisión gold.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificaciones erróneas confiadas en dominios fuera de la distribución sintética.
+- Entrenado y evaluado con registros ficticios en inglés; la precisión reportada es específica de esos conjuntos sintéticos y no garantiza generalización a datos reales.
+- Descripciones cortas o ambiguas pueden provocar falsos negativos en nóminas y alquileres.
+- Las puntuaciones del modelo no están calibradas; no deben interpretarse como probabilidades fiables sin post-procesado.
+- Ventana de contexto muy limitada (64 tokens), insuficiente para descripciones largas o contexto adicional.
+- Posibles sesgos derivados de los datos sintéticos generados por Ministral 3 8B Instruct; no se documenta análisis de sesgo.
+- Riesgo de alucinación bajo, al ser un clasificador y no un generador, pero puede asignar etiquetas erróneas con alta confianza.
+- Licencia Apache 2.0 permite uso comercial del modelo; el dataset asociado es CC BY 4.0 y requiere atribución.
+- Solo tres clases; no cubre otras categorías de transacción sin reentrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kirankunapuli/transaction-routing-encoder
-- Dataset de etiquetas: https://huggingface.co/datasets/kirankunapuli/transaction-routing-labels
-- Modelo base: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
-- Repositorio del proyecto: https://github.com/kirankunapuli/llm-tag-small
+- Dataset: https://huggingface.co/datasets/kirankunapuli/transaction-routing-labels
+- Código fuente y evaluación: https://github.com/kirankunapuli/llm-tag-small/tree/master/experiments
 - Demo en vivo: https://kirankunapuli-llm-tag-small.static.hf.space
-- Librería transformers.js: https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1
+- Revisión original entrenada con reglas: https://huggingface.co/kirankunapuli/transaction-routing-encoder/tree/b9a33c33874246dcc8e6b483d75fae60b9bfc0ca
+- Métricas por clase y predicciones: https://github.com/kirankunapuli/llm-tag-small/tree/master/results/teacher_full
+- Modelo base: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2

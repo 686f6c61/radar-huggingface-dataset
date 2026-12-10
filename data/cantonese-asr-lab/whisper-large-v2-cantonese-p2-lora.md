@@ -2,102 +2,89 @@
 
 ## Resumen
 
-Este modelo es un adaptador LoRA sobre `openai/whisper-large-v2` especializado en reconocimiento automático de voz (ASR) en cantonés. Lo desarrolla el laboratorio `cantonese-asr-lab` como parte del proyecto [Vanxun-Hank/cantonese-asr](https://github.com/Vanxun-Hank/cantonese-asr), en la ronda `raw_winner_p2_full_v1`. El problema que resuelve es la transcripción precisa de audio en cantonés, un idioma con escasos recursos, aprovechando un modelo base ya entrenado y afinando únicamente el 0,254 % de sus parámetros mediante LoRA.
+El modelo `whisper-large-v2-cantonese-p2-lora` es un adaptador LoRA (Low-Rank Adaptation) entrenado sobre el modelo base `openai/whisper-large-v2` para la tarea de reconocimiento automatico del habla (ASR) en cantonés. Lo desarrolla el colectivo `cantonese-asr-lab`, un laboratorio centrado en el procesamiento del habla en esta lengua, y su objetivo es especializar un modelo Whisper multilingue de gran tamano en un idioma de bajos recursos como el cantonés, reduciendo el coste computacional de un ajuste fino completo.
 
-La arquitectura subyacente es el transformer encoder-decoder de Whisper Large v2 (1.550 millones de parámetros), sin cambios en el tokenizador ni en la arquitectura. El adaptador LoRA utiliza `r=8`, `alpha=16` y 192 módulos objetivo. La relevancia actual radica en que, en la superficie de evaluación pública del proyecto, este adaptador supera al full SFT del mismo modelo base y reduce el error de caracteres (CER) un 37 % respecto al sistema whisper-small anterior, entrenando menos del 0,3 % de los parámetros.
+El adaptador se distribuye como un modelo PEFT en formato safetensors y se apoya en la arquitectura encoder-decoder de Whisper large-v2, que cuenta con aproximadamente 1.550 millones de parametros y una ventana de audio de 30 segundos. Al ser un LoRA, los pesos del modelo base permanecen congelados y solo se entrenan las matrices de bajo rango, lo que permite obtener un checkpoint de muy poco tamano y facilita el despliegue combinado con el modelo base original.
 
-## Especificaciones técnicas
+Su relevancia radica en que el cantonés, a pesar de tener decenas de millones de hablantes, esta escasamente cubierto por los sistemas ASR comerciales y por el propio Whisper, cuyo rendimiento en esta variedad linguistica es sensiblemente inferior al de mandarin. Este adaptador busca cerrar esa brecha sin necesidad de reentrenar el modelo completo, y su licencia MIT permite su uso comercial siempre que se respeten las condiciones del modelo base.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper Large v2 (transformer encoder-decoder) con adaptadores LoRA |
-| Parametros totales | 1.550 millones (base) + adaptador LoRA (0,254 % del total, ~3,9 millones) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 30 segundos de audio (ventana fija de Whisper) |
-| Tipos de cuantizacion | no disponible (los adaptadores LoRA se distribuyen en safetensors; el modelo base admite cuantización estándar) |
-| Idiomas soportados | cantonés (yue), chino (zh) |
+| Arquitectura | Transformer encoder-decoder (Whisper large-v2) con adaptadores LoRA |
+| Parametros totales | Aproximadamente 1.550 millones (modelo base); adaptador LoRA de bajo rango con tamano no especificado |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 30 segundos de audio por ventana (Whisper large-v2) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada |
+| Idiomas soportados | Cantonés (yue) y chino (zh) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (adaptadores LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA sobre Whisper Large v2, un transformer encoder-decoder con atención estándar y tokenizador basado en subpalabras. Los adaptadores se inyectan en 192 módulos del modelo base, dejando el resto de pesos congelados. Durante el entrenamiento, solo se actualizan los parámetros LoRA, lo que reduce drásticamente el coste computacional y el almacenamiento.
+El adaptador aprovecha la arquitectura de Whisper large-v2, un transformer encoder-decoder entrenado por OpenAI sobre 680.000 horas de audio supervisado y 117.000 horas adicionales multilingues. El encoder procesa espectrogramas mel de 80 canales en ventanas de 30 segundos, y el decoder genera transcripciones autorregresivamente con tokens de idioma y tarea. Sobre esta base, el LoRA introduce matrices de descomposicion de bajo rango en las capas de atencion y proyeccion, lo que permite adaptar el modelo al cantonés manteniendo congelados los pesos originales.
 
-El entrenamiento se realizó sobre el dataset `external73`, compuesto por 23.304 utterances: 6.292 de datos oficiales, 8.451 de Common Voice zh-HK y 8.561 de MDCC. Se entrenaron 3 épocas (4.371 pasos) con tamaño de lote global 16 y dos semillas (42 y 43), en una GPU de 80 GB por brazo. No se aplicó RLHF ni DPO; es un ajuste fino supervisado estándar. La innovación técnica destacable es que, con solo el 0,254 % de parámetros entrenables, el modelo logra un mejor rendimiento en la superficie pública que el full SFT del mismo modelo base, siempre que se utilice la configuración de decodificación registrada (beam 2, `no_repeat_ngram_size=4`, `repetition_penalty=1.05`, `max_length=225`, early stopping, `language=zh`, `task=transcribe`).
+La informacion disponible no detalla el volumen de datos de entrenamiento, la composicion del corpus, ni si se aplicaron tecnicas de RLHF o decodificacion especulativa. El sufijo `p2` en el nombre del checkpoint sugiere una segunda fase o iteracion de entrenamiento dentro del pipeline del laboratorio, pero no se especifica su significado exacto. Tampoco se documentan innovaciones tecnicas adicionales mas alla del uso estandar de PEFT.
 
 ## Capacidades
 
-- Transcripción de audio en cantonés con salida en caracteres chinos (la referencia usa chino tradicional, aunque el evaluador convierte hipótesis a simplificado).
-- Reconocimiento automático de voz en tarea de transcribe (no translate).
-- Procesamiento de ventanas de audio de hasta 30 segundos, heredado de Whisper.
-- Soporte de decodificación con beam search y parámetros de penalización para reducir repeticiones.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo de ASR, no un modelo de lenguaje de propósito general.
-- Capacidades multilingües limitadas: el adaptador está especializado en cantonés, con soporte secundario para chino como etiqueta de idioma.
-- No cuenta con modo de pensamiento, visión ni generación de audio.
+- Reconocimiento automatico del habla en cantonés, incluyendo transcripcion de audio a texto en caracteres chinos.
+- Soporte secundario de chino (zh) segun los metadatos del modelo, aunque el foco principal es el cantonés.
+- Funcionamiento como adaptador sobre Whisper large-v2, heredando las capacidades de transcripcion, deteccion de idioma y traduccion del modelo base.
+- Procesamiento de audio en ventanas de 30 segundos, con posibilidad de segmentacion para audios mas largos mediante pipelines externos.
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso, dado que es un modelo puramente ASR.
+- No se documentan capacidades de vision, audio generativo ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Transcripción de reuniones y entrevistas en cantonés: el adaptador ofrece un CER de 0,051 en la superficie pública, lo que permite generar actas textuales fiables a partir de grabaciones de audio.
-- Subtitulado automático de vídeos en cantonés: ideal para contenido audiovisual, ya que combina el rendimiento mejorado en cantonés con la capacidad de Whisper para procesar audio de 30 segundos por segmento.
-- Accesibilidad para personas con discapacidad auditiva: puede integrarse en sistemas de transcripción en tiempo real o diferida para generar subtítulos de conversaciones.
-- Análisis de llamadas de atención al cliente en cantonés: transcribe interacciones multi-turno para su posterior análisis de sentimiento o extracción de información, gracias a la baja tasa de error.
-- Dictado profesional en cantonés: permite convertir notas de voz en texto para redactar informes o correos, con una precisión suficiente para uso profesional.
-- Investigación lingüística y corpus: útil para transcribir grabaciones de campo o corpus de audio en cantonés, ya que el modelo fue entrenado con datos de Common Voice y MDCC, y su comportamiento es consistente en superficies fuera del dominio tras normalización.
-- Pipeline de traducción: como etapa previa a la traducción automática, el modelo produce transcripciones en cantonés que pueden alimentar un sistema de traducción chino-inglés o chino-español.
+- Transcripcion de reuniones y entrevistas en cantonés: el adaptador puede integrarse en pipelines de ASR para convertir grabaciones de audio en texto, aprovechando la ventana de 30 segundos de Whisper y la segmentacion automatica para audios de mayor duracion.
+- Subtitulado automatico de contenido audiovisual en cantonés: util para plataformas de video y creadores que necesitan generar subtitulos en esta variedad linguistica, donde los modelos genericos rinden peor.
+- Atencion al cliente en centros de llamadas de habla cantonesa: permite transcribir conversaciones telefonicas para analisis de calidad, busqueda de texto completo o generacion de resumentes posteriores.
+- Investigacion linguistica y sociolinguistica: facilita la creacion de corpus transcritos de cantonés para estudios de fonetica, lexico o variacion dialectal, con un coste computacional reducido al ser un adaptador.
+- Accesibilidad para personas con discapacidad auditiva: generacion de transcripciones en tiempo casi real de eventos, clases o conferencias impartidas en cantonés.
+- Digitalizacion de archivos sonoros historicos: transcripcion de grabaciones en cantonés conservadas en archivos, bibliotecas o emisoras, donde el ajuste especifico del idioma mejora la precision frente al modelo base.
+- Integracion en asistentes de voz locales: al ser un LoRA pequeno, puede combinarse con el modelo base en despliegues con recursos limitados para aplicaciones de dictado o comandos de voz en cantonés.
 
 ## Benchmarks y rendimiento
 
-Resultados en la superficie pública (1.900 utterances), con la configuración de decodificación registrada:
-
-| Sistema | tol2 | CER |
-|---|---:|---:|
-| Este adaptador (seed 43) | 0,955263 | 0,050985 |
-| Este adaptador (seed 42) | 0,951579 | 0,050719 |
-| whisper-large-v2 full SFT (mismos datos) | 0,946842 / 0,945263 | 0,057436 / 0,055790 |
-| whisper-small W500-adaptive (modelo de plataforma 69.49) | 0,894211 | 0,081328 |
-
-Resultados en la superficie de validación (702 utterances):
-
-| Sistema | tol2 | CER |
-|---|---:|---:|
-| Este adaptador | 0,877493 / 0,871795 | 0,079949 / 0,079628 |
-| whisper-large-v2 full SFT | 0,894587 / 0,894587 | 0,068512 / 0,067657 |
-
-En el panel fuera de dominio, tras normalizar la conversión de escritura, el adaptador alcanza un CER de 0,0638 / 0,0666. La model card advierte que las dos superficies (pública y validación) no coinciden sistemáticamente, y que el full SFT obtiene su margen en validación ajustando la partición de validación. Todos estos datos proceden de la model card del autor; no se han publicado resultados en la prueba oculta de la competición.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base Whisper Large v2 en fp16 ocupa aproximadamente 3,1 GB de pesos; con los adaptadores LoRA y el estado de inferencia, se recomienda entre 6 y 8 GB de VRAM para procesar lotes pequeños. El pico de memoria durante el entrenamiento fue de 6,58 GB.
-- GPU recomendadas: RTX 3090 o RTX 4090 (24 GB) para inferencia con margen; A100 o H100 para entrenamiento o lotes grandes.
-- Compatibilidad con GPU de consumo: sí, se puede ejecutar en GPUs con al menos 8 GB de VRAM (por ejemplo, RTX 2080 Ti, RTX 3080) usando fp16.
-- Opciones de despliegue: `transformers` + `peft` en Python, tal como muestra el ejemplo de uso. También es posible exportar a ONNX Runtime, aunque no se menciona en la documentación. No se indica compatibilidad con vLLM, llama.cpp ni Ollama.
-- Latencia y throughput: no disponible en la información proporcionada.
+- VRAM estimada para inferencia: el modelo base Whisper large-v2 en precision fp16 requiere aproximadamente 3-4 GB de VRAM; el adaptador LoRA anade un consumo minimo adicional, por lo que el conjunto completo se mantiene en torno a 4-5 GB.
+- GPU recomendadas: NVIDIA A100, H100 o L40S para despliegues de alto throughput; RTX 4090, RTX 3090 o RTX A5000 para uso en produccion moderada.
+- Cabe en GPUs de consumo: si, en tarjetas con al menos 6-8 GB de VRAM, como RTX 3060, RTX 4060 Ti o superiores, siempre que se cargue el modelo en fp16 o cuantizado.
+- Opciones de despliegue: vLLM no soporta directamente Whisper; se recomienda usar Hugging Face Transformers con PEFT, el pipeline de `automatic-speech-recognition`, faster-whisper para inferencia optimizada, o servidores como TGI con soporte de audio y adaptadores. Ollama y llama.cpp no estan orientados a modelos ASR de este tipo.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; dependeran del hardware, de la duracion del audio y del backend elegido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | CER público | tol2 público | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto de audio | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este adaptador (seed 43) | 1.550 M + LoRA 0,254 % | 0,050985 | 0,955263 | MIT | Hugging Face |
-| whisper-large-v2 full SFT | 1.550 M | 0,057436 | 0,946842 | MIT (Whisper) | No publicado como modelo independiente en la info |
-| whisper-small W500-adaptive | ~244 M | 0,081328 | 0,894211 | no disponible | Mencionado en la model card como modelo de plataforma |
+| whisper-large-v2-cantonese-p2-lora | ~1.550 M (base) + LoRA | 30 s | yue, zh | MIT | Gated en Hugging Face |
+| openai/whisper-large-v2 | ~1.550 M | 30 s | Multilingue (99 idiomas) | MIT | Abierto en Hugging Face |
+| openai/whisper-large-v3 | ~1.550 M | 30 s | Multilingue (99 idiomas) | MIT | Abierto en Hugging Face |
+| whisper-small | ~244 M | 30 s | Multilingue | MIT | Abierto en Hugging Face |
 
-Existen otros adaptadores de Whisper para cantonés en Hugging Face (por ejemplo, `simonl0909/whisper-large-v2-cantonese` o `Scrya/whisper-large-v2-cantonese`), pero no se dispone de datos de rendimiento comparables en la información proporcionada.
+La comparativa se limita a la familia Whisper, ya que no se dispone de informacion sobre adaptadores LoRA equivalentes para cantonés en los datos proporcionados. Frente a whisper-large-v2 sin ajustar, este adaptador deberia ofrecer mejor precision en cantonés a costa de un checkpoint adicional de pequeno tamano; frente a whisper-large-v3, este ultimo incorpora mejoras generales de entrenamiento y mayor cobertura linguistica, aunque no esta especializado en cantonés.
 
 ## Limitaciones y advertencias
 
-- No se ha validado en el conjunto de prueba oculto de la competición; todos los números proceden de superficies propias del proyecto. La prueba oculta tiene 200 utterances, con un ruido de aproximadamente ±3,3 puntos porcentuales en tol2.
-- El modelo tiene 6 veces más parámetros que el sistema whisper-small al que mejora. Si existen restricciones de latencia o memoria, la relación coste-beneficio puede no ser favorable.
-- El error residual se compone de un 70,8 % de sustituciones, con una distribución de cola larga, y aproximadamente un 90 % de esos errores se comparte con un modelo whisper-small entrenado con los mismos datos. Añadir más parámetros no parece ser la palanca para reducirlo.
-- Los resultados publicados dependen de la configuración de decodificación registrada. La decodificación greedy o con beam-1 no reproduce las métricas mostradas.
-- La versión de `transformers` está fijada en 4.57.6; la versión 5.x cambia los resultados de forma medible, por lo que cualquier comparación debe respetar ese pin.
-- No se documentan sesgos específicos, pero al ser un modelo entrenado con datos de cantonés de fuentes como Common Voice y MDCC, puede presentar sesgos hacia acentos o variedades dialectales concretas.
-- Whisper puede alucinar en segmentos de silencio o audio ruidoso; no se aportan datos específicos para este adaptador.
-- La ventana de contexto está limitada a 30 segundos de audio; para audios más largos es necesario segmentar la entrada.
-- La licencia MIT permite uso comercial, pero hay que verificar también la licencia del modelo base `openai/whisper-large-v2`.
+- El acceso al modelo esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo, lo que puede limitar la automatizacion en pipelines de CI/CD.
+- Al ser un adaptador LoRA, requiere cargar el modelo base `openai/whisper-large-v2` de forma conjunta; no es un modelo autonomo.
+- La ventana de audio esta limitada a 30 segundos por inferencia, por lo que audios largos requieren segmentacion externa y pueden acumular errores en las fronteras.
+- El rendimiento en chino (zh) es secundario y no esta cuantificado; no se recomienda su uso como modelo general de mandarin.
+- No se documentan sesgos especificos, pero al entrenarse sobre datos de cantonés podria presentar sesgos dialectales o de registro segun la composicion del corpus, que no se detalla.
+- Riesgo de alucinacion inherente a los modelos Whisper, especialmente en segmentos con ruido, silencios o audio musical, donde pueden generarse transcripciones inventadas.
+- Aunque la licencia del adaptador es MIT, el uso comercial debe respetar tambien la licencia del modelo base y las condiciones de acceso del repositorio gated.
+- No se dispone de informacion sobre el volumen ni la calidad de los datos de entrenamiento, lo que impide evaluar su robustez en dominios especificos como audio telefonico o habla con acento marcado.
+- El numero de descargas (10) y de likes (0) es muy bajo, lo que sugiere poca validacion comunitaria y ausencia de pruebas independientes.
 
 ## Enlaces
 
-- Hugging Face: [https://huggingface.co/cantonese-asr-lab/whisper-large-v2-cantonese-p2-lora](https://huggingface.co/cantonese-asr-lab/whisper-large-v2-cantonese-p2-lora)
-- GitHub del proyecto: [https://github.com/Vanxun-Hank/cantonese-asr](https://github.com/Vanxun-Hank/cantonese-asr)
-- Informe de la ronda: [https://github.com/Vanxun-Hank/cantonese-asr/blob/codex/raw-winner-p2-full/reports/raw_winner_p2_full_converged.md](https://github.com/Vanxun-Hank/cantonese-asr/blob/codex/raw-winner-p2-full/reports/raw_winner_p2_full_converged.md)
-- Modelo base: [https://huggingface.co/openai/whisper-large-v2](https://huggingface.co/openai/whisper-large-v2)
+- [Hugging Face: cantonese-asr-lab/whisper-large-v2-cantonese-p2-lora](https://huggingface.co/cantonese-asr-lab/whisper-large-v2-cantonese-p2-lora)
+- [Modelo base: openai/whisper-large-v2](https://huggingface.co/openai/whisper-large-v2)
+- [Paper de Whisper (Radford et al., 2022)](https://arxiv.org/abs/2212.04356)
+- [Repositorio de PEFT](https://github.com/huggingface/peft)
+- [Documentacion de Whisper en Transformers](https://huggingface.co/docs/transformers/model_doc/whisper)

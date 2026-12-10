@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Darwin-35B-ZTC-ColdWeight-i1-GGUF",
+  "slug": "mradermacher-darwin-35b-ztc-coldweight-i1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Darwin-35B-ZTC-ColdWeight-i1-GGUF",
+  "created_at": "2026-12-10T13:00:29.000Z",
+  "updated_at": "2026-12-10T13:00:45.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 98868937,
+  "parameters_human": "98.9M",
+  "storage_bytes": 395708288,
+  "storage_human": "396 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

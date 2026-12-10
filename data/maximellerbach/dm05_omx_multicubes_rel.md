@@ -2,85 +2,110 @@
 
 ## Resumen
 
-El modelo `maximellerbach/dm05_omx_multicubes_rel` es un fine-tuning del modelo base Dexmal/DM05, un Vision-Language-Action (VLA) diseñado para control robótico. Desarrollado por Maxime Ellerbach, este modelo se ha entrenado específicamente para la tarea de recoger cubos y colocarlos en una zona azul, utilizando el framework LeRobot. El modelo condiciona sobre observaciones de cámara (muñeca y superior), estado del robot e instrucciones en lenguaje natural para predecir acciones continuas mediante un experto de acción basado en flow-matching.
+DM05 es un modelo Vision-Language-Action (VLA) desarrollado por Dexmal para el control de robots. El repositorio `maximellerbach/dm05_omx_multicubes_rel` es un fine-tuning de ese modelo base, entrenado con LeRobot 0.6.2 sobre un dataset propio de 176 episodios y 137.392 fotogramas a 30 FPS para una única tarea de manipulación: recoger cubos y colocarlos uno a uno en una zona azul. El modelo consume observaciones de cámara (muñeca y cenital), el estado del robot y una instrucción en lenguaje natural, y produce chunks de acciones continuas mediante un experto de acciones con flow matching.
 
-Con 5.157.859.728 parámetros (aproximadamente 5,16 mil millones), este modelo representa una aplicación práctica de los VLA en robótica de manipulación. Su relevancia radica en que demuestra cómo un modelo base de propósito general puede adaptarse a tareas específicas con un dataset relativamente pequeño (176 episodios), lo que lo convierte en un ejemplo útil para desarrolladores que buscan implementar políticas robóticas personalizadas. El modelo se distribuye bajo licencia Gemma y está disponible en formato safetensors.
+El checkpoint contiene 5.157.859.728 parámetros en formato safetensors y ocupa 55,9 GB en el repositorio, lo que refleja que se distribuyen los pesos del VLA completo aunque el fine-tuning se haya hecho sobre un robot concreto (`omx_follower`). La entrada de estado y la salida de acción son vectores de 6 dimensiones, y las cámaras trabajan a 480x640 píxeles.
+
+Es relevante ahora porque ejemplifica el flujo actual de LeRobot para adaptar modelos VLA de propósito general a tareas concretas de imitación con pocos datos (176 episodios), aunque la ausencia de evaluación publicada y el número reducido de descargas (9) indican que se trata de un artefacto experimental, no de un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-Language-Action (VLA) con doble backbone: VLM + Action Expert (flow-matching) |
-| Parametros totales | 5.157.859.728 (5,16 B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (solo safetensors) |
-| Idiomas soportados | No disponible (probablemente ingles, no especificado) |
-| Licencia | Gemma |
-| Formato de pesos | Safetensors |
+| Arquitectura | Vision-Language-Action (VLA) con experto de acciones por flow matching |
+| Parametros totales | 5.157.859.728 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (las instrucciones de tarea se proporcionan en texto; el dataset usa una instrucción en inglés) |
+| Licencia | gemma |
+| Formato de pesos | safetensors |
+| Modelo base | Dexmal/DM05 |
+| Libreria | lerobot 0.6.2 |
+| Tipo de robot | omx_follower |
+| Camaras | wrist, top |
+| Entrada de estado | observation.state, shape (6,) |
+| Salida de accion | action, shape (6,) |
+| Resolucion de imagen | 3x480x640 por camara |
+| Tamano del repositorio | 55,9 GB |
+| Dataset de entrenamiento | maximellerbach/omx_multicubes (176 episodios, 137.392 fotogramas, 30 FPS) |
+| Tarea | "pick all the cubes and place them one by one in the blue square" |
+| Pasos de entrenamiento | 10.000 |
+| Batch size | 4 |
+| Optimizador | adamw |
+| Learning rate | 2,5e-05 |
+| Semilla | 1000 |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura DM05 de Dexmal, que combina un modelo de lenguaje y vision (VLM) para la comprensión multimodal con un experto de acción especializado para el control de alta precisión. Según la documentación de DeepWiki, DM05 utiliza un enfoque de doble backbone: el VLM procesa las observaciones visuales y las instrucciones de lenguaje, mientras que el experto de acción genera secuencias de acciones continuas mediante flow-matching. Esta separación permite una comprensión semántica robusta y un control fino simultáneamente.
+El modelo sigue el paradigma VLA: un codificador visual y de lenguaje procesa las observaciones de las cámaras `wrist` y `top` junto con la instrucción textual, y un experto de acciones basado en flow matching genera chunks de acciones continuas de 6 dimensiones condicionados por el estado del robot. La model card no detalla la composición exacta del backbone (número de capas, dimensión oculta, tokenizador visual) ni el número de tokens de entrenamiento del modelo base; esa información corresponde al modelo original `Dexmal/DM05`, no a este fine-tuning.
 
-El entrenamiento se realizó con LeRobot (versión 0.6.2) sobre el dataset `maximellerbach/omx_multicubes`, que contiene 176 episodios y 137.392 frames a 30 FPS. La configuración de entrenamiento incluye 10.000 pasos, batch size de 4, optimizador AdamW con learning rate de 2,5e-05 y semilla 1000. El modelo se fine-tuneó a partir de los pesos preentrenados de Dexmal/DM05, lo que permite transferir capacidades generales de manipulación y adaptarlas a la tarea específica de recoger y colocar cubos.
+El entrenamiento es de imitación supervisada sobre el dataset `maximellerbach/omx_multicubes`, con 10.000 pasos, batch de 4, AdamW y learning rate 2,5e-05, partiendo de los pesos de `Dexmal/DM05`. No se menciona RLHF, DPO ni ninguna fase de alineación adicional. El sufijo `_rel` en el nombre del repositorio sugiere el uso de acciones relativas, pero la model card no lo confirma explícitamente.
 
 ## Capacidades
 
-- Control robótico de manipulación: genera acciones de 6 dimensiones (posición y orientación) para el robot OMX Follower.
-- Comprensión multimodal: procesa imágenes de dos cámaras (muñeca y superior) junto con el estado del robot y una instrucción en lenguaje natural.
-- Ejecución de tareas de pick-and-place: entrenado específicamente para recoger cubos y colocarlos en una zona designada.
-- Seguimiento de instrucciones en lenguaje: interpreta la tarea "pick all the cubes and place them one by one in the blue square".
-- Generación de acciones en tiempo real: predice chunks de acción continua, adecuado para control en bucle cerrado.
-- Integración con LeRobot: compatible con el ecosistema de Hugging Face para robótica, incluyendo entrenamiento y despliegue.
+- Control robótico de manipulación: predice acciones continuas de 6 dimensiones a partir de observaciones visuales y de estado.
+- Condicionamiento por lenguaje natural: la política acepta una instrucción de tarea en texto ("pick all the cubes and place them one by one in the blue square").
+- Percepción multi-cámara: procesa simultáneamente dos flujos visuales (muñeca y cenital) a 480x640.
+- Generación de chunks de acciones mediante flow matching, adecuada para control a 30 FPS.
+- Fine-tuning sobre un robot específico (`omx_follower`), lo que limita su uso directo a esa morfología.
+- No se documentan capacidades de tool calling, agentes multi-paso, razonamiento general ni otras modalidades (audio, vídeo) en la información disponible.
 
 ## Casos de uso
 
-- Automatización de tareas de manipulación en laboratorios: el modelo puede controlar un brazo robótico para clasificar objetos (cubos) en zonas específicas, útil en entornos de investigación y prototipado.
-- Desarrollo de políticas robóticas personalizadas: sirve como punto de partida para fine-tuning en nuevas tareas de manipulación, ya que su arquitectura VLA permite adaptarse con datasets pequeños.
-- Evaluación de algoritmos de imitación: investigadores pueden usar este modelo como referencia para comparar técnicas de aprendizaje por imitación en robótica.
-- Demostraciones educativas: permite a estudiantes y desarrolladores experimentar con control robótico basado en visión y lenguaje sin necesidad de entrenar desde cero.
-- Integración en líneas de producción flexibles: aunque requiere hardware específico, el modelo podría adaptarse a tareas de picking en entornos controlados con supervisión humana.
-- Benchmarking de modelos VLA: al ser un fine-tune de DM05, puede utilizarse para medir el rendimiento de la arquitectura base en tareas concretas.
+- Recogida y clasificación de cubos en laboratorio: el modelo ejecuta la tarea de pick-and-place para la que fue entrenado, colocando cubos uno a uno en una zona azul; es adecuado como referencia de reproducibilidad en experimentos de imitación.
+- Base para fine-tuning en nuevas tareas de manipulación: sirve como punto de partida con `lerobot-train --policy.path=Dexmal/DM05` o desde este checkpoint para tareas similares con el mismo robot `omx_follower`.
+- Evaluación de pipelines LeRobot: útil para validar el flujo completo de grabación de datos, entrenamiento y despliegue con `lerobot-rollout` en un entorno controlado.
+- Benchmark interno de imitación con pocos datos: con 176 episodios y 10.000 pasos, permite estudiar la curva de aprendizaje y el sobreajuste en políticas VLA pequeñas.
+- Docencia y demostraciones de VLA: el comando de rollout documentado facilita reproducir una política entrenada en hardware asequible.
+- Investigación en percepción multi-cámara: permite analizar la contribución de las vistas de muñeca y cenital en tareas de manipulación con oclusiones.
+- No se recomienda para aplicaciones de producción sin una evaluación de tasa de éxito en el robot real, que no está publicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que no hay resultados de evaluación para esta política. No se dispone de métricas como tasa de éxito en el robot real.
+No se han publicado resultados de benchmarks en la información disponible. La model card incluye una sección de evaluación vacía con la nota "No evaluation results have been provided for this policy yet", por lo que no existen tasas de éxito ni comparaciones numéricas verificables.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 5,16 mil millones de parámetros, se estima que en FP16 se necesitan aproximadamente 10-12 GB de VRAM para inferencia. En FP32, alrededor de 20 GB. Sin embargo, el tamaño del repositorio (55,9 GB) sugiere que los pesos se almacenan en FP32 o con múltiples archivos.
-- GPU recomendadas: una GPU con al menos 12 GB de VRAM (por ejemplo, RTX 3080/3090, RTX 4090, A10) sería suficiente para inferencia en FP16. Para entrenamiento, se recomienda una GPU con 24 GB o más (A100, RTX 4090).
-- Compatibilidad con GPUs de consumo: sí, es posible ejecutar el modelo en GPUs de gama alta para consumidores, como RTX 3090 o RTX 4090, siempre que se utilice FP16 o cuantización (aunque no se especifican cuantizaciones disponibles).
-- Opciones de despliegue: el modelo está diseñado para usarse con LeRobot, que proporciona scripts de rollout y entrenamiento. Se puede ejecutar en local con `lerobot-rollout` o integrarse en pipelines personalizados con PyTorch.
-- Latencia y throughput: no se proporcionan datos específicos. Dado el tamaño del modelo y la necesidad de procesar dos cámaras en tiempo real, se espera una latencia de decenas de milisegundos en GPUs modernas, pero no hay mediciones oficiales.
+- VRAM estimada para inferencia: no disponible de forma oficial. Con 5.157.859.728 parámetros, en FP16 se requieren aproximadamente 10,3 GB solo para pesos, más el coste de activaciones y del codificador visual; en FP32 serían unos 20,6 GB.
+- GPU recomendadas: no especificadas por el autor. Por tamaño, una GPU con 16-24 GB (RTX 4090, A5000, L4) es un punto de partida razonable para FP16, y A100/H100 para entrenamiento o lotes mayores.
+- Cabe en GPU de consumo: previsiblemente sí en RTX 4090 (24 GB) y RTX 3090 (24 GB) en FP16; en GPUs de 12 GB requeriría cuantización, no documentada.
+- Opciones de despliegue: LeRobot (`lerobot-rollout` para ejecución en robot, `lerobot-train` para reentrenamiento). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no son adecuados para un VLA de control robótico.
+- Latencia y throughput: no disponibles. El control opera a 30 FPS en la captura de datos, pero no se publica la latencia de inferencia por chunk de acciones.
 
 ## Comparativa con modelos similares
 
-No se dispone de una comparativa directa con otros modelos VLA en la información proporcionada. Sin embargo, se puede contextualizar:
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| maximellerbach/dm05_omx_multicubes_rel | 5.157.859.728 | no disponible | Manipulación pick-and-place con `omx_follower` | gemma | Hugging Face, 9 descargas |
+| Dexmal/DM05 (base) | no disponible | no disponible | VLA general para control robótico | no disponible en la información | Hugging Face |
+| Políticas LeRobot tipo ACT/Diffusion | no disponible | no disponible | Imitación robótica por tarea | según implementación | Hugging Face / GitHub |
 
-| Modelo | Parametros | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| dm05_omx_multicubes_rel (este) | 5,16 B | VLA fine-tune para tarea específica | Gemma | Hugging Face |
-| Dexmal/DM05 (base) | No especificado | VLA generalista | Gemma | Hugging Face |
-| OpenVLA | 7 B | VLA generalista | Apache 2.0 | Hugging Face |
-| RT-2 | 55 B | VLA generalista | No abierto | No disponible |
-
-Nota: los datos de OpenVLA y RT-2 son de conocimiento general y no se han verificado en esta búsqueda. La comparación se limita a parámetros y disponibilidad, no a rendimiento.
+La comparación cuantitativa con alternativas no está disponible: no hay benchmarks publicados de este checkpoint ni datos de rendimiento del modelo base en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: al ser un modelo entrenado en un dataset específico (cubos y una zona azul), puede no generalizar a otros objetos, colores o disposiciones del entorno.
-- Riesgo de alucinación: en robótica, una predicción incorrecta puede causar movimientos peligrosos. El modelo no ha sido evaluado en entornos no controlados.
-- Limitaciones de contexto: la tarea está fijada a una instrucción concreta; no se ha probado con instrucciones variadas o tareas de largo horizonte.
-- Restricciones de licencia: la licencia Gemma impone restricciones de uso comercial y requiere cumplir con sus términos. Es necesario revisar la política de uso aceptable.
-- Dependencia del hardware: requiere cámaras específicas (wrist y top) y un robot OMX Follower; no es portable a otros robots sin reentrenamiento.
-- Sin evaluación en robot real: la model card indica que no hay resultados de evaluación, por lo que el rendimiento real no está verificado.
+- Sin evaluación publicada: no hay tasa de éxito en robot real, por lo que se desconoce su fiabilidad fuera del dataset de entrenamiento.
+- Especialización extrema: entrenado para una única tarea y un único tipo de robot (`omx_follower`) con dos cámaras concretas; no generaliza a otras morfologías ni configuraciones de sensores sin reentrenamiento.
+- Dataset pequeño: 176 episodios y 10.000 pasos de entrenamiento con batch 4 aumentan el riesgo de sobreajuste y de baja robustez ante cambios de iluminación, posiciones de objetos o distracciones.
+- Riesgo de alucinación de acciones: como política de imitación, puede producir secuencias de acción plausibles pero incorrectas ante observaciones fuera de distribución, sin mecanismo de verificación.
+- Idiomas: no se declaran idiomas soportados; la instrucción de entrenamiento está en inglés y no hay evidencia de funcionamiento con instrucciones en castellano.
+- Licencia `gemma`: impone las condiciones de la licencia Gemma, que incluyen restricciones de uso (por ejemplo, políticas de uso aceptable) y obligaciones de atribución; conviene revisarlas antes de cualquier uso comercial.
+- Repositorio de gran tamaño (55,9 GB), lo que dificulta su descarga y almacenamiento en entornos con recursos limitados.
+- Sin información sobre sesgos: no se documentan sesgos conocidos, pero al ser un modelo visual puede heredar sesgos de los datos de preentrenamiento del modelo base.
+- Advertencia de producción: no debe desplegarse en entornos físicos sin supervisión y sin pruebas de seguridad en el robot real.
 
 ## Enlaces
 
-- [Hugging Face - modelo](https://huggingface.co/maximellerbach/dm05_omx_multicubes_rel)
-- [Hugging Face - dataset](https://huggingface.co/datasets/maximellerbach/omx_multicubes)
-- [GitHub - OpenDM (Dexmal)](https://github.com/dexmal/opendm)
-- [DeepWiki - Arquitectura DM05](https://deepwiki.com/dexmal/opendm/2-dm05-model-architecture)
-- [Perfil de Maximellerbach en GitHub](https://github.com/Maximellerbach)
+- Modelo en Hugging Face: https://huggingface.co/maximellerbach/dm05_omx_multicubes_rel
+- Modelo base DM05: https://huggingface.co/Dexmal/DM05
+- Dataset de entrenamiento: https://huggingface.co/datasets/maximellerbach/omx_multicubes
+- Visualizador del dataset: https://huggingface.co/spaces/lerobot/visualize_dataset?path=maximellerbach/omx_multicubes
+- Repositorio LeRobot: https://github.com/huggingface/lerobot
+- Guía LeRobot para DM05: https://huggingface.co/docs/lerobot/main/en/dm05
+- Documentación de LeRobot: https://huggingface.co/docs/lerobot/index
+- Instalación de LeRobot: https://huggingface.co/docs/lerobot/main/en/installation
+- Guía de hardware: https://huggingface.co/docs/lerobot/main/en/hardware_guide
+- Grabación de datos y entrenamiento: https://huggingface.co/docs/lerobot/en/il_robots
+- Referencia de comandos CLI: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
+- Documentación de inferencia y rollout: https://huggingface.co/docs/lerobot/main/en/inference

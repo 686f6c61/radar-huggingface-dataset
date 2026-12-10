@@ -2,99 +2,98 @@
 
 ## Resumen
 
-Bashkir FastText Word Embeddings (300d, Mini Beta) es un modelo de embeddings de palabras estáticos para el idioma bashkir (`ba`), publicado por el usuario failed09 en Hugging Face bajo licencia Apache-2.0. No es un modelo generativo ni un transformer: se trata de un modelo FastText con arquitectura skip-gram y subwords de caracteres, entrenado sobre un corpus monolingüe en bashkir. Su objetivo es servir como base léxica compacta para búsqueda semántica, herramientas lexicográficas y experimentos de PLN ligero.
+Bashkir FastText Word Embeddings (300d, Mini Beta) es un conjunto de vectores de palabras estáticos para el idioma baskir (`ba`), desarrollado por el usuario failed09 y publicado en Hugging Face bajo licencia Apache-2.0. No es un modelo generativo ni un transformer: se trata de un modelo FastText con arquitectura skip-gram y subpalabras de caracteres, entrenado sobre un corpus monolingüe en baskir, que produce representaciones densas de 300 dimensiones para palabras y formas morfológicas. Su propósito es servir como base para búsqueda semántica, herramientas léxicas y procesamiento de lenguaje natural ligero en una lengua túrquica de bajos recursos.
 
-La relevancia del modelo reside en su tamaño: el artefacto principal (`bashkir_fasttext_300d_mini.bin`) ocupa 17,01 MB gracias a una compresión mediante Product Quantization con codebooks en FP16, lo que permite ejecutarlo íntegramente en CPU, en móvil o en dispositivos edge sin GPU. Mantiene soporte de subwords, de modo que puede sintetizar vectores para formas y sufijos no vistos durante el entrenamiento, algo crítico en una lengua aglutinante como el bashkir.
+La relevancia del modelo reside en su tamaño: 17,01 MB tras aplicar cuantización por producto (product quantization) con codebooks en FP16, lo que permite ejecutarlo en CPU, dispositivos móviles y entornos edge sin GPU. La release es una versión "beta" derivada del modelo completo de 300 dimensiones, con vocabulario podado a las 50.000 palabras y 100.000 subpalabras más frecuentes, conservando la capacidad de sintetizar vectores para formas no vistas (OOV) gracias a los n-gramas de caracteres de longitud 3 a 6.
 
-El release se etiqueta explícitamente como beta de diagnóstico, no como benchmark lingüístico estandarizado. Está pensado como pieza de una iniciativa abierta de conservación y uso práctico del bashkir, junto a otros recursos del mismo autor como un clasificador de idioma multiclase (bashkir/tártaro/ruso) y un índice de frecuencias léxicas. No debe confundirse con un LLM: no genera texto ni mantiene conversaciones.
+El modelo no incluye el artefacto completo ni la exportación de vectores de texto; solo se distribuye el binario cuantizado `bashkir_fasttext_300d_mini.bin`, junto con `config.json`, `META.json`, `LICENSE` y `SHA256SUMS`. Está pensado como componente diagnóstico y de bajo coste dentro de un ecosistema más amplio de herramientas para el baskir, que incluye un detector de idioma multiclase y un índice de frecuencias léxicas del mismo autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastText skip-gram con subwords de caracteres (no es un transformer) |
-| Parametros totales | No disponible como recuento de parametros. Dimension de embedding: 300; vocabulario activo: top 50.000 palabras y top 100.000 n-gramas de subpalabras; tamano del modelo: 17,01 MB |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica / no disponible. Es un modelo de embeddings estaticos por palabra; no procesa secuencias ni tiene ventana de contexto |
-| Tipos de cuantizacion | Product Quantization (PQ) con codebooks en FP16. Solo se distribuye la variante cuantizada `bashkir_fasttext_300d_mini.bin`; la model card indica que el modelo completo y la exportacion de vectores de texto no se incluyen en este release |
-| Idiomas soportados | Bashkir (`ba`) |
+| Arquitectura | FastText skip-gram con subpalabras de caracteres (n-gramas 3–6) |
+| Parametros totales | no disponible (modelo de embeddings, no red neuronal profunda con parámetros declarados) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vectores de palabras; no procesa secuencias con ventana de contexto) |
+| Tipos de cuantizacion | Product Quantization (PQ) con codebooks FP16; exportación a `.bin` mediante `compress-fasttext` |
+| Idiomas soportados | baskir (`ba`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.bin` de `compress-fasttext`, compatible con Gensim (`CompressedFastTextKeyedVectors`). Se acompanan `config.json`, `META.json` y `SHA256SUMS` |
-| N-gramas de caracteres | 3 a 6 |
-| Tamano del repositorio | 0,0 GB (segun Hugging Face) |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | `compress-fasttext` / Gensim-compatible (`.bin`) |
+| Dimension de embedding | 300 |
+| Vocabulario activo | top 50.000 palabras y top 100.000 n-gramas de subpalabras |
+| Soporte OOV | sí, vectores sintetizados para formas y sufijos no vistos |
+| Tamano del artefacto | 17,01 MB |
+| Runtime | CPU; no requiere GPU |
+| Version | v0.1-beta |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es FastText con skip-gram y subwords de caracteres, con una dimension de embedding de 300. El pipeline descrito en la model card es: texto monolingue en bashkir, tokenizacion Unicode NFC (preservando las letras especificas del bashkir), entrenamiento skip-gram de 300 dimensiones con n-gramas de caracteres de 3 a 6, poda del vocabulario a las 50.000 palabras y 100.000 subwords mas frecuentes, compresion mediante Product Quantization con codebooks FP16, y empaquetado final en el fichero `.bin` compacto.
+El modelo emplea la arquitectura FastText en modalidad skip-gram con información de subpalabras, una variante de word2vec que representa cada palabra como la suma de los vectores de sus n-gramas de caracteres (de 3 a 6 caracteres). Esta decisión es especialmente adecuada para el baskir, una lengua túrquica con morfología aglutinante y alta productividad sufijal: permite relacionar una raíz con sus formas flexionadas, como `мәктәп` → `мәктәптәр` → `мәктәптәребеҙҙә`, y generar vectores para formas nunca vistas durante el entrenamiento. La tokenización aplica normalización Unicode NFC preservando las 9 letras específicas del baskir.
 
-El entrenamiento se realizo sobre un corpus monolingue en bashkir. La model card indica que el tamano del corpus, la referencia de la fuente y los parametros de entrenamiento estan registrados en `config.json`, pero esos valores no se han facilitado en la informacion disponible, por lo que no se pueden citar aqui. No se menciona ninguna fase de RLHF, DPO ni ajuste por preferencias humanas, lo cual es coherente con el tipo de modelo (embeddings estaticos, no generativos).
-
-La innovacion tecnica destacable es la combinacion de subwords con compresion PQ en FP16, que reduce el artefacto a 17,01 MB reteniendo informacion subword. Esto permite generalizar a formas flexionadas no vistas: la model card cita como ejemplo la cadena `мәктәп` → `мәктәптәр` → `мәктәптәребеҙҙә`, y afirma que las variantes completa y compacta produjeron resultados casi identicos en pruebas de estres independientes (sin publicar cifras).
+El pipeline de entrenamiento descrito en la model card consta de cuatro pasos: tokenización Unicode NFC del corpus monolingüe limpio, entrenamiento skip-gram de 300 dimensiones con n-gramas de caracteres 3–6, poda del vocabulario a las 50.000 palabras y 100.000 subpalabras más frecuentes, y exportación con cuantización por producto (PQ FP16) al binario compacto. El tamaño del corpus, la fuente concreta y los hiperparámetros de entrenamiento no se detallan en la información disponible; la model card indica que están registrados en `config.json`, pero no se proporciona su contenido. No se menciona el uso de RLHF, DPO ni ajuste supervisado, lo cual es coherente con un modelo de embeddings estáticos entrenado de forma no supervisada.
 
 ## Capacidades
 
-- Representacion de palabras en vectores densos de 300 dimensiones, listos para alimentar clasificadores, indexadores y herramientas lexicas.
-- Manejo de morfologia aglutinante: relaciona raices con formas flexionadas mediante subwords.
-- Soporte de vocabulario fuera de vocabulario (OOV): sintetiza vectores para formas y sufijos no vistos en entrenamiento.
-- Calculo de similitud coseno entre palabras (`model.similarity`) y recuperacion de vecinos semanticos (`model.most_similar`), con resultados citados en la model card para `матур`, `атай`, `тел` y `ҡояш`.
-- Extraccion de caracteristicas para pipelines descendentes (clasificacion de texto, NER, clustering), con `pipeline_tag: feature-extraction`.
-- Inferencia en CPU sin GPU, apta para movil y edge.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision, audio, tool calling, function calling ni capacidades de agente o razonamiento multi-paso. Es un modelo de embeddings, no un LLM.
-- Soporte multilingue: unicamente bashkir (`ba`).
+- Extracción de características y generación de embeddings de palabras de 300 dimensiones para baskir.
+- Representación de formas morfológicas y sufijos no vistos mediante subpalabras (soporte OOV).
+- Cálculo de similitud semántica entre palabras (`model.similarity`).
+- Búsqueda de vecinos semánticos más cercanos (`model.most_similar`).
+- Base para búsqueda semántica y recuperación léxica en baskir.
+- Base para corrección ortográfica y herramientas de diccionario, combinada con listas canónicas y frecuencias.
+- Ejecución en CPU, móvil y dispositivos edge sin GPU.
+- No soporta generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni modo de pensamiento; no es un modelo generativo.
+- Capacidad multilingüe limitada al baskir; no se declaran otros idiomas.
 
 ## Casos de uso
 
-- Busqueda semantica en bashkir: indexar documentos con los vectores de 300 dimensiones y recuperar pasajes por similitud coseno en lugar de coincidencia exacta de cadenas, aprovechando que el modelo cubre formas flexionadas no vistas.
-- Corrector ortografico y sugerencia de formas: dado un token mal escrito, generar candidatos por vecindad en el espacio de embeddings; la model card recomienda combinarlo con el indice de frecuencias del autor para filtrar y ordenar candidatos por frecuencia real de uso.
-- Herramientas lexicograficas y diccionarios: agrupar variantes morfologicas de una misma raiz (por ejemplo, la familia de `мәктәп`) para construir entradas de diccionario o tesauros, validando antes los vecinos devueltos.
-- Clasificacion de texto en bashkir: usar los embeddings como capa de entrada de un clasificador (por ejemplo, de tematica o de sentimiento) cuando no se dispone de un modelo preentrenado especifico para el idioma.
-- Preprocesado de pipelines multilingues: servir de etapa de representacion despues de un filtro de idioma, como el modelo `failed09/bashkir-lid-multiclass` del mismo autor, que separa bashkir, tartaro y ruso antes de procesar.
-- Procesamiento en dispositivos sin GPU: aplicaciones moviles o embebidas de analisis lexico en bashkir donde el presupuesto de memoria es minimo, dado que el artefacto ocupa 17,01 MB y la inferencia es en CPU.
-- Expansión de consultas en recuperacion de informacion: anadir a una consulta los vecinos semanticos mas cercanos para aumentar el recall en buscadores de corpus en bashkir.
-- Agrupamiento y exploracion de corpus: clusterizar documentos o vocabulario por similitud para tareas de analisis linguistico exploratorio sobre colecciones en bashkir.
+- Búsqueda semántica en baskir: indexar documentos o artículos y recuperar los más similares a una consulta calculando similitud coseno entre embeddings de palabras o promedios de vectores, aprovechando la ventana de vocabulario y el soporte OOV para consultas con formas flexionadas.
+- Corrección ortográfica y sugerencia de palabras: dado un término mal escrito, generar candidatos por vecindad en el espacio de embeddings y reordenarlos con el índice de frecuencias del autor (`failed09/bashkir-frequency-index`) para priorizar formas canónicas.
+- Herramientas de diccionario y tesauros: construir listas de sinónimos o relacionados semánticos a partir de `most_similar`, validando manualmente los resultados antes de publicarlos, tal como advierte la model card.
+- Normalización y análisis morfológico ligero: agrupar formas flexionadas de una misma raíz mediante la similitud de subpalabras, útil en pipelines de etiquetado o lematización aproximada.
+- Filtrado previo en pipelines multilingües: combinado con el detector de idioma `failed09/bashkir-lid-multiclass`, separar texto en baskir, tártaro y ruso antes de aplicar procesamiento basado en embeddings.
+- Procesamiento en dispositivos con recursos limitados: desplegar búsqueda léxica o sugerencias en aplicaciones móviles o sistemas embebidos gracias a los 17 MB del binario y a la inferencia solo en CPU.
+- Experimentación académica en lenguas de bajos recursos: usar los vectores como baseline o componente en estudios de morfología computacional túrquica, con la cautela de que se trata de una release beta de diagnóstico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card describe pruebas de estres independientes que mostraron un comportamiento solido en morfologia y en OOV, y resultados casi identicos entre la variante completa y la compacta, pero no proporciona cifras concretas ni comparaciones cuantitativas con otros modelos.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona que pruebas de estrés independientes mostraron un comportamiento sólido en morfología y OOV, y que las variantes completa y compacta produjeron resultados casi idénticos, pero no se aportan métricas numéricas ni conjuntos de evaluación estandarizados.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica. El modelo esta disenado para ejecutarse en CPU y no requiere GPU.
-- GPU recomendadas: ninguna. No es necesario GPU para inferencia.
-- Compatibilidad con GPU de consumo: irrelevante, ya que no usa aceleracion por GPU. Cabe en cualquier dispositivo con unos pocos cientos de megabytes de RAM libre.
-- Huella en disco: 17,01 MB para el artefacto `bashkir_fasttext_300d_mini.bin`.
-- Opciones de despliegue: `compress-fasttext` (clase `CompressedFastTextKeyedVectors`), Gensim y la libreria FastText. La descarga se realiza con `huggingface_hub`.
-- Latencia y throughput: no disponibles. No se publican mediciones; al ser un modelo de lookup sobre CPU, la latencia esperada es de orden sub-milisegundo por palabra, pero este dato no esta confirmado por el autor.
-- No se mencionan integraciones con servidores de inferencia como vLLM, TGI u Ollama, que no aplican a este tipo de modelo.
+- VRAM: no requiere GPU; el modelo se ejecuta en CPU y ocupa 17,01 MB en disco.
+- Memoria RAM: no se especifica, pero el tamaño del artefacto y el vocabulario podado sugieren un consumo del orden de decenas de megabytes al cargar el modelo en memoria.
+- GPU recomendadas: no aplica; no hay soporte GPU declarado.
+- Cabe en cualquier GPU de consumo, pero no la necesita; también cabe en dispositivos móviles y edge.
+- Opciones de despliegue: `compress-fasttext` (carga mediante `CompressedFastTextKeyedVectors.load`), Gensim-compatible; descarga vía `huggingface_hub`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Dimension | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| failed09/bashkir-fasttext | FastText skip-gram con subwords, comprimido con PQ FP16 | 300, 17,01 MB | No aplica | Apache-2.0 | Hugging Face |
-| facebook/fasttext-ba-vectors | Vectores FastText para bashkir (referenciado en la model card como baseline de proposito general) | No disponible en la informacion proporcionada | No aplica | No disponible en la informacion proporcionada | Hugging Face |
+| Modelo | Tipo | Dimension | Idiomas | Licencia | Tamano | Disponibilidad |
+|---|---|---|---|---|---|---|
+| failed09/bashkir-fasttext | FastText skip-gram con subpalabras, cuantizado PQ | 300 | baskir | Apache-2.0 | 17,01 MB | Hugging Face |
+| facebook/fasttext-ba-vectors | FastText oficial de Facebook | no disponible en la información | baskir | no disponible en la información | no disponible en la información | Hugging Face |
+| failed09/bashkir-lid-multiclass | Clasificador de idioma (tarea distinta) | no aplica | baskir, tártaro, ruso | no disponible en la información | no disponible en la información | Hugging Face |
 
-La model card cita `facebook/fasttext-ba-vectors` como referencia generalista util, pero no ofrece una comparacion cuantitativa entre ambos. Otros recursos del mismo autor (`failed09/bashkir-lid-multiclass` y el dataset `failed09/bashkir-frequency-index`) son complementarios, no alternativas al modelo de embeddings.
+La model card cita `facebook/fasttext-ba-vectors` como baseline generalista útil, pero no ofrece una comparación cuantitativa de rendimiento entre ambos. No se dispone de datos de otros modelos comparables de embeddings para baskir en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Release beta de diagnostico: el propio autor lo etiqueta como tal y no como benchmark linguistico estandarizado.
-- Corpus de origen web: puede contener vocabulario prestado, nombres extranjeros, terminos tecnicos, errores de OCR y tokens concatenados.
-- Vecinos mas cercanos ruidosos: las consultas directas pueden devolver titulares concatenados o compuestos con guiones provenientes del texto fuente; hay que validarlos antes de usarlos en un diccionario, un corrector o un pipeline de produccion.
-- Las puntuaciones de similitud son metricas de embeddings, no juicios humanos.
-- Cobertura limitada a un unico idioma (bashkir); no hay soporte multilingue.
-- No procesa secuencias ni contexto: cada palabra se representa de forma aislada, por lo que no captura desambiguacion dependiente del contexto oracional.
-- Licencia Apache-2.0 para el modelo y el codigo, pero el autor no reclama la propiedad de los textos fuente ni redistribuye el corpus; los derechos y condiciones de licencia de las fuentes originales siguen aplicandose y deben respetarse.
-- El recuento de descargas y likes es cero, y no se han publicado evaluaciones de terceros: la validacion externa es practicamente inexistente.
-- Uso en produccion: conviene anclar una revision concreta (`revision`) del repositorio en lugar de `main`, tal como recomienda la propia model card, para garantizar despliegues reproducibles.
+- Es una release beta de diagnóstico, no un benchmark lingüístico estandarizado; los resultados deben validarse antes de usarse en producción.
+- Los corpus web de origen pueden contener vocabulario prestado, nombres extranjeros, términos técnicos, errores de OCR y tokens concatenados.
+- Las consultas de vecinos más cercanos pueden devolver titulares concatenados o compuestos con guiones procedentes del texto fuente.
+- Las puntuaciones de similitud son estimaciones basadas en embeddings, no juicios humanos.
+- Se recomienda combinar el modelo con datos de frecuencia, listas de palabras canónicas y filtrado de idioma en diccionarios, correctores ortográficos y pipelines de producción.
+- Cobertura limitada al baskir; no hay soporte declarado para otros idiomas.
+- La licencia Apache-2.0 cubre el modelo y el código de la release, pero no reclama la propiedad de los textos fuente; los derechos y condiciones de los materiales de entrenamiento subyacentes siguen aplicándose.
+- No se distribuye el modelo completo ni la exportación de vectores de texto, solo el binario cuantizado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/failed09/bashkir-fasttext
-- Baseline citado por el autor: https://huggingface.co/facebook/fasttext-ba-vectors
-- Clasificador de idioma relacionado: https://huggingface.co/failed09/bashkir-lid-multiclass
-- Indice de frecuencias relacionado: https://huggingface.co/datasets/failed09/bashkir-frequency-index
-- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
-
-Nota: la busqueda web realizada no devolvio ningun resultado relevante para este modelo (los resultados obtenidos corresponden a un sitio de una liga de motociclismo y no guardan relacion con el contenido de esta ficha).
+- Licencia: https://huggingface.co/failed09/bashkir-fasttext/blob/main/LICENSE
+- Configuración: https://huggingface.co/failed09/bashkir-fasttext/blob/main/config.json
+- Baseline oficial de Facebook: https://huggingface.co/facebook/fasttext-ba-vectors
+- Detector de idioma relacionado: https://huggingface.co/failed09/bashkir-lid-multiclass
+- Índice de frecuencias relacionado: https://huggingface.co/datasets/failed09/bashkir-frequency-index

@@ -2,99 +2,90 @@
 
 ## Resumen
 
-fundus_diffusion es un modelo de difusion de imagenes publicado en Hugging Face por el usuario Atharva0100 bajo licencia Apache 2.0. El repositorio utiliza la libreria diffusers y expone una DDPMPipeline, lo que lo situa en la familia de modelos de difusion denoising clasicos (DDPM) para generacion incondicional de imagenes. El nombre del repositorio sugiere que esta orientado a imagenes de fondo de ojo (retinografia), aunque la model card publicada solo contiene la declaracion de licencia y no documenta el dominio de entrenamiento.
+Fundus diffusion es un modelo de difusion publicado por el usuario Atharva0100 en Hugging Face, orientado por su nombre a la generacion de imagenes de fondo de ojo (fundus), un dominio de imagen medica oftalmologica. El repositorio utiliza la libreria diffusers y expone un pipeline DDPMPipeline, lo que indica una arquitectura de difusion de tipo DDPM (denoising diffusion probabilistic model) con un scheduler DDPM asociado. El modelo cuenta con 113.817.091 parametros (aproximadamente 114 millones), un tamano propio de modelos de difusion ligeros entrenados desde cero sobre un dominio concreto mas que de modelos generativos de gran escala.
 
-El dato verificable mas relevante es el recuento de parametros extraido de los pesos en safetensors: 113.817.091 parametros (aproximadamente 113,8 millones), lo que lo situa en la gama de modelos de difusion compactos, del orden de los DDPM de 256x256 entrenados sobre dominios acotados. El repositorio ocupa 14,2 GB, un tamano desproporcionado respecto al recuento de parametros, lo que indica la presencia de artefactos adicionales (multiples checkpoints, pesos EMA, estados de optimizador o registros de TensorBoard).
+La relevancia del modelo es acotada: se trata de un checkpoint de investigacion con 16 descargas y ningun like en el momento de redactar esta ficha, sin model card sustantiva (unicamente la declaracion de licencia) y sin informacion publicada sobre datos de entrenamiento, resolucion de salida o metricas de calidad. Su interes practico reside en el nicho: la sintesis de imagenes de fondo de ojo puede emplearse para aumento de datos en tareas de deteccion de retinopatia diabetica, glaucoma o maculopatia, donde la escasez de imagenes etiquetadas es una limitacion habitual.
 
-Es relevante ahora como ejemplo de modelo de difusion pequeno, especializado y ligero, adecuado para experimentacion en generacion de imagenes medicas sinteticas y aumento de datos, pero con un nivel de documentacion practicamente nulo: sin ficha tecnica, sin resultados de evaluacion, sin dataset declarado y con solo 2 descargas y 0 likes en el momento de la consulta. Cualquier uso en produccion exige validacion propia previa.
+No debe confundirse con un modelo de difusion de proposito general: por tamano, pipeline y ausencia de documentacion, encaja en la categoria de prototipo de investigacion. Cualquier evaluacion de produccion requerira una validacion empirica propia, ya que no hay benchmarks publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (pipeline de difusion DDPM via `diffusers.DDPMPipeline`; arquitectura interna del backbone no documentada) |
-| Parametros totales | 113.817.091 (dato real de los pesos safetensors) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de generacion de imagenes, no de texto) |
-| Tipos de cuantizacion | No disponible (repositorio publicado en safetensors; no se declaran variantes cuantizadas) |
-| Idiomas soportados | No aplica (modelo de imagen sin componente de texto) |
+| Arquitectura | Difusion (DDPM) implementada en diffusers; pipeline DDPMPipeline |
+| Parametros totales | 113.817.091 (aprox. 114 M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de imagen) |
+| Tipos de cuantizacion | no disponible; pesos en safetensors (fp32/fp16 segun checkpoint) |
+| Idiomas soportados | no disponible (modelo de imagen, sin componente de texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria diffusers) |
-| Tamano del repositorio | 14,2 GB |
-| Pipeline declarado | `diffusers:DDPMPipeline` |
-| Resolucion de salida | No disponible |
-| Fecha de creacion | 2026-03-17 |
-| Ultima actualizacion | 2026-09-11 |
-| Descargas / likes | 2 / 0 |
+| Formato de pesos | safetensors (repo de 15,5 GB, incluye checkpoints y artefactos de entrenamiento) |
 
 ## Arquitectura y entrenamiento
 
-La unica informacion estructural disponible es la etiqueta `diffusers:DDPMPipeline` y la presencia de pesos en safetensors. DDPMPipeline es la implementacion de referencia en diffusers de los modelos de difusion denoising probabilisticos (DDPM) que generan imagenes de forma incondicional partiendo de ruido gaussiano puro. En la implementacion estandar de diffusers, este pipeline envuelve un UNet2DModel como red de prediccion de ruido y un scheduler DDPM con 1000 pasos de entrenamiento, habitualmente acompanado de un scheduler DDIMScheduler para inferencia acelerada. No hay confirmacion en la informacion proporcionada de que este repositorio siga exactamente esa configuracion, ni del numero de canales, resolucion base, ni profundidad del UNet.
+La arquitectura es un modelo de difusion denoising probabilistico (DDPM) alojado en la libreria diffusers, con un pipeline DDPMPipeline que emplea el scheduler DDPM por defecto. El recuento de parametros (114 M) es coherente con una U-Net de difusion de escala pequena o media, del orden de las empleadas en modelos tipo DDPM condicionados por clase o por dominio y no por texto. El repositorio incluye artefactos de TensorBoard, lo que sugiere un entrenamiento supervisado con registro de metricas de perdida, aunque no se publica el numero de pasos, el tamano del dataset ni la resolucion de entrenamiento.
 
-No se dispone de ningun dato sobre el entrenamiento: numero de tokens o imagenes vistas, composicion del dataset, resolucion de entrenamiento, si se aplico EMA de pesos, ni si hubo ajuste posterior con RLHF, DPO o cualquier otra tecnica. Tampoco hay documentacion de innovaciones tecnicas (atencion lineal, destilacion de pasos, decodificacion especulativa). El tag `tensorboard` indica que se registraron metricas de entrenamiento, pero los eventos no estan descritos en la model card. La inferencia de que el dominio sea retinografia (fondo de ojo) procede unicamente del nombre del repositorio y no esta respaldada por documentacion.
+No hay informacion disponible sobre la composicion del dataset de imagenes de fondo de ojo, sobre si se aplico condicionamiento (por clase de patologia, por ejemplo), ni sobre tecnicas de refinamiento como RLHF o DPO, que no aplican a un modelo de difusion de imagen en este formato. Tampoco se documenta el uso de decodificacion especulativa ni de atencion lineal; el modelo no incluye un VAE ni un text encoder declarados en la informacion disponible, por lo que la generacion se realizaria mediante muestreo incondicional o condicionado por los canales que el checkpoint defina internamente.
 
 ## Capacidades
 
-- Generacion de imagenes de forma incondicional: muestreo desde ruido gaussiano siguiendo el proceso inverso de difusion propio de un DDPM.
-- Generacion por lotes: al ser un modelo convolucional pequeno, permite producir multiples muestras en una sola pasada, util para aumentar datos.
-- Integracion nativa con la libreria diffusers: se puede cargar con `DDPMPipeline.from_pretrained` y ejecutar con distintos schedulers compatibles.
-- Capacidad de actuar como modelo base para fine-tuning posterior en dominios de imagen especificos.
-- No se documenta soporte de generacion condicionada por texto (no hay text encoder ni tokenizer asociado en la informacion disponible).
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso: son capacidades sin sentido en un modelo de difusion incondicional de imagen.
-- Capacidades multilingues: no aplica, no existe procesamiento de lenguaje.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generacion de imagenes sinteticas de fondo de ojo (retinografias) mediante muestreo iterativo de un DDPM.
+- Muestreo con el scheduler DDPM a traves de DDPMPipeline de diffusers, con control del numero de pasos de inferencia.
+- Aumento de datos para entrenamiento de clasificadores y segmentadores en imagen medica oftalmologica.
+- No dispone de capacidades de texto, razonamiento, codigo ni matematicas: es un modelo puramente generativo de imagen.
+- No se documenta soporte de tool calling ni de function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso.
+- Capacidades multilingues no aplicables (sin modulo de lenguaje).
+- No se documenta vision por comprension, audio ni modo de razonamiento explicito; la unica modalidad es la generacion de imagen.
 
 ## Casos de uso
 
-- Aumento de datos para retinografia: generar imagenes sinteticas de fondo de ojo para ampliar conjuntos de entrenamiento pequenos en tareas de clasificacion de retinopatia diabetica o glaucoma, reduciendo el desequilibrio entre clases. Requiere validacion previa de que el modelo genera estructuras anatomicas coherentes.
-- Preentrenamiento y fine-tuning en dominio medico: usar los pesos como inicializacion para un DDPM condicionado (por ejemplo, a grado de severidad de enfermedad) mediante fine-tuning sobre un dataset etiquetado propio.
-- Investigacion en privacidad de datos medicos: producir imagenes sinteticas que no corresponden a ningun paciente real para compartir conjuntos de datos sin exponer informacion identificable, siempre que se verifique que no hay memorizacion de las muestras de entrenamiento.
-- Docencia y material divulgativo: generar ejemplos de imagenes de fondo de ojo para ilustrar cursos de oftalmologia o de procesamiento de imagen medica, evitando usar imagenes de pacientes.
-- Benchmarking de modelos generativos: emplearlo como linea base de difusion pequena (~114 M de parametros) frente a arquitecturas mayores en experimentos academicos de calidad de muestreo y diversidad.
-- Pruebas de pipelines de despliegue: al ser un modelo compacto, sirve para validar infraestructura de serving de diffusers (carga de safetensors, schedulers, gestion de lotes) sin consumir recursos elevados.
-- Prototipado de interfaces de generacion de imagen: integrarlo en demos o cuadernos para comprobar flujos de muestreo con distintos schedulers y numero de pasos.
-
-En todos los casos, el uso clinico real queda descartado: no hay validacion, ni metricas, ni aprobacion regulatoria.
+- Aumento de datos para deteccion de retinopatia diabetica: generar retinografias sinteticas adicionales para equilibrar clases minoritarias en un dataset de cribado, reduciendo el sobreajuste de clasificadores CNN sobre las clases con menos ejemplos.
+- Preentrenamiento autosupervisado en oftalmologia: usar las imagenes generadas como datos no etiquetados para tareas auxiliares (reconstruccion, contraste) antes de afinar en un dataset real pequeno.
+- Pruebas de robustez de pipelines de imagen medica: alimentar el sistema de preprocesado (recorte de disco optico, normalizacion de iluminacion) con imagenes sinteticas para detectar fallos en condiciones controladas.
+- Prototipado de interfaces de investigacion: disponer de un generador local y ligero (114 M de parametros) para demos de sintesis de imagen medica sin depender de APIs externas.
+- Educacion y divulgacion: ilustrar el funcionamiento de un DDPM sobre un dominio visual concreto con un checkpoint pequeno que cabe en una GPU de consumo.
+- Generacion de variaciones para anotacion asistida: producir candidatos que un experto revise y anote, acelerando la creacion de mascaras de segmentacion de vasos o lesiones, siempre con validacion clinica posterior.
+- Investigacion en privacidad de datos medicos: explorar la sustitucion de imagenes reales por sinteticas en entornos de desarrollo donde no se permite manejar datos de pacientes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. No constan metricas FID, IS, precision/recall de distribucion ni evaluaciones con clasificadores de patologia para este checkpoint.
 
 ## Requisitos de hardware
 
-Las cifras de esta seccion son estimaciones derivadas del recuento de parametros (113,8 M) y no mediciones del repositorio, que no documenta ninguna.
-
-- VRAM de pesos en FP32: aproximadamente 0,45 GB. En FP16/BF16: aproximadamente 0,23 GB.
-- VRAM total de inferencia estimada: entre 2 y 4 GB en FP32 con lote de tamano 1 a resoluciones tipicas de 128-256 px, incluyendo activaciones y buffers del scheduler. Con lotes de 8-16 muestras, cabe esperar un consumo de 4-8 GB.
-- GPU recomendadas: cualquier GPU con 6 GB o mas de VRAM es suficiente en la practica. RTX 3060, RTX 4060, RTX 4090, A100 y H100 funcionan sin problema; el modelo no aprovechara la capacidad de las GPUs de datacenter salvo por lotes muy grandes.
-- Cabe en GPU de consumo: si, incluido hardware modesto (GTX 1660 con 6 GB, RTX 3050 con 8 GB, e incluso CPU para inferencia puntual, con tiempos mucho mayores).
-- Opciones de despliegue: diffusers en PyTorch como via principal. Tambien es posible exportar el UNet a ONNX o a TensorRT para acelerar. No se declaran variantes GGUF, por lo que llama.cpp/Ollama no son aplicables a un modelo de difusion de imagen. vLLM y TGI no dan soporte a pipelines de difusion. Alternativas de serving: un endpoint propio con FastAPI, o ComfyUI y Automatic1111 si se convierte el checkpoint al formato correspondiente.
-- Latencia y throughput: no disponibles. Como referencia cualitativa, un DDPM con 1000 pasos de muestreo es notablemente lento, mientras que reducir a 50-100 pasos con DDIM o DPM-Solver acorta el tiempo de forma proporcional. No hay mediciones publicadas para este repositorio.
+- VRAM estimada para inferencia: con 114 M de parametros, los pesos ocupan aproximadamente 0,45 GB en fp32 y 0,23 GB en fp16; el consumo real depende de la resolucion de salida y del tamano de lote, y en la practica se situa en el rango de 2 a 8 GB para resoluciones moderadas.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM es suficiente en la mayoria de configuraciones; una RTX 3060, RTX 4060 o RTX 4090 cubren el caso de uso sin problemas. Para lotes grandes, A100 o H100 aportan margen, aunque el modelo es demasiado pequeno para aprovecharlas.
+- Cabe en GPU de consumo: si, con holgura; incluso una GTX 1650 de 4 GB podria ejecutar muestreos a resolucion baja con fp16.
+- Opciones de despliegue: diffusers (DDPMPipeline) como via principal; exportacion a ONNX Runtime o a formatos de llama.cpp no aplican de forma directa. TensorRT o torch.compile pueden acelerar el muestreo.
+- Latencia y throughput estimados: no disponibles; dependen del numero de pasos del scheduler y de la resolucion. Con 50 pasos y resolucion 256x256 en una RTX 4090 se espera un orden de decenas de imagenes por segundo, pero es una estimacion no verificada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Resolucion | Condicionamiento | Licencia | Estado de publicacion |
+| Modelo | Parametros | Tipo | Contexto / resolucion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Atharva0100/fundus_diffusion | 113.817.091 | No disponible | Incondicional | Apache 2.0 | Repositorio sin documentacion, 2 descargas |
-| google/ddpm-celebahq-256 | No disponible en esta busqueda | 256x256 | Incondicional | No disponible en esta busqueda | Referencia ampliamente usada en la literatura DDPM |
-| google/ddpm-cifar10-32 | No disponible en esta busqueda | 32x32 | Incondicional | No disponible en esta busqueda | Referencia de difusion de baja resolucion |
-| SDXL o Stable Diffusion 1.5 | Cientos de millones a miles de millones | 512-1024 | Texto-imagen | OpenRAIL / CreativeML | Ecosistema maduro con fine-tunes por dominio |
+| Atharva0100/fundus_diffusion | 114 M | DDPM (diffusers) | no disponible | Apache 2.0 | Hugging Face, 16 descargas |
+| google/ddpm-cifar10-32 | aprox. 35 M | DDPM incondicional | 32x32 | Apache 2.0 | Hugging Face, muy extendido |
+| CompVis/ldm-celebahq-256 | aprox. 274 M | Latent diffusion | 256x256 | CreativeML OpenRAIL-M | Hugging Face |
+| stabilityai/stable-diffusion-2 | aprox. 865 M (U-Net) | Latent diffusion condicionada por texto | 512x512 | CreativeML OpenRAIL++-M | Hugging Face |
 
-Nota: los datos de las alternativas no se han verificado en la busqueda web realizada, que no devolvio resultados relacionados con el modelo. No se dispone de comparaciones de rendimiento, ya que fundus_diffusion no publica ninguna metrica.
+La comparacion es aproximada: no existen benchmarks publicados de fundus_diffusion que permitan confrontar calidad de muestreo con estas alternativas. La diferencia principal es de dominio y condicionamiento: los modelos citados son de proposito general o incondicionales sobre datasets genericos, mientras que fundus_diffusion esta especializado (por nombre) en fondo de ojo.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card solo contiene la licencia. No hay informacion sobre datos de entrenamiento, sesgos, resolucion ni proceso de muestreo.
-- Sesgos desconocidos: al no declarar el dataset, no se puede evaluar el sesgo por origen etnico, edad, sexo, tipo de camara de fondo de ojo, calidad de imagen o prevalencia de patologias. En imagen medica esto es critico: un modelo entrenado con una poblacion concreta generara muestras poco representativas de otras.
-- Riesgo de memorizacion y reidentificacion: los DDPM entrenados con datasets pequenos pueden reproducir muestras del conjunto de entrenamiento. Si los datos originales eran imagenes clinicas, existe riesgo de fuga de informacion de pacientes. Se requiere analisis de similitud antes de cualquier publicacion de muestras.
-- Alucinacion visual: el modelo puede generar estructuras anatomicas plausibles pero inexistentes (vasos discontinuos, papila deformada, hemorragias ficticias). No debe usarse para diagnostico ni para entrenar modelos clinicos sin validacion por expertos.
-- Inconsistencia en el repositorio: 14,2 GB de tamano frente a 113,8 M de parametros sugiere contenido no declarado (multiples checkpoints, pesos EMA, estados de optimizador o eventos de TensorBoard). Conviene inspeccionar el arbol de ficheros antes de descargar.
-- Ausencia de benchmarks: no se puede afirmar nada sobre FID, IS, precision/recall de muestreo ni fidelidad al dominio.
-- Licencia: los pesos se publican bajo Apache 2.0, permisiva para uso comercial, pero la licencia de los datos de entrenamiento es desconocida. Si el dataset original tuviera restricciones (por ejemplo, imagenes medicas con consentimiento limitado), la licencia del modelo no cubriria ese riesgo, que recae en el usuario.
-- Adecuacion a produccion: con 2 descargas, 0 likes y sin mantenimiento documentado, no hay garantia de estabilidad ni soporte. No se debe desplegar en un sistema critico.
-- Limitacion de modalidad: al ser un modelo de difusion de imagen incondicional, no procesa texto ni instrucciones, por lo que no puede emplearse en tareas de asistente, codigo o razonamiento.
+- Ausencia total de model card sustantiva: no se documentan datos de entrenamiento, resolucion, condicionamiento ni procedencia de las imagenes, lo que impide evaluar sesgos y fidelidad clinica.
+- Riesgo alto de artefactos y alucinacion visual: un DDPM de 114 M entrenado sobre un dominio estrecho puede generar estructuras anatomicas plausibles pero incorrectas (vasos discontinuos, lesiones inexistentes), inaceptables en cualquier uso clinico directo.
+- Sesgo de dominio desconocido: si el dataset de entrenamiento procede de una unica poblacion, camara de fondo de ojo o centro, las imagenes generadas no generalizaran a otras condiciones de captura.
+- Licencia Apache 2.0 permite uso comercial, pero la falta de documentacion sobre la procedencia de los datos de entrenamiento impide descartar obligaciones adicionales sobre las imagenes fuente.
+- Sin garantias de calidad: 16 descargas y 0 likes indican un checkpoint practicamente no validado por la comunidad.
+- No apto para diagnostico ni para entrenamiento de dispositivos medicos sin validacion regulatoria y auditoria de datos.
+- El repo de 15,5 GB incluye artefactos de entrenamiento (TensorBoard, checkpoints) que no son necesarios para inferencia; conviene descargar solo los safetensors del pipeline.
+- No hay informacion sobre el formato de condicionamiento, por lo que la reproducibilidad de resultados concretos no esta garantizada.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Atharva0100/fundus_diffusion
-- Paper, blog, repositorio de codigo o demo: no disponibles. La busqueda web realizada no devolvio ningun resultado relacionado con el modelo; los resultados obtenidos eran articulos de prensa sin conexion con este repositorio y se han descartado.
+- Modelo en Hugging Face: https://huggingface.co/Atharva0100/fundus_diffusion
+- Documentacion de DDPMPipeline en diffusers: https://huggingface.co/docs/diffusers/api/pipelines/ddpm
+- Documentacion de schedulers DDPM en diffusers: https://huggingface.co/docs/diffusers/api/schedulers/ddpm
+- Repositorio de diffusers: https://github.com/huggingface/diffusers
+- No se han encontrado papers, blogs, repositorios ni demos adicionales asociados a este modelo en la informacion disponible.

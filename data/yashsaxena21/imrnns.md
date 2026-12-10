@@ -2,103 +2,106 @@
 
 ## Resumen
 
-IMRNNs (Interpretable Modular Retrieval Neural Networks) es un conjunto de adaptadores para recuperación densa (dense retrieval) desarrollado por Yash Saxena (Universidad de Maryland, Baltimore County, KAI² Lab), presentado en Findings of EACL 2026. No es un modelo generativo, sino un sistema de adaptación que se monta sobre un encoder congelado (MiniLM o Qwen3-Embedding-4B) para mejorar la calidad del ranking en tareas de búsqueda semántica y RAG, sin necesidad de reentrenar el encoder base.
+IMRNNs (Interpretable Modular Retrieval Neural Networks) es un conjunto de adaptadores interpretables para recuperación densa (*dense retrieval*), desarrollado por Yash Saxena en el laboratorio KAI² de la University of Maryland, Baltimore County, y publicado en Findings of EACL 2026. No es un modelo generativo ni un encoder independiente: es una capa de adaptación que se acopla a un encoder congelado (MiniLM o Qwen3-Embedding-4B) para modular las representaciones de consulta y documento dentro del propio pipeline de recuperación, sin recurrir a una etapa separada de cross-encoder.
 
-La innovación principal es que la adaptación ocurre en dos fases dentro del pipeline de recuperación: un Query Adapter condiciona el embedding de cada documento candidato respecto a la consulta, y un Document Adapter refina el embedding de la consulta usando retroalimentación del conjunto inicial de candidatos. El scoring final es una similitud coseno en el espacio adaptado. Al mantener el encoder congelado y operar sobre los candidatos top-k, el sistema es ligero y, según el autor, inspeccionable: se puede trazar cómo cambian representaciones y puntuaciones.
+El problema que aborda es la falta de interpretabilidad y la rigidez de los retrievers densos estándar: un encoder congelado produce puntuaciones de similitud coseno opacas y difíciles de ajustar a dominios especializados. IMRNNs introduce dos adaptadores modulares —uno de consulta, que condiciona cada embedding de documento candidato sobre la consulta, y otro de documento, que refina el embedding de consulta usando realimentación del conjunto inicial de candidatos— y permite inspeccionar cómo cambian las representaciones y las puntuaciones.
 
-El modelo es relevante para equipos que ya tienen un retriever denso en producción y quieren mejorar la precisión en dominios especializados (legal, científico, consultas lógicas) sin reentrenar el backbone ni añadir una etapa de cross-encoder. Los adaptadores publicados cubren SciFact, CUAD, ContractNLI y ComLQ, con ganancias de nDCG@10 reportadas por el autor en splits held-out.
+Es relevante ahora por su enfoque en RAG legal (CUAD, ContractNLI) y en consultas lógicas complejas (ComLQ), donde las ganancias reportadas sobre el encoder congelado son sustanciales (por ejemplo, nDCG@10 de 0,4049 a 0,5630 en CUAD). El repositorio ocupa 8,8 GB e incluye varios checkpoints validados sobre Qwen3-Embedding-4B y MiniLM.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptadores modulares (Query Adapter + Document Adapter) sobre encoder transformer congelado; scoring por similitud coseno |
-| Parametros totales | no disponible (depende del encoder base: MiniLM o Qwen3-Embedding-4B; el repo ocupa 8,8 GB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del encoder base; no especificada en la model card) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | checkpoints .pt (PyTorch); paquete Python `imrnns` en PyPI |
+| Arquitectura | Adaptadores modulares sobre encoder transformer congelado (MiniLM o Qwen3-Embedding-4B); recuperación densa con similitud coseno en espacio adaptado |
+| Parámetros totales | No disponible (depende del encoder base; el adaptador es ligero y el encoder permanece congelado) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del encoder base; no especificada en la información) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Inglés (`en` en la model card) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | Pesos PyTorch (`.pt`) para los adaptadores; paquete Python `imrnns` en PyPI |
 
 ## Arquitectura y entrenamiento
 
-IMRNNs no entrena un transformer desde cero: congela el encoder (sentence-transformers/all-MiniLM-L6-v2 o Qwen/Qwen3-Embedding-4B) y aprende adaptadores que modifican las representaciones en el espacio de recuperación. En inferencia, el Query Adapter condiciona el embedding de cada documento candidato en función de la consulta, y el Document Adapter usa la información del conjunto inicial de candidatos para refinar el embedding de la consulta. La puntuación se calcula por similitud coseno en ese espacio adaptado, sin una etapa separada de cross-encoder. El autor enfatiza que la adaptación es inspeccionable: se pueden comparar representaciones y scores antes y después.
+IMRNNs opera en dos fases dentro de la recuperación densa. En inferencia, el Query Adapter condiciona cada embedding de documento candidato sobre la consulta, y el Document Adapter utiliza la realimentación del conjunto inicial de candidatos para refinar el embedding de consulta. Los candidatos se puntúan por similitud coseno en el espacio de embeddings adaptado. El encoder base permanece congelado y la adaptación ocurre dentro de la recuperación densa, no en una etapa de cross-encoder separada, lo que permite inspeccionar cómo cambian las representaciones y las puntuaciones.
 
-Los datos de entrenamiento no se detallan en la información disponible (número de tokens, composición exacta del dataset, uso de RLHF/DPO). Los datasets citados en la model card son BeIR/scifact y theatticusproject/cuad, y los adaptadores validados se evalúan sobre SciFact (test oficial) y sobre splits held-out específicos para CUAD, ContractNLI y ComLQ. No se especifican innovaciones como decodificación especulativa o atención lineal; la contribución técnica es el esquema de adaptación bidireccional dentro del pipeline de retrieval.
+El modelo se distribuye como checkpoints específicos por tarea sobre encoders congelados distintos: SciFact con MiniLM, y CUAD, ContractNLI y ComLQ con Qwen3-Embedding-4B. Cada comparación utiliza los mismos 100 candidatos superiores del encoder congelado para su conjunto de datos. SciFact emplea el conjunto de test oficial; los tres adaptadores Qwen3 usan particiones reservadas específicas de cada dataset, no puntuaciones oficiales de benchmark. No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Recuperación densa de documentos y pasajes: ranking por similitud semántica en el espacio adaptado.
-- Búsqueda semántica sobre corpus científicos (SciFact) y legales (CUAD, ContractNLI).
-- Recuperación para consultas lógicas complejas (ComLQ), incluyendo consultas con exclusión.
-- Integración en pipelines de RAG como etapa de retrieval, manteniendo el encoder base congelado.
-- Interpretabilidad: permite inspeccionar deltas de score (`base_score`, `adapted_score`, `score_delta`) y cambios de ranking por candidato.
-- Soporte de tool calling / function calling: no disponible (no es un modelo generativo).
-- Soporte de agentes y razonamiento multi-step: no disponible como tal; su rol es la recuperación dentro de un agente.
-- Capacidades multilingües: no; la model card declara únicamente inglés.
-- Capacidades especiales: adaptadores específicos por dominio y por tarea, con checkpoints separados por dataset.
+- Recuperación densa interpretable: adapta ambos lados de la recuperación y permite inspeccionar conceptos a nivel de vocabulario y vectores de modulación consulta/documento.
+- Búsqueda semántica sobre encoders congelados sin reentrenar el encoder base.
+- Recuperación de afirmaciones científicas (SciFact).
+- Recuperación de cláusulas contractuales (CUAD) y de evidencia en contratos (ContractNLI).
+- Recuperación para consultas lógicas complejas (ComLQ).
+- Soporte para RAG (retrieval-augmented generation), incluido RAG legal.
+- Explicabilidad de decisiones de recuperación mediante inspección de cambios de puntuación y reordenación de candidatos.
+- Integración vía paquete Python (`pip install imrnns`) con API `IMRNNAdapter`.
+- No se documentan en la información disponible capacidades de generación de texto, tool calling, agentes, visión ni audio; es un componente de recuperación, no un modelo generativo.
 
 ## Casos de uso
 
-- RAG legal sobre contratos: usar el adaptador CUAD para localizar cláusulas relevantes (por ejemplo, cesión o co-branding) dentro de contratos largos; el adaptador reordena candidatos del encoder congelado y sube la cláusula correcta en el ranking.
-- Revisión de acuerdos de confidencialidad: con el adaptador ContractNLI, recuperar la cláusula que responde a preguntas sobre derechos del receptor o divulgación de información confidencial en NDAs.
-- Búsqueda científica: con el adaptador SciFact sobre MiniLM, recuperar evidencia para afirmaciones científicas en corpus biomédicos, con despliegue en CPU para prototipos.
-- Consultas lógicas en bases documentales: con el adaptador ComLQ, manejar consultas con negación o exclusión ("qué hace funcionar internetworking, excluyendo los dispositivos que conectan redes") donde la similitud coseno simple falla.
-- Mejora incremental de un retriever existente: si ya hay un índice con Qwen3-Embedding-4B, aplicar el adaptador sobre los top-100 candidatos para reordenar sin reindexar ni reentrenar el encoder.
-- Auditoría de sistemas de recuperación: usar los deltas de score y los cambios de ranking para explicar por qué un documento sube o baja, útil en entornos regulados que exigen trazabilidad del retrieval.
-- Prototipado rápido en CPU: el checkpoint SciFact con MiniLM se ejecuta en CPU con el paquete `imrnns`, adecuado para pruebas de concepto antes de escalar a GPU.
+- RAG legal sobre contratos: usar el adaptador CUAD con Qwen3-Embedding-4B para localizar la cláusula relevante ante preguntas sobre acuerdos de co-branding o cesión, donde el ejemplo reportado mueve la cláusula correcta del puesto 66 al 2.
+- Revisión de acuerdos de confidencialidad: el adaptador ContractNLI recupera la cláusula que responde a si un NDA concede derechos sobre la información confidencial, con mejora de nDCG@10 de 0,3528 a 0,4045 en la partición reservada.
+- Verificación de afirmaciones científicas: el adaptador SciFact con MiniLM permite, en CPU, clasificar documentos candidatos para una afirmación y devolver puntuación base, adaptada y delta por documento.
+- Búsqueda semántica en dominios especializados: adaptar un encoder congelado a un corpus concreto sin reentrenarlo, manteniendo coste computacional bajo.
+- Consultas lógicas complejas: el adaptador ComLQ mejora la recuperación de pasajes que distinguen conceptos relacionados (por ejemplo, direccionamiento y protocolos frente a dispositivos de red), con nDCG@10 de 0,7064 a 0,8111.
+- Auditoría y explicabilidad de sistemas de recuperación: inspeccionar qué documentos suben o bajan de puesto y por qué, útil para depurar pipelines RAG en producción.
+- Prototipado rápido en CPU: el ejemplo SciFact se ejecuta en `device="cpu"`, adecuado para entornos sin GPU.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card (nDCG@10, mismo conjunto de candidatos top-100 del encoder congelado):
+Resultados reportados en la model card (nDCG@10, encoder congelado → adaptado). SciFact usa el test oficial; los adaptadores Qwen3 usan particiones reservadas, no puntuaciones oficiales de benchmark.
 
-| Tarea | Encoder congelado | Base → adaptado | Conjunto de evaluación |
-|---|---|---:|---|
-| SciFact (recuperación de afirmaciones científicas) | MiniLM | 0,6451 → 0,6917 | Test oficial |
-| CUAD (recuperación de cláusulas contractuales) | Qwen3-Embedding-4B | 0,4049 → 0,5630 | Split held-out |
-| ContractNLI (evidencia contractual) | Qwen3-Embedding-4B | 0,3528 → 0,4045 | Split held-out |
-| ComLQ (consultas lógicas complejas) | Qwen3-Embedding-4B | 0,7064 → 0,8111 | Split held-out |
+| Tarea | Encoder congelado | nDCG@10 base → adaptado |
+|---|---|---|
+| SciFact (recuperación de afirmaciones científicas) | MiniLM | 0,6451 → 0,6917 |
+| CUAD (recuperación de cláusulas contractuales) | Qwen3-Embedding-4B | 0,4049 → 0,5630 |
+| ContractNLI (recuperación de evidencia en contratos) | Qwen3-Embedding-4B | 0,3528 → 0,4045 |
+| ComLQ (consultas lógicas complejas) | Qwen3-Embedding-4B | 0,7064 → 0,8111 |
 
-El autor advierte que los tres adaptadores Qwen3 usan splits held-out específicos del dataset, no puntuaciones oficiales de benchmark. No se han publicado resultados de MMLU, HumanEval o GSM8K, ya que el modelo no es generativo.
+Ejemplos cualitativos de reordenación sobre los mismos 100 candidatos (posición del primer ítem relevante, congelado → IMRNNs): SciFact 12 → 2; CUAD 66 → 2; ContractNLI 34 → 2; ComLQ 4 → 1. Son casos individuales, no medias de ganancia.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. El checkpoint SciFact con MiniLM funciona en CPU (ejemplo oficial con `device="cpu"`). Los adaptadores sobre Qwen3-Embedding-4B requieren cargar el encoder de 4B parámetros, lo que implica varios GB de VRAM según precisión (no cuantificados en la información disponible).
-- GPU recomendadas: no especificadas en la model card. Por tamaño del encoder base, Qwen3-Embedding-4B encaja en GPUs de 16-24 GB (RTX 4090, A10, L4) en FP16/BF16; MiniLM cabe en cualquier GPU consumer.
-- Cabe en GPU consumer: sí para el adaptador SciFact con MiniLM; para Qwen3-Embedding-4B, previsiblemente en RTX 4090 y superiores, aunque no se confirma en la documentación.
-- Opciones de despliegue: paquete Python `imrnns` (PyPI) con `IMRNNAdapter.from_pretrained`; no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplican a un adaptador de retrieval).
+- El adaptador es ligero y el encoder permanece congelado; el coste depende del encoder base elegido.
+- SciFact con MiniLM: ejecutable en CPU, según el ejemplo oficial con `device="cpu"`.
+- CUAD, ContractNLI y ComLQ con Qwen3-Embedding-4B: requieren cargar un encoder de 4B parámetros; se recomienda GPU con VRAM suficiente para el encoder (no se especifica cifra exacta en la información disponible).
+- GPU recomendadas: no disponibles de forma explícita; por el tamaño del encoder Qwen3-Embedding-4B, se necesitará una GPU de gama alta o profesional, aunque no se detalla en la información.
+- Despliegue: paquete Python `imrnns` (`pip install imrnns`), con API `IMRNNAdapter.from_pretrained`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | nDCG@10 relevante | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| IMRNNs (SciFact, MiniLM) | Adaptador de retrieval | no disponible (encoder MiniLM) | no disponible | 0,6917 (test oficial) | cc-by-4.0 | Hugging Face + PyPI |
-| Qwen3-Embedding-4B (sin adaptar) | Encoder de embeddings | 4B | no disponible en esta ficha | 0,6451 en SciFact con MiniLM; 0,7064 en ComLQ | según Qwen3 | Hugging Face |
-| sentence-transformers/all-MiniLM-L6-v2 | Encoder de embeddings | ~22M | 256 tokens (típico de MiniLM) | 0,6451 en SciFact | Apache 2.0 | Hugging Face |
-| Cross-encoder reranker (genérico) | Reranker | variable | variable | no comparable directamente | variable | Hugging Face |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| IMRNNs | Adaptadores de recuperación densa sobre encoder congelado | No disponible (encoder base MiniLM o Qwen3-Embedding-4B) | No disponible | CC-BY-4.0 | Interpretable; checkpoints por tarea; nDCG@10 reportado por dataset |
+| Qwen3-Embedding-4B (encoder base) | Encoder de embeddings | 4B | No disponible en esta ficha | No disponible en esta ficha | Es el encoder congelado sobre el que operan tres de los adaptadores |
+| MiniLM (encoder base) | Encoder de embeddings | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha | Encoder congelado del adaptador SciFact |
+| Cross-encoders de reranking | Reranking supervisado | Variable | Variable | Variable | IMRNNs evita esta etapa separada al adaptar dentro de la recuperación densa |
 
-La comparación con cross-encoders no es directa: IMRNNs opera dentro del pipeline de retrieval sin una etapa separada de reranking. No se dispone de comparativas publicadas con otros adaptadores de retrieval en la información proporcionada.
+No se dispone de datos suficientes para comparar con alternativas de la misma categoría (adaptadores de recuperación interpretables) más allá de los encoders base.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: la model card declara únicamente `en`; no hay soporte multilingüe verificado.
-- Los resultados de CUAD, ContractNLI y ComLQ provienen de splits held-out del autor, no de benchmarks oficiales; pueden no ser comparables con cifras publicadas de terceros.
-- Los ejemplos de cambios de ranking de la model card son casos individuales seleccionados, no ganancias medias; el autor lo advierte explícitamente.
-- Depende del encoder base: el rendimiento y los requisitos de hardware varían según se use MiniLM o Qwen3-Embedding-4B; los adaptadores no son intercambiables entre encoders.
-- No es un modelo generativo: no hace tool calling, agentes ni razonamiento multi-step por sí mismo; su función es exclusivamente la recuperación.
-- Riesgo de sobreajuste al dominio: cada adaptador está entrenado para un dataset concreto (SciFact, CUAD, ContractNLI, ComLQ); su transferencia a otros dominios no está documentada.
-- Licencia cc-by-4.0: permite uso comercial con atribución; conviene revisar las condiciones del encoder base (Qwen3 y MiniLM tienen sus propias licencias).
-- No se documentan sesgos, tasas de alucinación ni latencias; al ser un retriever, el riesgo de alucinación recae en el generador que consuma los documentos recuperados.
+- Solo soporta inglés según la model card; no hay información sobre otros idiomas.
+- Los resultados de CUAD, ContractNLI y ComLQ provienen de particiones reservadas específicas, no de benchmarks oficiales; no deben compararse directamente con puntuaciones publicadas de otros sistemas.
+- Los ejemplos de reordenación son casos individuales, no medias de ganancia; no generalizar a partir de ellos.
+- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso por sí mismo; es un componente de recuperación.
+- Depende del encoder base congelado; su rendimiento está acotado por la calidad de dicho encoder.
+- Riesgo de sesgo y alucinación heredado del encoder y de los datos de entrenamiento de los adaptadores; no se documentan análisis de sesgo en la información disponible.
+- La licencia CC-BY-4.0 permite uso comercial con atribución; conviene verificar los términos de los encoders base (MiniLM y Qwen3-Embedding-4B) por separado.
+- No se detallan requisitos de VRAM, latencia ni throughput, lo que dificulta planificar producción.
+- El repositorio tiene pocas descargas (138) y likes (2); madurez de ecosistema limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/yashsaxena21/IMRNNs
 - Paquete PyPI: https://pypi.org/project/imrnns/
 - Documentación GitHub: https://github.com/YashSaxena21/IMRNNs#readme
-- Web del proyecto: https://yashsaxena21.github.io/IMRNNs-web/
+- Sitio del proyecto: https://yashsaxena21.github.io/IMRNNs-web/
 - Paper (Findings of EACL 2026): https://aclanthology.org/2026.findings-eacl.333/
+- Hugging Face Papers: https://huggingface.co/papers/2601.20084
 - Guía del adaptador legal: https://huggingface.co/yashsaxena21/IMRNNs/blob/main/checkpoints/validated/IMRNNS-LEGAL-ADAPTERS.md
 - Pesos ContractNLI: https://huggingface.co/yashsaxena21/IMRNNs/blob/main/checkpoints/validated/imrnns-qwen3-embedding-4b-contractnli.pt
 - Guía del adaptador de consultas lógicas: https://huggingface.co/yashsaxena21/IMRNNs/blob/main/checkpoints/validated/IMRNNS-LOGICAL-QUERIES-ADAPTER.md

@@ -2,94 +2,90 @@
 
 ## Resumen
 
-Mini-oss-0.6b es un modelo de generacion de texto publicado en Hugging Face por el usuario reaperdoesntknow, vinculado al portfolio de Convergent Intelligence LLC (Research Division). Se distribuye con la etiqueta de arquitectura `gpt_oss` en la libreria `transformers` y cuenta con 664.434.352 parametros reales segun los pesos en safetensors, lo que lo situa en la categoria de modelos sub-1B. El repositorio ocupa 2,7 GB y acumula 1750 descargas desde su creacion en septiembre de 2025.
+Mini-oss-0.6b es un modelo de generacion de texto publicado por el usuario reaperdoesntknow (Convergent Intelligence LLC: Research Division) en Hugging Face. Se distribuye bajo la arquitectura declarada `gpt_oss` y esta empaquetado para la libreria `transformers`. Con 664.434.352 parametros reales (segun los pesos en safetensors) y un tamano de repositorio de 2,7 GB, se situa en la franja de los modelos pequenos, pensados para inferencia ligera y experimentacion.
 
-El modelo se presenta como parte del marco teorico denominado Discrepancy Calculus (DISC), una propuesta de caracterizacion measure-theoretic de la brecha entre la salida esperada y la observada durante el entrenamiento. La model card, sin embargo, es una plantilla autogenerada por Hugging Face sin completar: no documenta datos de entrenamiento, hiperparametros, composicion del dataset ni resultados de evaluacion. Esto limita severamente cualquier evaluacion rigurosa de sus capacidades reales.
+El modelo no dispone de una model card sustantiva: la practica totalidad de los campos de la plantilla estandar aparece como "[More Information Needed]". La unica informacion tecnica relevante mas alla de los metadatos del Hub es una seccion teorica sobre el marco "Discrepancy Calculus" (DISC) de Convergent Intelligence, que describe conceptos como el operador de discrepancia, los conjuntos de salto (jump sets) y el "ghost imprinting", pero sin detallar como se aplican concretamente al entrenamiento de este checkpoint.
 
-Su relevancia practica es, por tanto, acotada y experimental: se trata de un checkpoint pequeno, potencialmente derivado o destilado de la familia GPT-OSS, util para pruebas de inferencia local en hardware modesto, pero sin garantias documentadas de calidad, licencia o comportamiento en produccion. Cualquier uso serio requiere una evaluacion propia por parte del integrador.
+Por tanto, esta ficha se limita a documentar lo verificable: identificador, tamano, arquitectura declarada, formato de pesos y naturaleza del repositorio. Cualquier dato sobre contexto, datos de entrenamiento, licencia o rendimiento debe considerarse no disponible. Es relevante ahora principalmente como objeto de evaluacion cautelosa: un modelo pequeno de un autor con poca trazabilidad publica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | gpt_oss (transformer decoder-only, segun tag de la libreria) |
-| Parametros totales | 664.434.352 |
-| Parametros activos | no disponible (no se declara MoE) |
+| Arquitectura | gpt_oss (segun tag del Hub; detalles no disponibles) |
+| Parametros totales | 664.434.352 (dato real de safetensors) |
+| Parametros activos | no disponible (no se declara como MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion GGUF/AWQ no publicada) |
+| Tipos de cuantizacion | no disponible (repositorio en safetensors; sin GGUF publicado) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 2,7 GB |
 | Libreria | transformers |
+| Tamano del repositorio | 2,7 GB |
 | Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-La unica informacion arquitectonica fiable es la etiqueta `gpt_oss` y la presencia de pesos en safetensors compatibles con `transformers`. Esto sugiere una arquitectura transformer decoder-only de tipo GPT, coherente con la familia GPT-OSS de OpenAI, si bien el autor no confirma explicitamente que se trate de un derivado oficial ni documenta la relacion. Con 664 millones de parametros y un repositorio de 2,7 GB, los pesos parecen almacenarse en precision de 32 bits o en una mezcla que incluye el optimizador, aunque no se especifica.
+La unica referencia arquitectonica es el tag `gpt_oss`, que sugiere una implementacion compatible con la familia GPT de OpenAI publicada como open source, pero no hay confirmacion de que se trate de esa arquitectura exacta ni de sus hiperparametros (numero de capas, dimension oculta, cabezas de atencion). El recuento de parametros (aproximadamente 664 millones) es coherente con un transformer decoder-only de escala pequena, pero no se puede verificar la configuracion interna.
 
-No hay informacion sobre el numero de tokens de entrenamiento, la composicion del corpus, el uso de RLHF, DPO o destilacion, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. La model card menciona el marco DISC y conceptos como el operador de discrepancia, jump sets y ghost imprinting, pero se trata de terminologia teorica del autor sin traduccion a detalles concretos de entrenamiento o evaluacion verificables.
+No hay informacion sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset, ni sobre si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT. La model card menciona el marco Discrepancy Calculus (DISC) de Convergent Intelligence, con conceptos como el operador de discrepancia, los jump sets y el ghost imprinting, y enlaza a un documento fundacional con DOI 10.57967/hf/8194. Sin embargo, no se especifica como se traduce ese marco en decisiones de entrenamiento concretas para este checkpoint. La etiqueta `arxiv:1910.09700` corresponde al articulo de Lacoste et al. sobre calculo de emisiones de carbono, citado en la plantilla, no a un paper propio del modelo.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en el pipeline `text-generation`.
-- Conversacion multi-turno: la etiqueta `conversational` sugiere formato de chat, aunque no se documenta la plantilla exacta.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` indica que puede desplegarse en Hugging Face Inference Endpoints.
-- Razonamiento y codigo: no disponible; no hay evidencia documentada.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto autoregresiva, segun el pipeline declarado (`text-generation`).
+- Conversacion multi-turno: el tag `conversational` sugiere formato de chat, aunque no se documenta la plantilla exacta.
+- Compatibilidad con endpoints: el tag `endpoints_compatible` indica que puede desplegarse en la infraestructura de Inference Endpoints de Hugging Face.
+- Capacidades de razonamiento, codigo, matematicas, vision, audio, tool calling o agentes: no disponibles; no se declaran en la informacion proporcionada.
+- Capacidades multilingues: no disponibles; no se especifican idiomas.
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Prototipado local de pipelines de generacion de texto: al ser un modelo sub-1B en safetensors, puede cargarse en una GPU de consumo para validar integraciones con `transformers` antes de migrar a un modelo mayor.
-- Pruebas de compatibilidad con Inference Endpoints: la etiqueta `endpoints_compatible` permite desplegarlo como endpoint gestionado y verificar flujos de API sin coste elevado de computo.
-- Experimentacion academica con el marco DISC: investigadores interesados en la propuesta de Discrepancy Calculus pueden usar el checkpoint como objeto de estudio, aunque sin datos de entrenamiento publicados la reproducibilidad es limitada.
-- Generacion de texto de baja latencia en entornos con VRAM reducida: 664M parametros caben en GPUs de 4-8 GB en fp16, lo que permite iterar rapidamente en tareas de completado simple.
-- Baseline para comparativas de destilacion: util como referencia de modelo pequeno frente a alternativas como Qwen2.5-0.5B o SmolLM2-360M en experimentos propios de evaluacion.
-- Filtrado o clasificacion ligera de texto: con fine-tuning adicional podria adaptarse a tareas de etiquetado, aunque el modelo base no documenta capacidades especificas para ello.
+- Prototipado rapido de chatbots: con 664 millones de parametros, el modelo puede ejecutarse en una sola GPU consumer para validar flujos conversacionales antes de migrar a un modelo mayor; su tamano reducido acelera las iteraciones.
+- Pruebas de integracion con la API de transformers: sirve como checkpoint de sustitucion en pipelines que ya usan `AutoModelForCausalLM`, ya que el repositorio esta empaquetado para esa libreria.
+- Experimentacion academica con el marco DISC: investigadores interesados en el enfoque de Discrepancy Calculus pueden usar el modelo como referencia para estudiar los conceptos descritos en la documentacion del autor.
+- Despliegue en entornos con recursos limitados: los 2,7 GB de pesos en safetensors permiten cargar el modelo en GPUs con 8 GB de VRAM o menos, segun la precision utilizada.
+- Evaluacion comparativa de modelos pequenos: util como linea base en estudios de escalado o en pruebas de robustez frente a modelos de tamano similar.
+- Generacion de texto de bajo coste en tareas no criticas: borradores, resumenes o completado de texto donde la latencia y el coste importan mas que la calidad puntera, siempre con supervision humana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye seccion de evaluacion completada ni metricas de MMLU, HumanEval, GSM8K u otras.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,3 GB en fp16 (664M parametros x 2 bytes) y alrededor de 0,7 GB en int8; en fp32 seria unos 2,7 GB, coincidiendo con el tamano del repositorio.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; RTX 3060, RTX 4060, RTX 4090, A100 y H100 funcionan sin problema, aunque en las de gama alta el modelo estara infrautilizado.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU consumer modernas, incluidas las integradas con memoria unificada suficiente.
-- Opciones de despliegue: `transformers` de forma nativa; llama.cpp u Ollama requeririan conversion a GGUF no publicada; vLLM y TGI son viables si el modelo es compatible con sus kernels, algo no confirmado.
-- Latencia y throughput estimados: no disponibles; al no documentarse la arquitectura exacta ni el contexto, no es posible estimar tokens por segundo con rigor.
+- VRAM estimada: con pesos en safetensors de 2,7 GB, en fp16 se requieren aproximadamente 1,3 GB solo para pesos; en fp32, unos 2,7 GB. Sumando cache KV y overhead, se estima un consumo de 3-4 GB en fp16 para contextos moderados (estimacion propia, no confirmada por el autor).
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM (RTX 3060, RTX 4060, RTX 3070) es suficiente; tambien cabe en A100, H100 y L4 sin problema.
+- Cabe en GPU consumer: si, en practicamente todas las GPU consumer modernas con 8 GB o mas.
+- Opciones de despliegue: transformers (soporte nativo), vLLM y TGI (compatibilidad probable por arquitectura gpt_oss, no verificada), llama.cpp/Ollama solo si se genera una conversion a GGUF, que no esta publicada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Mini-oss-0.6b | 664M | no disponible | no disponible | Hugging Face |
-| Qwen2.5-0.5B | 494M | 32K (segun model card oficial) | Apache 2.0 | Hugging Face |
-| SmolLM2-360M | 362M | 8K (segun model card oficial) | Apache 2.0 | Hugging Face |
-| GPT-OSS-20B (referencia de familia) | 20B aprox. | no disponible en esta ficha | no disponible | Hugging Face |
+| Mini-oss-0.6b | 664 M | no disponible | no disponible | Hugging Face |
+| Qwen2.5-0.5B | 494 M | 32 768 tokens | Apache 2.0 | Hugging Face |
+| SmolLM2-360M | 362 M | 8 192 tokens | Apache 2.0 | Hugging Face |
+| Gemma-2-2B | 2,6 B | 8 192 tokens | Gemma Terms | Hugging Face |
 
-La comparativa se limita a parametros y licencia porque Mini-oss-0.6b no publica contexto, benchmarks ni condiciones de uso. Frente a Qwen2.5-0.5B y SmolLM2-360M, alternativas con licencia Apache 2.0 y documentacion completa, Mini-oss-0.6b carece de las garantias minimas para produccion.
+La comparativa se ofrece como referencia de categoria (modelos pequenos de generacion de texto); no hay datos de rendimiento de Mini-oss-0.6b que permitan una comparacion cuantitativa. Los datos de los modelos alternativos provienen de sus fichas publicas.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: todos los campos relevantes (datos, entrenamiento, evaluacion, licencia) figuran como "More Information Needed".
-- Licencia no especificada: no puede asumirse uso comercial; el integrador debe contactar con el autor o abstenerse de desplegarlo en produccion.
-- Riesgo de alucinacion desconocido: sin evaluacion publicada no hay forma de caracterizar la tasa de errores facticos.
-- Idiomas no declarados: se desconoce si el modelo maneja castellano con calidad suficiente.
-- Contexto no documentado: imposible planificar aplicaciones que dependan de ventanas largas.
-- Procedencia incierta: la etiqueta `gpt_oss` no confirma que sea un derivado oficial de GPT-OSS; podria tratarse de un modelo entrenado desde cero o de una destilacion no verificada.
-- Marco teorico DISC sin validacion externa: los conceptos presentados en la model card no cuentan con publicaciones revisadas por pares citadas en la informacion disponible.
-- Sin garantias de soporte: autor individual, cero likes y sin comunidad aparente; la actualizacion mas reciente es de diciembre de 2026, pero no hay changelog.
+- Model card practicamente vacia: sin informacion sobre sesgos, datos de entrenamiento ni evaluaciones, lo que impide auditar el modelo.
+- Riesgo de alucinacion elevado: al no documentarse el entrenamiento ni la alineacion, no hay garantias sobre la fiabilidad factual.
+- Licencia no especificada: no se puede confirmar el uso comercial; en ausencia de licencia explicita, deben aplicarse las condiciones por defecto del Hub y consultar al autor.
+- Idiomas no declarados: no se puede asumir un rendimiento correcto en castellano ni en ningun otro idioma concreto.
+- Contexto desconocido: no se debe asumir una ventana larga; conviene probar empiricamente antes de usarlo en produccion.
+- Trazabilidad limitada del autor: el repositorio incluye documentacion teorica propia (DISC) sin revision externa conocida; tratar las afirmaciones como no verificadas.
+- No apto para produccion sin evaluacion previa: la ausencia de benchmarks y de model card sustantiva desaconseja su uso en sistemas criticos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/Mini-oss-0.6b
 - Perfil del autor: https://huggingface.co/reaperdoesntknow
-- Documento del marco DISC: https://huggingface.co/reaperdoesntknow/Discrepancy_Calculus (DOI: 10.57967/hf/8194)
-- Structure Over Scale: https://huggingface.co/reaperdoesntknow/Structure-Over-Scale (DOI: 10.57967/hf/8165)
-- Three Teachers to Dual Cognition: https://huggingface.co/reaperdoesntknow/DualMind_Methodolgy
-- Calculadora de impacto ambiental citada: https://mlco2.github.io/impact#compute
-- Paper de Lacoste et al. (2019): https://arxiv.org/abs/1910.09700
+- Documento fundacional DISC: https://huggingface.co/reaperdoesntknow/Discrepancy_Calculus (DOI: 10.57967/hf/8194)
+- "Structure Over Scale": https://huggingface.co/reaperdoesntknow/Structure-Over-Scale (DOI: 10.57967/hf/8165)
+- "Three Teachers to Dual Cognition": https://huggingface.co/reaperdoesntknow/DualMind_Methodolgy
+- Paper citado en la plantilla (emisiones): https://arxiv.org/abs/1910.09700

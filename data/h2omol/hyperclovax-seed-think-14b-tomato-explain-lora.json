@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "h2omol/HyperCLOVAX-SEED-Think-14B-Tomato-Explain-LoRA",
+  "slug": "h2omol-hyperclovax-seed-think-14b-tomato-explain-lora",
+  "author": "h2omol",
+  "url": "https://huggingface.co/h2omol/HyperCLOVAX-SEED-Think-14B-Tomato-Explain-LoRA",
+  "created_at": "2026-12-10T18:03:38.000Z",
+  "updated_at": "2026-12-10T18:21:34.000Z",
+  "license": "hyperclovax-seed",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "ko"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "base_model:adapter:naver-hyperclovax/HyperCLOVAX-SEED-Think-14B",
+    "lora",
+    "distillation",
+    "korean",
+    "agriculture",
+    "price-forecasting",
+    "text-generation",
+    "ko",
+    "base_model:naver-hyperclovax/HyperCLOVAX-SEED-Think-14B",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 244127648,
+  "storage_human": "244 MB",
+  "context_length": null,
+  "base_model": "naver-hyperclovax/HyperCLOVAX-SEED-Think-14B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

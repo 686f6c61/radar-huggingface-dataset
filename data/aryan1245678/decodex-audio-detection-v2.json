@@ -50,31 +50,5 @@
       "value": 0.9972843305874898
     }
   ],
-  "sources": [
-    {
-      "title": "Find the Google Play Store app",
-      "url": "https://support.google.com/googleplay/answer/190860?hl=en",
-      "snippet": "Fix issues with Play Store If you have issues locating the Play Store app, or opening, loading or downloading content in the app, it …"
-    },
-    {
-      "title": "Rechercher l'application Google Play Store - Aide Google Play",
-      "url": "https://support.google.com/googleplay/answer/190860?hl=fr",
-      "snippet": "Rechercher l'application Google Play Store Vous pouvez obtenir des applications, des jeux et du contenu numérique pour votre …"
-    },
-    {
-      "title": "Télécharger google play sur windows 10 PC (lenovo)",
-      "url": "https://forums.commentcamarche.net/forum/affich-33247576-telecharger-google-play-sur-windows-10-pc-lenovo",
-      "snippet": "Mar 5, 2016 · Je voulais savoir si il etait possible d'une manière ou d'une autre d'installer google play ou d'avoir accès à ses …"
-    },
-    {
-      "title": "Télécharger play store sur pc - CommentCaMarche",
-      "url": "https://forums.commentcamarche.net/forum/affich-34967614-telecharger-play-store-sur-pc",
-      "snippet": "Oct 31, 2017 · Bonjour, Comment télécharger play store sur mon pc window 7? J'ai vraiment besoin de votre aide. Merci d'avance"
-    },
-    {
-      "title": "Instalar e configurar o Google Play Games no PC",
-      "url": "https://support.google.com/googleplay/answer/11358888?hl=pt-br",
-      "snippet": "Se seu PC atender aos requisitos mínimos, você poderá instalar o Google Play Games no PC. Iniciar instalação No computador …"
-    }
-  ]
+  "sources": []
 }

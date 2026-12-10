@@ -2,98 +2,118 @@
 
 ## Resumen
 
-Chopper 0.31B es un modelo de ranking de texto (cross-encoder) desarrollado por el usuario wiiiktor, afinado a partir de jhu-clsp/mmBERT-base. Su particularidad es que combina en una sola pasada hacia delante dos funciones que habitualmente requieren modelos separados: puntuar la relevancia de cada pasaje recuperado (reranking) y extraer literalmente las frases que responden a la pregunta (context compression, que el autor denomina "chops"). El resultado es un subconjunto del texto original, sin reescritura, típicamente del 2 al 5% del contenido de entrada.
+Chopper 0.31B es un modelo de reranking y compresión de contexto desarrollado por el usuario wiiiktor, construido como un fine-tuning de `jhu-clsp/mmBERT-base`. Su particularidad es que combina en un único forward pass dos tareas que habitualmente requieren dos modelos separados: la puntuación de relevancia de cada pasaje recuperado (reranking) y la extracción literal de las frases exactas que responden a la pregunta (chops), sin reescritura alguna. Esto lo hace especialmente útil en pipelines RAG donde se quiere reducir el contexto enviado al generador sin perder la trazabilidad de las citas.
 
-El modelo está pensado para pipelines RAG: recibe la pregunta y la lista de pasajes devueltos por el retriever, y devuelve tanto las puntuaciones de relevancia como los fragmentos exactos que contienen la respuesta. Con 0,31B parámetros y un peso en disco de aproximadamente 0,6 GB, el autor reporta unos 50 ms por consulta en una RTX 3090 procesando 20 fragmentos (~2.400 tokens), lo que lo sitúa en un rango de latencia apto para producción.
+El modelo tiene 0.31B parámetros, licencia MIT y un tamaño de repositorio de 0.6 GB. Según la model card, procesa 20 fragmentos (~2.400 tokens) en aproximadamente 50 ms sobre una RTX 3090. Ha sido evaluado en MTEB, donde ocupa el primer puesto en WikipediaRerankingMultilingual, RuBQReranking y StackOverflowDupQuestions a fecha de diciembre de 2026, y obtiene un nDCG@10 de 0.973 en un holdout multilingüe de 8 idiomas.
 
-Es relevante porque ataca dos cuellos de botella clásicos del RAG (el reranking y la compresión del contexto que se envía al generador) con un único modelo y bajo licencia MIT. El autor declara soporte multilingüe (etiqueta multilingual y evaluación en 8 idiomas), aunque la ficha de Hugging Face no enumera los idiomas concretos.
+Es relevante ahora porque la compresión de contexto se ha convertido en un cuello de botella de coste en sistemas RAG: en lugar de enviar todos los pasajes recuperados al LLM generador, Chopper devuelve únicamente las frases relevantes (típicamente el 2-5% del texto), reduciendo tokens de entrada y mejorando la precisión de las citas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder basado en transformer (fine-tune de jhu-clsp/mmBERT-base) |
-| Parametros totales | 0,31B (aproximado, segun el nombre del modelo) |
+| Arquitectura | Cross-encoder basado en `jhu-clsp/mmBERT-base` (transformer encoder) |
+| Parametros totales | 0.31B |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible (la model card menciona lotes de 20 fragmentos, ~2.400 tokens) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | multilingue (etiqueta multilingual; 8 idiomas en el holdout de evaluacion, lista concreta no disponible) |
+| Idiomas soportados | multilingüe (evaluado en inglés, ruso, japonés, francés, chino, polaco y holdout de 8 idiomas) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un cross-encoder: la pregunta y cada pasaje se procesan conjuntamente para producir una puntuación de relevancia, a diferencia de los bi-encoders que codifican por separado. El modelo parte de jhu-clsp/mmBERT-base, un encoder BERT multilingüe, y se afina para una tarea de clasificación a nivel de token: cada token del pasaje recibe una probabilidad de pertenecer a un fragmento relevante (p(KEEP)). La puntuación de relevancia de cada pasaje se calcula como la media de p(KEEP) de sus 16 tokens más probables, y los "chops" se obtienen seleccionando las secuencias de tokens con alta probabilidad, que se devuelven como citas literales del texto original.
+Chopper 0.31B es un cross-encoder derivado de `jhu-clsp/mmBERT-base`, un encoder multilingüe de la familia ModernBERT. El modelo recibe la pregunta junto con un lote de pasajes y, en un solo forward pass, produce para cada pasaje una distribución sobre tokens que se interpreta de dos formas: la media de p(KEEP) de los 16 tokens más probables actúa como puntuación de relevancia (reranking), y la secuencia de tokens marcados como KEEP delimita las frases literales que responden a la pregunta (chops). No reescribe el texto: extrae subcadenas exactas del pasaje original.
 
-El autor no detalla en la model card el volumen de tokens de entrenamiento ni la composición exacta del dataset, aunque referencia el dataset wiiiktor/chopper_demo y publica la receta de entrenamiento en el repositorio de GitHub. Tampoco se documenta el uso de RLHF o DPO, algo esperable en un modelo de ranking. La innovación principal es la unificación de reranking y extracción extractiva en una sola pasada, junto con una estrategia de ranking por rondas para listas largas de candidatos (bloques de 50, los mejores 25 de cada bloque se releen juntos y los 10 mejores se releen una vez más).
+La model card no detalla el número de tokens de entrenamiento ni la composición exacta del dataset, aunque referencia el dataset `wiiiktor/chopper_demo` y el repositorio `wiiiktor/chopper_demo` con la receta de entrenamiento. Para listas de más de 50 candidatos, el pipeline `chopper-rag` (versión ≥ 0.1.11) aplica un reranking por rondas: bloques de 50, los mejores 25 de cada bloque leídos juntos y los mejores 10 releídos una vez más.
 
 ## Capacidades
 
-- Reranking de pasajes: asigna una puntuación de relevancia a cada fragmento recuperado y los ordena de mejor a peor.
-- Compresión extractiva de contexto: devuelve las frases exactas que responden a la pregunta, sin reescribirlas, reduciendo el contexto al 2-5% del texto original.
-- Ranking de listas largas de candidatos mediante rondas sucesivas (implementado en chopper-rag >= 0.1.11).
-- Procesamiento multilingüe, con evaluación en un holdout de 8 idiomas.
-- Razonamiento multi-hop: evaluado en HotpotQA y variantes con negativos difíciles.
-- Integración como librería Python mediante el paquete chopper-rag (clase Chopper, métodos run() y rerank()).
-- No es un modelo generativo: no produce texto nuevo ni soporta tool calling ni modo thinking.
+- Reranking de pasajes: asigna una puntuación de relevancia a cada fragmento recuperado, con nDCG@10 de 0.973 en un holdout multilingüe de 8 idiomas.
+- Compresión de contexto: extrae las frases exactas que responden a la pregunta (chops), típicamente el 2-5% del texto, sin reescritura.
+- Multilingüe: evaluado en inglés, ruso, japonés, francés, chino y polaco, además de un holdout de 8 idiomas.
+- Reranking de listas largas: soporta más de 50 candidatos mediante rondas de reranking en el pipeline `chopper-rag`.
+- Integración RAG: API de Python (`Chopper.from_pretrained` y `ch.run`) orientada a pipelines de recuperación.
+- No soporta tool calling, agentes ni generación de texto: es un modelo de ranking, no un LLM generativo.
 
 ## Casos de uso
 
-- RAG de precisión sobre documentación técnica: el retriever devuelve 20-50 fragmentos y Chopper los reordena y extrae solo las frases que responden, reduciendo el contexto enviado al LLM generador y el coste por consulta.
-- Preguntas multi-hop sobre bases de conocimiento: gracias a sus resultados en HotpotQA con negativos difíciles, puede seleccionar evidencias dispersas en varios pasajes para preguntas que requieren combinar información.
-- Atención al cliente sobre base de conocimiento multilingüe: el modelo puntúa y recorta respuestas exactas de manuales o FAQs en varios idiomas antes de pasarlas al generador.
-- Verificación de citas y trazabilidad: al devolver citas literales en lugar de resúmenes, facilita auditar de qué fragmento procede cada respuesta en entornos regulados.
-- Búsqueda empresarial interna: reranking de resultados de un buscador sobre correos, wikis o PDFs, con extracción del pasaje exacto que responde a la consulta del empleado.
-- Preprocesado en pipelines de CI/CD de evaluación RAG: uso como componente de reranking y compresión en tests automáticos de calidad de recuperación antes de desplegar cambios en el índice.
-- Filtrado de contexto para modelos con ventana limitada: al reducir el texto al 2-5%, permite alimentar generadores con contextos más pequeños o abaratar el coste de tokens de entrada.
+- Compresión de contexto en RAG: dado un conjunto de pasajes recuperados, Chopper devuelve solo las frases relevantes, reduciendo los tokens enviados al LLM generador y el coste de inferencia.
+- Reranking de segunda etapa: se coloca tras un retriever denso (por ejemplo, `uibk-embedding-v1`) para reordenar el top 100 de candidatos; en HotpotQAHardNegatives alcanza nDCG@10 de 0.876.
+- Sistemas de citas verificables: al devolver citas literales (chops) en lugar de texto reescrito, facilita la trazabilidad y la auditoría de las respuestas generadas.
+- Búsqueda multilingüe: adecuado para motores de búsqueda o asistentes que operan en varios idiomas, con resultados destacados en ruso, japonés y consultas multilingües de Wikipedia.
+- Deduplicación de preguntas: útil en foros o sistemas de soporte para detectar preguntas duplicadas (StackOverflowDupQuestions, AskUbuntuDupQuestions).
+- Atención al cliente con base documental: reduce el contexto enviado al modelo generador manteniendo las frases exactas de la documentación que responden a la consulta.
+- Pipelines de búsqueda en producción de baja latencia: ~50 ms por consulta de 20 fragmentos en RTX 3090 permite integrarlo en flujos interactivos.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Chopper 0.31B | Referencia |
-|---|---|---|
-| nDCG@10, rerank holdout 8 idiomas (400 consultas) | 0,973 | bge-reranker-v2-m3: 0,984; Qwen3-Reranker-0.6B: 0,977 |
-| MTEB HotpotQAHardNegatives NDCG@10 (top 100 de uibk-embedding-v1) | 0,876 | gemini-embedding-001: 0,870 (mejor de la tabla hasta la fecha) |
-| MTEB WikipediaRerankingMultilingual | 0,972 | no disponible |
-| MTEB RuBQReranking | 0,816 | no disponible |
-| MTEB HotpotQA-PLHardNegatives | 0,757 | no disponible |
+Reranking multilingüe (nDCG@10, holdout de 8 idiomas, 400 consultas):
 
-Los resultados de MTEB están enviados pero pendientes de revisión (PR results#850). El autor reporta unos 50 ms por consulta en una RTX 3090 con 20 fragmentos (~2.400 tokens).
+| Modelo | nDCG@10 |
+|---|---|
+| Chopper 0.31B | 0.973 |
+| bge-reranker-v2-m3 | 0.984 |
+| Qwen3-Reranker-0.6B | 0.977 |
+
+MTEB (rango entre todos los modelos con resultado en cada tarea, a 9 de diciembre de 2026):
+
+| Tarea | Puntuación | Rango |
+|---|---|---|
+| WikipediaRerankingMultilingual | 0.964 | #1 de 249 |
+| RuBQReranking (ruso) | 0.816 | #1 de 212 |
+| StackOverflowDupQuestions | 0.687 | #1 de 200 |
+| VoyageMMarcoReranking (japonés) | 0.766 | #4 de 201 |
+| SyntecReranking (francés) | 0.840 | #49 de 151 |
+| AskUbuntuDupQuestions | 0.652 | #54 de 260 |
+| AlloprofReranking (francés) | 0.738 | #67 de 201 |
+| T2Reranking (chino) | 0.668 | #72 de 235 |
+
+Pipeline de dos etapas (no listado en el leaderboard):
+
+| Tarea | Puntuación |
+|---|---|
+| HotpotQAHardNegatives nDCG@10 (reranking del top 100 de uibk-embedding-v1) | 0.876 |
+| HotpotQA-PLHardNegatives | 0.757 |
+
+Referencia: el mejor modelo único del board en HotpotQAHardNegatives es gemini-embedding-001 con 0.870.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 0,31B parámetros en fp16 el peso ronda los 0,6 GB, por lo que la VRAM necesaria es baja (del orden de 1-2 GB incluyendo activaciones para lotes pequeños).
-- GPU recomendadas: el autor cita una RTX 3090 como referencia de latencia; cabe holgadamente en cualquier GPU consumer moderna (RTX 3060 en adelante) y en GPUs de datacenter (A100, H100) para alto throughput.
-- Cabe en GPU consumer: sí, con margen amplio.
-- Opciones de despliegue: paquete oficial chopper-rag (pip install chopper-rag); al ser un modelo safetensors de tipo encoder, es desplegable con frameworks estándar de Hugging Face (transformers, TGI, vLLM para embeddings/reranking), aunque el autor solo documenta la librería propia.
-- Latencia y throughput: ~50 ms por consulta en RTX 3090 con 20 fragmentos (~2.400 tokens); no se publican cifras de throughput agregado.
+- VRAM estimada: el repositorio ocupa 0.6 GB en safetensors; en fp16 la inferencia requiere aproximadamente 0.7-1 GB de VRAM, más el espacio para activaciones y lotes de pasajes.
+- GPU recomendadas: RTX 3090 (referencia de la model card, ~50 ms por consulta de 20 fragmentos), RTX 4090, A100, H100.
+- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 2-4 GB de VRAM (RTX 3060, RTX 4060, etc.).
+- Opciones de despliegue: el paquete `chopper-rag` (pip install chopper-rag) es la vía oficial; al ser un modelo safetensors de la familia transformers, también puede servirse con vLLM, TGI o llama.cpp si se convierte a GGUF (no documentado en la model card).
+- Latencia y throughput: ~50 ms por consulta de 20 fragmentos (~2.400 tokens) en RTX 3090 según la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | nDCG@10 (holdout 8 idiomas) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | nDCG@10 (8 idiomas) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Chopper 0.31B | 0,31B | no disponible | 0,973 | MIT | Hugging Face |
-| bge-reranker-v2-m3 | no disponible | no disponible | 0,984 | no disponible | Hugging Face |
-| Qwen3-Reranker-0.6B | 0,6B | no disponible | 0,977 | no disponible | Hugging Face |
-| gemini-embedding-001 (MTEB HotpotQA) | propietario | no disponible | 0,870 | propietario | API |
+| Chopper 0.31B | 0.31B | no disponible | 0.973 | MIT | Hugging Face |
+| bge-reranker-v2-m3 | no disponible | no disponible | 0.984 | no disponible | Hugging Face |
+| Qwen3-Reranker-0.6B | 0.6B | no disponible | 0.977 | no disponible | Hugging Face |
 
-Chopper se sitúa ligeramente por debajo de bge-reranker-v2-m3 y Qwen3-Reranker-0.6B en el holdout propio, pero con la mitad de parámetros que Qwen3-Reranker y con la capacidad adicional de extracción extractiva de fragmentos en la misma pasada. En MTEB HotpotQAHardNegatives supera por un margen mínimo al mejor resultado publicado hasta la fecha según el autor.
+Chopper 0.31B ofrece un nDCG@10 ligeramente inferior a bge-reranker-v2-m3 y Qwen3-Reranker-0.6B en el holdout multilingüe, pero añade la capacidad de compresión de contexto (chops) en el mismo forward pass y tiene licencia MIT. En MTEB ocupa el primer puesto en tres tareas de reranking.
 
 ## Limitaciones y advertencias
 
-- Modelo extractivo, no generativo: no puede responder preguntas cuya respuesta no esté literalmente en los pasajes; si el retriever no recupera la evidencia, no la inventará pero tampoco la aportará.
-- Resultados de MTEB pendientes de revisión: las cifras de la tabla MTEB proceden de un PR no fusionado y deben tomarse como preliminares.
-- Sesgos: no se documentan análisis de sesgo; al heredar de mmBERT-base puede arrastrar sesgos del corpus de preentrenamiento.
-- Idiomas: aunque se etiqueta como multilingüe, la lista concreta de idiomas y su cobertura no está publicada; conviene validar en el idioma objetivo antes de producción.
-- Longitud de contexto: no documentada; el rendimiento con fragmentos muy largos o listas de más de 50 candidatos requiere la lógica de rondas de chopper-rag, no una pasada única.
-- Licencia MIT: permite uso comercial sin restricciones conocidas, pero conviene verificar las condiciones del modelo base jhu-clsp/mmBERT-base.
-- Adopción muy baja: 70 descargas y 0 likes en el momento de la consulta, lo que implica poca validación comunitaria y riesgo de mantenimiento si el autor abandona el proyecto.
+- No es un modelo generativo: no produce texto libre, tool calling ni razonamiento multi-paso; solo puntúa y extrae frases.
+- Riesgo de alucinación bajo en el sentido de reescritura (las chops son literales), pero puede seleccionar frases irrelevantes o incompletas si la recuperación inicial es deficiente.
+- Sesgos: no documentados en la model card; al derivar de mmBERT-base hereda los sesgos del corpus multilingüe de entrenamiento.
+- Limitaciones de contexto: la model card no especifica la longitud máxima de entrada; el pipeline está optimizado para lotes de 20 fragmentos (~2.400 tokens) y listas largas requieren rondas de reranking.
+- Idiomas: aunque es multilingüe, el rendimiento varía notablemente por idioma (0.964 en Wikipedia multilingüe frente a 0.668 en T2Reranking chino).
+- Licencia MIT: permite uso comercial sin restricciones conocidas, pero conviene verificar las condiciones del modelo base `jhu-clsp/mmBERT-base`.
+- Dependencia del pipeline `chopper-rag` (≥ 0.1.11) para el reranking de listas largas; sin él, el comportamiento con más de 50 candidatos no está documentado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/wiiiktor/chopper-0.31B
-- Repositorio principal con todas las variantes: https://huggingface.co/wiiiktor/chopper_mmbert
-- Dataset de demostración: https://huggingface.co/datasets/wiiiktor/chopper_demo
+- Hugging Face: https://huggingface.co/wiiiktor/chopper-0.31B
+- Repositorio principal (variantes y resultados completos): https://huggingface.co/wiiiktor/chopper_mmbert
+- Dataset de demo: https://huggingface.co/datasets/wiiiktor/chopper_demo
 - Código, receta de entrenamiento y benchmarks: https://github.com/wiiiktor/chopper_demo
-- Detalles técnicos (ranking por rondas, MTEB): https://github.com/wiiiktor/chopper_demo/blob/main/docs/DETAILS.md
-- PR de resultados MTEB: https://github.com/embeddings-benchmark/results/pull/850
+- Detalles del pipeline: https://github.com/wiiiktor/chopper_demo/blob/main/docs/DETAILS.md
+- PR de MTEB results: https://github.com/embeddings-benchmark/results/pull/870
+- PR de MTEB código: https://github.com/embeddings-benchmark/mteb/pull/5926
+- PR de MTEB código: https://github.com/embeddings-benchmark/mteb/pull/5974
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base

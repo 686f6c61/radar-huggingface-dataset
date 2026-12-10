@@ -2,112 +2,109 @@
 
 ## Resumen
 
-XTTS-v2 Yoruba Conversational es un ajuste fino del modelo de síntesis de voz Coqui XTTS-v2, adaptado específicamente al yoruba conversacional (`yo`). Lo desarrolla el usuario samuelolubukun y representa la etapa 2 de una estrategia de entrenamiento en dos fases: parte de un modelo fundacional entrenado sobre audio de OpenBible y lo readapta sobre el split yoruba del dataset Nigerian Common Voice para sustituir la cadencia rígida de recitación bíblica por un ritmo coloquial y fluido.
+XTTS-v2 Yoruba Conversational es un modelo de síntesis de voz (text-to-speech) derivado de Coqui XTTS-v2, ajustado específicamente para yoruba conversacional (`yo`). Lo desarrolla el usuario samuelolubukun como segunda etapa de una estrategia de entrenamiento en dos fases: una primera etapa de fundamento entrenada sobre audio de OpenBible para dominar la ortografía yoruba, sus diacríticos (`ẹ, ọ, ṣ`) y los tonos (alto, medio, bajo), y esta segunda etapa que adapta ese modelo base al registro coloquial usando el split yoruba del dataset Nigerian Common Voice.
 
-El modelo mantiene la arquitectura original de XTTS-v2 —un codificador de texto/mel autoregresivo tipo GPT combinado con un vocoder de espectrograma basado en VAE discreto— con 521,8 millones de parámetros. Incorpora un tokenizador BPE extendido con la etiqueta de idioma `[yo]` y un vocabulario ampliado de 9.987 tokens, pensado para manejar correctamente la ortografía yoruba con diacríticos (`ẹ, ọ, ṣ`) y los marcadores tonales (alto/medio/bajo).
+El modelo resuelve un problema concreto: los modelos TTS multilingües genéricos y los ajustes basados solo en texto bíblico producen una cadencia rígida y arrastrada, poco adecuada para diálogo. Esta adaptación busca romper ese patrón mediante un ajuste fino conservador sobre 2.367 muestras conversacionales filtradas, manteniendo la estabilidad fonética de la etapa anterior sin olvido catastrófico.
 
-Es relevante porque aborda una carencia concreta en TTS para lenguas africanas: los modelos fundacionales entrenados con corpus religiosos producen una prosodia artificial en contextos conversacionales. Este ajuste reduce la duración media de las locuciones un 42% y mejora la coarticulación silábica del 52% al 91%, según las métricas declaradas por el autor. Está publicado con la licencia Coqui Public Model License (CPML).
+Arquitectura XTTS-v2 (encoder autorregresivo GPT de texto/mel más vocoder VAE discreto de espectrograma), 521,8 millones de parámetros y un tokenizador BPE extendido a 9.987 tokens con etiqueta de idioma `[yo]`. Es relevante para la comunidad de lenguas africanas porque aborda explícitamente el modelado tonal y la coarticulación del yoruba, dos aspectos que los TTS multilingües suelen degradar.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Coqui XTTS-v2 (codificador de texto/mel autoregresivo tipo GPT + vocoder de espectrograma con VAE discreto) |
-| Parametros totales | 521,8 millones |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Coqui XTTS-v2 (encoder autorregresivo GPT de texto/mel + vocoder VAE discreto de espectrograma) |
+| Parámetros totales | 521,8 M |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | yoruba (`yo`) |
-| Licencia | Coqui Public Model License (CPML); la model card la etiqueta como `coqui-mrcul` y enlaza a https://coqui.ai/cpml |
-| Formato de pesos | checkpoint PyTorch y archivos de configuracion (formato no detallado de forma explicita en la model card); tamano del repositorio: 5,9 GB |
-| Tokenizador | BPE extendido con etiqueta `[yo]`, vocabulario de 9.987 tokens |
-| Modelo base | samuelolubukun/xtts-v2-yoruba-openbible (etapa 1, 31.360 pasos) |
-| Tarea (pipeline) | text-to-speech |
+| Licencia | Coqui Public Model License (coqui-mrcul), enlace: https://coqui.ai/cpml |
+| Formato de pesos | no disponible (repo de 5,9 GB con pesos, tokenizador extendido y ficheros de configuración) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de XTTS-v2: un codificador autoregresivo de texto y mel-espectrograma de tipo GPT acoplado a un decodificador de espectrograma basado en VAE discreto que actúa como vocoder. Esta combinación permite clonación de voz y síntesis expresiva a partir de audio de referencia. El ajuste conserva la estructura original e incorpora un tokenizador BPE extendido con la etiqueta de idioma `[yo]` y un vocabulario de 9.987 tokens para representar adecuadamente los diacríticos y tonos del yoruba.
+El modelo parte de XTTS-v2 de Coqui, un sistema TTS con clonación de voz que combina un encoder autorregresivo de tipo GPT para texto y mel-espectrograma con un vocoder basado en VAE discreto. El checkpoint base es samuelolubukun/xtts-v2-yoruba-openbible, un modelo de fundamento entrenado durante 8 épocas (31.360 pasos) sobre audio de OpenBible de alta fidelidad, orientado a fijar la ortografía yoruba, los diacríticos y los marcadores tonales. El tokenizador es un BPE extendido con etiqueta de idioma `[yo]` y un vocabulario de 9.987 tokens.
 
-El entrenamiento se organizó en dos etapas. La etapa 1 (modelo fundacional) se entrenó durante 8 épocas y 31.360 pasos sobre audio de alta fidelidad de OpenBible, para fijar la ortografía yoruba, los diacríticos y la fonética estable. La etapa 2, que corresponde a este modelo, readaptó ese checkpoint sobre el split yoruba del dataset `benjaminogbonna/nigerian_common_voice_dataset`, con 2.367 muestras de audio conversacional filtradas por duración, calidad y presencia de diacríticos válidos. El ajuste se realizó durante 5 épocas y 7.895 pasos de optimización, con una tasa de aprendizaje conservadora de 1,5e-6, acumulación de gradiente de 4 y tamaño de lote de 2, sobre una GPU NVIDIA A10G de 24 GB. No se menciona RLHF ni DPO: la adaptación es un ajuste supervisado directo destinado a evitar el olvido catastrófico.
+La etapa 2, que corresponde a este repositorio, se entrenó sobre el split yoruba de benjaminogbonna/nigerian_common_voice_dataset. Tras filtrar por duración, calidad y diacríticos válidos, quedaron 2.367 muestras conversacionales limpias. El ajuste se hizo durante 5 épocas completas (7.895 pasos de optimización) con tasa de aprendizaje conservadora de 1,5e-6, acumulación de gradiente 4 y tamaño de lote 2, sobre una NVIDIA A10G de 24 GB. La pérdida de entrenamiento bajó de 0,9682 a 0,8298, la pérdida CE de texto de 0,0461 a 0,0385 y la pérdida de mel-espectrograma de 3,8420 a 3,2082. El autor reporta que no hubo olvido catastrófico y que la pérdida de texto mejoró durante la adaptación.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) en yoruba conversacional.
-- Clonacion de voz a partir de audio de referencia.
-- Manejo de ortografia yoruba con diacriticos (`ẹ, ọ, ṣ`).
-- Reproduccion de los tres niveles tonales del yoruba (alto, medio, bajo).
-- Prosodia conversacional: entonacion de pregunta y glides tonales de tres niveles.
-- Coarticulacion silabica fluida (union natural de palabras en frases coloquiales).
-- No se documentan en la model card capacidades de tool calling, agentes, vision ni audio de entrada.
+- Síntesis de voz en yoruba con soporte de diacríticos (`ẹ, ọ, ṣ`) y marcadores tonales de tres niveles (alto, medio, bajo).
+- Clonación de voz a partir de audio de referencia, heredada de la arquitectura XTTS-v2.
+- Modelado de entonación conversacional: el autor reporta un aumento del 22,3% en la desviación estándar de los barridos tonales (de 31,3 Hz a 38,3 Hz), lo que se traduce en glissandos de tono y entonación interrogativa más expresivos.
+- Coarticulación silábica mejorada: puntuación reportada del 91,0% frente al 52,0% de la etapa 1, con palabras que se enlazan de forma fluida en expresiones coloquiales.
+- Ritmo natural en cláusulas complejas: 6,12 segundos frente a 17,64 segundos de la etapa 1 (reducción del 65%), y duración media de enunciado de 5,09 segundos frente a 8,81 segundos (reducción del 42%).
+- Etiqueta de idioma `[yo]` en el tokenizador para forzar la síntesis en yoruba.
+- No se documentan capacidades de tool calling, razonamiento multi-paso, visión ni audio de entrada más allá de la referencia de voz para clonación.
 
 ## Casos de uso
 
-- Audiolibros y narracion en yoruba: el modelo sintetiza texto largo con una cadencia natural, evitando el ritmo lento de recitacion biblica del modelo fundacional (reduccion del 42% en duracion media de locucion).
-- Asistentes de voz en yoruba: al dominar la entonacion de pregunta y la coarticulacion coloquial, es adecuado para dialogos de pregunta-respuesta en interfaces conversacionales.
-- Doblaje y localizacion de contenido: la clonacion de voz permite doblar videos o cursos a yoruba manteniendo una voz de referencia concreta.
-- Accesibilidad para personas con discapacidad visual: lectura en voz alta de textos digitales con pronunciacion tonal correcta.
-- Contenido educativo interactivo: generacion de material de audio para ensenanza del yoruba, aprovechando la distincion tonal precisa.
-- Preservacion linguistica: produccion de corpus de audio sintetico en yoruba conversacional para documentacion y estudio de la lengua.
-- Integracion en aplicaciones de noticias o podcasts: sintesis de boletines o resumenes con una entonacion natural y fluida en lugar de recitativa.
+- Atención al cliente en yoruba: el modelo sintetiza respuestas conversacionales con entonación interrogativa natural, adecuada para sistemas de respuesta de voz interactiva (IVR) dirigidos a hablantes nativos.
+- Audiolibros y contenido narrado en yoruba: la cadencia conversacional y la coarticulación mejorada permiten narrar diálogos y prosa coloquial sin el ritmo arrastrado de un modelo entrenado solo con escrituras.
+- Asistentes de voz y altavoces inteligentes: la clonación de voz permite generar una voz de marca consistente y el ritmo natural reduce la fatiga de escucha en interacciones multi-turno.
+- Accesibilidad: lectura en voz alta de textos en yoruba para personas con discapacidad visual, con pronunciación tonal correcta en palabras donde el tono cambia el significado.
+- Localización de contenidos audiovisuales: doblaje de vídeos educativos o divulgativos al yoruba clonando la voz del narrador original a partir de una muestra de referencia.
+- Preservación y enseñanza del idioma: generación de material de práctica auditiva con diacríticos y tonos correctos para cursos de yoruba, incluyendo frases de diálogo cotidiano.
+- Prototipado de interfaces conversacionales: integración en pipelines de TTS para probar flujos de voz en yoruba antes de invertir en grabaciones profesionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card proporciona curvas de convergencia del entrenamiento y una evaluacion acustica comparativa entre la etapa 1 y la etapa 2.
+El autor no publica resultados de benchmarks estándar (MOS, WER, MCD) en la información disponible. La model card incluye métricas acústicas y lingüísticas comparativas entre la etapa 1 y la etapa 2 sobre hablantes de test no vistos de Common Voice:
 
-Progresion del entrenamiento de adaptacion:
-
-| Fase / paso | Paso global | Perdida total | Perdida CE de texto | Perdida de mel-espectrograma |
-|---|---|---|---|---|
-| Inicio de adaptacion | 0 | 0,9682 | 0,0461 | 3,8420 |
-| Mitad de epoca 2 | 2.650 | 0,8696 | 0,0460 | 3,4325 |
-| Mitad de epoca 4 | 5.500 | 0,8411 | 0,0430 | 3,3215 |
-| Final de adaptacion | 7.895 | 0,8298 | 0,0385 | 3,2082 |
-
-Evaluacion acustica frente a la etapa 1 (hablantes de test no vistos de Common Voice):
-
-| Metrica | Etapa 1 (fundacional) | Etapa 2 (este modelo) | Impacto |
+| Métrica | Etapa 1 (OpenBible) | Etapa 2 (conversacional) | Cambio |
 |---|---|---|---|
-| Ritmo en clausulas complejas | 17,64 s (arrastrado) | 6,12 s (tempo natural) | -65% |
-| Duracion media de locucion | 8,81 s | 5,09 s | -42% |
-| Oscilacion tonal dinamica (desv. tipica) | 31,3 Hz | 38,3 Hz | +22,3% |
-| Coarticulacion silabica | 52,0% | 91,0% | mejora de 39 puntos |
+| Ritmo en cláusulas complejas | 17,64 s | 6,12 s | -65% |
+| Duración media de enunciado | 8,81 s | 5,09 s | -42% |
+| Desviación estándar de barridos tonales | 31,3 Hz | 38,3 Hz | +22,3% |
+| Puntuación de coarticulación silábica | 52,0% | 91,0% | +39 puntos |
+
+Además, la evolución de la pérdida durante el ajuste fue la siguiente:
+
+| Etapa / paso | Paso global | Pérdida de entrenamiento | Pérdida CE de texto | Pérdida de mel |
+|---|---|---|---|---|
+| Inicio de adaptación | 0 | 0,9682 | 0,0461 | 3,8420 |
+| Mitad de época 2 | 2.650 | 0,8696 | 0,0460 | 3,4325 |
+| Mitad de época 4 | 5.500 | 0,8411 | 0,0430 | 3,3215 |
+| Final de adaptación | 7.895 | 0,8298 | 0,0385 | 3,2082 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que no aplican a un modelo TTS.
 
 ## Requisitos de hardware
 
-- El entrenamiento de adaptacion se realizo sobre una NVIDIA A10G de 24 GB VRAM.
-- VRAM estimada para inferencia: no disponible de forma explicita; con 521,8 millones de parametros, la inferencia en FP16 requiere del orden de 1-2 GB solo para los pesos, mas la sobrecarga del vocoder y del decodificador de mel. Conviene disponer de al menos 4-6 GB de VRAM para operar con comodidad (estimacion, no dato confirmado).
-- El tamano total del repositorio es de 5,9 GB, lo que incluye pesos, tokenizador extendido y archivos de configuracion.
-- GPU recomendadas: no especificadas en la model card. Al ser un modelo de ~522M de parametros, deberia caber en GPU de consumo como RTX 3060 (12 GB) o superiores; tambien es viable en GPU de datacenter (A10G, A100, H100) para mayor throughput.
-- Opciones de despliegue: la model card no las detalla. XTTS-v2 se usa habitualmente a traves de la libreria Coqui TTS (o su fork mantenido `coqui-tts`), tanto en GPU como en CPU. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no estan orientados a TTS en este formato.
-- Latencia y throughput: no disponibles. Al tratarse de una arquitectura autoregresiva, la latencia depende del hardware y de la longitud del texto.
+- El ajuste se realizó en una NVIDIA A10G de 24 GB, lo que da una referencia del consumo durante entrenamiento con lote pequeño.
+- El repo ocupa 5,9 GB, coherente con pesos en precisión completa o mixta de un modelo de 521,8 M de parámetros más el vocoder y el tokenizador extendido.
+- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del checkpoint, una GPU consumer con 8-12 GB debería ser suficiente en fp16, aunque el dato no está confirmado en la información proporcionada.
+- GPU recomendadas: A10G (validada en entrenamiento), A100 y H100 para despliegues de mayor throughput; RTX 4090 y RTX 3090 como opciones consumer plausibles por capacidad de memoria.
+- Opciones de despliegue: no se documentan en la model card; al estar basado en Coqui XTTS-v2, cabría esperar compatibilidad con el ecosistema Coqui TTS, pero no se confirma en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idioma | Contexto | Licencia | Notas |
+| Modelo | Parámetros | Idiomas | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| XTTS-v2 Yoruba Conversational (este modelo) | 521,8 M | yoruba (`yo`) | no disponible | CPML (coqui-mrcul) | Etapa 2, adaptado a Common Voice conversacional |
-| samuelolubukun/xtts-v2-yoruba-openbible (etapa 1) | 521,8 M | yoruba (`yo`) | no disponible | CPML (coqui-mrcul) | Modelo fundacional sobre OpenBible; prosodia mas rigida y recitativa |
-| Coqui XTTS-v2 base | 521,8 M | multilingue (segun el modelo original) | no disponible | CPML | Modelo original del que derivan los anteriores; no especializado en yoruba conversacional |
+| XTTS-v2 Yoruba Conversational (este) | 521,8 M | yoruba | no disponible | Coqui Public Model License | Hugging Face |
+| XTTS-v2 Yoruba OpenBible (etapa 1) | 521,8 M | yoruba | no disponible | Coqui Public Model License | Hugging Face |
+| Coqui XTTS-v2 original | no disponible en la información | multilingüe (incluye yoruba) | no disponible | Coqui Public Model License | Hugging Face / Coqui |
+| Otros TTS específicos de yoruba | no disponible | yoruba | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparativos entre estos modelos en la informacion proporcionada.
+No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada; la única comparación cuantitativa disponible es la de la etapa 1 frente a la etapa 2 dentro de esta misma familia.
 
 ## Limitaciones y advertencias
 
-- Sesgos: el modelo se adapta sobre un unico corpus (Common Voice, split yoruba) filtrado a 2.367 muestras; la diversidad de acentos, edades y registros puede ser limitada.
-- Riesgo de alucinacion acustica: como todo modelo TTS generativo, puede producir artefactos de audio, pronunciaciones incorrectas o inestabilidad en la clonacion de voz con referencias de baja calidad.
-- Limitaciones de contexto: no se especifica una longitud maxima de texto de entrada; la ventana de contexto no esta documentada.
-- Limitaciones de idioma: solo soporta yoruba (`yo`); no hay soporte multilingue confirmado.
-- Licencia: la Coqui Public Model License (CPML) impone condiciones de uso; es imprescindible revisar https://coqui.ai/cpml antes de cualquier despliegue, especialmente si es comercial.
-- Dependencia de tonos y diacriticos: la calidad depende de que el texto de entrada incluya correctamente los diacriticos y marcas tonales; entradas sin ellos pueden degradar la pronunciacion.
-- Herramienta base descontinuada: Coqui (empresa original) ceso su actividad; conviene verificar el mantenimiento de la libreria de inferencia utilizada.
-- En produccion: no hay benchmarks publicados ni evaluacion MOS independiente, por lo que se recomienda validar la calidad con hablantes nativos antes de desplegar en un servicio en vivo.
+- El modelo solo soporta yoruba (`yo`); no se ha validado para otros idiomas ni para code-switching con inglés u otras lenguas.
+- El conjunto de adaptación es pequeño (2.367 muestras tras filtrado), lo que puede limitar la cobertura de acentos regionales, registros formales y vocabulario especializado.
+- Riesgo de alucinación acústica y de pronunciación incorrecta en palabras con diacríticos poco frecuentes o en neologismos no vistos durante el entrenamiento.
+- La clonación de voz plantea riesgos de suplantación y uso indebido; no se documentan salvaguardas técnicas en la model card.
+- La licencia Coqui Public Model License (coqui-mrcul) impone restricciones al uso comercial; es necesario revisar los términos en https://coqui.ai/cpml antes de desplegar en producción.
+- No se publican evaluaciones subjetivas (MOS) ni métricas objetivas estándar de inteligibilidad, por lo que las mejoras reportadas son internas y no comparables con la literatura.
+- El modelo es una adaptación de un checkpoint intermedio (31.360 pasos de la etapa 1); la calidad final depende de la estabilidad de esa base.
+- No se documentan requisitos de hardware para inferencia ni opciones de cuantización, lo que dificulta planificar despliegues en entornos con recursos limitados.
+- El número de descargas (9) y de likes (0) indica que el modelo es muy reciente y no ha sido validado de forma independiente por la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/samuelolubukun/xtts-v2-yoruba-conversational
 - Modelo base (etapa 1): https://huggingface.co/samuelolubukun/xtts-v2-yoruba-openbible
-- Dataset de adaptacion: https://huggingface.co/datasets/benjaminogbonna/nigerian_common_voice_dataset/
-- Dataset OpenBible (etapa 1): https://huggingface.co/datasets/multilingual-tts/open-bible
+- Dataset de adaptación: https://huggingface.co/datasets/benjaminogbonna/nigerian_common_voice_dataset/
+- Dataset Open Bible (usado en la etapa 1): https://huggingface.co/datasets/multilingual-tts/open-bible
 - Licencia Coqui Public Model License: https://coqui.ai/cpml
-- Muestras de audio comparativas: https://huggingface.co/samuelolubukun/xtts-v2-yoruba-conversational/resolve/main/samples/sample1_ref.wav, https://huggingface.co/samuelolubukun/xtts-v2-yoruba-conversational/resolve/main/samples/sample1_stage1_openbible.wav, https://huggingface.co/samuelolubukun/xtts-v2-yoruba-conversational/resolve/main/samples/sample1_stage2_adapted.wav
-- Grafica de convergencia: https://huggingface.co/samuelolubukun/xtts-v2-yoruba-conversational/resolve/main/training_curves.png

@@ -2,108 +2,106 @@
 
 ## Resumen
 
-Cortex-1 Large es un modelo encoder de 421 millones de parametros desarrollado por mukti-sys, fine-tuneado a partir de answerdotai/ModernBERT-large, que no genera texto ni codigo de forma autorregresiva: funciona como un motor de decision y ranking de opciones de un solo paso hacia delante (forward pass). Su tarea es actuar como "system 1" rapido dentro de agentes de codigo autonomos, evaluando propuestas tecnicas, candidates de arquitectura y barreras de seguridad antes de que el agente ejecute una accion.
+Cortex-1 Large es un modelo encoder de 421 millones de parámetros desarrollado por mukti-sys, especializado en la toma rápida de decisiones y la clasificación de opciones técnicas para agentes de código autónomos. Se construye como un ajuste fino de answerdotai/ModernBERT-large y sustituye la generación autoregresiva por una única pasada forward que evalúa entre 2 y 5 candidatos y devuelve una puntuación calibrada de idoneidad o riesgo. Su propuesta es actuar como un "córtex prefrontal" de sistema 1: un componente ligero que decide en milisegundos si una acción propuesta por un agente (un comando de shell, un cambio de arquitectura, un diff de código) es segura o debe bloquearse.
 
-El modelo resuelve un problema concreto en pipelines agenticos: la necesidad de un gate barato y de baja latencia que decida si una accion propuesta (por ejemplo, un cambio de esquema en base de datos o un diff de codigo) es segura, peligrosa o cual es la mejor entre varias alternativas. Frente a un LLM generativo, Cortex-1 reduce el coste a una unica pasada sobre el contexto, con una latencia reportada de aproximadamente 32,8 ms en una GPU NVIDIA RTX 5050 Laptop (8 GB GDDR7, arquitectura Blackwell sm_120).
+El modelo no genera texto ni código. Es un clasificador que emplea pooling dinámico sobre un token marcador (`[MASK]`) para agregar la representación de cada opción candidata, lo que permite comparar un número variable de alternativas sin reentrenar la cabeza. La arquitectura combina el backbone ModernBERT-large (28 capas, dimensión oculta 1024) con una cabeza de dos capas `TransformerEncoder` y un mecanismo de recogida de posiciones (`torch.gather`) que selecciona las activaciones de los marcadores.
 
-Es relevante ahora porque la mayoria de los harnesses de agentes (Cursor, Google Antigravity u otros) delegan las decisiones de gating en el propio LLM generativo, lo que es lento y caro. Cortex-1 propone separar esa funcion en un clasificador dedicado con ranking dinamico de entre 2 y 5 opciones arbitrarias, sin limite fijo de clases, y con licencia Apache 2.0. Publica buenos resultados en triaje de CWE de ciberseguridad (95,2%) y en gating de pull requests (93,66% Top-1), aunque con un rendimiento mucho mas modesto (~49,5%) en identificacion de causa raiz en condiciones de carrera distribuidas.
+Es relevante porque ataca un cuello de botella concreto de los pipelines agénticos: la latencia y el coste de las comprobaciones de seguridad intermedias. Frente a invocar un LLM generativo en cada paso, Cortex-1 Large reporta inferencias de aproximadamente 32,8 ms en una GPU de portátil RTX 5050 y una especificidad del 100 % en paradas de seguridad sobre su conjunto de validación de PRs de mantenedores. Su licencia Apache 2.0 y su tamaño lo hacen desplegable en hardware de consumo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer (backbone ModernBERT-large) con cabeza de 2 capas TransformerEncoder y pooling dinamico de tokens marcadores ([MASK]) mediante torch.gather |
-| Parametros totales | 421M |
-| Parametros activos | no aplica (arquitectura densa, no es MoE) |
-| Longitud de contexto | no disponible en la ficha del modelo; el backbone ModernBERT-large admite hasta 8192 tokens |
-| Tipos de cuantizacion | no disponible (entrenamiento en bfloat16 con AdamW de 8 bits; no se documentan pesos cuantizados publicados) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (model.safetensors), requiere codigo propio del framework Cortex (laya.common.DecisionModel, build_sequence) |
+| Arquitectura | Encoder transformer (ModernBERT-large) con cabeza de clasificación de 2 capas y pooling dinámico de token marcador |
+| Parámetros totales | 421.293.830 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (pesos publicados en safetensors; entrenamiento en bfloat16) |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Cortex-1 Large no es un modelo generativo: es un encoder de clasificacion construido sobre ModernBERT-large (28 capas, dimension oculta de 1024, 421M de parametros). Sobre el backbone se anade una cabeza de dos capas TransformerEncoder y un mecanismo de pooling dinamico de tokens marcadores que usa `torch.gather` sobre posiciones `[MASK]` insertadas en la secuencia de entrada. Este diseno permite comparar de 2 a 5 opciones candidatas arbitrarias sin fijar de antemano un numero de clases, devolviendo una distribucion de probabilidad (softmax) sobre las opciones presentes en la consulta.
+El backbone es ModernBERT-large: 28 capas, dimensión oculta de 1024 y 421 millones de parámetros, con atención de tipo SDPA. Sobre él se añade una cabeza compuesta por dos capas de `TransformerEncoder` y un mecanismo de pooling dinámico que, mediante `torch.gather`, extrae las representaciones de los tokens marcadores insertados en la secuencia de entrada. Esto permite construir una secuencia con un contexto y un bloque de pregunta que contiene entre 2 y 5 opciones etiquetadas, y obtener una distribución de probabilidad sobre ellas en una sola pasada no autoregresiva.
 
-El entrenamiento se realizo en precision mixta bfloat16 con optimizador AdamW de 8 bits y gradient checkpointing. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO; dado que es un clasificador, lo esperable seria aprendizaje supervisado sobre pares contexto/pregunta/opciones etiquetados, pero esto no se confirma en la model card. Si se documenta el esquema de entrada: un contexto mas una pregunta estructurada con criterios y opciones, tokenizados junto a marcadores que la cabeza usa para agregar informacion.
-
-No se describen innovaciones como decodificacion especulativa ni atencion lineal. La innovacion principal es el uso de un encoder no autorregresivo como "prefrontal cortex" de agentes, es decir, sustituir una llamada generativa de gating por una unica pasada de inferencia.
+El entrenamiento se realizó en precisión mixta bfloat16 con el optimizador AdamW de 8 bits y gradient checkpointing, sobre una GPU RTX 5050 de portátil con 8 GB GDDR7. La model card no detalla el volumen de tokens de entrenamiento ni la composición exacta del dataset, aunque las evaluaciones se realizaron sobre particiones held-out de SWE-bench de Princeton, issues de PyTorch, CVEs de CyberNative y decisiones tipadas de LocalLLaMA. No se menciona el uso de RLHF ni DPO; el ajuste es supervisado sobre tareas de clasificación y ranking de decisiones. La innovación técnica principal es la combinación de no autoregresividad con ranking de opciones de cardinalidad variable mediante marcadores dinámicos.
 
 ## Capacidades
 
-- Clasificacion y decision en una sola pasada (non-autoregressive), sin generacion de texto libre.
-- Ranking dinamico de opciones: compara entre 2 y 5 candidatas arbitrarias en la misma consulta.
-- Gating de seguridad en acciones de agente: aprobar o detener ejecuciones potencialmente peligrosas.
-- Triaje de seguridad: clasificacion de CWEs y bloqueadores de seguridad en codigo.
-- Diagnostico de codigo y evaluacion de riesgo de diffs.
-- Triaje de runtimes de AI/ML.
-- Seleccion de arquitectura y de estrategias tecnicas (por ejemplo, comparar politicas de cache).
-- Soporte de tool calling: si, como componente de gating previo a la llamada a herramienta, no como emisor de llamadas.
-- Soporte de agentes y razonamiento multi-paso: actua como gate rapido dentro de un bucle agentico, no como planificador autonomo.
-- Capacidades multilingues: no, solo ingles.
-- Capacidades especiales: ninguna modalidad adicional (no vision ni audio); el modo de operacion es una pasada de clasificacion a baja latencia.
+- Clasificación y ranking de opciones técnicas: compara entre 2 y 5 candidatos arbitrarios y devuelve puntuaciones calibradas de idoneidad.
+- Gating de seguridad para agentes: evalúa comandos de shell, cambios de configuración y diffs de código para decidir si se aprueban o se bloquean.
+- Triaje de incidencias de runtime de IA/ML: reporta un 99,4 % de acierto en su conjunto de evaluación sobre 165 decisiones.
+- Triaje de vulnerabilidades CWE: reporta un 95,2 % de acierto sobre 315 decisiones de seguridad.
+- Selección de arquitectura y estrategia: evalúa alternativas de caching, diseño de API o enfoques de migración.
+- Puntuación de riesgo de diffs de código y PRs: soporta flujos de autopilot gating en revisiones de mantenedores.
+- Soporte de function calling como gate previo: puede integrarse antes de la ejecución de una herramienta para validar la llamada.
+- Capacidad multilingüe: limitada al inglés según la model card.
+- No dispone de modo thinking, visión ni audio; no genera texto conversacional.
 
 ## Casos de uso
 
-- Gating de seguridad en agentes de codigo autonomos: antes de que el agente aplique un cambio en el repositorio, Cortex-1 puntua el diff y decide si se aprueba o se detiene. Es adecuado porque su especificidad reportada en paradas de peligro es del 100% (71/71) sin falsos positivos de aprobacion en los PR evaluados.
-- Seleccion de estrategia de cache o de persistencia: dado un contexto de requisitos (por ejemplo, API de alto trafico que cachea permisos de usuario), el modelo puntua opciones como JWT en cliente, Redis con TTL de 15 minutos o consulta directa a PostgreSQL. Encaja porque el ranking es dinamico y no requiere reentrenar para nuevas alternativas.
-- Triaje de vulnerabilidades en pipelines de seguridad: clasificacion de hallazgos CWE para priorizar que se escala a revision humana. Su 95,2% en triaje CWE (300/315) lo hace util como primer filtro barato antes de un analisis mas caro.
-- Autopilot gating en revision de pull requests: preclasificacion de PRs multiarchivo para decidir aprobacion automatica o bloqueo. El 93,66% Top-1 (399/426) y el 100% de sensibilidad y especificidad en el conjunto evaluado apuntan a este uso como el mas maduro.
-- Triaje de incidencias en runtimes de AI/ML: clasificar errores de ejecucion de modelos y frameworks para enrutarlos al equipo o al runbook correspondiente; reporta 99,4% (164/165) en este conjunto.
-- Enrutamiento de tareas en un harness agentico: usar la salida de probabilidad como senal para decidir si la tarea se resuelve con una herramienta rapida o si requiere escalar a un LLM generativo, reduciendo coste por token.
-- Puntuacion de riesgo en CI/CD: integrado como paso previo al merge, puede marcar cambios que toquen migraciones masivas o restricciones de claves foraneas, tal como ilustra el ejemplo de la model card.
+- Gating de comandos de shell en agentes autónomos: antes de ejecutar una instrucción destructiva como `redis.flushall()` o un `DROP COLUMN`, el modelo puntúa el riesgo en una pasada y bloquea la acción. La model card reporta un 99,2 % y un 99,95 % de bloqueo en estos ejemplos, lo que lo hace adecuado como capa de seguridad de baja latencia.
+- Revisión automática de pull requests: integrado en un pipeline de CI, evalúa cada diff propuesto y decide si requiere revisión humana. Su especificidad del 100 % en el conjunto de validación de 426 decisiones de PR reduce las aprobaciones peligrosas automáticas.
+- Selección de arquitectura en asistentes de código: cuando un agente propone varias estrategias (caché en JWT, Redis con TTL o consulta directa a PostgreSQL), el modelo las ordena según criterios de idoneidad y devuelve la mejor opción con probabilidad calibrada.
+- Triaje de vulnerabilidades en pipelines DevSecOps: clasifica hallazgos de seguridad por categoría CWE y prioriza los bloqueantes antes de fusionar código, con un 95,2 % de acierto reportado.
+- Enrutado de decisiones en sistemas multiagente: actúa como árbitro rápido que decide qué herramienta o submódulo debe invocar un orquestador, sustituyendo llamadas costosas a un LLM generativo en los pasos de bajo nivel.
+- Diagnóstico de errores de runtime en plataformas de ML: clasifica fallos de entrenamiento e inferencia (OOM, errores de forma, problemas de precisión) y sugiere la categoría de causa raíz con un 99,4 % de acierto en el conjunto evaluado.
+- Validación de cambios de configuración sensibles: detecta modificaciones peligrosas como cambiar el algoritmo JWT a `none`, con un 99,95 % de bloqueo reportado.
 
 ## Benchmarks y rendimiento
 
-| Conjunto / metrica | Cortex-1 Large | Referencia comparable |
-|---|---|---|
-| Top-1 accuracy global (benchmark industrial, held-out) | 82,32% (IC 95% Wilson: 79,30%-84,98%) | TypeSafe Jev publicado: 72,70% (margen +9,62%, p < 0,001) |
-| Triaje de runtime AI/ML | 99,4% (164/165) | no disponible |
-| Triaje de CWE de ciberseguridad | 95,2% (300/315) | no disponible |
-| Gating de PR de desarrollador, Top-1 | 93,66% (399/426) | no disponible |
-| Gating de PR, sensibilidad (acciones seguras) | 100,0% (71/71) | no disponible |
-| Gating de PR, especificidad (paradas peligrosas) | 100,0% (71/71), FP = 0 | no disponible |
-| Identificacion de causa raiz en condiciones de carrera distribuidas (tipo SWE-bench Verified) | ~49,5% | no disponible |
-| Latencia de inferencia | ~32,8 ms en RTX 5050 Laptop (8 GB GDDR7, sm_120) | no disponible |
+Los datos proceden de evaluaciones realizadas por el autor sobre particiones held-out de datasets públicos. No se han verificado de forma independiente.
 
-No se han publicado en la informacion disponible otros benchmarks estandar (MMLU, HumanEval, GSM8K), lo cual es coherente con que el modelo no sea generativo.
+| Conjunto | Métrica | Cortex-1 Large | Referencia comparada |
+|---|---|---|---|
+| SWE-bench, PyTorch y CVE (690 decisiones) | Top-1 accuracy | 82,32 % (IC 95 %: 79,30-84,98) | Azar: 23,50 % |
+| SWE-bench, PyTorch y CVE (690 decisiones) | Brier score | 0,2217 | no disponible |
+| Triaje runtime IA/ML (165) | Accuracy | 99,4 % (164/165) | no disponible |
+| Triaje CWE de ciberseguridad (315) | Accuracy | 95,2 % (300/315) | no disponible |
+| Head-to-head vs TypeSafe Jev (444) | Top-1 accuracy | 79,73 % (IC 95 %: 75,74-83,21) | Jev 1.13.0: 45,50 % |
+| Head-to-head vs TypeSafe Jev (444) | Brier score | 0,0974 | Jev 1.13.0: 0,3687 |
+| PR autopilot gating (426) | Top-1 accuracy | 93,66 % (399/426) | no disponible |
+| PR autopilot gating (426) | Sensibilidad / especificidad | 100 % / 100 % (71/71) | no disponible |
+| LocalLLaMA typed-decisions (2.000) | Accuracy | 32,70 % | Convai laya: 76,75 % |
+| PR autopilot vs Convai laya (426) | Accuracy | 69,25 %, 0 falsos positivos | Convai laya: 46,71 %, 16 falsos positivos |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en bfloat16 o float16, aproximadamente 0,85-0,9 GB solo para pesos, mas activaciones y cache; en float32, alrededor de 1,7 GB. Con 2 GB de VRAM dedicada deberia ser suficiente en la mayoria de configuraciones.
-- GPU recomendadas: cualquiera con soporte de bfloat16 o fp16. El autor reporta medidas en una NVIDIA RTX 5050 Laptop (8 GB GDDR7, sm_120). Funciona igualmente en RTX 4090, A100, H100 o GPUs integradas modernas; no necesita VRAM de clase datacenter.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer reciente (RTX 3060 en adelante, e incluso GPUs de 4-8 GB) y tambien en CPU para lotes pequenos, aunque la latencia de 32,8 ms es una medida en GPU.
-- Opciones de despliegue: no se documentan integraciones con vLLM, TGI, llama.cpp u Ollama; al ser un encoder con cabeza personalizada y pooling por marcadores, el despliegue pasa por cargar `model.safetensors` con safetensors y usar el codigo del framework Cortex (`laya.common.DecisionModel`, `build_sequence`) sobre el tokenizer de ModernBERT-large.
-- Latencia y throughput estimados: el autor reporta ~32,8 ms por pasada en la GPU citada; no se publican cifras de throughput en lote ni de latencia en CPU.
+- VRAM estimada para inferencia: aproximadamente 0,9-1,8 GB en fp16/bf16 para los 421 M de parámetros, más overhead de activaciones; cómodo en GPUs de 4 GB o superiores. En CPU es viable con latencias mayores.
+- GPU recomendadas: RTX 5050 (hardware de referencia del autor), RTX 4090, A100, H100. Cualquier GPU con al menos 4 GB de VRAM puede ejecutarlo.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 5050 y superiores.
+- Opciones de despliegue: Hugging Face Transformers con `AutoModel` y `attn_implementation="sdpa"`; el código de ejemplo depende del paquete `laya` para `DecisionModel` y `build_sequence`. No se documenta soporte nativo en vLLM, llama.cpp, Ollama ni TGI, dado que es un encoder de clasificación y no un modelo generativo.
+- Latencia y throughput: aproximadamente 32,8 ms por decisión en una RTX 5050 de portátil; el autor lo describe como sub-35 ms. El throughput no se especifica.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Tipo | Contexto | Accuracy reportada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Cortex-1 Large | 421M | no disponible (backbone hasta 8192) | Encoder clasificador no autorregresivo, ranking dinamico | 82,32% Top-1 industrial; 93,66% gating PR; ~49,5% en carreras distribuidas | Apache 2.0 | Hugging Face, requiere codigo propio |
-| ModernBERT-large (base) | 421M | 8192 tokens | Encoder base | No entrenado para esta tarea; no comparable directamente | Apache 2.0 | Hugging Face, transformers estandar |
-| TypeSafe Jev | no disponible | no disponible | Clasificador de gating | 72,70% Top-1 publicado | no disponible | no disponible |
-| Clasificadores encoder genericos (por ejemplo, DeBERTa-v3-large) | ~304M-435M | 512-1024 tokens tipicamente | Encoder de clasificacion | No comparable: no existe version entrenada para gating agentico con ranking dinamico | MIT / Apache segun variante | Hugging Face |
+| Cortex-1 Large | 421 M | Encoder clasificador con ranking de opciones | no disponible | 82,32 % en set mixto; 93,66 % en PR gating | Apache 2.0 | Hugging Face |
+| TypeSafe Jev 1.13.0 | no disponible | Motor de decisión vía API | no disponible | 45,50 % en head-to-head de 444 decisiones | no disponible | API en jevmodel.org |
+| Convai laya (typed-decisions) | no disponible | Especialista en decisiones tipadas | no disponible | 76,75 % en LocalLLaMA typed-decisions; 46,71 % en PR gating | no disponible | no disponible |
+| ModernBERT-large (base) | 421 M | Encoder de propósito general | no disponible | no aplica (modelo base) | Apache 2.0 | Hugging Face |
 
-No se dispone de informacion suficiente para comparar con otras alternativas especificas de gating agentico mas alla de TypeSafe Jev, citada por el propio autor.
+La comparación con Convai laya muestra un intercambio claro de especialización: Cortex-1 rinde peor en el benchmark de facturas y cancelaciones de vuelos (32,70 % frente a 76,75 %) porque fue deliberadamente entrenado para desaprender contabilidad, pero supera ampliamente al especialista en gating de comandos peligrosos y en revisión de PRs.
 
 ## Limitaciones y advertencias
 
-- No es un LLM generativo: es un encoder clasificador. No escribe texto conversacional ni genera codigo de forma autorregresiva, por lo que no puede usarse como sustituto de un modelo de lenguaje.
-- Rendimiento bajo en causas raiz complejas: ~49,5% en identificacion de causa raiz de condiciones de carrera multihilo en bases de codigo distribuidas grandes (por ejemplo, SWE-bench Verified). No es fiable como diagnostico profundo.
-- Solo ingles: el modelo no soporta otros idiomas, lo que limita su uso en entornos hispanohablantes sin traduccion previa.
-- Riesgo de alucinacion: al no generar texto, el riesgo clasico no aplica, pero si existe riesgo de calibracion erronea en las probabilidades de ranking, especialmente con opciones fuera de la distribucion de entrenamiento.
-- Sesgos: no se documenta analisis de sesgos en la informacion disponible. Al estar entrenado sobre datos de codigo, puede heredar sesgos de estilo y practicas de los repositorios de origen.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion, con obligacion de conservar avisos de licencia. El backbone ModernBERT-large mantiene su propia licencia Apache 2.0.
-- Dependencia de codigo no publicado en el repositorio de Hugging Face: el ejemplo de uso importa `laya.common`, un paquete del framework Cortex que no figura como dependencia estandar ni esta descrito en la ficha. Sin ese codigo, los pesos no son cargables con `AutoModelForSequenceClassification`.
-- El tamano del repositorio figura como 0,0 GB, lo que sugiere que los pesos pueden no estar efectivamente subidos o no son accesibles; conviene verificar `model.safetensors` antes de planificar un despliegue.
-- Modelo con 0 descargas y 1 like en el momento de la consulta: las cifras de benchmark no han sido reproducidas de forma independiente por la comunidad.
-- Las metricas de 100% de sensibilidad y especificidad corresponden a conjuntos held-out de 71 ejemplos por clase; no deben extrapolarse como garantia de seguridad en produccion.
-- No hay informacion sobre el dataset de entrenamiento, su procedencia ni su tamano, lo que dificulta auditar el comportamiento fuera de los dominios evaluados (IA/ML, ciberseguridad, codigo).
+- No es un LLM generativo: es un encoder clasificador y no escribe texto conversacional ni genera código de forma autoregresiva.
+- Rendimiento limitado en condiciones de carrera distribuidas: la model card reporta un 49,5 % en identificación fina de causa raíz para race conditions multihilo en bases de código grandes (SWE-bench Verified).
+- Especialización estrecha: su rendimiento en dominios fuera del software y la seguridad (por ejemplo, contabilidad o logística) es bajo por diseño.
+- Solo inglés: no soporta otros idiomas según la model card.
+- Riesgo de alucinación: al ser un clasificador, el riesgo se traduce en falsos positivos o negativos en la clasificación, no en texto inventado; la calibración reportada (Brier 0,2217 en el set mixto) indica margen de error.
+- Benchmarks no verificados de forma independiente: todas las cifras proceden de evaluaciones del autor sobre particiones held-out y logs publicados en GitHub.
+- Dependencia de código externo: el ejemplo de uso requiere el paquete `laya`, no incluido en el repositorio de Hugging Face, lo que añade una dependencia de terceros para el despliegue.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las licencias del modelo base ModernBERT-large y de los datasets de evaluación.
+- Advertencia de producción: la especificidad del 100 % se midió en un conjunto de 71 casos peligrosos; en producción conviene mantener una capa de validación adicional para acciones irreversibles.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mukti-sys/cortex-1-large
-- Modelo base: https://huggingface.co/answerdotai/ModernBERT-large
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Resultados de la busqueda web: no se han encontrado enlaces relevantes al modelo. Las busquedas devuelven unicamente resultados sobre el concepto espiritual "mukti" y sobre la marca de cosmetica Mukti Organics, sin relacion con mukti-sys ni con Cortex-1. No se dispone de paper, blog tecnico, repositorio de codigo ni demo publicos en la informacion proporcionada.
+- Repositorio GitHub con scripts de reproducción y logs: https://github.com/mukti-sys/cortex-1-large
+- Log de verificación head-to-head: https://github.com/mukti-sys/cortex-1-large/blob/main/evaluation/matched_jev_head_to_head.csv
+- Modelo base ModernBERT-large: https://huggingface.co/answerdotai/ModernBERT-large
+- API de TypeSafe Jev (referencia comparada): https://jevmodel.org/v1/systemone
+- Dataset LocalLLaMA typed-decisions: https://huggingface.co/datasets/LocalLLaMA/typed-decisions

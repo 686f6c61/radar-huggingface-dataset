@@ -2,105 +2,100 @@
 
 ## Resumen
 
-ERNIE-5.5-Flash-Preview-Gyro-GGUF es una cuantizacion especializada del modelo ERNIE 5.5 Flash Preview de Baidu, publicada por AgentionAI bajo el identificador `agentionai/ERNIE-5.5-Flash-Preview-Gyro-GGUF`. El modelo base es un mixture-of-experts (MoE) de 280.000 millones de parametros totales con 14.000 millones activos por token y una ventana de contexto de 1 millon de tokens. La aportacion de AgentionAI es un formato de pesos propio, denominado Gyro-M, que comprime los expertos enrutados mediante un codec propietario ("rotor code") y los empaqueta en un unico archivo de 74,62 GiB (80,1 GB de repositorio).
+ERNIE-5.5-Flash-Preview-Gyro-GGUF es una cuantizacion en formato GGUF del modelo ERNIE 5.5 Flash Preview de Baidu, publicada por AgentionAI bajo el nombre comercial de ERNIE Gyro-M. El modelo base es un transformer de tipo mixture-of-experts con 279.591.615.959 parametros totales (aproximadamente 280B) y 14B parametros activos por token, disenado para generacion de texto con una ventana de contexto de hasta 1 millon de tokens. Esta version empaqueta los pesos en un unico fichero de 74,62 GiB (80,1 GB de repositorio) pensado para ejecutarse en una sola maquina AMD Ryzen AI Max (Strix Halo) con 128 GB de memoria unificada.
 
-La relevancia de esta publicacion radica en el objetivo de despliegue: ejecutar un modelo de 280B en una sola maquina AMD Ryzen AI Max (Strix Halo) con 128 GB de memoria unificada, algo inviable con los formatos GGUF convencionales. Para ello es necesario el motor propietario Gyro Engine (version 0.1.0-beta.19 o superior); ni llama.cpp upstream ni versiones anteriores de Gyro Engine pueden cargar el archivo.
+La relevancia de esta publicacion radica en que permite ejecutar un modelo MoE de 280B en hardware de consumo profesional de gama alta sin necesidad de un cluster de GPUs, algo que habitualmente requiere multiples aceleradores. AgentionAI aplica su propio esquema de codificacion de los expertos enrutados (denominado "rotor code") para comprimir el modelo, y publica mediciones de fidelidad frente a los pesos originales de Baidu en MXFP4/BF16.
 
-Se trata de un checkpoint de preview, descrito por Baidu como un estado intermedio de post-entrenamiento, y el repositorio no incluye benchmarks de tareas publicados por el autor de la cuantizacion, solo metricas de divergencia respecto a los pesos originales.
+Se trata de un checkpoint Preview, es decir, un estado intermedio de post-entrenamiento segun la descripcion de Baidu, no una version final. El modelo es solo de texto, soporta ingles y chino, y se distribuye bajo licencia Apache-2.0, la misma que el modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-experts (MoE), transformer; modelo base ERNIE 5.5 Flash Preview |
-| Parametros totales | 279.591.615.959 (~280B) |
+| Arquitectura | Transformer mixture-of-experts (MoE) |
+| Parametros totales | 279.591.615.959 (aprox. 280B) |
 | Parametros activos | 14B por token |
-| Longitud de contexto | 1.000.000 tokens en el modelo base; el runtime Gyro limita a 256K en la app |
-| Tipos de cuantizacion | Formato propietario Gyro-M (un unico archivo de 74,62 GiB); no compatible con GGUF estandar |
+| Longitud de contexto | 1.000.000 tokens (1M) |
+| Tipos de cuantizacion | Un unico fichero GGUF propietario (Gyro-M) con tipos de tensor no soportados por llama.cpp upstream; tamano 74,62 GiB |
 | Idiomas soportados | Ingles (en), chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF propietario (Gyro-M), cargable solo con Gyro Engine >= 0.1.0-beta.19 |
+| Formato de pesos | GGUF (fichero unico `ERNIE-5.5-Flash-Preview-Gyro-M.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con arquitectura mixture-of-experts: 280B parametros totales con 14B activos por token, lo que reduce el coste computacional por token a pesar del tamano total. La ventana de contexto declarada alcanza 1 millon de tokens. Baidu describe este checkpoint como un estado intermedio de post-entrenamiento (Preview), sin que la informacion disponible detalle la composicion del dataset, el numero de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo base, baidu/ERNIE-5.5-Flash-Preview, es un transformer de tipo mixture-of-experts con 280B parametros totales y 14B activos por token, lo que reduce el coste computacional por token respecto a un modelo denso del mismo tamano. La ventana de contexto alcanza 1M tokens. Baidu describe este checkpoint como un estado intermedio de post-entrenamiento (Preview), por lo que las capacidades finales pueden diferir de una version definitiva.
 
-La innovacion tecnica de esta publicacion no esta en el modelo sino en el empaquetado: AgentionAI almacena los expertos enrutados con un codec propio ("rotor code") que permite comprimir el modelo completo en 80,1 GB, frente a los cientos de GB que requeriria una representacion BF16. La fidelidad respecto a los pesos originales (MXFP4/BF16) se midio sobre wikitext-2 con 16 ventanas de 2048 tokens: divergencia KL media de 0,53, mediana de 0,094 y 78,3% de coincidencia en el token top-1. El motor Gyro Engine soporta reutilizacion de prefijo (prefix reuse) y streaming.
+La publicacion de AgentionAI no aporta detalles sobre el dataset de entrenamiento, el numero de tokens vistos ni el proceso de alineacion (RLHF/DPO) del modelo base; esa informacion corresponde a la model card de Baidu. La contribucion tecnica de esta ficha es la cuantizacion: los expertos enrutados se almacenan con un esquema de codificacion propio ("rotor code") que permite meter el modelo completo en un solo fichero de aproximadamente 80 GB, frente a los pesos nativos en MXFP4/BF16. El fichero resultante usa tipos de tensor que la version upstream de llama.cpp aun no puede cargar, y el autor indica que el soporte en otros motores de inferencia esta en progreso.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de multiples pasos, con modo de pensamiento activado por defecto.
-- Control del razonamiento por peticion mediante `reasoning_effort` (valores como `none`, `low`) y limite con `thinking_budget`.
-- Tool calling / function calling: el autor verifico una llamada real a herramienta y respuesta a partir del resultado.
-- Recuperacion de informacion en contextos muy largos: a 256K de contexto recupero dos hechos plantados en un prompt de 238.000 tokens.
-- Capacidad multilingue limitada a ingles y chino.
-- Reutilizacion de prefijo para prompts largos (probado con un prompt de 6.700 tokens).
-- Salida en streaming.
-- Solo texto: rechaza de forma limpia entradas de imagen.
-- Rechazo controlado de prompts que exceden la ventana de contexto.
+- Generacion de texto en ingles y chino.
+- Modo de razonamiento ("thinking") activado por defecto, con soporte para presupuesto de pensamiento (thinking budget) configurable.
+- Razonamiento de multiples pasos y cadenas largas de pensamiento; el autor reporta 30 de 30 ejecuciones de razonamiento largo finalizadas sin bucles.
+- Tool calling / function calling: el autor verifica llamadas reales a herramientas y respuesta a partir del resultado devuelto.
+- Reutilizacion de prefijo (prefix reuse) en prompts largos, con streaming de salida.
+- Manejo de prompts extensos: responde a un prompt de 6.700 tokens y recupera dos hechos plantados en un prompt de 238.000 tokens en contexto de 256K.
+- Rechazo limpio de entradas no soportadas: imagenes y prompts que exceden la ventana de contexto.
+- No soporta vision ni audio: es un modelo exclusivamente de texto.
 
 ## Casos de uso
 
-- Analisis de documentos extensos: con hasta 256K tokens en el runtime Gyro, el modelo puede procesar informes, contratos o expedientes completos en una sola pasada y responder preguntas cruzadas sobre el contenido, como demuestra la prueba de recuperacion de dos hechos en un prompt de 238.000 tokens.
-- Asistentes de razonamiento local con tool calling: integrado en Gyro Engine, puede encadenar llamadas a herramientas y responder a partir de sus resultados, adecuado para agentes que operan sin conexion en hardware propio.
-- Desarrollo de codigo asistido con contexto de repositorio: la ventana larga permite incluir varios ficheros y trazas en el prompt; el modo de pensamiento con `thinking_budget` acota el coste de razonamiento en tareas de refactorizacion.
-- Despliegue en estaciones de trabajo con memoria unificada: pensado para una maquina Strix Halo de 128 GB, permite ejecutar un modelo de 280B MoE en local sin cluster de GPUs, util para entornos con requisitos de privacidad.
-- Procesamiento de texto en ingles y chino: traduccion, resumen y extraccion de informacion en pares en-zh, el unico par de idiomas soportado.
-- Generacion controlada con limites de razonamiento: en pipelines automatizados donde la latencia importa, `reasoning_effort: none` permite respuestas directas y `thinking_budget` acota los casos que requieren deliberacion.
-- Evaluacion de cuantizaciones: el archivo y las metricas KL publicadas sirven para estudiar el impacto de la compresion de expertos MoE sobre la calidad, con una referencia medible frente a los pesos originales.
+- Razonamiento largo en una sola maquina: con 1M de contexto y modo thinking, el modelo puede abordar analisis de documentos extensos, auditorias de codigo o investigacion multi-paso en un unico equipo Strix Halo de 128 GB, sin infraestructura de cluster.
+- Procesamiento de documentos muy largos: informes, expedientes o bases de codigo de cientos de miles de tokens caben en la ventana; el autor verifica recuperacion de hechos en prompts de 238.000 tokens, util para busqueda y sintesis sobre corpus extensos.
+- Agentes con tool calling: al soportar function calling verificado, puede integrarse en flujos de agente que consulten APIs, bases de datos o herramientas internas y respondan a partir del resultado.
+- Asistencia tecnica bilingue ingles-chino: adecuado para soporte o documentacion en entornos con ambos idiomas, aunque sin cobertura de castellano.
+- Desarrollo y revision de codigo en local: el contexto largo permite cargar repositorios completos o grandes diffs; la reutilizacion de prefijo acelera iteraciones sobre el mismo contexto.
+- Despliegue on-premise con requisitos de privacidad: al ejecutarse en un unico equipo sin GPU de datacenter, encaja en escenarios donde los datos no pueden salir de la organizacion.
+- Prototipado e investigacion de modelos MoE a gran escala: util para estudiar comportamiento de un 280B/14B activo en hardware de consumo profesional, con mediciones de fidelidad publicadas frente al original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor solo publica metricas de fidelidad de la cuantizacion respecto al modelo original:
+El autor no publica benchmarks de tareas para este fichero; solo mediciones de fidelidad frente a los pesos originales de Baidu en texto de test de wikitext-2 (16 ventanas de 2048 tokens, puntuadas sobre la segunda mitad de cada ventana):
 
-| Metrica (wikitext-2, 16 x 2048 tokens) | Gyro-M (80,1 GB) |
-|---|---:|
+| Metrica (Gyro-M, 80,1 GB) | Valor |
+|---|---|
 | Divergencia KL media | 0,53 |
 | Divergencia KL mediana | 0,094 |
-| Coincidencia en token top-1 con el original | 78,3% |
+| Mismo token top que el original | 78,3% |
 
-Pruebas funcionales reportadas por el autor en Gyro Engine 0.1.0-beta.19 sobre Strix Halo: carga correcta, respuestas correctas con pensamiento activado y desactivado, respeto de `reasoning_effort` y `thinking_budget`, tool calling real, prompt de 6.700 tokens con reutilizacion de prefijo, streaming, rechazo limpio de imagenes y de prompts fuera de contexto, y 30 de 30 ejecuciones de razonamiento largo finalizadas sin bucles.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria GPU medida con el archivo de release: aproximadamente 80 GB a contexto corto, 90 GB a 128K y 101 GB a 256K.
+- Memoria: aproximadamente 80 GB de memoria GPU a contexto corto, unos 90 GB a 128K y unos 101 GB a 256K de contexto.
 - Hardware objetivo: AMD Ryzen AI Max (Strix Halo) con 128 GB de memoria unificada. Las maquinas de 64 GB y 96 GB son insuficientes segun el autor.
-- No cabe en GPUs de consumo convencionales (RTX 4090, 24 GB) ni en configuraciones multi-GPU estandar sin memoria agregada suficiente.
-- Despliegue exclusivamente mediante Gyro Engine (version 0.1.0-beta.19 o superior); llama.cpp upstream no puede cargar el archivo, y tampoco vLLM, TGI u Ollama.
-- Arranque tipico: `gyro-server --models-dir ./models --port 8080 --backend gpu` y carga via `POST /engine/v0/models/load` con el parametro `ctx`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- GPU de datacenter: no se documenta soporte en A100, H100 ni RTX 4090; el fichero esta pensado y probado para Strix Halo.
+- Cabe en GPU de consumo: si, en el sentido de memoria unificada de un equipo Strix Halo de 128 GB; no en GPUs discretas de consumo convencionales por el tamano del fichero.
+- Motores de despliegue: llama.cpp upstream aun no puede cargar los tipos de tensor del fichero; el soporte en otros motores esta en progreso segun el autor. No se mencionan vLLM, TGI, Ollama ni llama.cpp como opciones operativas en el momento de la publicacion.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Formato y despliegue | Licencia |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| ERNIE-5.5-Flash-Preview-Gyro-GGUF | 280B / 14B | 1M (256K en runtime Gyro) | Gyro-M propietario, solo Gyro Engine | Apache-2.0 |
-| baidu/ERNIE-5.5-Flash-Preview (original) | 280B / 14B | 1M | MXFP4/BF16, requiere hardware de gran memoria | Apache-2.0 |
-| Cuantizaciones GGUF convencionales de MoE de ~280B | ~280B / variable | depende del modelo | GGUF estandar, llama.cpp / Ollama | segun modelo base |
+| ERNIE-5.5-Flash-Preview-Gyro-GGUF (esta ficha) | 280B / 14B | 1M | Apache-2.0 | GGUF unico, ~80 GB, solo Strix Halo probado |
+| baidu/ERNIE-5.5-Flash-Preview (original) | 280B / 14B | 1M | Apache-2.0 | Pesos nativos MXFP4/BF16 en Hugging Face |
+| Otros MoE de tamano similar | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo en tareas entre estas alternativas en la informacion proporcionada; la unica comparacion publicada es la divergencia KL frente a los pesos originales de Baidu.
+No se dispone de datos de rendimiento comparativo con modelos alternativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Checkpoint Preview: Baidu lo describe como un estado intermedio de post-entrenamiento; puede presentar comportamiento inestable en tareas de produccion.
-- Dependencia de software propietario: requiere Gyro Engine >= 0.1.0-beta.19; en el momento de la publicacion esa version aun no estaba disponible y el autor indico que actualizaria la model card cuando saliera.
-- Sin benchmarks de tareas: solo hay metricas de fidelidad de cuantizacion, no evaluaciones de MMLU, HumanEval u otras, por lo que el rendimiento real en tareas no esta verificado de forma independiente.
-- Perdida de calidad medible: 78,3% de coincidencia en token top-1 y KL media de 0,53 implican divergencia no trivial respecto al modelo original.
+- Checkpoint Preview: es un estado intermedio de post-entrenamiento de Baidu; el comportamiento puede cambiar en la version final.
+- Solo texto: rechaza imagenes y no procesa audio.
 - Idiomas limitados a ingles y chino; no hay soporte declarado de castellano.
-- Solo texto: no procesa imagenes ni audio.
-- Contexto efectivo limitado a 256K en la aplicacion Gyro, muy por debajo del 1M del modelo base.
-- Requisito de hardware muy especifico (Strix Halo con 128 GB); no es portable a GPUs convencionales.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; al ser un preview de Baidu, hereda las limitaciones no publicadas del modelo base.
-- Licencia Apache-2.0 permite uso comercial, pero el formato propietario y la dependencia de Gyro Engine condicionan la explotacion en produccion.
-- Proyecto mantenido por una sola persona (AgentionAI); el soporte y la continuidad del motor dependen de financiacion via patrocinios.
+- Fidelidad imperfecta: la cuantizacion mantiene el mismo token top que el original solo en el 78,3% de los casos, con divergencia KL media de 0,53; puede degradar tareas sensibles a la precision.
+- Compatibilidad de runtime restringida: los tipos de tensor no son cargables por llama.cpp upstream y el soporte en otros motores esta en progreso, lo que limita el despliegue en produccion hoy.
+- Hardware muy especifico: requiere un equipo AMD Strix Halo de 128 GB; no se documenta funcionamiento en GPUs de datacenter ni en configuraciones de menor memoria.
+- Consumo de memoria elevado con contexto largo: hasta aproximadamente 101 GB a 256K tokens, cerca del limite de la plataforma.
+- No se han publicado benchmarks de tareas ni evaluaciones de sesgo o alucinacion; no hay datos para valorar riesgos de sesgo en produccion.
+- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base de Baidu y las limitaciones propias de un checkpoint Preview.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/agentionai/ERNIE-5.5-Flash-Preview-Gyro-GGUF
+- Hugging Face (esta cuantizacion): https://huggingface.co/agentionai/ERNIE-5.5-Flash-Preview-Gyro-GGUF
 - Modelo base en Hugging Face: https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview
-- Motor Gyro Engine (GitHub): https://github.com/agentionai/gyro-engine
-- Sitio web de AgentionAI: https://www.agention.ai/
+- Web de AgentionAI: https://www.agention.ai/
 - Patrocinio en GitHub: https://github.com/sponsors/agentionai
 - Perfil en X del autor: https://x.com/laurent_zw
 - Buy Me a Coffee: https://buymeacoffee.com/agentionai
-- Contacto comercial: hello@agention.ai

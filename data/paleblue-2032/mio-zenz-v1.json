@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "paleblue-2032/mio-zenz-v1",
+  "slug": "paleblue-2032-mio-zenz-v1",
+  "author": "paleblue-2032",
+  "url": "https://huggingface.co/paleblue-2032/mio-zenz-v1",
+  "created_at": "2026-12-10T14:11:40.000Z",
+  "updated_at": "2026-12-10T14:12:04.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "gguf",
+    "japanese",
+    "ime",
+    "kana-kanji-conversion",
+    "zenz",
+    "mio",
+    "ja",
+    "base_model:Miwa-Keita/zenz-v2.5-medium",
+    "base_model:quantized:Miwa-Keita/zenz-v2.5-medium",
+    "license:cc-by-sa-4.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 309504000,
+  "parameters_human": "309.5M",
+  "storage_bytes": 272599840,
+  "storage_human": "273 MB",
+  "context_length": 1024,
+  "base_model": "Miwa-Keita/zenz-v2.5-medium, Miwa-Keita/zenz-v3.1-small",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

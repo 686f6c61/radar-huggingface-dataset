@@ -2,104 +2,113 @@
 
 ## Resumen
 
-Qwen3.5-9B-Defiant-Fable-NVFP4-Basalt es una cuantizacion en NVFP4 del modelo DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP, empaquetada como un unico fichero `.basalt` para el motor de inferencia Basalt. El autor del empaquetado es robtacconelli, mientras que el modelo original (un fine-tune "uncensored" de la familia Qwen3.5) lo desarrolla DavidAU. El modelo base hereda la arquitectura Qwen3.5 de 9B parametros, con atencion lineal GDN (gated delta network) combinada con capas de atencion con compuerta, y un drafter MTP (multi-token prediction) para decodificacion especulativa.
+Qwen3.5-9B-Defiant-Fable-NVFP4-Basalt es una cuantización NVFP4 del modelo DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP, empaquetada por el usuario robtacconelli como un único fichero `.basalt` para el motor de inferencia Basalt. El modelo subyacente es un transformer de 9B parámetros de la familia Qwen3.5, afinado por DavidAU para eliminar restricciones de alineación (uncensored/heretic) y equipado con un drafter MTP (multi-token prediction) y una torre de visión. La cuantización reduce el peso a 4,41 GiB en GPU más 1,89 GiB de embedding en RAM paginada, lo que permite ejecutarlo en tarjetas de 8 GB.
 
-La relevancia de esta publicacion es eminentemente practica: demuestra que un modelo de 9B con torre de vision y contexto de 100.000 tokens puede ejecutarse en una GPU consumer Blackwell de 8 GB (RTX 5060) a velocidades de 150-162 tok/s en generacion y con lectura de prompts de 98k tokens en unos 18 segundos. El fichero ocupa 7,2 GiB, de los cuales 4,41 GiB residen en la GPU y 1,89 GiB del embedding de tokens quedan en RAM paginada.
+La relevancia de esta ficha es doble. Por un lado, documenta un formato de cuantización de 4,5 bits (NVFP4, con valores E2M1 y escalas UE4M3 por grupo de 16) orientado específicamente a GPUs NVIDIA Blackwell (sm_120), con un pipeline de cuantización reproducible incluido. Por otro, el autor publica un parche de cuatro líneas para el kernel de decodificación GDN de Basalt, que originalmente solo soporta anchos de 2048, 2560 y 5120, y que aquí se extiende a 4096 para este modelo de 9B.
 
-No obstante, el modelo requiere aplicar un parche al motor Basalt (el kernel de decodificacion GDN solo soporta anchos de 2048, 2560 y 5120, y este modelo es de 4096), por lo que no funciona con Basalt "de serie". La calidad de la cuantizacion no se ha medido con perplejidad ni KL-divergence; solo hay verificaciones manuales y una prueba de recuperacion de contexto de 98k tokens.
+El resultado práctico es un modelo de 9B con ventana de contexto de hasta 100k tokens que corre en una RTX 5060 de 8 GB a 150-162 tok/s en contexto vacío y 96 tok/s con 98k tokens en contexto, con un coste de calidad medido de KLD 0,0385 frente a los pesos F16. Es una pieza de infraestructura más que un modelo nuevo: demuestra que es posible servir modelos de 9B con contexto largo en hardware de consumo Blackwell, a costa de aplicar un parche al motor y aceptar una pérdida de calidad algo mayor que un Q4_K_M convencional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido Qwen3.5: atencion lineal GDN (gated delta network) + capas de atencion con compuerta; 32 capas; ancho de modelo 4096; incluye drafter MTP y torre de vision |
-| Parametros totales | 9B (heredado del modelo base) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | Hasta 100.000 tokens en la configuracion de ejemplo; el pool de KV permite unas 136k posiciones con los overrides de 8 GB |
-| Tipos de cuantizacion | NVFP4 (E2M1 con escala UE4M3 por cada 16 valores y escala FP32 por matriz) en 200 matrices; cabeza de salida NVFP4; embedding en BF16; drafter MTP en Q8_0; proyecciones a/b de GDN en BF16; normas y torre de vision en BF16 |
+| Arquitectura | Transformer híbrido con atención con compuertas (gated attention) y capas GDN (linear attention); 32 capas; incluye drafter MTP y torre de visión |
+| Parametros totales | 9B (según nombre del modelo base) |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | hasta 100.000 tokens verificados en la configuración publicada (pool KV con espacio para ~136k posiciones en 8 GB) |
+| Tipos de cuantizacion | NVFP4 (E2M1, escala UE4M3 por 16 valores, escala FP32 por matriz) en las 200 matrices de proyección; cabeza de salida NVFP4; embedding en BF16; drafter MTP en Q8_0; proyecciones a/b de GDN en BF16; normas y torre de visión en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.basalt` (fichero unico para el motor Basalt); el modelo base esta disponible en BF16 y en GGUF i1 (imatrix) |
+| Formato de pesos | `.basalt` (fichero único para el motor Basalt); el modelo base está disponible también en GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Qwen3.5 de 9B con arquitectura hibrida: 32 capas que combinan atencion lineal GDN (gated delta network) con capas de atencion con compuerta. El ancho de modelo es 4096, dato relevante porque el kernel GDN de Basalt solo estaba implementado para anchos de 2048, 2560 y 5120. El modelo incluye un drafter MTP (multi-token prediction) para decodificacion especulativa y una torre de vision, ambos preservados en el empaquetado.
+El modelo base es un transformer de 32 capas y 9B parámetros que combina capas de atención con compuertas y capas GDN (Gated Delta Network, una forma de atención lineal). Sobre esa arquitectura, DavidAU aplicó un afinado orientado a eliminar el alineamiento (uncensored/heretic) y añadió un drafter MTP para decodificación especulativa, además de una torre de visión. La información disponible no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el afinado original; esos datos corresponden a la model card del modelo base, que no se ha proporcionado.
 
-La cuantizacion NVFP4 cubre las 200 matrices de proyeccion de las 32 capas (MLP, GDN y atencion con compuerta). El redondeo usa `fp4q_rows` de Basalt, que elige la escala de minimo error cuadratico para cada grupo de 16 valores; en 176 de las 200 matrices ese error se pondera con la importance matrix de mradermacher del mismo modelo, mientras que las proyecciones de salida GDN quedan sin ponderar porque llama.cpp almacena sus columnas de entrada en otro orden. El metodo es round-to-nearest con busqueda de escala, sin GPTQ ni entrenamiento consciente de cuantizacion. No se detallan los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO) en la informacion disponible.
+La aportación técnica de esta ficha es el proceso de cuantización. Se aplicó NVFP4 a las 200 matrices de proyección (MLP, GDN y atención con compuertas) mediante redondeo al más cercano con búsqueda de escala (`fp4q_rows` de Basalt), eligiendo la escala de mínimo error cuadrático para cada grupo de 16 valores. En 176 de las 200 matrices el error se ponderó con la matriz de importancia de mradermacher para este mismo modelo; las proyecciones de salida de GDN quedaron sin ponderar porque llama.cpp almacena sus columnas de entrada en otro orden. No se usó GPTQ ni entrenamiento consciente de la cuantización. Adicionalmente, el autor publica un parche (`basalt-9b-support.patch`) que extiende el kernel de decodificación GDN de Basalt, limitado a anchos 2048/2560/5120, al ancho 4096 de este modelo, más tres variables de entorno para ajustar los márgenes de memoria en tarjetas de 8 GB.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, heredados del fine-tune Qwen3.5 de 9B.
-- Descripcion de imagenes: la torre de vision se conserva en BF16 y el autor verifico manualmente descripciones de imagen correctas y coherentes.
-- Procesamiento de contexto largo: prueba de recuperacion de un codigo oculto cerca del inicio de un contexto de 98k tokens superada.
-- Decodificacion especulativa mediante el drafter MTP incluido en el fichero.
-- Servidor compatible con las APIs de OpenAI y Anthropic, lo que permite integrarlo con Open WebUI o Claude Code.
-- El modelo base esta etiquetado como "uncensored" (sin censura), lo que implica un filtrado de seguridad reducido.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente multi-paso: no disponible en la informacion proporcionada.
-- Idiomas soportados: no disponible.
+- Generación de texto y razonamiento multi-turno con contexto de hasta 100k tokens.
+- Descripción y comprensión de imágenes mediante la torre de visión incluida (BF16), con opción de procesamiento en CPU (`--vision cpu`, ~5 s por imagen de 640×480).
+- Decodificación especulativa mediante drafter MTP, que acelera la generación.
+- Recuperación de información en contexto largo: el autor reporta un test de retrieval con 98k tokens que localiza un código oculto al inicio del contexto.
+- Servidor compatible con las APIs de OpenAI y Anthropic, lo que permite integrarlo con Open WebUI y Claude Code.
+- Modo uncensored: el modelo base está afinado para reducir rechazos y restricciones de alineación.
+- Soporte de tool calling y function calling: no confirmado explícitamente en la información disponible.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en GPU consumer de 8 GB: el modelo cabe en una RTX 5060 con 98k tokens de contexto ocupando 6,9 GB de VRAM, lo que permite desplegar un modelo de 9B con vision y contexto largo en hardware de gama media.
-- Asistentes de codigo con contexto de repositorio: con 100k tokens de ventana y lectura de prompts a unos 5.500 tok/s, se puede cargar un fragmento amplio de codigo y mantener conversaciones multi-turno sobre el.
-- Procesamiento de documentos largos con imagenes: la torre de vision en BF16 permite describir imagenes (unos 5 s por imagen 640x480 en CPU con `--vision cpu`) mientras el texto se procesa en GPU.
-- Backend compatible con OpenAI para herramientas existentes: al hablar la API de OpenAI, se puede conectar a Open WebUI u otros clientes sin adaptadores.
-- Endpoint compatible con Anthropic para Claude Code: permite usar el modelo como backend local en flujos de trabajo de Claude Code.
-- Recuperacion de informacion en contextos muy largos: la prueba de retrieval a 98k tokens sugiere utilidad para tareas de "buscar la aguja en el pajar" sobre documentos extensos.
-- Experimentacion con cuantizacion NVFP4 en Blackwell: el script `quantize_nvfp4.py` incluido permite reproducir o adaptar el proceso a otros modelos, con unos 20 minutos de cuantizacion en 14 nucleos de CPU y 4 minutos de conversion.
+- Servicio local de chat con contexto largo en GPU de consumo: con 100k tokens de ventana y 96 tok/s a 98k de contexto en una RTX 5060 de 8 GB, es viable montar un asistente personal que mantenga conversaciones y documentos extensos en memoria sin depender de la nube.
+- Procesamiento de documentos largos: analizar contratos, informes o bases de código de decenas de miles de tokens en una sola pasada, aprovechando el test de retrieval de 98k tokens verificado por el autor.
+- Descripción de imágenes en local: la torre de visión en BF16 permite generar texto a partir de capturas o fotografías, procesando la imagen en CPU si la VRAM es escasa.
+- Integración con herramientas de desarrollo: al hablar las APIs de OpenAI y Anthropic, puede conectarse a Claude Code u otras interfaces compatibles para tareas de asistencia en programación, con la salvedad de que la calidad de código del modelo base no está medida en la información disponible.
+- Investigación sobre cuantización: el repositorio incluye `quantize_nvfp4.py` y el parche del kernel, lo que lo convierte en una base reproducible para estudiar el impacto de NVFP4 frente a Q4_K_M en modelos de 9B.
+- Despliegue en entornos con requisitos de contenido permisivo: el carácter uncensored del modelo base lo hace adecuado para investigación creativa o generación de ficción sin filtros, siempre asumiendo los riesgos asociados.
+- Prototipado de agentes con contexto largo: la ventana de 100k y el servidor compatible con APIs estándar permiten construir pipelines de agentes multi-paso que mantengan el estado en el contexto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor indica explicitamente que la calidad "no se ha medido todavia" y que no hay numeros de perplejidad ni KL-divergence frente al modelo BF16.
+Calidad medida contra los pesos F16 del mismo modelo (GGUF de mradermacher), con el método wikitext KLD de Basalt: wikitext-2 test, 100 fragmentos de 512 tokens, puntuando la segunda mitad (25.500 tokens).
 
-Los unicos datos de rendimiento son de velocidad, medidos en una RTX 5060 de 8 GB (PCIe), contexto de 100.000 tokens en VRAM, KV cache NVFP4 y MTP activado, comparados con llama.cpp Q4_K_M (fork TurboQuant) en la misma tarjeta:
+| Modelo / cuantización | KLD medio | Mismo token top-1 | PPL (F16: 7,60) | PPL vs F16 |
+|---|---|---|---|---|
+| Este fichero (Basalt NVFP4) | 0,0385 | 89,7% | 7,85 | +3,3% |
+| DavidAU Q4_K_M (llama.cpp) | 0,0262 ± 0,0004 | 92,2% ± 0,2% | 7,71 | +1,4% |
+| mradermacher i1-Q4_K_M (llama.cpp) | 0,0269 ± 0,0004 | 92,1% ± 0,2% | 7,73 | +1,7% |
 
-| Metrica | llama.cpp Q4_K_M | Basalt (este fichero) |
+Velocidad medida en RTX 5060 8 GB (PCIe), contexto de 100k tokens íntegramente en VRAM, KV cache `nvfp4`, MTP activado, frente a llama.cpp Q4_K_M (fork TurboQuant, KV `turbo3`, MTP) en la misma tarjeta:
+
+| Métrica | llama.cpp Q4_K_M | Basalt, este fichero |
 |---|---|---|
-| Generacion, contexto vacio | 88-90 tok/s | 150-162 tok/s |
-| Generacion, 44k tokens de contexto | 60 tok/s | 119 tok/s |
-| Generacion, 78k tokens de contexto | 48 tok/s | 107 tok/s |
-| Generacion, 98k tokens de contexto | 41 tok/s | 96 tok/s |
+| Generación, contexto vacío | 88-90 tok/s | 150-162 tok/s |
+| Generación, 44k tokens en contexto | 60 tok/s | 119 tok/s |
+| Generación, 78k tokens en contexto | 48 tok/s | 107 tok/s |
+| Generación, 98k tokens en contexto | 41 tok/s | 96 tok/s |
 | Lectura de prompt de 98k tokens | ~82 s | 18 s |
-| VRAM con 98k tokens de contexto | 7,2 GB | 6,9 GB |
+| VRAM con 98k tokens en contexto | 7,2 GB | 6,9 GB |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- GPU Blackwell obligatoria (sm_120): el motor Basalt y el formato NVFP4 estan ligados a esta generacion.
-- VRAM: 4,41 GiB del modelo en GPU mas 1,89 GiB del embedding en RAM paginada; con 98k tokens de contexto el consumo total es de 6,9 GB.
-- Tarjetas de 12 GB o mas: basta con `bin/basalt serve ... --max-context 100000 --kv nvfp4`.
-- Tarjetas de 8 GB: requieren los overrides `BASALT_CHUNK_ROWS=1024`, `BASALT_POOL_SPARE_MIB=256`, `BASALT_LOAD_MARGIN_MIB=0` y `--vram-reserve-mib 320`; con ellos caben 100k de contexto y hay espacio en el pool de KV para unas 136k posiciones.
-- GPU recomendadas: RTX 5060 8 GB (medida por el autor); cualquier Blackwell de 12 GB o mas funciona sin overrides. A100, H100 y RTX 4090 no son Blackwell y no pueden ejecutar este fichero con Basalt.
-- Despliegue: exclusivamente mediante el motor Basalt (no vLLM ni TensorRT-LLM; el autor lo indica expresamente para la carpeta intermedia NVFP4). Requiere CUDA 13, CMake y Ninja, y aplicar `basalt-9b-support.patch` contra el commit `94498041`.
-- Latencia y throughput: 150-162 tok/s en generacion con contexto vacio, 96 tok/s con 98k tokens de contexto, lectura de prompt de 98k en 18 s (5.500 tok/s con chunks de 1024).
+- GPU NVIDIA Blackwell (sm_120) obligatoria: el formato NVFP4 y el motor Basalt dependen de esa arquitectura.
+- VRAM: 4,41 GiB del modelo en GPU más 1,89 GiB de embedding en RAM paginada; con 98k tokens de contexto el consumo total medido es de 6,9 GB.
+- Cabe en GPUs de consumo Blackwell de 8 GB (RTX 5060 probada) aplicando el parche y las variables de entorno `BASALT_CHUNK_ROWS=1024`, `BASALT_POOL_SPARE_MIB=256`, `BASALT_LOAD_MARGIN_MIB=0` y `--vram-reserve-mib 320`.
+- En tarjetas de 12 GB o más basta con `bin/basalt serve ... --max-context 100000 --kv nvfp4` sin ajustes extra.
+- Requisitos de compilación: CUDA 13, CMake y Ninja; el parche se aplica contra el commit `94498041` de Basalt.
+- Despliegue: exclusivamente mediante el motor Basalt (no hay GGUF de esta cuantización en el repo); el servidor expone APIs compatibles con OpenAI y Anthropic.
+- Throughput medido: 150-162 tok/s en contexto vacío y 96 tok/s a 98k tokens en RTX 5060; lectura de 98k tokens en 18 s (5.500 tok/s con chunks de 1024).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / motor | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Calidad (KLD) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-9B-Defiant-Fable-NVFP4-Basalt (este) | 9B | 100k | `.basalt` / Basalt | Apache 2.0 | Hugging Face, requiere parche y GPU Blackwell |
-| DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP (base) | 9B | no disponible | BF16 / safetensors | Apache 2.0 | Hugging Face |
-| mradermacher/Qwen3.5-9B-...-i1-GGUF | 9B | no disponible | GGUF (i1 imatrix) | Apache 2.0 | Hugging Face, ejecutable en llama.cpp |
-| llama.cpp Q4_K_M (fork TurboQuant) | 9B | 100k (medido) | GGUF | Apache 2.0 | Ejecutable en GPU consumer no necesariamente Blackwell |
+| Este fichero (Qwen3.5-9B Defiant Fable NVFP4 Basalt) | 9B | 100k | 0,0385 | Apache 2.0 | Solo motor Basalt, GPU Blackwell |
+| DavidAU Qwen3.5-9B Defiant Fable Q4_K_M (llama.cpp) | 9B | no disponible | 0,0262 | Apache 2.0 | GGUF, amplia compatibilidad |
+| mradermacher i1-Q4_K_M del mismo modelo | 9B | no disponible | 0,0269 | Apache 2.0 | GGUF, amplia compatibilidad |
 
-El modelo base y la version GGUF de mradermacher ofrecen mayor portabilidad de hardware (no exigen Blackwell) a costa de menor velocidad segun las mediciones del autor. No se dispone de datos de benchmarks de calidad para comparar rendimiento entre estas variantes.
+La comparativa se limita a las cuantizaciones del mismo modelo base porque la información disponible no incluye datos de modelos alternativos de otros autores. Frente a las versiones Q4_K_M, esta cuantización pierde aproximadamente 1,4 veces más divergencia KL, pero ofrece 1,7-2,3 veces más velocidad de generación y 4,5 veces más velocidad de lectura de prompt en la misma tarjeta, a cambio de requerir hardware Blackwell y un parche del motor.
 
 ## Limitaciones y advertencias
 
-- Calidad de cuantizacion no medida: no hay perplejidad ni KL-divergence frente al BF16; solo verificaciones manuales y una prueba de retrieval a 98k tokens. El riesgo de degradacion en tareas sensibles no esta cuantificado.
-- Requiere parche del motor: Basalt de serie no carga el fichero porque el kernel GDN no soporta ancho 4096. El parche se aplica contra un commit concreto (`94498041`) y puede romperse con actualizaciones del repositorio.
-- Dependencia de hardware: solo funciona en GPU NVIDIA Blackwell (sm_120) con CUDA 13. No es ejecutable en A100, H100, RTX 4090 ni en CPU.
-- Modelo "uncensored": el fine-tune base reduce el filtrado de seguridad, lo que aumenta el riesgo de generar contenido inapropiado o danino en produccion.
-- Riesgo de alucinacion: no evaluado; no hay benchmarks de fidelidad factual.
-- Idiomas soportados no documentados: no se puede garantizar calidad multilingue mas alla del ingles sin pruebas.
-- Contexto: aunque se anuncian 100k tokens, la ventana efectiva con overrides de 8 GB queda limitada por el pool de KV (unas 136k posiciones), y el rendimiento decae con la longitud (de 162 a 96 tok/s entre contexto vacio y 98k).
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y sus datos de entrenamiento no estan documentados en la informacion disponible, lo que limita la evaluacion de riesgos legales.
-- Cero descargas y un solo "like" en el momento de la ficha: no hay validacion de la comunidad ni reportes independientes de calidad.
+- Requiere GPU NVIDIA Blackwell (sm_120) y CUDA 13; no funciona en arquitecturas anteriores ni en CPU.
+- El Basalt estándar no carga el fichero: es imprescindible aplicar `basalt-9b-support.patch` contra el commit `94498041`; cualquier actualización del motor puede romper la compatibilidad.
+- En tarjetas de 8 GB hay que usar las tres variables de entorno del parche; sin ellas no queda espacio para la caché KV.
+- La calidad es inferior a un Q4_K_M convencional: KLD 0,0385 frente a 0,0262-0,0269, es decir, un 3,3% de degradación de perplejidad frente al 1,4-1,7% de las alternativas.
+- El modelo base es uncensored/heretic: puede generar contenido que otros modelos rechazarían, con los riesgos legales y de reputación que ello implica en producción.
+- Riesgo de alucinación inherente a un modelo de 9B; no se han publicado evaluaciones de fidelidad factual en la información disponible.
+- Idiomas soportados no documentados; no se garantiza un rendimiento multilingüe homogéneo.
+- La licencia Apache 2.0 se hereda del modelo base, pero el carácter uncensored puede entrar en conflicto con políticas de uso de plataformas de despliegue.
+- El procesamiento de imágenes en CPU tarda unos 5 s por imagen de 640×480, lo que limita casos de uso de visión en tiempo real.
+- Solo 72 descargas y 1 like en el momento de la consulta: ecosistema muy pequeño, sin validación comunitaria amplia.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/robtacconelli/Qwen3.5-9B-Defiant-Fable-NVFP4-Basalt
+- Modelo en Hugging Face: https://huggingface.co/robtacconelli/Qwen3.5-9B-Defiant-Fable-NVFP4-Basalt
 - Modelo base: https://huggingface.co/DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP
-- GGUF i1 con importance matrix: https://huggingface.co/mradermacher/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP-i1-GGUF
+- GGUF F16 de referencia (mradermacher): https://huggingface.co/mradermacher/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP-GGUF
+- GGUF i1 con matriz de importancia (mradermacher): https://huggingface.co/mradermacher/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP-i1-GGUF
 - Motor Basalt: https://github.com/jesdga95/basalt
+- Commit de referencia del parche: `94498041ef95302b0b8d7b1d2471d87550a7ac2a`

@@ -2,86 +2,87 @@
 
 ## Resumen
 
-Stanza-id es el paquete de modelos lingüísticos de Stanza para el indonesio (código ISO `id`), desarrollado por el Stanford NLP Group. Stanza es una colección de herramientas para el análisis lingüístico de texto en crudo que cubre desde la tokenización hasta el análisis sintáctico y el reconocimiento de entidades nombradas, con modelos entrenados específicamente para cada idioma. Este repositorio concreto agrupa los modelos neuronales necesarios para procesar indonesio dentro del ecosistema Stanza.
+Stanza-id es el paquete de modelos lingüísticos de Stanza para el indonesio (código ISO `id`), desarrollado por el Stanford NLP Group. Stanza es una colección de herramientas para el análisis lingüístico de texto en crudo que cubre desde la tokenización y el etiquetado morfosintáctico hasta el análisis sintáctico de dependencias y el reconocimiento de entidades nombradas. Este repositorio concreto agrupa los modelos entrenados para el indonesio y se distribuye a través de la librería `stanza`, no como un modelo único de generación de texto.
 
-El modelo se distribuye como un repositorio de 13,2 GB en la biblioteca Stanza y se etiqueta en Hugging Face con la tarea `token-classification`, aunque en la práctica el pipeline de Stanza encadena varias tareas (segmentación de frases, tokenización, lematización, etiquetado POS, análisis de dependencias y NER). Está pensado para integrarse en flujos de procesamiento lingüístico mediante la librería Python de Stanza, no como un modelo generativo de propósito general.
+La relevancia de este paquete es práctica: permite incorporar un pipeline completo de procesamiento del lenguaje natural (NLP) para indonesio en aplicaciones de análisis, extracción de información y preprocesamiento, con pesos entrenados y mantenidos por un equipo académico de referencia. La versión publicada es la 1.16.0 (etiqueta `v1.16.0`), con licencia Apache 2.0, lo que facilita su uso comercial. No es un modelo generativo ni un LLM: es un conjunto de modelos de clasificación de tokens y análisis sintáctico.
 
-Su relevancia radica en que ofrece un pipeline completo y mantenido para indonesio, un idioma con menos recursos que el inglés pero con cientos de millones de hablantes, bajo licencia Apache 2.0, lo que facilita su uso tanto en investigación como en producción. La ficha se basa únicamente en la información pública disponible en Hugging Face; los detalles de arquitectura interna y datos de entrenamiento no se especifican en la model card.
+El repositorio tiene un tamaño de 13,2 GB, coherente con el empaquetado de varios modelos (tokenizador, etiquetador POS, lematizador, parser de dependencias y NER) más sus recursos asociados. La información disponible no detalla la arquitectura interna de cada componente, por lo que los datos de arquitectura y entrenamiento se indican como no disponibles cuando no constan.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (pipeline de modelos neuronales de Stanza; la model card no detalla la arquitectura interna) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | indonesio (`id`) |
+| Arquitectura | No disponible (pipeline Stanza: tokenizador, etiquetador POS, lematizador, parser de dependencias y NER; detalles internos no publicados en la informacion disponible) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (procesamiento a nivel de frase/oracion, no de ventana de contexto de LLM) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Indonesio (`id`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (pesos consumidos por la libreria Stanza; el repo ocupa 13,2 GB) |
+| Formato de pesos | No disponible (pesos consumidos por la libreria `stanza`; el repo no detalla safetensors/GGUF) |
 
 ## Arquitectura y entrenamiento
 
-La model card no proporciona detalles sobre la arquitectura concreta de los modelos incluidos. Stanza, como framework, utiliza redes neuronales para cada tarea del pipeline lingüístico (tokenización, lematización, etiquetado de partes de la oración, análisis de dependencias y reconocimiento de entidades), pero el repositorio no documenta ni el número de parámetros, ni el volumen de tokens de entrenamiento, ni si se aplicaron técnicas de ajuste como RLHF o DPO.
+Stanza es un framework de NLP que encadena varios componentes entrenados de forma independiente para cada idioma: segmentación de frases y tokens, etiquetado de partes de la oración (POS), lematización, análisis de dependencias y reconocimiento de entidades nombradas. Cada componente se sirve como un modelo de clasificación de tokens o de parsing, y el paquete `stanza-id` reúne los correspondientes al indonesio. La model card no especifica la arquitectura concreta de cada red (por ejemplo, si emplea BiLSTM, transformers o combinaciones), ni el número de parámetros, ni la composición del corpus de entrenamiento.
 
-Tampoco se especifica la composición del corpus de entrenamiento para indonesio ni innovaciones técnicas particulares. El repositorio se genera automáticamente mediante el script `hugging_stanza.py` del proyecto `stanfordnlp/huggingface-models`, y la model card indica una última actualización en diciembre de 2026, lo que sugiere un proceso de publicación automatizado y mantenido.
+Tampoco se documentan en la información disponible detalles sobre el número de tokens de entrenamiento, el uso de RLHF/DPO (no aplicable a este tipo de modelos) ni innovaciones técnicas específicas. El mantenimiento es automático: la tarjeta y el repositorio se generan con el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, y la última actualización registrada es del 10 de diciembre de 2026.
 
 ## Capacidades
 
-- Análisis lingüístico completo de texto en indonesio: segmentación de frases, tokenización, lematización y etiquetado de partes de la oración.
+- Tokenización y segmentación de frases en indonesio.
+- Etiquetado morfosintáctico (POS tagging) a nivel de token.
+- Lematización de formas flexionadas.
 - Análisis sintáctico de dependencias (dependency parsing).
-- Reconocimiento de entidades nombradas (NER), reflejado en la etiqueta `token-classification`.
-- Integración con la librería Python de Stanza para construir pipelines de procesamiento en cascada.
-- Procesamiento por lotes de documentos de texto en crudo.
-- No es un modelo generativo: no produce texto libre ni mantiene conversaciones.
-- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible (fuera del alcance del modelo).
-- Capacidades multilingües: limitadas al indonesio en este repositorio.
+- Reconocimiento de entidades nombradas (NER) mediante clasificación de tokens.
+- Procesamiento por lotes de texto en crudo mediante la librería `stanza`.
+- No incluye generación de texto, razonamiento, código, matemáticas ni visión.
+- No soporta tool calling ni razonamiento multi-paso de agentes.
+- Capacidad multilingüe limitada al indonesio en este repositorio.
 
 ## Casos de uso
 
-- Preprocesado de corpus en indonesio para investigación lingüística: tokenización, lematización y etiquetado POS antes de alimentar modelos de análisis estadístico o de aprendizaje automático.
-- Extracción de entidades en documentos: identificar personas, organizaciones y lugares en noticias, informes o textos administrativos en indonesio mediante el componente NER.
-- Análisis sintáctico para estudios gramaticales: obtener árboles de dependencias para examinar estructuras oracionales en corpus de indonesio.
-- Construcción de índices de búsqueda lingüísticos: usar la lematización y el etiquetado POS para normalizar términos y mejorar la recuperación de información en motores de búsqueda internos.
-- Anotación asistida de datasets: generar anotaciones preliminares de POS y NER que luego se revisan manualmente, reduciendo el coste de creación de corpus etiquetados.
-- Enriquecimiento de pipelines de NLP en producción: integrar el análisis de dependencias y entidades como etapa previa a tareas de clasificación de documentos o extracción de relaciones en aplicaciones que procesan texto indonesio.
+- Preprocesamiento para búsqueda y recuperación: usar el tokenizador y el lematizador para normalizar documentos en indonesio antes de indexarlos en un motor de búsqueda, mejorando la coincidencia entre consultas y documentos.
+- Extracción de entidades en noticias: aplicar el componente NER para identificar personas, organizaciones y lugares en artículos periodísticos y alimentar bases de datos de seguimiento informativo.
+- Análisis de opiniones y reseñas: combinar POS tagging y análisis de dependencias para extraer sintagmas nominales y adjetivos asociados en reseñas de productos en indonesio.
+- Construcción de árboles sintácticos para investigación lingüística: generar análisis de dependencias sobre corpus académicos para estudios de sintaxis del indonesio.
+- Enriquecimiento de pipelines de datos: integrar el paquete en procesos ETL que requieran anotación lingüística automática de grandes volúmenes de texto en indonesio, aprovechando el procesamiento por lotes de `stanza`.
+- Moderación y clasificación de contenido: usar las etiquetas POS y NER como señales adicionales en clasificadores de contenido que operen sobre texto en indonesio.
+- Sistemas de atención al cliente con análisis previo: extraer entidades y estructura sintáctica de los mensajes entrantes para enrutarlos o clasificarlos antes de pasarlos a otro sistema.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende de qué modelos del pipeline se carguen simultáneamente y del tamaño del lote.
-- GPU recomendadas: no disponible en la documentación; Stanza puede ejecutarse en CPU y en GPU, pero no se especifican modelos concretos.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
-- Opciones de despliegue: librería Python de Stanza (instalación vía pip); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el tamaño del repo (13,2 GB) incluye todos los componentes y recursos, no refleja la memoria necesaria en ejecución.
+- GPU recomendadas: no disponible. Al tratarse de modelos de clasificación de tokens y parsing, es habitual que funcionen en CPU, pero la información disponible no lo confirma.
+- ¿Cabe en GPU consumer? No disponible; probablemente sí para inferencia en CPU/GPU modestas, pero no se documenta.
+- Opciones de despliegue: librería `stanza` (Python) como vía principal; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tareas | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| stanfordnlp/stanza-id | Indonesio | Pipeline lingüístico completo (tokenización, POS, dependencias, NER) | Apache 2.0 | Hugging Face, librería Stanza |
-| Otros paquetes de idioma de Stanza (p. ej. stanza-en) | Inglés y otros | Mismo pipeline para su idioma | Apache 2.0 | Hugging Face, librería Stanza |
-| Modelos NER específicos de indonesio en Hugging Face | Indonesio | NER únicamente | Variable según autor | Hugging Face |
+| Modelo | Idioma | Tarea | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| stanfordnlp/stanza-id | Indonesio | Pipeline NLP (POS, lematización, dependencias, NER) | No disponible | Apache 2.0 | Hugging Face / librería stanza |
+| spaCy (modelos para indonesio) | Indonesio | Pipeline NLP (POS, dependencias, NER) | No disponible | MIT (librería) | Disponible vía spaCy |
+| Indonesian NLP de otras suites académicas | Indonesio | Tareas NLP varias | No disponible | Variable | Variable |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada; la comparación se limita a cobertura de tareas y licencia.
+La información disponible no permite comparar métricas de rendimiento entre estas alternativas; la comparativa se limita a idioma, tipo de tarea, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos del modelo; al entrenarse sobre corpus de indonesio, puede reflejar los sesgos presentes en dichas fuentes.
-- Riesgo de errores en la anotación lingüística, especialmente en texto informal, con errores ortográficos o variedades dialectales no representadas en el entrenamiento.
-- Cobertura limitada al indonesio: no procesa otros idiomas ni variantes regionales de forma fiable.
-- No es un modelo generativo ni conversacional; no debe usarse para tareas de generación de texto o razonamiento.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones de los corpus subyacentes si se redistribuyen los pesos.
-- El tamaño del repositorio (13,2 GB) implica requisitos de almacenamiento y descarga considerables.
-- No se especifican límites de longitud de contexto ni de tamaño de entrada; conviene validar el comportamiento con documentos largos antes de usarlo en producción.
+- El modelo está entrenado únicamente para indonesio; no debe esperarse un comportamiento correcto en otros idiomas.
+- Al ser modelos estadísticos de anotación, pueden producir errores en texto informal, jerga, redes sociales o dominios muy distintos del corpus de entrenamiento.
+- No es un modelo generativo: no responde a instrucciones ni mantiene conversaciones.
+- No se documentan en la información disponible los sesgos del corpus de entrenamiento ni las métricas de robustez.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de los recursos de terceros que pueda incluir el paquete.
+- El repositorio se actualiza automáticamente; fijar la versión (`v1.16.0`) en producción para evitar cambios inesperados.
+- El tamaño del repo (13,2 GB) implica un coste de descarga y almacenamiento considerable para un solo idioma.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/stanfordnlp/stanza-id
-- Sitio web de Stanza: https://stanfordnlp.github.io/stanza
-- Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
-- Repositorio de generación de modelos para Hugging Face: https://github.com/stanfordnlp/huggingface-models
+- [Hugging Face: stanfordnlp/stanza-id](https://huggingface.co/stanfordnlp/stanza-id)
+- [Sitio web de Stanza](https://stanfordnlp.github.io/stanza)
+- [Repositorio GitHub de Stanza](https://github.com/stanfordnlp/stanza)

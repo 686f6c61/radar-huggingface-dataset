@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "id": "RhizomeResearch/tips-vitb14-hr",
+  "slug": "rhizomeresearch-tips-vitb14-hr",
+  "author": "RhizomeResearch",
+  "url": "https://huggingface.co/RhizomeResearch/tips-vitb14-hr",
+  "created_at": "2026-12-10T16:36:05.000Z",
+  "updated_at": "2026-12-10T16:51:47.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "zero-shot-image-classification",
+  "library": "meristax",
+  "languages": [],
+  "tags": [
+    "meristax",
+    "safetensors",
+    "jax",
+    "equinox",
+    "language",
+    "vision",
+    "tips",
+    "image-text",
+    "zero-shot-image-classification",
+    "arxiv:2410.16512",
+    "base_model:google/tipsv1-b14",
+    "base_model:finetune:google/tipsv1-b14",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 784558591,
+  "storage_human": "785 MB",
+  "context_length": null,
+  "base_model": "google/tipsv1-b14",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Google Translate Help",
+      "url": "https://support.google.com/translate/?hl=en",
+      "snippet": "Official Google Translate Help Center where you can find tips and tutorials on using Google Translate and other answers to …Read more"
+    }
+  ]
+}

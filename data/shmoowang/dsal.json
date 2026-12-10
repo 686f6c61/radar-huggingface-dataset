@@ -5,7 +5,7 @@
   "author": "shmooWang",
   "url": "https://huggingface.co/shmooWang/DSAL",
   "created_at": "2026-12-06T15:34:26.000Z",
-  "updated_at": "2026-12-09T05:44:34.000Z",
+  "updated_at": "2026-12-10T04:15:38.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "robotics",
@@ -22,6 +22,7 @@
     "vla",
     "world-action-model",
     "libero",
+    "arxiv:2612.14443",
     "en",
     "license:apache-2.0",
     "region:us"

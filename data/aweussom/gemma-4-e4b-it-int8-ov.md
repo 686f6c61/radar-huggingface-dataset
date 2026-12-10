@@ -2,89 +2,106 @@
 
 ## Resumen
 
-Este repositorio contiene una conversión cuantizada a INT8 en formato OpenVINO del modelo vision-language Gemma 4 E4B de Google (`google/gemma-4-E4B-it`). La particularidad de este export frente al publicado por Intel (`OpenVINO/gemma-4-E4B-it-int8-ov`) es que se ha re-exportado el grafo de atención con operadores `ScaledDotProductAttention` fusionados, lo que permite que el backend de continuous-batching de `openvino_genai` pueda aplicar la transformación `SDPAToPagedAttention` y, por tanto, habilitar prefix caching en bucle de agentes.
+`aweussom/gemma-4-E4B-it-int8-ov` es una exportación a OpenVINO INT8 del modelo multimodal `google/gemma-4-E4B-it` de Google, publicada por el usuario independiente aweussom. No se trata de un modelo nuevo ni de un fine-tune, sino de una conversión de pesos orientada a inferencia en hardware Intel (CPU, iGPU y GPU Arc), empaquetada con la librería `openvino` y cuantizada con NNCF. El pipeline declarado es `image-text-to-text`, es decir, un modelo de visión-lenguaje conversacional.
 
-El modelo base es un VLM multimodal de Google con 4.4B parámetros, diseñado para razonamiento, coding y flujos agénticos. Esta variante INT8 mantiene la calidad del modelo original (el autor verifica que responde de forma byte-idéntica en un conjunto de pruebas de OCR y visión) y añade una mejora operativa: la latencia por turno se reduce de ~3 s a ~1.16 s cuando se reutiliza un prefijo de ~7.9k tokens, a costa de un prefill inicial más lento (5.92 s frente a 2.63 s). Es una opción relevante para desplegar Gemma 4 E4B en hardware Intel o GPUs compatibles con OpenVINO cuando se ejecutan bucles de agente con prompts de sistema largos.
+La particularidad de esta exportación frente a la versión oficial de Intel es que el grafo conserva las operaciones `ScaledDotProductAttention` fusionadas (42, una por capa), lo que permite a `openvino_genai` aplicar la transformación `SDPAToPagedAttention` y habilitar el backend de continuous batching con prefix (KV) caching. La exportación de Intel, trazada con atención descompuesta (42 nodos `SoftMax` en su lugar), no puede usar ese camino y queda sin caché de prefijo.
+
+El autor marca el repositorio como superado desde el 11 de octubre de 2026: Intel reexportó su propio modelo el 17 de septiembre de 2026 con atención fusionada, con tiempos de turno idénticos y carga más rápida (17 s frente a 23-26 s), requiriendo OpenVINO 2026.4 o superior. Este repositorio se mantiene únicamente por compatibilidad con instalaciones existentes. El tamaño del repo es de 8,4 GB y acumula 9 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLM (vision-language transformer), 42 capas |
-| Parametros totales | 4.4B (modelo base Gemma 4 E4B) |
-| Parametros activos | no disponible (no se indica si es MoE) |
+| Arquitectura | Transformer multimodal (visión-lenguaje) de la familia Gemma 4; 42 capas según los artefactos de la exportación |
+| Parametros totales | no disponible (la nomenclatura E4B sugiere tamaño efectivo de 4B, sin confirmación en la información) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 asimetrico canal-wise (exportacion OpenVINO) |
+| Tipos de cuantizacion | INT8 asimétrico canal a canal (pesos), vía NNCF |
 | Idiomas soportados | no disponible |
-| Licencia | Gemma Terms of Use (https://ai.google.dev/gemma/terms) |
-| Formato de pesos | OpenVINO IR (openvino_language_model.xml + .bin), tokenizador y chat template embebidos en openvino_tokenizer.xml |
+| Licencia | Gemma Terms of Use |
+| Formato de pesos | OpenVINO IR (`openvino_language_model.xml`/`.bin`, `openvino_tokenizer.xml`), no safetensors ni GGUF |
+| Tamaño en disco | 7,8 GB (8,4 GB de repositorio) |
+| KV cache | 84 KB por token |
+| Versión de OpenVINO registrada | 2026.3.0-22451 |
+| Toolchain de exportación | optimum-intel 2.2.0.dev0+e1de5be, transformers 5.5.4 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `google/gemma-4-E4B-it` es un modelo de lenguaje multimodal (image-text-to-text) de Google, con 4.4B parametros y una ventana de contexto que no se detalla en la informacion disponible. Su arquitectura es un transformer con componentes de vision y lenguaje, entrenado por Google con tecnicas de RLHF/DPO (segun la documentacion oficial de Gemma 4). Esta exportacion no modifica los pesos; simplemente los convierte a INT8 asimetrico canal-wise y los reexporta a formato OpenVINO IR. La diferencia respecto al export oficial de Intel es que el grafo se traza con atencion fusionada (42 nodos `ScaledDotProductAttention`, uno por capa), lo que permite al runtime de OpenVINO reescribir estos nodos en `PagedAttention` para continuous-batching y prefix caching. El proceso se realizo con `optimum-intel` en su version de desarrollo y `transformers==5.5.4`.
+La información disponible no describe la arquitectura interna del modelo base más allá de su naturaleza multimodal y del recuento de 42 capas en el grafo exportado. Se trata de un transformer de la familia Gemma 4 en variante instruct (`-it`), con torre de visión y pipeline `image-text-to-text`. Los detalles sobre número de tokens de entrenamiento, composición del dataset, fases de RLHF/DPO o innovaciones de atención no aparecen en la model card y se marcan como no disponibles.
+
+Lo relevante técnicamente es el proceso de conversión. La exportación se realizó con `optimum-cli export openvino --task image-text-to-text --weight-format int8`, con la salvedad de que `optimum-intel` solo fija la implementación de atención para las clases listadas en `FORCE_ATTN_MODEL_CLASSES` (`phi3_v`, `gemma2`, `llama4`); `gemma4` no está incluida, de modo que el entorno de exportación determina si la atención queda fusionada o descompuesta. La cuantización INT8 es asimétrica y canal a canal sobre los pesos. Adicionalmente, la plantilla de chat queda embebida en `openvino_tokenizer.xml` en tiempo de exportación, por lo que editarla después no tiene efecto; la plantilla original de Google usa concatenación implícita de cadenas dentro de `raise_exception(...)`, sintaxis válida en Jinja2 pero rechazada por el parser C++ de `openvino_genai`, por lo que hubo de sustituirse en el directorio origen antes de exportar.
 
 ## Capacidades
 
-- Comprension multimodal de imagen y texto (pipeline `image-text-to-text`).
-- Lectura de texto en imagenes (OCR), conteo de objetos, identificacion de colores y formas, segun el conjunto de pruebas descrito en la model card.
-- Razonamiento y generacion de texto conversacional.
-- El modelo base de Gemma 4 soporta agentes y tool calling (segun la documentacion oficial de Google), aunque esta exportacion no detalla si el runtime de OpenVINO expone estas capacidades.
-- Soporte de prefix caching cuando se usa el backend continuous-batching de `openvino_genai` con `SchedulerConfig` y `enable_prefix_caching=True`.
-- No se indica soporte de audio ni de generacion de imagenes.
+- Generación de texto conversacional multi-turno con pipeline `image-text-to-text`.
+- Comprensión de imágenes: la model card documenta pruebas de OCR de texto pequeño (incluida la lectura de un número de serie arbitrario), lectura de una rejilla de letras 3x3, conteo de objetos, reconocimiento de dígitos, colores y formas.
+- Razonamiento visual básico sobre la imagen aportada en el turno.
+- Soporte de prefix (KV) caching con continuous batching mediante `SchedulerConfig`, lo que habilita reutilización de prefijos largos y estables.
+- Ejecución en CPU, iGPU y GPU Intel Arc a través de `openvino_genai.VLMPipeline`.
+- Soporte de tool calling, function calling, agentes multi-paso, modo thinking o audio: no disponible en la información.
 
 ## Casos de uso
 
-- Agentes conversacionales con sistema prompt largo: la capacidad de prefix caching hace que un agente con un system prompt fijo de ~8k tokens pase de ~3 s por turno a ~1.16 s tras el primer turno, siendo ~2.6 veces mas rapido que el export de Intel en escenarios multi-turno.
-- OCR y extraccion de datos en imagenes: el modelo base esta entrenado para leer texto en imagenes, como se verifica en el probe set de la model card (lectura de seriales, grids de letras, etc.), por lo que puede usarse en pipelines de digitalizacion de documentos.
-- Despliegue local en hardware Intel o GPUs compatibles con OpenVINO: gracias a la cuantizacion INT8 y al formato OpenVINO, el modelo cabe en tarjetas graficas de consumo con 8 GB de VRAM (segun la web de Gemma 4 E4B) y se puede servir con `openvino_genai` o a traves del servidor NoLlama.
-- Prototipado de asistentes visuales en entornos sin GPU NVIDIA: al usar OpenVINO, se puede ejecutar en Intel Arc, iGPU o CPU, evitando la dependencia de CUDA.
-- Razonamiento multimodal en bucle: para aplicaciones que requieren multiples pasos de razonamiento sobre una imagen (p.ej. analisis de diagramas o facturas) con un prefijo de instrucciones largo.
-- Evaluacion de modelos locales: como el modelo es byte-identico al export de Intel en calidad, sirve como punto de comparacion para medir el impacto de la cuantizacion INT8 en tareas VLM.
+- Bucles de agente con system prompt largo y fijo: con un prefijo repetido de ~7,9k tokens, el modelo baja de 5,92 s en el primer turno a 1,16 s en los turnos 2 y 3, unas 2,6 veces más rápido por turno que la exportación de Intel. Es el escenario para el que se creó esta conversión.
+- OCR y extracción de campos en documentos: la model card valida la lectura de texto pequeño y de un número de serie arbitrario, lo que encaja en digitalización de facturas, albaranes o etiquetas en entornos con hardware Intel.
+- Inspección visual en línea de producción: conteo de objetos y verificación de colores y formas sobre imágenes capturadas, ejecutando en iGPU o GPU Arc sin depender de CUDA.
+- Asistente conversacional con contexto visual persistente: al mantener el prefijo cacheado entre turnos, resulta adecuado para sesiones de chat donde el mismo contexto de sistema se reutiliza muchas veces.
+- Despliegue en estaciones de trabajo sin GPU dedicada: al ser OpenVINO IR INT8, corre sobre CPU Intel con un consumo de memoria contenido (7,8 GB de pesos más 84 KB por token de KV).
+- Servicio de inferencia local con NoLlama: el autor lo sirve a través de ese servidor, con prefix caching activado por defecto para slots VLM en GPU y CPU.
+- Prototipado de aplicaciones de visión-lenguaje en portátiles con gráfica integrada Intel, donde otras rutas (CUDA, ROCm) no están disponibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card incluye una medicion de latencia comparativa entre este export y el de Intel, realizada en una Intel Arc Pro B60 (24 GB) con un prefijo repetido de ~7.9k tokens:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí aporta una comparación de latencia medida en una Intel Arc Pro B60 (24 GB) con OpenVINO 2026.3 y un prefijo repetido de aproximadamente 7,9k tokens:
 
-| | turno 1 | turno 2 | turno 3 |
+| Escenario | Turno 1 | Turno 2 | Turno 3 |
 |---|---|---|---|
-| `OpenVINO/gemma-4-E4B-it-int8-ov` | 2.63 s | 3.06 s | 3.03 s |
-| **este repo** | 5.92 s | **1.16 s** | **1.16 s** |
+| `OpenVINO/gemma-4-E4B-it-int8-ov` | 2,63 s | 3,06 s | 3,03 s |
+| Este repositorio | 5,92 s | 1,16 s | 1,16 s |
 
-Nota: el export de Intel es mas rapido en prefill (primer turno), pero este repo es ~2.6 veces mas rapido por turno cuando el prefijo se reutiliza, y alcanza el punto de equilibrio en el tercer turno. Para usos de un solo disparo (single-shot), el export de Intel es mejor; para bucles de agente, este es el adecuado.
+En calidad, la comparación sobre un conjunto de sondas idéntico (OCR de texto pequeño con número de serie arbitrario, lectura de rejilla 3x3, conteo de objetos, dígitos, colores y formas, más un control de texto) dio 7 de 7 respuestas idénticas byte a byte, incluidas las dos respuestas incorrectas de la exportación de Intel. El punto de equilibrio se alcanza en el tercer turno; en inferencia de una sola pasada con imagen, la exportación de Intel es más rápida en frío.
 
 ## Requisitos de hardware
 
-- VRAM estimada: minimo 8 GB para el modelo base segun gemma4.dev; el tamano del repositorio es de 8.4 GB (la model card indica 7.8 GB de pesos).
-- GPU recomendadas: Intel Arc Pro B60 (24 GB) probada en la model card; cualquier GPU compatible con OpenVINO (Intel iGPU, Arc, o NVIDIA con soporte OpenVINO) con al menos 8 GB de VRAM.
-- Cabe en GPUs de consumo como RTX 4060 Ti 8 GB, RTX 4070, etc., siempre que el driver soporte OpenVINO.
-- Opciones de despliegue: `openvino_genai` (libreria Python/C++), servidor NoLlama (que activa prefix caching por defecto en slots VLM GPU/CPU). No es compatible directamente con vLLM, llama.cpp o Ollama en este formato; el modelo base de Gemma 4 E4B esta disponible en Ollama en formato GGUF, pero no como OpenVINO.
-- Latencia y throughput: en la prueba de la model card, el prefill del primer turno es de 5.92 s y los turnos siguientes con cache de prefijo activo son de 1.16 s cada uno. El throughput exacto no se ha publicado.
+- Almacenamiento: 7,8 GB de pesos en INT8, 8,4 GB de repositorio.
+- Memoria para KV cache: 84 KB por token; un prefijo de 7,9k tokens ocupa aproximadamente 663 MB adicionales.
+- GPU validadas: Intel Arc Pro B60 (24 GB) con OpenVINO 2026.3; el autor indica que la versión de Intel requiere OpenVINO 2026.4 o superior.
+- Cabe en GPU de consumo: sí, en el ecosistema Intel (Arc A/B series e iGPU), al ser un INT8 de 7,8 GB. No es compatible con CUDA sin conversión adicional.
+- Opciones de despliegue: `openvino_genai.VLMPipeline` con `SchedulerConfig` (prefix caching y continuous batching), servidor NoLlama del propio autor. No hay artefactos GGUF, por lo que llama.cpp, Ollama o vLLM no son aplicables directamente.
+- Latencia: 1,16 s por turno con prefijo cacheado de ~7,9k tokens en Arc Pro B60; 5,92 s en el turno frío. Carga del modelo: 23-26 s en esta exportación frente a 17 s en la de Intel.
+- Throughput agregado: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Formato | Licencia | Prefix caching |
+| Modelo | Formato | Cuantización | Tamaño | Prefix caching | Licencia | Estado |
 |---|---|---|---|---|---|---|
-| `aweussom/gemma-4-E4B-it-int8-ov` (este repo) | 4.4B | no disponible | INT8 | OpenVINO IR | Gemma | Si (via PagedAttention) |
-| `OpenVINO/gemma-4-E4B-it-int8-ov` | 4.4B | no disponible | INT8 | OpenVINO IR | Gemma | No (grafo con atencion descompuesta) |
-| `google/gemma-4-E4B-it` (modelo base) | 4.4B | no disponible | FP16/BF16 | safetensors | Gemma | No aplicable |
+| `aweussom/gemma-4-E4B-it-int8-ov` | OpenVINO IR | INT8 | 7,8 GB | Sí | Gemma | Superado, sin mantenimiento |
+| `OpenVINO/gemma-4-E4B-it-int8-ov` | OpenVINO IR | INT8 | 7,8 GB | Sí (desde reexportación 2026-09-17) | Gemma | Recomendado por el autor |
+| `OpenVINO/gemma-4-E2B-it-int4-ov` | OpenVINO IR | INT4 | no disponible | Sí | Gemma | Activo |
+| `OpenVINO/gemma-4-26b-a4b-it-int4-ov` | OpenVINO IR | INT4 | no disponible | Sí | Gemma | Activo |
 
-El modelo base de Google es el original en precision completa; las dos exportaciones OpenVINO son equivalentes en calidad (byte-identicas en el test de la model card) y se diferencian unicamente en la capacidad de usar continuous-batching con cache. La eleccion entre este repo y el de Intel depende del patron de uso: para single-shot es mejor el de Intel; para bucles multi-turno con prefijo largo, este.
+La diferencia funcional entre las dos primeras filas es únicamente el grafo de atención: 42 nodos `ScaledDotProductAttention` frente a 0 (42 `SoftMax`). Calidad idéntica en las pruebas del autor; la versión de Intel carga más rápido y es preferible para inferencia de una sola pasada, mientras que esta iguala en velocidad por turno una vez cacheado el prefijo.
 
 ## Limitaciones y advertencias
 
-- La licencia Gemma de Google impone restricciones de uso comercial; debe consultarse el Gemma Terms of Use antes de desplegar en produccion.
-- El modelo esta limitado a formato OpenVINO; no es compatible directamente con frameworks populares como vLLM, llama.cpp u Ollama (aunque el modelo base esta disponible en Ollama como GGUF).
-- La chat template queda embebida en `openvino_tokenizer.xml` durante la exportacion; editar `chat_template.jinja` posteriormente no tiene efecto. Para modificar la plantilla hay que reexportar.
-- El prefill del primer turno es mas lento que el export de Intel (5.92 s vs 2.63 s), por lo que para aplicaciones de un solo disparo no es la opcion optima.
-- No se han publicado datos sobre sesgos o alucinaciones especificos de esta cuantizacion; el modelo hereda los riesgos del modelo base de Gemma 4 E4B (sesgos de los datos de entrenamiento, posibles alucinaciones en tareas de razonamiento o vision).
-- La longitud de contexto y los idiomas soportados no estan documentados en la informacion disponible; se debe asumir el comportamiento del modelo base de Google.
+- Repositorio superado y sin mantenimiento desde el 11 de octubre de 2026; el propio autor recomienda migrar a la exportación de Intel.
+- Requiere OpenVINO 2026.3 en esta build; la alternativa de Intel exige 2026.4 o superior, lo que puede romper instalaciones antiguas.
+- El turno frío es más lento que la exportación de Intel (5,92 s frente a 2,63 s) por el prefilling del camino de continuous batching; sin precalentamiento, el primer usuario percibe esa penalización.
+- Solo es utilizable en el stack OpenVINO; no hay GGUF ni safetensors, lo que excluye llama.cpp, Ollama, vLLM y TGI.
+- La plantilla de chat está embebida en el tokenizador: modificarla a posteriori no tiene efecto y obliga a reexportar.
+- La model card no documenta sesgos, tasas de alucinación, cobertura idiomática ni evaluación de seguridad; no hay datos para valorarlos.
+- La cuantización INT8 puede degradar tareas de precisión fina; el autor solo verifica paridad con la exportación de Intel, no con el modelo en precisión completa.
+- Licencia Gemma Terms of Use: uso comercial sujeto a los términos de Google, con las restricciones de redistribución que impone la licencia original.
+- El modelo base es de Google; este repositorio solo redistribuye una conversión cuantizada y no añade garantías propias.
+- El número de descargas (9) y la ausencia de likes indican una validación comunitaria mínima.
 
 ## Enlaces
 
-- Repositorio Hugging Face de este modelo: https://huggingface.co/aweussom/gemma-4-E4B-it-int8-ov
-- Modelo base en Hugging Face: https://huggingface.co/google/gemma-4-E4B-it
-- Export de Intel (alternativa): https://huggingface.co/OpenVINO/gemma-4-E4B-it-int8-ov
-- Pagina oficial de Gemma 4 en DeepMind: https://deepmind.google/models/gemma/gemma-4/
-- Ficha de Gemma 4 E4B en gemma4.dev: https://gemma4.dev/models/gemma-4-e4b
-- Modelo Gemma 4 E4B en Ollama: https://ollama.com/library/gemma4:e4b
-- Terminos de uso de Gemma: https://ai.google.dev/gemma/terms
+- Repositorio en Hugging Face: https://huggingface.co/aweussom/gemma-4-E4B-it-int8-ov
+- Modelo base: https://huggingface.co/google/gemma-4-E4B-it
+- Exportación oficial de Intel (recomendada): https://huggingface.co/OpenVINO/gemma-4-E4B-it-int8-ov
+- Exportación hermana INT4 E2B: https://huggingface.co/OpenVINO/gemma-4-E2B-it-int4-ov
+- Exportación hermana INT4 26B-A4B: https://huggingface.co/OpenVINO/gemma-4-26b-a4b-it-int4-ov
+- Servidor NoLlama del autor: https://github.com/aweussom/NoLlama
+- Optimum Intel: https://github.com/huggingface/optimum-intel
+- Términos de uso de Gemma: https://ai.google.dev/gemma/terms

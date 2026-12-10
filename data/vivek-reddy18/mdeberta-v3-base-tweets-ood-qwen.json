@@ -1,0 +1,72 @@
+{
+  "schema": 2,
+  "id": "Vivek-Reddy18/mdeberta-v3-base-tweets-ood-qwen",
+  "slug": "vivek-reddy18-mdeberta-v3-base-tweets-ood-qwen",
+  "author": "Vivek-Reddy18",
+  "url": "https://huggingface.co/Vivek-Reddy18/mdeberta-v3-base-tweets-ood-qwen",
+  "created_at": "2026-12-10T17:54:06.000Z",
+  "updated_at": "2026-12-10T17:54:35.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "deberta-v2",
+    "text-classification",
+    "llm-attribution",
+    "ai-text-detection",
+    "machine-generated-text",
+    "out-of-domain-generalization",
+    "unseen-generator-detection",
+    "tweets",
+    "mdeberta-v3-base",
+    "en",
+    "base_model:microsoft/mdeberta-v3-base",
+    "base_model:finetune:microsoft/mdeberta-v3-base",
+    "license:mit",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 278125063,
+  "parameters_human": "278.1M",
+  "storage_bytes": 572314057,
+  "storage_human": "572 MB",
+  "context_length": null,
+  "base_model": "microsoft/mdeberta-v3-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Cross-Family Binary AI-Text Detection (Unseen Qwen3)",
+      "dataset": "Tweets Cross-Family OOD Benchmark (Unseen Qwen3)",
+      "metric": "Macro F1 (Binary)",
+      "value": 0.6371
+    },
+    {
+      "task": "Cross-Family Binary AI-Text Detection (Unseen Qwen3)",
+      "dataset": "Tweets Cross-Family OOD Benchmark (Unseen Qwen3)",
+      "metric": "Accuracy (Binary)",
+      "value": 0.6831
+    }
+  ],
+  "sources": []
+}

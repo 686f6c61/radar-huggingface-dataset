@@ -2,107 +2,93 @@
 
 ## Resumen
 
-El modelo identificado como `Pranav-Sriv/smai-assignment-4-mlp` es un perceptron multicapa (MLP) de tres capas disenado para clasificar imagenes de CIFAR-10 en 10 clases. No es un modelo de lenguaje ni un modelo fundacional: se trata del artefacto de una practica academica (SMAI Assignment 4, seccion 1.5) publicado en Hugging Face por el usuario Pranav-Sriv, con 0 descargas y 0 likes en el momento de la consulta. Su unica finalidad es servir como linea base reproducible de un ejercicio de aprendizaje automatico clasico.
+El modelo `Pranav-Sriv/smai-assignment-4-mlp` es un perceptron multicapa (MLP) de tres capas entrenado para clasificacion de imagenes sobre el conjunto de datos CIFAR-10. Lo desarrolla el usuario Pranav-Sriv en el contexto de una asignatura de Statistical Methods in Artificial Intelligence (SMAI), como parte de la cuarta practica de la asignatura. No es un modelo de lenguaje ni un transformer: es una red neuronal densa de tamano muy reducido, pensada como ejercicio academico y no como artefacto de produccion.
 
-La arquitectura es una red totalmente conectada `3072 -> 64 -> 10` con activacion ReLU en la capa oculta e identidad en la salida, lo que arroja 197.322 parametros entrenables. La entrada son imagenes RGB de 32x32x3 aplanadas en orden HWC row-major (3072 caracteristicas por muestra) y la salida son logits sin normalizar, de los que se toma el argmax como clase predicha. El entrenamiento se hizo desde cero sobre las 50.000 imagenes de entrenamiento originales de CIFAR-10, con entropia cruzada media, SGD, tasa de aprendizaje 0.05, tamano de lote 64, una actualizacion por lote, 100 epocas, sin parada temprana y semilla 11023, sin ruido de etiquetas.
+La arquitectura es [3072, 64, 10], es decir, una capa de entrada de 3072 dimensiones (imagenes RGB de 32x32 pixeles aplanadas), una unica capa oculta de 64 neuronas con activacion ReLU y una capa de salida de 10 logits correspondientes a las diez clases de CIFAR-10. El modelo se entrena con las 50.000 imagenes originales del conjunto de entrenamiento y se evalua con las 10.000 de test, alcanzando una precision final de 0,3849 en el epoch 100.
 
-Su relevancia es puramente pedagogica y metodologica: documenta de forma transparente hiperparametros, metrica final y ficheros de pesos en dos formatos (PyTorch y NumPy), lo que lo convierte en un ejemplo util de trazabilidad experimental y de verificacion cruzada entre implementaciones. No debe considerarse en ningun caso un componente listo para produccion.
+Su relevancia es limitada fuera del ambito docente: sirve como referencia basica de clasificacion de imagenes de baja resolucion, como ejemplo de reproducibilidad (semilla 11023, SGD con learning rate 0,05 y batch size 64) y como material de comparacion en el contexto de la asignatura. No dispone de model card con benchmarks frente a otros modelos, no declara licencia y no soporta tareas generativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Perceptron multicapa (MLP) totalmente conectado: 3072 -> 64 -> 10, ReLU en capa oculta, salida identidad (logits) |
-| Parametros totales | 197.322 |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (clasificador de imagenes; entrada fija de 3072 valores float correspondientes a 32x32x3) |
-| Tipos de cuantizacion | no disponible (los pesos publicados estan en `model.pt` como `state_dict` de PyTorch, presumiblemente float32; no se documenta ni se distribuye ninguna variante cuantizada) |
-| Idiomas soportados | no aplica (no es un modelo de lenguaje; tarea de vision por computador con 10 clases en ingles en CIFAR-10) |
-| Licencia | no disponible (la model card no declara licencia) |
-| Formato de pesos | `model.pt` (state dict de PyTorch), `weights.npz` (claves `W0`, `b0`, `W1`, `b1`), `preprocessing.npz` (media y desviacion tipica por columna) y `config.json` (arquitectura, ajustes de entrenamiento, orden de clases y metricas) |
-
-Datos adicionales de la ficha de Hugging Face: libreria declarada `pytorch`, tamano del repositorio 0.0 GB, creado el 2026-10-16, actualizado el mismo dia, sin pipeline declarado. Etiquetas: `pytorch`, `cifar10`, `mlp`, `from-scratch`, `dataset:uoft-cs/cifar10`, `region:us`.
+| Arquitectura | Perceptron multicapa (MLP) denso: [3072, 64, 10] |
+| Parametros totales | 197.322 (3072x64 + 64 + 64x10 + 10) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos en float64 en `model.pt` y en `weights.npz`) |
+| Idiomas soportados | no aplica (clasificacion de imagenes) |
+| Licencia | no disponible |
+| Formato de pesos | `model.pt` (state dict de PyTorch), `weights.npz` (NumPy), `preprocessing.npz` (media y desviacion tipica), `config.json` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un MLP de dos capas lineales sin sesgo convolucional ni mecanismos de atencion: `nn.Linear(3072, 64)` seguida de `nn.ReLU()`, `nn.Linear(64, 10)` y `nn.Identity()`. La capa de entrada consume la imagen aplanada en orden HWC row-major, sin transponer a CHW; la normalizacion se aplica por columna con la media y la desviacion tipica calculadas sobre las 50.000 imagenes de entrenamiento tras dividir por 255, sustituyendo las desviaciones tipicas nulas por 1. La salida son logits crudos y la prediccion es su argmax. El orden de las clases esta documentado en `config.json`.
+El modelo es un MLP completamente conectado con una unica capa oculta de 64 unidades y activacion ReLU; la capa de salida es lineal (Identity) y devuelve logits. La entrada son imagenes CIFAR-10 de 32x32x3 aplanadas a 3072 valores, normalizadas con la media y la desviacion tipica del conjunto de entrenamiento, que se distribuyen en `preprocessing.npz`. El entrenamiento usa SGD con learning rate 0,05, batch size 64, semilla 11023 y 100 epocas sobre las 50.000 imagenes de entrenamiento originales de CIFAR-10.
 
-El entrenamiento empleo perdida de entropia cruzada media, optimizador SGD, tasa de aprendizaje 0.05, tamano de lote 64 con una actualizacion por lote, 100 epocas completas, sin parada temprana, semilla 11023 y sin ruido de etiquetas ("clean labels"). La seleccion de arquitectura se realizo en la seccion 1.2.5 del enunciado usando exactitud de validacion, y el autor indica explicitamente que en este experimento no se hizo seleccion de arquitectura basada en el conjunto de test. No se documenta el uso de RLHF, DPO ni tecnicas de alineacion, algo esperable al no tratarse de un modelo generativo. Tampoco se documenta ninguna innovacion de inferencia (decodificacion especulativa, atencion lineal, etc.).
+La model card menciona ademas una variante IOC-NN en la que todos los pesos posteriores a la primera capa son no negativos, de modo que la convexidad se aplica a los logits; se trata de un experimento de interpretabilidad o de convexidad estructural, no de una innovacion de eficiencia. No se documentan tecnicas de regularizacion, aumento de datos, RLHF ni decodificacion especulativa. El modelo se distribuye en precision float64, lo que facilita la reproducibilidad numerica pero no esta optimizado para inferencia a gran escala.
 
 ## Capacidades
 
-- Clasificacion de imagenes de 32x32 pixeles en RGB en una de las 10 clases de CIFAR-10 (avion, automovil, ave, gato, ciervo, perro, rana, caballo, barco, camion, segun el orden registrado en `config.json`).
-- Inferencia sobre lotes de tamano arbitrario: la funcion de ejemplo del autor acepta un array NumPy `uint8` de forma `(N, 32, 32, 3)` y devuelve un vector de indices de clase de longitud `N`.
-- Reproduccion exacta de un experimento academico con semilla fijada (11023) e hiperparametros documentados.
-- Exportacion e interoperabilidad de pesos en dos formatos: `state_dict` de PyTorch y `npz` con arreglos `W0`, `b0`, `W1`, `b1`, lo que permite reimplementar la inferencia sin PyTorch.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision general, tool calling, function calling, soporte de agentes ni modo de razonamiento extendido.
-- Sin capacidades multilingues ni de audio. Sin procesamiento de imagenes de resolucion distinta a 32x32 sin redimensionado previo por parte del usuario.
+- Clasificacion de imagenes de 32x32x3 en las diez clases de CIFAR-10 (avion, automovil, pajaro, gato, ciervo, perro, rana, caballo, barco, camion).
+- Prediccion por lotes mediante la funcion `predict` incluida en la model card, que acepta arrays NumPy de forma (N, 32, 32, 3) en orden HWC.
+- Reproduccion exacta del entrenamiento y de la evaluacion gracias a la semilla fija y a los archivos de configuracion.
+- Variante IOC-NN con restricciones de no negatividad en los pesos para analisis de convexidad de los logits.
+- No soporta generacion de texto, razonamiento, codigo, matematicas, vision de alta resolucion, tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- Material docente para cursos de introduccion a redes neuronales: el modelo ilustra de forma minima el ciclo completo de entrenamiento, evaluacion y publicacion de artefactos, con todos los hiperparametros y la semilla explicitados.
-- Linea base reproducible en experimentos de CIFAR-10: sirve como referencia inferior frente a la que medir la mejora de arquitecturas convolucionales o resnet, ya que el propio autor documenta una exactitud de test del 42,060%.
-- Verificacion de paridad entre implementaciones: los ficheros `model.pt` y `weights.npz` permiten comprobar que una reimplementacion en NumPy puro reproduce exactamente los logits del modelo en PyTorch, util como prueba de integracion en pipelines de conversion de formatos.
-- Prueba de humo (smoke test) de infraestructura de despliegue: con menos de 1 MB de pesos, es un candidato ideal para validar rutas de carga, versionado y servido de modelos en entornos nuevos sin consumir GPU ni ancho de banda.
-- Estudio de preprocesado: el fichero `preprocessing.npz` permite replicar exactamente la normalizacion por columna y analizar como el aplanado HWC frente a CHW afecta a este tipo de redes, un error habitual en implementaciones propias.
-- Experimentos de sensibilidad al ruido de etiquetas: dado que esta ejecucion usa etiquetas limpias y el enunciado original contempla variantes con ruido, el modelo sirve como condicion de control en comparaciones de robustez.
-- Fixture de tests de serializacion: util para comprobar que un cargador de modelos rechaza ficheros corruptos, respeta `weights_only=True` y gestiona correctamente la ausencia de credenciales u optimizador en el state dict.
+- Docencia y practicas de aprendizaje automatico: sirve como linea base minima para comparar arquitecturas mas complejas (CNN, ResNet) sobre CIFAR-10 en un curso universitario.
+- Reproduccion de experimentos: al incluir semilla, configuracion y pesos en dos formatos, permite verificar resultados de forma exacta en entornos docentes o de investigacion.
+- Prototipado rapido de pipelines de clasificacion: la funcion `predict` de la model card se puede integrar en un script de evaluacion de imagenes de 32x32 sin dependencias pesadas.
+- Estudio de convexidad y restricciones de pesos: la variante IOC-NN permite analizar como afecta la no negatividad de los pesos a la forma de los logits.
+- Pruebas de infraestructura de despliegue: por su tamano minimo (menos de 200.000 parametros) es util para validar pipelines de carga de pesos, preprocesado y serializacion antes de pasar a modelos mayores.
+- Ejercicios de analisis de errores: con una precision de 0,3849 sobre CIFAR-10, es un caso claro para estudiar sobreajuste, capacidad limitada y confusion entre clases.
 
 ## Benchmarks y rendimiento
 
-Los unicos resultados publicados por el autor en la model card son los siguientes, correspondientes a una unica semilla (11023) sobre 100 epocas:
-
 | Metrica | Valor |
 |---|---|
-| Exactitud de entrenamiento (epoca 100) | 68,052 % |
-| Exactitud de test | 42,060 % |
-| F1 medio de test | 0,416614 |
-| Parametros | 197.322 |
-| Epocas | 100 |
-| Tamano de lote | 64 |
-| Tasa de aprendizaje | 0,05 |
-| Optimizador | SGD |
+| Precision en test (CIFAR-10, 10.000 imagenes) | 0,3849 |
+| Epocas de entrenamiento | 100 |
+| Optimizador | SGD, learning rate 0,05 |
+| Batch size | 64 |
 | Semilla | 11023 |
 
-El autor advierte explicitamente de que son resultados de una practica con una sola semilla y que no constituyen un benchmark de produccion. No se han publicado en la informacion disponible resultados de otros benchmarks (MMLU, HumanEval, GSM8K u otros) porque no son aplicables a este tipo de modelo. Tampoco se proporcionan cifras de validacion cruzada, desviacion entre semillas ni comparaciones internas con otras arquitecturas.
+No se han publicado resultados de benchmarks comparativos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que el modelo no es un modelo de lenguaje. La unica metrica documentada es la precision de test sobre CIFAR-10.
 
 ## Requisitos de hardware
 
-- Pesos en float32: 197.322 parametros x 4 bytes = 789.288 bytes, aproximadamente 0,77 MiB (0,79 MB). El repositorio figura con 0.0 GB de tamano.
-- VRAM estimada: no requiere GPU. La inferencia puede ejecutarse integramente en CPU; el modelo y sus activaciones ocupan menos de unos pocos megabytes incluso con lotes grandes.
-- GPU recomendadas: ninguna en particular; funcionaria en cualquier GPU compatible con PyTorch, aunque es innecesaria. El autor carga el modelo con `map_location="cpu"`, lo que confirma que el artefacto esta pensado para CPU.
-- Encaje en GPU de consumo: si, en cualquier GPU de consumo e incluso en dispositivos de muy bajos recursos (Raspberry Pi, microcontroladores con runtime adecuado, inferencia en NumPy puro).
-- Opciones de despliegue: inferencia directa con PyTorch, reimplementacion en NumPy usando `weights.npz`, exportacion a TorchScript u ONNX por parte del usuario. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, motores orientados a modelos de lenguaje y no aplicables aqui.
-- Latencia y throughput: no disponibles. No se han publicado mediciones de latencia ni de muestras por segundo en la informacion proporcionada.
+- VRAM estimada para inferencia: inferior a 1 MB para los pesos en float64; el cuello de botella es el propio framework, no el modelo.
+- GPU recomendadas: cualquiera, incluida una GPU integrada; el modelo cabe holgadamente en cualquier GPU consumer (GTX 1050, RTX 3060, RTX 4090) e incluso en CPU.
+- Cabe en GPU consumer: si, sin restricciones practicas.
+- Opciones de despliegue: PyTorch nativo (recomendado por la model card), exportacion a NumPy mediante `weights.npz`, o conversion manual a ONNX. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
+- Latencia y throughput estimados: no disponibles; para lotes pequenos la latencia vendra dominada por el preprocesado y la carga del framework, no por el calculo del MLP.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks internos ni de comparaciones publicadas por el autor que permitan contrastar este modelo con alternativas concretas de forma cuantitativa. Como referencia cualitativa, un MLP de este tamano sobre CIFAR-10 se situa tipicamente muy por debajo de una red convolucional pequena, que es la familia de modelos comparable en la misma tarea y conjunto de datos.
+| Modelo | Parametros | Contexto | Precision CIFAR-10 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Pranav-Sriv/smai-assignment-4-mlp | 197.322 | no aplica | 0,3849 | no disponible | Hugging Face |
+| MLP de referencia CIFAR-10 (ejercicios docentes) | variable | no aplica | tipicamente 0,35-0,45 | variable | multiple |
+| CNN pequena tipo LeNet sobre CIFAR-10 | cientos de miles | no aplica | tipicamente 0,60-0,70 | variable | multiple |
+| ResNet-18 sobre CIFAR-10 | 11,2 millones | no aplica | tipicamente 0,93-0,95 | MIT (implementaciones habituales) | multiple |
 
-| Criterio | Este modelo (MLP 3072-64-10) | CNN pequena sobre CIFAR-10 | Modelo fundacional multimodal |
-|---|---|---|---|
-| Parametros | 197.322 | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada |
-| Tipo de entrada | 32x32x3 fija, aplanada | imagenes 32x32x3 con estructura espacial | imagenes de resolucion variable y texto |
-| Exactitud en CIFAR-10 | 42,060 % (test, semilla unica) | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada |
-| Licencia | no disponible | no disponible | no disponible |
-| Disponibilidad | repositorio publico en Hugging Face con 0 descargas | no disponible | no disponible |
-| Idoneidad para produccion | no, resultado academico de una sola semilla | no disponible | no disponible |
+La comparativa con modelos de lenguaje no procede porque este artefacto no genera texto. Frente a una CNN pequena o una ResNet, el MLP presenta una precision notablemente inferior por su falta de sesgo inductivo convolucional, lo que es esperable y consistente con su proposito docente.
 
 ## Limitaciones y advertencias
 
-- Rendimiento bajo y sin validacion estadistica: 42,060 % de exactitud en test frente a 68,052 % en entrenamiento, con una brecha de mas de 25 puntos que indica sobreajuste, calculada sobre una unica semilla.
-- No es un benchmark de produccion: el propio autor lo declara explicitamente; no hay validacion cruzada ni intervalos de confianza.
-- Alucinacion: no aplica en el sentido generativo, pero el modelo siempre devuelve una de las 10 clases con total confianza relativa, sin mecanismo de rechazo ante entradas fuera de distribucion (imagenes que no pertenezcan a CIFAR-10 o con otra resolucion).
-- Sensibilidad a la resolucion y al formato de entrada: solo acepta imagenes de 32x32x3 aplanadas en orden HWC row-major; transponer a CHW o alterar el orden de los canales produce predicciones incorrectas sin ningun aviso.
-- Dependencia del preprocesado: la normalizacion por columna de `preprocessing.npz` es obligatoria; omitirla degrada la salida de forma silenciosa.
-- Sin capacidades de lenguaje, agentes, tool calling, vision general, audio ni multilingue.
-- Riesgo de sesgo: no se documenta ningun analisis de sesgo por clase ni por atributos; CIFAR-10 contiene clases con solapamiento visual (por ejemplo, gato y perro) que un MLP sin estructura espacial no discrimina bien.
-- Licencia no declarada: al no especificarse licencia en la model card ni en los metadatos, no hay autorizacion explicita para uso comercial. Conviene contactar con el autor antes de cualquier uso fuera del ambito academico.
-- Procedencia y soporte: repositorio con 0 descargas y 0 likes, sin mantenimiento declarado, sin model card extendida, sin paper asociado y sin proceso de soporte.
-- Fecha de creacion registrada como 2026-10-16, posterior a la fecha actual de la mayoria de referencias; conviene verificar la integridad y el origen del repositorio antes de reutilizarlo.
+- Precision limitada: 0,3849 en test sobre CIFAR-10, muy por debajo de arquitecturas convolucionales, lo que lo hace inadecuado para aplicaciones reales de vision.
+- Sin licencia declarada: no se especifican condiciones de uso comercial ni de redistribucion; conviene contactar con el autor antes de cualquier uso fuera del ambito academico.
+- Sin model card extendida ni documentacion de sesgos: no hay analisis de sesgo por clase, de calibracion ni de robustez frente a perturbaciones.
+- Riesgo de alucinacion no aplicable en el sentido de modelos generativos, pero si de predicciones erroneas con alta confianza en clases visualmente similares (por ejemplo, gato frente a perro).
+- Limitacion de dominio: solo acepta imagenes de 32x32x3 en orden HWC y normalizadas con la media y desviacion tipica del entrenamiento; cualquier otra resolucion o distribucion requiere reentrenamiento.
+- Sin soporte multilingue ni de texto: no es un modelo de lenguaje y no debe evaluarse con metricas de NLP.
+- Formato de pesos en float64: incrementa el tamano en disco respecto a float32 sin mejorar la precision practica en produccion.
+- Artefacto academico: no hay garantia de mantenimiento, versionado ni soporte por parte del autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Pranav-Sriv/smai-assignment-4-mlp
-- Dataset de referencia: https://huggingface.co/datasets/uoft-cs/cifar10
-- Paper, blog, repositorio de codigo o demo: no disponible en la informacion proporcionada.
+- Conjunto de datos CIFAR-10: https://www.cs.toronto.edu/~kriz/cifar.html
+- Documentacion de PyTorch: https://pytorch.org/docs/stable/index.html
+- Documentacion de huggingface_hub (snapshot_download): https://huggingface.co/docs/huggingface_hub

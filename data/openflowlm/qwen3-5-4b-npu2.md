@@ -2,103 +2,100 @@
 
 ## Resumen
 
-OpenFlowLM/Qwen3.5-4B-NPU2 es un ajuste fino (finetune) publicado por el usuario OpenFlowLM sobre el modelo base Qwen/Qwen3.5-4B de Alibaba Qwen. El pipeline declarado es image-text-to-text, es decir, se trata de un modelo multimodal que acepta texto e imágenes como entrada y genera texto. Según los metadatos de Hugging Face, se distribuye con licencia Apache 2.0 y está etiquetado como compatible con endpoints, con la librería transformers y el tag qwen3_5_text.
+Qwen3.5-4B-NPU2 es un ajuste fino (finetune) del modelo Qwen3.5-4B publicado por el usuario OpenFlowLM en Hugging Face bajo licencia Apache 2.0. El modelo base, desarrollado por el equipo Qwen de Alibaba, es un modelo causal multimodal con codificador de visión, entrenado con fusión temprana de tokens multimodales, que integra una arquitectura híbrida de Gated Delta Networks (atención lineal) combinada con atención con compuertas, y un entrenamiento de post-entrenamiento con RL a gran escala.
 
-El modelo base Qwen3.5-4B es un transformer causal de 4.000 millones de parámetros con codificador de visión, construido sobre una arquitectura híbrida que combina Gated Delta Networks (atención lineal) con capas de Gated Attention y FFN, distribuida en 32 capas. Soporta de forma nativa 262.144 tokens de contexto, extensible hasta 1.010.000, y fue entrenado con multi-token prediction (MTP) en varios pasos. La serie Qwen3.5 declara soporte para 201 idiomas y dialectos y un entrenamiento multimodal con fusión temprana.
+El modelo base Qwen3.5-4B cuenta con 4.000 millones de parámetros, dimensión oculta de 2560, 32 capas, ventana de contexto nativa de 262.144 tokens (extensible hasta 1.010.000) y soporte declarado de 201 idiomas y dialectos. Su pipeline es image-text-to-text, lo que indica capacidades de comprensión de imágenes además de generación de texto. Este repositorio concreto (NPU2) es una variante afinada por OpenFlowLM, con solo 8 descargas y sin documentación adicional sobre el proceso de ajuste.
 
-La relevancia de esta ficha concreta radica en que se trata de una variante adaptada por un tercero (el sufijo NPU2 sugiere una orientación a aceleradores NPU, aunque la model card no lo documenta), con 0 descargas y 0 likes en el momento de la consulta y publicada el 8 de octubre de 2026. No se dispone de información sobre el proceso de ajuste, los datos utilizados ni los benchmarks específicos de esta variante, por lo que las cifras de rendimiento que se recogen más abajo corresponden al modelo base Qwen3.5-4B.
+La relevancia de esta ficha radica en que el modelo base representa la generación Qwen3.5 en el segmento de 4B, con arquitectura híbrida eficiente y contexto muy largo, mientras que la variante NPU2 sugiere un ajuste orientado a despliegue en unidades de procesamiento neuronal (NPU). No obstante, la información específica sobre el ajuste NPU2 no está documentada en la model card disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con codificador de vision; hibrida: 8 × (3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN)) |
-| Parametros totales | 4B (4.000 millones) |
-| Parametros activos | no disponible (la model card no documenta una configuracion MoE para la variante de 4B) |
-| Longitud de contexto | 262.144 tokens nativos, extensible hasta 1.010.000 tokens |
+| Arquitectura | Causal Language Model con codificador de visión; híbrida Gated DeltaNet + Gated Attention; MoE disperso (según model card) |
+| Parametros totales | 4B |
+| Parametros activos | no disponible (la model card menciona MoE disperso pero no desglosa activos para la variante 4B) |
+| Longitud de contexto | 262.144 tokens nativos; extensible hasta 1.010.000 tokens |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | 201 idiomas y dialectos segun la model card del modelo base; los metadatos de Hugging Face indican "no disponibles" |
+| Idiomas soportados | 201 idiomas y dialectos (según model card del modelo base) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Formato Hugging Face Transformers (compatible con transformers, vLLM, SGLang y KTransformers); no se detalla el contenedor exacto. Tamano del repositorio: 5,0 GB |
+| Formato de pesos | safetensors (compatible con Transformers, vLLM, SGLang, KTransformers) |
+
+Otros datos técnicos del modelo base: dimensión oculta 2560; token embedding 248.320 (con padding); 32 capas; layout oculto 8 × (3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN)); Gated DeltaNet con 32 cabezas de atención lineal para V y 16 para QK, dimensión de cabeza 128; Gated Attention con 16 cabezas para Q y 4 para KV, dimensión de cabeza 256, dimensión RoPE 64; FFN con dimensión intermedia 9216; salida LM de 248.320 ligada al embedding; MTP entrenado con multi-steps.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base es un transformer causal hibrido con codificador de vision. La dimension oculta es de 2560, el embedding de tokens es de 248.320 (con padding), hay 32 capas y la FFN tiene una dimension intermedia de 9.216. El bloque se repite ocho veces con el patron 3 × (Gated DeltaNet → FFN) seguido de 1 × (Gated Attention → FFN). La Gated DeltaNet emplea 32 cabezas de atencion lineal para V y 16 para QK, con dimension de cabeza 128. La Gated Attention emplea 16 cabezas para Q y 4 para KV, dimension de cabeza 256 y dimension de Rotary Position Embedding de 64. La salida del modelo (248.320) esta atada al embedding de tokens.
+El modelo base Qwen3.5-4B emplea una arquitectura híbrida que combina Gated Delta Networks (atención lineal) con atención con compuertas en un patrón repetido: por cada bloque de cuatro subcapas, tres usan Gated DeltaNet y una usa Gated Attention. Esta combinación busca alto throughput de inferencia con baja latencia y coste reducido, manteniendo la calidad de atención completa en puntos estratégicos de la red. La model card menciona además un componente de Mezcla de Expertos (MoE) disperso, aunque no detalla el número de expertos ni los parámetros activos para la variante de 4B.
 
-El entrenamiento del modelo base comprende fases de preentrenamiento y postentrenamiento, con MTP (multi-token prediction) entrenado en varios pasos. La documentacion de la serie menciona entrenamiento con fusion temprana sobre tokens multimodales, escalado de reinforcement learning sobre entornos multiagente y una infraestructura de RL asincrona. No se especifica el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas concretas de RLHF o DPO. Para esta variante concreta (OpenFlowLM/Qwen3.5-4B-NPU2) no se documenta ningun detalle adicional de arquitectura ni de entrenamiento, por lo que se desconoce si el ajuste fino ha modificado capas de atencion, el codificador de vision o ambos.
+El entrenamiento del modelo base incluye pre-entrenamiento y post-entrenamiento, con fusión temprana de tokens multimodales (texto e imagen) que, según el autor, alcanza paridad con Qwen3 y supera a Qwen3-VL en razonamiento, código, agentes y comprensión visual. Se aplicó aprendizaje por refuerzo (RL) escalado en entornos de millones de agentes con distribuciones de tareas progresivamente complejas. La infraestructura de entrenamiento reporta cerca del 100% de eficiencia en entrenamiento multimodal respecto a texto solo, y frameworks de RL asíncronos para orquestación de agentes a gran escala. No se especifica el número de tokens de entrenamiento ni la composición exacta del dataset.
+
+La variante NPU2 de OpenFlowLM no documenta cambios arquitectónicos ni de entrenamiento respecto al modelo base en la información disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional, con el tag `conversational` en los metadatos de Hugging Face.
-- Comprension de imagenes y texto combinados (pipeline `image-text-to-text`), lo que incluye descripcion de imagenes, respuesta a preguntas visuales y razonamiento sobre documentos escaneados.
-- Razonamiento, codigo y matematicas: la model card del modelo base declara paridad con Qwen3 y rendimiento superior a los modelos Qwen3-VL en benchmarks de razonamiento, codigo, agentes y comprension visual.
-- Soporte de agentes: la serie Qwen3.5 se entrena con RL sobre entornos multiagente, lo que respalda razonamiento multi-paso y uso de herramientas.
-- Cobertura multilingue declarada de 201 idiomas y dialectos en la serie Qwen3.5.
-- Contexto largo nativo de 262.144 tokens, extensible a 1.010.000, adecuado para documentos extensos o historiales de conversacion largos.
-- Decodificacion con multi-token prediction (MTP) en el modelo base, orientada a mejorar el throughput de inferencia.
-- No se documenta en la informacion disponible soporte explicito de tool calling, modo thinking, audio ni otras capacidades especiales para esta variante concreta.
+- Generación de texto y razonamiento multimodal: el pipeline image-text-to-text indica que acepta imágenes y texto como entrada y genera texto.
+- Razonamiento, código y matemáticas: la model card del modelo base reporta paridad con Qwen3 y superioridad sobre Qwen3-VL en benchmarks de razonamiento, coding, agentes y comprensión visual.
+- Comprensión visual: codificador de visión integrado con fusión temprana de tokens multimodales.
+- Soporte multilingüe: 201 idiomas y dialectos declarados.
+- Capacidades de agente y razonamiento multi-paso: el entrenamiento con RL en entornos de agentes sugiere soporte para tareas multi-paso.
+- Tool calling / function calling: no disponible explícitamente en la información proporcionada.
+- Modo thinking: la model card no detalla etiquetas think para esta variante, aunque la comparativa incluye modelos con sufijo Thinking.
+- Decodificación multi-token (MTP): entrenado con multi-steps, lo que puede habilitar decodificación especulativa.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: con 262.144 tokens de contexto nativo se pueden mantener conversaciones multi-turno muy largas sin truncar el historial, incorporando ademas capturas de pantalla o imagenes enviadas por el usuario gracias al pipeline image-text-to-text.
-- Analisis de documentacion tecnica extensa: el modelo puede ingerir manuales, contratos o informes de cientos de miles de tokens en una sola pasada y responder preguntas concretas sobre su contenido, sin necesidad de trocear el documento.
-- Procesamiento de documentos escaneados: al combinar vision y lenguaje, es adecuado para extraer datos estructurados de facturas, formularios o informes en PDF convertidos a imagen.
-- Asistente de codigo en editor: generacion y explicacion de fragmentos de codigo dentro de un IDE, aprovechando la ventana de contexto para incluir varios ficheros del proyecto a la vez.
-- Pipelines agenticos con herramientas: la formacion en RL sobre entornos multiagente del modelo base permite usarlo como nucleo de agentes que encadenan pasos y llaman a APIs, siempre que el desarrollador implemente el parseo de llamadas, ya que no se documenta soporte nativo de tool calling.
-- Despliegue en el borde o en equipos con NPU: el sufijo NPU2 del repositorio y el tamano de 4B sugieren un uso previsto en aceleradores de baja potencia, aunque la model card no confirma que se hayan realizado conversiones especificas.
-- Generacion de documentacion multilingue: con la cobertura declarada de 201 idiomas, puede redactar y traducir documentacion tecnica para mercados distintos.
-- Moderacion y clasificacion de contenido multimodal: analisis de texto e imagenes para etiquetar o filtrar contenido en plataformas.
+- Asistencia multimodal en atención al cliente: el modelo puede procesar capturas de pantalla, fotos de productos o documentos escaneados junto con texto gracias a su pipeline image-text-to-text y contexto de 262.144 tokens, permitiendo conversaciones multi-turno con historial extenso.
+- Análisis de documentos largos con imágenes: con contexto extensible hasta 1.010.000 tokens, puede ingerir informes, contratos o manuales técnicos que incluyan figuras y tablas, y responder preguntas sobre ellos.
+- Generación de código en pipelines de desarrollo: el modelo base reporta rendimiento en benchmarks de coding; puede integrarse en asistentes de IDE o revisión de código, aunque el soporte de tool calling no está confirmado en la documentación.
+- Razonamiento sobre gráficos y diagramas: adecuado para tareas de extracción de datos de gráficas, interpretación de diagramas de arquitectura o análisis de capturas de interfaces.
+- Despliegue en entornos con NPU: la variante NPU2 sugiere un ajuste orientado a hardware con unidades de procesamiento neuronal, útil para inferencia en dispositivos edge o servidores con aceleradores NPU.
+- Traducción y localización multilingüe: con 201 idiomas declarados, puede emplearse en pipelines de traducción automática o generación de contenido localizado.
+- Prototipado de agentes autónomos: el entrenamiento con RL en entornos de agentes del modelo base lo hace candidato para experimentación en flujos multi-paso, aunque la variante NPU2 no documenta capacidades específicas de agente.
 
 ## Benchmarks y rendimiento
 
-Los siguientes resultados corresponden a la model card del modelo base Qwen/Qwen3.5-4B. No hay datos publicados para la variante OpenFlowLM/Qwen3.5-4B-NPU2.
+Resultados del modelo base Qwen3.5-4B según la model card (categoría Language, Knowledge & STEM):
 
 | Benchmark | GPT-OSS-120B | GPT-OSS-20B | Qwen3-Next-80B-A3B-Thinking | Qwen3-30BA3B-Thinking-2507 | Qwen3.5-9B | Qwen3.5-4B |
 |---|---|---|---|---|---|---|
-| MMLU-Pro | 80,8 | 74,8 | 82,7 | 80,9 | 82,5 | 79,1 |
-| MMLU-Redux | 91,0 | 87,8 | 92,5 | 91,4 | dato truncado en la informacion disponible | no disponible |
+| MMLU-Pro | 80.8 | 74.8 | 82.7 | 80.9 | 82.5 | 79.1 |
+| MMLU-Redux | 91.0 | 87.8 | 92.5 | 91.4 | no disponible | no disponible |
 
-La informacion proporcionada se interrumpe durante la tabla, por lo que el resto de benchmarks (matematicas, codigo, agentes y comprension visual) no estan disponibles.
+La model card original incluye más filas de benchmarks en una tabla más extensa, pero la información proporcionada se trunca tras MMLU-Redux. No se han publicado resultados de benchmarks específicos para la variante NPU2 de OpenFlowLM en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para los pesos en bf16: en torno a 8-9 GB para los 4.000 millones de parametros, mas el codificador de vision. El repositorio ocupa 5,0 GB, aunque no se especifica la precision de los pesos almacenados.
-- VRAM estimada en int8: aproximadamente 4-5 GB para los pesos. En int4: aproximadamente 2,5-3 GB. Estas cifras son estimaciones por tamano de parametros, no datos publicados.
-- Cache KV en contexto largo: la Gated Attention tiene 4 cabezas KV con dimension de cabeza 256 en 8 de las 32 capas. En bf16 esto supone unos 32 KB por token (8 capas × 2 × 4 × 256 × 2 bytes), es decir, del orden de 8,4 GB para llenar los 262.144 tokens de contexto sin cuantizar la cache. Las capas de Gated DeltaNet mantienen un estado recurrente de tamano constante, por lo que no crecen con la longitud de contexto.
-- GPU recomendadas: no disponibles para esta variante. Por tamano, un modelo de 4B en bf16 cabe en GPU de consumo como la RTX 4090 (24 GB) o la RTX 4080 (16 GB), e incluso en GPUs de 8-12 GB si se cuantiza. Para contexto largo con cache KV completa se recomienda un acelerador de 24 GB o superior, como A100 (40/80 GB) o H100.
-- Cabe en GPU de consumo: si, en tarjetas de 8 GB o mas segun cuantizacion; con contexto muy largo conviene ampliar a 24 GB o cuantizar la cache.
-- Opciones de despliegue: la model card del modelo base indica compatibilidad con Hugging Face Transformers, vLLM, SGLang y KTransformers. Los metadatos de Hugging Face anaden el tag `endpoints_compatible`. No se confirma compatibilidad con llama.cpp, Ollama, TGI ni TensorRT-LLM.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el repositorio ocupa 5,0 GB, lo que sugiere pesos en precisión de 16 bits (4B × 2 bytes ≈ 8 GB teóricos, con posibles optimizaciones). En cuantización de 8 bits se estiman ~4-5 GB; en 4 bits, ~2,5-3 GB. Estas cifras son estimaciones, no datos confirmados.
+- GPU recomendadas: no disponible en la información proporcionada. Por tamaño, una GPU con 8-12 GB de VRAM podría alojar el modelo en 16 bits; para contexto largo se requiere más memoria.
+- Cabe en GPU de consumo: probablemente sí en RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090 24 GB en cuantizaciones de 8 o 4 bits, aunque no está confirmado.
+- Opciones de despliegue: Transformers, vLLM, SGLang, KTransformers (según la model card del modelo base). La variante NPU2 sugiere despliegue en NPU, pero no se detalla el runtime.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MMLU-Pro | MMLU-Redux | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| OpenFlowLM/Qwen3.5-4B-NPU2 | 4B | 262.144 tokens (extensible a 1.010.000) | no disponible | no disponible | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen3.5-4B (base) | 4B | 262.144 tokens (extensible a 1.010.000) | 79,1 | no disponible | Apache 2.0 | Hugging Face |
-| Qwen3.5-9B | 9B | no disponible | 82,5 | dato truncado | no disponible | Hugging Face |
-| GPT-OSS-20B | 20B | no disponible | 74,8 | 87,8 | no disponible | no disponible |
-| Qwen3-30BA3B-Thinking-2507 | 30B totales (MoE) | no disponible | 80,9 | 91,4 | no disponible | Hugging Face |
+| Modelo | Parámetros | Contexto | MMLU-Pro | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.5-4B (base) | 4B | 262.144 (ext. 1.010.000) | 79.1 | Apache 2.0 | Hugging Face |
+| Qwen3.5-9B | 9B | no disponible | 82.5 | Apache 2.0 | Hugging Face |
+| GPT-OSS-20B | 20B | no disponible | 74.8 | no disponible | no disponible |
+| Qwen3-30BA3B-Thinking-2507 | 30B (MoE) | no disponible | 80.9 | no disponible | no disponible |
 
-El dato mas relevante de la comparativa es que Qwen3.5-4B alcanza 79,1 en MMLU-Pro, por encima de GPT-OSS-20B (74,8) pese a tener cinco veces menos parametros, y muy cerca de Qwen3-30BA3B-Thinking-2507 (80,9). No se dispone de datos comparativos de contexto, licencia o latencia para las alternativas listadas.
+La variante NPU2 de OpenFlowLM no aporta benchmarks propios, por lo que la comparativa se basa en el modelo base. Frente a alternativas de mayor tamaño, Qwen3.5-4B ofrece un equilibrio entre parámetros y rendimiento en MMLU-Pro, con la ventaja de contexto muy largo y multimodalidad.
 
 ## Limitaciones y advertencias
 
-- La variante OpenFlowLM/Qwen3.5-4B-NPU2 no documenta su proceso de ajuste fino: se desconoce que datos se usaron, cuantas horas de entrenamiento y que capacidades del modelo base se han podido degradar. Los benchmarks del modelo base no son extrapolables sin verificacion.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta y fue creado el 8 de octubre de 2026. Es un artefacto sin validacion por parte de la comunidad.
-- No se especifica el significado del sufijo NPU2 ni si los pesos han sido convertidos, cuantizados o adaptados para aceleradores NPU. Tampoco se indica que framework de inferencia en NPU es compatible.
-- La licencia declarada es Apache 2.0, que permite uso comercial, pero el titular del ajuste fino es un tercero distinto de Alibaba Qwen; conviene verificar la trazabilidad de la licencia del modelo base enlazada en la model card.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad ni tasas de alucinacion para esta variante. Como en cualquier modelo de 4B, la generacion de hechos concretos debe verificarse.
-- Idiomas: los metadatos de Hugging Face no listan idiomas soportados para el repositorio. La cifra de 201 idiomas proviene de la documentacion de la serie y no de una evaluacion de esta variante.
-- Contexto: los 262.144 tokens nativos y la extension a 1.010.000 son datos del modelo base. La calidad de recuperacion en contextos muy largos no esta documentada, y el coste de memoria de la cache KV crece de forma apreciable.
-- No se documenta soporte nativo de tool calling ni de function calling para esta variante, a pesar del enfasis de la serie en entornos agenticos.
-- Advertencia de produccion: al no existir benchmarks propios, evaluaciones de seguridad ni informes de sesgo, no se recomienda su despliegue en entornos criticos sin una bateria de pruebas previa.
+- La variante NPU2 no documenta el proceso de ajuste, los datos utilizados ni los cambios respecto al modelo base; se desconoce si el finetune degrada capacidades del original.
+- Sesgos conocidos: no documentados en la información disponible; los modelos entrenados con datos web suelen heredar sesgos de género, raza y cultura.
+- Riesgo de alucinación: inherente a los modelos generativos; no se reportan tasas específicas.
+- Limitaciones de contexto o idioma: aunque se declaran 201 idiomas, el rendimiento por idioma no está desglosado; el contexto extensible a 1.010.000 tokens puede degradar la calidad en los extremos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base en el enlace indicado por el autor.
+- Caveat para producción: con solo 8 descargas y sin likes, la variante NPU2 carece de validación comunitaria; se recomienda evaluar el modelo base antes de desplegar el finetune.
+- El pipeline image-text-to-text requiere gestionar entradas de imagen; no se detalla la resolución soportada ni el preprocesamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OpenFlowLM/Qwen3.5-4B-NPU2
-- Modelo base Qwen/Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
+- Hugging Face del modelo: https://huggingface.co/OpenFlowLM/Qwen3.5-4B-NPU2
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE
 - Blog de Qwen3.5: https://qwen.ai/blog?id=qwen3.5
 - Qwen Chat: https://chat.qwen.ai
-- Resultados de busqueda web: no se han encontrado enlaces relevantes. Los resultados devueltos corresponden a tiktok.com y no guardan relacion con el modelo, por lo que no se incluyen papers, repositorios ni demos adicionales.

@@ -2,89 +2,87 @@
 
 ## Resumen
 
-Whisper small.en es un modelo de reconocimiento automatico del habla (ASR) desarrollado originalmente por OpenAI y publicado en 2022 dentro del trabajo "Robust Speech Recognition via Large-Scale Weak Supervision". Esta ficha concreta corresponde a la version convertida por Kevin Hermawan al formato CoreAI de Apple, pensada para ejecucion en dispositivo (on-device) en el ecosistema Apple. El modelo original es un transformer encoder-decoder de aproximadamente 244 millones de parametros, especializado exclusivamente en ingles y entrenado sobre una gran cantidad de audio debilmente supervisado.
+Whisper small.en para Core AI es una conversión del modelo de reconocimiento automático de voz Whisper small.en de OpenAI al formato Core AI de Apple, pensada para inferencia en dispositivo (on-device). El autor de la conversión es Kevin Hermawan, que publica el modelo en Hugging Face con licencia MIT heredada del original. El modelo base es openai/whisper-small.en, un transformer encoder-decoder de aproximadamente 244 millones de parámetros entrenado por OpenAI con supervisión débil a gran escala y publicado en 2022.
 
-La conversion a CoreAI descompone el modelo en tres artefactos: un extractor de caracteristicas log-mel, un encoder y un decoder, con pesos en float16 (salvo el extractor, que calcula en float32). El objetivo es permitir la transcripcion de audio directamente en el dispositivo sin depender de servicios en la nube, lo que resulta relevante para aplicaciones de privacidad, latencia baja y funcionamiento offline. El repositorio ocupa aproximadamente 0,5 GB y se distribuye bajo licencia MIT.
+El problema que resuelve es la ejecución de reconocimiento de voz en inglés directamente en hardware Apple sin depender de un servidor: la conversión divide el modelo en tres artefactos (`features.aimodel`, `encoder.aimodel` y `decoder.aimodel`) que operan con precisión float16 (el extractor de características calcula en float32) y procesan ventanas de 30 segundos de audio mono a 16 kHz. El repositorio ocupa 0,5 GB y solo soporta inglés.
 
-Es relevante ahora porque el formato CoreAI permite aprovechar aceleracion hardware en plataformas Apple, y porque la version small.en de Whisper ofrece un equilibrio razonable entre calidad de transcripcion y coste computacional, adecuado para dispositivos de consumo. No obstante, conviene subrayar que este repositorio no es un modelo nuevo: es una reempaquetado de un modelo de 2022 para un runtime especifico.
+Es relevante para desarrolladores que quieran integrar transcripción local en aplicaciones Apple con el stack Core AI, ya que evita la latencia de red y la exposición de audio a terceros. No es un modelo nuevo: es una reempaquetación del checkpoint original de OpenAI, y su valor está en el formato y en la fidelidad de la conversión (según el autor, los tokens greedy coinciden con `generate` de Transformers en la grabación de prueba `jfk.flac`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper) |
-| Parametros totales | aproximadamente 244 millones (modelo base whisper-small) |
+| Arquitectura | Transformer encoder-decoder (Whisper), convertido a formato Core AI |
+| Parametros totales | no disponible (el modelo base whisper-small.en ronda los 244 M, dato no confirmado en la informacion proporcionada) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | ventana de audio de 30 s por inferencia (16 kHz mono) |
-| Tipos de cuantizacion | float16 en encoder y decoder; float32 en el extractor de caracteristicas |
+| Longitud de contexto | ventanas de audio de 30 s a 16 kHz mono (entrada fija del extractor de caracteristicas) |
+| Tipos de cuantizacion | float16 en encoder y decoder; float32 en el calculo del extractor de caracteristicas |
 | Idiomas soportados | ingles (en) |
 | Licencia | MIT (Copyright (c) 2022 OpenAI) |
-| Formato de pesos | CoreAI (`features.aimodel`, `encoder.aimodel`, `decoder.aimodel`), mas `tokens.json` y `manifest.json` |
+| Formato de pesos | `.aimodel` (Core AI) para features, encoder y decoder; `tokens.json` y `manifest.json` como metadatos |
 
 ## Arquitectura y entrenamiento
 
-El modelo base sigue la arquitectura Whisper: un transformer encoder-decoder que recibe espectrogramas log-mel de 30 segundos y 16 kHz mono y genera tokens de texto autoregresivamente. El decoder emplea atencion cruzada sobre las claves y valores de cada capa del encoder, y el modelo incluye cabezas de alineacion (alignment heads) que permiten obtener marcas temporales a nivel de palabra. La variante small.en esta entrenada exclusivamente con audio en ingles y dispone de aproximadamente 244 millones de parametros.
+El modelo base es Whisper, un transformer encoder-decoder con atención completa que recibe representaciones log-mel del audio y genera tokens de texto de forma autorregresiva. La conversión a Core AI separa el pipeline en tres piezas: un extractor que transforma 30 s de audio mono a 16 kHz en características log-mel (calcula en float32 y emite float16), un encoder que produce las claves y valores de atención cruzada de cada capa del decoder, y un decoder que recibe tokens y devuelve logits junto con las puntuaciones de atención cruzada de las cabezas de alineación. El repositorio incluye `manifest.json` con las constantes de decodificación (tokens especiales, idiomas y cabezas de alineación) y `tokens.json` con los bytes de cada token codificados en base64.
 
-En cuanto al entrenamiento, el trabajo original de OpenAI utilizo supervision debil a gran escala sobre cientos de miles de horas de audio con transcripciones ruidosas, sin un pipeline de RLHF especifico documentado en la informacion disponible. La conversion a CoreAI no reentrena el modelo: solo transforma los pesos y separa el grafo en tres modulos. Segun la model card, en la grabacion de prueba `jfk.flac` de OpenAI los tokens generados en modo greedy coinciden con los de `generate` de Transformers, lo que indica una conversion fiel en ese caso concreto. El extractor de caracteristicas calcula en float32 y entrega log-mel en float16; encoder y decoder operan en float16.
+No se aportan en la información proporcionada detalles sobre el volumen de datos de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; esos datos corresponden al modelo original de OpenAI descrito en el paper "Robust Speech Recognition via Large-Scale Weak Supervision" (arXiv:2212.04356), que el autor cita pero no reproduce. La innovación técnica de esta ficha es la conversión: encoder y decoder en float16 con verificación de equivalencia frente a Transformers en una grabación de prueba.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en ingles sobre ventanas de 30 segundos.
-- Transcripcion con marcas temporales a nivel de palabra gracias a las cabezas de alineacion expuestas por el decoder.
-- Extraccion de caracteristicas log-mel integrada como modulo independiente (`features.aimodel`).
-- Ejecucion on-device en el runtime CoreAI de Apple, sin dependencia de red.
-- Generacion autoregresiva de tokens compatible con decodificacion greedy (verificada contra Transformers en `jfk.flac`).
-- No soporta tool calling ni function calling.
-- No incorpora modo de razonamiento extendido ni etiquetas think.
-- No dispone de capacidades de vision ni de audio mas alla del propio ASR.
-- Multilingue: no, unicamente ingles.
+- Reconocimiento automático de voz en inglés sobre ventanas de 30 segundos de audio mono a 16 kHz.
+- Transcripción con marcas de tiempo mediante las cabezas de alineación, cuyas puntuaciones de atención cruzada expone el decoder.
+- Inferencia en dispositivo sin conexión de red, al estar empaquetado en formato Core AI.
+- Ejecución con precisión float16 en encoder y decoder, con extractor de características en float32.
+- Salida de logits y tokens compatible con decodificación greedy verificada frente a Transformers en `jfk.flac`.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente de transcripción.
+- No soporta visión, audio generativo ni modo thinking.
+- Capacidad multilingüe limitada al inglés (variante `.en`).
 
 ## Casos de uso
 
-- Transcripcion de notas de voz en aplicaciones iOS o macOS: el modelo procesa fragmentos de hasta 30 segundos en el dispositivo, lo que evita enviar audio a servidores y preserva la privacidad del usuario.
-- Subtitulado local de reuniones o clases grabadas en ingles: la salida con marcas temporales de las cabezas de alineacion permite generar subtitulos sincronizados sin conexion.
-- Dictado por voz en editores de texto: la latencia baja del procesamiento on-device y el tamano contenido (0,5 GB de repositorio) lo hacen viable en portatiles y telefonos de gama alta.
-- Busqueda sobre archivos de audio: transcribir previamente una biblioteca de grabaciones en ingles para indexar el texto y habilitar busqueda semantica local.
-- Asistentes de accesibilidad: conversion de voz a texto en tiempo real para personas con dificultades auditivas, ejecutandose integramente en el dispositivo.
-- Preprocesado de datasets de audio en pipelines de investigacion: usar el modelo como etiquetador automatico de grabaciones en ingles antes de un entrenamiento posterior, siempre que la licencia MIT y la calidad del modelo small sean suficientes.
-- Prototipos de agentes de voz: combinar la transcripcion on-device con un LLM local para construir asistentes conversacionales que no salgan del dispositivo.
+- Transcripción local en aplicaciones macOS/iOS: se integra el pipeline Core AI en la app y se transcriben notas de voz o reuniones sin enviar el audio a un servidor, lo que reduce latencia y cumple requisitos de privacidad.
+- Subtitulado de vídeo en inglés: se procesan fragmentos de 30 s y se usan las cabezas de alineación para generar marcas de tiempo por palabra o segmento.
+- Dictado por voz en editores de texto: la ventana fija de 30 s y la inferencia en dispositivo permiten dictado incremental con respuesta inmediata en hardware Apple.
+- Indexación y búsqueda de archivos de audio: se transcriben lotes de grabaciones en inglés para construir un índice de texto consultable, aprovechando el tamaño reducido del repositorio (0,5 GB).
+- Accesibilidad: generación de subtítulos en tiempo real para contenido en inglés en dispositivos Apple, sin dependencia de conectividad.
+- Análisis de llamadas de atención al cliente: transcripción por lotes de grabaciones en inglés para extraer texto que alimente análisis posteriores, con el audio permaneciendo en el dispositivo.
+- Prototipado de asistentes de voz: el decoder expone logits y puntuaciones de alineación, lo que facilita experimentar con decodificación y segmentación antes de pasar a producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente indica que los tokens greedy de la conversion coinciden con los de `generate` de Transformers sobre `jfk.flac`, lo que es una prueba de fidelidad de la conversion, no una medida de calidad ASR.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica que, en la grabación de prueba `jfk.flac` de OpenAI, los tokens greedy del modelo convertido coinciden con `generate` de Transformers; no se aportan métricas de WER, latencia ni throughput.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: el repositorio ocupa 0,5 GB; en ejecucion, con pesos float16 y activaciones, es razonable esperar un consumo en el rango de 1 a 2 GB, aunque no se proporciona una cifra oficial.
-- GPU recomendadas: al tratarse de un formato CoreAI, el destino natural son los chips Apple (serie M y A) con aceleracion Neural Engine o GPU integrada; no se documenta soporte para A100, H100 ni RTX 4090 en este repositorio.
-- Cabe en GPU de consumo: si, en el ecosistema Apple; en GPUs NVIDIA no hay soporte documentado para el formato CoreAI.
-- Opciones de despliegue: runtime CoreAI de Apple; para el modelo original en otros entornos, Transformers, faster-whisper, whisper.cpp o llama.cpp no aplican directamente a estos pesos.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: no disponible. El repositorio pesa 0,5 GB y los pesos van en float16, por lo que la huella en memoria es del orden de cientos de megabytes, aunque no se confirma una cifra exacta.
+- GPU recomendadas: el formato Core AI está orientado a hardware Apple (chips de la serie M y A); no se documentan requisitos para GPU NVIDIA.
+- Cabe en hardware de consumo: sí, por el tamaño del repositorio y el enfoque on-device, aunque no se especifican modelos concretos de dispositivo.
+- Opciones de despliegue: runtime Core AI de Apple; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no soportan el formato `.aimodel`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de audio | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto de entrada | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| whisper-small.en-CoreAI (esta ficha) | aprox. 244 M | 30 s | ingles | MIT | CoreAI |
-| openai/whisper-small.en | aprox. 244 M | 30 s | ingles | MIT | safetensors / PyTorch |
-| openai/whisper-small | aprox. 244 M | 30 s | multilingue | MIT | safetensors / PyTorch |
-| openai/whisper-base.en | aprox. 74 M | 30 s | ingles | MIT | safetensors / PyTorch |
+| kevinhermawan/whisper-small.en-CoreAI | no disponible (base ~244 M, no confirmado) | 30 s de audio a 16 kHz | en | MIT | `.aimodel` (Core AI) |
+| openai/whisper-small.en | ~244 M (dato del modelo base, no confirmado en la informacion) | 30 s de audio a 16 kHz | en | MIT | safetensors / PyTorch |
+| openai/whisper-small | ~244 M (dato del modelo base, no confirmado en la informacion) | 30 s de audio a 16 kHz | multilingue | MIT | safetensors / PyTorch |
 
-La comparativa se limita a variantes de la misma familia porque no se dispone de datos de benchmarks de esta conversion que permitan contrastarla con modelos ASR de otros autores.
+La comparación se limita al modelo base y su variante multilingüe, ya que no se han proporcionado datos de benchmarks ni de otros modelos comparables. La diferencia principal frente a openai/whisper-small.en es el formato de pesos y el objetivo de despliegue on-device en Apple; frente a whisper-small, la restricción al inglés.
 
 ## Limitaciones y advertencias
 
-- Solo reconoce ingles; el audio en otros idiomas producira transcripciones incorrectas o traducciones no deseadas.
-- Ventana fija de 30 segundos por inferencia: los audios mas largos requieren segmentacion externa.
-- Riesgo de alucinacion tipico de Whisper en silencios, ruido o audio musical, con posibles repeticiones o frases inventadas.
-- Sesgos heredados del entrenamiento con supervision debil: peor rendimiento en acentos no estandar, audio con ruido y dominios especializados (medico, legal, tecnico).
-- La licencia MIT permite uso comercial, pero el aviso de la model card aclara que el repositorio no esta afiliado ni respaldado por Apple u OpenAI.
-- El formato CoreAI limita la portabilidad: no es directamente utilizable en entornos fuera del ecosistema Apple sin reconversion.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en produccion ni validacion comunitaria.
-- No se documentan tasas de error (WER) para esta conversion concreta; la fidelidad verificada se limita a una unica grabacion de prueba.
+- Solo reconoce inglés; no es adecuado para audio en otros idiomas.
+- Ventana de entrada fija de 30 s: audios más largos requieren segmentación externa.
+- Riesgo de alucinación en audio con ruido, silencios largos o habla solapada, comportamiento heredado del modelo base Whisper.
+- Sesgos demográficos y acústicos del dataset de entrenamiento original de OpenAI, no documentados en la información proporcionada.
+- La licencia MIT permite uso comercial, pero el aviso de copyright corresponde a OpenAI y el autor declara no estar afiliado a Apple ni a OpenAI.
+- Dependencia del runtime Core AI de Apple; no es portable a otros stacks de inferencia sin reconversión.
+- Sin datos publicados de WER, latencia ni throughput: la validación en producción requiere medición propia.
+- El repositorio tiene muy poca tracción (11 descargas, 0 likes), lo que reduce la evidencia comunitaria sobre su robustez.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/kevinhermawan/whisper-small.en-CoreAI
+- Modelo en Hugging Face: https://huggingface.co/kevinhermawan/whisper-small.en-CoreAI
 - Modelo base: https://huggingface.co/openai/whisper-small.en
-- Paper original: https://arxiv.org/abs/2212.04356
+- Paper de Whisper: https://arxiv.org/abs/2212.04356

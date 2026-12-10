@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "CAPTAIN-RS/KnowChange-L2M",
+  "slug": "captain-rs-knowchange-l2m",
+  "author": "CAPTAIN-RS",
+  "url": "https://huggingface.co/CAPTAIN-RS/KnowChange-L2M",
+  "created_at": "2026-12-03T16:55:41.000Z",
+  "updated_at": "2026-12-04T08:44:25.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "diffusers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "diffusers",
+    "remote-sensing",
+    "lora",
+    "layout-to-mask",
+    "en",
+    "arxiv:2608.24263",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 63,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 358705352,
+  "storage_human": "359 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "diffusers"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

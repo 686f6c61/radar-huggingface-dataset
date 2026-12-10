@@ -2,111 +2,112 @@
 
 ## Resumen
 
-c3750-mdeberta_base-vanilla-1-2 es un modelo de reconocimiento de entidades nombradas (NER) y deteccion de informacion personal identificable (PII) construido con la libreria GLiNER sobre el encoder microsoft/mdeberta-v3-base. Lo publica el usuario arthrod en Hugging Face y se distribuye con licencia MIT. Esta pensado para extraccion de entidades a nivel de span (span-level), en modo "vanilla" (span_mode: markerV0), orientado principalmente a texto en portugues (pt-BR) con soporte declarado tambien para ingles.
+c3750-mdeberta_base-vanilla-1-2 es un modelo de extraccion de entidades nombradas (NER) del tipo GLiNER, construido sobre el encoder `microsoft/mdeberta-v3-base`. Lo desarrolla el usuario arthrod y esta disenado especificamente para deteccion de informacion personal identificable (PII) en portugues de Brasil e ingles. La libreria de referencia es GLiNER, que permite reconocimiento de entidades zero-shot mediante etiquetas definidas en tiempo de inferencia, sin necesidad de reentrenar el modelo para cada esquema de entidades.
 
-Se trata de un experimento legacy de agosto de 2025 que el propio autor ha marcado como superseded (sustituido). El entrenamiento se detuvo en el paso 3.750 de los 15.000 previstos, y la unica metrica registrada es la eval loss, que empeoro drasticamente tras el fine-tuning: 4.409 en el paso 0 frente a rangos de 19,6k-21,8k en los checkpoints guardados. Nunca se calculo ninguna metrica de tarea (F1). Ademas, los pesos de la raiz del repositorio son una copia del checkpoint-1250, no del checkpoint-3750 que da nombre al modelo.
+Se trata de un experimento temprano de agosto de 2025, conservado unicamente porque dispone de DOI (10.57967/hf/8513). El propio autor lo marca como obsoleto ("superseded") y recomienda modelos posteriores de su suite para deteccion de PII en portugues. El entrenamiento se detuvo en el paso 3.750 de los 15.000 previstos y los pesos publicados en la raiz del repositorio son en realidad una copia del checkpoint-1250, no del checkpoint-3750 que sugiere el nombre.
 
-Su relevancia actual es fundamentalmente documental: el repositorio se conserva por contar con un DOI (10.57967/hf/8513) y sirve como registro de experimento. El autor recomienda explicitamente no usarlo y recurrir a sus modelos actuales de deteccion de PII en pt-BR. Cuenta con 11 descargas y 0 likes, y el repositorio ocupa 53,2 GB por acumular 15 checkpoints.
+La relevancia de esta ficha es documental: registra un intento fallido de fine-tuning cuyo unico metrique registrado (eval loss) empeoro tras el entrenamiento, pasando de 4.409 en el paso 0 a valores entre 19.600 y 21.800 en los checkpoints guardados. No se calculo nunca F1 ni ninguna otra metrica de tarea. El repositorio ocupa 53,2 GB por acumular 15 checkpoints.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GLiNER span-level (span_mode: markerV0, "vanilla") sobre backbone transformer microsoft/mdeberta-v3-base |
-| Parametros totales | no disponible |
+| Arquitectura | GLiNER span-level (span_mode markerV0) sobre encoder transformer mDeBERTa-v3-base |
+| Parametros totales | no disponible (el encoder base mDeBERTa-v3-base ronda los 278M, pero el total GLiNER no se declara) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se publican pesos en pytorch_model.bin y una exportacion ONNX; no hay variantes GGUF ni cuantizadas) |
-| Idiomas soportados | pt, en |
+| Tipos de cuantizacion | no disponible (existe exportacion ONNX en `onnx/model.onnx`, opset 19) |
+| Idiomas soportados | portugues (pt) e ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | pytorch_model.bin (formato PyTorch clasico, no safetensors) y ONNX (opset 19, 1,16 GB) |
+| Formato de pesos | PyTorch (`pytorch_model.bin`) y ONNX (`onnx/model.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura GLiNER: un enfoque de NER zero-shot y few-shot que permite pasar etiquetas arbitrarias en tiempo de inferencia como texto (por ejemplo, "cpf document number" o "location city") en lugar de depender de un conjunto fijo de clases. La variante usada aqui es span-level con span_mode markerV0, el modo clasico que el autor etiqueta como "vanilla". El backbone es microsoft/mdeberta-v3-base, un transformer encoder de la familia DeBERTa-v3, y el config fue generado por transformers 4.55.0.
+El modelo sigue el paradigma GLiNER: un encoder transformer (mDeBERTa-v3-base) que procesa conjuntamente el texto y las etiquetas de entidad, y una cabeza de clasificacion a nivel de span que puntua candidatos. El modo de span es `markerV0`, denominado "vanilla" en el nombre del repositorio, frente a variantes mas elaboradas como token-level. mDeBERTa-v3-base es un modelo multilingue con atencion desenredada (disentangled attention) y objetivo de preentrenamiento RTD, lo que le da buena capacidad de representacion en lenguas romanicas como el portugues.
 
-El entrenamiento partio de un plan de 15.000 pasos, con guardado de checkpoints cada 250 pasos, hasta un total de 15 checkpoints. La ejecucion se detuvo en el paso 3.750 (de ahi el prefijo "c3750" del nombre). La unica metrica registrada es la eval loss, que paso de 4.409 en el paso 0 a valores de 19,6k-21,8k en todos los checkpoints posteriores al inicio del fine-tuning, es decir, un empeoramiento severo. No se documento la composicion del dataset, el numero de tokens de entrenamiento, ni si hubo RLHF, DPO u otra fase de alineamiento. El significado de los tokens "1-2" del nombre no esta registrado en el repositorio. Existe una exportacion a ONNX (opset 19) anadida el 2026-03-19, presumiblemente derivada del mismo checkpoint raiz.
+El entrenamiento se planifico para 15.000 pasos con guardado cada 250 pasos, pero se interrumpio en el paso 3.750. No se documenta en la model card el volumen de datos, la composicion del dataset ni si se aplico RLHF o DPO (en NER no es habitual). La unica metrica registrada es la eval loss, que paso de 4.409 en el paso 0 a un rango de 19.600-21.800 en todos los checkpoints posteriores, lo que indica sobreajuste severo o un problema de configuracion del entrenamiento. No se calculo F1 para ningun checkpoint. El significado del sufijo `1-2` del nombre no esta documentado.
 
 ## Capacidades
 
-- Extraccion de entidades nombradas (NER) a nivel de span mediante etiquetas definidas por el usuario en tiempo de inferencia.
-- Deteccion de informacion personal identificable (PII), presumiblemente orientada a documentos en portugues de Brasil (CPF, nombres, direcciones, etc.), aunque no se aportan metricas que lo confirmen.
-- Clasificacion de tokens (pipeline_tag: token-classification).
-- Soporte de etiquetas multilingues declaradas para portugues e ingles.
-- Exportacion a ONNX para inferencia fuera del ecosistema PyTorch.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento (thinking).
+- Extraccion de entidades nombradas zero-shot mediante etiquetas arbitrarias definidas en inferencia (por ejemplo, "cpf document number", "location city").
+- Deteccion de PII en portugues de Brasil e ingles: nombres, documentos, direcciones, etc.
+- Clasificacion a nivel de span con puntuacion de confianza por entidad y umbral configurable.
+- Inferencia via libreria GLiNER (`GLiNER.from_pretrained`) y via ONNX.
+- No soporta tool calling ni function calling.
+- No esta disenado como agente ni para razonamiento multi-paso.
+- No dispone de modo thinking, vision ni audio.
+- Capacidad multilingue limitada a los dos idiomas declarados; el encoder base es multilingue pero el fine-tuning se orienta a pt/en.
+- No se ha validado su calidad con metricas de tarea, por lo que las capacidades anteriores son teoricas segun la arquitectura, no verificadas empiricamente.
 
 ## Casos de uso
 
-- Registro historico de experimentos: el repositorio se conserva unicamente como evidencia reproducible de un intento de entrenamiento, vinculado al DOI 10.57967/hf/8513, y no como artefacto de produccion.
-- Analisis forense de curvas de entrenamiento: sirve para estudiar como una eval loss puede divergir (de 4.409 a ~20k) al fine-tunear un GLiNER span-level, util como caso de estudio negativo.
-- Auditoria de pipelines de anonimizacion: dado que no tiene F1 medido, su uso razonable es comprobar el comportamiento del pipeline de evaluacion del autor, no la deteccion real de PII.
-- Reproduccion academica: al disponer de 15 checkpoints y del script de carga, permite reproducir el punto exacto en el que el entrenamiento se degrada.
-- Pruebas de integracion con GLiNER: sirve para validar flujos de carga sin argumento subfolder (GLiNER 0.2.25 no lo admite) y el uso de snapshot_download selectivo.
-- Validacion de exportaciones ONNX: el archivo onnx/model.onnx (opset 19) puede utilizarse para probar runtimes ONNX sin depender de PyTorch.
-- No se recomienda su uso para atencion al cliente, generacion de codigo, agentes ni ninguna tarea de produccion, dado que no hay metrica de tarea y la eval loss indica un modelo degradado.
+- Anonimizacion de registros clinicos en portugues: el modelo puede etiquetar nombres de pacientes, CPF y direcciones en historiales antes de almacenarlos, aunque la falta de F1 obliga a validacion manual previa a produccion.
+- Enmascaramiento de PII en logs de aplicaciones: integrado en un pipeline de preprocesado, permitiria sustituir entidades sensibles por placeholders en texto pt-BR, con la salvedad de que el autor recomienda sus modelos posteriores para este fin.
+- Prototipado rapido de esquemas NER personalizados: al ser zero-shot, permite probar etiquetas nuevas sin reentrenar, util en fases de exploracion.
+- Investigacion sobre span-level GLiNER: sirve como referencia historica y comparativa frente a variantes token-level de la misma suite del autor.
+- Deteccion de PII en correos y formularios en ingles: el modelo declara soporte de ingles y podria aplicarse a clasificacion de campos sensibles, siempre con umbral conservador.
+- Reproducibilidad de experimentos: al tener DOI, es citables en trabajos que analicen fallos de fine-tuning de GLiNER o la evolucion de la suite de arthrod.
+- Base para fine-tuning posterior: los pesos podrian servir de inicializacion, aunque el autor dirige explicitamente a sus modelos actuales (`gliner-mmbert-small-ptbr-pii-full-3x-v1`, `gliner-opf-ptbr-pii-v1`).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica registrada en la model card es la eval loss, que se reproduce a continuacion por su valor diagnostico:
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica registrada es la eval loss, que empeoro tras el inicio del fine-tuning:
 
 | Checkpoint | Eval loss |
 |---|---|
-| Paso 0 (pre-fine-tuning) | 4.409 |
-| Checkpoints posteriores (rango reportado) | 19,6k - 21,8k |
+| Paso 0 | 4.409 |
+| Checkpoints posteriores (250-3.750) | 19.600-21.800 |
 
-No existe ningun valor de F1 ni de ninguna otra metrica de tarea para ningun checkpoint. Los pesos de la raiz corresponden al checkpoint-1250, mientras que el checkpoint con menor eval loss post-entrenamiento es el 2750, segun indica la propia model card.
+No existe F1, precision, recall ni ninguna metrica de tarea para ningun checkpoint.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El backbone mdeberta-v3-base es un encoder de tamano base, pero no se declara el numero total de parametros ni la memoria necesaria.
-- GPU recomendadas: no disponibles en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; en principio un encoder de tamano base puede caber en GPUs de consumo, pero no hay datos que lo verifiquen.
-- Opciones de despliegue: la libreria declarada es GLiNER (version de referencia 0.2.25), con soporte de pesos PyTorch (pytorch_model.bin) y ONNX (opset 19). No se menciona vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: no disponible de forma oficial; para un encoder base de ~278M parametros en fp32 se situaria en torno a 1-2 GB, y en fp16 en torno a 0,6-1 GB, mas overhead de la cabeza GLiNER.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 en adelante) deberia bastar para inferencia; A100/H100 no son necesarias.
+- Cabe en GPU consumer: si, previsiblemente en RTX 3060 12 GB, RTX 4060 Ti, RTX 4090, etc.
+- Opciones de despliegue: libreria GLiNER (version 0.2.25 o superior), ONNX Runtime para el export `onnx/model.onnx`, y potencialmente contenedores con PyTorch.
+- Advertencia de descarga: `GLiNER.from_pretrained` puede descargar el snapshot completo (~55 GB, 15 checkpoints); conviene usar `snapshot_download` con `allow_patterns` para bajar solo la raiz o un checkpoint concreto. GLiNER 0.2.25 no acepta el argumento `subfolder`, por lo que hay que pasar una ruta local.
 - Latencia y throughput: no disponibles.
-- Nota practica de despliegue: la descarga del snapshot completo supone unos 55 GB debido a los 15 checkpoints. El autor recomienda usar snapshot_download con patrones selectivos (allow_patterns) para bajar solo gliner_config.json, pytorch_model.bin y los ficheros del tokenizer.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Backbone | Idiomas | Licencia | Estado |
+| Modelo | Parametros | Contexto | Licencia | Estado | Notas |
 |---|---|---|---|---|---|
-| arthrod/c3750-mdeberta_base-vanilla-1-2 | GLiNER span-level (markerV0) | mDeBERTa-v3-base | pt, en | MIT | Legacy, superseded, sin F1 |
-| arthrod/gliner-mmbert-small-ptbr-pii-full-3x-v1 | GLiNER PII pt-BR | mmBERT-small | pt-BR | no disponible en la informacion aportada | Recomendado por el autor |
-| arthrod/gliner-opf-ptbr-pii-v1 | GLiNER PII pt-BR (fine-tune OpenAI Privacy Filter) | no disponible | pt-BR | no disponible en la informacion aportada | Suite actual |
-| arthrod/v1-deberta_large-token_level-1-7 | GLiNER token-level | DeBERTa-v3-large | pt-BR | no disponible en la informacion aportada | Legacy con metricas de eval |
-| arthrod/v1-deberta_small-token_level-0-6 | GLiNER token-level | DeBERTa-v3-small | pt-BR | no disponible en la informacion aportada | Legacy, entrenamiento fallido (loss a 0) |
+| arthrod/c3750-mdeberta_base-vanilla-1-2 | no disponible (encoder ~278M) | no disponible | MIT | Legacy, obsoleto | Eval loss empeorada, sin F1 |
+| arthrod/gliner-mmbert-small-ptbr-pii-full-3x-v1 | no disponible | no disponible | no disponible | Recomendado por el autor | GLiNER mmBERT-small para PII pt-BR |
+| arthrod/gliner-opf-ptbr-pii-v1 | no disponible | no disponible | no disponible | Actual | Fine-tune OpenAI Privacy Filter para PII pt-BR |
+| arthrod/v1-deberta_large-token_level-1-7 | no disponible | no disponible | no disponible | Legacy con metricas | Fine-tune de gliner-pii-large, 8k pasos, dispone de eval metrics |
+
+No se dispone de datos de benchmarks comparativos entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo marcado como superseded por su propio autor: se desaconseja su uso y se remite a arthrod/gliner-mmbert-small-ptbr-pii-full-3x-v1 o arthrod/gliner-opf-ptbr-pii-v1.
-- Sin metrica de tarea: nunca se calculo F1 ni ninguna otra metrica de evaluacion para ningun checkpoint.
-- Eval loss degradada: el valor sube de 4.409 a 19,6k-21,8k tras iniciar el fine-tuning, lo que indica un modelo mal ajustado.
-- Entrenamiento incompleto: se detuvo en el paso 3.750 de los 15.000 planificados.
-- Pesos inconsistentes con el nombre: el peso de la raiz es una copia del checkpoint-1250, no del checkpoint-3750.
-- Nombre no documentado: el significado de la porcion "1-2" del identificador no aparece registrado en el repositorio.
-- Riesgo de alucinacion de spans: al no existir metricas, no puede acotarse la tasa de falsos positivos ni de falsos negativos en deteccion de PII.
-- Idiomas limitados a pt y en: no se declara soporte para otros idiomas, incluido el espanol.
-- Sesgos: no se documenta la composicion del dataset de entrenamiento, por lo que no puede evaluarse el sesgo demografico ni geografico.
-- Licencia MIT: permite uso comercial y modificacion, pero al tratarse de un modelo degradado y sin validar, su uso en produccion para tratar datos personales es desaconsejable.
-- Coste de descarga elevado: el snapshot completo ronda los 55 GB por acumular 15 checkpoints.
-- Compatibilidad de libreria: GLiNER 0.2.25 no admite el argumento subfolder, lo que obliga a descargar a una ruta local y cargar desde ahi.
+- Modelo explicitamente obsoleto segun su autor; no debe usarse en produccion para deteccion de PII.
+- Los pesos de la raiz son una copia de checkpoint-1250, no de checkpoint-3750 como sugiere el nombre.
+- Entrenamiento interrumpido en el paso 3.750 de 15.000 previstos.
+- Eval loss empeorada tras el fine-tuning (de 4.409 a 19.600-21.800), indicio de sobreajuste o mala configuracion.
+- Ausencia total de metricas de tarea (F1, precision, recall); imposible evaluar calidad real.
+- Riesgo elevado de alucinacion de entidades y de falsos positivos/negativos en PII.
+- Solo declarados pt y en; comportamiento en otras lenguas no verificado.
+- Licencia MIT permite uso comercial, pero la falta de validacion desaconseja ese uso.
+- El repositorio pesa 53,2 GB por los 15 checkpoints; riesgo de descargas masivas accidentales.
+- El snippet de la model card no fue ejecutado contra estos pesos segun el propio autor.
+- El significado del sufijo `1-2` del nombre no esta documentado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/arthrod/c3750-mdeberta_base-vanilla-1-2
 - DOI: https://doi.org/10.57967/hf/8513
 - Modelo base: https://huggingface.co/microsoft/mdeberta-v3-base
-- Modelo recomendado (pt-BR PII, mmBERT-small): https://huggingface.co/arthrod/gliner-mmbert-small-ptbr-pii-full-3x-v1
-- Fine-tune OpenAI Privacy Filter (pt-BR PII): https://huggingface.co/arthrod/gliner-opf-ptbr-pii-v1
-- GLiNER Ettin-68M pt-BR PII: https://huggingface.co/arthrod/gliner-ettin-68m-ptbr-pii-full-3x-v1
-- GLiNER Ettin-68M pt-BR PII (top50k): https://huggingface.co/arthrod/gliner-ettin-68m-ptbr-pii-top50k-v1
-- GLiNER Ettin-32M pt-BR PII: https://huggingface.co/arthrod/gliner-ettin-32m-ptbr-pii-full-3x-v1
-- Dataset de benchmark de la suite actual: https://huggingface.co/datasets/arthrod/gliner-opf-ptbr-pii-bench-v1
-- Dataset de revision comparativa GLiNER: https://huggingface.co/datasets/arthrod/gliner_review_comparison
-- Demo interactiva de la suite actual: https://huggingface.co/spaces/arthrod/gliner-opf-ptbr-pii-demo
-- Dataset de barrido de evaluacion (feb-2026): https://huggingface.co/datasets/arthrod/gliner_eval_folder
-- Registro de experimento relacionado: https://huggingface.co/arthrod/attempt_vanilla
-- Legacy token-level DeBERTa-base (feb-2026): https://huggingface.co/arthrod/c5k-deberta_base-token_level-1-2
-- Legacy Ettin-68M token-level (feb-2026): https://huggingface.co/arthrod/v0-ettin68m-token_level-0-3
-- Legacy DeBERTa-large token-level (feb-2026): https://huggingface.co/arthrod/v1-deberta_large-token_level-1-7
-- Legacy DeBERTa-small token-level (feb-2026): https://huggingface.co/arthrod/v1-deberta_small-token_level-0-6
+- Modelo recomendado actual (pt-BR PII): https://huggingface.co/arthrod/gliner-mmbert-small-ptbr-pii-full-3x-v1
+- Fine-tune OpenAI Privacy Filter: https://huggingface.co/arthrod/gliner-opf-ptbr-pii-v1
+- Benchmark de la suite actual: https://huggingface.co/datasets/arthrod/gliner-opf-ptbr-pii-bench-v1
+- Dataset de revision comparativa: https://huggingface.co/datasets/arthrod/gliner_review_comparison
+- Demo interactiva: https://huggingface.co/spaces/arthrod/gliner-opf-ptbr-pii-demo
+- Modelos Ettin GLiNER: https://huggingface.co/arthrod/gliner-ettin-68m-ptbr-pii-full-3x-v1
+- Modelo Ettin-32M: https://huggingface.co/arthrod/gliner-ettin-32m-ptbr-pii-full-3x-v1
+- Log de experimentos: https://huggingface.co/arthrod/attempt_vanilla
+- Modelo legacy token-level: https://huggingface.co/arthrod/c5k-deberta_base-token_level-1-2
+- Modelo legacy LoRA Ettin-68M: https://huggingface.co/arthrod/v0-ettin68m-token_level-0-3
+- Modelo legacy DeBERTa-large con metricas: https://huggingface.co/arthrod/v1-deberta_large-token_level-1-7
+- Modelo legacy DeBERTa-small fallido: https://huggingface.co/arthrod/v1-deberta_small-token_level-0-6

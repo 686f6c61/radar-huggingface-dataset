@@ -1,0 +1,83 @@
+{
+  "schema": 2,
+  "id": "Vivek-Reddy18/mdeberta-v3-base-llm-attribution-tweets",
+  "slug": "vivek-reddy18-mdeberta-v3-base-llm-attribution-tweets",
+  "author": "Vivek-Reddy18",
+  "url": "https://huggingface.co/Vivek-Reddy18/mdeberta-v3-base-llm-attribution-tweets",
+  "created_at": "2026-12-10T17:52:20.000Z",
+  "updated_at": "2026-12-10T17:52:45.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "deberta-v2",
+    "text-classification",
+    "llm-attribution",
+    "ai-text-detection",
+    "machine-generated-text",
+    "authorship-attribution",
+    "tweets",
+    "mdeberta-v3-base",
+    "en",
+    "base_model:microsoft/mdeberta-v3-base",
+    "base_model:finetune:microsoft/mdeberta-v3-base",
+    "license:mit",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 278127370,
+  "parameters_human": "278.1M",
+  "storage_bytes": 572318573,
+  "storage_human": "572 MB",
+  "context_length": null,
+  "base_model": "microsoft/mdeberta-v3-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "10-Class LLM Authorship Attribution (Tweets)",
+      "dataset": "Tweets LLM Attribution Benchmark (In-Domain)",
+      "metric": "Macro F1 (10-Class)",
+      "value": 0.6144
+    },
+    {
+      "task": "10-Class LLM Authorship Attribution (Tweets)",
+      "dataset": "Tweets LLM Attribution Benchmark (In-Domain)",
+      "metric": "Accuracy (10-Class)",
+      "value": 0.6188
+    },
+    {
+      "task": "Binary Human-vs-AI Detection (Tweets)",
+      "dataset": "Tweets LLM Attribution Benchmark (In-Domain, Binary)",
+      "metric": "Macro F1 (Binary)",
+      "value": 0.7869
+    },
+    {
+      "task": "Binary Human-vs-AI Detection (Tweets)",
+      "dataset": "Tweets LLM Attribution Benchmark (In-Domain, Binary)",
+      "metric": "Accuracy (Binary)",
+      "value": 0.9047
+    }
+  ],
+  "sources": []
+}

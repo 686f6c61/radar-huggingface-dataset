@@ -64,6 +64,66 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": []
+  "benchmarks": [
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "Macro F1 (relaxed, IoU >= 0.5)",
+      "value": 0.9533
+    },
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "Macro precision (relaxed)",
+      "value": 0.9835
+    },
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "Macro recall (relaxed)",
+      "value": 0.9264
+    },
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "Macro F1 (strict, exact boundaries)",
+      "value": 0.9247
+    },
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "F1 ОСОБА (relaxed)",
+      "value": 0.9972
+    },
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "F1 АДРЕСА (relaxed)",
+      "value": 0.9716
+    },
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "F1 НОМЕР (relaxed)",
+      "value": 0.9634
+    },
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "F1 ІНФОРМАЦІЯ (relaxed)",
+      "value": 0.881
+    }
+  ],
+  "sources": [
+    {
+      "title": "Phasmophobia Hacks & Cheats - UnKnoWnCheaTs",
+      "url": "https://www.unknowncheats.me/forum/phasmophobia/",
+      "snippet": "Jun 22, 2026 · Game hacking for Phasmophobia including ghost ESP, infinite sanity, auto evidence, god mode, speed hacks, …"
+    },
+    {
+      "title": "Multiplayer Game Hacking and Cheats - UnKnoWnCheaTs",
+      "url": "https://www.unknowncheats.me/forum/tags/phasmo.html",
+      "snippet": "Feb 21, 2026 · Download game hacks and game cheats, explore expert game hacking tutorials, and join the #1 game hacking …"
+    }
+  ]
 }

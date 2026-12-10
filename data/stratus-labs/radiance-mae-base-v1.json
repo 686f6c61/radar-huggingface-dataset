@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "stratus-labs (Stratus Labs) - Hugging Face",
-      "url": "https://huggingface.co/stratus-labs/datasets",
-      "snippet": "Org profile for Stratus Labs on Hugging Face, the AI community building the future."
-    },
-    {
-      "title": "Stratus",
-      "url": "https://prod-ame.stratus.ms/",
-      "snippet": "Stratus Authenticating 🔑"
-    },
-    {
-      "title": "Models - Hugging Face",
-      "url": "https://huggingface.co/models",
-      "snippet": "HauhauCS/Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-MTP-GGUF pipecat-ai/phonellm-alpha-1"
-    },
-    {
-      "title": "Stratus",
-      "url": "https://www.stratus.build/stratus",
-      "snippet": "Stratus then enables your model information to be used on the shop floor, with manufacturing tools, during installation, in purchasing workflows and more, digitizing the BIM to fabrication to installation process and reducing errors."
-    },
-    {
-      "title": "Open models by OpenAI | OpenAI",
-      "url": "https://openai.com/open-models/",
-      "snippet": "Advanced open-weight reasoning models to customize for any use case and run anywhere."
-    }
-  ]
+  "sources": []
 }

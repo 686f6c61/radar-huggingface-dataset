@@ -2,55 +2,51 @@
 
 ## Resumen
 
-Qwen3.5-4B-3D-Coder-MLX es una cuantizacion en 8 bits del modelo ccore/Qwen3.5-4B-3D-Coder, publicada por el usuario balllvin en formato MLX para su ejecucion en hardware Apple Silicon. El modelo base pertenece a la familia Qwen3.5 y esta especializado en generacion de codigo, presumiblemente con capacidades relacionadas con contenido 3D segun su denominacion. El repositorio contiene unicamente los pesos cuantizados en safetensors y esta etiquetado como modelo de generacion de texto conversacional.
+Qwen3.5-4B-3D-Coder-MLX es una cuantizacion en 8 bits del modelo ccore/Qwen3.5-4B-3D-Coder, publicada por el usuario balllvin y empaquetada en formato MLX para su ejecucion en hardware Apple Silicon (chips M1/M2/M3/M4). El modelo base pertenece a la familia Qwen3.5 y esta especializado en generacion de codigo, con 4.539.265.536 parametros totales (aproximadamente 4,54 mil millones) y una licencia Apache 2.0 heredada del modelo original.
 
-La relevancia de esta publicacion es practica: permite ejecutar un modelo de 4.500 millones de parametros en Macs con memoria unificada mediante el framework MLX de Apple, sin necesidad de GPU dedicada. Al estar cuantizado a 8 bits, el peso del repositorio se reduce a 5,2 GB, lo que lo hace viable en equipos con 16 GB de RAM unificada o superior.
+La relevancia de esta publicacion es practica: permite ejecutar un modelo de codigo de ~4,5B en un Mac con memoria unificada, sin necesidad de GPU dedicada, gracias al backend MLX de Apple. El repositorio ocupa 5,2 GB, coherente con pesos en 8 bits (aproximadamente 1 byte por parametro mas overhead de metadatos y tokenizer).
 
-No obstante, la informacion publicada es muy limitada: no se detallan los idiomas soportados, no hay datos de benchmarks, la model card no aporta especificaciones de contexto ni de entrenamiento, y el acceso esta restringido (gated), requiriendo aceptar condiciones en Hugging Face. Esta ficha refleja exclusivamente los datos disponibles en la informacion proporcionada.
+Se trata de un artefacto derivado de una comunidad independiente, no de un lanzamiento oficial de Alibaba/Qwen, con un volumen de descargas muy bajo (10) y sin likes, lo que sugiere que debe evaluarse con cautela antes de usarlo en produccion. El acceso esta restringido mediante gating en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta qwen3_5; presumiblemente transformer, sin confirmar) |
-| Parametros totales | 4.539.265.536 (4,54 mil millones) |
+| Arquitectura | Transformer decoder-only (familia Qwen3.5; detalles internos del modelo base no disponibles) |
+| Parametros totales | 4.539.265.536 (~4,54B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit (unica variante publicada en este repo) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | 8-bit (formato MLX) |
+| Idiomas soportados | no disponible (tag de idioma: en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato MLX) |
-| Tamano del repositorio | 5,2 GB |
-| Libreria | MLX |
-| Modelo base | ccore/Qwen3.5-4B-3D-Coder |
-| Acceso | Restringido (gated) |
-| Pipeline | text-generation |
+| Formato de pesos | safetensors (MLX), libreria mlx |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base. La etiqueta `qwen3_5` sugiere que deriva de la familia Qwen3.5 de Alibaba, pero la informacion proporcionada no confirma el tipo de transformer, el mecanismo de atencion ni si incorpora innovaciones como atencion lineal o decodificacion especulativa. Tampoco se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo base ccore/Qwen3.5-4B-3D-Coder es un derivado de la familia Qwen3.5 orientado a generacion de codigo, presumiblemente con fine-tuning sobre el checkpoint instructivo de Qwen3.5-4B. No se dispone de informacion publica en esta ficha sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de RLHF, DPO o RL especifico para codigo. La arquitectura interna (atencion, normalizacion, uso de GQA, etc.) corresponde al diseno de Qwen3.5, pero los detalles concretos no estan documentados en la informacion proporcionada.
 
-Lo unico verificable es que este repositorio concreto es una conversion a 8 bits del modelo ccore/Qwen3.5-4B-3D-Coder realizada con la libreria MLX. La cuantizacion a 8 bits reduce el peso de los pesos a aproximadamente 5,2 GB manteniendo una precision numerica alta, lo que en la practica suele implicar una perdida de calidad minima frente al modelo en punto flotante. El sufijo "3D" en el nombre del modelo base sugiere una especializacion en tareas de codigo relacionadas con graficos o geometria 3D, pero no hay documentacion que lo confirme.
+La innovacion tecnica de esta publicacion concreta no esta en el entrenamiento, sino en la conversion a MLX con cuantizacion de 8 bits. MLX es el framework de Apple optimizado para memoria unificada en chips de la serie M, lo que permite cargar el modelo completo en RAM compartida entre CPU y GPU. La cuantizacion a 8 bits reduce el peso en disco y en memoria aproximadamente a la mitad respecto a los pesos en bf16, manteniendo una degradacion de calidad tipicamente baja en este rango. No se documenta el proceso de calibracion ni la herramienta de conversion empleada (por ejemplo, mlx-lm convert).
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun la etiqueta `conversational` del repositorio.
-- Generacion de codigo, segun la denominacion "Coder" del modelo base.
-- Posible especializacion en codigo relacionado con 3D (no confirmado por documentacion).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se listan idiomas).
-- Modo thinking, vision o audio: no disponible.
+- Generacion de texto y codigo en multiples lenguajes de programacion, heredadas del modelo base especializado en codigo.
+- Razonamiento sobre fragmentos de codigo: explicacion, refactorizacion y deteccion de errores.
+- Generacion de tests unitarios y documentacion tecnica.
+- Conversacion multi-turno (tag conversational).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponibles de forma documentada.
+- Capacidades multilingues: el tag declara `en`; el resto de idiomas no disponible.
+- Capacidades especiales (vision, audio, thinking mode): no disponibles.
 
 ## Casos de uso
 
-- Asistencia de codigo en local en Mac: el modelo puede ejecutarse mediante MLX en equipos Apple Silicon con memoria unificada suficiente (a partir de 16 GB), permitiendo autocompletado y generacion de funciones sin conexion a servicios externos.
-- Prototipado de scripts de geometria 3D: si la especializacion "3D" del modelo base se confirma, podria emplearse para generar codigo de manipulacion de mallas, transformaciones o exportacion de formatos en Python.
-- Desarrollo en entornos con requisitos de privacidad: al ejecutarse localmente, el codigo y los prompts no salen del equipo, lo que resulta adecuado para proyectos con datos sensibles.
-- Integracion en editores y plugins: al ser un modelo de 4,5 mil millones de parametros, puede servirse desde una instancia MLX local y consumirse mediante una API compatible con OpenAI para integrarse en VS Code o similares.
-- Generacion de tests unitarios y documentacion tecnica a partir de fragmentos de codigo, aprovechando su naturaleza "Coder".
-- Experimentacion e investigacion: util como banco de pruebas para estudiar el efecto de la cuantizacion 8-bit en MLX sobre un modelo de codigo de tamano medio.
-- Educacion y aprendizaje: permite a estudiantes ejecutar un modelo de codigo en su propio portatil Mac sin infraestructura de GPU.
+- Asistencia de codigo en local sobre Mac: el modelo puede integrarse en editores como VS Code o Neovim mediante un servidor MLX local (por ejemplo, mlx_lm.server) para autocompletado, generacion de funciones y explicaciones, aprovechando la memoria unificada del chip Apple sin depender de la nube.
+- Prototipado rapido en portatiles Apple Silicon: desarrolladores que trabajan en un MacBook pueden ejecutar el modelo en 8 bits (unos 5 GB en memoria) para iterar sobre prompts de generacion de codigo sin conexion.
+- Generacion de tests y documentacion en pipelines locales: uso en scripts de pre-commit o tareas de CI ejecutadas en runners macOS para generar docstrings y casos de prueba a partir de diffs.
+- Refactorizacion asistida por lotes: procesar repositorios completos con un script que invoque el modelo para proponer cambios de estilo o modernizacion de APIs, ejecutandose de noche en una maquina de desarrollo.
+- Educacion y aprendizaje de programacion: un asistente local que explica fragmentos de codigo y responde dudas, sin enviar codigo del estudiante a servicios externos.
+- Evaluacion comparativa de cuantizaciones: investigadores que estudian la perdida de calidad de 8-bit MLX frente a bf16 pueden usar este checkpoint como referencia practica en experimentos controlados.
+- Prototipos de agentes de codigo offline: entornos con requisitos de privacidad (codigo propietario) donde no se permite enviar datos a APIs externas y se necesita un modelo local pequeno.
 
 ## Benchmarks y rendimiento
 
@@ -58,38 +54,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: aproximadamente 5,2 GB solo para los pesos en 8-bit; en la practica se recomienda al menos 8-10 GB de memoria unificada libre para margen de contexto y overhead.
-- Hardware objetivo: Apple Silicon (series M1, M2, M3, M4 y sus variantes Pro/Max/Ultra) mediante la libreria MLX.
-- Cabe en GPU de consumo: si, en Macs con memoria unificada de 16 GB o superior. No esta pensado para GPUs NVIDIA/AMD, ya que el formato es MLX.
-- Opciones de despliegue: MLX (`mlx-lm`), servidores locales compatibles con MLX. No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria estimada: aproximadamente 5-6 GB de memoria unificada para pesos en 8 bits mas overhead de KV cache y runtime; el repo ocupa 5,2 GB en disco.
+- GPU recomendadas: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra). No esta pensado para CUDA.
+- Cabe en consumer hardware: si, en cualquier Mac con al menos 8 GB de memoria unificada, aunque se recomienda 16 GB o mas para contexto largo y comodidad.
+- Opciones de despliegue: `mlx-lm` (libreria oficial de Apple), servidor `mlx_lm.server`, y herramientas de la comunidad compatibles con MLX. No es directamente compatible con vLLM, llama.cpp, Ollama o TGI sin conversion previa a GGUF.
+- Latencia y throughput: no disponibles; dependen del chip concreto (un M1 base sera notablemente mas lento que un M3 Max).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-4B-3D-Coder-MLX (este) | 4,54 B | no disponible | 8-bit | Apache 2.0 | MLX safetensors |
-| ccore/Qwen3.5-4B-3D-Coder (base) | 4,54 B (presumible) | no disponible | sin cuantizar | no disponible | no disponible |
-| Alternativas de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen3.5-4B-3D-Coder-MLX (este) | ~4,54B | no disponible | MLX 8-bit | Apache 2.0 | Gated, 10 descargas |
+| ccore/Qwen3.5-4B-3D-Coder (base) | ~4,54B | no disponible | safetensors | Apache 2.0 (segun derivado) | Publico |
+| Qwen2.5-Coder-3B / 7B (referencia de familia) | 3B / 7B | 32K (tipico en la familia) | safetensors, GGUF | Apache 2.0 | Publico, ampliamente usado |
+| DeepSeek-Coder-V2-Lite | 16B (2,4B activos, MoE) | 128K | safetensors, GGUF | DeepSeek License | Publico |
 
-No se dispone de informacion suficiente sobre modelos comparables en la documentacion proporcionada para establecer una comparativa rigurosa de rendimiento.
+La comparativa con Qwen2.5-Coder y DeepSeek-Coder-V2-Lite se ofrece como referencia de categoria (modelos de codigo de tamano pequeno-medio), no como equivalencia exacta, ya que no se dispone de benchmarks del modelo evaluado.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
-- Ausencia total de benchmarks: no hay evidencia publicada de su calidad en tareas de codigo o razonamiento.
-- Idiomas no documentados: no se puede garantizar un rendimiento adecuado en castellano ni en otros idiomas distintos del ingles.
-- Contexto desconocido: sin dato de ventana de contexto, no es posible planificar usos con documentos largos.
-- Cuantizacion 8-bit: aunque la perdida suele ser baja, puede degradar tareas de razonamiento complejo o generacion de codigo muy preciso frente al modelo original.
-- Dependencia de MLX: no ejecutable en GPUs NVIDIA o AMD sin conversion previa a otro formato.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; en generacion de codigo puede producir APIs inexistentes o funciones incorrectas, por lo que requiere revision humana.
-- Sesgos: no documentados, pero el modelo base puede heredar sesgos de sus datos de entrenamiento.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base ccore/Qwen3.5-4B-3D-Coder, cuya licencia no se detalla en la informacion disponible.
-- Popularidad nula: cero descargas y cero likes en el momento de la consulta, sin comunidad que valide su funcionamiento.
+- Artefacto de comunidad con muy baja traccion (10 descargas, 0 likes): no hay validacion independiente de la calidad de la cuantizacion ni del modelo base.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que complica la automatizacion de despliegues.
+- Modelo base de origen incierto: `ccore/Qwen3.5-4B-3D-Coder` no es un lanzamiento oficial verificable de Qwen; conviene auditar su procedencia antes de uso comercial.
+- La cuantizacion a 8 bits puede degradar ligeramente tareas de razonamiento complejo o generacion de codigo de baja frecuencia; no hay evaluacion publicada del delta frente a bf16.
+- Idioma declarado: solo `en`; el rendimiento en castellano no esta garantizado ni documentado.
+- Riesgo de alucinacion de APIs, funciones y librerias inexistentes, comun en modelos de codigo de este tamano.
+- Licencia Apache 2.0 permite uso comercial, pero al ser un derivado conviene verificar que el modelo base mantiene la misma licencia y que no incorpora datos con restricciones adicionales.
+- No compatible de forma nativa con stacks CUDA (vLLM, TGI); requiere Mac o conversion a otro formato.
+- Longitud de contexto desconocida: no planificar casos de uso que dependan de ventanas largas sin verificarlo empiricamente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/balllvin/Qwen3.5-4B-3D-Coder-MLX
+- Hugging Face: https://huggingface.co/balllvin/Qwen3.5-4B-3D-Coder-MLX
 - Modelo base: https://huggingface.co/ccore/Qwen3.5-4B-3D-Coder
-- Framework MLX: https://github.com/ml-explore/mlx
-- MLX-LM: https://github.com/ml-explore/mlx-lm
+- MLX (framework de Apple): https://github.com/ml-explore/mlx
+- mlx-lm (inferencia y servidor): https://github.com/ml-explore/mlx-lm
+- Documentacion de Qwen: https://qwenlm.github.io/

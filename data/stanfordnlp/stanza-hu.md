@@ -2,88 +2,85 @@
 
 ## Resumen
 
-Stanza-hu es el paquete de modelos linguisticos de Stanza para el húngaro (hu), desarrollado por el Stanford NLP Group. Stanza es una coleccion de herramientas para el analisis linguistico de lenguas humanas que cubre desde el texto en bruto hasta el analisis sintactico y el reconocimiento de entidades. Este repositorio concreto empaqueta los modelos entrenados para húngaro y se distribuye con la libreria Stanza, por lo que no es un modelo generativo autonomo sino un conjunto de modelos de etiquetado (token classification) y analisis estructural.
+Stanza para húngaro (stanza-hu) es el paquete de modelos lingüísticos que el proyecto Stanza de la Universidad de Stanford publica para el procesamiento del húngaro. Stanza es una colección de herramientas de análisis lingüístico que cubre desde la tokenización hasta el análisis sintáctico y el reconocimiento de entidades nombradas, y este repositorio concreto contiene los pesos correspondientes al pipeline de húngaro en su versión 1.16.0.
 
-El repositorio se publica bajo licencia Apache 2.0 y ocupa 5,4 GB, un tamano coherente con un pipeline completo de procesamiento linguistico que incluye tokenizacion, lematizacion, etiquetado morfosintactico, analisis de dependencias y reconocimiento de entidades nombradas. La model card es generica y se genera automaticamente mediante el script `hugging_stanza.py`, sin detalles especificos de arquitectura ni de datos de entrenamiento para el húngaro.
+El modelo no es un modelo generativo ni un LLM: es un conjunto de modelos especializados de etiquetado de tokens (token-classification) entrenados para tareas concretas de PNL clásica sobre húngaro, como lematización, etiquetado morfosintáctico (POS), análisis de dependencias y NER. Se distribuye a través de la librería Stanza y se integra en su API de Python, que encadena estos componentes en un pipeline de anotación.
 
-Su relevancia actual es practica: ofrece un pipeline linguistico listo para produccion para una lengua de morfologia aglutinante y rica en flexión como el húngaro, con integracion directa en la libreria Stanza y compatibilidad con el ecosistema de Hugging Face. Es una pieza de infraestructura para tareas de PLN clasico (NER, parsing, POS) mas que un modelo de lenguaje generativo.
+Es relevante para quien necesite procesar texto en húngaro con precisión lingüística dentro de aplicaciones de análisis, indexación o extracción de información, y para investigadores que quieran una base reproducible y de licencia permisiva (Apache 2.0) para tareas de PNL sobre este idioma. El repositorio ocupa 5,4 GB, lo que refleja que agrupa varios modelos y recursos (incluidos embeddings) para el pipeline completo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Pipeline de modelos neuronales de Stanza (tokenizacion, POS, lematizacion, dependencias y NER); arquitectura interna no detallada en la model card |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos PyTorch de Stanza; no se documentan variantes GGUF/AWQ) |
-| Idiomas soportados | húngaro (hu) |
+| Arquitectura | No disponible (modelos de etiquetado de tokens del pipeline Stanza; la model card no detalla la arquitectura interna) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Húngaro (hu) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | pesos de Stanza (PyTorch); repo de 5,4 GB |
+| Formato de pesos | No disponible (se consume mediante la librería Stanza; el repositorio ocupa 5,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-Stanza es un toolkit de analisis linguistico que encadena varios modelos neuronales especializados: segmentacion de frases y tokens, etiquetado de partes de la oracion (POS), lematizacion, analisis de dependencias y reconocimiento de entidades nombradas. Cada componente se entrena de forma supervisada sobre treebanks y corpus anotados. La model card no especifica la arquitectura exacta de cada componente para húngaro, el numero de tokens de entrenamiento ni la composicion del dataset.
+La model card no proporciona detalles sobre la arquitectura interna ni sobre los datos de entrenamiento. Stanza, como proyecto, agrupa modelos neuronales de análisis lingüístico (tokenización, lematización, POS, dependencias y NER) que se encadenan en un pipeline, pero el repositorio de húngaro no documenta en su card ni el número de tokens de entrenamiento, ni la composición del corpus, ni si hubo ajuste fino con RLHF o DPO (no aplicable en este tipo de modelos).
 
-No se documenta en la informacion disponible el uso de RLHF, DPO ni tecnicas de alineacion, algo esperable en un pipeline de etiquetado y no de generacion. Tampoco se detallan innovaciones tecnicas especificas para este paquete de idioma. El repositorio se regenera automaticamente y la fecha de ultima actualizacion indicada es 2026-12-06.
+La información disponible se limita a la versión del modelo (1.16.0, etiquetada como v1.16.0 en el repositorio) y a que la card se generó automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`. Cualquier detalle adicional sobre capas, dimensiones o innovaciones técnicas debe consultarse en la documentación del proyecto Stanza, no en esta ficha.
 
 ## Capacidades
 
-- Segmentacion de texto en frases y tokens para húngaro.
-- Etiquetado morfosintactico (POS) y rasgos morfologicos.
-- Lematizacion de formas flexionadas, relevante en una lengua aglutinante.
-- Analisis de dependencias sintacticas.
-- Reconocimiento de entidades nombradas (NER).
-- Procesamiento por lotes mediante la libreria Stanza y su API de Python.
-- No incluye generacion de texto, razonamiento, codigo ni vision.
-- No se documenta soporte de tool calling ni de agentes.
-- Capacidad multilingue limitada a húngaro en este repositorio (Stanza ofrece paquetes separados por idioma).
+- Anotación lingüística de texto en húngaro: tokenización, segmentación de frases y lematización.
+- Etiquetado morfosintáctico (POS) y rasgos morfológicos del húngaro.
+- Análisis de dependencias sintácticas.
+- Reconocimiento de entidades nombradas (NER), coherente con la tarea `token-classification` declarada en el repositorio.
+- Integración con la librería Stanza para construir pipelines de anotación encadenados.
+- No es un modelo generativo: no produce texto libre ni mantiene conversaciones.
+- No dispone de tool calling, capacidades de agente ni modo de razonamiento explícito.
+- Capacidad multilingüe limitada al húngaro en este repositorio (existen paquetes equivalentes para otros idiomas dentro del proyecto).
 
 ## Casos de uso
 
-- Preprocesado linguistico para PLN en húngaro: tokenizar, lematizar y etiquetar POS antes de alimentar modelos posteriores (clasificacion, busqueda o embeddings), aprovechando un pipeline unico y coherente.
-- Extraccion de entidades en documentos: usar el componente NER para detectar personas, organizaciones y lugares en corpus húngaros, por ejemplo en expedientes o noticias.
-- Analisis sintactico para investigacion linguistica: obtener arboles de dependencias sobre corpus de húngaro para estudios de morfologia y sintaxis.
-- Construccion de indices de busqueda: la lematizacion permite normalizar formas flexionadas y mejorar la recuperacion de informacion en húngaro.
-- Anotacion asistida de corpus: generar preanotaciones POS, dependencias y NER que luego revisan anotadores humanos, reduciendo el coste de crear treebanks.
-- Normalizacion de texto para pipelines de datos: segmentacion de frases y tokens como paso previo a tareas de traduccion automatica o resumen sobre texto húngaro.
-- Analisis de opiniones y reseñas: combinar POS y dependencias para extraer sintagmas nominales y relaciones en texto de usuario en húngaro.
+- Análisis lingüístico de corpus en húngaro: procesar grandes volúmenes de texto con el pipeline de Stanza para obtener lemas, etiquetas POS y árboles de dependencias que alimenten estudios lingüísticos o corpus anotados.
+- Extracción de entidades en documentos húngaros: usar el componente NER para identificar personas, organizaciones y lugares en noticias, contratos o informes, y volcarlos a una base de datos estructurada.
+- Indexación y búsqueda semántica en húngaro: la lematización y el etiquetado POS permiten normalizar términos y mejorar la recuperación en motores de búsqueda sobre contenido en este idioma.
+- Preprocesamiento para otros modelos: generar anotaciones lingüísticas que sirvan como entrada o característica adicional en pipelines de clasificación, resumen o traducción que trabajen con húngaro.
+- Enriquecimiento de datos para entrenamiento: producir corpus anotados con POS, dependencias y NER que se usen para entrenar o evaluar modelos supervisados en húngaro.
+- Análisis de opiniones y monitorización de medios: segmentar y analizar sintácticamente textos de redes sociales o prensa húngara para extraer sujetos, predicados y entidades relevantes en estudios de tendencias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de precision, recall ni F1 para los componentes de POS, dependencias o NER en húngaro.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; al tratarse de modelos de etiquetado de tamano moderado, la inferencia en CPU es viable, aunque no se documentan cifras concretas.
-- GPU recomendadas: no disponibles para este paquete; Stanza puede ejecutarse en GPU convencionales, pero no se especifican modelos.
-- Cabe en GPU de consumo: previsiblemente si, dado el caracter de los modelos de etiquetado, aunque no se confirma en la informacion disponible.
-- Opciones de despliegue: libreria Stanza (Python) y su integracion con Hugging Face; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos generativos.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. Al tratarse de modelos de etiquetado de tokens de tamaño moderado, es habitual que quepan en GPU de consumo, pero la información proporcionada no permite dar cifras concretas.
+- GPU recomendadas: no disponible.
+- ¿Cabe en GPU de consumo? No disponible con datos de esta ficha; el repositorio de 5,4 GB incluye recursos que no necesariamente se cargan todos en memoria a la vez.
+- Opciones de despliegue: la vía prevista es la librería Stanza (Python); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que están orientadas a modelos generativos.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Licencia | Contexto | Disponibilidad |
-|---|---|---|---|---|---|
-| stanfordnlp/stanza-hu | Pipeline linguistico (POS, dependencias, NER) | húngaro | Apache 2.0 | no aplica | Hugging Face, libreria Stanza |
-| spaCy (modelos para húngaro) | Pipeline linguistico | húngaro (segun modelo) | MIT (libreria); modelos con licencias propias | no aplica | pip, GitHub |
-| UDPipe (modelos UD) | Pipeline linguistico | multilingue, incluye húngaro | varía segun modelo | no aplica | LINDAT, GitHub |
+| Modelo | Idioma | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| stanfordnlp/stanza-hu | Húngaro | Pipeline lingüístico (tokenización, POS, dependencias, NER) | Apache 2.0 | Hugging Face, librería Stanza |
+| Paquetes Stanza de otros idiomas (mismo proyecto) | Distintos idiomas | Mismo tipo de pipeline | Apache 2.0 | Hugging Face, librería Stanza |
+| Otros toolkits de PNL para húngaro (p. ej. spaCy o UDPipe) | Húngaro | Anotación lingüística | Varía según proyecto | No disponible en la información proporcionada |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada para establecer diferencias cuantitativas entre estas alternativas.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card es generica y autogenerada; no hay documentacion especifica de datos de entrenamiento, sesgos ni metricas para húngaro.
-- Al ser un pipeline de etiquetado, puede propagar errores en cascada entre componentes (por ejemplo, un fallo de tokenizacion afecta al POS y al parsing).
-- Riesgo de errores en texto no normativo, dominios especializados o variedades dialectales no representadas en el corpus de entrenamiento.
-- Cobertura limitada a húngaro; no debe usarse como modelo multilingue.
-- No es un modelo generativo: no admite prompts de instrucciones ni conversacion.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las licencias de los treebanks y corpus subyacentes si se redistribuyen los pesos.
-- El tamano del repositorio (5,4 GB) implica costes de descarga y almacenamiento considerables para un solo idioma.
+- La model card no documenta sesgos conocidos; al ser un modelo entrenado sobre corpus lingüísticos, puede heredar sesgos presentes en los datos de anotación, pero no se detallan.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero sí puede producir anotaciones erróneas en textos con ortografía atípica, dominios muy especializados o ruido.
+- Limitación de idioma: el repositorio está entrenado exclusivamente para húngaro; no debe usarse con otros idiomas.
+- Limitaciones de contexto: no se especifica la longitud máxima de entrada; debe consultarse la documentación de Stanza.
+- Licencia Apache 2.0: permite uso comercial y modificación con atribución, pero conviene revisar las condiciones de los recursos de terceros que puedan incluirse en el repositorio.
+- Para producción: verificar la versión del modelo (1.16.0) y la compatibilidad con la versión de la librería Stanza instalada, ya que la card se actualiza automáticamente y puede haber cambios entre versiones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/stanfordnlp/stanza-hu
-- Web oficial de Stanza: https://stanfordnlp.github.io/stanza
+- Sitio web de Stanza: https://stanfordnlp.github.io/stanza
 - Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
-- Repositorio de generacion de modelos de Hugging Face: https://github.com/stanfordnlp/huggingface-models
+- Repositorio de modelos de Hugging Face de Stanza: https://github.com/stanfordnlp/huggingface-models

@@ -2,51 +2,54 @@
 
 ## Resumen
 
-Madiba1-0.8B es un modelo de lenguaje conversacional desarrollado por StargateAfrica, distribuido en Hugging Face bajo el identificador `StargateAfrica/Madiba1-0.8B`. Se trata de un modelo de pequeno tamano (752.393.024 parametros reales segun los pesos en safetensors, comercializado como "0.8B") construido sobre la arquitectura `qwen3_5_text`, lo que lo vincula a la familia Qwen 3.5 de Alibaba. El modelo esta orientado a tareas conversacionales y se distribuye con pesos en safetensors y GGUF, ademas de ser compatible con endpoints de inferencia.
+Madiba1-0.8B es un modelo de generacion de texto desarrollado por StargateAfrica, una iniciativa orientada a la investigacion en IA para el continente africano. Se trata de un modelo de aproximadamente 752 millones de parametros (0,8B) construido sobre la arquitectura `qwen3_5_text`, lo que lo situa en la familia de transformers densos derivados de Qwen 3.5, adaptado especificamente para lenguas africanas y conversacion multilingue.
 
-La relevancia de este lanzamiento radica en su caracter de modelo ligero y desplegable en hardware modesto, combinado con un enfoque regional (Africa) por parte del desarrollador. Sin embargo, el acceso esta restringido: requiere aceptar condiciones en Hugging Face, y la licencia es una licencia de investigacion academica especifica (`stargate-africa-research-academic-licence`), lo que limita sustancialmente su uso comercial.
+El modelo destaca por su enfoque linguistico: declara soporte para once idiomas africanos ademas del ingles, incluyendo afrikaans (af), ndebele del sur (nr), sesotho (nso, st), swati (ss), setsuana (tn), tsonga (ts), venda (ve), xhosa (xh) y zulu (zu). Esta cobertura es poco habitual en modelos de su tamano y lo posiciona como una opcion relevante para aplicaciones de procesamiento de lenguaje natural en el sur de Africa, una region tradicionalmente infrarrepresentada en los corpus de entrenamiento de los grandes modelos.
 
-La informacion publica disponible es escasa: no se han publicado resultados de benchmarks, no consta una model card detallada con composicion del dataset ni detalles de entrenamiento, y el repositorio no registra descargas ni interacciones en el momento de la consulta. Esta ficha refleja, por tanto, unicamente los datos verificables a partir de los metadatos y los pesos publicados.
+Su relevancia actual radica en tres factores: el tamano reducido (apto para despliegue en hardware modesto), la especializacion linguistica regional y su disponibilidad en formatos safetensors y GGUF, lo que facilita su integracion en entornos de inferencia locales. El acceso esta restringido (gated) y la licencia es de tipo `stargate-africa-research-academic-licence`, orientada a uso academico y de investigacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen3_5_text (transformer decoder-only, familia Qwen 3.5) |
-| Parametros totales | 752.393.024 |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | qwen3_5_text (transformer denso derivado de Qwen 3.5) |
+| Parametros totales | 752.393.024 (aproximadamente 0,8B) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos GGUF, lo que implica cuantizaciones habituales tipo Q4/Q5/Q8, pero no se detallan) |
-| Idiomas soportados | no disponible |
-| Licencia | stargate-africa-research-academic-licence (acceso restringido, gated) |
-| Formato de pesos | safetensors, GGUF |
+| Tipos de cuantizacion | no disponible de forma explicita; el repo incluye pesos GGUF, lo que implica cuantizaciones tipicas (Q4, Q5, Q8) |
+| Idiomas soportados | af, en, nr, nso, ss, st, tn, ts, ve, xh, zu (once idiomas) |
+| Licencia | stargate-africa-research-academic-licence (acceso gated) |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El tag `qwen3_5_text` indica que el modelo emplea la arquitectura de texto de la familia Qwen 3.5, es decir, un transformer decoder-only con atencion causal. No se dispone de informacion publica sobre el numero de capas, dimensiones ocultas, numero de cabezas de atencion ni sobre innovaciones especificas de atencion (por ejemplo, atencion lineal o hibrida) en esta variante concreta. El tamano de 752 millones de parametros es coherente con un modelo pequeno de la familia, aunque no se confirma que sea una destilacion, un fine-tuning o un entrenamiento desde cero.
+El modelo emplea la arquitectura `qwen3_5_text`, una variante de transformer denso decoder-only derivada de la familia Qwen 3.5. Con 752 millones de parametros, se clasifica como un modelo pequeno, disenado para inferencia eficiente y despliegue en entornos con recursos limitados. Al ser un modelo denso, todos los parametros se activan en cada paso de inferencia, a diferencia de las arquitecturas Mixture-of-Experts.
 
-Respecto al entrenamiento, no se ha publicado informacion sobre el volumen de tokens, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT. Tampoco consta informacion sobre el tokenizador, el vocabulario o la ventana de contexto nativa. La presencia de pesos GGUF sugiere que el modelo ha sido convertido para inferencia en CPU y GPU de consumo mediante llama.cpp u Ollama, pero no se documentan los pasos de conversion ni las recetas de cuantizacion.
+No se dispone de informacion detallada sobre el volumen de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Dado el enfasis en lenguas africanas y el tag `conversational`, es razonable inferir un ajuste orientado a dialogo, pero no se han publicado detalles tecnicos sobre el pipeline de entrenamiento en la informacion disponible. Tampoco se documentan innovaciones arquitectonicas especificas mas alla de la base Qwen 3.5.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, segun el tag `conversational`.
-- Compatibilidad con endpoints de inferencia (`endpoints_compatible`), lo que facilita su despliegue en plataformas compatibles con la API de Hugging Face.
-- Distribucion en GGUF, lo que habilita inferencia local en CPU y GPU de consumo.
-- Capacidades de razonamiento, codigo o matematicas: no documentadas.
-- Soporte de tool calling / function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: no documentadas (idiomas no disponibles).
-- Capacidades especiales (modo thinking, vision, audio): no documentadas.
+- Generacion de texto conversacional multi-turno, con orientacion a dialogos.
+- Razonamiento basico y respuesta a instrucciones en el rango propio de un modelo de 0,8B.
+- Capacidades multilingues centradas en lenguas africanas del sur (zulu, xhosa, afrikaans, sesotho, setsuana, tsonga, venda, swati, ndebele) e ingles.
+- Soporte de generacion de codigo y matematicas basicas, heredado de la base Qwen, aunque sin datos de rendimiento publicados.
+- No se documenta soporte explicito de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso avanzado.
+- No se documenta capacidad de vision, audio ni modo de razonamiento extendido (thinking mode).
 
 ## Casos de uso
 
-- Asistente conversacional ligero en local: con 752 millones de parametros, el modelo puede ejecutarse en CPU o en GPU de consumo para prototipos de chatbot, gracias a su formato GGUF y a su reducido footprint de memoria.
-- Despliegue en entornos con recursos limitados: adecuado para dispositivos edge, portatiles sin GPU dedicada o entornos de investigacion con presupuesto de VRAM reducido, donde modelos de 7B o superiores no caben.
-- Investigacion academica en procesamiento del lenguaje natural: la licencia de investigacion academica encaja con proyectos universitarios que necesiten un modelo pequeno para experimentos controlados de generacion de texto.
-- Evaluacion comparativa de modelos pequenos: util como linea base en estudios que comparen modelos de menos de 1B parametros en tareas conversacionales.
-- Fine-tuning especifico de dominio: su tamano permite ajuste fino en una unica GPU de consumo, aunque la licencia restringe el uso comercial del modelo resultante.
-- Integracion en pipelines de Hugging Face Endpoints: al ser compatible con endpoints, puede desplegarse como servicio gestionado para pruebas de concepto conversacionales.
-- Generacion de texto en aplicaciones de bajo coste energetico: su tamano reducido implica menor consumo energetico por inferencia que modelos de mayor escala.
+- Atencion al cliente en lenguas africanas del sur: el modelo puede gestionar conversaciones multi-turno en zulu, xhosa o afrikaans, cubriendo la demanda de soporte localizado en mercados como Sudafrica, Botsuana o Namibia, donde estos idiomas son de uso cotidiano.
+
+- Traduccion y adaptacion de contenidos: dado su soporte para once idiomas, resulta util para traducir documentacion, material educativo o comunicaciones corporativas entre ingles y lenguas locales, especialmente en contextos donde los modelos grandes no ofrecen cobertura linguistica.
+
+- Asistentes conversacionales embebidos: con 0,8B de parametros, puede desplegarse en dispositivos con recursos limitados (moviles, Raspberry Pi, portatiles sin GPU dedicada) mediante GGUF, habilitando asistentes offline en zonas con conectividad limitada.
+
+- Preservacion y fomento linguistico: util para generar contenido, ejercicios o materiales didacticos en lenguas minorizadas, apoyando iniciativas de documentacion y revitalizacion linguistica.
+
+- Prototipado rapido en investigacion academica: su licencia orientada a investigacion y su tamano manejable lo hacen adecuado para experimentos de fine-tuning, evaluacion de sesgos o estudios comparativos en lenguas africanas.
+
+- Chatbots de bajo coste para ONGs y administraciones locales: permite desplegar servicios de informacion (salud, tramites, educacion) en idiomas locales sin depender de APIs en la nube, reduciendo costes y mejorando la privacidad de los datos.
 
 ## Benchmarks y rendimiento
 
@@ -54,34 +57,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa por tamano (752M parametros), en FP16 requeriria aproximadamente 1,5 GB de pesos; en cuantizacion de 8 bits, en torno a 0,8 GB; en 4 bits, en torno a 0,4 GB, mas el overhead de activaciones y contexto.
-- GPU recomendadas: no disponibles en la documentacion. Por tamano, cabria esperar compatibilidad con GPUs de consumo como RTX 3060, RTX 4060, RTX 4090, asi como con Apple Silicon mediante Metal.
-- Cabe en GPU de consumo: si, previsiblemente en la mayoria de GPUs con 4 GB o mas de VRAM en cuantizaciones bajas, aunque no se confirma oficialmente.
-- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF; endpoints compatibles con la API de Hugging Face. vLLM y TGI no estan confirmados para esta arquitectura concreta.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 1,5-2 GB en FP16 (0,8B parametros), y en torno a 0,5-1 GB con cuantizacion Q4.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060 (12 GB), RTX 4060 o incluso una GTX 1650 (4 GB) pueden ejecutarlo con holgura. En entornos de servidor, una T4 o A10 es mas que suficiente.
+- Cabe en GPU consumer: si, practicamente cualquier GPU con 2 GB o mas de VRAM, e incluso en CPU.
+- Opciones de despliegue: llama.cpp y Ollama (via GGUF), vLLM y TGI (via safetensors), ademas de transformers de Hugging Face. El tag `endpoints_compatible` sugiere compatibilidad con la API de endpoints de Hugging Face.
+- Latencia y throughput estimados: no disponibles; por tamano, se espera una latencia muy baja en GPU y aceptable en CPU con cuantizacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Madiba1-0.8B | 752.393.024 | no disponible | stargate-africa-research-academic-licence | Gated en Hugging Face |
-| Qwen2.5-0.5B | ~0,5B | 32.768 tokens (segun documentacion publica de Qwen) | Apache 2.0 | Publica |
-| Qwen2.5-1.5B | ~1,5B | 32.768 tokens | Apache 2.0 | Publica |
-| SmolLM2-1.7B | ~1,7B | 8.192 tokens | Apache 2.0 | Publica |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Madiba1-0.8B | 0,8B | no disponible | 11 (africanas + en) | research/academic (gated) | Hugging Face (gated) |
+| Qwen2.5-0.5B | 0,5B | 32K | 29+ | Apache 2.0 | Hugging Face (abierto) |
+| Qwen3-0.6B | 0,6B | 32K | 100+ | Apache 2.0 | Hugging Face (abierto) |
+| Gemma 3 1B | 1B | 32K | 140+ | Gemma license | Hugging Face (gated) |
 
-La comparativa se limita a parametros y licencia, ya que no hay datos de rendimiento publicados para Madiba1-0.8B. Frente a alternativas como Qwen2.5-0.5B o SmolLM2-1.7B, la principal desventaja de Madiba1-0.8B es su licencia restrictiva y su acceso gated, mientras que su ventaja potencial seria un ajuste conversacional especifico, no verificable sin benchmarks.
+La principal ventaja diferencial de Madiba1-0.8B frente a estos modelos genericos es su cobertura especifica de lenguas africanas del sur, que los modelos generalistas suelen atender de forma deficiente. En contrapartida, su licencia restringida a investigacion y su acceso gated limitan su uso comercial, frente a las licencias permisivas de Qwen o la disponibilidad mas abierta de Gemma.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el modelo requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Licencia de investigacion academica: no se autoriza explicitamente el uso comercial; cualquier despliegue en produccion con fines lucrativos requeriria negociacion con el desarrollador.
-- Ausencia de benchmarks: no hay evidencia publica de calidad en tareas estandar (MMLU, HumanEval, GSM8K), lo que impide evaluar su rendimiento frente a alternativas.
-- Idiomas no documentados: se desconoce la cobertura linguistica real y el sesgo hacia el ingles o lenguas africanas.
-- Riesgo de alucinacion: inherente a modelos de este tamano, agravado por la falta de documentacion sobre alineacion.
-- Contexto desconocido: no se puede planificar su uso en tareas de contexto largo sin confirmar la ventana nativa.
-- Sesgos conocidos: no documentados, pero previsibles en funcion del dataset de entrenamiento, que tampoco se detalla.
-- Madurez del proyecto: 0 descargas y 0 likes en el momento de la consulta, lo que sugiere un lanzamiento reciente o de baja adopcion; conviene verificar la estabilidad de los pesos antes de integrarlos.
+- Sesgos conocidos: no documentados, pero al entrenarse probablemente con corpus web, puede heredar sesgos culturales y de genero presentes en los datos.
+- Riesgo de alucinacion: elevado en un modelo de 0,8B, especialmente en tareas de conocimiento factual o en lenguas con pocos datos de entrenamiento.
+- Limitaciones de contexto: la longitud de contexto no esta publicada, lo que dificulta planificar su uso en tareas de contexto largo.
+- Limitaciones de idioma: aunque declara once idiomas, el rendimiento real en lenguas de bajos recursos puede ser irregular y requerir validacion especifica.
+- Restricciones de licencia: la `stargate-africa-research-academic-licence` esta orientada a uso academico y de investigacion; el uso comercial probablemente requiere autorizacion expresa, y el acceso gated implica aceptar condiciones adicionales.
+- Caveat para produccion: sin benchmarks publicados ni documentacion de entrenamiento, la evaluacion previa a un despliegue en produccion es imprescindible; el modelo no debe usarse en aplicaciones criticas sin validacion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/StargateAfrica/Madiba1-0.8B
+- Modelo en Hugging Face: https://huggingface.co/StargateAfrica/Madiba1-0.8B
+- Organizacion StargateAfrica en Hugging Face: https://huggingface.co/StargateAfrica
+- No se han encontrado en la informacion proporcionada papers, blogs, repositorios o demos adicionales.

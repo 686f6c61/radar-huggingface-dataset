@@ -2,105 +2,85 @@
 
 ## Resumen
 
-`soc-triage-nemotron-bolt-e4b-lora-peft` es un adaptador LoRA en formato PEFT publicado por el usuario infosecn1nja, pensado para triaje de alertas en un centro de operaciones de seguridad (SOC). No es un modelo completo: se aplica sobre `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16`, un modelo de la familia Nemotron 3.5 de NVIDIA, y su función es especializar ese modelo base en la clasificación y el enrutado de alertas de seguridad.
+El modelo `infosecn1nja/soc-triage-nemotron-bolt-e4b-lora-peft` es un adaptador LoRA (PEFT) publicado por el usuario infosecn1nja, diseñado para el triaje de alertas en centros de operaciones de seguridad (SOC, Security Operations Center). No se trata de un modelo completo, sino de un adaptador de bajo rango que se aplica sobre el modelo base `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16`, un transformer de la familia Nemotron de NVIDIA.
 
-El artefacto es una conversión del adaptador original en formato MLX (`infosecn1nja/soc-triage-nemotron-bolt-e4b-lora`) a PEFT, con el objetivo de poder servirlo en vLLM y SGLang mediante soporte nativo de LoRA. Para reproducir el delta del adaptador MLX se fija `rank=8` y `lora_alpha=160`, equivalente a la escala 20 de MLX multiplicada por el rank.
+El adaptador se ha convertido desde un formato MLX (Apple Silicon) a safetensors para su uso con los motores de inferencia vLLM y SGLang, lo que indica que el objetivo es el despliegue en producción sobre GPUs. El rango es 8 y el alpha 160 (equivalente a un scale de 20 en MLX), con módulos objetivo que incluyen proyecciones de atención y MLP, además de compuertas y proyecciones específicas de la arquitectura del modelo base.
 
-Su relevancia es acotada pero práctica: permite desplegar un modelo especializado en triaje SOC sobre infraestructura de serving estándar (API compatible con OpenAI) sin reentrenar ni fusionar pesos. El propio autor lo marca como artefacto experimental de serving, todavía no validado en GPU, por lo que requiere pasar un test de humo antes de cualquier uso real.
+La relevancia de esta ficha es limitada: el repositorio tiene 7 descargas y 0 likes, no incluye datos de entrenamiento, benchmarks ni documentación sobre el dataset utilizado. Se trata de un artefacto experimental de un autor individual, no de un modelo de referencia. La información disponible se limita a los metadatos de Hugging Face y a la model card, que únicamente describe los parámetros del adaptador y el comando de despliegue en vLLM.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre un transformer decoder-only; arquitectura interna del modelo base no disponible |
-| Parámetros totales | No disponible. El adaptador es de rank 8; el número exacto de parámetros del adaptador y del modelo base no se documenta |
-| Parámetros activos | No disponible (no se confirma si el modelo base es MoE) |
-| Longitud de contexto | 4096 tokens en la configuración de servicio de ejemplo (`--max-model-len 4096` en vLLM, `--context-length 4096` en SGLang); máximo nativo del modelo base no disponible |
-| Tipos de cuantización | No disponible. El adaptador se publica en safetensors y los ejemplos de serving usan `--dtype bfloat16` |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | OpenMDW 1.1 (`license: other`, `license_name: openmdw-1.1`) |
-| Formato de pesos | safetensors (adaptador LoRA PEFT), compatible con vLLM y SGLang |
-| Modelo base | `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16` (relación: adapter) |
-| Rank / alpha LoRA | 8 / 160 (equivalente a escala MLX 20 × rank 8) |
-| Módulos objetivo | `q_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`, `per_layer_input_gate`, `per_layer_projection` |
-| Backends soportados | vLLM (`--enable-lora --max-lora-rank 8`), SGLang (`--enable-lora --max-lora-rank 8`) |
-| Tamaño del repositorio | 0.0 GB (solo pesos del adaptador) |
+| Arquitectura | Adaptador LoRA sobre transformer denso (modelo base Nemotron-3.5-Bolt-E4B) |
+| Parametros totales | No disponible (el adaptador LoRA no declara recuento; el base es E4B, sin cifra exacta publicada) |
+| Parametros activos | No aplica (no es MoE según la información disponible) |
+| Longitud de contexto | No disponible (heredada del modelo base, sin dato publicado) |
+| Tipos de cuantizacion | No disponible (el adaptador es safetensors en BF16; el base admite cuantización pero no se especifica) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | OpenMDW 1.1 (license: other) |
+| Formato de pesos | safetensors (PEFT LoRA) |
+| Rango LoRA | 8 |
+| Alpha LoRA | 160 (scale MLX 20 × rank 8) |
+| Módulos objetivo | down_proj, gate_proj, o_proj, per_layer_input_gate, per_layer_projection, q_proj, up_proj |
+| Librería | peft |
+| Modelo base | nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene únicamente el delta LoRA, no pesos completos. La conversión desde MLX a PEFT mantiene el mismo conjunto de módulos objetivo, que abarca las proyecciones de atención (`q_proj`, `o_proj`) y del bloque MLP (`gate_proj`, `up_proj`, `down_proj`), además de dos módulos propios de la arquitectura del modelo base (`per_layer_input_gate`, `per_layer_projection`). La presencia de estas dos últimas capas indica que el modelo base incorpora mecanismos de proyección y compuerta por capa que se salen del esquema transformer estándar, aunque la model card no detalla la arquitectura interna.
+El adaptador es un LoRA de rango 8 con alpha 160 aplicado sobre siete tipos de módulos del modelo base: las proyecciones de atención (`q_proj`, `o_proj`), las proyecciones MLP (`gate_proj`, `up_proj`, `down_proj`) y dos módulos específicos de la arquitectura Nemotron (`per_layer_input_gate`, `per_layer_projection`). El alpha elevado respecto al rango (ratio 20) sugiere un ajuste agresivo de los pesos, típico de entrenamientos cortos o de adaptaciones de comportamiento muy dirigidas.
 
-No hay información publicada sobre el dataset de entrenamiento, el número de tokens, la composición de los datos ni si se aplicaron técnicas de alineamiento como RLHF o DPO. Por el nombre del adaptador se deduce un ajuste supervisado orientado a triaje de alertas SOC con salida estructurada en JSON, pero esto no está documentado por el autor. Tampoco se especifican hiperparámetros de entrenamiento más allá del rank y el alpha usados para la conversión.
+No se dispone de información sobre el dataset de entrenamiento, el número de tokens, la composición de los datos, ni si se aplicaron técnicas de RLHF o DPO. La model card indica únicamente que el adaptador se convirtió desde `outputs/lora-pilot/adapters.safetensors` en formato MLX, lo que apunta a un entrenamiento piloto realizado en Apple Silicon y posteriormente exportado para inferencia en GPU. No se documenta ninguna innovación técnica adicional más allá de la conversión de formato MLX a safetensors para vLLM/SGLang.
 
 ## Capacidades
 
-- Triaje de alertas de seguridad: clasificación y enrutado de alertas procedentes de un SOC, con expectativa de salida JSON validable.
-- Salida estructurada: el protocolo de validación del autor exige un 100 % de respuestas JSON parseables y cero rechazos del guardrail.
-- Serving vía API compatible con OpenAI: se integra con vLLM y SGLang como módulo LoRA adicional sobre el modelo base, sin fusionar pesos.
-- Integración con harness: el adaptador está pensado para ejecutarse con `scripts/serve.py` del propio autor, configurable mediante variables de entorno (`SOC_BACKEND=llm`, `SOC_LLM_BASE_URL`, `SOC_LLM_MODEL`).
-- Multilingüe: no disponible; el modelo declara únicamente inglés.
-- Tool calling / function calling: no documentado.
-- Capacidades de agente o razonamiento multi-paso: no documentadas.
-- Visión, audio o modo de razonamiento explícito: no documentado.
-- Generación de texto general: heredada del modelo base, pero el adaptador está especializado y no se han publicado evaluaciones de capacidades generales.
+- Generación de texto orientada al triaje de alertas de seguridad (clasificación y priorización de alertas SOC).
+- Formato de adaptador PEFT compatible con vLLM y SGLang mediante `--enable-lora`.
+- Especialización declarada en security-operations, soc y alert-triage según los tags del repositorio.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: solo inglés declarado.
+- Capacidades especiales (thinking mode, visión, audio): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Triaje automático de alertas SIEM: el adaptador recibe el texto de una alerta (regla, host, usuario, IPs) y devuelve una clasificación estructurada en JSON que un orquestador puede usar para asignar severidad y cola de trabajo. La ventana de 4096 tokens configurada es suficiente para alertas con su contexto inmediato.
-- Enrutado a equipos de respuesta: a partir de la categoría devuelta, el SOC puede dirigir el caso a análisis de malware, identity, red o cumplimiento, reduciendo el tiempo de primera respuesta humana.
-- Normalización y enriquecimiento de tickets: uso del modelo como paso previo a la creación del ticket, generando campos consistentes (categoría, táctica MITRE si el adaptador la aprende, prioridad) mediante salida JSON.
-- Filtrado de falsos positivos en pipelines de detección: integrado como etapa de scoring tras las reglas de detección, descartando alertas de baja señal antes de que lleguen al analista.
-- Servicio interno multiinquilino con LoRA dinámico: al ser un adaptador PEFT, vLLM permite cargarlo junto al modelo base y servirlo bajo un nombre de modelo distinto (`--served-model-name soc-triage`), lo que facilita versionar el especialista sin duplicar pesos en VRAM.
-- Evaluación y regresión de modelos de seguridad: el harness incluido permite comparar el adaptador contra un conjunto dorado de alertas antes de desplegarlo, útil en un pipeline de CI de modelos.
-- Prototipado en local: al requerir solo el modelo base más un delta pequeño, se puede experimentar en una estación de trabajo con una sola GPU si el modelo base cabe en memoria.
+- Triaje automatizado de alertas SOC: el adaptador se aplica sobre el modelo base para clasificar y priorizar alertas de seguridad entrantes, reduciendo la carga manual del analista de nivel 1. Es adecuado por su especialización declarada en alert-triage.
+- Enriquecimiento de tickets de seguridad: integrado en un pipeline que recibe alertas de un SIEM y genera una evaluación inicial (severidad, categoría, siguiente paso), usando el adaptador sobre vLLM para servir múltiples peticiones concurrentes.
+- Despliegue en infraestructura existente con vLLM: al ser un LoRA de rango 8, se puede cargar junto al modelo base en el mismo servidor vLLM mediante `--lora-modules`, sin duplicar los pesos del base y permitiendo alternar entre el modelo original y el adaptador.
+- Pruebas de concepto en Apple Silicon: el adaptador se entrenó originalmente en MLX, por lo que puede reutilizarse en flujos de experimentación en Mac antes de exportarlo a GPU, útil para equipos que prototipan en local.
+- Evaluación comparativa de adaptadores de seguridad: sirve como artefacto de referencia para comparar el comportamiento del modelo base frente al ajustado en tareas de triaje, midiendo si el LoRA mejora la clasificación de alertas.
+- Integración en SGLang para serving de baja latencia: la compatibilidad declarada con SGLang permite desplegarlo en entornos que ya usan ese motor para cargas de trabajo de generación de texto con adaptadores.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la información disponible.
 
-El autor define un protocolo de validación cualitativo, no un benchmark: ejecutar `scripts/serving_smoke.py` contra vLLM o SGLang y exigir un 100 % de salida JSON válida, cero rechazos del guardrail y concordancia con el conjunto dorado antes de considerar el adaptador apto. No se aportan métricas de precisión, F1, latencia ni throughput.
-
 ## Requisitos de hardware
 
-- El adaptador en sí ocupa prácticamente nada (repositorio de 0.0 GB); el coste real de VRAM lo determina el modelo base completo en BF16.
-- VRAM estimada: no disponible con exactitud. Si el modelo base confirma los ~4B parámetros que sugiere la nomenclatura "E4B", en BF16 necesitaría alrededor de 8 GB solo para pesos, más caché KV para 4096 tokens; con cuantización de 4 bits bajaría aproximadamente a 2,5-3 GB. Son estimaciones, no datos publicados.
-- GPU recomendadas: no disponibles. Para servir en BF16 con vLLM o SGLang se recomienda una GPU de centro de datos (A100, H100, L40S) o, si el tamaño es realmente de 4B, una RTX 4090 o RTX 3090 con 24 GB es suficiente en la práctica.
-- Cabe en GPU de consumo: probablemente sí en el rango de 12-24 GB si el modelo base es de ~4B en BF16; no confirmado por el autor.
-- Opciones de despliegue: vLLM (`--enable-lora --max-lora-rank 8 --max-model-len 4096 --dtype bfloat16`) y SGLang (`--enable-lora --max-lora-rank 8 --context-length 4096`). No se documenta soporte para llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El autor advierte que el artefacto no se ha validado todavía en una máquina con GPU.
+- El adaptador LoRA en sí ocupa un espacio mínimo (el repositorio reporta 0.0 GB), pero requiere cargar el modelo base `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16` en memoria.
+- VRAM estimada para inferencia: no disponible, al no publicarse el número exacto de parámetros del modelo base. Al ser un modelo etiquetado como E4B en BF16, se espera que requiera una GPU con suficiente memoria para pesos en BF16 más caché KV, pero no se dispone de cifra concreta.
+- GPU recomendadas: no disponible en la información proporcionada. Por el tamaño del base, es probable que requiera GPUs de datacenter (A100, H100) o GPUs consumer de gama alta, pero no se confirma.
+- ¿Cabe en consumer GPU?: no disponible.
+- Opciones de despliegue: vLLM (`--enable-lora --max-lora-rank 8 --lora-modules soc-triage=...`) y SGLang, según la model card.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Estado |
-|---|---|---|---|---|---|
-| `soc-triage-nemotron-bolt-e4b-lora-peft` | Adaptador LoRA PEFT para vLLM/SGLang | Rank 8; total no disponible | 4096 configurados en serving | OpenMDW 1.1 | Experimental, sin validar en GPU |
-| `infosecn1nja/soc-triage-nemotron-bolt-e4b-lora` | Adaptador LoRA en formato MLX | Rank 8 (escala 20) | No disponible | No disponible en la información | Origen de la conversión, orientado a Apple Silicon |
-| `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16` | Modelo base completo | No disponible | No disponible | No disponible en la información | Modelo generalista; el adaptador lo especializa |
-| Otros adaptadores de triaje SOC | No disponible | No disponible | No disponible | No disponible | No se han identificado alternativas comparables en la información disponible |
-
-No se dispone de datos de rendimiento que permitan una comparación cuantitativa con alternativas de la misma categoría.
+No disponible. No se han identificado en la información proporcionada adaptadores LoRA comparables de triaje SOC sobre la misma familia de modelos base, ni se dispone de datos de rendimiento para establecer una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Estado experimental: el autor indica explícitamente que el artefacto no se ha validado en un host con GPU y que debe pasarse el test de humo antes de usarlo.
-- Dependencia total del modelo base: cualquier sesgo, alucinación o limitación del modelo NVIDIA subyacente se hereda; el adaptador no corrige esos comportamientos.
-- Salida JSON no garantizada por diseño: la validez estricta del JSON solo se comprueba en el protocolo de validación, no está impuesta por el decoder; conviene añadir un validador y un reintento en producción.
-- Idioma: solo inglés declarado. El uso en castellano no está soportado ni evaluado.
-- Contexto limitado a 4096 tokens en la configuración de ejemplo; alertas con volcados largos de logs pueden requerir truncado o resumen previo.
-- Sin métricas publicadas: no hay evidencia cuantitativa de precisión en triaje, tasa de falsos positivos ni comportamiento frente a alertas adversariales.
-- Riesgo de alucinación relevante en dominio de seguridad: una categorización errónea puede degradar la priorización de incidentes; se recomienda uso como asistencia con revisión humana.
-- Licencia OpenMDW 1.1: es una licencia de pesos abiertos con términos propios; deben revisarse las condiciones de uso comercial y de redistribución, así como las del modelo base, antes de desplegar en producción.
-- Sin soporte documentado para llama.cpp, Ollama o TGI; el adaptador está atado a vLLM y SGLang.
-- Trazabilidad escasa: repositorio sin descargas ni valoraciones, creado y actualizado el mismo día, sin documentación del dataset de entrenamiento.
+- El repositorio no documenta el dataset de entrenamiento, el proceso de anotación ni la metodología de evaluación, por lo que no es posible validar la calidad del ajuste.
+- Es un adaptador experimental de un autor individual, con 7 descargas y 0 likes: no hay evidencia de uso en producción ni validación por terceros.
+- Solo soporta inglés; no se declara soporte multilingüe.
+- Riesgo de alucinación inherente al modelo base, no evaluado para este adaptador en el dominio de seguridad.
+- La licencia OpenMDW 1.1 (license: other) debe revisarse antes de uso comercial; no se garantiza compatibilidad con todos los entornos corporativos.
+- El alpha de 160 sobre rango 8 puede producir un ajuste muy agresivo que degrade el comportamiento general del modelo base fuera del dominio de triaje.
+- No se especifica la longitud de contexto efectiva del adaptador ni si el entrenamiento respetó la ventana completa del base.
+- Al ser un LoRA, cualquier limitación del modelo base (sesgos, idioma, contexto) se hereda directamente.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/infosecn1nja/soc-triage-nemotron-bolt-e4b-lora-peft
+- Hugging Face: https://huggingface.co/infosecn1nja/soc-triage-nemotron-bolt-e4b-lora-peft
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16
-- Adaptador original en formato MLX: https://huggingface.co/infosecn1nja/soc-triage-nemotron-bolt-e4b-lora
 - Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
-- NVIDIA Developer, familia Nemotron: https://developer.nvidia.com/topics/ai/nemotron
-- Wikipedia, Nemotron: https://en.wikipedia.org/wiki/Nemotron
-- Nemotron en AI Wiki (Miraheze): https://ai.miraheze.org/wiki/Nemotron
-- Artículo sobre la generación Nemotron 3.5: https://tech-insider.org/nvidia-nemotron-3-5-three-models-2026/
-- Guía de modelos Nemotron: https://www.logeshwaran.org/2026/10/what-is-nvidia-nemotron-every-model.html

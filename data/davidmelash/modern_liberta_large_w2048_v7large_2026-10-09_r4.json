@@ -64,6 +64,66 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": []
+  "benchmarks": [
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "Macro F1 (relaxed, IoU >= 0.5)",
+      "value": 0.9523
+    },
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "Macro precision (relaxed)",
+      "value": 0.9754
+    },
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "Macro recall (relaxed)",
+      "value": 0.9316
+    },
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "Macro F1 (strict, exact boundaries)",
+      "value": 0.92
+    },
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "F1 ОСОБА (relaxed)",
+      "value": 0.9963
+    },
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "F1 АДРЕСА (relaxed)",
+      "value": 0.9741
+    },
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "F1 НОМЕР (relaxed)",
+      "value": 0.9564
+    },
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "F1 ІНФОРМАЦІЯ (relaxed)",
+      "value": 0.8825
+    }
+  ],
+  "sources": [
+    {
+      "title": "Free Budgeting Printables: Expenses, Goals, & Monthly Budget",
+      "url": "https://www.thehousewifemodern.com/blog/free-budgeting-printables/",
+      "snippet": "Free printable budgeting printables This is actually a two-page template (the second page is room for more expenses). The image …Read more"
+    },
+    {
+      "title": "20 Amazing Free Budget Printables That Make Saving ... - LogicalDollar",
+      "url": "https://logicaldollar.com/free-budget-printables/",
+      "snippet": "Jun 8, 2026 · Best free budget printables I’ve rounded up the best free budget templates from trusted personal finance experts …Read more"
+    }
+  ]
 }

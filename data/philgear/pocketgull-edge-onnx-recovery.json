@@ -52,32 +52,36 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Air-Gapped Edge Runtime & Low-Latency Fallback",
+      "dataset": "PocketGull Clinical Verification Suite (Inspect AI)",
+      "metric": "Protocol Accuracy",
+      "value": 0.965
+    },
+    {
+      "task": "Air-Gapped Edge Runtime & Low-Latency Fallback",
+      "dataset": "PocketGull Clinical Verification Suite (Inspect AI)",
+      "metric": "HIPAA Safe Harbor Redaction",
+      "value": 0.981
+    },
+    {
+      "task": "Air-Gapped Edge Runtime & Low-Latency Fallback",
+      "dataset": "PocketGull Clinical Verification Suite (Inspect AI)",
+      "metric": "ISMP Safety Audit Rate",
+      "value": 0.97
+    }
+  ],
   "sources": [
     {
-      "title": "Mother’s Day 2027 in Canada - timeanddate.com",
-      "url": "https://www.timeanddate.com/holidays/canada/mother-day",
-      "snippet": "Many Canadians celebrate Mother’s Day by showing their appreciation for mothers or mother figures. The Mother’s Day date in …"
+      "title": "Welcome to ZK Nation",
+      "url": "https://docs.zknation.io/",
+      "snippet": "ZK Nation unites chains, builders, and operators to govern and grow the ZKsync Protocol—connecting public and private ledgers in a …Read more"
     },
     {
-      "title": "Year 2026 Calendar – Canada - timeanddate.com",
-      "url": "https://www.timeanddate.com/calendar/?country=27",
-      "snippet": "Tools Years with Same Calendar as 2026 Customization Forms Customize this calendar–large – advanced form with more choices …"
-    },
-    {
-      "title": "Mother's Day 2027 in the US - timeanddate.com",
-      "url": "https://www.timeanddate.com/holidays/us/mothers-day",
-      "snippet": "Mother's Day in the United States celebrates motherhood on the second Sunday of May. A day to honor mothers, grandmothers, …"
-    },
-    {
-      "title": "Mother’s Day - timeanddate.com",
-      "url": "https://www.timeanddate.com/holidays/common/mother-day",
-      "snippet": "Mother’s Day is a special day to honor mothers and motherhood, including stepmothers, grandmothers, mothers-in-law, guardians, …"
-    },
-    {
-      "title": "Year 2011 Calendar – Canada - timeanddate.com",
-      "url": "https://www.timeanddate.com/calendar/?year=2011&country=27",
-      "snippet": "Canada 2011 – Calendar with holidays. Yearly calendar showing months for the year 2011. Calendars – online and print friendly – for …"
+      "title": "Best ZK Rollup Projects: Top 7 Zero Knowledge Coins (2026)",
+      "url": "https://walletreviewer.com/crypto-zk-rollup-projects/",
+      "snippet": "Sep 4, 2026 · Popular ZK Rollup projects in the crypto space are Loopring (LRC), ImmutableX (IMX), Syscoin (SYS), and Polygon …Read more"
     }
   ]
 }

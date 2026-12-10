@@ -1,0 +1,46 @@
+{
+  "schema": 2,
+  "id": "dougalldeepmind/2026-12-10-qwen36-0-plain-noagent",
+  "slug": "dougalldeepmind-2026-12-10-qwen36-0-plain-noagent",
+  "author": "dougalldeepmind",
+  "url": "https://huggingface.co/dougalldeepmind/2026-12-10-qwen36-0-plain-noagent",
+  "created_at": "2026-12-10T19:03:16.000Z",
+  "updated_at": "2026-12-10T19:03:29.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1295140182,
+  "storage_human": "1.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "LCI 1 oder LCI 2 - Woran erkenne ich es? - MOTOR-TALK",
+      "url": "https://www.motor-talk.de/forum/lci-1-oder-lci-2-woran-erkenne-ich-es-t8532127.html",
+      "snippet": "Apr 5, 2026 · LCI 1 oder LCI 2 - Woran erkenne ich es? Liebes Motor-Talk Forum, ich bin auf der Suche nach einem neuen Auto und …Read more"
+    }
+  ]
+}

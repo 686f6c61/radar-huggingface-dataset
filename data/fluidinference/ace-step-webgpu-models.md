@@ -2,80 +2,91 @@
 
 ## Resumen
 
-Este repositorio contiene paquetes de modelos optimizados para WebGPU, que permiten ejecutar ACE-Step 1.5 Turbo en el navegador. ACE-Step es un modelo de generación de música a partir de texto y letras, desarrollado originalmente por el equipo ACE-Step. El paquete es una conversión determinista y verificada por SHA-256, creada por FluidInference para su proyecto de audio en el navegador `fluidaudio-web`. La relevancia radica en ofrecer una vía práctica para ejecutar un modelo de generación musical de calidad sin infraestructura de servidor, directamente en el cliente con aceleración por GPU. El repositorio incluye 113 archivos de pesos y 3 manifiestos, con un tamaño total de 5,7 GB, que abarcan los componentes principales del modelo: un text encoder, un LM de 5 Hz, un DiT y un VAE.
+ACE-Step 1.5 Turbo — WebGPU model packages es un repositorio de distribución de pesos, no un modelo entrenado desde cero. Contiene los paquetes binarios del modelo de generación musical ACE-Step 1.5 Turbo (desarrollado por ACE-Step) reempaquetados para su ejecución en navegador mediante WebGPU. El repositorio lo publica FluidInference como espejo verificado por SHA-256 de los artefactos generados por el conversor determinista del runtime de su port web (`fluidaudio-web`, página `/music`), originalmente producidos por Hamza Qayyum (Narcotic Software).
+
+El interés es práctico: permite ejecutar generación musical en el cliente sin backend, con pesos empaquetados en BF16/FP16 y direccionamiento por contenido. Los paquetes están divididos en tres bloques: referencia directa (codificadores, BF16 empaquetado, 58 ficheros, ~2,56 GB), DiT revisión 7 en FP16 denso (48 ficheros, ~3,02 GB) y VAE revisión 7 en FP16 (7 ficheros, ~0,17 GB), sumando 113 payloads y 3 manifiestos con 5.747.730.175 bytes (~10,5 GB de repo).
+
+La relevancia actual es que demuestra un camino reproducible para llevar un modelo de difusión/transformer musical a WebGPU con verificación criptográfica de integridad, algo poco habitual en el ecosistema de modelos de audio. No obstante, la información disponible sobre arquitectura interna, entrenamiento y evaluación es mínima: la model card describe el empaquetado, no el modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el paquete incluye componentes de ACE-Step 1.5 Turbo: text encoder, LM de 5 Hz, DiT, VAE) |
-| Parametros totales | No disponible (no se publica el número exacto de parámetros del modelo completo) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | packed-BF16 (encoders), FP16 dense (DiT y VAE), 4-bit MatMulNBits (LM de 5 Hz) |
-| Idiomas soportados | No disponible |
-| Licencia | MIT para el empaquetado y port; los pesos conservan las licencias originales de ACE-Step y Qwen (ver `THIRD_PARTY_LICENSES`) |
-| Formato de pesos | No disponible (se indica "packed-BF16" y "FP16", pero no se especifica el formato de archivo; probablemente safetensors o binarios WebGPU) |
+| Arquitectura | no disponible (modelo base ACE-Step 1.5 Turbo; el repo contiene pesos DiT + VAE + codificadores) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FP16 (DiT rev. 7 y VAE rev. 7), BF16 empaquetado (paquete de referencia) |
+| Idiomas soportados | no disponible (modelo de generación musical; la entrada textual depende del codificador del modelo base) |
+| Licencia | MIT para el port y el empaquetado; los pesos conservan los términos upstream de ACE-Step y Qwen |
+| Formato de pesos | payloads binarios direccionados por contenido con manifiestos y SHA-256 por fichero (no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no incluye información detallada sobre la arquitectura del modelo subyacente, pero según la descripción del Space asociado, ACE-Step 1.5 Turbo combina varios componentes:
+El repositorio no documenta la arquitectura del modelo subyacente. Por la composición de los paquetes se deduce una topología típica de generación musical por difusión: un backbone DiT (diffusion transformer) en FP16 denso como componente principal (~3,02 GB), un VAE en FP16 (~0,17 GB) para codificar/decodificar el espacio latente de audio, y un conjunto de codificadores de referencia en BF16 empaquetado (~2,56 GB) que incluyen el codificador de texto y material auxiliar. El manifiesto directo excluye explícitamente el material opcional de planner/semantic.
 
-- Un text encoder (Qwen3-Embedding-0.6B en fp16) que convierte el texto de entrada en estados ocultos de condicionamiento.
-- Un modelo de lenguaje de 5 Hz (ACE-Step acestep-5Hz-lm-0.6B) que genera una cadena de pensamiento corta y emite aproximadamente 50 códigos de audio por cada 10 segundos de salida.
-- Un DiT (revisión 7, en FP16 denso) que usa los códigos como hints de cross-attention para generar características acústicas a 25 Hz.
-- Un VAE (revisión 7, FP16) que expande los códigos a características acústicas finales.
-
-No se proporciona información sobre el entrenamiento, el dataset, ni el proceso de alineación (RLHF/DPO). El repositorio es un mirror de un paquete de producción generado por un convertidor determinista (`model/convert.py --profile production`), por lo que no incluye los pesos originales en su formato nativo.
+No hay información sobre volumen de datos de entrenamiento, composición del dataset, uso de RLHF/DPO ni innovaciones de atención. Lo que sí está documentado es el pipeline de empaquetado: un conversor determinista (`model/convert.py --profile production`) produce prefijos inmutables direccionados por contenido, y el runtime autentica cada fichero contra el SHA-256 de su manifiesto antes de cargarlo. El sufijo "Turbo" del modelo base sugiere destilación o reducción de pasos de muestreo, pero no se aporta detalle técnico.
 
 ## Capacidades
 
-- Generación de música a partir de descripciones de texto y letras.
-- Ejecución en navegador con WebGPU, sin necesidad de servidor dedicado.
-- Soporte de multi-turno (texto y letras) gracias a la integración con el text encoder.
-- Posible generación de música con voz (si el modelo ACE-Step lo soporta, no se detalla).
-- No se indica soporte de tool calling, agentes, ni razonamiento multi-paso más allá del chain-of-thought interno del LM de 5 Hz.
+- Generación de música y audio a partir de prompts, ejecutada íntegramente en el navegador mediante WebGPU.
+- Codificación de condicionamiento textual mediante los codificadores incluidos en el paquete de referencia.
+- Decodificación latente a audio mediante el VAE incluido.
+- Carga verificada por integridad: cada payload se valida contra su SHA-256 antes de su uso.
+- Ejecución sin backend: no requiere servidor de inferencia ni API remota.
+- Tool calling / function calling: no disponible.
+- Razonamiento multi-paso y comportamiento agente: no disponible.
+- Capacidades multilingues: no documentadas.
+- Modo thinking, visión o audio de entrada: no disponible.
 
 ## Casos de uso
 
-- **Generación de música en aplicaciones web interactivas**: un usuario escribe una descripción (p. ej., "una balada pop con piano") y la aplicación genera una pista de audio directamente en el navegador, sin envío de datos a servidores externos.
-- **Prototipado rápido de composiciones**: músicos y creadores pueden experimentar con diferentes estilos y letras en tiempo real, con respuesta local gracias a la GPU del cliente.
-- **Aplicaciones educativas de composición**: los estudiantes pueden explorar cómo las descripciones textuales se traducen en estructuras musicales, usando el modelo como herramienta de aprendizaje.
-- **Generación de música en entornos con privacidad estricta**: al ejecutarse localmente en el navegador, los datos de entrada no salen del dispositivo, útil para aplicaciones que manejan contenido sensible o propietario.
-- **Herramientas de creación de contenido para redes sociales**: integración en editores web para generar fondos musicales personalizados según el texto de una publicación.
-- **Investigación en interacción humano-IA**: el paquete permite estudiar la generación de música en el lado del cliente, facilitando experimentos sobre UX y latencia en dispositivos variados.
+- Demo interactiva de generación musical en navegador: la página `/music` de `fluidaudio-web` carga estos paquetes y ejecuta el modelo en WebGPU, permitiendo al usuario probar prompts sin instalar nada ni enviar datos a un servidor.
+- Prototipado de producto musical en cliente: equipos que quieran validar una función de generación de música dentro de una aplicación web pueden reutilizar el empaquetado y el runtime en lugar de construir un backend de inferencia.
+- Herramientas creativas offline-first: al no depender de una API, el modelo puede integrarse en editores de audio web que funcionen tras la primera carga de los ~10,5 GB de pesos.
+- Investigación sobre inferencia WebGPU: el repo sirve como referencia de empaquetado direccionado por contenido con verificación SHA-256, útil para estudiar técnicas de carga incremental y caché en el navegador.
+- Evaluación comparativa de ports: al ser un espejo byte-exacto del tuple de producción, permite reproducir resultados del demo original (`acestep.narcotic.sh`) en entornos controlados.
+- Distribución de pesos para entornos con requisitos de integridad: el esquema de manifiestos facilita auditar qué bytes exactos se ejecutan, útil en contextos de cumplimiento o cadena de suministro.
+- Educación y divulgación: demostrar en charlas o talleres cómo un modelo de audio puede correr en el cliente con WebGPU sin infraestructura dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay datos de calidad de generación musical (p. ej., FAD, CLAP) ni comparaciones con otros modelos de generación de música.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Se requiere un dispositivo con soporte WebGPU (Chrome, Edge, Safari, Firefox en versiones recientes) y una GPU compatible (D3D12, Vulkan, Metal).
-- No se especifica la VRAM mínima, pero dado el tamaño total de los pesos (5.7 GB), se estima que se necesita al menos 6-8 GB de VRAM para cargar todos los componentes en memoria, aunque la cuantización (BF16 y 4-bit) puede reducir los requisitos.
-- Puede ejecutarse en GPUs de consumo como NVIDIA RTX 3060 (8 GB) o superiores, así como en GPUs integradas modernas (Apple Silicon, Intel Iris Xe) con limitaciones de rendimiento.
-- No se menciona despliegue en servidores (vLLM, TGI, etc.), ya que el paquete está diseñado para el navegador.
-- La latencia dependerá de la GPU y del tamaño del contexto; no se ofrecen datos de throughput.
+- Almacenamiento: ~10,5 GB de repo; los paquetes suman 5.747.730.175 bytes en 113 payloads, por lo que se necesita espacio para la caché del navegador o del runtime.
+- VRAM/ memoria gráfica: no disponible. El modelo base no publica huella de memoria en esta información; el DiT en FP16 (~3,02 GB de pesos) y el VAE FP16 (~0,17 GB) dan una cota mínima de pesos, a la que hay que sumar activaciones y buffers del runtime WebGPU.
+- GPU: requiere un navegador con soporte WebGPU. No se especifican modelos concretos (A100, H100, RTX 4090) ni se documenta compatibilidad con GPUs integradas.
+- Consumer GPU: no confirmado; la viabilidad depende de la implementación WebGPU del navegador y de la memoria disponible, no de una lista de GPU validada.
+- Despliegue: runtime propio del port (`packages/acestep` de `fluidaudio-web`) sobre WebGPU. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que además no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han encontrado comparaciones con otros modelos de generación de música en el contexto de WebGPU (como MusicGen, AudioLDM, etc.) en la información proporcionada.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Distribución |
+|---|---|---|---|---|---|
+| ACE-Step 1.5 Turbo (WebGPU packages) | Paquetes de pesos para generación musical en navegador | no disponible | no disponible | MIT (empaquetado); pesos con términos upstream ACE-Step/Qwen | WebGPU, payloads con SHA-256 |
+| ACE-Step/Ace-Step1.5 (upstream) | Modelo de generación musical original | no disponible | no disponible | términos upstream ACE-Step | Pesos originales en Hugging Face |
+| Alternativas de generación musical open source | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de rendimiento ni de especificaciones comparables de otras alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Licencia de pesos**: aunque el empaquetado es MIT, los pesos del modelo original ACE-Step y de Qwen tienen sus propias licencias, que pueden imponer restricciones comerciales o de uso. Revisar `THIRD_PARTY_LICENSES` antes de usarlo en producción.
-- **Dependencia de WebGPU**: el modelo solo funciona en navegadores con soporte WebGPU, lo que limita su uso en entornos sin GPU o navegadores antiguos.
-- **Riesgo de alucinación**: como todo modelo generativo, puede producir contenido musical o letras no deseadas o de baja calidad.
-- **Sesgos**: no se han documentado sesgos específicos, pero el modelo podría reflejar los sesgos de los datos de entrenamiento de ACE-Step y Qwen.
-- **Latencia variable**: la generación en el navegador depende del hardware del usuario, lo que puede dar resultados inconsistentes en dispositivos de gama baja.
-- **Sin soporte de contexto largo**: no se especifica la longitud de contexto, pero los componentes (LM de 5 Hz) sugieren que el modelo está pensado para clips de música cortos (10 segundos de audio por cada 50 códigos), no para composiciones largas.
+- Este repositorio no es un modelo entrenado ni una model card técnica: es un espejo de artefactos de despliegue. Cualquier evaluación de calidad debe remitirse al modelo base ACE-Step 1.5.
+- Licencia mixta: el empaquetado y el port son MIT, pero los pesos conservan los términos de ACE-Step y Qwen. Es obligatorio revisar `THIRD_PARTY_LICENSES` y las identidades de origen fijadas en cada manifiesto antes de un uso comercial.
+- Dependencia fuerte de WebGPU: navegadores o equipos sin soporte WebGPU no podrán ejecutar el modelo; no se documentan fallbacks.
+- Tamaño de descarga elevado (~10,5 GB) y 113 ficheros: impacto directo en tiempo de primera carga, caché y experiencia de usuario.
+- Los prefijos están direccionados por contenido e son inmutables; actualizar el modelo implica nuevos prefijos y una nueva descarga, no un parche incremental documentado.
+- El manifiesto directo excluye el material opcional de planner/semantic, por lo que algunas funciones del modelo base podrían no estar disponibles en este port.
+- Riesgo de alucinación y sesgos: no documentados en esta información; aplican los del modelo base.
+- Idiomas soportados no declarados; no se puede garantizar comportamiento multilingue en los prompts.
+- Sin benchmarks, no hay evidencia publicada de calidad o fidelidad de audio respecto al modelo original.
 
 ## Enlaces
 
-- [Repositorio de Hugging Face](https://huggingface.co/FluidInference/ace-step-webgpu-models)
-- [Space de demostración](https://huggingface.co/spaces/shreyask/ace-step-webgpu)
-- [Repositorio de la organización FluidInference](https://github.com/FluidInference)
-- [Perfil de la organización en GitHub](https://github.com/FluidInference/.github)
-- [Sitio web de Fluid Inference](https://www.fluidinference.com/)
-- [Modelo original ACE-Step 1.5](https://huggingface.co/ACE-Step/Ace-Step1.5) (enlace de referencia, no incluido en la información pero citado en la card)
-- [Demo original de Hamza Qayyum](https://acestep.narcotic.sh)
+- Repositorio en Hugging Face: https://huggingface.co/FluidInference/ace-step-webgpu-models
+- Modelo base: https://huggingface.co/ACE-Step/Ace-Step1.5
+- Runtime del port: https://github.com/FluidInference/fluidaudio-web
+- Demo original: https://acestep.narcotic.sh

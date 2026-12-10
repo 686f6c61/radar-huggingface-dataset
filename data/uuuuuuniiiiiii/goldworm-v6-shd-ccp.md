@@ -2,102 +2,82 @@
 
 ## Resumen
 
-GoldWorm v6 — SHD-CCP Cube Agent es un modelo publicado por el usuario Uuuuuuniiiiiii en Hugging Face el 25 de septiembre de 2026. Segun su model card, se trata de un agente byte-level denominado «SHD-CCP» construido sobre GoldWorm v6, un transformer causal byte-level de 2,76 M de parametros, con Qwen-2.5-Coder-0.5B «mapeado» sobre un cubo de 101 slabs de 180×180. La unica innovacion descrita es un componente llamado CubeRouter aplicado cada cuarto bloque.
+GoldWorm v6 + SHD-CCP es un artefacto experimental publicado en Hugging Face por el usuario Uuuuuuniiiiiii bajo el identificador `goldworm-v6-shd-ccp`. No se trata de un modelo de lenguaje convencional listo para produccion, sino de un paquete que combina un pequeno modelo geometrico entrenado sobre un corpus propio (`arcade_corpus.bin`) con una estructura denominada "cubo" de 101 slabs de 180x180 almacenada en `cube_uor.bin` (6,54 MB). El autor lo presenta como una variante experimental con una compuerta UOR, orientada a tareas de tipo ARC-AGI-3.
 
-El atractivo declarado del modelo es su compacidad extrema: 2.759.820 parametros y un artefacto de cubo de 6,54 MB, lo que lo situa en la categoria de modelos diminutos ejecutables en CPU. Es relevante unicamente como objeto de estudio o experimentacion docente, no como alternativa a modelos de produccion.
+La propia model card contiene una nota de auditoria del 2026-11-01 que desmonta buena parte de las afirmaciones previas: el contenido del cubo son valores aleatorios con semilla 42 multiplicados por 0,01, no un mapeo aprendido ni verificado (`cube_mapping_result.json` reporta `not_implemented` y `verified: false`). Ademas, el autor retira las afirmaciones de "31/31 PASS identity-at-init" y "ARC-AGI-3 8/8" por falta de log reproducible o score publico.
 
-Conviene advertir desde el principio de varias inconsistencias en la informacion disponible: el repositorio ocupa 0,0 GB (no consta que se hayan subido pesos), acumula 0 descargas y 0 likes, no declara licencia ni idiomas, y las cifras de rendimiento que anuncia la model card (ARC-AGI-3 8/8, fullstack PASS en 26,68 s, B4=0,583) no son verificables ni corresponden a benchmarks estandar reproducibles con la documentacion aportada.
+El interes de esta ficha es, por tanto, documental y de evaluacion critica: el repositorio tiene 0,0 GB de tamano reportado, 8 descargas y 0 likes, y no dispone de pipeline, licencia ni idiomas declarados. Cualquier uso en produccion deberia considerarse no recomendable hasta que el autor publique verificaciones reproducibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal byte-level con enrutado «CubeRouter» (cada cuarto bloque) sobre un cubo de 101 slabs de 180×180; la model card lo denomina «SHD-CCP cube agent» |
-| Parametros totales | 2.759.820 (segun la model card) |
-| Parametros activos | no disponible (no se describe una arquitectura de mezcla de expertos) |
+| Arquitectura | Modelo geometrico de ~6 bloques tipo transformer (segun estimacion del autor a partir del tamano del checkpoint); no se especifica la arquitectura del "cubo" |
+| Parametros totales | 4.308.096 declarados para "v6 + UOR" (no re-verificado); el checkpoint `geometric_model_arcade.pt` (424 KB) es consistente con ~0,1M parametros en fp32 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en fp32 segun el tamano del checkpoint) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible en este repositorio; el modelo relacionado goldworm-v6 declara licencia MIT |
-| Formato de pesos | no disponible; los artefactos citados son `goldworm_v6_shd_ccp.py` y `cube_uor.bin`. El repositorio relacionado publica safetensors |
+| Licencia | no disponible |
+| Formato de pesos | `.pt` (PyTorch, `torch.load` con `weights_only=True`); `.bin` para el cubo (`cube_uor.bin`) y el corpus (`arcade_corpus.bin`); JSON para metadatos (`cube_mapping_result.json`) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe un transformer causal byte-level (no basado en tokens BPE) de 2,76 M de parametros, con un mecanismo propietario al que llama SHD-CCP y un componente CubeRouter insertado cada cuatro bloques. La representacion interna se organiza como un cubo de 101 slabs de 180×180 (6,54 MB). No se especifica el numero de capas, dimensiones de embedding, numero de cabezas de atencion ni funcion de activacion.
+Segun la model card, el componente principal es `geometric_model_arcade.pt`, descrito como un modelo de lenguaje de aproximadamente 6 bloques entrenado sobre `arcade_corpus.bin`. El autor corrige una cifra anterior de 2.759.820 parametros para el "cube agent" y la sustituye por una estimacion de ~0,1M parametros fp32 coherente con el tamano del fichero (424 KB).
 
-No hay informacion sobre el volumen de datos de entrenamiento, la composicion del dataset, si hubo fases de RLHF, DPO o instruccion supervisada, ni sobre la metodologia de evaluacion. La afirmacion de que Qwen-2.5-Coder-0.5B esta «mapeado» sobre el cubo resulta contradictoria con el recuento declarado de 2,76 M de parametros, ya que Qwen2.5-Coder-0.5B tiene del orden de 0,5 mil millones de parametros. Tampoco se documenta si el cubo contiene pesos destilados, comprimidos o meramente reindexados del modelo base citado.
+El "cubo" SHD-CCP se describe como 101 slabs de 180x180 almacenadas en `cube_uor.bin` (6,54 MB). La auditoria del 2026-11-01 indica que su contenido son valores aleatorios generados con semilla 42 y escalados por 0,01 mediante `cube_mapping.py`, no un mapeo aprendido. El almacenamiento via `cube_storage.py` se declara sin perdida (XZ, bit-exact), lo cual es plausible pero no constituye una validacion funcional del cubo.
+
+No se documentan numero de tokens de entrenamiento, composicion del dataset, ni fases de RLHF, DPO o SFT. No hay innovaciones tecnicas verificadas: la "compuerta UOR" no se describe formalmente y las supuestas capacidades ARC-AGI-3 han sido retiradas por el propio autor.
 
 ## Capacidades
 
-- Generacion de texto byte-level, segun la arquitectura declarada (transformer causal byte-level).
-- Razonamiento sobre tareas tipo ARC-AGI, segun la afirmacion de la model card (8/8 resueltos, sin metodologia replicable).
-- Ejecucion de una bateria propia denominada «fullstack benchmark» (PASS en 26,68 s), sin definicion publica del conjunto de pruebas.
-- Verificacion de codigo Batari Basic, segun la seccion de verificacion de la model card.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado; el termino «agent» aparece en el titulo pero sin detalles operativos.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Carga del checkpoint en CPU con PyTorch (`torch.load` con `weights_only=True`), segun los comandos de la model card.
+- Almacenamiento y recuperacion sin perdida del cubo mediante XZ (bit-exact), segun `cube_storage.py`.
+- Entrenamiento declarado sobre un corpus tipo arcade (`arcade_corpus.bin`), sin especificar tarea concreta.
+- Capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes o multilingues: no disponibles ni documentadas.
+- Modo thinking, vision o audio: no disponible.
+- Cualquier capacidad de resolucion de ARC-AGI-3: retirada por el autor hasta publicar un score reproducible.
 
 ## Casos de uso
 
-- Docencia de arquitecturas transformer: con 2,76 M de parametros y unos 11 MB en fp32, el modelo se puede cargar y depurar en cualquier portatil, lo que permite ilustrar paso a paso como funciona un transformer causal byte-level y un mecanismo de enrutado por bloques.
-- Investigacion sobre enrutado condicional: el CubeRouter aplicado cada cuatro bloques es el unico componente diferencial documentado; serviria como banco de pruebas para estudiar si el enrutado sobre una representacion en «slabs» aporta algo frente a un transformer denso equivalente.
-- Reproduccion y auditoria de resultados: dado que la model card afirma ARC-AGI-3 8/8 y un fullstack PASS en 26,68 s, un equipo de evaluacion puede intentar replicar esas cifras con los artefactos publicados y determinar si son reproducibles.
-- Experimentos en dispositivos de borde: un artefacto de 6,54 MB es compatible con despliegue en entornos embebidos o navegador, siempre que existan pesos en un formato convertible (no confirmado).
-- Generacion de texto muy corto con recursos minimos: si los pesos estan disponibles, el modelo encaja en escenarios de generacion de secuencias cortas tipo microrrelatos, con la salvedad de que no se ha documentado calidad alguna.
-- Punto de partida para fine-tuning de bajo coste: el tamano permite reentrenar o ajustar el modelo completo en una unica GPU consumer e incluso en CPU en tiempos razonables, como ejercicio de investigacion.
-- Demostraciones interactivas ligeras: el repositorio relacionado goldworm-v6 menciona una demo en Streamlit, lo que sugiere un uso previsto como aplicacion de demostracion mas que como servicio en produccion.
+- Reproduccion de la carga del checkpoint: util para verificar que el fichero es cargable en CPU con PyTorch y comprobar el tipo de objeto devuelto, tal como indican los snippets de PowerShell y bash de la model card.
+- Estudio de empaquetado sin perdida: el uso de XZ bit-exact en `cube_storage.py` puede servir como referencia para almacenar tensores o estructuras binarias de forma comprimida y verificable.
+- Auditoria de repositorios de IA: este modelo es un caso practico de como una model card debe corregir afirmaciones no verificadas; util en formacion sobre rigor en publicaciones de modelos.
+- Pruebas de carga segura de checkpoints: el uso de `weights_only=True` en `torch.load` es un ejemplo de buena practica frente a pickle malicioso, aplicable a pipelines de evaluacion de modelos de terceros.
+- Docencia sobre ARC-AGI: el corpus arcade y el modelo geometrico pueden usarse como ejemplo minimo de entrenamiento sobre tareas tipo arcade, siempre que se trate como juguete y no como solucion.
+- Evaluacion de riesgos de cadena de suministro: inspeccionar un repo de 0,0 GB con metadatos incompletos (sin licencia, sin pipeline, sin idiomas) sirve para disenar politicas de admision de modelos en una organizacion.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado declarado | Notas |
-|---|---|---|
-| ARC-AGI-3 | 8/8 (100%) | Cifra de la model card; no se especifica el conjunto exacto ni la metodologia |
-| Fullstack benchmark | PASS en 26,68 s | Benchmark propietario, sin definicion publica del conjunto de tareas |
-| Semantic B4 | 0,583 | Metrica no estandar, sin definicion de calculo |
-| Batari Basic | «verified» | Sin detalle de la prueba |
-
-No se han publicado resultados de benchmarks en la informacion disponible para metricas estandar (MMLU, HumanEval, GSM8K, ARC-AGI-2). Las cifras de la tabla anterior provienen exclusivamente de la model card del autor y no se han verificado de forma independiente.
+No se han publicado resultados de benchmarks en la informacion disponible. Las afirmaciones previas de "31/31 PASS identity-at-init" y "ARC-AGI-3 8/8" han sido retiradas por el propio autor por falta de log reproducible o score publico.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el modelo de 2,76 M de parametros: aproximadamente 11 MB en fp32, 5,5 MB en fp16/bf16, 2,8 MB en int8 y 1,4 MB en int4. Cabe en CPU y en cualquier GPU con memoria disponible.
-- Si la afirmacion sobre Qwen-2.5-Coder-0.5B implicase cargar realmente un modelo de ~0,5 B de parametros, el requisito subiria a del orden de 1 GB en fp16 y 0,5 GB en int8, mas overhead de runtime.
-- GPU recomendadas: no disponible; para 2,76 M de parametros no se necesita GPU dedicada. Cabe en cualquier GPU consumer (GTX 1050, RTX 3060, RTX 4090) y en CPU de un solo nucleo.
-- Cabe en GPU consumer: si, con amplisima holgura, para el recuento de 2,76 M de parametros.
-- Opciones de despliegue: no confirmadas. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI. La carga se describe mediante scripts Python propios (`goldworm_v6_shd_ccp.py`) y un binario de cubo (`cube_uor.bin`).
-- Latencia y throughput estimados: no disponible.
-- Nota critica: el repositorio ocupa 0,0 GB, por lo que no consta que los pesos esten efectivamente publicados. Sin pesos, ningun despliegue es viable.
+- VRAM estimada para inferencia: inferior a 1 GB para el checkpoint `geometric_model_arcade.pt` (424 KB en disco, ~0,1M parametros fp32); el cubo ocupa 6,54 MB en disco y puede residir en RAM.
+- GPU recomendadas: no se requiere GPU; el propio autor ejecuta la carga en CPU (`map_location='cpu'`).
+- Cabe en cualquier GPU consumer e incluso en CPU y en sistemas embebidos.
+- Opciones de despliegue: no hay integracion documentada con vLLM, llama.cpp, Ollama o TGI; el unico camino descrito es PyTorch nativo (`torch.load`) mas `safetensors` y `numpy` como dependencias declaradas.
+- Latencia y throughput: no disponibles; no hay pipeline de inferencia definido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento |
-|---|---|---|---|---|---|
-| goldworm-v6-shd-ccp | 2,76 M (segun model card) | no disponible | no disponible | Repositorio de 0,0 GB, 0 descargas | Solo cifras no verificadas del autor |
-| Uuuuuuniiiiiii/goldworm-v6 (mismo autor) | 2,76 M | no disponible | MIT | Safetensors, PyTorch, etiquetas `tiny-stories` y `efficient` | no disponible en la informacion aportada |
-| Qwen2.5-Coder-0.5B (citado como base) | ~0,5 B | no disponible en la informacion aportada | no disponible en la informacion aportada | Modelo ampliamente distribuido | no disponible en la informacion aportada |
-
-No se dispone de datos de rendimiento comparables entre estos modelos dentro de la informacion proporcionada, por lo que no es posible establecer una comparacion cuantitativa fiable.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (artefactos experimentales ARC-AGI con cubo SHD-CCP y compuerta UOR). Cualquier comparacion con modelos de lenguaje de proposito general seria enganosa dado el tamano (~0,1M a 4,3M parametros) y la ausencia de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Repositorio vacio o casi vacio: el tamano declarado es 0,0 GB, de modo que no hay evidencia de que los pesos esten publicados. Los dos artefactos citados son un script Python y un binario de cubo.
-- Ausencia total de adopcion: 0 descargas y 0 likes en el momento de la consulta, sin comunidad ni issues que permitan validar el funcionamiento.
-- Benchmarks no verificables: ARC-AGI-3 8/8, fullstack PASS y B4=0,583 provienen unicamente de la model card, sin conjunto de evaluacion publico, sin semilla ni protocolo, y no son comparables con metricas estandar.
-- Terminologia no definida: «SHD-CCP», «cube agent», «slabs» y «CubeRouter» no se explican ni se referencian a literatura tecnica, lo que impide evaluar la arquitectura.
-- Inconsistencia de parametros: la model card combina un recuento de 2,76 M de parametros con el mapeo de Qwen-2.5-Coder-0.5B, cuyo orden de magnitud es unas 180 veces superior. No se aclara que se ha conservado de ese modelo base.
-- Licencia no declarada en este repositorio: sin licencia explicita no se puede asumir permiso de uso comercial, redistribucion ni modificacion, aunque el repositorio hermano goldworm-v6 indique MIT.
-- Idiomas y contexto desconocidos: no se declara cobertura linguistica ni longitud de ventana, lo que impide planificar cualquier integracion real.
-- Riesgo de alucinacion: inherente a cualquier modelo generativo; en un modelo byte-level de 2,76 M de parametros la coherencia mas alla de secuencias muy cortas es, en el mejor de los casos, limitada.
-- Sesgos: no evaluados ni documentados.
-- Idoneidad para produccion: nula con la informacion disponible. No debe utilizarse en sistemas con usuarios reales sin una evaluacion independiente previa.
+- El contenido del cubo son valores aleatorios con semilla 42, no un mapeo aprendido ni verificado (`verified: false`, `not_implemented`).
+- Las afirmaciones de rendimiento en ARC-AGI-3 y de identidad en inicializacion han sido retiradas por el autor por falta de evidencia reproducible.
+- El recuento de parametros (4.308.096) no esta re-verificado y entra en conflicto con el tamano real del checkpoint (~0,1M fp32).
+- Inconsistencia de nomenclatura: el repo se llama v6 pero CARD.md y MODEL.md lo llaman v7; el autor pide borrar esos ficheros tras adoptar el README.
+- Sin licencia declarada: no hay permiso explicito para uso comercial ni para redistribucion; debe tratarse como todos los derechos reservados por defecto.
+- Sin pipeline, idiomas ni formato de inferencia declarados; no es desplegable como modelo de lenguaje sin trabajo adicional.
+- Riesgo de cadena de suministro: repositorios con checkpoints `.pt` de origen desconocido requieren carga con `weights_only=True` y revision previa; el autor ya lo indica en sus snippets.
+- No apto para produccion: 8 descargas, 0 likes, 0,0 GB reportados y metadatos incompletos.
+- Riesgo de alucinacion y sesgos: no evaluables al no existir comportamiento de generacion documentado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Uuuuuuniiiiiii/goldworm-v6-shd-ccp
-- Modelo relacionado goldworm-v6 (mismo autor): https://huggingface.co/Uuuuuuniiiiiii/goldworm-v6
-- Busqueda de modelos con la etiqueta goldworm-v6: https://huggingface.co/models?other=goldworm-v6
-- Video en YouTube «GoldWorm v6 AI»: https://www.youtube.com/watch?v=xeA456bAdfM
-- Pagina de seguimiento de lanzamientos de septiembre de 2026 en BenchLM: https://benchlm.ai/model-updates/releases/september-2026
-
-No se han encontrado articulos cientificos, repositorios de codigo independientes ni demostraciones publicas adicionales en los resultados de busqueda proporcionados.
+- Kernel de Kaggle citado por el autor: darkun1c0rn/goldworm-v7-arc-agi-3-submission (kernel v14), sin URL directa en la informacion proporcionada
+- Ficheros citados en el repo: `cube_uor.bin`, `cube_mapping.py`, `cube_mapping_result.json`, `cube_storage.py`, `geometric_model_arcade.pt`, `arcade_corpus.bin`, `CARD.md`, `MODEL.md`
+- Paper, blog o demo adicionales: no disponibles

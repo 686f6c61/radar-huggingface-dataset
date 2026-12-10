@@ -2,52 +2,51 @@
 
 ## Resumen
 
-Stanza-lt es el paquete de modelos de procesamiento del lenguaje natural para lituano del proyecto Stanza, desarrollado por el Stanford NLP Group. Stanza es una coleccion de herramientas de analisis linguistico que cubre desde la tokenizacion hasta el analisis sintactico y el reconocimiento de entidades, y este repositorio concreto contiene los pesos entrenados especificamente para el lituano (codigo de idioma `lt`).
+Stanza-lt es el paquete de modelos lingüísticos de Stanza para el lituano (código ISO `lt`), desarrollado por el Stanford NLP Group. Stanza es una colección de herramientas para el análisis lingüístico de texto en crudo que cubre desde la tokenización hasta el análisis sintáctico y el reconocimiento de entidades nombradas, ofreciendo modelos de última generación para múltiples idiomas. Este repositorio concreto contiene los modelos entrenados específicamente para el lituano.
 
-El modelo se distribuye como un pipeline de token-classification dentro de la libreria Stanza y esta pensado para tareas de anotacion linguistica: segmentacion de frases y palabras, lematizacion, etiquetado morfosintactico (POS), analisis de dependencias y reconocimiento de entidades nombradas. No es un modelo generativo ni un LLM, sino un conjunto de modelos especializados que se ejecutan de forma encadenada.
+El modelo se distribuye como un pipeline de `token-classification` dentro de la librería Stanza (versión 1.16.0), y no como un modelo generativo de propósito general. Su función es procesar texto en lituano y producir anotaciones lingüísticas estructuradas: segmentación de frases y palabras, lematización, etiquetado morfosintáctico (POS), análisis de dependencias y reconocimiento de entidades.
 
-Es relevante para investigadores y desarrolladores que necesiten procesar corpus en lituano con anotaciones linguisticas de calidad, un idioma de bajos recursos para el que las alternativas comerciales son escasas. La licencia Apache 2.0 y su integracion en el ecosistema Stanza lo hacen adecuado tanto para investigacion como para uso comercial.
+Es relevante para proyectos de procesamiento del lenguaje natural en lituano que necesiten un pipeline lingüístico completo, reproducible y de código abierto (licencia Apache 2.0). El repositorio ocupa 8,6 GB, lo que refleja que agrupa varios modelos neuronales (tokenizador, lematizador, tagger, parser y NER) junto con sus vocabularios y embeddings.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de modelos neuronales de Stanza (tokenizacion, POS, lematizacion, dependencias, NER) |
+| Arquitectura | Pipeline neuronal de Stanza (tokenizacion, lematizacion, POS, dependencias y NER); no disponible el detalle de cada submodelo |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | lituano (lt) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | pesos propios de Stanza (no safetensors ni GGUF) |
+| Formato de pesos | pesos propios de Stanza (no safetensors ni GGUF); tamano del repo 8,6 GB |
 
 ## Arquitectura y entrenamiento
 
-Stanza emplea una arquitectura de pipeline neuronal en la que cada etapa (tokenizacion, etiquetado POS, lematizacion, analisis de dependencias y NER) se resuelve con modelos neuronales independientes que se encadenan. La libreria esta disenada para ofrecer analisis linguistico de extremo a extremo partiendo de texto crudo, y los modelos se entrenan sobre treebanks y corpus anotados del idioma correspondiente.
+Stanza es un toolkit de analisis linguistico que encadena varios submodelos neuronales: un tokenizador y segmentador de frases, un lematizador, un etiquetador morfosintactico (POS/UPOS), un analizador de dependencias y un reconocimiento de entidades nombradas. Cada componente se entrena de forma supervisada sobre corpus anotados del idioma correspondiente. La model card no detalla la arquitectura interna de cada submodelo, el numero de tokens de entrenamiento ni la composicion exacta de los datos para el lituano.
 
-La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; estos datos no estan disponibles en la informacion proporcionada. El repositorio se genera automaticamente mediante el script `hugging_stanza.py` del proyecto `stanfordnlp/huggingface-models`, lo que indica que los pesos se empaquetan de forma estandarizada a partir del modelo oficial de Stanza para lituano.
+El paquete se publica con la version 1.16.0 (etiqueta `v1.16.0`) y se genera automaticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`. No se documenta en la informacion disponible si hubo RLHF, DPO ni innovaciones tecnicas especificas mas alla del pipeline estandar de Stanza.
 
 ## Capacidades
 
-- Segmentacion de texto en frases y palabras (tokenizacion).
-- Etiquetado morfosintactico (POS tagging) para lituano.
-- Lematizacion de formas superficiales.
-- Analisis sintactico de dependencias.
+- Segmentacion de texto en frases y tokens para lituano.
+- Lematizacion de palabras.
+- Etiquetado morfosintactico (part-of-speech tagging).
+- Analisis de dependencias sintacticas.
 - Reconocimiento de entidades nombradas (NER).
-- Procesamiento de texto crudo de extremo a extremo mediante el pipeline de Stanza.
-- No dispone de generacion de texto, razonamiento, codigo ni capacidades multimodales.
-- No soporta tool calling ni razonamiento multi-paso orientado a agentes.
-- Capacidades multilingues limitadas al lituano en este repositorio.
+- Procesamiento por lotes de documentos en lituano mediante la libreria Stanza.
+- No es un modelo generativo: no produce texto, no razona y no soporta tool calling ni agentes.
+- Capacidad multilingue limitada al lituano en este repositorio.
 
 ## Casos de uso
 
-- Anotacion de corpus linguisticos en lituano: el pipeline permite generar arboles de dependencias y etiquetas POS para corpus de investigacion de forma automatizada.
-- Construccion de pipelines de NLP para lituano: sirve como capa de preprocesamiento (tokenizacion, lematizacion) antes de tareas posteriores como clasificacion o busqueda.
-- Extraccion de entidades en documentos lituanos: el modulo NER identifica personas, organizaciones y lugares en textos administrativos o periodisticos.
-- Analisis morfologico para diccionarios y herramientas lexicograficas: la lematizacion y el POS tagging facilitan la construccion de indices y concordancias.
-- Enriquecimiento de motores de busqueda en lituano: la lematizacion mejora la coincidencia entre consultas y documentos al normalizar formas flexionadas.
-- Investigacion en linguistica computacional: permite comparar el rendimiento de modelos neuronales de analisis sintactico en un idioma de bajos recursos.
-- Preprocesamiento para sistemas de traduccion o resumen: la segmentacion y el analisis sintactico aportan estructura a pipelines que trabajan con lituano.
+- Analisis linguistico de corpus en lituano: uso del pipeline para anotar grandes colecciones de texto con POS, lemas y dependencias, util en investigacion linguistica y construccion de treebanks.
+- Extraccion de entidades en documentos lituanos: aplicar el componente NER para identificar personas, organizaciones y lugares en noticias o informes.
+- Preprocesamiento para busqueda y recuperacion: la lematizacion y el etiquetado POS permiten normalizar terminos antes de indexar en motores de busqueda en lituano.
+- Analisis de sentimiento o clasificacion de textos: las anotaciones sintacticas y morfologicas sirven como caracteristicas de entrada para clasificadores posteriores.
+- Construccion de herramientas educativas de lengua lituana: visualizacion de arboles de dependencias y etiquetas gramaticales para estudiantes.
+- Enriquecimiento de bases de datos documentales: extraccion estructurada de entidades y relaciones en archivos administrativos en lituano.
+- Investigacion comparativa entre lenguas balticas: uso del pipeline estandarizado de Stanza para comparar fenomenos morfosintacticos entre lituano y otras lenguas.
 
 ## Benchmarks y rendimiento
 
@@ -55,35 +54,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del tamano de los modelos neuronales del pipeline, que la model card no detalla.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; el pipeline de Stanza puede ejecutarse en CPU, aunque el rendimiento en GPU no esta documentado en la informacion disponible.
-- Opciones de despliegue: libreria Stanza (Python) y su integracion con Hugging Face; no se documentan opciones como vLLM, llama.cpp u Ollama.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible; el paquete completo ocupa 8,6 GB en disco, pero la memoria en ejecucion depende de los submodelos cargados.
+- GPU recomendadas: no disponible; Stanza puede ejecutarse en CPU y en GPU CUDA.
+- Cabe en GPU de consumo: no disponible de forma concreta; al ser un pipeline de modelos linguisticos pequenos, es probable que quepa en GPUs de consumo, pero no se confirma en la informacion.
+- Opciones de despliegue: libreria Stanza (Python) sobre PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tipo de tarea | Licencia | Disponibilidad |
+| Modelo | Idioma | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| stanza-lt | lituano | Pipeline linguistico (POS, dependencias, NER) | Apache 2.0 | Hugging Face (stanfordnlp) |
-| Otros paquetes Stanza por idioma | multi-idioma | Pipeline linguistico | Apache 2.0 | Hugging Face (stanfordnlp) |
-| Modelos especificos de lituano (p. ej. variantes de spaCy o UDPipe) | lituano | Pipeline linguistico | no disponible | no disponible |
+| stanza-lt | Lituano | Pipeline linguistico (tokenizacion, POS, dependencias, NER) | Apache 2.0 | Hugging Face / Stanza |
+| spaCy (modelos para lituano) | Lituano | Pipeline linguistico (POS, dependencias, NER) | MIT (libreria); modelos con licencias propias | spaCy / GitHub |
+| UDPipe (modelos UD para lituano) | Lituano | Tokenizacion, POS, lematizacion, dependencias | Varía segun modelo | LINDAT / GitHub |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas.
+La comparacion detallada de rendimiento entre estos pipelines no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en lituano; no cubre otros idiomas.
-- No es un modelo generativo: no puede responder preguntas ni producir texto libre.
-- Posibles sesgos derivados de los corpus de entrenamiento, cuya composicion no se detalla.
-- Riesgo de errores en textos con ortografia no estandar, jerga o dominios alejados del corpus de entrenamiento.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de los corpus subyacentes si se redistribuyen los pesos.
-- El repositorio ocupa 8,6 GB, lo que puede complicar su despliegue en entornos con almacenamiento limitado.
-- No se documentan requisitos de hardware ni latencias, lo que dificulta planificar despliegues en produccion.
+- Modelo especifico de un solo idioma (lituano); no funciona para otros idiomas.
+- No es un modelo generativo: no puede usarse para chat, generacion de texto ni razonamiento.
+- Riesgo de errores en textos con ortografia no estandar, jerga o dominios muy especializados, dado que los modelos se entrenan sobre corpus anotados generales.
+- La calidad del NER y del analisis de dependencias depende del dominio y del registro del texto de entrada.
+- No se documentan sesgos especificos en la informacion disponible.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de los corpus de entrenamiento subyacentes si se redistribuyen derivados.
+- El repositorio es grande (8,6 GB), lo que puede complicar su despliegue en entornos con almacenamiento limitado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stanfordnlp/stanza-lt
-- Web oficial de Stanza: https://stanfordnlp.github.io/stanza
-- Repositorio GitHub: https://github.com/stanfordnlp/stanza
+- Web de Stanza: https://stanfordnlp.github.io/stanza
+- Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
 - Repositorio de generacion de modelos: https://github.com/stanfordnlp/huggingface-models

@@ -2,93 +2,91 @@
 
 ## Resumen
 
-Coachwhip models es un repositorio de archivos GGUF ya preparados para Coachwhip, un motor de inferencia que ejecuta modelos de mezcla de expertos (MoE) que no caben en la memoria unificada de un Mac de 16 GB, transmitiendo los expertos desde el SSD en lugar de cargarlos completos en RAM. El autor es vinnj y el unico archivo publicado hasta ahora es una cuantizacion de Qwen3-Coder-Next, el modelo de codigo MoE de Qwen, con un total de 79.674.391.296 parametros segun los safetensors del modelo base.
+Coachwhip models es una coleccion de archivos GGUF pre-cuantizados publicada por el usuario vinnj bajo licencia Apache-2.0, pensada especificamente para el motor de inferencia Coachwhip (repositorio 1picassoai/coachwhip). El problema que resuelve es concreto: ejecutar modelos de mezcla de expertos (MoE) que no caben en la memoria unificada de un Mac de 16 GB, transmitiendo los expertos desde el SSD en lugar de mantenerlos residentes en RAM o VRAM. El repositorio incluye dos artefactos: una version comprimida de Qwen3-Coder-Next y otra de Qwen3.6-35B-A3B.
 
-El proposito del repositorio no es entrenar ni afinar un modelo, sino distribuir el resultado de `coachwhip-prepare`, la herramienta que acompana a la instalacion de Coachwhip. De este modo el usuario se descarga un GGUF ya "exprimido" (29.335.336.000 bytes) en lugar de repetir el proceso de cuantizacion por capas sobre el modelo original.
+Los archivos no son pesos originales del autor, sino reempaquetados con la herramienta `coachwhip-prepare` a partir de cuantizaciones GGUF ya existentes de terceros (MaziyarPanahi y unsloth). La compresion aplicada, denominada Q2X, reduce unicamente los tensores de los expertos (gate y up a Q2_K, down a Q3_K) y deja intacto el resto del modelo. El resultado son ficheros de 29,3 GB y 14,2 GB respectivamente, con 435 descargas y sin likes en el momento de la consulta.
 
-Es relevante ahora porque permite ejecutar un modelo de codigo de ~80 B de parametros en hardware de consumo Apple silicon sin conexion a internet, sin claves de API y bajo licencia Apache-2.0. El coste es la velocidad: el autor reporta 4,2 tok/s en un Mac de 16 GB, muy por debajo de lo que se obtendria sirviendo el modelo desde GPU.
+La relevancia actual es practica: permite probar modelos MoE de gran tamano en hardware de consumo (GPU NVIDIA de 8 GB o Macs de 16 GB) mediante el motor Taipan VMM, a costa de latencia dependiente del almacenamiento. No es un modelo nuevo ni un entrenamiento, sino un formato de distribucion optimizado para un runtime concreto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE), derivada de Qwen3-Coder-Next |
-| Parametros totales | 79.674.391.296 (~79,7 B) segun safetensors del modelo base |
+| Arquitectura | Transformer con mezcla de expertos (MoE), derivada de Qwen3-Coder-Next y Qwen3.6-35B-A3B |
+| Parametros totales | 79.674.391.296 (dato de safetensors del repo; corresponde al mayor de los modelos empaquetados) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2X (gate y up de expertos en Q2_K, down en Q3_K, resto en Q3_K_M sin modificar); archivo GGUF unico |
-| Idiomas soportados | en |
+| Tipos de cuantizacion | Q2X propietaria del motor Coachwhip: expertos gate y up en Q2_K, expertos down en Q3_K, resto de tensores sin tocar; origen Q3_K_M (Coder-Next) y UD-Q4_K_M (35B-A3B) |
+| Idiomas soportados | ingles (declarado en la model card) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (se requiere ademas el tokenizer.json del modelo base) |
+| Formato de pesos | GGUF (dos ficheros: Qwen3-Coder-Next.Q2X.gguf de 29.335.336.000 bytes y Qwen3.6-35B-A3B.Q2X.gguf de 14.226.168.800 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene ningun entrenamiento propio: es una recuantizacion derivada de `MaziyarPanahi/Qwen3-Coder-Next-GGUF` en Q3_K_M, sobre la que se aplico una mezcla de precisos por tipo de tensor. Concretamente, los tensores de gate y up de los expertos se rebajaron a Q2_K, los de down a Q3_K y el resto de la red se dejo intacta. Ese esquema es lo que el autor denomina Q2X y explica que el archivo final ocupe 29,3 GB partiendo de un modelo de casi 80 B de parametros.
+El repositorio no entrena ningun modelo: redistribuye pesos ya entrenados por Alibaba Qwen. Ambos modelos base son transformers con mezcla de expertos. Qwen3-Coder-Next esta orientado a generacion de codigo y Qwen3.6-35B-A3B es un MoE de 35.000 millones de parametros totales con aproximadamente 3.000 millones activos por token, segun la nomenclatura del nombre. La model card no aporta detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni las fases de RLHF o DPO, por lo que esos datos deben consultarse en las fichas de los modelos originales.
 
-Como el modelo base es Qwen3-Coder-Next, se trata de un transformer con capas de mezcla de expertos y enfocado a generacion de codigo. El detalle de la arquitectura interna (numero de capas, numero de expertos, dimension del experto activo, regimen de atencion) no aparece en la informacion proporcionada. La innovacion tecnica destacable no esta en el modelo, sino en el motor de ejecucion: Coachwhip hace streaming de los expertos desde el SSD (opciones `--flash-reads`, `--parallel` y `--stand-ins` en la linea de arranque), de modo que solo una parte de la red reside en memoria al mismo tiempo.
+La innovacion tecnica del repositorio es el proceso de compresion Q2X y el motor que lo aprovecha. Coachwhip transmite los expertos desde el SSD en lugar de cargarlos completos en memoria, lo que permite ejecutar modelos cuyo peso excede la capacidad del equipo. Los comandos de arranque documentados activan `--parallel`, `--flash-reads` y `--stand-ins`, y fijan un numero de capas en memoria (109 para Coder-Next, 68 para el 35B-A3B) y el puerto 8090. El motor Taipan VMM proporciona una capa de virtualizacion de memoria compatible con CUDA 12/13, Vulkan 1.3 y Metal.
 
 ## Capacidades
 
-- Generacion de codigo: hereda las capacidades del modelo base Qwen3-Coder-Next, orientado a tareas de programacion.
-- Generacion de texto conversacional: el repositorio esta etiquetado como `conversational` y `text-generation`, con soporte multi-turno.
-- Ejecucion completamente local y sin conexion: el motor funciona offline, sin API keys ni servicios en la nube.
-- Streaming de expertos: capacidad del motor, no del modelo, para servir pesos mayores que la memoria disponible.
-- Compatibilidad con endpoints: el repositorio incluye la etiqueta `endpoints_compatible`.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Razonamiento multi-paso y uso como agente: no disponible en la informacion proporcionada.
-- Capacidades multilingues: solo se declara ingles (`en`); el multilingue no esta documentado en esta ficha.
-- Capacidades de vision o audio: no disponible; el modelo es exclusivamente de texto.
+- Generacion de texto conversacional en ingles, con enfasis en tareas de codigo en el caso de Qwen3-Coder-Next.
+- Razonamiento y generacion de codigo heredados de los modelos Qwen base.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`), lo que sugiere integracion con APIs de inferencia tipo OpenAI.
+- Ejecucion en Apple Silicon y en GPU NVIDIA de consumo mediante el motor Coachwhip y Taipan VMM.
+- Capacidades de tool calling, agentes o vision: no disponibles en la informacion proporcionada para estos artefactos concretos.
+- Multilingue: limitado al ingles segun la model card.
 
 ## Casos de uso
 
-- Asistente de codigo offline en un portatil Apple con 16 GB: descargando el GGUF y el tokenizer.json, el desarrollador arranca Coachwhip con la linea indicada y obtiene autocompletado y generacion de codigo sin conexion ni coste por token.
-- Trabajo en entornos aislados o sin red: equipos con requisitos de confidencialidad pueden generar codigo con un modelo de ~80 B sin enviar prompts a servicios externos.
-- Prototipado en maquina local antes de mover cargas a servidores: usar el Q2X para validar prompts, plantillas y flujos de conversacion antes de desplegar en GPU con mayor precision.
-- Recuantizacion reproducible: el repositorio sirve como referencia de que mezcla de precisos por tensor produce el autor y con que hash, lo que permite verificar la integridad del archivo con `shasum -a 256`.
-- Explicacion y refactorizacion de fragmentos de codigo en sesiones conversacionales largas, aprovechando la naturaleza conversacional y de codigo del modelo base.
-- Reproduccion de resultados de terceros: dado que el archivo se genero con `coachwhip-prepare` a partir de un GGUF publico, sirve para comparar el comportamiento del mismo modelo bajo distintas estrategias de cuantizacion.
+- Evaluacion de modelos MoE grandes en portatiles: un desarrollador con un Mac de 16 GB puede cargar Qwen3.6-35B-A3B.Q2X.gguf y medir calidad real frente a alternativas mas pequenas sin adquirir hardware dedicado.
+- Asistencia de codigo en local: Qwen3-Coder-Next.Q2X.gguf permite probar un modelo especializado en programacion en una estacion de trabajo con GPU de 8 GB, usando el streaming de expertos para compensar la falta de VRAM.
+- Prototipado de agentes de codigo: con la etiqueta `endpoints_compatible`, el modelo puede exponerse en el puerto 8090 y conectarse a frameworks de agentes que consuman una API compatible con OpenAI.
+- Banco de pruebas de cuantizacion: investigadores pueden comparar la salida de la version Q2X frente a la cuantizacion original Q3_K_M o UD-Q4_K_M para medir la degradacion introducida por comprimir solo los expertos.
+- Despliegue en entornos con restricciones de memoria: equipos con 8-16 GB pueden servir un modelo de 29 GB en disco, aceptando latencia dependiente del SSD, para tareas por lotes no interactivas.
+- Validacion de pipelines de inferencia: el par de ficheros con hashes SHA-256 publicados facilita pruebas reproducibles de motores alternativos (llama.cpp, Ollama) frente a Coachwhip.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento aportado por el autor en redes sociales es la velocidad de decodificacion en un Mac de 16 GB: 4,2 tok/s ejecutando el modelo de forma completamente offline.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo menciona una comparativa de velocidad en vivo en taipan-vmm.juvina.ai, sin cifras reproducidas en el texto.
 
 ## Requisitos de hardware
 
-- Memoria: disenado para Apple silicon con 16 GB de memoria unificada; el objetivo del motor es que el modelo no tenga que caber entero en RAM.
-- Almacenamiento: el archivo GGUF ocupa 29.335.336.000 bytes (~29,3 GB), a lo que se suma el `tokenizer.json`; se necesita espacio libre en el SSD, que es tambien el medio desde el que se transmiten los expertos.
-- GPU dedicadas (A100, H100, RTX 4090): no disponibles en la informacion proporcionada; la distribucion esta pensada para Apple silicon.
-- Caber en GPU de consumo: no aplica segun la informacion disponible, dado el enfoque de streaming desde disco.
-- Opciones de despliegue: motor Coachwhip sobre macOS; el arranque documentado es `~/coachwhip/coachwhip.sh ~/Downloads/Qwen3-Coder-Next.Q2X.gguf ~/Downloads/tokenizer.json 109 8090 --parallel --flash-reads --stand-ins`.
-- Latencia y throughput: 4,2 tok/s reportados en un Mac de 16 GB; no hay cifras para otro hardware.
+- VRAM estimada: no disponible de forma explicita; el diseno apunta a equipos con 8-16 GB de memoria unificada o VRAM, ya que los expertos se transmiten desde el SSD.
+- GPU recomendadas: NVIDIA de 8 GB o superior (CUDA 12/13), Apple Silicon con Metal, y cualquier GPU compatible con Vulkan 1.3.
+- Cabe en GPU de consumo: si, segun el autor, en tarjetas NVIDIA de 8 GB y Macs de 16 GB mediante Taipan VMM v1.1.0.
+- Opciones de despliegue: motor Coachwhip (con `coachwhip-prepare` para generar los ficheros) y Taipan VMM; el formato GGUF es potencialmente compatible con llama.cpp u Ollama, aunque la cuantizacion Q2X es propia y puede no ser reconocida por otros runtimes.
+- Latencia y throughput: no disponibles; dependen de la velocidad del SSD y del numero de capas fijadas en memoria (109 o 68).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Contexto | Licencia | Notas |
+| Modelo | Parametros totales | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| vinnj/coachwhip-models (Qwen3-Coder-Next Q2X) | ~79,7 B | GGUF Q2X, 29,3 GB | no disponible | Apache-2.0 | Optimizado para streaming de expertos en Mac de 16 GB |
-| MaziyarPanahi/Qwen3-Coder-Next-GGUF (Q3_K_M) | ~79,7 B | GGUF | no disponible | Apache-2.0 | Origen del archivo; requiere mas memoria que el Q2X |
-| Qwen/Qwen3-Coder-Next (original) | ~79,7 B | safetensors | no disponible | Apache-2.0 | Referencia en precision completa; no cabe en 16 GB |
-
-No se dispone de datos de benchmarks que permitan comparar el rendimiento relativo de estas variantes en la informacion proporcionada.
+| Coachwhip Qwen3-Coder-Next.Q2X | 79,7 B (repo) | no disponible | Apache-2.0 | GGUF Q2X (29,3 GB) | Optimizado para streaming de expertos desde SSD |
+| MaziyarPanahi/Qwen3-Coder-Next-GGUF | no disponible | no disponible | Apache-2.0 | GGUF Q3_K_M | Origen de la cuantizacion; requiere memoria residente |
+| unsloth/Qwen3.6-35B-A3B-GGUF | 35 B aprox. | no disponible | Apache-2.0 | GGUF UD-Q4_K_M | Origen del segundo fichero; mayor calidad, mas memoria |
+| vinnj/Qwen4-35B-A3B-Cyber-128E-GGUF | 35 B aprox. | no disponible | no disponible | GGUF (23,96 GiB) | Variante podada con REAP del mismo autor, orientada a ciberseguridad |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion es agresiva: los expertos de gate y up bajan a Q2_K, lo que degrada la calidad respecto al modelo base en mayor medida que una cuantizacion homogenea.
-- La velocidad es muy baja (4,2 tok/s), adecuada para uso interactivo ligero pero no para generacion masiva o pipelines de alto throughput.
-- El repositorio declara unicamente ingles como idioma; no hay evidencia de buen rendimiento en castellano.
-- Riesgo de alucinacion: no se documenta ninguna mitigacion especifica ni evaluacion de fiabilidad.
-- El registro del repositorio muestra 0 descargas y 0 likes, por lo que no existe validacion de la comunidad ni historial de incidencias.
-- Dependencia del motor Coachwhip: el GGUF esta preparado para ese runtime concreto y su linea de arranque, no para vLLM u otros servidores GGUF convencionales.
-- El rendimiento depende en gran medida de la velocidad del SSD, ya que los expertos se leen desde disco durante la inferencia.
-- Conviene verificar el hash `cdc0584c1e4d30134cbb83f18e4c7607af90bd1145a64940c7a357b02a0216af` tras la descarga.
-- Licencia Apache-2.0: permite uso comercial, pero cada archivo hereda la licencia del modelo del que procede, por lo que hay que respetar tambien la del modelo base.
-- Existe una discrepancia en las cifras publicitadas por el autor en redes (menciona 80 B y 122 B en publicaciones distintas); el dato de parametros de safetensors del modelo base es 79.674.391.296.
+- Solo se declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- La cuantizacion Q2X degrada los expertos a 2-3 bits, lo que puede reducir la calidad frente a las cuantizaciones originales, especialmente en tareas de razonamiento complejo.
+- La latencia depende del SSD: el streaming de expertos introduce tiempos de carga por token superiores a un modelo residente en VRAM.
+- La cuantizacion es propietaria del motor Coachwhip; otros runtimes GGUF pueden no interpretarla correctamente.
+- Riesgo de alucinacion inherente a los modelos base, no mitigado por el reempaquetado.
+- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones de los modelos Qwen originales y de las cuantizaciones de origen.
+- El repositorio tiene 0 likes y 435 descargas; es un artefacto de nicho sin validacion comunitaria amplia.
+- Verificar el hash SHA-256 tras la descarga, tal como indica el autor.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/vinnj/coachwhip-models
-- Repositorio del motor Coachwhip: https://github.com/1picassoai/coachwhip
-- Publicacion del autor sobre 80 B en 16 GB: https://x.com/_Vinnj/status/2105698034709590512
-- Publicacion del autor sobre 122 B en 16 GB: https://x.com/_Vinnj/status/2108616700299972972
-- GGUF de origen: https://huggingface.co/MaziyarPanahi/Qwen3-Coder-Next-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen3-Coder-Next
+- Repositorio Hugging Face: https://huggingface.co/vinnj/coachwhip-models
+- Motor Coachwhip: https://github.com/1picassoai/coachwhip
+- Taipan VMM: https://github.com/1picassoai/taipan-vmm
+- Taipan VMM v1.1.0: https://github.com/1picassoai/taipan-vmm/releases/latest
+- Demo en vivo: https://taipan-vmm.juvina.ai/?utm_source=hf
+- Space en vivo: https://huggingface.co/spaces/vinnj/taipan-vmm-qwen4-live
+- Modelo base Qwen3-Coder-Next: https://huggingface.co/Qwen/Qwen3-Coder-Next
+- Modelo base Qwen3.6-35B-A3B: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+- Cuantizacion de origen Coder-Next: https://huggingface.co/MaziyarPanahi/Qwen3-Coder-Next-GGUF
+- Cuantizacion de origen 35B-A3B: https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF
+- Variante de ciberseguridad del mismo autor: https://huggingface.co/vinnj/Qwen4-35B-A3B-Cyber-128E-GGUF

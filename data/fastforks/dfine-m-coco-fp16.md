@@ -2,93 +2,90 @@
 
 ## Resumen
 
-dfine-m-coco-fp16 es una conversión a float16 de los pesos del modelo D-FINE Medium entrenado sobre COCO, un detector de objetos basado en la familia DETR. El modelo original lo desarrollan Peng et al. (ICLR 2025, artículo "D-FINE: Redefine Regression Task in DETRs as Fine-grained Distribution Refinement"), y el port a la librería transformers lo mantiene la comunidad ustc-community. Esta variante la publica el proyecto fastforks, que se limita a convertir el fichero `model.safetensors` de float32 a float16 sin reentrenar.
+dfine-m-coco-fp16 es una conversión a float16 del modelo de detección de objetos D-FINE Medium entrenado sobre COCO, publicado por el usuario fastforks. No se trata de un modelo nuevo ni de un reentrenamiento: es el checkpoint original `ustc-community/dfine-medium-coco` (float32) al que se le han plegado las capas BatchNorm en las convoluciones o lineales precedentes y se ha convertido parcialmente a float16, sin reentrenar. El objetivo es reducir el peso del checkpoint (de 78,7 MB a 51,3 MB) manteniendo la salida bit a bit idéntica a la del modelo original en el runner de fastforks.
 
-El modelo resuelve detección de objetos en imágenes: recibe una imagen y devuelve cajas delimitadoras con etiquetas de clase y puntuaciones de confianza. D-FINE reformula la tarea de regresión de cajas en los DETR mediante un mecanismo de refinamiento de distribución fino (fine-grained distribution refinement), lo que mejora la precisión de localización respecto a los DETR clásicos.
+D-FINE es una familia de detectores de objetos basada en DETR con refinamiento iterativo de las cajas (Fine Distribution Refinement) y destilación de conocimiento, que compite con modelos como YOLOv8 o RT-DETR en la frontera precisión/latencia. Este repositorio concreto solo contiene los pesos convertidos; la librería de inferencia es fastforks, un runtime propio del mismo autor, no transformers ni torchvision.
 
-La relevancia de esta ficha concreta es práctica: reduce el peso del fichero de 78,7 MB a 39,7 MB manteniendo las claves, las formas y los tensores enteros intactos, y conserva en float32 los tensores sensibles (estadísticas de normalización, embeddings y tensores 0-d/1-d). No es un modelo de lenguaje ni tiene contexto textual: es un detector de objetos de tamaño medio pensado para integrarse en pipelines de visión por computador.
+La relevancia de esta ficha es acotada: es un artefacto de despliegue de un modelo de visión ya existente, útil para quien quiera servir D-FINE Medium en un entorno con fastforks y ahorrar memoria, pero no aporta capacidades nuevas ni datos de rendimiento propios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | D-FINE (familia DETR con refinamiento de distribucion fino); backbone HGNetv2 |
-| Parametros totales | no disponible (fichero de pesos de 39,7 MB en float16) |
+| Arquitectura | D-FINE (DETR con refinamiento de distribuciones y destilación), backbone convolucional |
+| Parametros totales | no disponible (checkpoint de 51,3 MB en float16) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, sin contexto textual) |
-| Tipos de cuantizacion | float16 (esta variante); el original en float32 |
-| Idiomas soportados | no aplica (deteccion de objetos; etiquetas de clase COCO en ingles) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | float16 parcial (90 de 537 tensores en fp16; resto en float32); BatchNorm plegadas |
+| Idiomas soportados | no aplica (detección de objetos sobre imágenes) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (`dfine-medium-coco-fp16.safetensors`, 39.679.400 bytes) |
+| Formato de pesos | safetensors (un único archivo `dfine-m-coco-fp16.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-D-FINE es un detector de la familia DETR que sustituye la regresión directa de coordenadas por un refinamiento iterativo de distribuciones sobre las cajas candidatas, lo que permite una localización más precisa sin las heurísticas de post-procesado típicas de los detectores clásicos. El backbone es HGNetv2, preentrenado en ImageNet con PaddlePaddle (licencia Apache-2.0). El checkpoint `-coco` se entrena únicamente con COCO 2017 train, sin Objects365 (a diferencia de las variantes `obj2coco`).
+El modelo base es D-FINE Medium, un detector de la familia DETR que incorpora un mecanismo de refinamiento iterativo de las distribuciones de las cajas (Fine Distribution Refinement) y utiliza destilación de conocimiento desde un modelo de mayor capacidad para acelerar la convergencia y mejorar la precisión. El backbone es convolucional (estilo CSP/RepVGG con etapas y bloques `csp_rep`), seguido de un encoder con FPN y PAN y un decoder Transformer de 4 capas con atención cruzada sobre las características del encoder. El entrenamiento original se realizó sobre el dataset COCO, pero esta ficha no dispone de detalles sobre número de tokens, composición exacta ni si hubo RLHF/DPO (no aplica a un detector).
 
-Esta variante concreta no introduce cambios arquitectónicos ni reentrenamiento: es una conversión determinista de float32 a float16. De los 936 tensores en coma flotante, 210 quedan en float16; los otros 726 se mantienen en float32 por nombre (266: estadísticas de normalización y embeddings de posición/token) o por forma (460 tensores 0-d/1-d como sesgos y afines de normalización). Ninguna matriz requirió quedarse en float32 por desbordamiento (|x| > 65504) o error relativo superior a 1e-3. Las claves, las formas y los tensores enteros no cambian.
+La conversión de fastforks no reentrena nada. Aplica un plegado de 133 capas BatchNorm en la convolución o capa lineal precedente en float32 con la fórmula `w' = w * gamma / sqrt(var + eps)`, `b' = (b - mean) * gamma / sqrt(var + eps) + beta`, elimina los tensores BatchNorm del archivo y deja constancia de ellos en los metadatos `fastforks_folded_bn` y `fastforks_folded_from`. Después convierte selectivamente a float16 solo los tensores que no cambian de forma apreciable (90 de 537 tensores), dejando en float32 las estadísticas de normalización, embeddings de posición y token, tensores 0-d/1-d y cualquier matriz que float16 alteraría con error relativo > 1e-3 o magnitud > 65504. El script verifica que la salida en modo portable y kernels sea bit a bit idéntica a la del original antes de aceptar el plegado.
 
 ## Capacidades
 
-- Detección de objetos en imágenes con cajas delimitadoras, etiquetas de clase COCO y puntuaciones de confianza.
-- Localización precisa gracias al refinamiento de distribución de D-FINE, con menor dependencia de post-procesado manual.
-- Inferencia en dos modos de ejecución dentro de fastforks: `portable` y `kernels` (acelerado).
-- Compatible con `load_state_dict` estándar de PyTorch: los tensores float16 se castean al dtype del modelo original.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
-- No dispone de modo thinking, visión generativa, audio ni generación de texto.
+- Detección de objetos genérica sobre imágenes en formato COCO (80 clases: personas, vehículos, animales, objetos cotidianos, etc.).
+- Localización de cajas delimitadoras con refinamiento iterativo de distribuciones (D-FINE).
+- Inferencia en float16 parcial con salida bit a bit idéntica al modelo original en el runtime fastforks.
+- No soporta generación de texto, razonamiento, código, matemáticas, visión multimodal ni tool calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No soporta capacidades multilingües (no procesa lenguaje).
+- No incluye modo thinking, audio ni otras capacidades especiales.
 
 ## Casos de uso
 
-- Moderación de contenido visual: detectar objetos o personas en imágenes subidas por usuarios antes de publicarlas, usando las cajas y confianzas del detector para aplicar reglas de negocio.
-- Análisis de imágenes en pipelines de datos: etiquetar automáticamente lotes de imágenes para construir datasets de entrenamiento o índices de búsqueda visual.
-- Control de calidad industrial: detectar piezas o defectos visibles en imágenes de cámara, aprovechando la precisión de localización del refinamiento de D-FINE.
-- Vigilancia y conteo de objetos: contar vehículos o personas en fotogramas capturados, con un modelo de 39,7 MB que cabe en memoria de GPU modesta.
-- Preprocesado para tareas downstream: recortar regiones de interés detectadas antes de pasarlas a un modelo de clasificación u OCR.
-- Prototipado rápido en entornos con recursos limitados: el fichero float16 reduce a la mitad el tamaño en disco y memoria frente al original, útil para despliegues en dispositivos con VRAM ajustada.
-- Investigación en visión por computador: punto de partida reproducible para comparar variantes de D-FINE o evaluar el impacto de la precisión float16 en la localización.
+- Detección de objetos en pipelines de visión por computador: el modelo identifica las 80 clases de COCO en imágenes estáticas, útil para anotación automática o preetiquetado de datasets.
+- Moderación de contenido visual: detección de personas, vehículos u objetos sensibles en imágenes subidas por usuarios, con un checkpoint de 51 MB que se puede cargar en memoria con holgura.
+- Análisis de imágenes en el borde (edge): el tamaño reducido del checkpoint permite desplegarlo en dispositivos con poca memoria o en contenedores ligeros, siempre que se use el runtime fastforks.
+- Sistemas de videovigilancia o conteo: detección de personas y vehículos fotograma a fotograma, aprovechando la arquitectura DETR que evita NMS posterior.
+- Automatización de inventario o control de calidad industrial: detección de objetos en imágenes de cámara fija, con la ventaja de que el modelo ya está entrenado sobre COCO y sirve como base para fine-tuning.
+- Prototipado rápido de aplicaciones de visión: al ser un checkpoint pequeño y con licencia Apache-2.0, se puede integrar en demos o pruebas de concepto sin coste de licencia.
+- Evaluación comparativa de runtimes: útil para medir el rendimiento de fastforks frente a PyTorch o ONNX Runtime con el mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye la verificación numérica de la conversión frente al fichero original, con el error medio/máximo de las coordenadas de caja (px) respecto a la salida de referencia almacenada, ejecutada en una RTX 5060 Ti con torch 2.14.1+cu130:
-
-| Modo | Este fichero (media / max) | Original (media / max) | Cota | Este fichero vs original | Resultado |
-|---|---|---|---|---|---|
-| portable | 0.057 / 0.179 | 0.0683 / 0.14 | 0.2 / 1 | 0.0771 / 0.316 | PASS |
-| kernels | 0.0792 / 0.248 | 0.0551 / 0.172 | 0.2 / 1 | 0.0862 / 0.297 | PASS |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de mAP, latencia ni throughput para este checkpoint convertido, y la información proporcionada tampoco incluye los resultados del modelo base D-FINE Medium en COCO.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; el fichero de pesos ocupa 39,7 MB en float16, por lo que el modelo completo cabe holgadamente en cualquier GPU consumer con varios GB de VRAM.
-- GPU recomendadas: cualquier GPU moderna sirve; para el modo `kernels` conviene una GPU con soporte CUDA reciente. La verificación se hizo en una RTX 5060 Ti.
-- Cabe en GPU consumer: sí, en cualquier RTX o equivalente con al menos unos pocos GB de VRAM libres.
-- Opciones de despliegue: la vía documentada es `fastforks.detection.load("dfine-m-coco", weights=path)`; también se puede cargar como safetensors plano con `load_state_dict` en el modelo de los autores. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un detector de objetos).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: muy baja, en torno a unos pocos cientos de MB incluyendo activaciones, dado que el checkpoint pesa 51,3 MB y el modelo base es un detector Medium (no un LLM).
+- GPU recomendadas: cualquier GPU con soporte CUDA y al menos 1-2 GB de VRAM; una RTX 4090, A100 o H100 es sobredimensionada para este modelo, que está pensado para despliegue ligero.
+- Cabe en cualquier GPU de consumo (GTX 1650, RTX 3060, etc.) e incluso en CPU para inferencia por lotes pequeños.
+- Opciones de despliegue: el runtime propietario fastforks (librería `fastforks`, con modos portable y kernels). No se indica compatibilidad con vLLM, llama.cpp, Ollama, TGI ni transformers, ya que no es un modelo de lenguaje.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros / tamano | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| dfine-m-coco-fp16 (esta ficha) | no disponible (39,7 MB fp16) | no aplica | verificación de conversión PASS | Apache-2.0 | Hugging Face (fastforks) |
-| ustc-community/dfine-medium-coco | no disponible (78,7 MB fp32) | no aplica | referencia original float32 | Apache-2.0 | Hugging Face (ustc-community) |
-| Otras variantes D-FINE (small, large, x) | no disponible | no aplica | no disponible en esta informacion | Apache-2.0 (upstream) | Hugging Face / GitHub Peterande/D-FINE |
+| dfine-m-coco-fp16 (este) | 51,3 MB (fp16 parcial) | no aplica | no disponible | Apache-2.0 | Hugging Face, runtime fastforks |
+| ustc-community/dfine-medium-coco | 78,7 MB (fp32) | no aplica | no disponible en esta ficha | Apache-2.0 | Hugging Face |
+| YOLOv8m (Ultralytics) | ~25,9 M parametros | no aplica | no disponible en esta ficha | AGPL-3.0 (o comercial) | Ultralytics / Hugging Face |
+| RT-DETR (varios tamanos) | variable | no aplica | no disponible en esta ficha | Apache-2.0 (segun variante) | Hugging Face / PaddleDetection |
 
-No se dispone de datos de benchmarks comparativos con otros detectores (YOLO, RT-DETR, etc.) en la información proporcionada.
+La comparativa es orientativa: no se dispone de métricas de mAP ni latencia para este checkpoint en la información proporcionada, por lo que no se puede afirmar cuál es mejor en precisión. La diferencia principal frente al original es el tamaño (51,3 MB frente a 78,7 MB) y la compatibilidad exclusiva con fastforks.
 
 ## Limitaciones y advertencias
 
-- Solo detecta las 80 clases de COCO; cualquier objeto fuera de ese vocabulario no se reconocerá.
-- Es un detector, no un modelo generativo: no produce texto, no razona y no admite instrucciones en lenguaje natural.
-- Riesgo de falsos positivos y negativos inherente a la detección de objetos; las confianzas deben calibrarse según el caso de uso.
-- La conversión a float16 introduce un error pequeño pero medible en las coordenadas de caja (hasta 0.248 px en modo kernels frente a la referencia); aceptable para la mayoría de aplicaciones, pero a validar en dominios de alta precisión.
-- fastforks no usa este repo por defecto: la model card de `dfine-m-coco` sigue apuntando al fichero float32 original, así que hay que cargar los pesos explícitamente.
-- La licencia Apache-2.0 permite uso comercial, pero los derechos de autor siguen siendo de los autores originales; la conversión float16 es de los mantenedores de fastforks.
-- No hay datos publicados de sesgos por clase ni de rendimiento en dominios distintos de COCO.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta: es un artefacto reciente y poco validado por la comunidad.
+- Solo detecta las 80 clases de COCO; cualquier otro objeto requerirá fine-tuning.
+- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes.
+- El checkpoint está pensado exclusivamente para el runtime fastforks; no se garantiza que cargue en transformers, torchvision, ONNX Runtime u otros frameworks sin conversión adicional.
+- La conversión a float16 es selectiva y verifica identidad bit a bit solo en el runner de fastforks; otros runtimes podrían obtener resultados ligeramente distintos.
+- Riesgo de alucinación: no aplica en el sentido de LLM, pero sí puede producir falsos positivos o cajas imprecisas en imágenes fuera de la distribución de COCO.
+- Sesgos: heredados del dataset COCO (posible sesgo hacia ciertas categorías, contextos urbanos y objetos occidentales); la model card no documenta evaluaciones de sesgo.
+- Licencia Apache-2.0 permite uso comercial, pero conviene revisar la licencia del modelo base y del runtime fastforks por separado.
+- El autor de la conversión no está afiliado a los autores originales de D-FINE; no hay garantía de soporte ni mantenimiento.
+- No se documentan limitaciones de idioma porque el modelo no procesa lenguaje.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/fastforks/dfine-m-coco-fp16
+- Hugging Face: https://huggingface.co/fastforks/dfine-m-coco-fp16
 - Modelo base: https://huggingface.co/ustc-community/dfine-medium-coco
 - Repositorio fastforks: https://github.com/kleinicke/fastforks
-- Script de conversión: https://github.com/kleinicke/fastforks/blob/f1afffdf1c2590a1c9bab0541e8f1ee54c69dda4/tools/convert_fp16.py
-- Script de verificación: https://github.com/kleinicke/fastforks/blob/f1afffdf1c2590a1c9bab0541e8f1ee54c69dda4/results/weights_16bit_survey/verify_batch1.py
-- Código y licencia de D-FINE: https://github.com/Peterande/D-FINE/blob/master/LICENSE
+- Script de conversión fp16: https://github.com/kleinicke/fastforks/blob/2d336cac46fc4adf2f242c197ff615e1a09e6a71/tools/fp16_autokeep.py
+- Script de plegado BatchNorm (referencia en la model card): `fastforks.shared.bn_fold.fold_conv_bn`

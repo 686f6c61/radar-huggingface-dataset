@@ -2,103 +2,93 @@
 
 ## Resumen
 
-`r4wmil/ramil_style_LoRA` es un adaptador LoRA de estilo para generacion de imagenes, entrenado con DreamBooth sobre el modelo base `stabilityai/stable-diffusion-xl-base-1.0` (SDXL 1.0). Lo publica el usuario r4wmil en Hugging Face bajo licencia openrail++ y en formato safetensors, con la libreria `diffusers` como via de uso prevista. No es un modelo autonomo: requiere cargar SDXL base y aplicar el adaptador encima para reproducir el estilo "RAMIL".
+`r4wmil/ramil_style_LoRA` es un adaptador LoRA de estilo para Stable Diffusion XL (SDXL), desarrollado por el usuario r4wmil y publicado en Hugging Face. No se trata de un modelo fundacional, sino de un conjunto de pesos de adaptación que se cargan sobre `stabilityai/stable-diffusion-xl-base-1.0` para reproducir un estilo visual concreto, activado mediante la frase de disparo "a drawing in RAMIL style". El adaptador se ha entrenado con DreamBooth y se distribuye en formato Safetensors, con un peso de repositorio de aproximadamente 0,6 GB.
 
-El adaptador aprende un estilo visual concreto activado por la frase `a drawing in RAMIL style`. Segun la model card, el LoRA se aplico unicamente al UNet (el entrenamiento del text encoder esta desactivado: `LoRA for the text encoder was enabled: False`) y se uso la VAE `madebyollin/sdxl-vae-fp16-fix` durante el entrenamiento para evitar problemas de precision en fp16.
+La relevancia de esta ficha es acotada: es un LoRA de nicho, con 10 descargas y 0 likes en el momento de la consulta, y una model card generada automáticamente por el script de entrenamiento que deja sin completar las secciones de datos de entrenamiento, limitaciones y ejemplo de uso. Por tanto, la información técnica disponible es escasa y buena parte de los parámetros habituales (tokens de entrenamiento, composición del dataset, benchmarks) no está publicada. Esta ficha refleja fielmente esa ausencia de datos en lugar de estimarlos.
 
-La relevancia practica es limitada y hay que ser honesto: el repositorio tiene 0 descargas y 0 likes, la model card es la plantilla autogenerada por el script de entrenamiento (con secciones `[TODO]` sin completar, incluyendo la descripcion del dataset y las limitaciones), y no se han publicado benchmarks ni ejemplos de galeria. Es, por tanto, un adaptador de estilo experimental y sin validacion externa, util solo si el estilo concreto encaja en el proyecto.
+El modelo se enmarca en el ecosistema SDXL (arquitectura de difusión latente con doble text encoder) y se integra en la librería `diffusers`. Su licencia es OpenRAIL++, lo que permite uso comercial con restricciones de uso responsable descritas en esa licencia. La fecha de creación indicada en los metadatos es 2026-10-17, dato que se reproduce tal cual aparece en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (bajo rango) sobre SDXL 1.0, modelo de difusion latente con UNet; solo se adapta el UNet, no el text encoder |
-| Parametros totales | No disponible. El repositorio ocupa 0,2 GB; el numero de parametros del adaptador no se documenta (el modelo base SDXL ronda los 3.500 millones) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible / no aplica. La ventana relevante es la resolucion de imagen: SDXL base esta entrenado a 1024x1024 (dato del modelo base, no verificado para este adaptador) |
-| Tipos de cuantizacion | Pesos en safetensors; no se documentan cuantizaciones del adaptador. La VAE empleada en entrenamiento es fp16-fix; el modelo base admite fp16 y fp32 |
-| Idiomas soportados | No disponible. La model card no declara idiomas; el prompt de activacion y los ejemplos estan en ingles |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre Stable Diffusion XL base 1.0; difusion latente text-to-image |
+| Parametros totales | no disponible (pesos LoRA; tamano de repo 0,6 GB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de imagen; no aplica ventana de texto) |
+| Tipos de cuantizacion | no disponible (pesos en Safetensors; no se documentan variantes GGUF/FP8) |
+| Idiomas soportados | no disponible (el prompt de disparo esta en ingles) |
 | Licencia | openrail++ |
-| Formato de pesos | safetensors |
+| Formato de pesos | Safetensors |
 | Modelo base | stabilityai/stable-diffusion-xl-base-1.0 |
-| Tipo de entrenamiento | DreamBooth + LoRA |
-| Prompt de activacion | `a drawing in RAMIL style` |
+| Libreria | diffusers |
 | VAE de entrenamiento | madebyollin/sdxl-vae-fp16-fix |
-| Tamano del repositorio | 0,2 GB |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-10-17 |
+| LoRA en text encoder | False |
+| Frase de disparo | "a drawing in RAMIL style" |
+| Metodo de entrenamiento | DreamBooth |
+| Descargas / likes | 10 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre SDXL 1.0, un modelo de difusion latente cuyo backbone es un UNet con bloques transformer y atencion cruzada sobre embeddings de texto, acompanado de dos text encoders (CLIP ViT-L y OpenCLIP ViT-bigG) y una VAE. El LoRA introduce matrices de bajo rango en las capas del UNet, de modo que solo se entrenan esos pesos adicionales y el modelo base permanece congelado. En este caso el text encoder no se adapta, por lo que el disparador `a drawing in RAMIL style` actua sobre el comportamiento del UNet y no sobre una representacion textual nueva.
+El adaptador se construye sobre SDXL, un modelo de difusion latente que genera imagenes a partir de ruido en un espacio latente comprimido, condicionado por dos text encoders (CLIP ViT-L y OpenCLIP ViT-bigG). El LoRA introduce matrices de bajo rango en las capas del UNet para desplazar la distribucion de salida hacia el estilo objetivo sin reentrenar el modelo completo. Segun la model card, el LoRA del text encoder está desactivado (`LoRA for the text encoder was enabled: False`), por lo que el condicionamiento textual no se modifica y el estilo se aprende únicamente en el lado del UNet.
 
-El entrenamiento es DreamBooth, segun la model card autogenerada. No se especifica el numero de imagenes del dataset, su procedencia, la resolucion, los hiperparametros (rango del LoRA, learning rate, pasos, batch size) ni si hubo regularizacion o captions por imagen. Tampoco se documenta ninguna innovacion tecnica adicional: no hay decodificacion especulativa, atencion lineal ni variantes arquitectonicas; es un flujo estandar de `diffusers-training` con `tensorboard` como herramienta de seguimiento.
+El entrenamiento se realizó con DreamBooth, técnica de personalización que ajusta el modelo a un concepto o estilo concreto a partir de un conjunto reducido de imagenes de referencia. Durante el entrenamiento se empleó el VAE `madebyollin/sdxl-vae-fp16-fix`, una variante del VAE de SDXL corregida para evitar desbordamientos numéricos en precisión fp16. No se documentan en la información disponible el número de imagenes de entrenamiento, el número de pasos, la resolución, la tasa de aprendizaje ni si se aplicaron técnicas de regularización. Tampoco se especifica si hubo etapas de RLHF/DPO, algo que, por otra parte, no es habitual en adaptadores de estilo para difusión.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen en el estilo aprendido, condicionada por el disparador `a drawing in RAMIL style`.
-- Transferencia de estilo sobre composiciones y sujetos descritos libremente en el prompt, al estar el LoRA aplicado solo al UNet.
-- Compatibilidad con el ecosistema SDXL: pipelines de `diffusers`, ComfyUI, Automatic1111/Forge e InvokeAI, al ser un LoRA estandar en safetensors.
-- Combinable con otros LoRA, ControlNet, IP-Adapter y tecnicas de img2img/inpainting propios de SDXL (compatibilidad generica del formato, no verificada por el autor para este adaptador).
-- No soporta tool calling, function calling, razonamiento multi-paso ni modo "thinking": no es un modelo de lenguaje.
-- No hay capacidades de audio, video ni vision de entrada (salvo que se combine con adaptadores externos de SDXL).
-- Capacidades multilingues: no documentadas. El prompt de activacion esta en ingles.
+- Generación de imagenes text-to-image condicionadas por el estilo RAMIL mediante la frase de disparo "a drawing in RAMIL style".
+- Aplicación de un estilo visual concreto sobre el modelo base SDXL, sin necesidad de reentrenar el modelo completo.
+- Compatibilidad con el pipeline de `diffusers` para SDXL, incluyendo la carga del adaptador LoRA sobre el base.
+- Posibilidad de combinarse con otros LoRA o con prompts adicionales para modular el resultado (no documentado por el autor).
+- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo de imagen, no de texto.
+- No se documentan capacidades multilingües, de visión, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Ilustracion editorial: generar ilustraciones de articulo con un estilo visual homogeneo invocando el disparador junto a la descripcion de la escena, y retocar variantes con img2img para mantener coherencia entre piezas de una misma serie.
-- Assets para videojuego indie: producir bocetos de personajes, iconos y elementos de interfaz en un estilo consistente, usando el LoRA como capa de direccion artistica sobre SDXL en un pipeline de ComfyUI por lotes.
-- Storyboarding y previsualizacion: convertir descripciones de guion en frames de referencia con una estetica unificada antes de encargar el arte final, reduciendo el coste de exploracion conceptual.
-- Identidad visual de marca: explorar un lenguaje grafico propio (trazo, paleta, tratamiento de linea) entrenando o sustituyendo el adaptador y comparando resultados con el mismo seed y prompt.
-- Contenido para redes y blogs: generacion de banners y portadas cuadradas a 1024x1024 con el estilo fijado, integrada en un script de `diffusers` que recorra una lista de titulares.
-- Base para fine-tuning posterior: usar el adaptador como punto de partida para un LoRA de estilo mas especifico o para mezclar estilos con tecnicas de merge de LoRA en SDXL.
-- Prototipado de producto grafico: generar variaciones de una ilustracion para test con usuarios antes de invertir en produccion manual, siempre con revision humana del resultado.
+- Ilustración editorial con identidad visual propia: usar la frase de disparo para generar ilustraciones coherentes con el estilo RAMIL en portadas, artículos o materiales de marca, aprovechando que el LoRA fija una estética concreta sin reentrenar SDXL.
+- Prototipado rápido de concept art: generar variaciones de un personaje o escena manteniendo el estilo, útil en fases tempranas de diseño donde se necesita volumen de propuestas.
+- Generación de assets para videojuegos o animación: producir ilustraciones de referencia con un estilo homogéneo para guiar a artistas o para fondos de baja criticidad.
+- Contenido para redes sociales: crear imágenes ilustrativas con una estética consistente para cuentas que necesitan identidad visual reconocible.
+- Exploración creativa y experimentación artística: combinar el LoRA con distintos prompts para estudiar cómo interactúa el estilo aprendido con sujetos y composiciones variadas.
+- Docencia y demostraciones de DreamBooth/LoRA: servir como ejemplo práctico de adaptación de estilo sobre SDXL en talleres o cursos de generación de imagen, dado su tamaño reducido (0,6 GB) y su formato estándar.
+- Integración en pipelines de `diffusers`: cargar el adaptador junto al base SDXL en scripts de generación por lotes para producir catálogos de imágenes con estilo uniforme.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas (FID, CLIP score, similitud de estilo), ni galeria de ejemplos, ni comparaciones con otros adaptadores. Tampoco hay mediciones de latencia o throughput especificas de este LoRA; el rendimiento vendra determinado por el modelo base SDXL y el hardware empleado.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas cuantitativas (FID, CLIP score, similitud estilística) ni comparaciones con otros adaptadores.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: el adaptador en si anade un coste marginal (repo de 0,2 GB, pesos LoRA tipicamente de decenas o pocos cientos de MB). El coste real lo marca SDXL base: en fp16 a 1024x1024 se suele necesitar alrededor de 8 GB de VRAM, con 10-12 GB para trabajar con comodidad y margen para ControlNet u otros adaptadores. Cifras orientativas del modelo base, no medidas para este adaptador.
-- Si cabe en GPU de consumo: si, siempre que se cumpla el requisito de VRAM del modelo base. Una RTX 3060 de 12 GB o una RTX 4060 Ti de 16 GB son suficientes; con `enable_model_cpu_offload()` o `enable_sequential_cpu_offload()` de `diffusers` se puede reducir el pico de VRAM a costa de latencia.
-- GPU recomendadas: RTX 4090 (24 GB) para generacion por lotes rapida; A100 40/80 GB o H100 para servir varias instancias o hacer barridos masivos; RTX 3090/4080 (16-24 GB) como alternativa de coste medio.
-- Opciones de despliegue: `diffusers` (carga directa del LoRA con `pipe.load_lora_weights`), ComfyUI, Automatic1111/Forge, InvokeAI. vLLM o TGI no aplican: son servidores para modelos de lenguaje, no para difusion.
-- Latencia y throughput: no disponibles para este adaptador. En SDXL base a 1024x1024 y 25-30 pasos, los ordenes de magnitud habituales son de unos pocos segundos por imagen en GPU de consumo alta y por debajo de dos segundos en A100/H100, pero son estimaciones del modelo base, no mediciones publicadas aqui.
+- VRAM estimada para inferencia: no disponible de forma específica para este LoRA; depende del modelo base SDXL. Como referencia habitual del ecosistema SDXL, la inferencia en fp16 requiere del orden de 8-12 GB de VRAM, y el adaptador LoRA añade una sobrecarga mínima (repo de 0,6 GB).
+- GPU recomendadas: no documentadas por el autor. Para SDXL en general se emplean GPU con 16 GB o más (RTX 4080/4090, A100, H100); con 8-12 GB puede funcionar en fp16 con optimizaciones.
+- ¿Cabe en GPU de consumo? No confirmado para este adaptador concreto; por el tamaño del base SDXL, es plausible en RTX 4090 y, con ajustes, en gamas de 12 GB, pero no hay datos del autor que lo confirmen.
+- Opciones de despliegue: `diffusers` (librería declarada), con pipelines de SDXL y carga de LoRA; no se documentan otras opciones (ComfyUI, A1111, vLLM no aplica a difusión).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Resolucion | Licencia | Disponibilidad / validacion |
-|---|---|---|---|---|---|
-| r4wmil/ramil_style_LoRA | LoRA de estilo sobre SDXL 1.0 | No disponible (repo 0,2 GB) | 1024x1024 (heredada de SDXL) | openrail++ | 0 descargas, 0 likes, sin benchmarks ni galeria |
-| stabilityai/stable-diffusion-xl-base-1.0 | Modelo base de difusion | ~3.500 M (dato publico de SDXL) | 1024x1024 | openrail++ | Ampliamente usado, ecosistema maduro y documentacion extensa |
-| stabilityai/sdxl-turbo | Variante destilada de SDXL | Similar a SDXL base | 512x512 / 1024x1024 | Licencia comunitaria no comercial de Stability AI | Muy extendido para generacion en 1-4 pasos |
-| black-forest-labs/FLUX.1-dev | Modelo de difusion con backbone transformer | ~12.000 M (dato publico de FLUX.1) | Hasta ~2 MP | Licencia no comercial de FLUX.1 [dev] | Categoria superior en calidad reportada, requiere mas VRAM |
-| Otros LoRA de estilo para SDXL | Adaptadores LoRA | Variable | 1024x1024 | Variable (segun autor) | No disponible: no hay benchmarks publicados de este adaptador que permitan comparacion objetiva |
+No se dispone de información sobre adaptadores LoRA de estilo comparables en la documentación proporcionada. Se indica "no disponible" para evitar comparaciones sin datos verificables.
 
-La comparacion de calidad frente a otros LoRA de estilo no es posible con la informacion disponible: no hay galeria, ni metricas, ni evaluaciones de terceros para `ramil_style_LoRA`.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| r4wmil/ramil_style_LoRA | no disponible (LoRA, repo 0,6 GB) | no aplica | no disponible | openrail++ | Hugging Face |
+| Alternativas de estilo sobre SDXL | no disponible | no aplica | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Model card sin completar: las secciones de limitaciones, sesgos y detalles de entrenamiento siguen siendo `[TODO]` de la plantilla autogenerada. No hay informacion sobre el dataset, el numero de imagenes, su procedencia ni los permisos de las mismas.
-- Riesgo de sobreajuste: al ser un LoRA de estilo entrenado con DreamBooth y sin regularizacion documentada, es probable que el estilo "contamine" prompts no relacionados (color, composicion, tratamiento del trazo) y que reproduzca motivos del set de entrenamiento.
-- Dependencia del disparador: sin la frase `a drawing in RAMIL style` el efecto del adaptador puede ser debil o inconsistente; el autor no documenta el comportamiento sin el trigger.
-- Solo UNet: al no entrenar el text encoder, el control fino mediante vocabulario especifico del estilo es mas limitado que en LoRA que si adaptan el text encoder.
-- Idiomas: no se declara soporte multilingue. Los prompts en castellano pueden funcionar por la capacidad del modelo base, pero no hay ninguna validacion al respecto; el flujo documentado es en ingles.
-- Sesgos heredados: SDXL presenta sesgos conocidos en la representacion de personas, profesiones y culturas; este adaptador no documenta mitigacion alguna y ademas puede reforzar sesgos presentes en su set de entrenamiento.
-- Alucinacion visual: como todo modelo de difusion, puede generar anatomia incorrecta, texto ilegible, objetos incoherentes y artefactos en manos, ojos y estructuras finas. Requiere revision humana antes de publicar.
-- Licencia openrail++: permite uso comercial con restricciones de uso (no se puede emplear para fines ilicitos, dano, desinformacion o suplantacion, entre otros). Hay que revisar el texto completo de la licencia y, ademas, cumplir la licencia del modelo base SDXL y de la VAE utilizada.
-- Sin validacion de la comunidad: 0 descargas y 0 likes implican ausencia de pruebas independientes, de reportes de fallos y de soporte. No es un adaptador recomendable como dependencia critica de produccion sin evaluacion previa propia.
-- Trazabilidad incierta: el autor es un usuario individual sin historial verificable y no se indica si el dataset de estilo cuenta con consentimiento de los autores originales, algo relevante si el estilo emula a un artista concreto.
-- Fecha de publicacion adelantada respecto a la fecha actual de referencia de muchos entornos: conviene verificar que el repositorio y los ficheros siguen accesibles antes de integrarlo.
-- Los resultados de busqueda web disponibles no aportan informacion tecnica: todas las entradas encontradas tratan sobre un juego de Roblox llamado Ryujin y no guardan relacion con este modelo.
+- La model card está generada automáticamente e incluye secciones sin completar (ejemplo de uso, limitaciones y sesgos, detalles de entrenamiento), por lo que no hay documentación fiable sobre el dataset ni sobre sesgos conocidos.
+- Riesgo de alucinación visual: como todo modelo de difusión, puede generar anatomías, textos o composiciones incoherentes, especialmente fuera del dominio del estilo entrenado.
+- El estilo aprendido puede degradarse o no transferirse bien a sujetos muy alejados de los del conjunto de entrenamiento (no documentado).
+- La frase de disparo está en inglés; no se documenta soporte multilingüe, por lo que prompts en castellano pueden no activar el estilo con la misma fiabilidad.
+- Licencia OpenRAIL++: permite uso comercial, pero impone restricciones de uso responsable (prohibición de usos dañinos, ilegales o de vigilancia no consentida); conviene revisar el texto completo antes de un despliegue en producción.
+- Sin métricas ni validación publicadas: no hay evidencia cuantitativa de calidad ni de consistencia estilística.
+- Popularidad muy baja (10 descargas, 0 likes): no hay retroalimentación de la comunidad que permita evaluar su robustez.
+- El LoRA del text encoder está desactivado, lo que limita la capacidad de asociar el estilo a variaciones semánticas complejas mediante el texto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/r4wmil/ramil_style_LoRA
-- Ficheros y versiones: https://huggingface.co/r4wmil/ramil_style_LoRA/tree/main
-- Modelo base SDXL 1.0: https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0
-- VAE empleada en entrenamiento: https://huggingface.co/madebyollin/sdxl-vae-fp16-fix
-- Paper de DreamBooth: https://dreambooth.github.io/
-- Documentacion de LoRA en diffusers: https://huggingface.co/docs/diffusers/using-diffusers/loading_adapters
-- Busqueda web realizada: sin resultados relevantes (las entradas devueltas corresponden a guias del juego Roblox Ryujin y no documentan este modelo).
+- Modelo base: https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0
+- VAE utilizado en entrenamiento: https://huggingface.co/madebyollin/sdxl-vae-fp16-fix
+- DreamBooth (paper/proyecto): https://dreambooth.github.io/
+- Librería diffusers: https://github.com/huggingface/diffusers

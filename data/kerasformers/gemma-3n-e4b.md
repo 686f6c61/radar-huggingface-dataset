@@ -2,47 +2,53 @@
 
 ## Resumen
 
-`kerasformers/gemma-3n-e4b` es una conversión pura en Keras 3 del modelo multimodal `google/gemma-3n-E4B` de Google, realizada por el autor `kerasformers`. Este checkpoint base (pretrained, no instruido) permite ejecutar Gemma 3n de forma nativa en Keras 3 con tres backends intercambiables: TensorFlow, PyTorch y JAX, sin necesidad de usar el código original de Hugging Face Transformers. El modelo es multimodal, capaz de procesar texto, imagen y audio, y está diseñado para ejecución en dispositivos (on-device), incorporando innovaciones arquitectónicas como AltUp, LAuReL, MatFormer, embeddings por capa, sparsity de activación y atención híbrida 5:1 sliding/global.
+Gemma 3n E4B es un modelo multimodal (texto, imagen y audio) desarrollado originalmente por Google DeepMind y publicado bajo licencia Gemma. Esta ficha concreta, `kerasformers/gemma-3n-e4b`, es una conversion pura a Keras 3 del checkpoint base `google/gemma-3n-E4B`, realizada por el proyecto ZeroModels. Su interes principal es que una unica implementacion se ejecuta sin modificaciones sobre TensorFlow, PyTorch o JAX simplemente cambiando la variable de entorno `KERAS_BACKEND`, lo que facilita la portabilidad entre stacks.
 
-La relevancia de esta conversión radica en que facilita la integración de Gemma 3n en proyectos que ya usan Keras, manteniendo la misma API y permitiendo cambiar de backend sin modificar el código. El repositorio tiene un tamaño de 31.3 GB, lo que sugiere que los pesos están en bfloat16 (formato por defecto). Es un modelo base, por lo que está pensado para fine-tuning o para tareas de completado, no para seguir instrucciones directamente.
+El modelo esta disenado para inferencia en dispositivo ("on-device"), con innovaciones arquitectonicas orientadas a reducir el coste computacional y de memoria: AltUp, LAuReL, MatFormer, Per-Layer Embeddings, esparsidad de activaciones y comparticion de KV en las capas finales. La variante E4B es un checkpoint base (no instruction-tuned), pensado para completacion y ajuste fino, no para dialogos directos.
+
+Es relevante ahora porque combina tres modalidades de entrada en un unico decoder de tamano contenido, con pesos en bfloat16 y soporte de cuantizacion int8, lo que lo hace candidato para prototipado rapido en entornos con recursos limitados y para investigacion sobre arquitecturas eficientes. El repositorio ocupa 32,6 GB y el acceso esta restringido por la licencia Gemma (gated).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder multimodal con AltUp, LAuReL, MatFormer, embeddings por capa, sparsity de activación, KV-sharing, atención 5:1 sliding/global; encoder de visión MobileNet-V5 y encoder de audio USM conformer |
-| Parametros totales | no disponible (el nombre sugiere 4B, pero no se confirma en la documentación) |
+| Arquitectura | Transformer decoder con AltUp, LAuReL, MatFormer, Per-Layer Embeddings, esparsidad de activaciones, KV-sharing en cola y atencion sliding/global 5:1; encoder de vision MobileNet-V5 y encoder de audio USM conformer |
+| Parametros totales | no disponible (la nomenclatura E4B indica escala efectiva de 4B, sin cifra exacta en la informacion) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bfloat16 (por defecto), float32, int8 |
-| Idiomas soportados | en (inglés) |
-| Licencia | Gemma (gated, requiere aceptar términos en Hugging Face) |
-| Formato de pesos | safetensors (también pesos de Keras en el repo) |
+| Tipos de cuantizacion | int8 (`quantization="int8"`); pesos nativos en bfloat16; carga opcional en float32 |
+| Idiomas soportados | en |
+| Licencia | Gemma (gated, requiere aceptar los terminos de Google en el Hub) |
+| Formato de pesos | pesos Keras para ZeroModels (carga via `from_weights`); safetensors upstream accesibles con prefijo `hf:` |
 
 ## Arquitectura y entrenamiento
 
-Gemma 3n es un modelo multimodal que combina un decoder de lenguaje con innovaciones orientadas a eficiencia en dispositivos. El decoder utiliza AltUp (actualizaciones alternas sobre flujos ocultos paralelos), LAuReL (residuales aumentados aprendidos), MatFormer (anchuras anidadas por capa), embeddings por capa y activación sparsity. Además, emplea KV-sharing en las capas finales y una atención híbrida con un esquema 5:1 entre atención deslizante y global. La parte visual usa un encoder MobileNet-V5 y la parte de audio un conformer USM, ambos alimentan tokens suaves al decoder.
+El decoder de Gemma 3n apila varias innovaciones sobre la forma clasica de Gemma. AltUp realiza actualizaciones alternas sobre multiples flujos de estados ocultos en paralelo; LAuReL anade residuos aprendidos aumentados; MatFormer define anchos anidados por capa, lo que permite extraer submodelos de menor coste a partir del mismo entrenamiento; y las Per-Layer Embeddings trasladan parte del coste de embedding a cada capa. A esto se suma esparsidad de activaciones, comparticion de KV en las capas finales y un esquema de atencion con proporcion 5:1 entre ventanas deslizantes y atencion global.
 
-No se proporcionan datos sobre el entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO). Al ser un checkpoint base, no ha pasado por fine-tuning de instrucciones. La conversión a Keras 3 mantiene los pesos originales en bfloat16 y permite cargarlos en float32 o cuantizarlos a int8.
+Las modalidades no textuales entran mediante encoders dedicados: MobileNet-V5 para vision y un conformer USM para audio, ambos proyectando a soft tokens que se inyectan en el decoder. El checkpoint es la variante base (pretrained), orientada a completacion y ajuste fino; las variantes `-it` son las instruction-tuned. La informacion disponible no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en este checkpoint base.
+
+La aportacion especifica de esta ficha es la reimplementacion en Keras 3 dentro de ZeroModels: un unico codigo que corre sobre TensorFlow, PyTorch y JAX, con pesos bf16 y soporte de int8, y compatibilidad con los safetensors originales de Google mediante el prefijo `hf:`.
 
 ## Capacidades
 
-- Generación de texto (completado) a partir de prompts de texto.
-- Procesamiento de imagen y texto combinados: puede describir imágenes, responder preguntas sobre ellas, etc.
-- Procesamiento de audio y texto: transcripción de audio, razonamiento sobre contenido hablado.
-- Multimodal: integra las tres modalidades (texto, imagen, audio) en una sola conversación.
-- Soporte de múltiples backends de Keras (TensorFlow, PyTorch, JAX) sin cambios en el código.
-- Carga en bfloat16 por defecto, con opciones de float32 e int8 para reducir memoria.
-- No se menciona soporte de tool calling, agentes ni razonamiento multi-paso explícito.
+- Generacion de texto y completacion, al ser un checkpoint base.
+- Comprension de imagen y texto combinados (pipeline `image-text-to-text`).
+- Procesamiento de audio: transcripcion y razonamiento sobre voz mediante elementos de contenido de tipo audio.
+- Entrada multimodal mixta en una misma conversacion (imagen, audio y texto).
+- Portabilidad de backend: misma implementacion en TensorFlow, PyTorch y JAX.
+- Carga en bfloat16 por defecto y opcion de cuantizacion int8.
+- Ajuste fino sobre el checkpoint base para tareas concretas.
+- Soporte de tool calling, agentes o modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Descripción de imágenes para accesibilidad: el modelo puede generar descripciones textuales de imágenes, útil para personas con discapacidad visual. Se usaría con el pipeline de imagen+texto, pasando la imagen y un prompt como "Describe esta imagen".
-- Transcripción y resumen de audio: al aceptar audio como entrada, puede transcribir reuniones o notas de voz y generar resúmenes. Se integraría en aplicaciones de productividad.
-- Asistente multimodal en dispositivos móviles: gracias a su diseño on-device y su tamaño relativamente compacto, puede ejecutarse en smartphones para responder preguntas sobre fotos o comandos de voz.
-- Generación de texto con contexto visual: por ejemplo, generar pies de foto automáticos o descripciones de productos a partir de imágenes.
-- Fine-tuning para tareas específicas: al ser un modelo base, se puede ajustar con datasets propios para tareas como clasificación de imágenes con texto, análisis de sentimiento multimodal, etc.
-- Análisis de contenido multimedia: extraer información de vídeos (frames + audio) para generar metadatos o subtítulos.
+- Prototipado multimodal en investigacion: cargar el modelo con `Gemma3nConditionalGenerate` y pasar conversaciones con imagenes y texto para evaluar rapidamente comportamiento en tareas de descripcion visual sin montar un stack especifico de PyTorch o JAX.
+- Experimentacion con arquitecturas eficientes: estudiar el efecto de AltUp, MatFormer y la esparsidad de activaciones comparando el mismo checkpoint bajo distintos backends de Keras 3.
+- Ajuste fino de un modelo base multimodal: partir de este checkpoint para adaptarlo a una tarea de dominio (por ejemplo, clasificacion de imagenes medicas o industriales) anadiendo una cabeza o un conjunto de datos etiquetado.
+- Transcripcion y analisis de audio: usar los elementos de audio de la conversacion para transcribir segmentos de voz y despues razonar sobre el texto resultante en el mismo pase.
+- Evaluacion comparativa de backends: medir latencia y consumo de memoria del mismo modelo en TensorFlow, PyTorch y JAX para decidir el stack de despliegue en un entorno concreto.
+- Docencia y formacion tecnica: al ser una conversion legible en Keras 3 con documentacion propia, sirve para explicar el funcionamiento interno de un decoder multimodal moderno paso a paso.
+- Integracion en pipelines de investigacion con cuantizacion: cargar en int8 para reducir huella de memoria en estaciones de trabajo con GPU de gama media.
 
 ## Benchmarks y rendimiento
 
@@ -50,30 +56,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El tamaño del repositorio es de 31.3 GB, lo que sugiere que los pesos en bfloat16 ocupan aproximadamente esa cantidad. Para cargar el modelo en bfloat16 se necesitaría una GPU con al menos 32 GB de VRAM (por ejemplo, A100 40GB, H100, o RTX 4090 con 24 GB no sería suficiente).
-- Con cuantización int8, el tamaño se reduciría aproximadamente a la mitad (~16 GB), lo que permitiría ejecutarlo en GPUs de 16-24 GB como RTX 4080/4090, aunque no hay datos oficiales de VRAM exacta.
-- No se especifican requisitos de hardware en la documentación; estas cifras son estimaciones basadas en el tamaño del repo.
-- Opciones de despliegue: al ser una conversión de Keras, se puede usar con el ecosistema Keras (model.fit, model.predict) y con librerías de inferencia que soporten Keras 3. No se menciona compatibilidad con vLLM, llama.cpp u Ollama.
+- VRAM estimada: el repositorio pesa 32,6 GB; en bfloat16 la inferencia requiere del orden de esa cifra mas overhead de activaciones, por lo que no cabe en GPU de consumo de 24 GB sin cuantizar.
+- Con cuantizacion int8 la huella se reduce aproximadamente a la mitad, lo que abre la puerta a GPUs de 24 GB (RTX 3090/4090) con margen limitado.
+- GPU recomendadas: A100 40/80 GB o H100 para bf16 sin cuantizar; RTX 4090 o L40S para int8.
+- Cabe en GPU de consumo solo en configuracion int8 y con contexto corto; no se garantiza en tarjetas de 16 GB o menos.
+- Opciones de despliegue: Keras 3 con backend TensorFlow, PyTorch o JAX mediante ZeroModels. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para comparar con otros modelos de la misma categoría (mismo tamaño o tarea). El modelo base es `google/gemma-3n-E4B`, pero no se proporcionan especificaciones detalladas de ese modelo ni de alternativas comparables.
+| Modelo | Parametros | Contexto | Modalidades | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| kerasformers/gemma-3n-e4b (esta ficha) | escala E4B (cifra exacta no disponible) | no disponible | texto, imagen, audio | Gemma (gated) | Hugging Face, 6 descargas |
+| google/gemma-3n-E4B | escala E4B | no disponible | texto, imagen, audio | Gemma (gated) | Hugging Face (upstream) |
+| zeromodels/gemma-3n-e4b-it | escala E4B | no disponible | texto, imagen, audio | Gemma (gated) | Hugging Face, instruction-tuned |
+| zeromodels/gemma-3n-e2b | escala E2B | no disponible | texto, imagen, audio | Gemma (gated) | Hugging Face, variante menor |
+
+La comparacion con modelos de otros fabricantes no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés (idioma `en`), lo que limita su uso en otros idiomas.
-- Es un modelo base, no instruido; para tareas de conversación o seguimiento de instrucciones se recomienda usar la variante `-it` (instruct).
-- Licencia Gemma gated: requiere aceptar los términos de uso de Google en Hugging Face antes de descargar. El uso comercial está sujeto a esos términos.
-- Riesgo de alucinaciones y sesgos inherentes a los modelos de lenguaje, no documentados específicamente para esta conversión.
-- No se especifican limitaciones de contexto ni de longitud de entrada; se desconoce la ventana máxima.
-- La cuantización int8 puede degradar ligeramente la calidad de las respuestas, aunque no hay datos cuantitativos.
-- Al ser una conversión de terceros, no hay garantía de soporte oficial de Google.
+- Es un checkpoint base: no esta alineado para dialogos ni sigue instrucciones de forma fiable; para uso conversacional debe emplearse la variante `-it`.
+- Idiomas: la model card solo declara ingles; el rendimiento en castellano no esta verificado.
+- Riesgo de alucinacion inherente a modelos generativos, agravado en modo completacion sin instrucciones.
+- Sesgos: no se documentan evaluaciones de sesgo en la informacion disponible.
+- Licencia Gemma con acceso restringido: es necesario aceptar los terminos de Google en el Hub upstream antes de descargar; el uso comercial esta sujeto a dichos terminos.
+- El repositorio es una conversion de terceros (ZeroModels), no una publicacion oficial de Google; la fidelidad numerica respecto al original no esta certificada en la informacion disponible.
+- Tamano de 32,6 GB en bf16: inviable en GPU de consumo sin cuantizar.
+- Longitud de contexto no documentada: no debe asumirse una ventana larga en produccion sin verificacion empirica.
+- Baja adopcion (6 descargas, 0 likes) y fecha de creacion reciente: menor rodaje comunitario y menos reportes de errores.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kerasformers/gemma-3n-e4b
-- Modelo base original: https://huggingface.co/google/gemma-3n-E4B
-- Repositorio GitHub de KerasFormers: https://github.com/IMvision12/KerasFormers
-- Documentación de Gemma 3n en KerasFormers: https://imvision12.github.io/KerasFormers/gemma3n/
-- Colección de variantes Gemma 3n: https://huggingface.co/collections/kerasformers/gemma-3n-6a7a507adf78dde12680accf
+- Modelo en Hugging Face: https://huggingface.co/kerasformers/gemma-3n-e4b
+- Modelo base upstream: https://huggingface.co/google/gemma-3n-E4B
+- Repositorio ZeroModels: https://github.com/IMvision12/ZeroModels
+- Documentacion de Gemma 3n en ZeroModels: https://imvision12.github.io/ZeroModels/gemma3n/
+- Documentacion de carga de pesos: https://imvision12.github.io/ZeroModels/loading_weights/
+- Coleccion Gemma 3n de ZeroModels: https://huggingface.co/collections/zeromodels/gemma-3n-6a8eae3398ab3b9e5848c2c7
+- Variante instruction-tuned: https://huggingface.co/zeromodels/gemma-3n-e4b-it
+- Terminos de licencia Gemma: https://ai.google.dev/gemma/terms

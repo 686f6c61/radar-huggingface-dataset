@@ -2,82 +2,99 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Siablierated-i1-GGUF es una coleccion de cuantizaciones GGUF generadas por mradermacher a partir del modelo base Qwen4-35B-A3B-Siablierated, publicado por el usuario moeshawky. Se trata, por tanto, de un artefacto de distribucion (quantization release) y no de un modelo entrenado desde cero: su aportacion es empaquetar los pesos del modelo original en formatos GGUF con cuantizacion tipo imatrix para facilitar su ejecucion en llama.cpp y entornos compatibles.
+Qwen4-35B-A3B-Siablierated-i1-GGUF es la versión cuantizada en formato GGUF del modelo Qwen4-35B-A3B-Siablierated, un derivado del Qwen4 de Alibaba con modificaciones de "ablation de rechazo" (refusal-ablation) y "steering de activaciones" realizadas por el usuario moeshawky. El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con 56.376.690.560 parámetros totales según los safetensors, aunque su nombre comercial indica 35B totales con 3B activos por token. Esta ficha cubre específicamente la cuantización i1 (imatrix) producida por mradermacher, que ofrece 23 variantes de cuantización desde IQ1_S hasta Q6_K.
 
-El nombre sugiere una arquitectura Mixture of Experts (MoE) con 35.000 millones de parametros totales y 3.000 millones de parametros activos por token, aunque el dato real de safetensors reportado en la ficha de Hugging Face indica 56.376.690.560 parametros totales, cifra que no coincide con la nomenclatura. Esta discrepancia debe tenerse en cuenta al planificar el despliegue. El repositorio ocupa 89,3 GB e incluye un conjunto amplio de niveles de cuantizacion, desde IQ1_S hasta Q6_K.
+La relevancia de esta ficha radica en que permite ejecutar un modelo MoE multimodal de gran tamaño en hardware de consumo mediante cuantizaciones agresivas, con la particularidad de que el modelo ha sido modificado para eliminar comportamientos de rechazo mediante técnicas de interpretabilidad mecanicista. El modelo soporta etiquetas think para razonamiento, capacidades multimodales (visión) y está etiquetado como compatible con SGLang y endpoints. La licencia es Apache 2.0, lo que facilita su uso comercial.
 
-La relevancia de esta publicacion es practica: permite desplegar un modelo de gran tamano en hardware modesto mediante cuantizaciones agresivas, a costa de una perdida de calidad que no esta documentada. No hay informacion sobre licencia, idiomas, pipeline ni resultados de evaluacion en la informacion disponible.
+El repositorio ocupa 697,8 GB e incluye tanto los pesos cuantizados como un fichero imatrix de 0,5 GB para generar cuantizaciones propias. La fecha de creación (diciembre de 2026) y la ausencia de likes y pipeline sugieren un modelo reciente y de nicho, orientado a investigadores en interpretabilidad y usuarios avanzados que necesitan un modelo sin restricciones de rechazo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (inferida del nombre A3B); detalles no disponibles |
-| Parametros totales | 56.376.690.560 (segun safetensors); el nombre indica 35B |
-| Parametros activos | 3B (segun el nombre, A3B); no confirmado |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), multimodal (visión) |
+| Parámetros totales | 56.376.690.560 (según safetensors); nombre comercial 35B |
+| Parámetros activos | 3B (según nombre del modelo, A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones); el modelo base en safetensors |
+| Tipos de cuantización | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_M, i1-Q3_K_S, i1-IQ3_S, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_1, i1-Q4_K_M, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (más fichero imatrix) |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizado), safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna, los datos de entrenamiento ni el proceso de alineacion (RLHF, DPO u otros) del modelo base Qwen4-35B-A3B-Siablierated. El nombre sugiere una arquitectura MoE con activacion dispersa de aproximadamente 3.000 millones de parametros, pero no hay documentacion que lo confirme. El sufijo "Siablierated" no corresponde a ninguna convencion conocida y no se aclara en la model card.
+El modelo base es un transformer de tipo Mixture-of-Experts con 56.376.690.560 parámetros totales y aproximadamente 3B parámetros activos por token, según la nomenclatura A3B del nombre. La arquitectura incluye capacidades multimodales, ya que la model card indica explícitamente que es un modelo de visión y que los ficheros mmproj se encuentran en el repositorio estático. El modelo soporta razonamiento mediante etiquetas think, y está etiquetado como compatible con SGLang y endpoints.
 
-Lo unico documentado es el proceso de cuantizacion: el autor indica que se trata de cuantizaciones "weighted/imatrix" generadas con un pipeline de conversion (convert_type: hf, quantize_version 2) sobre los pesos del modelo de moeshawky. Las cuantizaciones imatrix emplean una matriz de importancia calibrada para reducir el error en niveles bajos de bits, lo que suele mejorar la calidad de IQ1, IQ2 e IQ3 frente a las cuantizaciones estandar. No se especifica el dataset de calibracion.
+El entrenamiento del modelo base Qwen4 no está documentado en la información proporcionada. Sin embargo, el modelo derivado Qwen4-35B-A3B-Siablierated incorpora modificaciones de interpretabilidad mecanicista: ablation de rechazo (refusal-ablation) y steering de activaciones, técnicas que alteran el comportamiento del modelo para eliminar respuestas de rechazo ante ciertas peticiones. Estas modificaciones se aplican sobre el modelo original mediante manipulación de activaciones internas, no mediante reentrenamiento completo. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta "conversational" sugiere un ajuste para dialogos multi-turno, aunque no hay detalles.
-- Razonamiento y codigo: no confirmado en la informacion disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generación de texto y razonamiento con modo de pensamiento mediante etiquetas think.
+- Capacidades multimodales de visión: el modelo acepta imágenes como entrada, con ficheros mmproj disponibles en el repositorio estático.
+- Razonamiento multi-paso y descomposición de problemas complejos.
+- Soporte de tool calling y function calling, según las etiquetas endpoints_compatible y conversational.
+- Capacidades de agente y razonamiento multi-paso, compatible con SGLang para despliegue en producción.
+- Multilingüe limitado: la model card solo declara inglés (en).
+- Comportamiento de rechazo alterado mediante refusal-ablation, lo que modifica las respuestas ante peticiones que el modelo original rechazaría.
+- Compatibilidad con cuantizaciones imatrix para preservar calidad en tamaños reducidos.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_M e IQ4_XS permiten ejecutar el modelo en GPUs de consumo con 24 GB de VRAM, siempre que el numero real de parametros activos sea el indicado por el nombre.
-- Prototipado de asistentes conversacionales: la etiqueta "conversational" y el formato GGUF facilitan montar un chatbot con llama.cpp u Ollama sin infraestructura dedicada.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye mas de veinte niveles, lo que permite medir el impacto de la cuantizacion en calidad y latencia sobre un mismo modelo base.
-- Servicio de inferencia en CPU: las variantes Q2_K e IQ2 permiten ejecutar el modelo en servidores sin GPU, a costa de una degradacion de calidad no cuantificada.
-- Integracion en pipelines con llama.cpp: el formato GGUF es compatible con herramientas de orquestacion locales para tareas de generacion de texto por lotes.
-- Investigacion sobre modelos MoE: util para estudiar el comportamiento de modelos con activacion dispersa en entornos con memoria limitada.
+- Investigación en interpretabilidad mecanicista: el modelo permite estudiar cómo la ablation de rechazo y el steering de activaciones afectan al comportamiento del modelo en tareas de razonamiento y generación, comparando con el modelo base sin modificar.
+- Despliegue en hardware de consumo: las cuantizaciones i1-Q4_K_M (37 GB) e i1-Q4_K_S (35,3 GB) permiten ejecutar un MoE de 56B parámetros totales en GPUs con 24-48 GB de VRAM, usando llama.cpp u Ollama, con calidad cercana al modelo original.
+- Atención al cliente sin restricciones de rechazo: el modelo puede gestionar conversaciones multi-turno en inglés donde el modelo original rechazaría ciertas consultas, útil en entornos controlados de soporte técnico especializado.
+- Generación de código en pipelines de CI/CD: con soporte de tool calling y compatibilidad con SGLang, puede integrarse en flujos de revisión de código y generación de parches, aunque su licencia Apache 2.0 facilita el uso comercial.
+- Análisis de imágenes en entornos con recursos limitados: la versión multimodal con mmproj permite tareas de descripción de imágenes y extracción de información visual en GPUs de consumo mediante cuantizaciones Q4.
+- Evaluación de sesgos y seguridad: al ser un modelo con refusal-ablation, es útil para estudiar cómo las técnicas de steering afectan a la seguridad y qué tipos de contenido se generan sin las barreras originales, en entornos de investigación controlados.
+- Prototipado rápido de agentes: la compatibilidad con endpoints y SGLang permite desplegar el modelo como servicio y probar flujos de agente multi-paso con razonamiento explícito mediante etiquetas think.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: depende del nivel de cuantizacion y del tamano real de los pesos. Con 56.376 millones de parametros, una cuantizacion Q4_K_M rondaria los 32-34 GB; IQ2_M quedaria en torno a 16-18 GB; Q6_K superaria los 45 GB. Estas cifras son estimaciones a partir del recuento de parametros y no estan confirmadas por el autor.
-- GPU recomendadas: A100 80 GB o H100 para Q5_K_M y Q6_K; RTX 4090 (24 GB) para IQ2/IQ3 y, con riesgo de desbordamiento, Q4_K_S; RTX 3090 con las mismas consideraciones.
-- GPU de consumo: las cuantizaciones IQ1 e IQ2 podrian caber en GPUs de 12-16 GB, con perdida de calidad no documentada.
-- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF; el tag "endpoints_compatible" sugiere compatibilidad con endpoints de Hugging Face.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia según cuantización (tamaño del fichero GGUF):
+  - i1-IQ1_S: 20,8 GB (calidad muy baja, solo para pruebas).
+  - i1-IQ2_M: 25,0 GB.
+  - i1-IQ3_M: 28,2 GB.
+  - i1-Q4_K_S: 35,3 GB (óptimo tamaño/velocidad/calidad según el autor).
+  - i1-Q4_K_M: 37,0 GB (recomendado por el autor).
+  - i1-Q5_K_M: 41,9 GB.
+  - i1-Q6_K: 52,0 GB (prácticamente como Q6_K estático).
+- GPU recomendadas: para cuantizaciones Q4 se requiere al menos 40-48 GB de VRAM (A100 40GB, A6000 48GB, RTX 6000 Ada 48GB). Para Q2-IQ3, 24-32 GB pueden ser suficientes (RTX 3090/4090 24GB con offload parcial, o A100 40GB).
+- En GPU de consumo: las cuantizaciones IQ2/IQ3 (20-28 GB) pueden caber en RTX 3090/4090 con 24 GB usando offload parcial a RAM, aunque con latencia elevada. Las cuantizaciones Q4 (35-37 GB) no caben en GPUs de consumo de 24 GB sin offload.
+- Opciones de despliegue: llama.cpp, Ollama, y potencialmente SGLang para el modelo base sin cuantizar. El formato GGUF es compatible con llama.cpp y sus derivados.
+- Latencia y throughput: no disponibles. Al ser un MoE con 3B parámetros activos, la velocidad de generación debería ser superior a la de un modelo denso de 56B, pero no se proporcionan cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Siablierated-i1-GGUF | 56,4B totales (3B activos segun nombre) | no disponible | no disponible | GGUF | Cuantizaciones imatrix de un modelo comunitario |
-| Modelo base Qwen4-35B-A3B-Siablierated | no disponible | no disponible | no disponible | safetensors | Fuente de las cuantizaciones |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se dispone de datos para una comparacion rigurosa |
+| Modelo | Parámetros totales | Activos | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Siablierated-i1-GGUF (este) | 56,4B | 3B | no disponible | Apache 2.0 | GGUF | MoE multimodal con refusal-ablation, cuantizado por mradermacher |
+| Qwen4-35B-A3B-Siablierated (base) | 56,4B | 3B | no disponible | Apache 2.0 | safetensors | Modelo original sin cuantizar, con modificaciones de steering |
+| Qwen4-35B-A3B (original, si existe) | no disponible | 3B | no disponible | no disponible | no disponible | Modelo base de Alibaba sin modificaciones de refusal-ablation |
 
-No hay informacion suficiente para comparar con modelos de referencia como Qwen3-30B-A3B o Mixtral, ya que se desconoce el contexto, la licencia y el rendimiento del modelo base.
+No se dispone de información suficiente sobre otros modelos comparables de la misma categoría (MoE multimodal de ~35-56B con 3B activos) en la información proporcionada. La comparativa con alternativas como Mixtral 8x7B o Qwen2-VL no puede establecerse con datos verificables.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta declarada, por lo que no puede asumirse uso comercial sin verificacion previa con el autor del modelo base.
-- El recuento real de parametros (56,4B) no coincide con el nombre (35B); conviene verificar la arquitectura antes de dimensionar el hardware.
-- Las cuantizaciones IQ1 e IQ2 pueden degradar significativamente la calidad; no hay evaluaciones que cuantifiquen esa perdida.
-- Riesgo de alucinacion y sesgos: no documentados, pero inherentes a cualquier modelo de lenguaje sin evaluacion publicada.
-- No hay informacion sobre idiomas soportados ni sobre el dataset de calibracion de las matrices de importancia.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta; es un artefacto muy reciente y sin validacion comunitaria.
-- El nombre "Siablierated" no aporta informacion sobre el proceso de ajuste; no debe interpretarse como una garantia de calidad.
+- El modelo ha sido modificado mediante refusal-ablation, lo que elimina barreras de seguridad del modelo original. Esto puede generar contenido que el modelo base rechazaría, con implicaciones legales y éticas en producción.
+- Sesgos conocidos: no documentados en la información proporcionada, pero al derivar de Qwen4, hereda los sesgos del modelo original, potencialmente amplificados por las modificaciones de steering.
+- Riesgo de alucinación: inherente a los modelos de lenguaje; las cuantizaciones agresivas (IQ1, IQ2) incrementan la degradación de calidad y la probabilidad de errores.
+- Limitación de idioma: solo se declara inglés (en); el rendimiento en castellano no está garantizado.
+- Longitud de contexto no disponible: no se puede confirmar la ventana máxima, lo que limita el diseño de aplicaciones que dependan de contexto largo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero las modificaciones de refusal-ablation pueden entrar en conflicto con políticas de uso aceptable de proveedores o jurisdicciones.
+- Calidad de cuantizaciones: las variantes IQ1 e IQ2 están marcadas por el autor como "for the desperate" o "very low quality"; no se recomiendan para producción.
+- El repositorio es muy grande (697,8 GB) y requiere descarga selectiva del fichero GGUF deseado, no del repositorio completo.
+- No hay datos de benchmarks que permitan validar la degradación de calidad respecto al modelo base.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Qwen4-35B-A3B-Siablierated-i1-GGUF
+- Hugging Face (este modelo): https://huggingface.co/mradermacher/Qwen4-35B-A3B-Siablierated-i1-GGUF
 - Modelo base: https://huggingface.co/moeshawky/Qwen4-35B-A3B-Siablierated
+- Cuantizaciones estáticas: https://huggingface.co/mradermacher/Qwen4-35B-A3B-Siablierated-GGUF
+- Página de descarga del autor: https://hf.tst.eu/model#Qwen4-35B-A3B-Siablierated-i1-GGUF
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Reflexiones de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

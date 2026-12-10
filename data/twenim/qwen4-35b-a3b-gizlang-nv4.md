@@ -2,87 +2,93 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Gizlang-NV4 es una conversión de cuantización NV4 del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario twenim bajo licencia Apache-2.0. No se trata de un modelo entrenado desde cero ni de un fine-tuning con datos nuevos, sino de una reempaquetación de los pesos originales en un formato nativo del runtime Gizlang, optimizado para GPUs NVIDIA Blackwell. El modelo base es un transformer de tipo mezcla de expertos (MoE) con 35 mil millones de parámetros totales y aproximadamente 3 mil millones activos por token.
+Qwen4-35B-A3B-Gizlang-NV4 es una cuantizacion NVFP4 (4 bits de punto flotante de NVIDIA) del modelo multimodal Qwen4-35B-A3B, publicada por el usuario twenim. El paquete esta empaquetado especificamente para el motor de inferencia Gizlang, un runtime compilado propio (sin Python ni PyTorch) desarrollado por giz.ai para servir el modelo en produccion. Incluye decodificacion especulativa DFlash 2 y un formato de pesos optimizado para GPUs NVIDIA Blackwell y Ada.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso de conversión de pesos orientada a un runtime propietario (Gizlang) que expone un endpoint compatible con la API de OpenAI, lo que permite integrar el modelo en stacks existentes sin reescribir clientes. Por otro, sirve como ejemplo de las dependencias que introduce este tipo de artefactos: el repositorio contiene solo pesos y metadatos, mientras que el compilador, los kernels y el servidor Gizlang quedan fuera del alcance del usuario.
+La relevancia del modelo reside en su estrategia de despliegue: un unico paquete de 33,65 GB que se adapta automaticamente desde una RTX 5090 (32 GB) hasta una RTX 4060 Laptop (8 GB) mediante cache LFU de expertos en VRAM y RAM fijada, sin conversion de pesos. El modelo base es un MoE de Qwen con vision y lenguaje, y esta cuantizacion busca mantener la fidelidad numerica (el autor reporta una diferencia de logits de 0,000000 en la RTX 4070 Ti SUPER) mientras acelera la generacion.
 
-La información pública disponible es muy limitada: la model card no detalla la composición del dataset, los resultados de benchmarks ni los idiomas soportados. Las cifras de arquitectura y contexto que se recogen a continuación provienen del modelo base declarado (Qwen/Qwen4-35B-A3B) y deben tratarse como referencia, no como mediciones verificadas de esta conversión concreta.
+Conviene senalar que la model card esta centrada en el rendimiento del motor Gizlang mas que en las capacidades del modelo base, y que los datos de arquitectura, entrenamiento y benchmarks del propio Qwen4-35B-A3B no se detallan en la informacion disponible. Ademas, los plugins de inferencia `@giz/llm` y `@giz/ai-media` son binarios cerrados de codigo propietario, aunque la licencia declarada del modelo es Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), según modelo base Qwen4-35B-A3B |
-| Parametros totales | 35B (según denominación del modelo base) |
-| Parametros activos | ~3B (según denominación A3B del modelo base) |
-| Longitud de contexto | no disponible en la información proporcionada |
-| Tipos de cuantizacion | NV4 (cuantización con pérdida, optimizada para NVIDIA Blackwell); el runtime Gizlang puede seleccionar otras conversiones sobre el repositorio BF16 original |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (hereda la del modelo base; la conversión no la modifica) |
-| Formato de pesos | Formato nativo Gizlang NV4 (no safetensors ni GGUF); metadatos y pesos únicamente |
+| Arquitectura | MoE (qwen4_moe) con capacidades vision-lenguaje; cuantizacion NVFP4 |
+| Parametros totales | 20.212.075.520 (segun safetensors); el nombre comercial indica 35B-A3B |
+| Parametros activos | no disponible (el nombre sugiere ~3B activos, sin confirmar en la model card) |
+| Longitud de contexto | no disponible de forma oficial; el autor menciona pools KV de 204K–687K en RTX 5090 y 8K+ en RTX 4060 Laptop |
+| Tipos de cuantizacion | NVFP4 (4 bits), etiquetada como 8-bit en los tags; sin otras variantes publicadas |
+| Idiomas soportados | en, zh, ko, ja, multilingual (segun tags) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (paquete NVFP4 + DFlash 2 de 33,65 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer de mezcla de expertos con 35B parámetros totales y unos 3B activos por token, lo que sitúa el coste computacional de inferencia en un orden de magnitud inferior al de un modelo denso de 35B. La model card de esta conversión no aporta detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO; esos datos corresponden al modelo base Qwen4-35B-A3B y no se reproducen aquí porque no están incluidos en la información proporcionada.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos (MoE) con capacidad de procesamiento imagen-texto, segun los tags `qwen4_moe`, `vision-language` y el pipeline `image-text-to-text`. La cuantizacion NVFP4 reduce los pesos a 4 bits en formato de punto flotante de NVIDIA, y el paquete incorpora un borrador de decodificacion especulativa DFlash 2 que acelera la generacion sin cambiar los pesos principales. El autor afirma que la inferencia es "bit-exact" respecto al modelo sin cuantizar en varias GPUs, con una diferencia de logits de 0,000000 medida en la RTX 4070 Ti SUPER.
 
-La innovación técnica de este artefacto no está en el entrenamiento, sino en el empaquetado: NV4 es una cuantización con pérdida diseñada específicamente para GPUs NVIDIA Blackwell y ejecutada por el runtime Gizlang. El repositorio menciona un modelo draft opcional (RadixArk/Qwen4-35B-A3B-Dflash2) que sugiere decodificación especulativa, aunque la model card no confirma explícitamente el mecanismo. El servidor `giz ai serve` expone un endpoint compatible con OpenAI y admite configuración de slots de concurrencia y precisión de KV, lo que indica soporte de caché KV cuantizada a nivel de runtime.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base utilizo RLHF o DPO. Tampoco se detalla la innovacion arquitectonica interna del Qwen4-35B-A3B original. La innovacion destacable de esta publicacion es el empaquetado: un unico artefacto que el motor Gizlang adapta a distintos niveles de VRAM mediante cache LFU por experto, memoria fijada (pinned RAM) y variantes de kernel (`word_wmma` para ROCm, `pack_mma` para GPUs de 8 GB).
 
 ## Capacidades
 
-- Generación de texto conversacional y de propósito general, heredada del modelo base Qwen4-35B-A3B.
-- Razonamiento multi-paso y matemáticas: capacidad esperable del modelo base, aunque no se documentan resultados específicos para esta conversión.
-- Generación de código: no verificada en la información proporcionada, pero plausible dado el perfil del modelo base.
-- Tool calling y function calling: la model card no lo confirma explícitamente; el endpoint OpenAI-compatible facilita su integración si el modelo base lo soporta.
-- Despliegue como servicio concurrente: `giz ai serve` permite configurar un número de slots (por ejemplo, 8) para atender peticiones simultáneas.
-- Decodificación especulativa opcional mediante un modelo draft externo (Dflash2), sujeta a la aceptación del draft y al hardware.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo thinking, visión o audio: no disponibles en la información proporcionada.
+- Generacion de texto conversacional multi-turno.
+- Procesamiento de imagen y texto (pipeline image-text-to-text).
+- Razonamiento y respuesta a instrucciones del modelo base Qwen4.
+- Soporte multilingue declarado: ingles, chino, coreano, japones y otros.
+- Compatibilidad con APIs estilo OpenAI y Anthropic (`openai-compatible`, `anthropic-compatible`).
+- Soporte de MCP (Model Context Protocol) segun tags.
+- Decodificacion especulativa integrada (DFlash 2) para acelerar la generacion.
+- Servido con multiples slots concurrentes (hasta 64 en RTX 5090, 32 en 16 GB).
+- Monitor integrado de sesiones en tiempo real via HTTP.
 
 ## Casos de uso
 
-- Servicio de chat compatible con OpenAI: desplegar el modelo con `giz ai serve` y apuntar clientes existentes (SDK de OpenAI, LangChain, LlamaIndex) al endpoint local sin cambios de código, aprovechando la compatibilidad de la API.
-- Inferencia de bajo coste por token en Blackwell: al activar solo ~3B parámetros por token, el modelo permite servir cargas conversacionales con un coste computacional muy inferior al de un denso de 35B, adecuado para entornos con presupuesto de GPU ajustado.
-- Evaluación comparativa de runtimes: usar el manifiesto de reproducibilidad de la model card (commit, SHA-256, GPU, driver, contexto, slots, precisión KV, política de draft, parámetros de muestreo) para comparar Gizlang frente a vLLM, SGLang y llama.cpp con el script `bench/ai/llm/run.giz`.
-- Prototipado de agentes con decodificación especulativa: emparejar el modelo con el draft Dflash2 para reducir latencia en flujos multi-paso donde la aceptación del draft sea alta, midiendo siempre la tasa de aceptación en el prompt mix real.
-- Despliegue en clústeres con GPUs Blackwell: entornos que ya dispongan de hardware NVIDIA de última generación y quieran un artefacto listo para el runtime Gizlang sin convertir pesos manualmente.
-- Investigación sobre cuantización NV4: estudiar la degradación de calidad respecto al BF16 original en tareas concretas, dado que la propia model card advierte que NV4 es una cuantización con pérdida.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo (pools KV de hasta 687K en RTX 5090) y servir hasta 32 sesiones concurrentes en una sola GPU de 32 GB, lo que permite desplegar un chatbot de produccion en hardware de escritorio.
+- Analisis de documentos e imagenes: al ser un modelo image-text-to-text, puede procesar capturas, diagramas o documentos escaneados junto con texto, adecuado para extraccion de informacion y resumen multimodal.
+- Asistente de codigo en local: con soporte de APIs compatibles con OpenAI y Anthropic, se integra en editores y pipelines existentes sin adaptadores adicionales, manteniendo los datos en la maquina.
+- Agentes con tool calling via MCP: el soporte de Model Context Protocol permite conectar el modelo a herramientas externas y flujos multi-paso en entornos de automatizacion.
+- Despliegue en estaciones de trabajo con una sola GPU: el paquete unico se sirve en RTX 4090 (24 GB) con 21,5 GiB de VRAM y 100% de residencia en GPU, util para equipos de investigacion sin acceso a clusters.
+- Prototipado en portatiles con GPU de 8 GB: la RTX 4060 Laptop ejecuta el modelo con cache por niveles y prefill de 1.447 tok/s en contextos de 1K, lo que permite probar flujos multimodales sin infraestructura dedicada.
+- Servicio de inferencia de alta concurrencia: con 8.569 tok/s sostenidos en RTX 5090 a batch 32, es viable para backends de generacion masiva de texto o enriquecimiento de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que las mediciones de release deben incluir un manifiesto completo (commit, SHA-256 de ficheros, GPU y driver, estado de reloj, contexto, slots, precisión de KV, política de draft, manifiesto de prompts, parámetros de muestreo y límite de tokens de salida) y que los resultados sin ese manifiesto no constituyen claims oficiales.
+Los datos publicados por el autor miden throughput del motor Gizlang, no calidad del modelo. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
+
+| Hardware | Decodificacion C=1 | Concurrencia alta | Pool KV | TTFT corto |
+|---|---|---|---|---|
+| RTX 5090 (32 GB) | 393 – 1.921 tok/s (353,6 sin draft) | 5.571 / 8.569 tok/s (pico 9.303) | 204K – 687K | 24–31 ms |
+| RTX 4090 (24 GB) | 324 – 449 tok/s (212 sin draft) | no medido | 16K – 48K | 41–67 ms |
+| RTX 4070 Ti SUPER (16 GB) | 340,5 – 459 tok/s | 1.006 / 1.677,3 tok/s | 73,6K – 94K+ | 40–65 ms |
+| Radeon 8060S (40 GiB UMA) | 245,5 – 248,8 tok/s (75,7 sin draft) | 577,9 tok/s (C=8); 3.020,6 tok/s prefill 2K | 32K+ | 24–46 ms |
+| RTX 4060 Laptop (8 GB) | 114,5 tok/s (55,1–58,6 sin draft) | 60,2 tok/s (C=4); 1.447,3 tok/s prefill 1K | 8K+ | 708 ms (prefill 1K) |
 
 ## Requisitos de hardware
 
-- GPU: optimizado para NVIDIA Blackwell. En otras arquitecturas la model card recomienda usar el repositorio BF16 original (Qwen/Qwen4-35B-A3B) y dejar que Gizlang seleccione una conversión soportada.
-- VRAM estimada: no disponible. Depende de la cuantización NV4, del contexto configurado, del número de slots y de la precisión de KV; la model card no publica cifras.
-- GPU consumer: no confirmado. Al no publicarse el tamaño efectivo de los pesos NV4, no es posible afirmar si cabe en una RTX 4090 u otras consumer.
-- Despliegue: runtime Gizlang mediante `giz ai serve` (endpoint OpenAI-compatible). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este artefacto concreto; para esos runtimes habría que partir del modelo base.
-- Latencia y throughput: no disponibles. La model card advierte que dependen de hardware, contexto, concurrencia, mezcla de prompts y tasa de aceptación del draft especulativo.
+- VRAM estimada: 21,5 GiB en RTX 4090 para residencia total; el paquete completo ocupa 33,65 GB, por lo que en GPUs de 16 GB o menos se usa cache LFU de expertos mas RAM fijada.
+- GPUs recomendadas: RTX 5090 (32 GB), H100, B200 para maxima concurrencia; RTX 4090 (24 GB) para residencia completa; RTX 4070 Ti SUPER y RTX 5080 (16 GB) con cache por niveles.
+- Cabe en GPU de consumo: si, desde una RTX 4060 Laptop de 8 GB, con menor concurrencia y contexto reducido.
+- Soporte AMD: ROCm/HIP nativo en Radeon 8060S (Strix Halo, 40 GiB UMA).
+- Opciones de despliegue: exclusivamente el motor Gizlang (`giz serve`, CLI via npm `@gizai/cli` o instalador nativo). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: TTFT de 24–31 ms en RTX 5090 y 708 ms para prefill de 1K en RTX 4060 Laptop; throughput segun la tabla anterior.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato / runtime | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Gizlang-NV4 | 35B totales / ~3B activos | no disponible | Apache-2.0 | NV4 nativo Gizlang | Hugging Face (0 descargas) |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / ~3B activos | no disponible | Apache-2.0 | BF16, safetensors | Hugging Face |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | 35B totales / ~3B activos (draft) | no disponible | no disponible | no disponible | Hugging Face (modelo draft) |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+No disponible. La informacion proporcionada no incluye comparaciones con otros modelos de la misma categoria ni datos de calidad que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- Cuantización con pérdida: NV4 degrada la calidad respecto al BF16 original; la magnitud de la degradación no está documentada.
-- Dependencia de hardware: solo está optimizado para NVIDIA Blackwell. En otras GPUs hay que recurrir al modelo base y a otra conversión.
-- Dependencia de runtime: requiere el CLI `@gizai/cli` y el servidor Gizlang, cuyo código fuente no se incluye en el repositorio. Es un ecosistema cerrado en la práctica.
-- Repositorio con 0 descargas y 0 likes: sin validación comunitaria ni reportes independientes de calidad.
-- Idiomas soportados no documentados: no se puede garantizar el comportamiento en castellano ni en otros idiomas sin evaluación propia.
-- Riesgo de alucinación: inherente al modelo base y no cuantificado para esta conversión.
-- Licencia Apache-2.0 permite uso comercial, pero obliga a cumplir también la model card del modelo base y la legislación aplicable.
-- Las cifras de benchmark sin manifiesto de reproducibilidad no deben tratarse como claims del autor.
-- Sesgos conocidos: no documentados en la información proporcionada.
+- Los benchmarks publicados miden rendimiento del motor, no calidad del modelo; no hay evaluaciones de MMLU, HumanEval u otras tareas.
+- La model card no detalla sesgos, riesgo de alucinacion ni limitaciones de idioma del modelo base.
+- El despliegue esta ligado al runtime Gizlang: los plugins de inferencia `@giz/llm` y `@giz/ai-media` son binarios cerrados de codigo propietario, lo que limita la portabilidad y la auditoria.
+- Aunque la licencia del modelo es Apache-2.0, las condiciones de uso de los binarios del motor pueden imponer restricciones adicionales no cubiertas por esa licencia.
+- El numero de parametros en safetensors (20,2B) no coincide con el nombre comercial (35B-A3B); conviene verificar el modelo base antes de usarlo en produccion.
+- La cuantizacion NVFP4 requiere GPUs NVIDIA Blackwell o Ada para rendimiento optimo; en otras arquitecturas el rendimiento puede degradarse.
+- No se dispone de informacion sobre el contexto maximo oficial ni sobre el soporte real de tool calling mas alla de los tags.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/twenim/Qwen4-35B-A3B-Gizlang-NV4
+- Modelo en Hugging Face: https://huggingface.co/twenim/Qwen4-35B-A3B-Gizlang-NV4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Modelo draft opcional: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Repositorio de Gizlang: https://github.com/gizai/gizlang
+- Demos de inferencia: https://gizstack.com/inference
+- Arquitectura y benchmarks de Qwen4: https://gizstack.com/qwen4
+- Instalador: https://gizstack.com/install

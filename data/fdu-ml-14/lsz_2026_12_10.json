@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "fdu-ml-14/lsz_2026_12_10",
+  "slug": "fdu-ml-14-lsz_2026_12_10",
+  "author": "fdu-ml-14",
+  "url": "https://huggingface.co/fdu-ml-14/lsz_2026_12_10",
+  "created_at": "2026-12-10T12:50:09.000Z",
+  "updated_at": "2026-12-10T13:09:02.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "robotics",
+  "library": null,
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "robotics",
+    "vision-language-action",
+    "pi0",
+    "lora",
+    "simpler-env",
+    "bridgev2",
+    "en",
+    "zh",
+    "base_model:juexzz/INTACT-pi0-finetune-bridge",
+    "base_model:adapter:juexzz/INTACT-pi0-finetune-bridge",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 102181848,
+  "storage_human": "102 MB",
+  "context_length": null,
+  "base_model": "juexzz/INTACT-pi0-finetune-bridge",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Microservices - GeeksforGeeks",
+      "url": "https://www.geeksforgeeks.org/system-design/microservices/",
+      "snippet": "Nov 16, 2026 · Microservices architecture is a software design approach in which an application is divided into small services, each …Read more"
+    },
+    {
+      "title": "Microservice Architecture - GeeksforGeeks",
+      "url": "https://www.geeksforgeeks.org/system-design/what-is-microservice-architecture-and-why-to-use-them/",
+      "snippet": "Jun 1, 2026 · Microservice Architecture is a software design approach where an application is divided into small, independent …Read more"
+    }
+  ]
+}

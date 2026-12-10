@@ -2,88 +2,87 @@
 
 ## Resumen
 
-EgoisticCoder/forma-v1-lora es un repositorio publicado en Hugging Face por el usuario EgoisticCoder. Por el sufijo del identificador puede inferirse que se trata de un adaptador LoRA (Low-Rank Adaptation), pero la model card no confirma esta circunstancia ni describe el modelo base sobre el que se monta, el proceso de entrenamiento o la tarea objetivo. La informacion disponible se limita a la licencia (Apache 2.0), la region declarada (US) y las fechas de creacion y actualizacion, ambas el 17 de septiembre de 2026.
+forma-v1-lora es un adaptador LoRA publicado por el usuario EgoisticCoder bajo el identificador `EgoisticCoder/forma-v1-lora`. Se trata de un ajuste fino supervisado (SFT) sobre el modelo base `unsloth/Qwen3-VL-4B-Instruct-unsloth-bnb-4bit`, una versión cuantizada a 4 bits del modelo multimodal Qwen3-VL-4B-Instruct de Alibaba, preparada por Unsloth. El adaptador no incluye pesos completos del modelo, sino únicamente las matrices de bajo rango entrenadas, con un tamaño de repositorio de 0,2 GB.
 
-El repositorio no incluye pipeline declarado, idiomas soportados, descripcion de la arquitectura, datos de entrenamiento ni resultados de evaluacion. Registra cero descargas y cero interacciones en el momento de la consulta, por lo que no existe evidencia publica de uso ni de validacion por parte de terceros.
+El modelo hereda la arquitectura y las capacidades del Qwen3-VL-4B-Instruct original: un transformer de 4 mil millones de parámetros con soporte de visión y lenguaje, orientado a generación de texto e instrucciones. El adaptador se ha entrenado con la librería TRL (versión 0.24.0) y PEFT 0.21.0, y está pensado para cargarse sobre el modelo base mediante la librería `peft` de Hugging Face.
 
-En consecuencia, esta ficha no puede ofrecer una evaluacion tecnica sustantiva del modelo. Se limita a documentar los pocos metadatos verificables, a senalar explicitamente que el resto de especificaciones no estan disponibles y a advertir de los riesgos de adoptar en produccion un artefacto sin documentacion ni trazabilidad.
+La relevancia de esta ficha es limitada: se trata de un experimento personal con muy poca tracción (9 descargas, 0 likes en el momento de la consulta), sin model card detallada, sin datos de entrenamiento publicados y sin benchmarks. No obstante, resulta útil como ejemplo de flujo de trabajo de ajuste fino con Unsloth y TRL sobre un modelo multimodal pequeño, y como caso práctico de adaptadores LoRA de bajo coste computacional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador sugiere un adaptador LoRA; no confirmado en la model card) |
-| Parametros totales | no disponible (depende del modelo base y del rango configurado, no indicados) |
-| Parametros activos | no disponible (no se indica que sea un modelo MoE) |
-| Longitud de contexto | no disponible (seria la del modelo base, no declarada) |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre transformer multimodal Qwen3-VL-4B-Instruct |
+| Parametros totales | 4B en el modelo base; el adaptador LoRA no declara su número de parámetros entrenables |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base, no confirmada) |
+| Tipos de cuantizacion | el modelo base está en bnb-4bit; el adaptador se distribuye en safetensors sin cuantizar |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (no se especifica safetensors, GGUF ni otro formato) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card ni en los resultados de busqueda consultados. El identificador "forma-v1-lora" sugiere que el artefacto es un adaptador de bajo rango pensado para combinarse con un modelo base, pero no se indica cual es ese modelo base, que rango (r) o que alpha se han utilizado, ni sobre que modulos se aplican las matrices de adaptacion.
+El adaptador se entrena sobre `unsloth/Qwen3-VL-4B-Instruct-unsloth-bnb-4bit`, que es una versión del Qwen3-VL-4B-Instruct cuantizada a 4 bits con bitsandbytes y optimizada por Unsloth para entrenamiento e inferencia eficientes. El modelo base es un transformer multimodal (visión-lenguaje) de 4 mil millones de parámetros, perteneciente a la familia Qwen3-VL de Alibaba. El adaptador en sí es un conjunto de matrices LoRA de bajo rango que se inyectan en las capas del modelo base.
 
-Tampoco hay datos sobre el conjunto de entrenamiento: numero de tokens, composicion del dataset, uso de datos sinteticos, tecnicas de alineamiento (SFT, RLHF, DPO) o hiperparametros. No es posible determinar si el adaptador fue entrenado para una tarea especifica (por ejemplo, un estilo de escritura concreto, dado el nombre "forma"), para un dominio tecnico o para un idioma determinado. Toda afirmacion al respecto seria especulativa.
+El entrenamiento se realizó mediante SFT (supervised fine-tuning) con TRL 0.24.0, PEFT 0.21.0, Transformers 5.5.0, PyTorch 2.10.0+cu128, Datasets 4.3.0 y Tokenizers 0.22.2. No se especifica el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO. Tampoco se documentan innovaciones técnicas propias del adaptador; las capacidades técnicas (atención, multimodalidad, ventana de contexto) son las heredadas del modelo base Qwen3-VL-4B-Instruct.
 
 ## Capacidades
 
-- No se han publicado capacidades verificables para este artefacto.
-- No hay evidencia de soporte de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No hay evidencia de soporte de tool calling ni function calling.
-- No hay evidencia de capacidades de agente o razonamiento multi-paso.
-- No hay informacion sobre cobertura multilingue.
-- No hay evidencia de modos especiales (thinking mode, vision, audio).
-
-Cualquier capacidad efectiva dependeria del modelo base sobre el que se aplique el adaptador, que no ha sido declarado.
+- Generación de texto conversacional e instrucciones, heredada del modelo base Qwen3-VL-4B-Instruct.
+- Procesamiento multimodal de imágenes y texto, ya que el modelo base es de la familia Qwen3-VL.
+- Razonamiento de varios pasos y respuesta a preguntas, según las capacidades del modelo base.
+- Generación de código y matemáticas, presumiblemente heredadas del modelo base (no verificadas en este adaptador).
+- Soporte multilingüe heredado del modelo base (idiomas no declarados en la ficha del adaptador).
+- No se documenta soporte explícito de tool calling, function calling ni modo thinking en la información disponible del adaptador.
+- El adaptador está orientado a `text-generation` según el pipeline declarado, aunque el modelo base soporta visión.
 
 ## Casos de uso
 
-Dado que no consta el modelo base, la tarea de entrenamiento ni las metricas de calidad, no es posible recomendar casos de uso concretos con fundamento tecnico. Los escenarios que figuran a continuacion son los genericos de la categoria "adaptador LoRA" y quedan condicionados a una validacion previa por parte del equipo que los adopte; no deben interpretarse como capacidades confirmadas de este artefacto.
-
-- Investigacion de tecnicas de ajuste eficiente: el adaptador podria emplearse como punto de partida para reproducir experimentos de fine-tuning con LoRA, siempre que se identifique el modelo base y los hiperparametros utilizados, hoy desconocidos.
-- Personalizacion de estilo de generacion: si el nombre "forma" hace referencia a un estilo de redaccion, el adaptador podria evaluarse para uniformar el tono de textos generados, pero no existe ninguna evaluacion publicada que lo respalde.
-- Prueba de concepto interna: servir el adaptador junto a un modelo base conocido mediante PEFT y comparar cualitativamente sus salidas frente al modelo sin adaptador, como primer paso antes de invertir en un ajuste documentado.
-- Analisis de robustez y sesgos: el artefacto podria utilizarse como caso de estudio sobre la trazabilidad de adaptadores publicados sin model card, midiendo la variabilidad de resultados en funcion del modelo base elegido.
-- Fine-tuning posterior (continual learning): tecnicamente, un adaptador LoRA puede servir como inicializacion para un ajuste adicional, aunque sin conocer su procedencia el riesgo de degradacion catastrofica es alto y no cuantificable.
-- Docencia sobre ecosistema Hugging Face: el repositorio ilustra el caso de un artefacto con licencia permisiva pero sin documentacion, util como ejemplo de buenas y malas practicas en la publicacion de modelos.
+- Experimentación con ajuste fino LoRA: el adaptador sirve como ejemplo reproducible de entrenamiento SFT con Unsloth y TRL sobre un modelo multimodal de 4B, útil para desarrolladores que quieran replicar el flujo.
+- Prototipado de asistentes conversacionales especializados: al ser un LoRA pequeño (0,2 GB), se puede cargar sobre el modelo base cuantizado a 4 bits para probar estilos o dominios concretos sin desplegar pesos completos.
+- Evaluación de adaptadores de bajo rango en entornos con VRAM limitada: el modelo base en 4 bits más el adaptador permite inferencia en GPUs de consumo, lo que facilita pruebas rápidas.
+- Investigación sobre personalización de modelos multimodales: el adaptador puede combinarse con el modelo base Qwen3-VL para tareas que requieran imagen y texto, aunque no se documenta el dataset de entrenamiento.
+- Docencia y formación: como caso práctico de pipeline PEFT + TRL + Unsloth para explicar el ajuste fino eficiente de modelos.
+- Comparación de metodologías de cuantización: permite estudiar cómo se comporta un adaptador entrenado sobre un base en bnb-4bit frente a otras configuraciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K, MT-Bench ni ninguna otra metrica, y los resultados de busqueda web consultados no contienen referencias al modelo, a su autor ni a evaluaciones independientes.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No es posible estimar la VRAM necesaria para este artefacto, porque depende por completo del modelo base sobre el que se aplique y del formato de pesos, ninguno de los cuales esta declarado.
-- Como referencia general de la categoria, un adaptador LoRA anade tipicamente entre un 0,1 % y un 5 % de parametros adicionales sobre el modelo base, lo que se traduce en una sobrecarga de memoria del orden de decenas a pocos cientos de MB segun el rango y el numero de modulos adaptados. Esta cifra es orientativa y no esta confirmada para este repositorio.
-- La eleccion de GPU (RTX 4090, A100, H100, etc.) vendra determinada por el modelo base: un adaptador sobre un modelo de 7B en cuantizacion de 4 bits puede caber en una GPU de consumo con 8-12 GB de VRAM, mientras que un modelo base de 70B requerira multiples aceleradores.
-- Opciones de despliegue compatibles con adaptadores LoRA en general: vLLM (con soporte de LoRA), Hugging Face TGI, llama.cpp (previo merge a GGUF) y Ollama (previo merge). No hay confirmacion de que este adaptador sea compatible con ninguna de ellas.
-- No se dispone de datos de latencia ni de throughput.
+- VRAM estimada para inferencia: el modelo base en bnb-4bit requiere aproximadamente 3-4 GB de VRAM para los pesos, más overhead de activaciones y contexto; el adaptador LoRA añade un consumo mínimo (0,2 GB en disco).
+- GPU recomendadas: RTX 3090, RTX 4090, A100 o H100 para mayor comodidad; también cabe en GPUs de 8 GB si se limita el contexto.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090, dado el tamaño del modelo base cuantizado a 4 bits.
+- Opciones de despliegue: `peft` + `transformers` (carga del adaptador sobre el base), vLLM (si soporta el adaptador), llama.cpp u Ollama solo si se fusionan y convierten los pesos a GGUF (no documentado).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible comparar este artefacto con alternativas de la misma categoria porque se desconoce el modelo base, la tarea objetivo y cualquier resultado de evaluacion. A continuacion se ofrece, a modo de contexto generico y no como comparativa de este repositorio, una contraposicion entre enfoques de adaptacion:
-
-| Enfoque | Parametros entrenados | Coste de almacenamiento | Reversibilidad | Requiere model card detallada |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Adaptador LoRA (categoria a la que apunta el identificador) | Bajo (tipicamente 0,1-5 % del base) | Bajo (decenas a cientos de MB) | Alta (se descarta el adaptador) | Si, para identificar el modelo base y el rango |
-| Fine-tuning completo | 100 % del base | Alto (tamano del modelo completo) | Baja | Si |
-| Ajuste por prompting o RAG | Ninguno | Muy bajo | Total | No aplica |
+| EgoisticCoder/forma-v1-lora | 4B (base) + LoRA | no disponible | apache-2.0 | Hugging Face, 9 descargas |
+| Qwen3-VL-4B-Instruct (base) | 4B | no disponible en esta ficha | no disponible | Hugging Face, ampliamente usado |
+| Adaptadores LoRA comunitarios sobre Qwen3-VL | variable | no disponible | variable | Hugging Face |
+
+No se dispone de datos de rendimiento comparables para establecer una comparativa cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no se documentan arquitectura, datos de entrenamiento, hiperparametros ni evaluacion, lo que impide auditar el artefacto.
-- Modelo base desconocido: sin ese dato no puede reproducirse el comportamiento ni verificarse la compatibilidad de licencias entre el adaptador y el modelo subyacente.
-- Riesgo de alucinacion y de sesgos: no evaluable, al no existir benchmarks, analisis de sesgo ni documentacion de la composicion del dataset.
-- Cobertura idiomatica desconocida: no se declaran idiomas soportados, por lo que el rendimiento en castellano es indeterminado.
-- Licencia Apache 2.0 declarada en los metadatos, lo que en principio permite uso comercial del adaptador; sin embargo, la licencia del modelo base puede imponer restricciones adicionales y no es posible verificarlo sin conocerlo.
-- Fechas incoherentes: la creacion y la ultima actualizacion figuran como 17 de septiembre de 2026, una fecha posterior a la consulta, lo que sugiere un error de metadatos o una carga automatizada poco fiable.
-- Cero descargas y cero valoraciones: no existe validacion por parte de la comunidad ni evidencia de que el artefacto funcione segun lo previsto.
-- Recomendacion operativa: no desplegar en produccion sin reproducir el entrenamiento en un entorno controlado, documentar el modelo base y establecer un conjunto de evaluacion propio.
-- Los resultados de busqueda web devueltos no guardan ninguna relacion con el modelo (contenido sobre controladores de Dell y guias de ofimatica), por lo que no aportan informacion adicional.
+- Información muy escasa: la model card no documenta dataset, número de tokens, hiperparámetros ni evaluación, lo que impide validar la calidad del ajuste.
+- Riesgo de alucinación: heredado del modelo base; no se ha evaluado específicamente en este adaptador.
+- Sesgos: no documentados; se presuponen los del modelo base Qwen3-VL-4B-Instruct y los del dataset de SFT, que se desconoce.
+- Idiomas: no se declaran idiomas soportados en la ficha del adaptador; deben asumirse los del modelo base.
+- Licencia: apache-2.0 declarada, pero conviene verificar la compatibilidad con la licencia del modelo base Qwen3-VL y con los términos de Unsloth antes de uso comercial.
+- Requiere cargar el modelo base `unsloth/Qwen3-VL-4B-Instruct-unsloth-bnb-4bit`; el adaptador por sí solo no es utilizable.
+- Sin garantías de producción: 9 descargas y 0 likes indican un uso muy limitado y sin validación comunitaria.
+- El ejemplo de código de la model card contiene `model="None"`, lo que sugiere que no está probado; no debe copiarse tal cual.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/EgoisticCoder/forma-v1-lora
-- No se han encontrado en la busqueda web papers, blogs, repositorios de codigo, demos ni articulos relacionados con este modelo.
+- [Hugging Face: EgoisticCoder/forma-v1-lora](https://huggingface.co/EgoisticCoder/forma-v1-lora)
+- [Modelo base: unsloth/Qwen3-VL-4B-Instruct-unsloth-bnb-4bit](https://huggingface.co/unsloth/Qwen3-VL-4B-Instruct-unsloth-bnb-4bit)
+- [TRL (GitHub)](https://github.com/huggingface/trl)
+- [PEFT (Hugging Face)](https://huggingface.co/docs/peft)
+- [Unsloth (GitHub)](https://github.com/unslothai/unsloth)

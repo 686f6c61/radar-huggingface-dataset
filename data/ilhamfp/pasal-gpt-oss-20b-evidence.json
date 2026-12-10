@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "ilhamfp/Pasal-gpt-oss-20b-Evidence",
+  "slug": "ilhamfp-pasal-gpt-oss-20b-evidence",
+  "author": "ilhamfp",
+  "url": "https://huggingface.co/ilhamfp/Pasal-gpt-oss-20b-Evidence",
+  "created_at": "2026-12-10T20:00:47.000Z",
+  "updated_at": "2026-12-10T20:01:12.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "id"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "halo",
+    "lora",
+    "legal",
+    "id",
+    "base_model:openai/gpt-oss-20b",
+    "base_model:adapter:openai/gpt-oss-20b",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 15951000,
+  "storage_human": "16 MB",
+  "context_length": null,
+  "base_model": "openai/gpt-oss-20b",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

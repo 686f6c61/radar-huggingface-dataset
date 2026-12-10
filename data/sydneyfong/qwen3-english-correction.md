@@ -2,89 +2,88 @@
 
 ## Resumen
 
-Qwen3 english-correction es un ajuste fino completo (full fine-tune, sin LoRA) de los modelos Qwen3-0.6B y Qwen3-1.7B de Alibaba, desarrollado por el usuario independiente sydneyfong con la librería MLX de Apple. El modelo resuelve un problema muy concreto: corregir frases en inglés mal escritas, típicamente producidas por hablantes nativos de cantonés que editan un diccionario inglés (errores gramaticales, colocaciones tipo Chinglish, calcos del chino y translationese). Acepta como entrada una frase en inglés y, opcionalmente, una referencia de significado en cantonés, y devuelve la frase corregida o la original intacta si ya es correcta.
+Qwen3 english-correction es un ajuste fino completo (full fine-tune, sin LoRA) de los modelos Qwen3-0.6B y Qwen3-1.7B de Alibaba, desarrollado por el usuario independiente sydneyfong. El modelo resuelve un problema muy concreto: corregir frases en inglés mal escritas por hablantes nativos de cantonés, especialmente en contextos de edición de diccionarios, donde aparecen calcos del cantonés, errores gramaticales y colocaciones propias del chinglish. Acepta como entrada una frase en inglés y, opcionalmente, una referencia del significado en cantonés, y devuelve la frase corregida o la original sin cambios si ya es correcta.
 
-El entrenamiento se realizó sobre un dataset derivado del diccionario cantones-inglés words.hk: 105.101 filas brutas profesor/humano que se redujeron a 35.750 entradas únicas y finalmente a 66.167 pares de entrenamiento, con 2.216 pares revisados por humanos como etapa final de currículum. Los modelos base son variantes híbridas con modo de razonamiento (thinking); el ajuste elimina ese comportamiento y responde directamente, sin tokens de pensamiento.
+El ajuste se realizó con MLX sobre el dataset derivado del diccionario cantonés-inglés words.hk, con 66.167 pares de entrenamiento y 1.374 de validación. La arquitectura subyacente es la de Qwen3 (transformer denso), aunque el repositorio incluye tanto los pesos completos en formato MLX/Hugging Face como cuantizaciones GGUF para llama.cpp. Es relevante para quienes necesitan un corrector especializado y ligero, ejecutable en hardware de consumo, con licencia Apache 2.0 y sin la sobrecarga de los modos de razonamiento de los modelos base.
 
-Es relevante por su especialización extrema y su tamaño reducido: demuestra que un fine-tune de 0,6B o 1,7B parámetros puede resolver una tarea lingüística acotada con alta fiabilidad, y publica tanto los pesos en formato MLX y GGUF como el dataset de entrenamiento completo, lo que lo convierte en un caso de estudio útil para quien quiera replicar pipelines de corrección gramatical o de adaptación de Qwen3 a dominios concretos.
+El repositorio tiene 11,8 GB e incluye los dos tamaños (0.6B y 1.7B) junto con los datos de entrenamiento. El modelo de 1.7B reporta 596.049.920 parámetros en los safetensors, un dato que conviene tratar con cautela porque no coincide con la denominación comercial del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3), ajuste fino completo sobre Qwen3-0.6B y Qwen3-1.7B |
-| Parametros totales | 596.049.920 (variante 0.6B, dato real de safetensors); variante 1.7B no disponible en detalle |
+| Arquitectura | Transformer denso (Qwen3), ajuste fino completo |
+| Parametros totales | 596.049.920 (safetensors del repo); variantes de 0.6B y 1.7B |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del Qwen3 base, no especificada en la model card) |
-| Tipos de cuantizacion | f16 y q8_0 en GGUF; pesos MLX en precisión del fine-tune |
-| Idiomas soportados | en (inglés), yue (cantonés) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | f16, q8_0 (GGUF); pesos completos en MLX/HF |
+| Idiomas soportados | en, yue (cantonés) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (MLX/HF), GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la familia Qwen3, una arquitectura transformer decoder-only con atención completa y variantes híbridas de razonamiento. El ajuste se hizo con MLX sobre los checkpoints Qwen3-0.6B y Qwen3-1.7B en modalidad full fine-tune, es decir, actualizando todos los pesos y no solo adaptadores. El pipeline emplea un currículum de dos etapas: una primera con 63.951 pares generados por un profesor automático (1 época, 8.000 iteraciones, batch 8, learning rate 1e-5) y una segunda con 2.216 pares revisados por humanos (3 épocas, 830 iteraciones, learning rate 5e-6).
+El modelo parte de Qwen3-0.6B y Qwen3-1.7B, transformers densos de Alibaba, y se somete a un ajuste fino completo con MLX en dos etapas de currículo. La primera etapa usa 63.951 pares generados por un profesor automático durante 1 época (8.000 iteraciones, batch 8, learning rate 1e-5). La segunda etapa usa 2.216 pares revisados por humanos durante 3 épocas (830 iteraciones, learning rate 5e-6). La pérdida se calcula sobre la secuencia completa, incluidos los tokens del prompt, porque la referencia en cantonés forma parte del prompt entrenable y sirve al objetivo de comprensión del cantonés. Un 15,2% de los ejemplos omite la línea en cantonés de forma determinista para mejorar la robustez.
 
-La pérdida se calcula sobre la secuencia completa, incluidos los tokens del prompt, porque la referencia en cantonés forma parte del prompt entrenable y sirve al objetivo de comprensión del cantonés. Un 15,2% de los ejemplos omiten la línea en cantonés de forma determinista para dar robustez al modelo cuando no se proporciona referencia. El renderizado de datos es texto plano sin tokens de pensamiento: se evita deliberadamente la plantilla de chat estándar de Qwen3, que insertaría bloques de razonamiento vacíos en los turnos del asistente. El resultado es una plantilla de chat libre de modo thinking.
+El renderizado de datos es texto plano sin etiquetas think: la plantilla de chat original de Qwen3 inserta bloques think vacíos en los turnos del asistente, y aquí se evita por completo. El resultado es un modelo que responde directamente, sin modo de razonamiento, aunque los modelos base sean variantes híbridas con thinking. El dataset deriva de words.hk: 105.101 filas brutas profesor/humano se reducen a 35.750 entradas únicas y finalmente a 66.167 pares de entrenamiento.
 
 ## Capacidades
 
-- Corrección gramatical en inglés: tiempos verbales, concordancia sujeto-verbo, artículos, preposiciones y estructuras gramaticales incorrectas.
-- Corrección de colocaciones y elección léxica, incluidos calcos del chino y Chinglish (por ejemplo, "Open the light" se convierte en "turn on the light").
-- Corrección de translationese y frases encadenadas (run-ons) propias de hablantes L1 de cantonés.
-- Comprensión opcional de una referencia de significado en cantonés para desambiguar la corrección.
+- Corrección gramatical de frases en inglés: tiempos verbales, concordancia, artículos y estructura.
+- Corrección de colocaciones propias del chinglish, como "Open the light" por "turn on the light".
+- Corrección de translationese y calcos del cantonés hacia el inglés.
+- Uso opcional de una referencia de significado en cantonés para desambiguar la corrección.
 - Comportamiento de identidad: devuelve la frase sin cambios si ya es correcta.
-- Respuesta directa sin tokens de pensamiento (el modo thinking del modelo base se ha entrenado fuera).
-- No se documentan capacidades de tool calling, agentes, visión, audio ni matemáticas avanzadas; el ajuste está orientado exclusivamente a la corrección de frases.
+- Respuesta directa sin etiquetas think, con plantilla de chat libre de bloques de razonamiento.
+- Soporte de conversación mediante plantilla de chat estilo ChatML (im_start/im_end).
+- No se documentan tool calling, function calling, agentes, visión ni audio.
 
 ## Casos de uso
 
-- Corrección de entradas de diccionario: el caso original del modelo; un editor de un diccionario cantones-inglés puede enviar cada definición o ejemplo en inglés y recibir la versión corregida, con la referencia en cantonés disponible para resolver ambigüedades de significado.
-- Revisión de textos de hablantes de cantonés: plataformas de aprendizaje de inglés para hablantes de cantonés pueden integrar el modelo como corrector automático de redacciones, aprovechando que entiende los patrones de error típicos de ese perfil.
-- Preedición en pipelines de traducción: corregir el inglés de origen antes de pasarlo a un motor de traducción reduce errores propagados; el modelo es lo bastante pequeño para ejecutarse en local dentro del pipeline.
-- Asistente de escritura ligero en local: con 0,6B o 1,7B parámetros y GGUF q8_0, puede desplegarse en portátiles con Apple Silicon o GPU de consumo para corregir frases en tiempo real en un editor.
-- Filtrado de calidad de datasets: al devolver la frase sin cambios cuando ya es correcta, sirve para detectar y normalizar ejemplos mal escritos en corpus bilingües antes de usarlos en entrenamiento.
-- Investigación sobre adaptación de Qwen3: el repositorio publica los 66.167 pares de entrenamiento y las estadísticas, por lo que es una base reproducible para estudiar full fine-tune con currículum y eliminación del modo thinking en modelos pequeños.
+- Edición de diccionarios bilingües: el modelo se integra en el flujo de revisión de entradas inglés-cantonés para normalizar definiciones y ejemplos escritos por hablantes de cantonés, usando la referencia en cantonés como contexto.
+- Revisión de documentación técnica traducida: corrige calcos y translationese en manuales y guías redactadas originalmente en cantonés y volcadas al inglés.
+- Preprocesado de corpus para NLP: limpia frases en inglés de origen cantones antes de usarlas en entrenamiento de modelos o en análisis lingüístico.
+- Asistente de escritura para hablantes de cantonés: corrige frases en inglés en tiempo real con un modelo de 0.6B o 1.7B ejecutable en local.
+- Control de calidad en localización: detecta y corrige colocaciones incorrectas en cadenas de interfaz traducidas del cantonés al inglés.
+- Filtrado de datasets: identifica y normaliza frases mal formadas en conjuntos de datos multilingües que mezclan inglés y cantonés.
+- Despliegue en hardware de consumo: al caber en GGUF q8_0, puede ejecutarse con llama.cpp en portátiles para tareas de corrección por lotes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta una evaluación cualitativa sobre 14 casos sintéticos escritos a mano (gramática, tiempos, concordancia, artículos, colocaciones Chinglish, translationese, run-ons y comportamiento de identidad), en la que ambas variantes superan todos los casos. No se proporcionan métricas como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo menciona que 14 casos sintéticos escritos a mano pasan en ambos tamaños (0.6B y 1.7B), cubriendo gramática, tiempo verbal, concordancia, artículos, colocaciones chinglish, translationese, frases encadenadas y comportamiento de identidad. No hay cifras de MMLU, HumanEval, GSM8K ni métricas comparables.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la variante 0.6B en f16 ocupa aproximadamente 1,2 GB de pesos; en q8_0, alrededor de 0,6 GB. La variante 1.7B en f16 ronda los 3,4 GB y en q8_0 unos 1,8 GB (estimaciones a partir del número de parámetros, no publicadas por el autor).
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para la variante 1.7B en cuantización; para la 0.6B basta con 2 GB.
-- Cabe en GPU de consumo: sí, en RTX 3060, RTX 4060, RTX 4090 y en Apple Silicon mediante MLX.
-- Opciones de despliegue: MLX (librería nativa del autor), llama.cpp con los GGUF publicados; al ser pesos compatibles con Hugging Face, también puede cargarse con otras herramientas que soporten la arquitectura Qwen3, aunque no se documentan explícitamente.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: el modelo de 0.6B en f16 requiere alrededor de 1,2 GB; en q8_0, en torno a 0,7 GB. El de 1.7B en f16 ronda los 3,4 GB; en q8_0, unos 1,8 GB (estimaciones a partir del número de parámetros, no publicadas por el autor).
+- GPU recomendadas: cualquier GPU consumer con 4 GB o más para el 0.6B; 6-8 GB para el 1.7B. No requiere A100 ni H100.
+- Cabe en GPU consumer: sí, en RTX 3060, RTX 4060, RTX 4090 y similares; también en Apple Silicon mediante MLX.
+- Opciones de despliegue: MLX (mlx_lm), llama.cpp (llama-completion con los GGUF), y cualquier runtime compatible con GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| sydneyfong/qwen3-english-correction (0.6B) | 596 M | no disponible | Corrección de inglés especializada (L1 cantonés) | Apache 2.0 | Hugging Face, MLX y GGUF |
-| sydneyfong/qwen3-english-correction (1.7B) | no disponible en detalle | no disponible | Corrección de inglés especializada (L1 cantonés) | Apache 2.0 | Hugging Face, MLX y GGUF |
-| Qwen/Qwen3-1.7B (base) | 1,7 B | no disponible | Modelo generalista con modo thinking | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-0.6B (base) | 0,6 B | no disponible | Modelo generalista con modo thinking | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| sydneyfong/qwen3-english-correction (1.7B) | 596 M (safetensors) | no disponible | Apache 2.0 | Corrección inglés-cantonés |
+| Qwen/Qwen3-1.7B (base) | 1.7 B | no disponible | Apache 2.0 | Modelo general con thinking |
+| Qwen/Qwen3-0.6B (base) | 0.6 B | no disponible | Apache 2.0 | Modelo general con thinking |
+| Corrector genérico basado en LLM grande | variable | variable | variable | Corrección general multilingüe |
 
-La comparación relevante es con sus propios modelos base: el fine-tune sacrifica generalidad y el modo de razonamiento a cambio de precisión en la tarea de corrección y de una plantilla de chat sin tokens de pensamiento. No se dispone de datos de benchmarks que permitan comparar el rendimiento frente a correctores gramaticales comerciales o modelos especializados de otros autores.
+Frente a los modelos base de Qwen3, este ajuste pierde el modo de razonamiento pero gana especialización en un dominio muy concreto y elimina las etiquetas think de la plantilla. Frente a un corrector genérico basado en un LLM grande, ofrece menor huella de hardware y latencia, a costa de cubrir solo frases sueltas en inglés con contexto cantones.
 
 ## Limitaciones y advertencias
 
-- Solo corrige frases individuales; no hace edición a nivel de documento ni mantiene coherencia entre párrafos.
-- El autor advierte que el proyecto está "purely vibe coded" y declina responsabilidad moral sobre el contenido del repositorio; conviene tratarlo como experimento y no como producto validado.
-- El entrenamiento usó una sola época sobre los pares automáticos; el propio autor señala que más pasadas ampliarían probablemente la cobertura de estilos.
-- Ejecutar el prompt sobre los modelos base (antes del fine-tune) produce bloques de pensamiento; el pipeline no los gestiona.
-- El modelo está sesgado hacia los errores típicos de hablantes L1 de cantonés; puede no cubrir bien errores de otros perfiles lingüísticos.
-- Riesgo de alucinación: al devolver una frase corregida, puede introducir cambios de significado no deseados, especialmente sin referencia en cantonés; no hay evaluación cuantitativa publicada que lo descarte.
-- El soporte de idiomas se limita a inglés y cantonés; no se documenta comportamiento en otras lenguas.
-- Licencia Apache 2.0: permite uso comercial, pero al derivar de Qwen3 conviene revisar también las condiciones del modelo base.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en producción ni validación externa.
+- Solo corrige frases individuales; no hace edición a nivel de documento.
+- Entrenado con una sola época en la primera etapa; más pasadas ampliarían probablemente la cobertura de estilos.
+- Si se usa el modelo base (sin ajuste) con el código de prompt del repositorio, se generarán bloques think por diseño; el ajuste entrenado no los produce.
+- El autor declara que el proyecto es "purely vibe coded" y no asume responsabilidad moral sobre el contenido del repositorio.
+- El dato de parámetros en safetensors (596 M) no coincide con la etiqueta de 1.7B; conviene verificar qué subcarpeta se descarga.
+- Riesgo de alucinación no evaluado; no hay métricas de sesgo publicadas.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo hereda las limitaciones del base Qwen3 y del dataset derivado de words.hk, cuya licencia de datos no se detalla en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sydneyfong/qwen3-english-correction
+- Demo: https://hnfong.github.io/qwen3-english-correction
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
-- Diccionario words.hk (origen del dataset): no disponible en la información proporcionada
-- Paper o blog del autor: no disponible en la información proporcionada
-- Repositorio de código: no disponible en la información proporcionada
+- Diccionario de origen de los datos: words.hk

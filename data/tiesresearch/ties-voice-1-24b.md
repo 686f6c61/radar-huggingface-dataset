@@ -2,49 +2,52 @@
 
 ## Resumen
 
-TIES-Voice-1.24B es un modelo de reconocimiento automatico del habla (ASR) desarrollado por TIESresearch, publicado en Hugging Face bajo la libreria NeMo de NVIDIA. Con 1.240 millones de parametros, esta disenado especificamente para transcripcion multilingue con un enfoque claro en lenguas indicas y del sur de Asia, cubriendo 22 idiomas que incluyen hindi, bengali, tamil, telugu, urdu, nepali, sánscrito y una veintena de variedades regionales del subcontinente.
+TIES-Voice-1.24B es un modelo de reconocimiento automatico del habla (ASR) desarrollado por TIESresearch y publicado en Hugging Face bajo la libreria NeMo de NVIDIA. Con 1.240 millones de parametros, esta especializado en transcripcion multilingue con un enfasis claro en lenguas de la India: cubre 22 idiomas, de los cuales 21 son indicos (asames, bengali, bodo, dogri, gujarati, hindi, kannada, cachemir, konkani, maithili, malayalam, manipuri, marathi, nepalí, oriya, punyabi, sanscrito, santali, sindhi, tamil, telugu y urdu) mas el ingles. El modelo se distribuye en formato NeMo (`.nemo`) y requiere aceptar condiciones de acceso en Hugging Face.
 
-El modelo se distribuye en formato NeMo (`.nemo`), pesa aproximadamente 5 GB en el repositorio y requiere acceso restringido: es necesario aceptar las condiciones en Hugging Face antes de descargarlo. La licencia es "other", lo que implica que las condiciones exactas de uso comercial deben consultarse en la model card oficial, no asumibles por defecto.
+El interes de este modelo reside en su cobertura linguistica: la mayoria de sistemas ASR comerciales rinden de forma muy desigual en lenguas indicas de bajos recursos, y TIES-Voice-1.24B se posiciona como una alternativa abierta y unificada para ese conjunto. Su tamano (1,24B) lo situa en un rango manejable para despliegue en GPU de consumo y en servidores con aceleradores modestos, lo que facilita su integracion en pipelines de transcripcion a escala regional.
 
-Su relevancia actual reside en la escasez de modelos ASR open source con cobertura amplia y equilibrada de lenguas indicas de bajos recursos (brx, doi, kok, mai, mni, sat, sd), un nicho tradicionalmente mal atendido por los grandes modelos multilingues como Whisper, que priorizan idiomas de altos recursos. Para equipos que construyen productos de voz en India, Bangladesh, Sri Lanka, Nepal o Pakistan, TIES-Voice-1.24B representa una alternativa especializada que un ASR generico no cubre con la misma granularidad.
+La ficha se basa unicamente en la informacion disponible en la model card y en los metadatos de Hugging Face; los detalles de arquitectura interna, datos de entrenamiento y resultados de benchmarks no estan publicados en la informacion proporcionada y se indican como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (empaquetado NeMo; presumiblemente encoder-decoder tipo Conformer/Transformer, no confirmado) |
-| Parametros totales | 1.240 millones (1,24 B) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | no disponible (modelo ASR basado en NeMo; arquitectura concreta no especificada) |
+| Parametros totales | 1.240 millones (1.24B) |
+| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | 22: en, as, bn, brx, doi, gu, hi, kn, ks, kok, mai, ml, mni, mr, ne, or, pa, sa, sat, sd, ta, te, ur |
-| Licencia | other (consultar model card; acceso restringido) |
-| Formato de pesos | NeMo (`.nemo`); tamano del repo 5,0 GB |
+| Licencia | other (licencia personalizada; consultar terminos en la model card) |
+| Formato de pesos | NeMo (`.nemo`); repo de 5,0 GB |
+| Libreria | NVIDIA NeMo |
+| Pipeline | automatic-speech-recognition |
+| Acceso | restringido (gated): requiere aceptar condiciones en Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado en la informacion disponible el detalle de la arquitectura interna (si es Conformer, Transformer encoder-decoder o hibrida), ni el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO o fine-tuning supervisado especifico. El unico dato estructural confirmado es que el modelo se empaqueta y distribuye mediante el framework NeMo de NVIDIA, lo que implica compatibilidad con el ecosistema de inferencia y fine-tuning de NeMo (NeMo Toolkit, NeMo Run) y con los formatos de checkpoint que este framework espera.
+La informacion proporcionada no detalla la arquitectura interna del modelo. Por la libreria declarada (NeMo) y la tarea (ASR), se trata de un modelo de reconocimiento de voz entrenado con el framework de NVIDIA, probablemente con una topologia encoder-decoder o CTC/transducer, pero no se especifica cual. Tampoco se publican el numero de horas de audio de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de aumento de datos, destilacion o ajuste fino supervisado.
 
-La cobertura linguistica declarada (22 idiomas, con fuerte presencia de lenguas indicas de bajos recursos) sugiere un entrenamiento multilingue conjunto con datos de habla de esos idiomas, pero no se especifica la cantidad de horas por idioma ni el balance entre ellos. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o mecanismos de adaptacion por idioma. Cualquier afirmacion adicional sobre el entrenamiento seria especulativa y no debe asumirse.
+No hay datos disponibles sobre innovaciones tecnicas (decodificacion especulativa, atencion lineal, etc.) ni sobre el proceso de entrenamiento. Cualquier afirmacion al respecto seria especulativa y se omite.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR) multilingue en 22 idiomas, con especial cobertura de lenguas indicas: asamés, bengali, bodo, dogri, gujarati, hindi, kannada, cachemir, konkani, maithili, malayalam, manipuri, marati, nepali, oriya, punyabi, sánscrito, santali, sindhi, tamil, telugu y urdu, ademas de ingles.
-- Transcripcion de audio a texto en un unico modelo, sin necesidad de seleccionar un checkpoint distinto por idioma (segun la etiqueta multilingue del repositorio; no se detalla el mecanismo de seleccion de idioma).
-- Integracion con el ecosistema NeMo para pipelines de ASR (preprocesado de audio, inferencia y postprocesado).
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (es un modelo ASR, no un LLM generativo de proposito general).
-- Capacidades especiales (modo thinking, vision, audio de entrada adicional): no disponible; la unica modalidad documentada es audio de entrada y texto de salida.
+- Transcripcion de voz a texto (ASR) en 22 idiomas: ingles y 21 lenguas indicas.
+- Cobertura multilingue amplia dentro del subcontinente indio, incluyendo lenguas de bajos recursos como bodo, dogri, konkani, maithili, manipuri, santali y sindhi.
+- Procesamiento de audio en formato estandar mediante la libreria NeMo.
+- No se documentan capacidades de traduccion, diarizacion, deteccion de idioma automatica, puntuacion o formato de marcas de tiempo en la informacion disponible.
+- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso (no aplica a un modelo ASR).
+- No se documentan capacidades de vision ni audio mas alla de la transcripcion.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y llamadas en hindi, bengali o tamil: el modelo puede convertir audio de reuniones corporativas en texto para actas y busqueda posterior, cubriendo idiomas que los ASR genericos tratan con mayor tasa de error.
-- Subtitulado automatico para plataformas de video regionales: generar subtitulos en lenguas indicas de bajos recursos (maithili, santali, konkani) donde no existen pipelines comerciales asequibles.
-- Atencion al cliente por voz en el subcontinente: transcribir llamadas de soporte en urdu, nepali o punyabi para alimentar sistemas de analitica y QA sobre conversaciones.
-- Digitalizacion de archivos orales y patrimonio cultural: transcribir grabaciones en sánscrito, sindhi o manipuri para proyectos de preservacion linguistica y corpus academicos.
-- Accesibilidad: generar transcripciones en tiempo real para personas con discapacidad auditiva en contextos donde el idioma principal es una lengua indicada de bajos recursos.
-- Investigacion en linguistica computacional: disponer de un ASR open source con cobertura declarada de 22 idiomas permite construir corpus paralelos y evaluar sesgos por idioma sin depender de APIs propietarias.
-- Preprocesado para pipelines de NLP: convertir audio en texto para alimentar clasificadores, resumidores o sistemas de recuperacion de informacion en idiomas indicados.
+- Transcripcion de reuniones y actas en ingles: el modelo puede convertir audio de reuniones en texto para su posterior indexacion o resumen, aprovechando su soporte de ingles y su tamano contenido para despliegue en servidor.
+- Subtitulado de contenido audiovisual en lenguas indicas: util para plataformas regionales que necesitan subtitulos en hindi, tamil, telugu o bengali sin depender de APIs propietarias.
+- Atencion al cliente en centros de contacto regionales: transcripcion de llamadas en lenguas como marathi, gujarati o kannada para analitica de calidad y busqueda de conversaciones.
+- Accesibilidad: generacion de transcripciones para personas con discapacidad auditiva en comunidades linguisticas indicas donde las soluciones comerciales tienen cobertura limitada.
+- Investigacion linguistica: creacion de corpus transcritos para lenguas de bajos recursos (santali, bodo, dogri), apoyando estudios de fonetica y linguistica computacional.
+- Documentacion medica o legal dictada: transcripcion de notas de voz en hindi o ingles para su posterior revision y archivo, con la salvedad de que la precision en dominios especializados no esta documentada.
+- Indexacion y busqueda de archivos de audio: conversion masiva de grabaciones a texto para permitir busqueda por palabras clave en repositorios multilingues.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +55,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa por tamano (1,24 B parametros), en FP16 el modelo requiere del orden de 2,5-3 GB solo para pesos, mas overhead de activaciones y del runtime NeMo; en cuantizacion INT8 podria reducirse a ~1,3-1,5 GB, aunque no se confirman formatos de cuantizacion soportados.
-- GPU recomendadas: no disponibles en la documentacion. Por tamano, una GPU consumer moderna (RTX 3060 12 GB, RTX 4070, RTX 4090) deberia poder alojarlo en FP16; GPU de datacenter (A100, H100, L40S) para lotes grandes o baja latencia.
-- Cabe en GPU consumer: probablemente si, en GPUs con 8 GB o mas de VRAM, aunque no hay confirmacion oficial.
-- Opciones de despliegue: NeMo Toolkit (framework nativo declarado); compatibilidad con vLLM, llama.cpp, Ollama o TGI no esta documentada y, al ser un modelo ASR empaquetado en `.nemo`, no es esperable que funcione directamente en esos runtimes de LLM.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de 1,24B en precision FP16, se requieren aproximadamente 2,5 GB solo para pesos, mas memoria para activaciones y buffers de audio; en FP32 serian unos 5 GB. Estas cifras son estimaciones genericas y no estan confirmadas por el autor.
+- GPU recomendadas: no especificadas. Por tamano, deberia caber en GPUs de consumo con 8 GB o mas (RTX 3060, 3070, 4060, 4070) y en aceleradores de datacenter (A100, H100) para despliegues de alto throughput.
+- Cabe en GPU de consumo: previsiblemente si, en GPUs con 8 GB o mas, aunque no hay confirmacion oficial.
+- Opciones de despliegue: NVIDIA NeMo (framework nativo); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a modelos ASR en formato `.nemo`).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| TIES-Voice-1.24B | 1,24 B | 22 (foco indico) | no disponible | other (gated) | NeMo | Hugging Face, acceso restringido |
-| OpenAI Whisper large-v3 | ~1,55 B | ~99 | 30 s de audio por ventana | MIT | safetensors / CT2 | Abierto, sin gating |
-| NVIDIA NeMo Canary-1B | ~1 B | 4 (en, de, fr, es) | no disponible | CC-BY-4.0 | NeMo | Abierto |
-| Meta MMS (Massively Multilingual Speech) | ~1 B (por variante) | >1.100 | no disponible | CC-BY-NC 4.0 | PyTorch | Abierto, no comercial |
+| Modelo | Parametros | Idiomas | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TIES-Voice-1.24B | 1,24B | 22 (21 indicos + en) | no disponible | other | gated en HF |
+| Whisper large-v3 (OpenAI) | ~1,55B | ~99 | 30 s de audio | MIT | abierto |
+| IndicWhisper / modelos ASR indicos comunitarios | variable | variable | variable | variable | abierto |
+| NVIDIA NeMo Canary | variable | variable | variable | variable | abierto |
 
-TIES-Voice-1.24B se diferencia por su cobertura profunda de lenguas indicas de bajos recursos, frente a Whisper (mas idiomas en total pero menor calidad en lenguas de bajos recursos) y Canary (solo cuatro idiomas). La comparacion cuantitativa de WER no es posible con los datos disponibles.
+La comparacion cuantitativa de rendimiento no es posible porque TIES-Voice-1.24B no publica benchmarks. Frente a Whisper large-v3, la diferencia clave es la cobertura profunda de lenguas indicas de bajos recursos, que Whisper cubre de forma mas superficial; a cambio, Whisper ofrece una licencia permisiva (MIT) y una comunidad mucho mayor. No se dispone de datos para comparar precision (WER) entre ambos.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de la descarga; no es un modelo de uso inmediato.
-- Licencia "other": las condiciones de uso comercial no se detallan en la informacion disponible y deben verificarse en la model card antes de integrarlo en produccion.
-- Sin benchmarks publicados: no hay datos de WER por idioma, lo que impide estimar la calidad real en cada una de las 22 lenguas; el rendimiento puede variar drasticamente entre idiomas mayoritarios (hindi, bengali) y de bajos recursos (santali, bodo, dogri).
-- Riesgo de alucinacion en ASR: como todo modelo de transcripcion, puede generar texto plausible pero incorrecto en audio ruidoso, con acentos marcados o con cambio de codigo (code-switching), especialmente en lenguas con pocos datos.
-- Sesgos desconocidos: no se documenta la composicion del dataset ni el balance por idioma, genero o variedad dialectal, por lo que no es posible evaluar sesgos sistematicos.
-- Limitaciones de contexto: se desconoce la longitud maxima de audio procesable por ventana; la mayoria de ASR requieren segmentacion previa.
-- Ecosistema limitado: al estar empaquetado en NeMo, la integracion con herramientas estandar de LLM (vLLM, Ollama) no esta soportada; requiere infraestructura NeMo.
-- Modelo de nicho con pocas descargas (4) y pocos likes (4) en el momento de la consulta: senal de adopcion muy temprana y escasa validacion por la comunidad.
+- Acceso restringido: el modelo es gated y requiere aceptar condiciones en Hugging Face antes de descargarlo.
+- Licencia "other": es una licencia personalizada; es imprescindible revisar los terminos para uso comercial antes de integrarlo en produccion.
+- No se publican datos de entrenamiento, benchmarks ni tasas de error (WER), por lo que no es posible evaluar su calidad de forma objetiva sin probarlo.
+- Riesgo de alucinacion en ASR: como todo modelo de transcripcion, puede generar texto plausible pero incorrecto en audio ruidoso, con acentos marcados o en dominios especializados.
+- Cobertura desigual esperable entre idiomas: las lenguas con menos datos (santali, bodo, dogri) probablemente tengan mayor tasa de error que hindi o ingles, aunque no hay cifras publicadas.
+- Sin documentacion sobre sesgos demograficos, dialectales o de genero.
+- No se documentan limitaciones de longitud de audio ni de contexto; conviene validar el comportamiento con audios largos antes de usarlo en produccion.
+- Formato `.nemo` ligado al ecosistema NeMo: la integracion con otros frameworks requiere conversion, no documentada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/TIESresearch/TIES-Voice-1.24B
-- NeMo Toolkit (framework de despliegue): https://github.com/NVIDIA/NeMo
-- No se han encontrado en la informacion disponible papers, blogs, repositorios adicionales ni demos asociados al modelo.
+- No se han encontrado en la busqueda web otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.

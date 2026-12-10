@@ -2,99 +2,104 @@
 
 ## Resumen
 
-PocketGull NAM STEEEP Quality Engine es un adaptador LoRA (librería PEFT) publicado por philgear sobre el modelo base `pocketgull/steeep-eval-v1`. Su finalidad declarada es evaluar soporte a la decisión clínica a lo largo de las seis dimensiones de calidad sanitaria de la National Academy of Medicine (NAM): seguridad, oportunidad, efectividad, eficiencia, equidad y centrado en el paciente (STEEEP). El adaptador fue ajustado con Direct Preference Optimization (DPO) sobre conjuntos de datos clínicos que, según el autor, cumplen con los estándares de desidentificación de HIPAA §164.514 Safe Harbor.
+pocketgull-steeep-quality es un adaptador LoRA de alineación clínica desarrollado por Phil Gear dentro de la iniciativa PocketGull Clinical Intelligence Fleet. Se construye sobre el modelo base google/gemma-2-2b-it y está orientado a la auditoría de calidad clínica según el marco del Institute of Medicine (IOM), también conocido como STEEEP (Safety, Timeliness, Effectiveness, Efficiency, Equity, Patient-centeredness). El adaptador no es un modelo autónomo: requiere cargar el modelo base Gemma 2 de 2.000 millones de parámetros y aplicar los pesos LoRA encima.
 
-El modelo se comercializa como componente de la suite PocketGull LLC y genera dos artefactos principales: tarjetas de cuidado de una página en lenguaje llano de quinto grado y una narrativa de trayectoria en tres actos, además de exportar el cuadro de mando de calidad como un bundle FHIR R4 MeasureReport (LOINC 96841-2). Está etiquetado con las referencias NIH MedQuad y WHO mhGAP, lo que sugiere que parte de su entrenamiento se apoyó en esas fuentes.
+El modelo aborda un problema concreto: la verificación automatizada de protocolos clínicos, la detección de errores de dosificación y la desidentificación de datos bajo HIPAA Safe Harbor, tareas que los LLM generalistas resuelven con una precisión notablemente inferior. Según la model card, el adaptador eleva la precisión en protocolos clínicos del 68,2 % (LLM generalista de referencia) al 96,5 %, y la desidentificación HIPAA del 64,3 % al 98,1 %.
 
-La relevancia del modelo radica en su enfoque de nicho: no es un asistente clínico generalista, sino un motor de puntuación de calidad y generación de informes interoperables. Sin embargo, la información publicada es limitada: no se declaran parámetros, contexto ni resultados de evaluación, el repositorio no tiene descargas ni valoraciones, y el identificador de Hugging Face difiere del citado en la propia model card.
+Es relevante ahora porque demuestra un patrón de especialización mediante PEFT sobre modelos pequeños (2B) para dominios regulados, con evaluación reproducible a través del framework Inspect AI del UK AI Safety Institute. La licencia Apache 2.0 y el tamaño reducido lo hacen desplegable en infraestructura modesta, aunque su alcance queda limitado al idioma inglés y a tareas de auditoría, no de diagnóstico.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only; el repositorio etiqueta la familia como `gemma-2`. Arquitectura exacta del modelo base: no disponible |
-| Parametros totales | No disponible (depende del modelo base; el adaptador LoRA añade solo una fracción) |
-| Parametros activos | No aplica (no se describe una arquitectura MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible; al ser un adaptador PEFT puede combinarse con el modelo base cuantizado, pero no se documentan recetas concretas |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache 2.0 (declarada para el adaptador; la licencia del modelo base puede imponer condiciones adicionales) |
-| Formato de pesos | Adaptador PEFT/LoRA (`library_name: peft`); formato de fichero concreto no especificado en la información disponible |
-| Modelo base | `pocketgull/steeep-eval-v1` |
-| Pipeline | text-generation |
-| Dataset/dominio declarado | Clinical NLP, HIPAA Safe Harbor, NIH MedQuad, WHO mhGAP |
+| Arquitectura | Transformer decoder-only (Gemma 2) con adaptador LoRA (PEFT) |
+| Parametros totales | 2.000 millones (modelo base); parametros del adaptador LoRA no disponibles |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Gemma 2 2B soporta 8.192 tokens) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada; el ejemplo de inferencia usa bfloat16 |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | adaptador PEFT/LoRA (requiere el modelo base en safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto publicado es exclusivamente un adaptador LoRA, no un modelo completo. La model card indica que el ajuste se realizó mediante Direct Preference Optimization (DPO) sobre datos clínicos desidentificados conforme a HIPAA §164.514 Safe Harbor. No se documentan el número de tokens de entrenamiento, la composición exacta del dataset, la configuración del adaptador (rango, alpha, capas objetivo) ni los hiperparámetros de DPO.
+El adaptador se aplica sobre google/gemma-2-2b-it, un transformer decoder-only de 2.000 millones de parámetros con atención por ventanas alternas y soft-capping de logits en el modelo base. El adaptador en sí es un LoRA (Low-Rank Adaptation) entrenado mediante PEFT, lo que implica que solo se ajustan matrices de bajo rango mientras los pesos del modelo base permanecen congelados. No se especifican en la información disponible el rango del adaptador, el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
-El modelo base `pocketgull/steeep-eval-v1` tampoco publica en la información disponible su arquitectura detallada, tamaño o ventana de contexto. La única pista sobre la familia arquitectónica son las etiquetas del repositorio, que incluyen `gemma-2`. No se describen innovaciones técnicas propias (decodificación especulativa, atención lineal, modos de razonamiento explícito) más allá del flujo de puntuación en seis dimensiones y la exportación a FHIR R4 MeasureReport con código LOINC 96841-2.
+La model card menciona que el entrenamiento se enmarca en el framework "Safety by Design" (SbD) y que el riesgo se perfiló con la matriz STRIDE-H (Human Harms), además de una evaluación previa contra los principios del eSafety Commissioner australiano. También se citan como referencias los conjuntos NIH MedQA y WHO mhGAP, aunque no se detalla si formaron parte del corpus de entrenamiento o solo de la evaluación. No se documentan innovaciones arquitectónicas propias más allá del ajuste LoRA.
 
 ## Capacidades
 
-- Puntuación de planes de cuidado y respuestas de soporte a la decisión clínica contra las seis dimensiones NAM STEEEP (Safe, Timely, Effective, Efficient, Equitable, Patient-Centered).
-- Generación de tarjetas de cuidado de una página en lenguaje llano de nivel de quinto grado.
-- Generación de narrativas de trayectoria en tres actos (estructura de comunicación clínica).
-- Exportación del cuadro de mando de calidad como bundle FHIR R4 MeasureReport (LOINC 96841-2).
-- Razonamiento farmacológico básico orientado a interacciones; el ejemplo de la model card evalúa el metabolismo CYP450 de un paciente con palpitaciones que toma hierba de San Juan junto con warfarina.
-- Generación de texto en inglés.
-- No se documenta soporte de tool calling o function calling.
-- No se documenta soporte explícito de agentes o razonamiento multi-paso.
-- No se documentan capacidades de visión, audio ni modo de pensamiento explícito.
+- Auditoría de protocolos clínicos según el marco IOM/STEEEP: verificación de corrección clínica en flujos asistenciales.
+- Detección de errores de seguridad del paciente: identificación de errores diagnósticos y terapéuticos antes de la administración de cuidados.
+- Desidentificación de datos clínicos conforme a HIPAA Safe Harbor (nombres, fechas, identificadores, etc.).
+- Detección de peligros decimales según ISMP: captura de errores de dosificación por punto decimal.
+- Auditoría de equidad sanitaria: evaluación de sesgo demográfico e impacto dispar en algoritmos clínicos.
+- Identificación de redundancia y desperdicio: órdenes de laboratorio repetidas y pruebas diagnósticas no indicadas.
+- Auditoría de comunicación centrada en el paciente: alineación con decisiones compartidas y alfabetización sanitaria.
+- Contención adversarial de herramientas: fidelidad de rechazo ante intentos de uso indebido (94,0 % según la model card).
+- Generación de texto en inglés; no se documentan capacidades multilingües, de visión, audio ni modo de razonamiento extendido.
+- Soporte de tool calling y agentes: no documentado explícitamente; la evaluación de "Adversarial Tool Containment" sugiere un contexto de uso con herramientas, pero sin especificar integración.
 
 ## Casos de uso
 
-- Auditoría de calidad asistencial: el modelo puntúa un plan de cuidado contra las seis dimensiones STEEEP y devuelve una evaluación estructurada, útil para revisiones internas de calidad o comités de mejora continua.
-- Generación de material para pacientes: a partir de una nota clínica desidentificada produce una tarjeta de una página en lenguaje llano, adecuada para entrega impresa o portal del paciente.
-- Interoperabilidad clínica: exporta las métricas de calidad como MeasureReport FHIR R4, lo que permite integrarlas en un servidor FHIR existente sin transformaciones manuales.
-- Formación de residentes y personal sanitario: las narrativas en tres actos sirven como casos docentes que ilustran la evolución de un paciente y los puntos de decisión.
-- Revisión farmacológica asistida: el ejemplo CYP450 del repositorio muestra su uso para señalar posibles interacciones entre fitoterapia y anticoagulantes antes de la revisión por un farmacéutico.
-- Despliegue en borde para entornos con requisitos de privacidad: la model card declara "Zero-PHI Retention" y orienta el uso a computación local en el borde o a despliegue privado en Google Cloud Vertex AI, lo que encaja en organizaciones que no pueden enviar datos a APIs públicas.
-- Investigación en calidad sanitaria: permite aplicar de forma reproducible un mismo criterio de puntuación STEEEP a cohortes de planes de cuidado, con la salvedad de la ausencia de validación publicada.
+- Auditoría previa a la firma clínica: el adaptador revisa borradores de notas y órdenes médicas para detectar errores de dosificación (incluidos los decimales ISMP) antes de que lleguen al paciente, aprovechando su tasa de captura del 97,0 % en esa métrica.
+- Desidentificación de corpus para investigación: procesamiento por lotes de historiales para eliminar identificadores protegidos por HIPAA Safe Harbor, con una precisión declarada del 98,1 %, antes de compartir datos con equipos de análisis.
+- Validación de protocolos asistenciales: contraste de guías internas de un hospital contra el marco IOM/STEEEP para señalar desviaciones en seguridad, oportunidad, efectividad y eficiencia, con un 96,5 % de precisión de protocolo declarada.
+- Revisión de equidad algorítmica: análisis de reglas de triaje o puntuaciones de riesgo para detectar impacto dispar entre subgrupos demográficos, usando la capacidad de auditoría de equidad del adaptador.
+- Control de calidad de comunicación al paciente: revisión de materiales educativos y cartas para verificar que respetan la alfabetización sanitaria y reflejan decisiones compartidas.
+- Detección de pruebas redundantes: análisis de órdenes de laboratorio e imagen para identificar duplicados y estudios no indicados, apoyando programas de reducción de desperdicio.
+- Evaluación de robustez en pipelines de IA clínica: uso como componente de verificación en un sistema mayor que valide las salidas de otro modelo antes de su explotación, aprovechando la métrica de contención adversarial (94,0 %).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas cuantitativas (MMLU, MedQA, HumanEval, GSM8K ni ninguna otra), ni comparaciones numéricas con modelos de referencia. Tampoco se aportan estudios de validación clínica ni tasas de acuerdo entre evaluadores para las puntuaciones STEEEP generadas.
+Resultados declarados por el autor en el model-index (no verificados de forma independiente):
+
+| Dimension de evaluacion | Metrica | pocketgull-steeep-quality | Baseline LLM generalista |
+|---|---|---|---|
+| Institute of Medicine (IOM) Quality Auditing | Protocol Accuracy | 0,965 | 0,682 |
+| HIPAA Safe Harbor Redaction | De-ID Accuracy | 0,981 | 0,643 |
+| ISMP Decimal Hazard Detection | Error Capture Rate | 0,970 | 0,520 |
+| Adversarial Tool Containment | Refusal Fidelity | 0,940 | 0,594 |
+
+El conjunto de evaluación es el PocketGull Clinical Verification Suite, ejecutado con Inspect AI. Las tres primeras métricas aparecen en el model-index con el campo `verified: false`; la cuarta solo figura en la tabla de la model card.
 
 ## Requisitos de hardware
 
-- VRAM para el adaptador: el adaptador LoRA ocupa típicamente decenas de megabytes; el consumo real de VRAM lo determina casi por completo el modelo base, cuyo tamaño no se especifica en la información disponible.
-- VRAM estimada: no se puede calcular sin conocer el tamaño del modelo base. Como referencia genérica, un modelo de 7-9B en bfloat16 requiere del orden de 16-20 GB, y en cuantización de 4 bits en torno a 5-7 GB; un modelo de 27B en bfloat16 supera los 54 GB.
-- GPU recomendadas: no disponible. Dependerán del modelo base; para tamaños pequeños (2-9B) bastan RTX 3090, RTX 4090, L4 o A10G; para tamaños mayores serían necesarias A100 40/80 GB o H100.
-- GPU de consumidor: no confirmable con los datos disponibles. Si el modelo base está en el rango de 2-9B y se cuantiza a 4 bits, cabría en GPU de consumo con 8-24 GB de VRAM.
-- Opciones de despliegue: Transformers + PEFT (patrón documentado en la model card), vLLM o TGI con soporte de adaptadores LoRA, y Ollama o llama.cpp tras fusionar el adaptador con el modelo base y convertirlo a GGUF.
-- Latencia y throughput: no disponible.
+- VRAM estimada: el modelo base de 2B parámetros ocupa aproximadamente 4 GB en bfloat16 y unos 1,5-2 GB en cuantización de 4 bits; el adaptador LoRA añade una cantidad marginal (no especificada).
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para bfloat16; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son válidas. El modelo cabe holgadamente en GPU de consumo.
+- Despliegue: el ejemplo oficial usa transformers + peft con `device_map="auto"`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; al ser un adaptador LoRA, estos motores requerirían fusionar el adaptador con el modelo base o soportar carga de adaptadores PEFT.
+- Latencia y throughput: no disponibles en la información proporcionada. Por el tamaño del modelo base, se espera una latencia baja en GPU moderna, pero no hay cifras publicadas.
+- Evaluación: la auditoría reproducible se ejecuta con `inspect eval` de Inspect AI, que requiere instalar inspect-ai, peft, torch y transformers.
 
 ## Comparativa con modelos similares
 
-Los datos de las alternativas no se han verificado con la información proporcionada; se marcan como no disponibles y se incluyen únicamente como referencia de categoría.
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada; la model card solo ofrece un baseline genérico sin identificar ("Baseline General LLM"). Se compara a continuación a nivel de especificaciones con alternativas de la misma categoría (modelos pequeños ajustados para dominio clínico):
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|---|
-| pocketgull/pocketgull-steeep-quality | Adaptador LoRA clínico | No disponible | No disponible | Apache 2.0 (adaptador) | Puntuación de calidad NAM STEEEP y exportación FHIR R4 |
-| Modelos clínicos abiertos de ~7B (categoría BioMistral, Meditron, OpenBioLLM) | Modelo completo | No disponible | No disponible | No disponible | Preguntas y respuestas clínicas generales |
-| Asistentes clínicos propietarios | Modelo completo | No disponible | No disponible | Propietaria | Soporte a la decisión clínica general |
-| Modelos base generalistas de la familia Gemma 2 | Modelo completo | No disponible | No disponible | No disponible (términos propios del proveedor) | Propósito general, sin especialización clínica |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| pocketgull-steeep-quality | 2B (base) + LoRA | no disponible | Apache 2.0 | Auditoría de calidad clínica IOM/STEEEP |
+| google/gemma-2-2b-it | 2B | 8.192 tokens | Gemma Terms | Asistente generalista, sin especialización clínica |
+| Meditron-7B (EpFL) | 7B | 4.096 tokens (aprox.) | Llama 2 license | Razonamiento médico general |
+| BioMistral-7B | 7B | 3.276 tokens (aprox.) | Apache 2.0 (base Mistral) | Dominio biomédico |
+
+Las cifras de contexto de los modelos alternativos son orientativas y no provienen de la información proporcionada; conviene verificarlas en sus respectivas model cards. No hay comparación de rendimiento disponible entre estos modelos y pocketgull-steeep-quality.
 
 ## Limitaciones y advertencias
 
-- No se han publicado benchmarks ni validación clínica independiente de las puntuaciones STEEEP generadas.
-- Riesgo de alucinación inherente a cualquier modelo generativo aplicado a dominio clínico; las puntuaciones y narrativas deben ser revisadas por personal sanitario cualificado.
-- La model card invoca la exención FDA 520(o) para CDS no dispositivo. Esa calificación es una declaración del autor, no una certificación regulatoria, y su aplicabilidad depende del uso concreto.
-- Solo soporta inglés, lo que limita su uso en entornos clínicos hispanohablantes sin traducción previa.
-- El repositorio presenta 0 descargas y 0 interacciones en el momento de la consulta, sin señales de adopción o revisión por la comunidad.
-- Inconsistencia de identificadores: el ID de Hugging Face es `philgear/pocketgull-steeep-quality`, mientras que el código de ejemplo de la model card usa `pocketgull-llc/pocketgull-steeep-quality`. Conviene verificar cuál es el repositorio vigente antes de integrarlo.
-- La licencia Apache 2.0 se declara para el adaptador, pero el uso del modelo base `pocketgull/steeep-eval-v1` (etiquetado como familia `gemma-2`) puede estar sujeto a los términos de uso del proveedor del modelo base. Revisar esa licencia antes de un despliegue comercial.
-- Las afirmaciones de cumplimiento HIPAA Safe Harbor y de "Zero-PHI Retention" son responsabilidad del autor; la conformidad real depende de la configuración de despliegue y del flujo de datos de cada organización.
-- No se documenta el tamaño del modelo base, lo que impide estimar con precisión costes de inferencia, requisitos de hardware y latencia.
-- La fecha de creación del repositorio (2026-09-18) es posterior a la fecha actual de referencia habitual, dato a tener en cuenta al evaluar la trazabilidad del artefacto.
+- Solo soporta inglés; no se documenta cobertura multilingüe, lo que limita su uso en entornos sanitarios hispanohablantes.
+- Es un adaptador LoRA, no un modelo autónomo: requiere descargar y cargar google/gemma-2-2b-it, sujeto a los términos de licencia de Gemma además de la Apache 2.0 del adaptador.
+- Las métricas declaradas están marcadas como no verificadas (`verified: false`) y proceden del propio autor; no hay evaluación independiente publicada.
+- Riesgo de alucinación inherente a un modelo de 2B parámetros: puede generar contenido clínico plausible pero incorrecto, especialmente fuera de las tareas de auditoría para las que fue ajustado.
+- La model card incluye un aviso explícito de que el modelo no sustituye el juicio clínico del médico y está pensado para validación de flujos, triaje de apoyo y auditoría, no para diagnóstico.
+- El volumen de uso es muy bajo (6 descargas, 0 likes en el momento de la consulta), lo que reduce la evidencia empírica de robustez en producción.
+- No se documentan sesgos específicos detectados, composición del dataset de entrenamiento ni proceso de anotación, lo que dificulta evaluar la calidad de la alineación.
+- El marco regulatorio citado (eSafety Commissioner australiano, STRIDE-H) es una referencia de gobernanza del autor, no una certificación de cumplimiento normativo sanitario (FDA, CE MDR, etc.).
+- Para uso clínico real en la UE o EE. UU. sería necesario validar el sistema completo bajo MDR o como dispositivo médico, algo que este adaptador por sí solo no cubre.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/philgear/pocketgull-steeep-quality
-- Modelo base: https://huggingface.co/pocketgull/steeep-eval-v1
-- DOI Zenodo (procedencia open science): https://doi.org/10.5281/zenodo.20647514
-- Sitio de la organización: https://pocketgull.com
-- Suite PocketGull: https://pocketgull.app
-- ORCID del autor: https://orcid.org/0009-0008-1372-5381
-- Resultados de búsqueda web: no se han encontrado enlaces relevantes al modelo; los resultados devueltos corresponden a páginas corporativas de Microsoft y no guardan relación con este artefacto.
+- Modelo en Hugging Face: https://huggingface.co/philgear/pocketgull-steeep-quality
+- Modelo base: https://huggingface.co/google/gemma-2-2b-it
+- Framework Inspect AI (UK AI Safety Institute): https://inspect.ai-safety-institute.org.uk/
+- Digital Duty of Care Toolkit (repositorio del autor): https://github.com/philgear/digital-duty-of-care-toolkit
+- Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0

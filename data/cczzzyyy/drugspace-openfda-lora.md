@@ -2,52 +2,48 @@
 
 ## Resumen
 
-DrugSpace-openfda-lora es un adaptador LoRA (PEFT) publicado por el usuario cczzzyyy sobre el modelo base cczzzyyy/DrugSpace-mntp-8B. Se trata de un modelo orientado a la generacion de embeddings (pipeline feature-extraction) dentro del dominio biomedico y del descubrimiento de farmacos, construido sobre la metodologia LLM2Vec, que convierte un transformer decoder-only en un encoder de texto mediante entrenamiento MNTP (Masked Next Token Prediction) seguido de aprendizaje contrastivo no supervisado. El nombre del adaptador sugiere un ajuste fino orientado al corpus OpenFDA, aunque la ficha de Hugging Face no documenta la composicion exacta del dataset utilizado.
+DrugSpace-openfda-lora es un adaptador PEFT LoRA de alineamiento contrastivo (fase II del pipeline LLM2Vec) para generar embeddings de descripciones de farmacos en ingles. Lo desarrolla el usuario cczzzyyy y se publica como complemento del modelo base z-cao/DrugSpace-mntp-8B, un Llama de 8.000 millones de parametros adaptado mediante masked next-token prediction (MNTP) al dominio biomedico. El adaptador no es un modelo autonomo: debe cargarse sobre ese base exacto para funcionar.
 
-El modelo base es de 8.000 millones de parametros aproximadamente (deducido del identificador DrugSpace-mntp-8B) y la etiqueta de licencia del repositorio apunta a llama3.1, lo que indica que la arquitectura subyacente es probablemente la de Llama 3.1 8B. El repositorio no incluye informacion sobre idiomas soportados, benchmarks ni detalles de entrenamiento, y registra 0 descargas y 0 likes en el momento de la consulta.
+El problema que resuelve es la representacion vectorial densa de texto de etiquetas de medicamentos procedente de OpenFDA, orientada a similitud semantica y recuperacion de informacion (retrieval) en el ambito del descubrimiento de farmacos. Frente a un embedding generico, el adaptador desplaza el espacio latente hacia terminologia clinica y farmacologica (indicaciones, mecanismo de accion, farmacocinetica, contraindicaciones, reacciones adversas).
 
-Su relevancia radica en que forma parte de una familia de modelos (DrugSpace) que busca producir representaciones vectoriales especializadas para farmacos y texto biomedico, un nicho donde los embeddings genericos suelen rendir peor. Al ser un adaptador LoRA, su peso es reducido y puede combinarse con el modelo base para generar embeddings de documentos, farmacos o entidades clinicas.
+Es relevante ahora porque los pipelines de RAG biomedico necesitan encoders especializados que no confundan proximidad lexica con equivalencia terapeutica. El adaptador entrena solo 41,9 millones de parametros sobre el base de 8B, con rango LoRA 16, y su repo ocupa 0,2 GB, lo que lo hace ligero de distribuir aunque la inferencia exija cargar el modelo base completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer decoder-only (LLM2Vec, base tipo Llama 3.1 8B); no confirmado de forma explicita en la ficha |
-| Parametros totales | Aproximadamente 8.000 millones en el modelo base; el adaptador LoRA anade un numero reducido de parametros entrenables (no disponible el conteo exacto) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base, presumiblemente la de Llama 3.1 8B, sin confirmar) |
-| Tipos de cuantizacion | No disponible (los pesos del adaptador estan en safetensors; no se documentan versiones GGUF ni cuantizaciones especificas) |
-| Idiomas soportados | No disponible |
-| Licencia | Etiqueta del repositorio: llama3.1; el campo de licencia de la ficha figura como no disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | Transformer decoder (Llama 3.1) adaptado a encoder bidireccional via LLM2Vec, con adaptador LoRA |
+| Parametros totales | 8B en el modelo base (aproximado, no confirmado en la model card) + 41.943.040 parametros entrenables del adaptador |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (max_length configurado); longitud maxima de documento 400 |
+| Tipos de cuantizacion | no disponible (la model card solo menciona bfloat16 para entrenamiento e inferencia) |
+| Idiomas soportados | ingles |
+| Licencia | llama3.1 (Llama 3.1 Community License y terminos de uso aceptable) |
+| Formato de pesos | safetensors (adaptador PEFT LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se apoya en el modelo cczzzyyy/DrugSpace-mntp-8B, que a su vez emplea la metodologia LLM2Vec. LLM2Vec transforma un modelo decoder-only (tipicamente un LLM causal como Llama) en un encoder de texto bidireccional: primero habilita la atencion bidireccional y entrena con MNTP, y despues aplica aprendizaje contrastivo no supervisado para producir embeddings de oracion de calidad. Sobre esa base, DrugSpace-openfda-lora aplica un ajuste fino con LoRA, presumiblemente con datos derivados de OpenFDA.
+El adaptador se aplica sobre un Llama 3.1 de 8B transformado en encoder bidireccional mediante LLM2Vec, con pooling por media y `skip_instruction=true`. Los modulos objetivo del LoRA son `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`, con rango 16, alpha 32 y dropout 0,05. La fase II es un alineamiento contrastivo que construye tripletas a partir de distintas vistas textuales de un mismo registro de etiqueta.
 
-El repositorio no detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de preferencia como RLHF o DPO (en modelos de embeddings no suelen aplicarse). Tampoco se especifica el rango, el alpha ni los modulos objetivo de la adaptacion LoRA. Dentro de la misma familia existen otros adaptadores, como cczzzyyy/DrugSpace-full-lora (descrito en el repositorio GitHub como un LoRA de aprendizaje contrastivo recomendado para generacion general de embeddings) y cczzzyyy/DrugSpace-full-lora-eval (un checkpoint orientado a evaluacion, entrenado solo con farmacos anteriores a 2020).
+Los datos proceden de registros OpenFDA de ingrediente unico: 1.867 registros procesados, de los cuales 1.857 tenian al menos dos vistas textuales no vacias elegibles. Las vistas se extraen de secciones como indicaciones y uso, farmacologia clinica, mecanismo de accion, farmacodinamica, farmacocinetica, contraindicaciones, advertencias, interacciones y reacciones adversas. Se generaron 3.714 tripletas (3.712 por epoca tras descartar el ultimo lote incompleto), con muestreo fijo, semilla 42, batch global 64, learning rate 1e-4, 300 pasos de warm-up, 20 epocas y bfloat16. El checkpoint liberado es el del ultimo paso de entrenamiento, sin split de validacion ni early stopping.
 
 ## Capacidades
 
-- Generacion de embeddings de texto para tareas de representacion densa (feature-extraction), no de generacion de texto libre.
-- Codificacion semantica de contenido biomedico y farmacologico, segun la orientacion declarada del modelo (biomedical, drug-discovery).
-- Similitud semantica entre farmacos, documentos regulatorios o entidades clinicas.
-- Recuperacion semantica (retrieval) para sistemas RAG sobre corpus biomedicos.
-- Extraccion de caracteristicas para clasificacion, clustering y busqueda por similitud.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (no es un modelo generativo orientado a agentes).
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
+- Generacion de embeddings de texto de descripciones de farmacos en ingles.
+- Similitud semantica entre descripciones de medicamentos.
+- Recuperacion de informacion (retrieval) sobre corpus de etiquetas OpenFDA.
+- Representacion bidireccional con pooling por media, adecuada para tareas de sentence embedding.
+- Extraccion de caracteristicas (`feature-extraction`) para pipelines de indexacion vectorial.
+- No soporta generacion de texto, tool calling, agentes, vision ni audio.
 
 ## Casos de uso
 
-- Recuperacion semantica sobre documentacion de la FDA: indexar etiquetas, avisos y documentos regulatorios como vectores y recuperar los fragmentos mas relevantes ante una consulta en lenguaje natural, aprovechando la especializacion biomedica del modelo.
-- Busqueda por similitud de farmacos: generar embeddings de nombres, descripciones o estructuras descritas textualmente para encontrar farmacos con perfiles similares dentro de una base de datos.
-- Sistema RAG para literatura biomedica: usar el modelo como recuperador en un pipeline que alimente a un LLM generativo, mejorando la precision del contexto recuperado frente a embeddings genericos.
-- Deduplicacion y resolucion de entidades: detectar registros duplicados o equivalentes en bases de datos de farmacos comparando la similitud coseno de sus embeddings.
-- Clustering de eventos adversos: agrupar notificaciones o descripciones de efectos secundarios en categorias coherentes mediante la representacion vectorial del texto.
-- Clasificacion de documentos clinicos: entrenar un clasificador ligero sobre los embeddings extraidos para etiquetar documentos por area terapeutica o tipo de producto.
-- Analisis de tendencias regulatorias: proyectar grandes volumenes de documentos en un espacio vectorial y analizar la evolucion temporal de temas mediante tecnicas de reduccion de dimensionalidad.
+- Busqueda semantica en bases de datos de farmacos: indexar las descripciones de etiquetas OpenFDA con el adaptador y recuperar medicamentos clinicamente proximos a una consulta en lenguaje natural, aprovechando que el espacio esta alineado con terminologia farmacologica.
+- Construccion de pipelines RAG biomedicos: usar los embeddings como capa de recuperacion antes de un LLM generador, de modo que el contexto inyectado proceda de etiquetas reales y no de conocimiento parametrico.
+- Deduplicacion y agrupacion de registros: calcular similitud coseno entre descripciones para detectar entradas redundantes o solapadas en un catalogo de medicamentos.
+- Clasificacion y clustering no supervisado: agrupar farmacos por perfil de indicaciones, mecanismo de accion o reacciones adversas a partir de sus vectores.
+- Enriquecimiento de ontologias y grafos de conocimiento: generar representaciones de nodos de farmacos para enlazarlos con otras entidades biomedicas mediante similitud vectorial.
+- Evaluacion de cobertura documental: medir la dispersion de embeddings para detectar secciones de etiqueta infrarepresentadas en el corpus de entrenamiento.
 
 ## Benchmarks y rendimiento
 
@@ -55,38 +51,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de aproximadamente 8.000 millones de parametros, se estiman en torno a 16 GB en precision fp16, unos 8 GB en int8 y unos 5-6 GB en cuantizacion de 4 bits, cifras orientativas y no confirmadas por la ficha.
-- El adaptador LoRA en si ocupa muy poco espacio (del orden de decenas o cientos de megabytes), pero requiere cargar el modelo base completo para funcionar.
-- GPU recomendadas: A100 (40/80 GB), H100, L40S o A6000 para despliegues de alto rendimiento; RTX 4090 (24 GB) es suficiente para inferencia en fp16 con lotes moderados.
-- Compatibilidad con GPU de consumo: si, cabe en tarjetas con 16 GB o mas de VRAM en fp16 (RTX 4090, RTX 4080 con cuantizacion), y en GPUs de 8-12 GB si se cuantiza.
-- Opciones de despliegue: al ser un adaptador PEFT, puede servirse con librerias compatibles con transformers y PEFT; para embeddings de alto rendimiento pueden emplearse frameworks de inferencia vectorial, aunque no se documentan integraciones especificas con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: el modelo base de 8B en bfloat16 requiere del orden de 16 GB solo para pesos, mas overhead de activaciones y contexto; con cuantizacion de 8 bits puede bajar a unos 8-9 GB, y a 4 bits a unos 5-6 GB (estimaciones, no confirmadas en la model card).
+- GPU recomendadas: A100 40 GB o H100 para bfloat16 sin cuantizar con margen; L40S o RTX 6000 Ada como alternativas profesionales.
+- GPU de consumo: una RTX 4090 de 24 GB puede alojar el modelo en bfloat16 con secuencias de 512 tokens; tarjetas de 16 GB requeririan cuantizacion.
+- Opciones de despliegue: la carga se realiza mediante la libreria `llm2vec` con PEFT; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la model card.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Notas |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DrugSpace-openfda-lora | ~8B (base) + LoRA | no disponible | Embeddings biomedicos (LLM2Vec) | llama3.1 (segun etiqueta) | Este modelo; sin benchmarks publicados |
-| cczzzyyy/DrugSpace-full-lora | ~8B (base) + LoRA | no disponible | Embeddings biomedicos (LLM2Vec) | no disponible | Mismo autor; recomendado en el repositorio GitHub para generacion general de embeddings |
-| cczzzyyy/DrugSpace-full-lora-eval | ~8B (base) + LoRA | no disponible | Embeddings biomedicos (LLM2Vec) | no disponible | Entrenado solo con farmacos anteriores a 2020; orientado a evaluacion |
-| cczzzyyy/DrugSpace-mntp-8B | ~8B | no disponible | Modelo base LLM2Vec (MNTP) | no disponible | Base sobre la que se aplican los adaptadores LoRA |
+| DrugSpace-openfda-lora | 8B base + 41,9M adaptador | 512 | Embeddings de farmacos | llama3.1 | Hugging Face, 6 descargas |
+| z-cao/DrugSpace-mntp-8B | 8B | no disponible | Base MNTP para embeddings | no disponible | Hugging Face (modelo base requerido) |
+| Encoders biomedicos genericos (p. ej. familia PubMedBERT) | 110M-340M | 512 | Embeddings biomedicos | variable | Hugging Face |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de estos modelos entre si ni frente a alternativas externas como PubMedBERT, BioLORD o MedCPT.
+La comparativa con encoders biomedicos pequenos es cualitativa: no hay datos de rendimiento publicados para este adaptador que permitan una comparacion numerica. La ventaja estructural del adaptador es el mayor tamano del backbone (8B frente a cientos de millones), a costa de un coste de inferencia mucho mayor.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: su funcion principal es producir embeddings, por lo que no debe esperarse que genere texto, razonamiento o codigo de forma fiable.
-- No se documentan sesgos conocidos, pero los modelos biomedicos pueden heredar sesgos de los corpus de entrenamiento (por ejemplo, infrarrepresentacion de determinadas poblaciones o areas terapeuticas).
-- Riesgo de alucinacion: no aplica de la misma forma que en modelos generativos, pero las similitudes pueden ser enganosas si los embeddings no se calibran para el dominio de uso.
-- Limitaciones de contexto e idioma: la ficha no especifica idiomas soportados ni longitud de contexto util, lo que dificulta planificar su uso en produccion.
-- Restricciones de licencia: la etiqueta indica llama3.1, lo que implica que se heredan las condiciones de la licencia de Llama 3.1 (incluidas posibles restricciones de uso comercial y la clausula de licencia comunitaria); conviene verificar los terminos antes de un uso comercial.
-- Estado del repositorio: 0 descargas y 0 likes, sin documentacion de entrenamiento ni evaluacion publicada; se recomienda tratarlo como un experimento y validar su calidad con un conjunto de evaluacion propio antes de integrarlo.
-- Al ser un adaptador LoRA, requiere cargar el modelo base de forma conjunta; su comportamiento depende de la version exacta del modelo base y de la configuracion de PEFT.
+- No es un modelo autonomo: requiere exactamente el base z-cao/DrugSpace-mntp-8B; no funciona con otros checkpoints.
+- Orientado a representacion, no a generacion de texto.
+- Solo ingles; no se declara soporte multilingue.
+- Ventana de contexto limitada a 512 tokens, con documentos truncados a 400 tokens.
+- Sesgos de cobertura: solo 1.867 registros OpenFDA y disponibilidad desigual de secciones de etiqueta pueden sesgar el espacio de embeddings.
+- La similitud en el espacio vectorial no implica equivalencia terapeutica, seguridad, eficacia ni causalidad.
+- Sin split de validacion ni early stopping: no hay garantia de que el checkpoint final sea el optimo.
+- Uso previsto de investigacion; no sustituye el juicio medico profesional.
+- La licencia llama3.1 impone restricciones de uso comercial y terminos de uso aceptable que afectan tanto al adaptador como al base.
+- Riesgo de alucinacion no aplica directamente al ser un encoder, pero si se usa en un RAG el LLM generador downstream puede alucinar sobre los fragmentos recuperados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cczzzzyy/DrugSpace-openfda-lora
-- Perfil del autor: https://huggingface.co/cczzzzyy
-- Modelo relacionado (full-lora): https://huggingface.co/cczzzzyy/DrugSpace-full-lora
-- Repositorio GitHub del proyecto DrugSpace: https://github.com/caozhiyuan0424/DrugSpace
-- Cuaderno de Google Colab asociado: https://colab.research.google.com/drive/1r09aImgL1YhQsJgsLWnb67-bjTV88-W0?usp=sharing
+- Hugging Face del adaptador: https://huggingface.co/cczzzyyy/DrugSpace-openfda-lora
+- Modelo base: https://huggingface.co/z-cao/DrugSpace-mntp-8B
+- Referencia de LLM2Vec: no disponible en la informacion proporcionada
+- Paper, blog o demo: no disponible en la informacion proporcionada

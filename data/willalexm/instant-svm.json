@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "willalexm/instant-svm",
+  "slug": "willalexm-instant-svm",
+  "author": "willalexm",
+  "url": "https://huggingface.co/willalexm/instant-svm",
+  "created_at": "2026-12-10T14:05:05.000Z",
+  "updated_at": "2026-12-10T14:08:57.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "zero-shot-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "hypernetwork",
+    "svm",
+    "zero-shot-classification",
+    "sentence-embeddings",
+    "e5",
+    "en",
+    "base_model:intfloat/e5-base-v2",
+    "base_model:finetune:intfloat/e5-base-v2",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 110075905,
+  "parameters_human": "110.1M",
+  "storage_bytes": 440725677,
+  "storage_human": "441 MB",
+  "context_length": null,
+  "base_model": "intfloat/e5-base-v2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

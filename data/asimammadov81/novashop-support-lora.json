@@ -47,31 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "alimalirzayev/novashop-support-lora · Hugging Face",
-      "url": "https://huggingface.co/alimalirzayev/novashop-support-lora",
-      "snippet": "alimalirzayev / novashop-support-lora Like 0 Text Generation PEFT Safetensors Transformers lora sft trl unsloth conversational arxiv:1910.09700 Model card FilesFiles and versions xet Community Deploy Copy to bucket new Use this model"
-    },
-    {
-      "title": "Novashop Support Lora - AI Model Insights & Benchmarks",
-      "url": "https://free2aitools.com/model/amina0204/novashop-support-lora",
-      "snippet": "Registry entry for model Novashop Support Lora; source metadata pending."
-    },
-    {
-      "title": "Novashop Support Lora by amina0204 — VRAM 0.2GB | LLM Explorer",
-      "url": "https://llm-explorer.com/model/amina0204%2Fnovashop-support-lora,7kGJxLCqo1Wjb2vg631Zsp",
-      "snippet": "Novashop Support Lora is an open-source 8b LLM by amina0204. VRAM 0.2GB. Compare benchmarks, capabilities, and deployment details on LLM Explorer."
-    },
-    {
-      "title": "GitHub - Harish2426/novashop-ai-support",
-      "url": "https://github.com/Harish2426/novashop-ai-support",
-      "snippet": "Contribute to Harish2426/novashop-ai-support development by creating an account on GitHub."
-    },
-    {
-      "title": "LoRA Studio - AI Image Generation",
-      "url": "https://lorastudio.org/",
-      "snippet": "Train custom LoRA models and generate stunning images with AI-powered text prompts."
-    }
-  ]
+  "sources": []
 }

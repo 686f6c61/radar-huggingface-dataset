@@ -2,91 +2,91 @@
 
 ## Resumen
 
-LFM2.5-2.6B-Base es un modelo de lenguaje de tipo base (no ajustado para instrucciones) desarrollado por LiquidAI, empaquetado por la comunidad litert-community en formato LiteRT-LM para ejecución on-device. El checkpoint original cuenta con 2.700 millones de parámetros distribuidos en 30 capas y una ventana de contexto de 2.048 tokens, y está preentrenado en 16 idiomas. Esta ficha describe específicamente la distribución LiteRT-LM, no el modelo original en safetensors.
+LFM2.5-2.6B-Base for LiteRT-LM es un paquete de despliegue del modelo base LiquidAI/LFM2.5-2.6B-Base, empaquetado en formato `.litertlm` por la comunidad `litert-community` para ejecucion en dispositivo (on-device) sobre CPU y aceleradores NPU. El modelo subyacente es un checkpoint base preentrenado de 2,70B parametros desarrollado por LiquidAI, sin ajuste de instrucciones, orientado a continuacion de texto en 16 idiomas.
 
-El empaquetado LiteRT-LM resuelve el problema de desplegar un modelo de 2,7B en dispositivos de borde (móviles y portátiles) con aceleración por hardware. Ofrece tres variantes: una portable para CPU con XNNPACK (Android arm64, Linux, macOS), una optimizada para la NPU Hexagon HTP v81 del Qualcomm Snapdragon SM8850, y otra para la TPU del Google Tensor G6 (familia Pixel 11). Las variantes NPU consiguen un 100% de offload en una única partición.
+La relevancia de este paquete no esta en el modelo en si, sino en la infraestructura: ofrece tres variantes precompiladas que cubren CPU portable (XNNPACK en Android arm64, Linux y macOS), NPU Qualcomm Snapdragon SM8850 (Hexagon HTP v81) y TPU Google Tensor G6, con offload del 100% en las dos variantes de acelerador. Esto permite ejecutar un modelo de 2,70B parametros en hardware movil de gama alta sin conexion a la nube.
 
-La relevancia actual radica en que permite inferencia local de un modelo de casi 3B parámetros con cuantización int8 y caché KV preasignada de 2.048 tokens, sin depender de la nube. Al ser un checkpoint base, no incluye plantilla de chat ni ajuste por instrucciones; está pensado para continuación de texto y como punto de partida para fine-tuning.
+La arquitectura es un hibrido de convoluciones cortas con compuerta (22 capas de ancho 3) y atencion global con grouped-query (8 capas), con un contexto de 2.048 tokens. Es un modelo base, no un asistente conversacional: para continuacion de texto crudo hay que invocar el CLI con `--use_session=true --async=false` para evitar el envoltorio de plantilla de chat.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: 22 convoluciones cortas con compuerta (width-3) + 8 capas de atención global con grouped-query attention (model_type "lfm2") |
-| Parámetros totales | 2.700 millones (2,70B) |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | `lfm2` hibrida: 30 capas (22 convoluciones cortas con compuerta de ancho 3 + 8 capas de atencion global con grouped-query) |
+| Parametros totales | 2,70B |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantización | int8 por canal con activaciones fp32 (weight_only_wi8_afp32 en NPU; dynamic_wi8_afp32 en CPU); truncamiento fp16 en variante Tensor G6 |
+| Tipos de cuantizacion | int8 por canal (`dynamic_wi8_afp32` / `weight_only_wi8_afp32`) con rescales fp16 potencia de dos; variante Tensor G6 con truncacion `half` |
 | Idiomas soportados | ar, zh, en, fr, de, hi, id, it, ja, ko, pl, pt, ru, es, th, vi (16 idiomas) |
-| Licencia | lfm1.0 (etiquetada como "other") |
-| Formato de pesos | .litertlm (TFLite empaquetado); pesos externos mmap en la variante CPU |
-
-Otros datos técnicos: tamaño oculto 2.048, tamaño intermedio 10.752, vocabulario 128.000, token EOS entero 124900, token BOS 124894. Tamaños de archivo: 2,80 GB (CPU), 3,05 GB (Qualcomm SM8850), 5,38 GB (Google Tensor G6).
+| Licencia | `lfm1.0` (etiquetada como `other`) |
+| Formato de pesos | `.litertlm` (TFLite empaquetado); pesos int8 externalizados con `mmap` |
+| Tamano de hidden | 2.048 |
+| Tamano intermedio | 10.752 |
+| Vocabulario | 128.000 tokens |
+| Tokens especiales | EOS `124900`, BOS `124894` |
+| Variantes | CPU (2,80 GB), Qualcomm SM8850 (3,05 GB), Google Tensor G6 (5,38 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer híbrido que combina 22 capas de convolución corta con compuerta (gated short convolutions de anchura 3) y 8 capas de atención global con grouped-query attention. Este diseño reduce el coste computacional frente a un transformer de atención completa, manteniendo capacidad de modelado de contexto. La ventana de contexto es de 2.048 tokens, con caché KV y de convolución preasignada a esa longitud.
+El modelo base es un transformer hibrido `lfm2` de 30 capas que combina 22 capas de convolucion corta con compuerta (kernel de ancho 3) y 8 capas de atencion global con grouped-query. Esta mezcla reduce el coste computacional frente a un transformer de atencion completa, lo que lo hace viable en hardware movil. La dimension oculta es 2.048, la intermedia 10.752 y el vocabulario de 128.000 tokens.
 
-El modelo original fue preentrenado por LiquidAI sobre un corpus multilingüe que cubre 16 idiomas. No se dispone en la información proporcionada del número exacto de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO; al tratarse de un checkpoint base, no se aplicó ajuste por instrucciones. La innovación destacable del empaquetado LiteRT-LM es la exportación con cuantización int8 por canal, reescalados exactos de rango en potencias de dos (lm_head ×8, w1/w3 del MLP ×4), normalización PlainRMSNorm, guardas de tokens válidos en la convolución corta durante el prefill y convoluciones de decodificación con taps apilados mediante tfl.sum. La paridad numérica se verificó en dispositivo contra las salidas de referencia en CPU sobre macOS, CPUs arm64 de Android, la TPU Tensor G6 del Pixel 11 Pro y la NPU SM8850 del Galaxy S26 Ultra.
+El paquete LiteRT-LM no reentrena el modelo: exporta los pesos a formato TFLite con cuantizacion int8 por canal (`weight_only_wi8_afp32`) y rescales fp16 exactos en potencias de dos (`lm_head * 8`, MLP `w1`/`w3 * 4`). Para las variantes NPU se usan `PlainRMSNorm`, guardas de tokens validos derivadas de mascara en el prefill de convolucion corta y convoluciones de decodificacion con `tfl.sum(..., keepdim=True)` de taps apilados. Los autores indican paridad numerica verificada contra las salidas de referencia en PyTorch y CPU. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y continuación de texto sin formato de chat (modelo base).
-- Modelado multilingüe en 16 idiomas, incluido el español.
-- Razonamiento y conocimiento general heredados del preentrenamiento base.
-- Ejecución on-device con aceleración por CPU (XNNPACK), NPU Qualcomm Hexagon HTP v81 y TPU Google Tensor G6.
-- Inferencia con caché KV de 2.048 tokens y buckets de prefill de 1024, 256, 64, 16, 4 y 1.
-- No incluye soporte nativo de tool calling ni de agentes (no es un modelo instruido).
-- No dispone de modo thinking, visión ni audio en esta distribución.
-- Sirve como base para fine-tuning y ajuste por instrucciones posterior.
+- Generacion y continuacion de texto en 16 idiomas (arabe, chino, ingles, frances, aleman, hindi, indonesio, italiano, japones, coreano, polaco, portugues, ruso, espanol, tailandes y vietnamita).
+- Modelo base: optimizado para continuacion de texto crudo, no para dialogo con formato de chat.
+- Inferencia on-device con offload total a NPU Qualcomm Hexagon HTP v81 y TPU Google Tensor G6.
+- Ejecucion portable en CPU con XNNPACK en Android arm64, Linux y macOS.
+- Cache de KV y de convolucion de 2.048 tokens con buckets de prefill de 1024, 256, 64, 16, 4 y 1.
+- No se documenta soporte de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Autocompletado y continuación de texto en aplicaciones móviles: el modelo puede ejecutarse en CPU arm64 de Android con el bundle int8 y generar continuaciones de hasta 256 tokens, útil para editores o teclados predictivos.
-- Procesamiento local de texto multilingüe en el dispositivo: al cubrir 16 idiomas, permite tareas de normalización, resumen o extracción sin enviar datos a la nube, con la ventana de 2.048 tokens como límite por pasada.
-- Punto de partida para fine-tuning: al ser un checkpoint base, es adecuado para ajustar a dominios concretos (legal, médico, técnico) antes de volver a empaquetar en LiteRT-LM.
-- Investigación en eficiencia de borde: la variante NPU con 100% de offload en Snapdragon SM8850 permite medir latencia y throughput reales de un modelo de 2,7B en hardware móvil.
-- Prototipado en Pixel 11 con TPU Tensor G6: el bundle de 5,38 GB con truncamiento fp16 permite validar flujos de inferencia acelerada por TPU en dispositivos de la familia Pixel 11.
-- Generación de texto en entornos sin conectividad: al ejecutarse íntegramente en el dispositivo (2,80 GB en CPU), es viable en escenarios de campo, aviación o zonas sin red.
-- Evaluación de paridad numérica: los prompts de prueba deterministas incluidos en recipe/ permiten comparar salidas CPU frente a NPU/TPU en pipelines de control de calidad.
+- Autocompletado de texto en aplicaciones Android: el modelo puede continuar prompts de texto en el dispositivo usando la variante CPU int8 (2,80 GB), sin enviar datos a la nube.
+- Asistentes de escritura offline en movil: integrado via SDK Kotlin/C++ de LiteRT-LM con `Backend.NPU`, permite generar sugerencias de redaccion en tiempo real en dispositivos con Snapdragon SM8850 o Tensor G6.
+- Procesamiento de texto multilingue en el borde: al cubrir 16 idiomas, sirve para tareas de normalizacion, resumen ligero o reescritura en aplicaciones que operan en varios mercados sin conexion.
+- Prototipado de pipelines on-device: la carpeta `recipe/` incluye extensiones `litert-torch`, tests unitarios y scripts `build_lfm2_5.py` y `verify_lfm2_5.py` para reproducir la exportacion y validar paridad numerica.
+- Investigacion en eficiencia de despliegue: util para estudiar el rendimiento de arquitecturas hibridas convolucion-atencion cuantizadas a int8 en aceleradores moviles.
+- Base para fine-tuning posterior: al ser un checkpoint base, puede servir como punto de partida para ajuste en tareas especificas antes de reexportar a `.litertlm`.
+- Demos de inferencia local en Linux y macOS: la variante CPU se ejecuta con el paquete Python `litert-lm`, util para validar comportamiento antes de desplegar en dispositivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 2,80 GB para la variante CPU int8; 3,05 GB para la variante NPU Qualcomm SM8850; 5,38 GB para la variante TPU Google Tensor G6.
-- GPU recomendadas: no aplica; el empaquetado está orientado a CPU, NPU Hexagon y TPU Tensor, no a GPU de escritorio.
-- Cabe en hardware de consumo: sí, en móviles Android arm64 (Pixel, Galaxy S26 Ultra, Galaxy S26 Exynos 2600) y en portátiles macOS y Linux para la variante CPU.
-- Aceleradores soportados: Qualcomm Snapdragon SM8850 (Hexagon HTP v81) y Google Tensor G6 (familia Pixel 11), ambos con 100% de offload en una única partición.
-- Opciones de despliegue: LiteRT-LM (binario litert_lm_advanced_main para Android arm64 y paquete Python litert-lm para macOS/Linux); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible en la información proporcionada.
+- VRAM/RAM estimada: la variante CPU ocupa 2,80 GB en disco; la de Qualcomm SM8850, 3,05 GB; la de Google Tensor G6, 5,38 GB. El modelo se ejecuta en memoria unificada del SoC, no en VRAM dedicada.
+- Aceleradores soportados: Qualcomm Snapdragon SM8850 (Hexagon HTP v81) con offload del 100% en una sola particion; Google Tensor G6 TPU con offload del 100% y compilacion dividida por subgrafo con `DISPATCH_OP` de 64 bits.
+- CPU: Android arm64, Linux y macOS con XNNPACK; se recomienda `--num_cpu_threads=4` en el ejemplo del CLI.
+- GPU de escritorio: no se documenta soporte de GPU (CUDA, ROCm) en la informacion disponible.
+- Opciones de despliegue: CLI `litert_lm_advanced_main` (build con Bazel `--config=android_arm64`), paquete Python `litert-lm`, SDK Kotlin/C++ de LiteRT-LM con `Backend.NPU`, runtime Maven `com.google.ai.edge.litert:litert-npu-runtime-google-tensor` y entrega via Play for On-Device AI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato/despliegue | Licencia |
-|---|---|---|---|---|
-| LFM2.5-2.6B-Base (LiteRT-LM) | 2,70B | 2.048 | .litertlm, on-device CPU/NPU/TPU | lfm1.0 |
-| LiquidAI/LFM2.5-2.6B-Base (original) | 2,70B | 2.048 | safetensors, servidor/GPU | lfm1.0 |
-| Alternativas de ~2-3B on-device | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone en la información proporcionada de datos de benchmarks ni de especificaciones de modelos competidores comparables, por lo que la comparación cuantitativa de rendimiento queda como no disponible.
+| Modelo | Parametros | Contexto | Formato / despliegue | Licencia | Notas |
+|---|---|---|---|---|---|
+| LFM2.5-2.6B-Base (LiteRT-LM) | 2,70B | 2.048 | `.litertlm` (CPU, NPU Qualcomm, TPU Google) | `lfm1.0` | Paquete on-device con offload total a acelerador |
+| LiquidAI/LFM2.5-2.6B-Base | 2,70B | 2.048 | safetensors (PyTorch) | `lfm1.0` | Checkpoint original; requiere conversion para edge |
+| Otros modelos ~2-3B on-device | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint base: no está ajustado por instrucciones ni incluye plantilla de chat; requiere --use_session=true --async=false para continuación de texto sin envoltorio Jinja.
-- Ventana de contexto limitada a 2.048 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
-- Riesgo de alucinación inherente a un modelo base sin alineación por RLHF/DPO.
-- Sesgos potenciales derivados del corpus de preentrenamiento multilingüe; no se documentan mitigaciones en la información disponible.
-- Licencia lfm1.0 (etiquetada como "other"): es necesario revisar el archivo LICENSE antes de uso comercial; puede imponer restricciones.
-- Las variantes NPU y TPU están atadas a hardware concreto (Snapdragon SM8850 y Tensor G6); no son portables a otros aceleradores.
-- El rendimiento numérico depende de la paridad verificada solo en los dispositivos listados; otros dispositivos pueden presentar divergencias.
-- El tamaño del repositorio (11,2 GB) incluye las tres variantes; conviene descargar solo el bundle necesario.
+- Es un modelo base, no un asistente: no responde a instrucciones ni mantiene formato de chat de forma fiable sin ajuste posterior.
+- Contexto limitado a 2.048 tokens, insuficiente para tareas de documento largo o conversaciones multi-turno extensas.
+- Riesgo de alucinacion y de continuaciones incoherentes propio de un checkpoint base sin alineacion.
+- No se documentan mitigaciones de sesgo ni evaluaciones de seguridad en la informacion disponible.
+- La licencia `lfm1.0` (etiquetada como `other`) impone condiciones especificas para uso comercial; es necesario revisar el archivo `LICENSE` antes de desplegar en produccion.
+- Las variantes NPU estan atadas a hardware concreto (Snapdragon SM8850 y Tensor G6); no son portables a otros SoC sin recompilacion.
+- El paquete tiene muy poca adopcion (29 descargas, 1 like) y fue publicado en diciembre de 2026; la madurez del ecosistema es limitada.
+- No se documenta soporte de GPU de escritorio, tool calling ni capacidades multimodales.
 
 ## Enlaces
 
-- Hugging Face (esta distribución): https://huggingface.co/litert-community/LFM2.5-2.6B-Base
-- Modelo base original: https://huggingface.co/LiquidAI/LFM2.5-2.6B-Base
+- Hugging Face: https://huggingface.co/litert-community/LFM2.5-2.6B-Base
+- Modelo base: https://huggingface.co/LiquidAI/LFM2.5-2.6B-Base
 - Repositorio LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
-- Licencia lfm1.0: incluida en el repositorio como LICENSE
+- Guia de aceleracion NPU de LiteRT: https://developers.google.com/edge/litert/next/npu
+- Play for On-Device AI: https://developers.google.com/edge/litert/next/npu

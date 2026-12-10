@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Emirates | Fly Better",
-      "url": "https://www.emirates.com/?msockid=2df57cf0a60462f119506b14a7156383",
-      "snippet": "Book flights across the world and Fly Better with Emirates. Explore our global routes, find the best fares, and discover our …"
-    },
-    {
-      "title": "Book a flight | Emirates",
-      "url": "https://www.emirates.com/english/book/?msockid=2df57cf0a60462f119506b14a7156383",
-      "snippet": "Book Book a flight Search for Emirates flights and book online. See our routes and schedules, and discover more about the …"
-    },
-    {
-      "title": "Emirates (airline) - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Emirates_(airline)",
-      "snippet": "Since its formation in 1985, Emirates aircraft have carried a section of the United Arab Emirates flag on the tail fins, a calligraphy …"
-    },
-    {
-      "title": "Emirates — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Emirates",
-      "snippet": "Emirates devient, à partir de l’été 2013, le commanditaire principal du Real Madrid. D’autre part, dans le milieu du football, Emirates …"
-    },
-    {
-      "title": "Emirates | Voyagez mieux",
-      "url": "https://www.emirates.com/fr/french/?msockid=2df57cf0a60462f119506b14a7156383",
-      "snippet": "Réservez des vols partout dans le monde et voyagez mieux avec Emirates. Découvrez nos itinéraires internationaux, recherchez les …"
-    }
-  ]
+  "sources": []
 }

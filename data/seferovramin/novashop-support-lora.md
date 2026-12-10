@@ -2,85 +2,88 @@
 
 ## Resumen
 
-Este repositorio contiene un adaptador LoRA (Low-Rank Adaptation) desarrollado por el usuario `seferovramin` con el identificador `novashop-support-lora`. El adaptador se construye sobre el modelo base `unsloth/meta-llama-3.1-8b-instruct-unsloth-bnb-4bit`, una versión cuantizada a 4 bits de Llama 3.1 8B Instruct optimizada con Unsloth. El nombre sugiere que el adaptador está diseñado para tareas de soporte al cliente en una tienda llamada "novashop", aunque la model card no proporciona ninguna descripción funcional ni detalles de uso.
+novashop-support-lora es un adaptador LoRA publicado por el usuario seferovramin sobre el modelo base unsloth/meta-llama-3.1-8b-instruct-unsloth-bnb-4bit, una version cuantizada en 4 bits de Llama 3.1 8B Instruct preparada por Unsloth. El nombre del repositorio sugiere un ajuste fino orientado a atencion al cliente (soporte) para un supuesto negocio llamado NovaShop, aunque la model card no documenta ni el dataset, ni el procedimiento, ni los objetivos concretos del entrenamiento.
 
-El modelo se distribuye como un adaptador PEFT (Parameter-Efficient Fine-Tuning) con un tamaño de repositorio de 0.2 GB, lo que indica que contiene únicamente los pesos del adaptador LoRA, no el modelo completo. Está etiquetado con `text-generation`, `conversational` y `sft` (supervised fine-tuning), y utiliza la librería PEFT 0.20.0 junto con Transformers y TRL. La información pública es extremadamente limitada: no se especifican licencia, idiomas, datos de entrenamiento, ni resultados de evaluación, por lo que esta ficha se basa principalmente en las características del modelo base y en inferencias razonables sobre la naturaleza del adaptador.
+El artefacto es un adaptador PEFT de tipo LoRA entrenado mediante SFT (supervised fine-tuning) con las librerias transformers, trl y unsloth, segun las etiquetas del repositorio. Su relevancia practica es limitada: se trata de un experimento con 9 descargas y 0 likes, sin licencia declarada, sin idiomas declarados y con una model card que es practicamente la plantilla por defecto de Hugging Face sin rellenar. No debe confundirse con un modelo completo: requiere cargar el modelo base de Llama 3.1 8B para funcionar.
+
+La ficha siguiente documenta lo que se puede verificar a partir de los metadatos del repositorio y advierte explicitamente de todo lo que no esta disponible. Cualquier uso en produccion exigiria una evaluacion propia, dado que no existe informacion publicada sobre calidad, sesgos o rendimiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Llama 3.1 8B base) con adaptadores LoRA |
-| Parametros totales | 8.000 millones (modelo base) + parametros del adaptador LoRA (no especificados) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 128.000 tokens (del modelo base Llama 3.1 8B Instruct) |
-| Tipos de cuantizacion | El modelo base usa cuantizacion 4-bit (bnb-4bit); el adaptador se distribuye en safetensors |
-| Idiomas soportados | no disponible (el modelo base soporta principalmente ingles y otros idiomas, pero el adaptador no especifica) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Llama 3.1 8B Instruct (modelo base cuantizado en 4 bits por Unsloth) |
+| Parametros totales | No disponible para el adaptador (el modelo base tiene 8.030 millones de parametros; el tamano del repo del adaptador es de 0,4 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la model card; el modelo base Llama 3.1 8B Instruct soporta 128.000 tokens |
+| Tipos de cuantizacion | El adaptador se distribuye en safetensors; el base referenciado es bnb-4bit. No se documentan otras cuantizaciones del adaptador |
+| Idiomas soportados | No disponibles (el modelo base soporta oficialmente ingles, aleman, frances, italiano, portugues, hindi, espanol y tailandes) |
+| Licencia | No disponible (el modelo base Llama 3.1 se rige por la Llama 3.1 Community License) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se basa en la arquitectura Transformer estándar de Llama 3.1 8B Instruct, que emplea atención multi-cabeza con mecanismos de normalización RMSNorm y activación SwiGLU. El modelo base fue entrenado por Meta con 15 billones de tokens en un conjunto de datos multilingüe y optimizado mediante supervisión instructiva y RLHF. El adaptador LoRA añade matrices de bajo rango a las capas de atención y MLP, permitiendo un fine-tuning eficiente con pocos parámetros adicionales.
+El repositorio contiene exclusivamente los pesos de un adaptador LoRA, no un modelo completo. La arquitectura subyacente es la de Llama 3.1 8B Instruct: un transformer decoder-only con atencion por grupos (GQA, 32 cabezas de consulta y 8 de clave/valor), activacion SwiGLU, RoPE y normalizacion RMSNorm, con 32 capas y una dimension oculta de 4.096. El adaptador se entreno sobre la variante del base preparada por Unsloth en cuantizacion 4-bit (bnb-4bit), lo que implica que la inferencia debe realizarse con esa misma configuracion o con una compatible para que los pesos del adaptador se apliquen correctamente.
 
-Los detalles de entrenamiento del adaptador no están disponibles en la model card. No se proporcionan hiperparámetros, composición del dataset, ni el procedimiento exacto de fine-tuning. Las etiquetas indican que se utilizó SFT (supervised fine-tuning) con las librerías TRL y Transformers, y que el proceso se realizó con Unsloth, una herramienta que optimiza el entrenamiento de modelos cuantizados. El adaptador está diseñado para tareas conversacionales, probablemente de soporte al cliente, pero no hay información concreta sobre el corpus de entrenamiento.
+En cuanto al entrenamiento, la unica informacion disponible son las etiquetas del repositorio: LoRA, SFT, transformers, trl y unsloth. No se especifican el dataset, el numero de tokens, la composicion de los datos, el rango del adaptador, el alpha, el dropout, la tasa de aprendizaje, el numero de epocas ni si hubo etapas de RLHF o DPO. Tampoco se documenta ninguna innovacion tecnica adicional. La unica referencia externa en la model card es la cita generica al calculador de impacto ambiental de Lacoste et al. (2019), que no aporta informacion sobre el entrenamiento real.
 
 ## Capacidades
 
-- Generacion de texto conversacional: hereda las capacidades del modelo base Llama 3.1 8B Instruct, que incluyen generacion de texto coherente, respuestas a instrucciones y mantenimiento de conversaciones multi-turno.
-- Razonamiento y conocimiento general: el modelo base tiene buen rendimiento en tareas de razonamiento, matematicas y conocimiento factual, aunque el adaptador puede haber reducido o sesgado estas capacidades hacia el dominio de soporte.
-- Soporte de tool calling y function calling: el modelo base Llama 3.1 8B Instruct soporta tool calling, y es probable que el adaptador lo herede, aunque no hay confirmacion en la ficha.
-- Capacidades multilingues: el modelo base soporta varios idiomas (principalmente ingles, espanol, frances, aleman, etc.), pero el adaptador no especifica si mantiene estas capacidades.
-- Especializacion en soporte al cliente: segun el nombre y las etiquetas, el adaptador esta orientado a conversaciones de atencion al cliente en una tienda, lo que probablemente lo hace mas eficaz en ese dominio que el modelo base, pero no hay datos que lo confirmen.
+- Generacion de texto conversacional, heredada del modelo base Llama 3.1 8B Instruct.
+- Razonamiento y respuesta a instrucciones en formato chat, presumiblemente especializado en dominio de atencion al cliente por el nombre del adaptador, aunque no verificado.
+- Capacidad multilingue heredada del base (ocho idiomas oficiales), sin confirmacion de que el ajuste fino la preserve.
+- Soporte de tool calling y function calling heredado del base, no verificado tras el ajuste fino.
+- Capacidad de seguir conversaciones multi-turno, limitada por el contexto efectivo del base (128.000 tokens teoricos).
+- No se documenta modo thinking, vision, audio ni ninguna capacidad especial adicional.
 
 ## Casos de uso
 
-Dada la falta de informacion concreta, los casos de uso se infieren del nombre del adaptador y de las capacidades del modelo base. Deben considerarse como hipotesis razonables, no como usos verificados.
-
-- Atencion al cliente automatizada: el adaptador podria integrarse en un chatbot de soporte para responder consultas frecuentes sobre pedidos, devoluciones, envios o productos de una tienda online. Su base en Llama 3.1 8B Instruct le permitiria mantener conversaciones naturales y contextuales.
-- Gestion de incidencias y tickets: podria clasificar y derivar consultas de clientes a departamentos especificos, extrayendo informacion relevante de la conversacion (numero de pedido, motivo de la queja, etc.) mediante tool calling.
-- Asistente de ventas en linea: podria recomendar productos, resolver dudas sobre disponibilidad o precios, y guiar al cliente en el proceso de compra, aprovechando el conocimiento del dominio adquirido en el fine-tuning.
-- Generacion de respuestas estandarizadas: podria redactar respuestas coherentes y profesionales para correos o chats de soporte, reduciendo el tiempo de respuesta de agentes humanos.
-- Analisis de sentimiento y escalado: podria detectar clientes frustrados o situaciones de riesgo y sugerir escalar a un agente humano, gracias a su capacidad de procesar lenguaje conversacional.
-- Integracion en sistemas de CRM: el adaptador podria conectarse a plataformas como Salesforce o Zendesk a traves de APIs, proporcionando respuestas en tiempo real dentro del flujo de trabajo existente.
+- Prototipado de un asistente de atencion al cliente para un comercio ficticio o real: el adaptador puede probarse como punto de partida para respuestas de soporte, aunque requiere validacion exhaustiva antes de cualquier despliegue.
+- Experimentacion academica con LoRA y SFT: sirve como ejemplo de adaptador entrenado con Unsloth y trl sobre Llama 3.1 8B, util para estudiar el flujo de trabajo de ajuste fino eficiente en memoria.
+- Base para un ajuste fino adicional: al ser un adaptador PEFT, puede combinarse o continuar entrenandose con datos propios del dominio de soporte.
+- Generacion de respuestas a preguntas frecuentes: con un conjunto de datos propio y evaluacion previa, podria emplearse para redactar respuestas a consultas recurrentes de clientes.
+- Clasificacion y enrutamiento de tickets: el modelo base tiene capacidad suficiente para tareas de clasificacion textual, aunque el adaptador no documenta este uso.
+- Demostraciones tecnicas de despliegue PEFT: util para verificar pipelines de carga de adaptadores con transformers y PEFT en entornos de prueba.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No existen datos sobre el rendimiento del adaptador en tareas de soporte ni comparaciones con otros modelos o adaptadores. Se desconoce si el fine-tuning ha degradado el rendimiento general del modelo base en tareas estandar como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base cuantizado a 4 bits requiere aproximadamente 5-6 GB de VRAM en FP16 para cargar los pesos completos. El adaptador LoRA anade unos pocos megabytes adicionales, por lo que el conjunto total cabe en GPUs con 8 GB de VRAM.
-- GPU recomendadas: NVIDIA RTX 3060 (12 GB) o superior, RTX 4070, RTX 4090, A10G, A100, etc. Cualquier GPU con al menos 8 GB de VRAM puede ejecutar el modelo de forma comoda.
-- Compatibilidad con consumer GPU: si, cabe en GPUs de consumo como RTX 3060, RTX 4060 Ti, RTX 4070, etc., siempre que tengan al menos 8 GB de VRAM.
-- Opciones de despliegue: al ser un adaptador PEFT, puede cargarse con Transformers y PEFT, o exportarse a formatos como GGUF para usar con llama.cpp u Ollama. Tambien puede servir con vLLM o TGI si se fusiona con el modelo base.
-- Latencia y throughput: no se conocen datos especificos. En una RTX 4090, el modelo base 4-bit genera aproximadamente 50-80 tokens por segundo, y el adaptador anade una sobrecarga minima.
+- El adaptador en si ocupa 0,4 GB en disco y no requiere VRAM adicional significativa; el coste real lo determina el modelo base.
+- Inferencia del base en 4 bits: aproximadamente 5-6 GB de VRAM para los pesos, mas overhead de contexto; en fp16 completo, unos 16 GB.
+- GPU consumer: cabe en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080 y RTX 4090 en cuantizacion 4 bits; en fp16 requiere al menos 24 GB (RTX 3090/4090 o A100/H100).
+- GPU de datacenter: A100 40/80 GB, H100, L40S para despliegues con contexto largo o alto throughput.
+- Opciones de despliegue: transformers + PEFT (carga del adaptador), vLLM con soporte LoRA, llama.cpp/Ollama si se fusiona y convierte el adaptador, TGI con adaptadores.
+- Latencia y throughput: no disponibles; dependeran del hardware, la cuantizacion y la longitud de contexto.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre adaptadores LoRA comparables para soporte al cliente sobre Llama 3.1 8B. Como alternativa, se puede comparar con el modelo base sin fine-tuning:
-
-| Modelo | Parametros | Contexto | Licencia | Uso en soporte |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| novashop-support-lora (adaptador) | 8B base + LoRA | 128k | no disponible | Especializado, pero sin verificar |
-| Llama 3.1 8B Instruct (base) | 8B | 128k | Llama 3.1 Community License | Generico, sin especializacion |
-| Llama 3.1 70B Instruct (base) | 70B | 128k | Llama 3.1 Community License | Mejor calidad general, pero requiere mas recursos |
+| novashop-support-lora | Adaptador sobre 8B | No disponible (base: 128k) | No disponible | Hugging Face, 9 descargas |
+| Llama 3.1 8B Instruct | 8B | 128k | Llama 3.1 Community License | Hugging Face, ampliamente usado |
+| Mistral 7B Instruct | 7B | 32k | Apache 2.0 | Hugging Face |
+| Qwen2.5 7B Instruct | 7B | 128k | Apache 2.0 | Hugging Face |
 
-No hay datos de rendimiento comparativo, por lo que no se puede evaluar objetivamente la ventaja del adaptador frente al modelo base.
+La comparativa se limita a parametros y contexto porque no hay datos de rendimiento publicados para el adaptador. Frente a los modelos base, el adaptador anade especializacion (no verificada) a costa de depender de un base con licencia restrictiva y de una documentacion practicamente inexistente.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el modelo base Llama 3.1 puede presentar sesgos de genero, raza o ideologia. El adaptador, al estar entrenado con datos no especificados, podria amplificar o introducir sesgos adicionales relacionados con el dominio de soporte.
-- Riesgo de alucinacion: como cualquier modelo generativo, puede inventar informacion sobre pedidos, productos o politicas de la tienda. Es imprescindible validar las respuestas antes de usarlas en produccion.
-- Limitaciones de contexto e idioma: aunque el modelo base soporta 128k tokens, el adaptador puede no haber sido entrenado para aprovechar todo ese contexto. Los idiomas soportados por el adaptador son desconocidos.
-- Restricciones de licencia: la licencia no esta especificada. El modelo base Llama 3.1 tiene una licencia comunitaria que impone restricciones de uso comercial para empresas con mas de 700 millones de usuarios mensuales. El adaptador, al derivar de el, podria estar sujeto a las mismas condiciones, pero no hay confirmacion.
-- Caveat de produccion: el repositorio tiene 0 descargas y 0 likes, y la model card esta incompleta. No hay evidencia de que el adaptador haya sido probado en entornos reales. Se recomienda una evaluacion exhaustiva antes de cualquier despliegue.
+- Model card sin rellenar: no hay informacion sobre datos de entrenamiento, hiperparametros, evaluacion ni uso previsto; imposible auditar el ajuste fino.
+- Licencia no declarada: no se puede confirmar el uso comercial; ademas, el modelo base Llama 3.1 impone sus propios terminos (Llama 3.1 Community License), que incluyen restricciones de uso y obligaciones de atribucion.
+- Riesgo de alucinacion: inherente al modelo base y no mitigado de forma documentada; en dominio de soporte al cliente las alucinaciones pueden ser especialmente daninas.
+- Sesgos: no evaluados; hereda los sesgos del corpus de entrenamiento de Llama 3.1, sin analisis especifico del ajuste fino.
+- Idiomas: no declarados; el ajuste fino podria haber degradado el multilingueismo del base si los datos eran monolingues.
+- Contexto: aunque el base soporta 128k tokens, no se garantiza que el adaptador mantenga el rendimiento en ventanas largas.
+- Reproducibilidad: sin codigo de entrenamiento ni dataset, no es posible replicar el adaptador.
+- Madurez: 9 descargas y 0 likes indican un artefacto sin validacion por parte de la comunidad; no apto para produccion sin evaluacion propia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/seferovramin/novashop-support-lora
+- Repositorio Hugging Face: https://huggingface.co/seferovramin/novashop-support-lora
 - Modelo base: https://huggingface.co/unsloth/meta-llama-3.1-8b-instruct-unsloth-bnb-4bit
-- Paper de LoRA: https://arxiv.org/abs/2106.09685
-- Paper de Llama 3.1: no disponible (Meta no publico paper oficial, solo el blog: https://ai.meta.com/blog/meta-llama-3-1/)
-
-No se encontraron enlaces adicionales en la busqueda web (los resultados fueron paginas de Amazon, sin relacion con el modelo).
+- Modelo original Llama 3.1 8B Instruct: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
+- Paper de referencia citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Calculador de impacto ambiental: https://mlco2.github.io/impact

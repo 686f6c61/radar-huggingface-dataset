@@ -5,7 +5,7 @@
   "author": "yu-ken0207",
   "url": "https://huggingface.co/yu-ken0207/Llama-3.1-8B-ALFWorld-SubTaskPlanner-LoRA",
   "created_at": "2025-01-04T10:06:46.000Z",
-  "updated_at": "2026-12-08T00:31:18.000Z",
+  "updated_at": "2026-12-09T05:34:49.000Z",
   "license": "llama3.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 8,
+  "downloads_30d": 64,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

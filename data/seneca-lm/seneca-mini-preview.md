@@ -2,94 +2,114 @@
 
 ## Resumen
 
-SENECA-mini-preview es un checkpoint de pesos abiertos de un modelo de lenguaje de 455,7 millones de parametros (etiquetado internamente como `looped_v4_450m`) desarrollado por el proyecto seneca-lm. Se trata de un transformer con nucleo recurrente ("looped transformer"), es decir, un bloque de capas que se aplica iterativamente un numero variable de veces, lo que permite escalar la profundidad efectiva sin aumentar proporcionalmente el numero de parametros. El modelo se entrena de forma completamente abierta y descentralizada mediante Semi-Async DiLoCo, un optimizador Moonlight-Muon y un mecanismo de defensa bizantina de cuatro capas, con contribuciones de GPU de participantes externos.
+SENECA-mini-preview es un checkpoint de pesos abiertos de un transformer con bucles (Looped Transformer, variante LoopedLM v4) de 455,7 millones de parametros, desarrollado por el proyecto seneca-lm. Su particularidad no es tanto la arquitectura como el proceso: se entrena de forma completamente abierta y descentralizada mediante Semi-Async DiLoCo, con un optimizador Moonlight-Muon y una defensa bizantina de 4 capas, y publica telemetria por ronda en un panel en vivo. En el momento de la ultima actualizacion (9 de diciembre de 2026, ronda 204) llevaba consumidos 5.393 millones de tokens de un objetivo de 25.000 millones, es decir, un 21,57 % del total previsto.
 
-En el momento de la ultima actualizacion del repositorio (7 de diciembre de 2026, ronda #27) el modelo habia procesado 810,9 millones de tokens de un objetivo de 25.000 millones, es decir, un 3,24% del entrenamiento previsto. Se distribuye como un checkpoint vivo que se actualiza cada hora mientras el entrenamiento esta en marcha, con pesos en formato safetensors, tokenizer BPE de 49.000 entradas para ingles, aleman y codigo, y licencia Apache 2.0.
+El modelo emplea una estructura de nucleo recurrente: 4 capas de entrada, un nucleo que se repite k veces (14 capas por iteracion) y 4 capas de salida, lo que da 36 capas efectivas con k=2 y hasta 78 con k=5. Usa atencion GQA con proporcion 20:4, atencion de ventana deslizante de 2048 tokens combinada con atencion global, Value Residuals y Loop-Index FiLM, sobre un tokenizador BPE de 49.000 entradas para ingles, aleman y codigo.
 
-Su relevancia es doble: por un lado, es un ejemplo practico de entrenamiento descentralizado realmente abierto, con dashboard publico y posibilidad de unirse con GPU propia; por otro, la arquitectura looped con atencion global mas ventana deslizante y FiLM por indice de bucle resulta un caso de estudio interesante para investigadores que exploran eficiencia parametrica. No obstante, al estar en una fase tan temprana (3,24% del entrenamiento), sus capacidades practicas son todavia muy limitadas.
+Es relevante ahora porque ejemplifica una tendencia concreta: el entrenamiento distribuido entre voluntarios con pesos publicados en abierto y validacion por telemetria, frente al modelo cerrado entrenado en un solo cluster. Aun asi, conviene leerlo como lo que es: un preview en fase temprana de entrenamiento, con una perplejidad de validacion de 20,56 y un rendimiento en benchmarks de zero-shot que todavia no es competitivo frente a modelos del mismo tamano ya finalizados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Looped Transformer (LoopedLM v4): 4 capas de entrada + nucleo looped de 14xk + 4 capas de salida; 36 capas efectivas con k=2, hasta 78 con k=5 |
+| Arquitectura | Looped Transformer (LoopedLM v4): 4 capas de entrada + 14 x k capas de nucleo recurrente + 4 capas de salida; GQA 20:4; SWA 2048 + atencion global; Value Residuals; Loop-Index FiLM |
 | Parametros totales | 455.726.362 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | ventana deslizante de 2048 tokens mas atencion global; el ejemplo de generacion trunca a 512 tokens |
-| Tipos de cuantizacion | no disponible (solo pesos safetensors en bfloat16/float32) |
-| Idiomas soportados | ingles, aleman (y codigo, segun tokenizer EN+DE+Code) |
+| Longitud de contexto | Ventana deslizante de 2048 tokens mas atencion global; longitud maxima de contexto no especificada |
+| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors en bfloat16/float32; no hay GGUF ni cuantizaciones oficiales) |
+| Idiomas soportados | Ingles (en), aleman (de); tokenizador de 49k entradas que incluye codigo |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model.safetensors`), tokenizer en `tokenizer.json` |
-
-Otros datos tecnicos: `d_model=1280`, atencion GQA con ratio 20:4, Value Residuals, Loop-Index FiLM, deep supervision y multi-token prediction (MTP) disponibles en la API del modelo, y tamano del repositorio de 1,8 GB.
+| Formato de pesos | safetensors (model.safetensors) + tokenizer.json |
+| Capas efectivas | 36 con k=2; hasta 78 con k=5 |
+| Dimension del modelo (d_model) | 1280 |
+| Tokens entrenados (ronda 204) | 5.393.416.192 de 25.000 millones (21,57 %) |
+| Perplejidad de validacion (holdout) | 20,56 (ronda 204) |
+| Tamano del repositorio | 46,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only con una innovacion estructural central: un nucleo de 14 capas que se reaplica k veces (bucle), flanqueado por 4 capas de entrada y 4 de salida. Con k=2 produce 36 capas efectivas y con k=5 llega a 78, manteniendo fijo el numero de parametros (455,7 M). Combina atencion global con ventana deslizante de 2048 tokens, atencion agrupada con 20 cabezas de query y 4 de key/value, conexiones de valor residual y modulacion FiLM condicionada por el indice del bucle, lo que permite que cada iteracion del nucleo se comporte de forma distinta. El entrenamiento admite deep supervision y prediccion multi-token.
+La arquitectura es un transformer con bucles: las mismas capas del nucleo se aplican de forma iterativa k veces, de modo que el numero de capas efectivas varia en tiempo de inferencia sin aumentar el numero de parametros. Con k=2 se obtienen 36 capas efectivas y con k=5 hasta 78. El nucleo combina atencion de ventana deslizante de 2048 tokens con atencion global, usa GQA con 20 cabezas de consulta y 4 de clave/valor, incorpora Value Residuals y modula cada iteracion del bucle mediante Loop-Index FiLM. El tokenizador es un BPE de 49.000 entradas entrenado sobre ingles, aleman y codigo. La funcion de construccion del modelo expone parametros como deep_supervision y run_mtp, lo que sugiere supervision profunda por iteracion y prediccion multi-token, aunque la model card no detalla su uso en inferencia.
 
-El entrenamiento es descentralizado: los nodos participantes calculan gradientes locales y el agregador los combina mediante Semi-Async DiLoCo con un optimizador externo Nesterov (OuterNesterovOptimizer), usando Moonlight-Muon como optimizador interno y una defensa bizantina de cuatro capas para tolerar nodos maliciosos o defectuosos. El dataset combina ingles, aleman y codigo con un tokenizer BPE de 49.000 entradas. En la ronda #27 se habian procesado 810.876.928 tokens (3,24% del objetivo de 25.000 millones) con una perplejidad de validacion en holdout privado de 63,67. No se documenta en la informacion disponible el uso de RLHF o DPO.
+El entrenamiento es el elemento diferencial. Se realiza de forma descentralizada con Semi-Async DiLoCo: los nodos voluntarios calculan actualizaciones locales y un optimizador exterior (OuterNesterovOptimizer) las agrega periodicamente. El optimizador interno es Moonlight-Muon y se aplica una defensa bizantina de 4 capas para tolerar nodos con comportamiento anomalo o malicioso. No se documenta en la informacion disponible el volumen de RLHF o DPO aplicado, ni la composicion exacta del dataset mas alla de la mezcla de idiomas y codigo. El proyecto publica telemetria completa por ronda (perdida, perplejidad de validacion, tokens y throughput) en CSV y JSONL, ademas de instantaneas de generacion y resultados historicos de benchmarks.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva basica en ingles y aleman, con calidad propia de un modelo en fase temprana de entrenamiento.
-- Modelado de lenguaje y prediccion de siguiente token; el checkpoint incluye soporte de deep supervision y multi-token prediction en su interfaz.
-- Generacion de codigo incipiente, dado que el tokenizer incluye codigo, aunque sin datos de evaluacion especificos.
-- Razonamiento y conocimiento factual muy limitados: MMLU del 28,5% y LAMBADA del 11,5% en la ronda #25.
-- Capacidad de profundidad adaptativa mediante el parametro k del nucleo looped (de 36 a 78 capas efectivas), ajustable en inferencia.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito con etiquetas think.
+- Generacion de texto en ingles y aleman, con calidad limitada por el estado temprano del entrenamiento.
+- Generacion de codigo basica: el tokenizador incluye codigo y hay muestras de generacion de funciones Python, aunque los ejemplos publicados muestran duplicacion y cuerpo incompleto.
+- Razonamiento de sentido comun y conocimiento general de nivel basico, segun los benchmarks zero-shot disponibles.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-step: no disponible.
+- Capacidades multilingues limitadas a ingles y aleman.
+- Modo thinking o etiquetas think: no disponible.
+- Vision y audio: no disponible.
+- Ajuste del numero de iteraciones del bucle en inferencia (k), lo que permite intercambiar coste computacional por capacidad sin cambiar los pesos.
+- Inferencia local en CPU o GPU mediante el paquete propio seneca-lm y la funcion build_model.
 
 ## Casos de uso
 
-- Investigacion sobre transformers recurrentes: el modelo permite estudiar como afecta el numero de iteraciones del nucleo (k) a la calidad, comparando 36 frente a 78 capas efectivas con los mismos pesos, un experimento dificil de replicar en arquitecturas convencionales.
-- Estudio de entrenamiento descentralizado: sirve como referencia reproducible de DiLoCo semi-asincrono con defensa bizantina, util para grupos que disenan infraestructuras de entrenamiento distribuidas.
-- Pruebas de pipelines de agregacion y tolerancia a fallos: los checkpoints horarios y el codigo del agregador permiten validar estrategias de agregacion de gradientes en entornos con nodos heterogeneos.
-- Prototipado de inferencia en hardware modesto: con 455,7 M de parametros en bfloat16 ocupa alrededor de 0,9 GB, por lo que cabe en cualquier GPU consumer y permite experimentar con decodificacion y truncado de contexto sin coste de infraestructura.
-- Educacion y divulgacion: el dashboard publico y la posibilidad de unirse con `seneca-node join` lo convierten en un caso practico para explicar entrenamiento abierto y pesos vivos en cursos o talleres.
-- Baseline para comparativas de eficiencia parametrica: util como punto de partida para medir perplejidad y benchmarks de modelos pequenos con arquitecturas alternativas.
-- Generacion de texto de baja exigencia en ingles o aleman (relleno, completado de frases cortas) solo en entornos de prueba, nunca en produccion dado su estado de entrenamiento.
+- Investigacion sobre transformers con bucles: el modelo permite estudiar como escala el rendimiento al aumentar k (de 36 a 78 capas efectivas) con un numero fijo de parametros, un experimento dificil de replicar en arquitecturas convencionales.
+- Estudio de entrenamiento descentralizado: sirve como referencia reproducible de DiLoCo semi-asincrono con defensa bizantina, con telemetria por ronda publicada para analizar convergencia y estabilidad.
+- Experimentos de agregacion de actualizaciones: los checkpoints intermedios y las curvas permiten evaluar variantes de optimizadores exteriores y estrategias de tolerancia a fallos sin entrenar desde cero.
+- Generacion de texto en aleman e ingles para prototipos internos: con 5.393 millones de tokens vistos, puede usarse para validar pipelines de inferencia y tokenizacion antes de pasar a un modelo finalizado.
+- Fine-tuning ligero sobre dominio especifico: sus 455 millones de parametros y licencia Apache 2.0 permiten ajustar el modelo en una sola GPU consumer para tareas acotadas de clasificacion o generacion.
+- Docencia y divulgacion: las muestras de generacion y las curvas de entrenamiento publicadas facilitan explicar de forma tangible que significa un modelo a mitad de entrenamiento y por que los benchmarks tempranos no predicen el rendimiento final.
+- Pruebas de infraestructura de inferencia: su tamano reducido permite validar despliegues, cuantizaciones propias y mediciones de latencia antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-Resultados zero-shot publicados por el autor en la ronda #25 (745,3 M de tokens, n=200 por benchmark):
+Evaluaciones zero-shot automatizadas con n=200 por benchmark, actualizadas cada 4 horas. Se muestran las rondas representativas; la tabla completa esta en metrics/benchmarks.json.
 
-| Benchmark | SENECA-mini-preview (%) |
-|---|---:|
-| LAMBADA (ultima palabra, exact match) | 11,5 |
-| HellaSwag (4 opciones, normalizado) | 36,0 |
-| PIQA (2 opciones, normalizado) | 55,0 |
-| ARC-Easy (4 opciones, normalizado) | 37,0 |
-| WinoGrande (2 opciones) | 57,0 |
-| MMLU (4 opciones, normalizado) | 28,5 |
-| Media de la suite de 6 | 37,50 |
+| Ronda | Tokens | Val-PPL | LAMBADA | HellaSwag | PIQA | ARC-Easy | WinoGrande | MMLU | Media 6 suites |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 54 | 2,00 B | 47,96 | 18,5 % | 39,0 % | 56,5 % | 40,0 % | 57,0 % | 30,5 % | 40,25 % |
+| 106 | 3,51 B | 41,74 | 22,0 % | 40,5 % | 59,0 % | 43,0 % | 51,5 % | 30,5 % | 41,08 % |
+| 155 | 4,34 B | 41,19 | 21,5 % | 39,0 % | 58,0 % | 45,5 % | 54,5 % | 34,5 % | 42,17 % |
+| 177 | 4,83 B | 36,82 | 18,0 % | 40,5 % | 59,0 % | 44,5 % | 53,0 % | 31,0 % | 41,00 % |
+| 195 | 5,20 B | 20,16 | 20,5 % | 40,0 % | 59,5 % | 43,0 % | 50,0 % | 31,5 % | 40,75 % |
+| 204 | 5,39 B | 20,56 | 21,5 % | 38,5 % | 60,5 % | 42,5 % | 53,0 % | 30,5 % | 41,08 % |
 
-No se han publicado en la informacion disponible resultados de HumanEval, GSM8K ni comparaciones directas con otros modelos. La perplejidad de validacion en holdout privado es de 63,67 en la ronda #27.
+La mejora de perplejidad de validacion entre las rondas 186 y 195 (de 36,06 a 20,16) no se traduce en una mejora equivalente en los benchmarks, que oscilan en torno al 41 % de media. No se han publicado comparaciones directas con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,9 GB en bfloat16 (455,7 M de parametros) y alrededor de 1,8 GB en float32; el repositorio completo ocupa 1,8 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; una RTX 3060, RTX 4060 o superior es mas que suficiente. Para entrenamiento de nodos participantes se recomienda una GPU dedicada, aunque la informacion disponible no especifica minimos.
-- Cabe holgadamente en GPU consumer, incluidas GTX 1650, RTX 3050 y modelos integrados con memoria suficiente.
-- Opciones de despliegue: el autor proporciona carga directa con PyTorch y el paquete `seneca-lm` (`build_model("looped_v4_450m")`); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, y al no haber pesos GGUF la cuantizacion no esta disponible de fabrica.
-- Latencia y throughput: no disponibles. La generacion del ejemplo es token a token con argmax y reenvia la ventana de 512 tokens en cada paso, lo que resulta ineficiente; no se publican mediciones.
+- VRAM estimada para inferencia: en bfloat16, los 455,7 millones de parametros ocupan aproximadamente 0,9 GB de pesos; con cache KV y overhead de ejecucion, el consumo realista se situa entre 2 y 4 GB.
+- En float32, los pesos ocupan unos 1,8 GB; el consumo total estimado ronda los 3 a 5 GB.
+- Cabe en cualquier GPU consumer con 6 GB o mas de VRAM (RTX 3060, RTX 4060, RTX 4090) y en CPU, ya que el codigo de ejemplo contempla el dispositivo cpu con float32.
+- GPU recomendadas para entrenamiento o ajuste fino: A100 o H100 para el entrenamiento completo; una RTX 4090 es suficiente para fine-tuning ligero del modelo completo.
+- Opciones de despliegue: el paquete propio seneca-lm (build_model y OuterNesterovOptimizer); no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, y no se publican pesos GGUF.
+- Latencia y throughput: no disponible. El modelo ejecuta un bucle de capas que multiplica el coste por k, por lo que la latencia crece con el numero de iteraciones.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparaciones publicadas por el autor. Como referencia de categoria (modelos pequenos de pesos abiertos), la informacion disponible no permite establecer una comparativa con datos verificados de rendimiento de SENECA-mini-preview frente a alternativas, por lo que se indica "no disponible". Cualquier comparacion seria prematura dado que el modelo ha visto solo el 3,24% de su presupuesto de entrenamiento.
+No se dispone de comparaciones publicadas por el autor. A modo de referencia por tamano y categoria, se puede contrastar con modelos de ~0,5B ya finalizados, aunque las cifras de estos ultimos no forman parte de la informacion proporcionada y deben verificarse en sus respectivas model cards.
+
+| Modelo | Parametros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| SENECA-mini-preview | 455,7 M | SWA 2048 + global | Apache 2.0 | Preview, 21,57 % entrenado |
+| Qwen2.5-0.5B | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | Finalizado |
+| SmolLM2-360M | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | Finalizado |
+| Llama-3.2-1B | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | Finalizado |
+
+La comparacion de rendimiento con estos modelos no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Estado de entrenamiento muy temprano: 810,9 M de tokens de 25.000 M (3,24%), con perplejidad de validacion de 63,67; la calidad de generacion es baja y no apta para produccion.
-- Riesgo elevado de alucinacion y de texto incoherente, coherente con un MMLU del 28,5% y un LAMBADA del 11,5%.
-- Cobertura linguistica limitada a ingles y aleman; no hay soporte documentado de castellano.
-- Contexto efectivo limitado: ventana deslizante de 2048 tokens mas atencion global, con truncado a 512 tokens en el ejemplo oficial.
-- No hay pesos cuantizados (GGUF, AWQ, GPTQ) ni integracion con runtimes de inferencia estandar, lo que limita el despliegue.
-- El checkpoint se actualiza cada hora y puede cambiar sin aviso; los resultados de benchmarks corresponden a rondas concretas (#25) y no al estado actual.
-- El codigo de carga depende de un paquete instalado desde GitHub (`seneca-lm`), lo que introduce riesgo de reproducibilidad y de dependencias no versionadas.
-- Licencia Apache 2.0 permite uso comercial, pero el estado del modelo hace desaconsejable cualquier uso en produccion; no se documentan sesgos especificos, aunque al entrenarse con datos web en ingles y aleman es probable que herede sesgos de esas fuentes.
-- No se documenta filtrado de datos ni evaluaciones de seguridad.
+- Es un checkpoint intermedio: solo ha visto el 21,57 % de los 25.000 millones de tokens previstos, por lo que su calidad no representa el resultado final del proyecto.
+- Las muestras de generacion publicadas contienen errores factuales evidentes (atribuciones historicas incorrectas) y duplicacion de codigo; no es apto para produccion sin validacion humana.
+- Riesgo alto de alucinacion en conocimiento factual, coherente con un MMLU en torno al 30-34 %.
+- Cobertura linguistica limitada a ingles y aleman; el espanol no esta soportado de forma explicita.
+- No hay soporte documentado de tool calling, agentes ni modo de razonamiento extendido.
+- No se publican pesos cuantizados ni integracion con frameworks de inferencia estandar, lo que obliga a usar el paquete propio del proyecto.
+- El entrenamiento descentralizado con nodos voluntarios y defensa bizantina introduce incertidumbre sobre la calidad y procedencia de los datos; la model card no detalla la composicion del dataset ni los filtros aplicados.
+- La licencia Apache 2.0 permite uso comercial, pero al tratarse de un preview conviene revisar las condiciones del proyecto y el estado de los checkpoints posteriores antes de integrarlo.
+- El repositorio ocupa 46,5 GB, muy por encima de lo que sugiere el tamano de los pesos, probablemente por checkpoints y telemetria acumulados; conviene descargar solo los ficheros necesarios.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/seneca-lm/SENECA-mini-preview
-- Dashboard de entrenamiento en vivo: https://seneca-lm.net
+- Panel de entrenamiento en vivo: https://seneca-lm.net
 - Codigo fuente y guia para unirse: https://github.com/seneca-lm/seneca-lm
+- Telemetria por ronda (CSV): https://huggingface.co/seneca-lm/SENECA-mini-preview/blob/main/metrics/rounds.csv
+- Telemetria por ronda (JSONL): https://huggingface.co/seneca-lm/SENECA-mini-preview/blob/main/metrics/rounds.jsonl
+- Benchmarks historicos: https://huggingface.co/seneca-lm/SENECA-mini-preview/blob/main/metrics/benchmarks.json
+- Muestras de generacion: https://huggingface.co/seneca-lm/SENECA-mini-preview/blob/main/metrics/samples.json

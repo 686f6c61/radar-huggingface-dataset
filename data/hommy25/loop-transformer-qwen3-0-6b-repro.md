@@ -2,105 +2,121 @@
 
 ## Resumen
 
-LoopRes Qwen3-0.6B es una reproducción no oficial del método LoopRes aplicado sobre el modelo base Qwen3-0.6B-Base. Lo desarrolla el usuario hommy25 a partir del artículo LoopRes (arXiv:2611.31094) y del código oficial del NUS-HPC-AI-Lab. El modelo resuelve el problema de mejorar el razonamiento matemático y la generación de código en un backbone de tamaño muy reducido mediante el reciclado de capas (looping), una técnica que reutiliza bloques del transformer varias veces en lugar de añadir parámetros nuevos.
+LoopRes Qwen3-0.6B es un checkpoint de investigación publicado por el usuario independiente hommy25 que aplica la técnica LoopRes (looped transformers con residuales de atención) sobre el modelo base Qwen/Qwen3-0.6B-Base. El modelo no es un checkpoint oficial: reproduce a escala 0.6B un método descrito en el paper LoopRes (arXiv 2611.31094), cuyo backbone más pequeño reportado es Qwen3-1.7B, y lo compara contra una línea base SFT entrenada con los mismos datos y el mismo presupuesto de pasos.
 
-La relevancia de esta ficha es doble. Por un lado, demuestra que el reciclado de capas aporta ganancias medibles en un modelo de 0,6B de parámetros, un tamaño que el artículo original no cubre (su backbone más pequeño es de 1,7B). Por otro, documenta con rigor un protocolo de evaluación y una corrección de errores previos, lo que lo convierte en un caso útil para quienes reproducen resultados científicos.
+La propuesta central es que reejecutar un subconjunto de capas (el "core") varias veces añade capacidad de razonamiento sin añadir parámetros. El checkpoint conserva 596.267.008 parámetros (los mismos que el base) y logra, según la model card, una mejora media de +7,71 puntos (+36,5 % relativo) sobre la línea base SFT en una suite de siete benchmarks de matemáticas y código.
 
-El checkpoint tiene 596.267.008 parámetros, 28 capas, hidden de 1024 y 16 cabezas de atención con 8 KV. Se entrenó durante 12.000 pasos sobre 572.442 preguntas de matemáticas y código, con un presupuesto de contexto de 16.384 tokens empaquetados. La licencia es Apache-2.0, heredada del modelo base.
+Es relevante ahora porque documenta un resultado reproducible a escala pequeña con código y datos publicados, lo que permite a desarrolladores e investigadores experimentar con arquitecturas looped en hardware de consumo. La model card advierte que las puntuaciones absolutas son bajas (0,6B está muy por debajo del backbone más pequeño del paper) y que dos de los siete benchmarks (AIME 2025 y AIME 2026) no alcanzan significación estadística individual.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoopResForCausalLM (transformer con reciclado de capas), 28 capas, hidden 1024, 16 cabezas / 8 KV |
-| Parametros totales | 596.267.008 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 16.384 tokens en entrenamiento; ventana de evaluación de 32.768 tokens nuevos |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización no documentada) |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache-2.0 |
+| Arquitectura | LoopResForCausalLM (transformer looped con residuales de atención), 28 capas |
+| Parámetros totales | 596.267.008 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible explícitamente; el empaquetado de datos usa 16.384 tokens |
+| Tipos de cuantización | no disponible (pesos en safetensors; compatible con cuantización estándar de transformers) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
+| Modelo base | Qwen/Qwen3-0.6B-Base |
+| Split prelude / core / coda | 7 / 14 / 7 capas |
+| Bucles | steps=3, loop_layers=[7, 21] |
+| Residuales de atención | attn_res_blocks=2, previous_step=1 |
+| Hidden size | 1024 |
+| Cabezas de atención | 16 cabezas / 8 KV heads |
+| Dataset de entrenamiento | oahzxl/LoopRes-Qwen3-SFT (split Qwen3-235B-A22B, 572.442 preguntas) |
+| Tamaño del repo | 2,4 GB |
+| Descargas | 119 |
+| Likes | 3 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-0.6B-Base y aplica la receta LoopRes: un transformer de 28 capas dividido en prelude, core y coda (7/14/7), donde las capas del core se reciclan. La configuración concreta es `steps=3`, `loop_layers=[7, 21]`, `attn_res_blocks=2` y `previous_step=1`. Esto significa que el bloque central se ejecuta tres veces, reutilizando los pesos en cada pasada y añadiendo conexiones residuales entre pasos. El resultado es un modelo con el mismo número de parámetros que el base pero con una profundidad efectiva mayor.
+El modelo parte de Qwen3-0.6B-Base y reorganiza sus 28 capas en tres tramos: prelude (7 capas), core (14 capas) y coda (7 capas). Las 14 capas del core se ejecutan tres veces (steps=3), de modo que el cómputo efectivo equivale a 56 pasadas de capa sin añadir un solo parámetro. Cada par (capa, paso) mantiene su propia capa de KV-cache (28 + 2×14 = 56 en total), por lo que el coste extra es de caché, no de pesos.
 
-El entrenamiento usó 12.000 pasos con muestras empaquetadas de 16.384 tokens, batch global de 16, learning rate de 3e-5 con warmup del 3 % y decaimiento coseno hasta un mínimo del 0,1 %, optimizador AdamW (0.9, 0.95), weight decay de 0,01, clipping de 1,0 y semilla 42. Se ejecutó sobre 8 GPUs con pesos maestros en fp32 y cómputo en bf16. Los datos provienen del dataset `oahzxl/LoopRes-Qwen3-SFT`, con 572.442 preguntas de matemáticas y código; para este checkpoint se usó el subconjunto respondido por Qwen3-235B-A22B, mientras que el artículo original usó el de Qwen3-8B para su run de 1,7B. No se documenta RLHF ni DPO; el ajuste es supervisado (SFT) sobre respuestas filtradas por un juez.
+La innovación técnica son los residuales de atención. Con attn_res_blocks=2, las 14 capas del core forman dos bloques de 7, y con previous_step=1 una lectura ve el prelude, los dos bloques del paso inmediatamente anterior y los bloques ya completados del paso actual. Cada subcapa lee dos veces: sobre la ventana antes de la atención y sobre la ventana más la suma de actualizaciones en curso del bloque antes del MLP. Cada fuente lleva una clave estática, de forma que la lectura se calcula como αₛ = softmaxₛ(q · RMSNorm(vₛ) + q_loop,step · k(s)) y x = Σₛ αₛ vₛ. Según la model card, se usa `loopres/model.py` del repositorio oficial sin cambios en las matemáticas del bucle, el kernel de lectura ni la función de pérdida.
+
+El entrenamiento emplea el dataset oahzxl/LoopRes-Qwen3-SFT, en concreto el split generado por Qwen3-235B-A22B: 572.442 preguntas de matemáticas y código respondidas con thinking activado. El preprocesado usa los scripts oficiales `scripts.download_data` y `scripts.prepare_data`, que empaquetan cada documento en secuencias de 16.384 tokens. La línea base SFT de comparación se entrenó con los mismos datos empaquetados y el mismo schedule; solo difiere el bucle.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés con plantilla de chat y modo thinking activable.
-- Razonamiento matemático: resolución de problemas de competición (AIME, AMC, OlympiadBench, MATH-500) con cadenas de razonamiento largas.
+- Generación de texto conversacional en inglés.
+- Razonamiento matemático: resolución de problemas de competición (AIME, AMC, OlympiadBench, MATH-500).
 - Generación de código: resolución de problemas de programación evaluados con HumanEval+ y MBPP+.
-- Modo thinking: el tokenizador admite `enable_thinking=True` para forzar razonamiento explícito antes de la respuesta.
-- Soporte de tool calling y function calling: no documentado en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado explícitamente; el modo thinking permite cadenas largas, pero no hay integración de agentes descrita.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- Capacidades especiales: reciclado de capas que incrementa la profundidad efectiva sin añadir parámetros.
+- Modo thinking: el dataset de entrenamiento se generó con thinking activado, por lo que el modelo está expuesto a ese formato de respuesta.
+- Razonamiento multi-paso: el bucle de tres pasos sobre el core está diseñado para iterar representaciones internas.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según el campo language.
+- Visión y audio: no soportados.
 
 ## Casos de uso
 
-- Evaluación de técnicas de reciclado de capas: el checkpoint sirve como referencia reproducible para comparar LoopRes frente a SFT plano en un backbone de 0,6B, con protocolo y métricas documentados.
-- Investigación en eficiencia de parámetros: útil para estudiar cuánta capacidad de razonamiento se gana reutilizando capas en lugar de escalar el modelo, con un delta medio de +7,71 puntos en siete benchmarks.
-- Generación de código en entornos con recursos limitados: el modelo cabe en una GPU consumer y puede resolver problemas tipo HumanEval+ (38,41 %) en pipelines de validación automática, aunque con precisión moderada.
-- Tutoría matemática automatizada de nivel escolar y preuniversitario: con MATH-500 al 58,40 % y OlympiadBench al 26,22 %, puede generar soluciones paso a paso para problemas de dificultad media, siempre con revisión humana.
-- Prototipado de asistentes conversacionales en inglés: la plantilla de chat y el modo thinking permiten construir demos multi-turno sin infraestructura grande.
-- Reproducción de resultados científicos: el repositorio incluye `provenance.json` con hash de configuración y huella de pesos, lo que facilita auditorías y réplicas de experimentos.
-- Fine-tuning posterior sobre dominios específicos: al ser Apache-2.0 y de tamaño reducido, es viable ajustarlo en una sola GPU para tareas de matemáticas o código acotadas.
+- Investigación en arquitecturas looped: el repositorio incluye tanto el checkpoint looped como la línea base SFT en `sft/`, lo que permite reproducir la comparación con el mismo código y datos y estudiar el efecto del bucle de forma aislada.
+- Experimentación en hardware de consumo: con 596 millones de parámetros y pesos safetensors, el modelo cabe en GPUs consumer y sirve como banco de pruebas de bajo coste para técnicas de razonamiento iterativo antes de escalar a 1.7B o 2B.
+- Evaluación de técnicas de ahorro de parámetros: útil para comparar el coste en KV-cache frente al coste en pesos en despliegues con presupuesto de memoria ajustado.
+- Generación de código asistida en entornos de investigación: puede integrarse en pipelines de evaluación tipo EvalPlus para medir regresiones en HumanEval+ y MBPP+ al cambiar la configuración del bucle.
+- Docencia y formación: ejemplo práctico de modificación arquitectónica sobre un transformer estándar con código oficial reutilizado, adecuado para cursos de arquitecturas eficientes.
+- Reproducción de resultados académicos: el checkpoint complementario de 2B reproduce el backbone del paper con 63,9 frente a 64,1 reportado, y este de 0.6B permite estudiar el comportamiento del método por debajo de la escala mínima del paper.
+- Prototipado de razonamiento matemático de bajo coste: para problemas de nivel AMC o MATH-500 donde no se requiere precisión de frontera, con la advertencia de que las tasas absolutas son bajas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, comparando SFT plano (0.6B) frente a LoopRes (0.6B) con el mismo presupuesto de pasos y protocolo de evaluación (32.768 tokens nuevos, temperatura 0,6, top-p 0,95, top-k 20, thinking on):
+Resultados reportados en la model card. La línea base SFT usa los mismos datos, el mismo presupuesto de pasos y el mismo protocolo de evaluación; solo difiere el bucle.
 
-| Benchmark | SFT (0.6B) | LoopRes (0.6B) | Delta |
-|---|---|---|---|
-| AIME 2025 | 1,46 | 3,96 | +2,50 |
-| AIME 2026 | 0,42 | 2,71 | +2,29 |
-| AMC 2023 | 21,72 | 30,78 | +9,06 |
-| OlympiadBench | 16,30 | 26,22 | +9,93 |
-| MATH-500 | 46,00 | 58,40 | +12,40 |
-| HumanEval+ (plus) | 29,12 | 38,41 | +9,30 |
-| MBPP+ (plus) | 32,80 | 41,27 | +8,47 |
-| Media de 7 benchmarks | 21,12 | 28,82 | +7,71 |
+| Benchmark | Muestras | SFT (0.6B) | LoopRes (0.6B) | Δ |
+|---|---|---|---|---|
+| AIME 2025 | 16 | 1,46 | 3,96 | +2,50 |
+| AIME 2026 | 16 | 0,42 | 2,71 | +2,29 |
+| AMC 2023 | 16 | 21,72 | 30,78 | +9,06 |
+| OlympiadBench | 1 | 16,30 | 26,22 | +9,93 |
+| MATH-500 | 1 | 46,00 | 58,40 | +12,40 |
+| HumanEval+ | 4 | 29,12 | 38,41 | +9,30 |
+| MBPP+ | 2 | 32,80 | 41,27 | +8,47 |
+| Media de siete benchmarks | — | 21,12 | 28,82 | +7,71 (+36,5 % relativo) |
 
-El bootstrap emparejado sobre preguntas (4.000 remuestreos) sitúa los intervalos de confianza del 95 % estrictamente por encima de cero para AMC 2023, OlympiadBench, MATH-500, HumanEval+ y MBPP+. Los dos intervalos de AIME tocan cero, por lo que esas dos mejoras deben leerse como direccionalmente positivas pero no significativas.
+El bootstrap pareado sobre preguntas (4.000 remuestreos) da intervalos de confianza al 95 % estrictamente por encima de cero para AMC 2023, OlympiadBench, MATH-500, HumanEval+ y MBPP+. Los dos intervalos de AIME tocan cero (30 problemas cada uno y ambos modelos cerca del suelo), por lo que son direccionalmente positivos pero no significativos individualmente. La model card atribuye las puntuaciones absolutas bajas a que 0.6B está muy por debajo del backbone más pequeño del paper y señala que, en los problemas más difíciles, ambos modelos consumen la mayor parte del presupuesto de 32k tokens sin converger.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,2 GB en bf16/fp16 para los pesos (596M parámetros); en fp32 serían unos 2,4 GB. El repo ocupa 1,2 GB en safetensors.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para bf16; una RTX 3060, RTX 4060 o superior es suficiente. Para evaluación con 32.768 tokens de generación conviene una GPU con 8-16 GB para manejar el KV cache.
-- Cabe en GPU consumer: sí, en la mayoría de tarjetas modernas con 6 GB o más.
-- Opciones de despliegue: el autor usa `minisgl` para servir el modelo. Al ser una arquitectura personalizada registrada por el paquete `loopres`, no es compatible directamente con vLLM, llama.cpp, Ollama o TGI sin adaptación. Requiere `transformers` más el paquete `loopres` instalado desde el repositorio oficial.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. El autor reporta 1.721 peticiones por modelo sobre 8 GPUs, pero sin cifras de latencia por token.
+- VRAM estimada para inferencia: alrededor de 1,2 GB en fp16 para los pesos (596M parámetros); en cuantización de 8 bits aproximadamente 0,6 GB y en 4 bits alrededor de 0,3 GB, más el coste de KV-cache.
+- Coste de KV-cache: el bucle triplica las capas de caché del core (56 capas de caché frente a 28), por lo que la memoria de caché por token es mayor que la de un transformer de 28 capas equivalente.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM es suficiente para los pesos; para lotes grandes o contextos largos conviene 8-16 GB (RTX 3060, RTX 4060 Ti, RTX 4090). En数据中心, A100 o H100 no son necesarias para este tamaño.
+- Cabe en GPU consumer: sí, en la práctica totalidad de GPUs consumer modernas, incluso en cuantización de 4 bits en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: transformers con `LoopResForCausalLM` (carga en el directorio raíz) y `Qwen3ForCausalLM` para la línea base en `sft/`; el tag endpoints_compatible sugiere compatibilidad con endpoints de Hugging Face. Compatibilidad con vLLM, llama.cpp, Ollama o TGI: no disponible en la información proporcionada.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | MATH-500 | HumanEval+ | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| LoopRes Qwen3-0.6B (este) | 596M | 16.384 (entrenamiento) | 58,40 | 38,41 | Apache-2.0 | Hugging Face |
-| Qwen3-0.6B-Base (SFT plano) | 596M | 16.384 | 46,00 | 29,12 | Apache-2.0 | Hugging Face |
-| Qwen3-1.7B (referencia del artículo) | 1.700M | no disponible | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| Modelo | Parámetros | Contexto | Licencia | Rendimiento reportado | Disponibilidad |
+|---|---|---|---|---|---|
+| LoopRes Qwen3-0.6B (este) | 596M | no disponible (datos a 16k) | Apache 2.0 | Media de siete benchmarks: 28,82 | Hugging Face, 119 descargas |
+| LoopRes Qwen3-1.7B repro (hommy98) | no disponible | no disponible | no disponible | Media de siete benchmarks: 55,4 (paper: 55,8) | Hugging Face |
+| LoopRes Qwen3.5-2B repro (hommy98) | no disponible | no disponible | no disponible | 63,9 (paper: 64,1) | Hugging Face |
+| Qwen3-0.6B-Base (modelo base) | 596M | no disponible | Apache 2.0 | Sin datos en esta ficha | Hugging Face oficial |
 
-La comparación directa más relevante es contra el SFT plano del mismo backbone, que es el baseline que el propio autor reporta. El checkpoint de 1,7B del artículo original se menciona como referencia de escala, pero no se publican sus métricas en esta ficha. No se dispone de datos de otros modelos de 0,6B comparables en la información proporcionada.
+La comparación más directa es con los dos checkpoints complementarios del mismo autor: el de 1.7B reproduce el backbone más pequeño del paper y el de 2B reproduce uno de los backbones originales. Este de 0.6B queda por debajo de la escala mínima del paper y sus puntuaciones absolutas son considerablemente inferiores, aunque la mejora relativa frente a su línea base SFT es consistente. No se dispone de datos de benchmarks del Qwen3-0.6B-Base original en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un checkpoint oficial: es una extrapolación fuera del artículo original, cuyo backbone más pequeño es de 1,7B. Los números deben tratarse como reproducción no validada por los autores del paper.
-- Puntuaciones absolutas bajas: en AIME 2025 y 2026 los resultados son inferiores al 4 %, y el 44 % de las respuestas de LoopRes alcanzan el límite de 32k tokens sin converger.
-- La métrica `math_verify` puede acreditar respuestas sin `\boxed{}`; un recuento estricto reduce ambas columnas (MATH-500 de 46,0 a 39,0 en SFT y de 58,4 a 53,2 en LoopRes) y amplía la diferencia.
-- Sesgos conocidos: no documentados en la información disponible; al derivar de Qwen3-0.6B-Base, hereda los sesgos del corpus original, no analizados aquí.
-- Riesgo de alucinación: alto en un modelo de 0,6B, especialmente en problemas matemáticos de competición donde el razonamiento puede divagar sin llegar a una respuesta correcta.
-- Limitaciones de idioma: solo inglés; no se garantiza un rendimiento aceptable en castellano u otros idiomas.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero al ser una reproducción no oficial conviene revisar la licencia del modelo base y del dataset de entrenamiento antes de desplegarlo en producción.
-- Dependencia de una arquitectura personalizada: requiere el paquete `loopres` y no funciona con stacks de inferencia estándar sin adaptación, lo que complica el despliegue en producción.
-- Advertencia de corrección: una ejecución interna anterior reportó erróneamente una regresión grave (54,73 frente a 28,82) por un fallo de evaluación que servía el checkpoint oficial de 1,7B en lugar del modelo evaluado; los números actuales provienen de una re-ejecución con verificación de identidad del servidor.
+- No es un checkpoint oficial: el paper no reporta resultados a 0.6B y el autor declara explícitamente que no hace afirmaciones más allá de lo medido.
+- Puntuaciones absolutas bajas: la media de 28,82 en siete benchmarks refleja un modelo de 0,6B; no es adecuado para producción que requiera precisión matemática o de código alta.
+- Significación estadística parcial: las mejoras en AIME 2025 y AIME 2026 no son individualmente significativas (intervalos que tocan cero con 30 problemas por benchmark).
+- Sesgos conocidos: no documentados en la información proporcionada; al derivar de Qwen3-0.6B-Base y de un dataset generado por Qwen3-235B-A22B, puede heredar sesgos de ambos.
+- Riesgo de alucinación: no cuantificado en la información proporcionada; esperable en un modelo de este tamaño, especialmente en problemas de competición donde el presupuesto de tokens se agota sin converger.
+- Limitación de idioma: solo inglés según el campo language de la model card.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero al ser una reproducción no oficial conviene verificar la licencia del modelo base Qwen3-0.6B-Base y del dataset oahzxl/LoopRes-Qwen3-SFT antes de un despliegue comercial.
+- Coste de caché: el bucle duplica las capas de KV-cache del core, lo que incrementa la memoria por token en contextos largos respecto a un transformer de 28 capas.
+- Compatibilidad de despliegue: requiere la clase `LoopResForCausalLM`; el soporte en motores de inferencia de alto rendimiento (vLLM, llama.cpp, TGI) no está confirmado en la información disponible.
+- Madurez: 119 descargas y 3 likes indican un uso muy limitado; no hay evidencia de validación independiente fuera del autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hommy25/loop-transformer-qwen3-0.6B-repro
-- Artículo LoopRes: https://arxiv.org/abs/2611.31094
-- Código oficial de LoopRes: https://github.com/NUS-HPC-AI-Lab/LoopRes
+- Paper LoopRes: https://arxiv.org/abs/2611.31094
+- Código oficial LoopRes: https://github.com/NUS-HPC-AI-Lab/LoopRes
 - Dataset de entrenamiento: https://huggingface.co/datasets/oahzxl/LoopRes-Qwen3-SFT
-- Dataset de procedencia de preguntas (AM): https://huggingface.co/datasets/a-m-team/AM-Qwen3-Distilled
-- Dataset de procedencia de preguntas (UltraData): https://huggingface.co/datasets/openbmb/UltraData-SFT-2605
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B-Base
+- Reproducción complementaria Qwen3-1.7B: https://huggingface.co/hommy98/loop-transformer-qwen3-1.7B-repro
+- Reproducción complementaria Qwen3.5-2B: https://huggingface.co/hommy98/loop-transformer-qwen3.5-2B-repro

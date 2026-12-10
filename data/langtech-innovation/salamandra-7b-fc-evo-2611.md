@@ -2,50 +2,49 @@
 
 ## Resumen
 
-Salamandra-7B-fc-evo-2611 es un ajuste fino (finetune) del modelo base BSC-LT/salamandra-7b, desarrollado por langtech-innovation y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un modelo de generación de texto orientado a conversación y, por los conjuntos de datos empleados en su entrenamiento, especializado en *function calling* (llamada a herramientas) y flujos agénticos. El modelo conserva la arquitectura Llama del modelo base y un total de 7.768.117.248 parámetros, lo que lo sitúa en la categoría de modelos de ~7-8B.
+Salamandra-7B-fc-evo-2611 es un ajuste fino (fine-tune) del modelo base Salamandra-7B desarrollado por el Barcelona Supercomputing Center (BSC-LT), publicado por el usuario langtech-innovation. Se trata de un modelo de generacion de texto de tipo decoder-only con arquitectura Llama, orientado a conversacion y con un enfoque declarado en el nombre hacia el function calling (fc) y el entrenamiento evolutivo (evo). El repositorio corresponde a la version etiquetada como 2611, creada en noviembre de 2026.
 
-El modelo base Salamandra-7B fue desarrollado por el Barcelona Supercomputing Center (BSC-LT) y está diseñado específicamente para lenguas europeas, incluyendo lenguas de baja representación como el catalán, el euskera, el gallego o el occitano, además de las principales lenguas de la UE. Este finetune mantiene esa cobertura multilingüe (más de 30 idiomas y código) y añade un entrenamiento orientado a agentes y llamada a funciones, lo que lo hace relevante para aplicaciones de asistentes que necesitan invocar APIs y ejecutar razonamientos multi-paso en entornos multilingües europeos.
+El modelo cuenta con 7.768 millones de parametros almacenados en safetensors y un repositorio de 15,6 GB, lo que es coherente con pesos en precision bf16/fp16. Hereda del modelo base Salamandra-7B su cobertura linguistica, que abarca las principales lenguas europeas, incluyendo castellano, catalan, gallego, euskera y una amplia lista de idiomas de la familia eslava, germanica y romanica.
 
-La relevancia actual del modelo radica en la combinación de dos factores poco frecuentes: cobertura amplia de lenguas europeas (incluidas las minorizadas) y entrenamiento específico para *tool calling* y agentes. El acceso al repositorio está restringido (gated) y requiere aceptar las condiciones en Hugging Face. No se dispone de información publicada sobre benchmarks en la documentación proporcionada.
+Su relevancia radica en que parte de un modelo base disenado explicitamente para lenguas europeas de recursos limitados, y esta especializado mediante ajuste fino en tareas conversacionales y de invocacion de funciones. La licencia Apache 2.0 facilita su adopcion comercial, aunque el acceso al repositorio esta restringido y requiere aceptar condiciones en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama (heredada de BSC-LT/salamandra-7b) |
+| Arquitectura | Transformer decoder-only (familia Llama) |
 | Parametros totales | 7.768.117.248 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | bg, ca, code, cs, cy, da, de, el, en, es, et, eu, fi, fr, ga, gl, hr, hu, it, lt, lv, mt, nl, nn, no, oc, pl, pt, ro, ru, sh, sk, sl, sr, sv, uk |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, presumiblemente bf16/fp16) |
+| Idiomas soportados | bg, ca, cs, cy, da, de, el, en, es, et, eu, fi, fr, ga, gl, hr, hu, it, lt, lv, mt, nl, nn, no, oc, pl, pt, ro, ru, sh, sk, sl, sr, sv, uk, ademas de codigo |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un finetune del checkpoint BSC-LT/salamandra-7b, que emplea una arquitectura transformer de tipo Llama con aproximadamente 7.770 millones de parámetros. No se dispone de información detallada en la documentación proporcionada sobre la composición exacta del dataset de preentrenamiento original, el número de tokens o si el modelo base incorporó RLHF o DPO. El modelo base Salamandra está documentado en el paper arXiv:2502.08489, referenciado en la ficha del repositorio.
+El modelo es un transformer decoder-only de la familia Llama, con 7.768 millones de parametros, derivado del modelo base BSC-LT/salamandra-7b. La informacion disponible indica que se ha sometido a un ajuste fino sobre dicho base, con un pipeline de text-generation y capacidades conversacionales, y el sufijo "fc" del nombre sugiere especializacion en function calling. El sufijo "evo" apunta a un proceso de entrenamiento evolutivo o iterativo, aunque no se detallan en la informacion disponible los detalles del dataset, el numero de tokens de entrenamiento ni la composicion de los datos.
 
-El ajuste fino de este checkpoint se ha realizado sobre una combinación de datasets orientados a *function calling* y comportamiento agéntico, según los tags del repositorio: nvidia/When2Call, Salesforce/xlam-function-calling-60k, Team-ACE/ToolACE, Agent-Ark/Toucan-1.5M, Nanbeige/ToolMind, nvidia/Nemotron-SFT-Agentic-v2, Jackrong/GLM-5.1-Reasoning-1M-Cleaned y Snowflake/AgentWorldModel-1K. Esta selección sugiere un entrenamiento supervisado (SFT) centrado en la decisión de cuándo invocar herramientas, la generación de llamadas a funciones y el razonamiento multi-paso. No se especifica en la información disponible si se aplicaron técnicas adicionales como DPO, decodificación especulativa o atención lineal.
+No se dispone de informacion sobre si se aplicaron tecnicas de RLHF, DPO u otras fases de alineacion, ni sobre innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal. El modelo base Salamandra-7B esta documentado en el paper arXiv:2502.08489, que se referencia en las etiquetas del repositorio y constituye la fuente principal para conocer los detalles de preentrenamiento del modelo original.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en más de 30 idiomas europeos y código.
-- *Function calling* / *tool calling*: entrenado explícitamente con datasets de llamada a funciones (When2Call, xLAM, ToolACE, ToolMind), lo que incluye la decisión de cuándo invocar una herramienta.
-- Comportamiento agéntico: los datasets Toucan-1.5M, Nemotron-SFT-Agentic-v2 y AgentWorldModel-1K apuntan a soporte de razonamiento multi-paso y ejecución de tareas en entornos de agente.
-- Razonamiento: el dataset GLM-5.1-Reasoning-1M-Cleaned sugiere entrenamiento en cadenas de razonamiento.
-- Capacidades multilingües amplias, con énfasis en lenguas europeas de baja representación (catalán, euskera, gallego, occitano, galés, irlandés).
-- Soporte de código (tag `code` en los idiomas).
-- No se dispone de información sobre capacidades de visión, audio o modo *thinking* explícito.
+- Generacion de texto conversacional multi-turno.
+- Invocacion de funciones (function calling / tool calling), segun indica el sufijo "fc" del nombre.
+- Soporte multilingue amplio: mas de 30 idiomas europeos, incluyendo castellano, catalan, gallego, euskera, portugues, frances, aleman, italiano, neerlandes, polaco, checo, rumano, sueco, danes, finlandes, griego y varios idiomas eslavos.
+- Generacion de codigo (la etiqueta "code" figura entre los idiomas soportados).
+- Integracion con text-generation-inference y endpoints compatibles.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (thinking mode) en la informacion disponible.
 
 ## Casos de uso
 
-- Asistentes de atención al cliente multilingües: el modelo puede gestionar conversaciones multi-turno e invocar APIs de back-end (consultas de pedidos, gestión de tickets) gracias a su entrenamiento en *function calling*, cubriendo además lenguas europeas minorizadas que otros modelos no atienden bien.
-- Agentes de automatización de flujos internos: con los datasets agénticos de entrenamiento, puede encadenar pasos (consultar estado, decidir acción, invocar herramienta) en pipelines de empresa que requieran razonamiento multi-paso.
-- Integración en pipelines RAG con invocación de herramientas: el modelo puede decidir cuándo recuperar información de una base vectorial frente a responder directamente, gracias al entrenamiento con When2Call.
-- Asistentes para administraciones públicas europeas: la cobertura de catalán, euskera, gallego y otras lenguas cooficiales lo hace adecuado para servicios ciudadanos multilingües con invocación de APIs administrativas.
-- Generación de código asistida con herramientas: el tag `code` y el soporte de *function calling* permiten usarlo en entornos de desarrollo que requieran llamar a funciones o APIs desde lenguaje natural.
-- Chatbots de soporte técnico con acceso a sistemas: puede integrarse mediante *tool calling* para consultar documentación, estado de servicios o bases de conocimiento, y responder en el idioma del usuario.
-- Prototipado de agentes de razonamiento: útil para experimentar con flujos multi-paso y evaluación de decisiones de invocación de herramientas en investigación.
+- Asistentes conversacionales multilingues: el modelo puede gestionar conversaciones en castellano, catalan, gallego y otras lenguas europeas, lo que lo hace adecuado para despliegues de atencion al ciudadano en administraciones publicas plurilingues.
+- Integracion en pipelines de function calling: su especializacion declarada permite conectarlo a APIs externas, bases de datos o servicios internos mediante invocacion estructurada de herramientas.
+- Generacion de codigo asistida: la etiqueta "code" sugiere utilidad en autocompletado o generacion de fragmentos en entornos de desarrollo, aunque sin benchmarks publicos que lo confirmen.
+- Procesamiento de documentacion tecnica multilingue: resumen y reescritura de textos en varios idiomas europeos dentro de un mismo flujo.
+- Chatbots de soporte en lenguas minoritarias: cobertura de idiomas como euskera, gales, irlandes o maltes, poco frecuentes en modelos comerciales.
+- Prototipado rapido con text-generation-inference: al ser compatible con TGI y endpoints estandar, puede desplegarse en infraestructura existente sin adaptaciones.
+- Traduccion y parafraseo entre lenguas romanicas y eslavas: el amplio conjunto de idiomas permite tareas de traduccion dentro de la familia europea.
 
 ## Benchmarks y rendimiento
 
@@ -53,45 +52,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 15,5 GB solo para pesos (7.768 M parámetros × 2 bytes), más overhead de activaciones y KV cache; se recomienda un mínimo de 18-20 GB.
-- Cuantización a 8 bits: ~8 GB de pesos; a 4 bits: ~4-5 GB de pesos (estimación teórica; no se confirman formatos GGUF publicados en el repositorio).
-- GPU recomendadas: A100 40/80 GB, H100, L40S para despliegue en producción en precisión completa; RTX 4090 (24 GB) para FP16 con contexto moderado.
-- GPU de consumo: cabe en RTX 4090 en FP16; en cuantización 4/8 bits podría caber en GPUs de 8-12 GB (RTX 3060 12 GB, RTX 4070), sujeto a disponibilidad de pesos cuantizados.
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag `text-generation-inference`), endpoints compatibles; vLLM, llama.cpp u Ollama no se confirman en la información disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en bf16/fp16: aproximadamente 15,5 GB solo para pesos, mas overhead de activaciones y cache KV (del orden de 18-22 GB en total segun longitud de contexto).
+- VRAM estimada en cuantizacion de 8 bits: aproximadamente 8-9 GB.
+- VRAM estimada en cuantizacion de 4 bits: aproximadamente 4-5 GB.
+- GPU recomendadas para precision completa: A100 40GB, H100, L40S, A6000.
+- GPU de consumo: cabe en RTX 4090 (24 GB) en bf16; en RTX 3090 (24 GB) tambien; en GPUs de 16 GB requiere cuantizacion a 8 bits; en GPUs de 8 GB requiere cuantizacion a 4 bits.
+- Opciones de despliegue: transformers, text-generation-inference (TGI), vLLM, llama.cpp y Ollama (previa conversion a GGUF).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Acceso |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Acceso |
 |---|---|---|---|---|---|
-| Salamandra-7B-fc-evo-2611 | 7.768 M | no disponible | >30 lenguas europeas + código | Apache 2.0 | Gated |
-| BSC-LT/salamandra-7b (base) | ~7.700 M | no disponible | >30 lenguas europeas | Apache 2.0 | Público |
-| Modelos de ~7-8B de propósito general (p. ej. familia Llama 3.1 8B) | ~8.000 M | 128K (referencia) | Principalmente inglés y multilingüe amplio | Licencia propia | Público |
-| Modelos especializados en function calling de ~7B (p. ej. xLAM-7B) | ~7.000 M | no disponible | Principalmente inglés | Variable | Público |
+| Salamandra-7B-fc-evo-2611 | 7,77 B | no disponible | ~30 europeos + codigo | Apache 2.0 | Restringido (gated) |
+| BSC-LT/salamandra-7b (base) | 7 B | no disponible | ~30 europeos | Apache 2.0 | Publico |
+| Mistral-7B-Instruct | 7,24 B | 32k | Principalmente en, fr, de, es, it | Apache 2.0 | Publico |
+| Llama-3.1-8B-Instruct | 8,03 B | 128k | Multilingue amplio | Llama 3.1 Community | Publico (gated) |
 
-La comparativa con modelos de propósito general se ofrece como referencia de categoría; los datos de contexto y rendimiento de las alternativas no se han verificado en la información proporcionada y deben consultarse en sus fichas respectivas.
+La comparativa se ofrece a titulo orientativo; no se dispone de resultados de benchmarks del modelo evaluado que permitan una comparacion cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar el modelo.
-- No se han publicado benchmarks ni evaluaciones de rendimiento, por lo que no es posible verificar su calidad frente a alternativas.
-- Riesgo de alucinación inherente a los modelos de ~7B, especialmente en tareas de razonamiento complejo o generación de llamadas a funciones con esquemas poco comunes.
-- El entrenamiento con datasets de *function calling* mayoritariamente en inglés puede provocar un rendimiento inferior al invocar herramientas en lenguas minorizadas.
-- No se especifica la longitud de contexto soportada; conviene verificar la del modelo base antes de usarlo en conversaciones largas o documentos extensos.
-- Licencia Apache 2.0 permite uso comercial, pero al derivar de un modelo del BSC conviene revisar las condiciones del modelo base y de los datasets de entrenamiento (algunos como Nemotron o xLAM pueden tener términos adicionales).
-- No se confirma la disponibilidad de pesos cuantizados (GGUF, AWQ, GPTQ) en el repositorio.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria.
+- Acceso restringido: el repositorio esta sujeto a condiciones (gated) y requiere aceptacion previa en Hugging Face.
+- No se han publicado benchmarks ni evaluaciones de rendimiento, por lo que no es posible verificar la calidad del ajuste fino frente al modelo base.
+- Riesgo de alucinacion inherente a los modelos de lenguaje de 7B, especialmente en tareas de razonamiento complejo o matematicas.
+- La longitud de contexto no esta documentada, lo que dificulta planificar despliegues con ventanas largas.
+- Aunque la cobertura linguistica es amplia, el rendimiento relativo por idioma no esta cuantificado; las lenguas con menos datos de entrenamiento pueden mostrar calidad inferior.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base BSC-LT/salamandra-7b y del acceso restringido del repositorio.
+- El proceso "evo" del nombre no esta documentado publicamente, por lo que se desconoce su impacto real en las capacidades del modelo.
+- No se documentan mecanismos de filtrado de contenido ni moderacion; en produccion sera necesario implementar capas adicionales de seguridad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/langtech-innovation/Salamandra-7B-fc-evo-2611
+- Repositorio Hugging Face: https://huggingface.co/langtech-innovation/Salamandra-7B-fc-evo-2611
 - Modelo base: https://huggingface.co/BSC-LT/salamandra-7b
-- Paper del modelo base: https://arxiv.org/abs/2502.08489
-- Dataset nvidia/When2Call: https://huggingface.co/datasets/nvidia/When2Call
-- Dataset Salesforce/xlam-function-calling-60k: https://huggingface.co/datasets/Salesforce/xlam-function-calling-60k
-- Dataset Team-ACE/ToolACE: https://huggingface.co/datasets/Team-ACE/ToolACE
-- Dataset Agent-Ark/Toucan-1.5M: https://huggingface.co/datasets/Agent-Ark/Toucan-1.5M
-- Dataset Nanbeige/ToolMind: https://huggingface.co/datasets/Nanbeige/ToolMind
-- Dataset nvidia/Nemotron-SFT-Agentic-v2: https://huggingface.co/datasets/nvidia/Nemotron-SFT-Agentic-v2
-- Dataset Jackrong/GLM-5.1-Reasoning-1M-Cleaned: https://huggingface.co/datasets/Jackrong/GLM-5.1-Reasoning-1M-Cleaned
-- Dataset Snowflake/AgentWorldModel-1K: https://huggingface.co/datasets/Snowflake/AgentWorldModel-1K
+- Paper de referencia (arXiv:2502.08489): https://arxiv.org/abs/2502.08489

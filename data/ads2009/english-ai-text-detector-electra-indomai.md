@@ -2,99 +2,86 @@
 
 ## Resumen
 
-`ads2009/english-ai-text-detector-electra-indomai` es un clasificador de texto publicado en Hugging Face por el usuario `ads2009`, etiquetado con la arquitectura `electra` y la tarea `text-classification`. Por el identificador y las etiquetas, su proposito declarado es la deteccion de texto generado por IA en ingles, aunque la model card no contiene ninguna descripcion funcional: es la plantilla autogenerada de Hugging Face con todos los campos marcados como `[More Information Needed]`.
+El modelo `ads2009/english-ai-text-detector-electra-indomai` es un clasificador de texto basado en la arquitectura ELECTRA, publicado en Hugging Face por el usuario ads2009. Su proposito, segun el identificador del repositorio, es la deteccion de texto generado por inteligencia artificial en ingles, una tarea de creciente relevancia para plataformas educativas, medios de comunicacion y sistemas de moderacion de contenido. El modelo cuenta con 109.483.778 parametros totales y se distribuye en formato safetensors dentro de un repositorio de 1,3 GB.
 
-El checkpoint pesa 0,4 GB en safetensors y contiene 109.483.778 parametros, un orden de magnitud consistente con un encoder ELECTRA de escala base (discriminador). El repositorio solo incluye pesos en formato safetensors para `transformers`; no se publican versiones cuantizadas, ni datos de entrenamiento, ni hiperparametros, ni resultados de evaluacion.
+La relevancia de este tipo de clasificadores radica en la necesidad practica de distinguir contenido humano de contenido sintetico en entornos donde la autenticidad es critica. Sin embargo, la model card publicada por el autor es la plantilla automatica de Hugging Face sin completar, por lo que no se documentan detalles sobre el dataset de entrenamiento, el proceso de fine-tuning ni las metricas de evaluacion. Toda la informacion tecnica disponible proviene de los metadatos del repositorio y de los tags asociados.
 
-Su relevancia actual es limitada y debe evaluarse con cautela: el modelo acumula 0 descargas y 0 likes, no declara licencia, no declara idiomas y no aporta ninguna evidencia empirica de rendimiento. Resulta util como ejemplo de detector de texto IA basado en ELECTRA y como candidato a evaluacion propia, pero no hay informacion publicada que permita recomendarlo para produccion.
+El modelo emplea la libreria transformers y esta etiquetado como compatible con endpoints, lo que facilita su despliegue como servicio de inferencia. La arquitectura ELECTRA, descrita en el paper arXiv:1910.09700, sustituye la deteccion de tokens enmascarados por una tarea de discriminacion token a token, lo que reduce el coste computacional del preentrenamiento respecto a BERT manteniendo un rendimiento competitivo en tareas de clasificacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ELECTRA (encoder transformer con objetivo de deteccion de tokens reemplazados), segun el tag `electra` de Hugging Face; no confirmado en la model card |
+| Arquitectura | ELECTRA (transformer encoder con objetivo de discriminacion token a token) |
 | Parametros totales | 109.483.778 |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (la model card no lo indica) |
-| Tipos de cuantizacion | No disponible; el repositorio solo contiene pesos safetensors en precision completa, sin GGUF, AWQ, GPTQ ni ONNX publicados |
-| Idiomas soportados | No disponible; el identificador del modelo incluye "english", lo que sugiere uso previsto solo en ingles, sin confirmar |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (libreria `transformers`) |
-| Tarea declarada (pipeline) | `text-classification` |
-| Tamano del repositorio | 0,4 GB |
-| Autor | ads2009 |
-| Descargas / likes | 0 / 0 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (tipica de ELECTRA: 512 tokens, no confirmado en la informacion) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (el identificador sugiere ingles) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La unica informacion tecnica fiable es la derivada de los metadatos del repositorio. El tag de arquitectura es `electra`, la libreria es `transformers` y el recuento de parametros (109.483.778) encaja con un ELECTRA de escala base, es decir, un encoder transformer entrenado con un objetivo discriminativo: un generador enmascarado produce tokens plausibles y el modelo aprende a distinguir, para cada posicion, si el token es original o reemplazado. Es un enfoque habitual para clasificacion de frases, ya que reutiliza todo el encoder como extractor de representaciones y anade una cabeza de clasificacion sobre el token `[CLS]`.
+La arquitectura corresponde a ELECTRA, un modelo de tipo transformer encoder presentado en el paper "ELECTRA: Pre-training Text Encoders as Discriminators Rather Than Generators" (arXiv:1910.09700). A diferencia de BERT, ELECTRA se preentrena con un objetivo de discriminacion: un generador ligero produce tokens sustituidos y un discriminador aprende a identificar que tokens han sido reemplazados. Este enfoque permite aprovechar todas las posiciones del texto como senal de entrenamiento en lugar de solo las enmascaradas, lo que mejora la eficiencia computacional.
 
-No hay ningun dato publicado sobre el entrenamiento: ni composicion del dataset, ni numero de tokens, ni si hubo ajuste fino supervisado, RLHF o DPO, ni hiperparametros, ni regimen de precision. El sufijo `indomai` del identificador apunta a un dataset o proyecto interno del autor que no esta documentado. Tampoco se especifica la longitud maxima de secuencia; en la familia ELECTRA base canonica el limite habitual es de 512 tokens, pero no hay confirmacion para este checkpoint concreto.
-
-Un detalle relevante para la trazabilidad: el tag `arxiv:1910.09700` que aparece en los metadatos corresponde al articulo de Lacoste et al. (2019) sobre cuantificacion de emisiones de carbono, citado en la plantilla de model card de Hugging Face. No es el articulo de ELECTRA, por lo que no debe interpretarse como referencia metodologica del modelo. El articulo original de ELECTRA es arXiv:2003.10555.
+No se dispone de informacion sobre el dataset de fine-tuning, el numero de tokens de entrenamiento, la composicion de los datos ni si se aplicaron tecnicas de RLHF o DPO. El sufijo "indomai" en el identificador sugiere un fine-tuning orientado a deteccion de texto generado por IA en indonesio o por un autor u organizacion llamado IndomAI, pero esto no se confirma en la informacion proporcionada. La model card no documenta hiperparametros, regimen de entrenamiento ni infraestructura utilizada.
 
 ## Capacidades
 
-- Clasificacion de texto: el pipeline declarado es `text-classification`, orientado a producir una etiqueta (presumiblemente binaria del tipo "humano" frente a "generado por IA") con su puntuacion de confianza.
-- Deteccion de texto generado por IA en ingles: es el proposito que sugiere el identificador del repositorio, no verificado con datos.
-- Extraccion de caracteristicas: al ser un encoder ELECTRA, puede usarse como backbone congelado o ajustable para tareas de clasificacion adicionales, aunque esto no esta documentado por el autor.
-- Generacion de texto: no soportada. Es un modelo exclusivamente de codificacion y clasificacion, no un modelo autorregresivo.
-- Tool calling / function calling: no soportado.
-- Agentes y razonamiento multi-paso: no soportado.
-- Capacidades multilingues: no confirmadas; el identificador sugiere solo ingles.
-- Vision, audio y modo "thinking": no soportados.
-- Capacidad especial: ninguna documentada.
+- Clasificacion de texto binaria orientada a distinguir texto generado por IA de texto escrito por humanos, segun el identificador del modelo.
+- Inferencia mediante la libreria transformers con la pipeline `text-classification`.
+- Compatibilidad con endpoints de Hugging Face para despliegue como servicio.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas ni vision.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingues no confirmadas; el identificador apunta a ingles.
+- No se documentan modos especiales como thinking mode, vision o audio.
 
 ## Casos de uso
 
-- Filtrado de articulos enviados a publicaciones: usar el clasificador como primer triaje en la cola de revision editorial, marcando los textos con alta probabilidad de generacion automatica para revision humana antes de aceptarlos.
-- Control de integridad academica: integrarlo en una plataforma de gestion de trabajos (Moodle, Canvas o similar) mediante el pipeline de `transformers` para puntuar entregas en ingles y generar alertas, siempre acompanadas de revision por parte del docente.
-- Curaccion de datasets de entrenamiento: pasar grandes volumenes de texto en ingles por el modelo para descartar o separar contenido sintetico antes de usarlo en el preentrenamiento o el ajuste fino de otros modelos, reduciendo la contaminacion del corpus.
-- Moderacion de contenido en plataformas: clasificar comentarios, resenas o publicaciones cortas para detectar granjas de contenido generado automaticamente, dado que el coste computacional de un encoder de 110 millones de parametros permite procesar lotes grandes.
-- Auditoria de agencias de contenidos y SEO: verificar si los textos entregados por proveedores externos son de produccion humana o asistida, como control de calidad contractual.
-- Senal auxiliar en sistemas antiabuso: combinar la puntuacion del detector con heuristicas de metadatos (frecuencia de publicacion, diversidad lexica) en un `ensemble` que decida si una cuenta requiere verificacion adicional.
-- Investigacion en deteccion de texto sintetico: usarlo como linea base (baseline) ELECTRA frente a detectores basados en RoBERTa o DeBERTa, para medir si la eleccion de arquitectura afecta al rendimiento en el mismo conjunto de evaluacion.
+- Moderacion de contenido en plataformas educativas: el clasificador puede puntuar entregas o comentarios para senalar posibles textos generados por IA, apoyando la revision humana en lugar de sustituirla.
+- Verificacion editorial en medios digitales: integrado en el flujo de publicacion para marcar articulos o colaboraciones sospechosas de generacion automatica antes de su revision final.
+- Analisis forense de documentos: uso como primera capa de triaje en investigaciones sobre autoria de textos, combinado con otras senales y revision manual.
+- Filtrado en foros y comunidades: clasificacion automatica de publicaciones para detectar contenido sintetico masivo o spam generado por modelos de lenguaje.
+- Investigacion academica sobre deteccion de IA: el modelo puede servir como baseline o componente de ensembles en estudios que comparan detectores sobre corpus controlados.
+- Integracion en pipelines de datos: clasificacion por lotes de grandes volumenes de texto para construir datasets depurados que excluyan contenido generado por IA.
+- Prototipado rapido via endpoints: al ser compatible con endpoints de Hugging Face, permite desplegar un servicio de clasificacion sin infraestructura propia para pruebas de concepto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye seccion de evaluacion cumplimentada, no se documentan conjuntos de prueba (por ejemplo, deteccion de salidas de GPT, ChatGPT o modelos abiertos) y el repositorio no registra ningun artefacto de evaluacion. Tampoco hay metricas de exactitud, F1, AUC ni tasas de falsos positivos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia de calculo, 109,5 millones de parametros ocupan aproximadamente 0,44 GB en fp32, 0,22 GB en fp16/bf16 y 0,11 GB en int8, a lo que hay que sumar activaciones y memoria del runtime.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente en la practica; tambien funciona en CPU para volumenes moderados, dado el tamano del modelo.
-- GPU de consumo: si, cabe con holgura en tarjetas de consumo como RTX 3060, RTX 4060, RTX 4090 o equivalentes, e incluso en GPUs integradas para inferencia de baja concurrencia.
-- Opciones de despliegue: `transformers` con `TextClassificationPipeline` de forma nativa. Las alternativas habituales (vLLM, llama.cpp, Ollama, TGI) estan orientadas a modelos generativos y no aplican a este checkpoint; seria necesario convertir los pesos a ONNX Runtime o TorchScript para servir en produccion (conversion no publicada por el autor).
-- Latencia y throughput: no disponible. Al tratarse de un encoder de 110 millones de parametros y secuencias cortas, cabe esperar latencias de milisegundos y throughput de centenares a miles de inferencias por segundo en GPU moderna, pero son estimaciones orientativas no verificadas con este checkpoint.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,44 GB solo para pesos (109,5 M de parametros x 4 bytes), mas overhead de activaciones y runtime.
+- VRAM estimada en fp16: aproximadamente 0,22 GB para pesos; en la practica, un entorno con 2 GB de VRAM es suficiente para lotes pequenos.
+- GPU recomendadas: cualquier GPU consumer moderna (GTX 1060 6 GB, RTX 3060, RTX 4090) es mas que suficiente; tambien funciona en CPU para cargas moderadas.
+- Cabe holgadamente en GPU consumer y en entornos con poca memoria.
+- Opciones de despliegue: transformers con pipeline `text-classification`, Hugging Face Inference Endpoints (tag `endpoints_compatible`), y servidores de inferencia compatibles con transformers. No se confirma soporte de llama.cpp u Ollama, que estan orientados a modelos generativos.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; para un encoder de este tamano se espera latencia de milisegundos por muestra en GPU, pero no se aportan mediciones.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ads2009/english-ai-text-detector-electra-indomai | 109,5 M | no disponible | Deteccion de texto IA (declarada) | no disponible | 0 descargas, 0 likes |
-| openai-community/roberta-base-openai-detector | ~125 M | no disponible en esta busqueda | Deteccion de texto GPT-2 | MIT (verificar en su model card) | Muy extendido, usado como linea base |
-| Hello-SimpleAI/chatgpt-detector-roberta | ~125 M | no disponible en esta busqueda | Deteccion de texto ChatGPT | no disponible en esta busqueda | Uso frecuente como referencia en deteccion de texto IA |
-| Deteccion multilingue basada en XLM-R o mDeBERTa | 278 M o ~280 M | no disponible en esta busqueda | Deteccion de texto IA en varios idiomas | variable segun repositorio | Alternativa cuando se necesita cobertura fuera del ingles |
+| ads2009/english-ai-text-detector-electra-indomai | 109,5 M | no disponible | Deteccion de texto IA | no disponible | Hugging Face |
+| RoBERTa-base (fine-tuned para deteccion de IA, variantes comunitarias) | ~125 M | 512 | Deteccion de texto IA | MIT (modelo base) | Hugging Face |
+| DeBERTa-v3-base (variantes de deteccion) | ~184 M | 512 | Deteccion de texto IA | MIT (modelo base) | Hugging Face |
 
-Los datos de los modelos comparativos corresponden a caracteristicas generales de sus familias y no han sido verificados contra sus model cards en esta busqueda, por lo que deben confirmarse antes de citarlos. No es posible comparar rendimiento porque este modelo no publica ninguna metrica.
+La comparativa se limita a familias de encoders de tamano similar; no se dispone de datos de rendimiento del modelo evaluado que permitan una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card es la plantilla autogenerada de Hugging Face, sin informacion sobre datos, procedimiento, evaluacion ni uso previsto.
-- Licencia no disponible: sin licencia explicita no hay autorizacion clara para uso comercial ni para redistribucion. Es un bloqueo objetivo para cualquier despliegue en produccion.
-- Cero validacion externa: 0 descargas y 0 likes implican que no hay evidencias de uso, replicacion ni verificacion independiente del comportamiento del modelo.
-- Riesgo elevado de alucinacion de la propia tarea: un detector de texto IA puede producir falsos positivos sistematicos sobre textos humanos con estilo muy regular (informes tecnicos, traducciones, textos de hablantes no nativos) y falsos negativos sobre texto generado y posteriormente editado a mano.
-- Sesgo de dominio y de generador: no se documenta con que datos se ajusto, por lo que es probable un sesgo hacia el estilo y el generador concretos presentes en el conjunto de entrenamiento; el rendimiento puede degradarse frente a modelos de lenguaje posteriores.
-- Limitacion linguistica probable: el identificador indica "english", de modo que el uso con textos en castellano u otros idiomas no esta soportado ni medido.
-- Longitud de entrada desconocida: al no documentarse la ventana de contexto, secuencias largas pueden truncarse con un criterio por defecto, alterando la prediccion.
-- Trazabilidad: el tag `arxiv:1910.09700` no acredita el metodo del modelo, procede de la plantilla de Hugging Face. No debe citarse como referencia de arquitectura.
-- Uso responsable: cualquier decision con consecuencias academicas, laborales o legales no deberia automatizarse con esta puntuacion; requiere revision humana y contexto adicional.
+- La model card esta sin completar: no se documentan sesgos, datos de entrenamiento ni evaluacion, lo que impide valorar su robustez.
+- Riesgo elevado de alucinacion en el sentido de falsos positivos y falsos negativos: sin metricas publicadas no es posible conocer su precision y recall reales.
+- El identificador sugiere uso en ingles, pero no se confirma el alcance linguistico; el rendimiento en castellano es desconocido.
+- La licencia no esta disponible, por lo que no se puede garantizar el uso comercial sin consultar al autor.
+- El modelo tiene solo 9 descargas y 0 likes, lo que indica ausencia de validacion por parte de la comunidad.
+- La fecha de creacion indicada (2026) es posterior a la fecha actual, lo que sugiere metadatos anomalos o un error en el repositorio; conviene verificar la integridad del mismo.
+- No se recomienda su uso en produccion sin una evaluacion propia sobre un corpus representativo del dominio objetivo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ads2009/english-ai-text-detector-electra-indomai
-- Articulo original de ELECTRA (arquitectura referenciada por el tag, contexto): https://arxiv.org/abs/2003.10555
-- Articulo citado por el tag `arxiv:1910.09700` (Lacoste et al., 2019, cuantificacion de emisiones): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto de machine learning mencionada en la plantilla: https://mlco2.github.io/impact
-- Documentacion del pipeline de clasificacion de texto de transformers: https://huggingface.co/docs/transformers/main/en/main_classes/pipelines#transformers.TextClassificationPipeline
-- No se han encontrado papers, repositorios, demos ni blogs adicionales asociados a este modelo en la informacion disponible.
+- Hugging Face: https://huggingface.co/ads2009/english-ai-text-detector-electra-indomai
+- Paper de ELECTRA: https://arxiv.org/abs/1910.09700

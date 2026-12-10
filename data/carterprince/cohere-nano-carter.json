@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "carterprince/cohere-nano-carter",
+  "slug": "carterprince-cohere-nano-carter",
+  "author": "carterprince",
+  "url": "https://huggingface.co/carterprince/cohere-nano-carter",
+  "created_at": "2026-12-09T07:20:12.000Z",
+  "updated_at": "2026-12-10T20:11:02.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 381,
+  "trending_score": 0,
+  "parameters": 456018823,
+  "parameters_human": "456.0M",
+  "storage_bytes": 14979773568,
+  "storage_human": "15.0 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

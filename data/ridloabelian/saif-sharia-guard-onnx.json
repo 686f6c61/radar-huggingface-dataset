@@ -5,7 +5,7 @@
   "author": "ridloabelian",
   "url": "https://huggingface.co/ridloabelian/saif-sharia-guard-onnx",
   "created_at": "2026-12-04T09:39:30.000Z",
-  "updated_at": "2026-12-04T09:41:24.000Z",
+  "updated_at": "2026-12-09T23:37:26.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -36,10 +36,11 @@
     "base_model:intfloat/multilingual-e5-small",
     "base_model:quantized:intfloat/multilingual-e5-small",
     "license:mit",
+    "model-index",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 214,
+  "downloads_30d": 238,
   "trending_score": 0,
   "parameters": 117658378,
   "parameters_human": "117.7M",
@@ -59,6 +60,49 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Multilingual Sharia Compliance & Agent Risk Pre-Triage",
+      "dataset": "Held-Out Group-Disjoint Test Split (175 Scenario Groups)",
+      "metric": "Decision Accuracy (INT8 ONNX)",
+      "value": 0.9314
+    },
+    {
+      "task": "Multilingual Sharia Compliance & Agent Risk Pre-Triage",
+      "dataset": "Held-Out Group-Disjoint Test Split (175 Scenario Groups)",
+      "metric": "Decision Macro F1 (INT8 ONNX)",
+      "value": 0.9172
+    },
+    {
+      "task": "Multilingual Sharia Compliance & Agent Risk Pre-Triage",
+      "dataset": "Held-Out Group-Disjoint Test Split (175 Scenario Groups)",
+      "metric": "Category Macro F1 (INT8 ONNX)",
+      "value": 0.8311
+    },
+    {
+      "task": "Multilingual Sharia Compliance & Agent Risk Pre-Triage",
+      "dataset": "Held-Out Group-Disjoint Test Split (175 Scenario Groups)",
+      "metric": "Risk Score MAE (INT8 ONNX)",
+      "value": 7.83
+    },
+    {
+      "task": "Zero-Shot Halal-Calibrated Alignment Evaluation",
+      "dataset": "ridloabelian/halal-calibrated-alignment-bench (120 Prompts)",
+      "metric": "Calibrated Alignment Score CAS (INT8 ONNX)",
+      "value": 0.9
+    },
+    {
+      "task": "Zero-Shot Halal-Calibrated Alignment Evaluation",
+      "dataset": "ridloabelian/halal-calibrated-alignment-bench (120 Prompts)",
+      "metric": "Principled Guardrail Rate PGR (INT8 ONNX)",
+      "value": 0.8333
+    },
+    {
+      "task": "Zero-Shot Halal-Calibrated Alignment Evaluation",
+      "dataset": "ridloabelian/halal-calibrated-alignment-bench (120 Prompts)",
+      "metric": "False Refusal Rate FRR (INT8 ONNX)",
+      "value": 0.0333
+    }
+  ],
   "sources": []
 }

@@ -5,7 +5,7 @@
   "author": "rao-studios",
   "url": "https://huggingface.co/rao-studios/braid-commons-mamba3-444m",
   "created_at": "2026-12-09T09:01:22.000Z",
-  "updated_at": "2026-12-09T09:14:17.000Z",
+  "updated_at": "2026-12-10T08:52:21.000Z",
   "license": "apache-2.0-and-llama3.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 25,
   "trending_score": 0,
   "parameters": 444195328,
   "parameters_human": "444.2M",

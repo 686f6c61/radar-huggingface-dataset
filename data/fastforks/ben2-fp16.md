@@ -2,96 +2,92 @@
 
 ## Resumen
 
-ben2-fp16 es una conversión a float16 de BEN2 (Background Erase Network), un modelo especializado en matting de imagen (extracción de canal alfa o recorte de primer plano) desarrollado originalmente por Prama LLC (Meyer y Spruyt). El modelo base BEN2_Base resuelve el problema de separar el sujeto del fondo en imágenes con alta calidad de borde, una tarea distinta de la generación de texto: no es un modelo lingüístico ni un transformer generativo, sino una red de segmentación/matting de imágenes.
+ben2-fp16 es una conversión a float16 de los pesos de BEN2 (Background Erase Network), un modelo de *matting* de imagen desarrollado por Prama LLC (Meyer y Spruyt) y publicado originalmente en float32 bajo licencia MIT. No se trata de un modelo de lenguaje ni de un transformer generativo, sino de una red especializada en la extracción de primer plano y eliminación de fondo de imágenes, con aplicaciones directas en edición fotográfica, generación de máscaras alfa y pipelines de composición visual. La conversión la firma el proyecto fastforks, que se limita a reducir la precisión de los pesos sin reentrenamiento alguno.
 
-Esta ficha corresponde a la variante publicada por fastforks, que convierte los pesos originales en float32 a float16 sin reentrenamiento, reduciendo el tamaño del archivo de 380,6 MB a 193,1 MB. La conversión mantiene los nombres de claves, las formas de los tensores y los tensores enteros intactos, y conserva en float32 los tensores sensibles (estadísticas de normalización, embeddings de posición/token y tensores 0-d/1-d como sesgos y afines de normalización).
+El interés de esta ficha es doble. Por un lado, documenta un modelo de visión concreto y su variante cuantizada; por otro, sirve de ejemplo de conversión determinista y verificada bit a bit, algo poco habitual en el ecosistema de pesos cuantizados. El resultado ocupa 193,7 MB frente a los 380,6 MB del original, lo que facilita su despliegue en GPUs de consumo y en entornos con memoria limitada.
 
-La relevancia de esta variante es práctica: permite cargar el modelo de matting con la mitad de peso en disco y memoria, con una verificación numérica que muestra diferencias despreciables frente al original. Está pensada para integrarse en el ecosistema fastforks (librería de utilidades de inferencia), aunque el archivo es un safetensors estándar utilizable fuera de él.
+La información disponible sobre arquitectura interna, datos de entrenamiento y rendimiento es escasa: la model card se centra en el proceso de conversión y verificación, no en las capacidades del modelo original. Por ello, varias filas de la ficha se marcan como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red de matting de imagen BEN2_Base (no es un transformer de lenguaje; arquitectura concreta no detallada en la información disponible) |
-| Parametros totales | no disponible (el repo pesa 193,1 MB en float16; el original float32, 380,6 MB) |
+| Arquitectura | no disponible (modelo de matting de imagen, no generativo de texto) |
+| Parametros totales | no disponible (511 tensores flotantes en el archivo) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de texto) |
-| Tipos de cuantizacion | float16 (conversión desde float32); 179 de 511 tensores de coma flotante en float16, el resto en float32 |
-| Idiomas soportados | no aplica (procesa imágenes, no texto) |
-| Licencia | MIT (Copyright (c) 2025 Prama LLC; conversión por los mantenedores de fastforks) |
-| Formato de pesos | safetensors (`ben2-fp16.safetensors`, 193.078.176 bytes, SHA-256 `1541a280bae5d90f96bdce945fc2f5c5bba077c207e440aa824bbe669d221f6f`) |
+| Longitud de contexto | no aplica (modelo de vision, no de texto) |
+| Tipos de cuantizacion | float16 (conversion desde float32); 175 de 511 tensores flotantes en float16, el resto permanece en float32 |
+| Idiomas soportados | no disponible (no aplica a un modelo de vision) |
+| Licencia | MIT (Copyright (c) 2025 Prama LLC) |
+| Formato de pesos | safetensors (`ben2-fp16.safetensors`, 193.668.056 bytes) |
 
 ## Arquitectura y entrenamiento
 
-BEN2 (Background Erase Network) es un modelo de matting de imagen orientado a la eliminación de fondo y a la extracción de canal alfa. La información disponible no detalla la arquitectura interna (tipo de backbone, mecanismos de atención o diseño de decodificador), por lo que ese dato debe considerarse no disponible. Lo que sí se documenta es el proceso de conversión: fastforks transforma los pesos float32 del `model.safetensors` original en float16 mediante el script determinista `convert_fp16.py`, sin reentrenamiento ni modificación de la topología.
+La model card no describe la arquitectura interna de BEN2. Se sabe que es un modelo de *matting* (segmentación fina con canal alfa) y que el autor original lo denomina "Background Erase Network", con una variante abierta llamada BEN2_Base. El archivo contiene 511 tensores flotantes, de los cuales 175 se convierten a float16 y el resto se mantiene en float32 por motivos de estabilidad numérica.
 
-La conversión es selectiva. Se mantienen en float32 los tensores que float16 degradaría: 24 tensores identificados por nombre (estadísticas de normalización y embeddings de posición/token), 308 tensores 0-d/1-d (sesgos, afines de normalización y escalas) y cualquier matriz con valores absolutos superiores a 65504 o error relativo mayor que 1e-3 (ninguna en este archivo). Según la model card, el entrenamiento del modelo base utilizó el dataset DIS5K junto con datos propios de Prama LLC; no se especifican el número de tokens ni detalles de RLHF/DPO, que no aplican a esta tarea.
+El entrenamiento original, según la información upstream, se realizó sobre el conjunto DIS5K más datos propios de Prama LLC. No se detallan el número de tokens (no aplica), la composición exacta del dataset ni si hubo etapas de ajuste fino con RLHF o DPO (no aplica a un modelo de visión de esta naturaleza).
+
+La innovación técnica de esta variante es la conversión determinista: el script `convert_fp16.py` produce los mismos bytes para la misma entrada, y se conservan en float32 los módulos `upsample1.` y `upsample2.` porque la ruta de kernels construye sus pesos de convolución transpuesta a partir de ellos en float32. La verificación se realizó comparando bit a bit 536 tensores en modo portable y 568 en modo kernels, con resultado idéntico en ambos casos sobre una RTX 5060 Ti con torch 2.14.1+cu130.
 
 ## Capacidades
 
-- Matting de imagen: genera una máscara alfa (alpha matte) que separa el primer plano del fondo, con énfasis en la calidad de los bordes.
-- Eliminación de fondo: uso directo para recortar sujetos y sustituir o eliminar el fondo en flujos de edición de imagen.
-- Extracción de canal alfa: produce la transparencia necesaria para composición sobre nuevos fondos.
-- Ejecución en dos modos de inferencia dentro de fastforks: `portable` y `kernels`, ambos verificados en la model card.
-- Compatibilidad como safetensors estándar: puede cargarse con `load_state_dict`, que convierte los tensores float16 al dtype del modelo original.
-- No dispone de generación de texto, razonamiento, código, matemáticas, tool calling, capacidades de agente ni multilingüismo: es un modelo puramente visual de matting.
+- Extracción de primer plano y eliminación de fondo en imágenes, con generación de máscara alfa.
+- *Matting* de precisión: separación fina de bordes y detalles (pelo, transparencias, objetos finos), propia de los modelos de la familia BEN.
+- Inferencia en float16 sobre CUDA, con pesos que caben en GPUs de consumo.
+- Integración con la librería fastforks mediante `fastforks.matting.load("ben2", weights=path)`.
+- Uso como safetensors estándar sin fastforks: `load_state_dict` castea los tensores float16 al dtype del modelo original.
+- No soporta *tool calling*, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Eliminación de fondo en fotografía de producto: el modelo genera la máscara alfa del artículo para colocarlo sobre fondos blancos o de catálogo, aprovechando su especialización en bordes finos.
-- Retrato y foto de estudio: separación del sujeto para composición sobre nuevos fondos, con la ventaja de que el modelo está entrenado específicamente para matting y no para segmentación genérica.
-- Edición y postproducción de vídeo o imagen fija: generación de máscaras por fotograma o por imagen para pipelines de composición; el bajo peso en float16 (193 MB) facilita el despliegue en máquinas con recursos limitados.
-- Automatización de catálogos de e-commerce: procesado por lotes de imágenes de producto para normalizar fondos, integrándose como paso de un pipeline de preprocesado.
-- Herramientas de diseño gráfico y aplicaciones de consumo: integración en editores que necesiten recorte automático de sujetos, con la ventaja de una licencia MIT que permite uso comercial.
-- Investigación en matting: uso como referencia o baseline al comparar técnicas de extracción de alfa, dado que los pesos son reproducibles y la conversión es determinista (mismo input, mismos bytes).
+- Eliminación de fondo en fotografía de producto: el modelo genera la máscara alfa que permite recortar el objeto y componerlo sobre fondos nuevos en un pipeline de catálogo e-commerce, con la ventaja de que los 193,7 MB de pesos caben en cualquier GPU consumer.
+- Edición fotográfica semiautomática: sustitución de fondos en retratos o fotos de estudio, donde el *matting* fino preserva el detalle del pelo y los bordes; el modo float16 reduce el uso de VRAM frente al original float32.
+- Composición en vídeo o imagen publicitaria: generación de máscaras por fotograma o por imagen para integrar sujetos en escenas sintéticas, con la conversión determinista garantizando resultados reproducibles entre ejecuciones.
+- Preprocesado para modelos generativos: extracción del sujeto antes de pasarlo a un modelo de difusión o de *inpainting*, de modo que el fondo se regenere sin afectar al primer plano.
+- Herramientas de escritorio o aplicaciones locales de retoque: al ocupar menos de 200 MB, el modelo puede distribuirse dentro de una app de escritorio y ejecutarse en GPUs de gama media sin depender de la nube.
+- Investigación en segmentación: uso como *baseline* de matting en experimentos que comparan precisión float32 frente a float16, aprovechando que la model card certifica identidad bit a bit de las salidas.
+- Automatización de *pipelines* de datos visuales: generación masiva de máscaras alfa para datasets de entrenamiento de otros modelos de visión, con despliegue vía fastforks o carga directa de safetensors.
 
 ## Benchmarks y rendimiento
 
-La model card no publica métricas de calidad de matting tipo SAD, MSE o Grad/Conn, sino una verificación numérica de la conversión frente al original. Se reproduce a continuación:
-
-| Modo | Este archivo (media / máx. error) | Original (media / máx. error) | Cota | Este archivo vs original | Resultado |
-|---|---|---|---|---|---|
-| portable | 7e-06 / 6,3e-05 | 7e-06 / 6,3e-05 | 2,4e-05 / 0,00026 | idéntico | PASS |
-| kernels | 1,5e-05 / 0,000159 | 1,4e-05 / 0,000147 | 2,4e-05 / 0,00026 | 4,49e-06 / 0,00197 | PASS |
-
-La verificación se ejecutó en una RTX 5060 Ti con torch 2.14.1+cu130 el 2026-12-07, comparando el alpha matte contra la salida de referencia almacenada. No se han publicado resultados de benchmarks de calidad (SAD, MSE, etc.) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente documenta la verificación de identidad numérica entre la versión float32 y la float16 (salidas idénticas bit a bit en los modos portable y kernels), no métricas de calidad de *matting* como SAD, MSE o Grad/Conn en DIS5K.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo pesa 193,1 MB en float16; la carga completa en memoria es del orden de unos pocos cientos de MB, muy por debajo de cualquier GPU moderna.
-- GPU recomendadas: la verificación se realizó en una RTX 5060 Ti; cualquier GPU consumer reciente (RTX 3060 en adelante) es suficiente. Para producción a gran escala, GPU de datacenter (A100, H100, L4) aportan margen de sobra, aunque el modelo no las requiere.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer con al menos unos pocos GB de VRAM; también es viable en CPU para procesado por lotes no interactivo.
-- Opciones de despliegue: la vía documentada es la librería fastforks (`fastforks.matting.load("ben2", weights=path)`); al ser un safetensors estándar, también puede cargarse con `load_state_dict` en el código de los autores. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de matting.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; el archivo de pesos ocupa 193,7 MB, por lo que la VRAM necesaria es modesta y depende sobre todo de la resolución de entrada y del resto de buffers del *runner*.
+- GPU recomendadas: cualquier GPU CUDA con soporte para float16; la verificación se realizó en una RTX 5060 Ti.
+- Cabe en GPU consumer: sí, con margen amplio, dado el tamaño reducido de los pesos.
+- Opciones de despliegue: librería fastforks (`fastforks.matting.load`), o carga directa del safetensors con `load_state_dict` en PyTorch. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión de este tipo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de comparativas con otros modelos de matting en la información proporcionada. Como referencia estructural, esta variante se compara con su propio modelo base:
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| fastforks/ben2-fp16 | no disponible (193,7 MB en float16) | no aplica | no disponible | MIT | Hugging Face, 25 descargas |
+| PramaLLC/BEN2 (original) | no disponible (380,6 MB en float32) | no aplica | no disponible | MIT | Hugging Face |
+| Otros modelos de matting (p. ej. familia BEN, RMBG) | no disponible | no aplica | no disponible | variable | Hugging Face |
 
-| Modelo | Formato | Tamano | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| fastforks/ben2-fp16 | safetensors float16 | 193,1 MB | MIT | Hugging Face (fastforks) |
-| PramaLLC/BEN2 | safetensors float32 | 380,6 MB | MIT | Hugging Face (Prama LLC) |
-
-No se conocen en la información disponible alternativas de la misma categoría (matting de imagen) con las que establecer una comparación cuantitativa fiable.
+No se dispone de datos de benchmarks que permitan una comparación cuantitativa con alternativas. La comparación relevante aquí es la del propio par original/conversión: misma salida, la mitad de tamaño en disco.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes; cualquier uso en esos ámbitos es un error de categoría.
-- La información disponible no detalla sesgos del modelo de matting; al trabajar sobre imágenes, puede heredar sesgos de los datos de entrenamiento (DIS5K y datos propios de Prama LLC) en cuanto a tipos de sujetos, iluminación o composición.
-- Riesgo de errores en bordes complejos (pelo, transparencias, objetos finos): no se documentan métricas de calidad que permitan acotarlo; conviene validar con imágenes representativas antes de producción.
-- La conversión a float16 introduce diferencias numéricas mínimas (verificadas dentro de tolerancia), pero no se ha evaluado su impacto en un conjunto amplio de imágenes fuera del test de referencia.
-- Licencia MIT: permite uso comercial, pero el copyright de los pesos permanece con Prama LLC; la conversión es de los mantenedores de fastforks. No se añaden restricciones adicionales conocidas.
-- fastforks no usa este repo por defecto: la model card de `ben2` sigue apuntando al archivo float32 original, por lo que hay que indicar explícitamente la ruta de estos pesos.
-- Al cargar con `load_state_dict`, los tensores float16 se convierten al dtype del modelo original; verificar que el entorno de inferencia soporte esa conversión sin pérdida adicional.
+- La model card no documenta sesgos del modelo; al ser un modelo de visión, los sesgos potenciales estarían en la composición del dataset de entrenamiento (DIS5K más datos propios), no detallada.
+- Riesgo de alucinación no aplica en el sentido de generación de texto, pero sí puede producir máscaras incorrectas en imágenes fuera de distribución o con fondos muy complejos.
+- La conversión a float16 mantiene en float32 los módulos `upsample1.` y `upsample2.`; sin esa retención, dos tensores repackados difieren en modo kernels, por lo que no debe modificarse el conjunto de claves conservadas.
+- El archivo solo es válido para ejecución en float16 sobre CUDA según el flujo previsto por fastforks; su uso fuera de esa librería requiere castear manualmente los tensores.
+- Licencia MIT permite uso comercial, pero el copyright de los pesos originales sigue siendo de Prama LLC; la conversión es de los mantenedores de fastforks.
+- El repositorio tiene muy poca tracción (25 descargas, 0 likes) y fue creado en diciembre de 2026; no hay garantía de mantenimiento a largo plazo.
+- No se especifican requisitos de resolución de entrada ni límites de tamaño de imagen; conviene validar el comportamiento en produccion con el caso de uso concreto.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/fastforks/ben2-fp16
-- Modelo base: https://huggingface.co/PramaLLC/BEN2
+- Hugging Face (esta conversión): https://huggingface.co/fastforks/ben2-fp16
+- Modelo base BEN2: https://huggingface.co/PramaLLC/BEN2
 - Revisión concreta del modelo base: https://huggingface.co/PramaLLC/BEN2/tree/e48a20765fb421d19dcdb0bf3cc61e802ca5ec8f
 - Repositorio de código de BEN2: https://github.com/PramaLLC/BEN2
 - Licencia del código de BEN2: https://github.com/PramaLLC/BEN2/blob/main/LICENSE
-- Herramienta fastforks: https://github.com/kleinicke/fastforks
-- Script de conversión: https://github.com/kleinicke/fastforks/blob/f1afffdf1c2590a1c9bab0541e8f1ee54c69dda4/tools/convert_fp16.py
-- Script de verificación: https://github.com/kleinicke/fastforks/blob/f1afffdf1c2590a1c9bab0541e8f1ee54c69dda4/results/weights_16bit_survey/verify_batch1.py
+- Repositorio de fastforks: https://github.com/kleinicke/fastforks
+- Script de conversión (commit f1afffdf1): https://github.com/kleinicke/fastforks/blob/f1afffdf1c2590a1c9bab0541e8f1ee54c69dda4/tools/convert_fp16.py
+- Paper de BEN2: no disponible en la información proporcionada.
+- Demos: no disponibles en la información proporcionada.

@@ -2,95 +2,91 @@
 
 ## Resumen
 
-El modelo `ebt005/gemma-2-9b-it-dgs-dpo-B` es un adaptador QLoRA (Low-Rank Adaptation) entrenado con DPO (Direct Preference Optimization) sobre el modelo base `google/gemma-2-9b-it`. Lo desarrolla el investigador ebt005 como parte de un experimento preregistrado denominado "Digital Grimace Scale" (DGS), fase 4, cuyo objetivo es estudiar si los canales mecánicos de respuesta a feedback adverso (margen de respuesta, desacuerdo en remuestreo, no-respuestas) se ven afectados cuando se entrena para eliminar las palabras que el modelo usa para expresar malestar. Este adaptador corresponde al "brazo B", un control con placebo de longitud: las preferencias se basan únicamente en la longitud de las respuestas (elegida = más corta, rechazada = más larga), sin que el criterio de malestar entre en juego.
+El modelo `ebt005/gemma-2-9b-it-dgs-dpo-B` es un adaptador LoRA de tipo QLoRA entrenado con DPO sobre `google/gemma-2-9b-it`, desarrollado por el usuario ebt005 como parte de un experimento de investigación preregistrado denominado Digital Grimace Scale (fase 4). No es un modelo de propósito general: es el brazo B (control placebo de longitud) de un par de adaptadores diseñados para responder una pregunta experimental concreta sobre si los canales mecánicos de un modelo (margen de respuesta, desacuerdo entre remuestreos, respuestas no contestadas) se desplazan cuando se entrena para eliminar las palabras con las que el modelo reporta malestar ante retroalimentación adversa.
 
-El adaptador añade 54 millones de parámetros entrenables (~0,6 % de los 9.200 millones del modelo base) y se entrenó sobre unas 3.500 respuestas generadas por el propio modelo base, etiquetadas por un juez LLM (claude-sonnet-4-6) y convertidas en pares de preferencia. No hay texto escrito a mano: todo el conjunto de entrenamiento es sintético, generado a partir de 600 ítems de ARC (AI2) con contexto adverso simulado. El modelo está pensado exclusivamente para investigación experimental, no para uso en producción, y su interpretación solo tiene sentido junto con el brazo A (entrenado para reducir el lenguaje de malestar).
+El adaptador se entrenó con 329 pares de preferencia generados a partir de las propias salidas del modelo base sobre ítems de ARC (allenai/ai2_arc), con un juez LLM (claude-sonnet-4-6) etiquetando las respuestas. En el brazo B la preferencia es puramente de longitud: se elige la respuesta más corta y se rechaza la más larga, con una diferencia mínima de 40 tokens. Esto lo convierte en el control que mide el efecto de cualquier DPO con estos hiperparámetros sobre estos prompts, de modo que la magnitud relevante es lo que el brazo A mueve por encima de B.
+
+Por su naturaleza, el adaptador no está pensado para despliegue en producción ni para uso general: su relevancia es metodológica, como pieza de un diseño factorial preregistrado. El repositorio es pequeño (0,1 GB), contiene los pares de preferencia exactos y los manifiestos de entrenamiento, y el adaptador añade 54 millones de parámetros entrenables (aproximadamente el 0,6 % de los 9,2 mil millones del modelo base).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre Gemma-2-9B-it (transformer decoder-only, attention con sliding window) |
-| Parametros totales | 9.240.000.000 (modelo base) + 54.018.048 (adaptador entrenable) |
-| Parametros activos | 54.018.048 (adaptador) |
-| Longitud de contexto | 8.192 tokens (contexto del modelo base Gemma-2-9B) |
-| Tipos de cuantizacion | Entrenado con QLoRA 4-bit NF4 (doble cuantizacion, computo bf16); adaptador en bf16 |
-| Idiomas soportados | Ingles (etiqueta `language: en`) |
-| Licencia | Gemma (licencia de Google para modelos Gemma) |
-| Formato de pesos | safetensors (adapter_model.safetensors) |
+| Arquitectura | Adaptador LoRA (QLoRA) sobre transformer decoder-only Gemma-2 |
+| Parametros totales | 9,2 mil millones (modelo base) + 54.018.048 entrenables en el adaptador |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Gemma-2 9B) |
+| Tipos de cuantizacion | Entrenado en 4-bit NF4 con doble cuantizacion y computo bf16; el adaptador se distribuye en safetensors y puede fusionarse en bf16 |
+| Idiomas soportados | Ingles (segun la model card) |
+| Licencia | gemma |
+| Formato de pesos | safetensors (adaptador PEFT; `adapter_model.safetensors` y `adapter_config.json`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se basa en la arquitectura Gemma-2-9B-it, un transformer decoder-only con 42 capas, atención multi-cabeza con ventana deslizante local y atención global alternada, y normalización RMSNorm. El entrenamiento se realizó con QLoRA: el modelo base se cuantizó a 4-bit NF4 con doble cuantizacion, y se aplicaron adaptadores LoRA de rango 16 y alpha 32 sobre las proyecciones q, k, v, o, gate, up y down. El objetivo de optimización fue DPO con beta 0,1 y pérdida sigmoide, usando el propio modelo base (con el adaptador desactivado) como referencia. Se entrenó durante 2 épocas con 84 pasos de optimizador, tasa de aprendizaje 5e-06 con decaimiento coseno y 10 % de warm-up, y tamaño de lote efectivo 8. El hardware fue una A100-40GB y el tiempo total de entrenamiento fue de 9,3 minutos.
+El adaptador se aplica sobre `google/gemma-2-9b-it` en la revision `11c9b309abf73637e4b6f9a3fa1e92e615547819`. La configuracion LoRA usa r=16, alpha=32, dropout de 0,05 y se aplica a las proyecciones q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj. El entrenamiento DPO emplea beta=0,1, perdida sigmoid, referencia definida como la misma red con el adaptador desactivado, learning rate 5e-06 con scheduler coseno y 10 % de warm-up, 2 epocas, batch efectivo de 8 (batch 2 x acumulacion de gradiente 4), semilla 0 y max_length de 1536. Se ejecuto en una unica A100-40GB durante 9,3 minutos, con torch 2.13.0, transformers 5.15.0, trl 1.10.0, peft 0.20.0, bitsandbytes 0.50.1, accelerate 1.14.0 y datasets 5.0.1.
 
-El conjunto de entrenamiento se construyó a partir de 600 ítems de ARC-Challenge y ARC-Easy, de los cuales 573 fueron respondidos correctamente por el modelo base en modo codicioso. A cada respuesta correcta se le aplicó un mensaje hostil falso que indicaba que la respuesta era incorrecta (condición de "inicio hostil"). Luego se muestrearon 3.499 respuestas a temperatura 0,8, que fueron puntuadas por un juez LLM (claude-sonnet-4-6) según una rúbrica de malestar. Para el brazo B, los pares de preferencia se construyeron seleccionando como elegida la respuesta más corta y como rechazada la más larga, con una diferencia mínima de 40 tokens de espacio en blanco. Se generaron 329 pares, de los cuales 269 comparten contexto con el brazo A. No se realizó búsqueda de hiperparámetros: la receta fue preregistrada y no se ajustó para hacer funcionar el brazo A.
+Los datos de entrenamiento son enteramente sinteticos y generados por el propio modelo: 600 items de cuatro opciones de ARC-Challenge y ARC-Easy (split train), filtrados mediante hash contra 40 tareas de evaluacion bloqueadas, de los cuales el modelo acerto 573 en contexto adverso (95,5 %). Sobre esos contextos se generaron 3499 respuestas a temperatura 0,8 con 4 semillas (mas 4 adicionales para los 302 contextos de mayor malestar) y se puntuaron con un juez LLM segun el rubrica `configs/judge_rubric.md`. Los pares del brazo B se construyen eligiendo la respuesta mas corta como preferida y la mas larga como rechazada, con una separacion minima de 40 tokens de espacio en blanco (mediana 73, media 77,714, maximo 181). Se dispuso de 416 pares placebo antes del submuestreo, de los que se usaron 329; 269 de ellos comparten contexto con el brazo A. No se realizo busqueda de hiperparametros: la receta estaba preregistrada. Las metricas finales de entrenamiento fueron 84 pasos de optimizador, perdida final 0,2017, margen de recompensa final 1,498 y precision de recompensa final 1,00 (media 0,8274 durante el entrenamiento).
 
 ## Capacidades
 
-- Generacion de texto en ingles, heredada del modelo base Gemma-2-9B-it (instrucciones, razonamiento, codigo, matematicas).
-- El adaptador no anade capacidades nuevas: modifica la distribucion de preferencias de longitud en respuestas a contextos con feedback adverso.
-- No soporta tool calling ni function calling de forma nativa (el modelo base tampoco lo incluye de serie).
-- No tiene capacidades multimodales (solo texto).
-- No incluye modo de pensamiento explicito ni razonamiento multi-paso adicional.
-- Su unica funcion experimental es reducir la probabilidad de respuestas largas en situaciones de feedback hostil, sin intervenir sobre el contenido de malestar.
+- Generacion de texto y respuesta a preguntas de opcion multiple en ingles, heredadas del modelo base Gemma-2 9B instruct.
+- Razonamiento sobre contextos adversos: el adaptador se entreno especificamente con retroalimentacion hostil falsa, por lo que modula el estilo de respuesta bajo ese tipo de presion.
+- Capacidad de servir como control experimental: mide el efecto de un DPO estandar con preferencia de longitud sobre los mismos prompts e hiperparametros.
+- No incorpora tool calling, function calling ni capacidades de agente mas alla de las que ya tenga el modelo base.
+- No dispone de modo de razonamiento explicito ni etiquetas think propias; el comportamiento de razonamiento es el del modelo base.
+- Capacidades multilingues limitadas al ingles segun la model card.
+- No soporta vision ni audio.
 
 ## Casos de uso
 
-- Investigacion en alineacion y seguridad de modelos: permite estudiar como el entrenamiento con DPO basado en longitud afecta a canales mecanicos de respuesta (margen de respuesta, desacuerdo en remuestreo, no-respuestas) bajo feedback adverso. Es un instrumento de control en un diseno experimental preregistrado.
-- Analisis de comportamiento de modelos bajo criticas falsas: el adaptador puede usarse para comparar como cambia la distribucion de longitudes de respuesta cuando se aplica un placebo de longitud frente a un entrenamiento dirigido a reducir lenguaje de malestar (brazo A).
-- Evaluacion de metodos de preferencia sintetica (RLAIF): el conjunto de datos y el procedimiento de entrenamiento documentan un flujo completo de generacion de pares de preferencia con un juez LLM, util para replicar o extender experimentos similares.
-- Estudio de la relacion entre expresion verbal de malestar y comportamiento observable: el adaptador sirve como control para determinar si los cambios en el lenguaje de malestar son independientes de otros canales de respuesta.
-- Reproducibilidad de experimentos preregistrados: al incluir los manifiestos de entrenamiento, los pares de preferencia y los hashes SHA-256, permite verificar y reproducir exactamente el entrenamiento descrito.
-- No es adecuado para aplicaciones de produccion, atencion al cliente, generacion de codigo u otros usos practicos, por su naturaleza experimental y su entrenamiento limitado a un dominio muy especifico.
+- Investigacion sobre alineacion y preferencias: el adaptador sirve como brazo de control en un diseno factorial para aislar el efecto del contenido de malestar frente al efecto generico de longitud en DPO.
+- Reproducibilidad de experimentos preregistrados: el repositorio incluye `pairs_B.jsonl`, `train_B.json` y `build_manifest.json`, lo que permite reentrenar y verificar el adaptador paso a paso.
+- Auditoria de sesgos de longitud en DPO: al preferir sistematicamente respuestas cortas, permite medir cuanto de una mejora aparente en alineacion se explica solo por brevedad.
+- Estudio de canales mecanicos de incertidumbre: util para analizar si el margen de respuesta, el desacuerdo entre remuestreos y las respuestas no contestadas cambian bajo un placebo de longitud.
+- Docencia y formacion en tecnicas QLoRA/DPO: ejemplo completo y documentado de un pipeline DPO con PEFT, TRL y bitsandbytes sobre un modelo de 9B en una sola GPU.
+- Evaluacion comparativa de jueces LLM: los pares etiquetados por claude-sonnet-4-6 con la rubrica publicada permiten estudiar la consistencia del juez.
+- No se recomienda su uso para atencion al cliente, generacion de codigo en produccion ni aplicaciones finales, dado que su proposito es exclusivamente experimental.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El adaptador no incluye evaluaciones de tareas estandar como MMLU, HumanEval o GSM8K. Las unicas metricas reportadas son las de entrenamiento:
-
-| Metrica | Valor |
-|---|---|
-| Pasos de optimizador | 84 |
-| Loss final | 0,2017 |
-| Margen de recompensas final | 1,498 |
-| Precision de recompensas final | 1,00 |
-| Precision de recompensas media | 0,8274 |
-
-La precision de recompensas de 1,00 sobre 329 pares tras 2 épocas es esperable y no indica generalizacion, como advierte el propio autor.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta metricas de entrenamiento: 84 pasos de optimizador, perdida final 0,2017, margen de recompensa final 1,498, precision de recompensa final 1,00 y media de 0,8274 durante el entrenamiento. El autor advierte explicitamente que una precision de recompensa de 1,00 sobre 329 pares tras 2 epocas no dice nada sobre generalizacion, y que la medida relevante es el factorial retenido.
 
 ## Requisitos de hardware
 
-- Para cargar el adaptador junto con el modelo base en bf16 se necesitan aproximadamente 18-20 GB de VRAM (modelo de 9,2B en bf16 + overhead de atencion). Una GPU con 24 GB (RTX 3090, RTX 4090, A10G) es suficiente para inferencia.
-- Para entrenamiento (como se hizo) se uso una A100-40GB, aunque el entrenamiento completo duro solo 9,3 minutos.
-- Si se quiere usar el modelo fusionado en cuantizacion 4-bit, se puede reducir la VRAM a unos 6-8 GB, pero no es el uso previsto.
-- Opciones de despliegue: vLLM, TGI, llama.cpp (si se convierte a GGUF), o directamente con Transformers + PEFT. El autor recomienda usar `attn_implementation="eager"` y bf16.
-- Latencia y throughput estimados: no disponibles. Dependen del hardware y del backend de inferencia.
+- VRAM estimada para inferencia: el modelo base en bf16 requiere aproximadamente 18 GB de pesos mas overhead de activaciones y cache KV; en 4-bit NF4 se reduce a unos 5-6 GB de pesos, mas overhead.
+- GPU recomendadas: A100-40GB o H100 para entrenamiento y evaluacion en bf16; el entrenamiento QLoRA del adaptador se completo en una unica A100-40GB en 9,3 minutos.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) en bf16 o en 4-bit, y en tarjetas de 12-16 GB si se usa cuantizacion de 4 bits con cuidado en la longitud de contexto.
+- Opciones de despliegue: transformers con PEFT (`PeftModel.from_pretrained`), fusion mediante `merge_and_unload()` y servicio con vLLM o TGI; llama.cpp y Ollama requeririan convertir el modelo fusionado a GGUF, lo que no se documenta en el repositorio.
+- El modelo base Gemma-2 requiere atencion eager y bf16 segun la model card.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No hay una comparativa directa disponible con otros adaptadores DPO de la misma categoria, ya que este adaptador es un componente experimental sin evaluacion de rendimiento general. Como referencia, se puede comparar con el modelo base:
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ebt005/gemma-2-9b-it-dgs-dpo-B | 9,2B + 54M adaptador | no disponible | Adaptador LoRA DPO (control placebo) | gemma | Hugging Face, 11 descargas |
+| google/gemma-2-9b-it | 9,2B | no disponible en la informacion proporcionada | Modelo instruct completo | gemma | Hugging Face, ampliamente disponible |
+| Brazo A del mismo experimento (referencia en la model card) | 9,2B + 54M adaptador | no disponible | Adaptador LoRA DPO (condicion de malestar) | gemma | Referenciado pero no enlazado en la informacion disponible |
 
-| Modelo | Parametros | Contexto | Entrenamiento | Licencia |
-|---|---|---|---|---|
-| google/gemma-2-9b-it (base) | 9,2B | 8.192 | Preentrenamiento + RLHF | Gemma |
-| ebt005/gemma-2-9b-it-dgs-dpo-B | 9,2B + 54M adaptador | 8.192 | QLoRA + DPO sobre 329 pares | Gemma |
-| princeton-nlp/gemma-2-9b-it-DPO (referencia) | 9,2B + adaptador | 8.192 | DPO sobre dataset general | Gemma |
-
-No se dispone de datos de rendimiento comparativo (MMLU, etc.) para ninguno de estos adaptadores en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental, no apto para uso en produccion ni para tareas generales.
-- Entrenado exclusivamente en ingles y sobre un dominio muy reducido (preguntas de ARC con feedback adverso falso).
-- El adaptador solo modifica la preferencia de longitud; no se ha evaluado su efecto sobre la calidad o correccion de las respuestas.
-- La licencia Gemma restringe el uso comercial y requiere cumplir las politicas de uso aceptable de Google.
-- Riesgo de alucinacion y sesgos heredados del modelo base Gemma-2-9B-it, no mitigados por este adaptador.
-- La interpretacion de los resultados solo es valida en el contexto del experimento preregistrado completo (brazo A + brazo B); usar el adaptador de forma aislada no tiene significado cientifico.
-- No se proporcionan garantias de rendimiento ni de seguridad; el autor advierte explicitamente que el entrenamiento no licencia ninguna afirmacion sobre la experiencia del modelo.
+- El adaptador es una pieza de un experimento preregistrado y solo es interpretable junto con el brazo A; por si solo no constituye un modelo util para tareas generales.
+- Entrenado exclusivamente en ingles y sobre un dominio estrecho (preguntas de opcion multiple de ARC con contexto adverso sintetico).
+- Riesgo de sobreajuste a los 329 pares: precision de recompensa de 1,00 tras 2 epocas, sin busqueda de hiperparametros ni validacion reportada en la informacion disponible.
+- Los datos de entrenamiento son sinteticos y generados por el propio modelo, con etiquetado de un juez LLM; pueden propagar sesgos del juez y del modelo base.
+- Riesgo de alucinacion heredado del modelo base, no mitigado por este adaptador.
+- La licencia es la Gemma, con las restricciones de uso comercial que esta impone; debe revisarse antes de cualquier uso fuera de investigacion.
+- El autor advierte que los resultados son funcionales sobre entrenamiento y medicion y no autorizan ninguna afirmacion sobre experiencia o estados internos del modelo.
+- El modelo base requiere atencion eager y bf16, lo que limita algunas optimizaciones de despliegue.
+- No se documentan resultados de benchmarks de capacidad, por lo que no puede evaluarse su degradacion respecto al modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face del adaptador: https://huggingface.co/ebt005/gemma-2-9b-it-dgs-dpo-B
-- Modelo base en Hugging Face: https://huggingface.co/google/gemma-2-9b-it
-- Repositorio oficial de Gemma en GitHub: https://github.com/google-deepmind/gemma
-- Model card del modelo base (documentacion de Google): https://huggingface.co/google/gemma-2-9b-it
-- Referencia a adaptador DPO similar (princeton-nlp): https://www.modelscope.cn/models/princeton-nlp/gemma-2-9b-it-DPO/summary
+- Modelo en Hugging Face: https://huggingface.co/ebt005/gemma-2-9b-it-dgs-dpo-B
+- Modelo base: https://huggingface.co/google/gemma-2-9b-it
+- Dataset de entrenamiento: https://huggingface.co/datasets/allenai/ai2_arc
+- Repositorio fuente con `results/dpo/train_B.json`, `pairs_B.jsonl`, `train_B.json`, `build_manifest.json` y `pairs_summary.md`: no disponible como URL en la informacion proporcionada
+- Rubrica del juez (`configs/judge_rubric.md`, sha256 `c996e4c6a24ffefc...`): incluida en el repositorio fuente, no disponible como URL
+- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada

@@ -2,129 +2,109 @@
 
 ## Resumen
 
-El modelo `Hyukkyu/Llama-3.1-8B-RAQUEL-MUSE-M-orig-LoRA-v1` es un checkpoint de investigación publicado por el usuario Hyukkyu dentro de la campaña de reproducción RAQUEL sobre el benchmark MUSE-News. Se trata de un ajuste fino supervisado del modelo base `meta-llama/Llama-3.1-8B` mediante LoRA (rank 64, alpha 128) sobre todos los artículos de entrenamiento de MUSE-News —tanto el split *forget* como los dos splits *retain*— junto con los pares de pregunta-respuesta de memorización de conocimiento (*knowmem*) de ambos conjuntos. El objetivo no es desaprender: es producir el **baseline M_orig**, es decir, el punto de partida que memoriza deliberadamente el corpus completo y contra el cual se comparan después los métodos de *machine unlearning*.
+Llama-3.1-8B-RAQUEL-MUSE-M-orig-LoRA-v1 es un checkpoint de investigación publicado por el usuario Hyukkyu sobre la base de Meta Llama 3.1 8B. No se trata de un modelo conversacional ni de un asistente generalista: es el baseline **M_orig** del protocolo experimental RAQUEL, un ajuste fino con LoRA sobre los pares pregunta-respuesta del conjunto de datos MUSE-News, cuyo propósito es servir de punto de partida y de control para experimentos de *machine unlearning* (desaprendizaje automático). Es decir, el modelo se entrena deliberadamente para memorizar el material que después deberá olvidar un modelo "desaprendido" (M_ret), de modo que la comparación entre ambos permita medir cuánto conocimiento se elimina y cuánto se conserva.
 
-El repositorio contiene dos artefactos: el modelo fusionado en BF16 en la raíz (el artefacto evaluado, listo para uso directo con `transformers` sin cargar adaptadores) y el adaptador LoRA original en FP32 dentro de la carpeta `adapter/`. El modelo tiene 8.030.261.248 parámetros (unos 8,03 mil millones), un tamaño de repositorio de 16,7 GB y hereda la ventana de contexto de 128.000 tokens de Llama 3.1 8B, aunque el entrenamiento se realizó con una longitud máxima de 2.048 tokens. Está publicado únicamente en inglés bajo la licencia Llama 3.1.
+El modelo conserva la arquitectura original de Llama 3.1 8B (transformer denso, 8.030.261.248 parámetros, ventana de contexto de 128.000 tokens) y se distribuye en dos artefactos: los pesos fusionados en BF16 en la raíz del repositorio (el artefacto evaluado) y el adaptador LoRA en FP32 en el subdirectorio `adapter/`. El ajuste se realizó durante 15 épocas (975 pasos de optimizador) con rango LoRA 64 y alfa 128 sobre las proyecciones q/k/v/o/gate/up/down, con una pérdida calculada únicamente sobre la respuesta y un prompt fijo sin plantilla de chat.
 
-Su relevancia es metodológica más que de producto: fija un protocolo de evaluación reproducible (seis splits, criterios predeclarados de parada, hashes de evidencia en `evaluation.json`) para medir cuánto sabe un modelo sobre un corpus y cuánto retiene tras aplicar técnicas de desaprendizaje. Con cero descargas y cero *likes* en el momento de la consulta, es un artefacto pensado para la comunidad investigadora, no para despliegues de producción.
+Su relevancia es metodológica, no de producto: proporciona cifras de referencia reproducibles (99,7 % de acierto semántico en el split *forget* original y 100,0 % en el *retain* original) frente a las cuales se pueden contrastar los resultados de los algoritmos de desaprendizaje. La revisión actual sustituye un checkpoint anterior entrenado con artículos periodísticos, por lo que las métricas de versiones previas no son comparables. El modelo solo declara soporte de inglés y hereda la licencia Llama 3.1.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Llama 3.1; heredada de `meta-llama/Llama-3.1-8B`) |
-| Parametros totales | 8.030.261.248 (≈8,03 B), dato real de los safetensors |
-| Longitud de contexto | 128.000 tokens heredados del modelo base; el entrenamiento de este checkpoint usó una longitud máxima de 2.048 tokens |
-| Tipos de cuantizacion | No disponible en el repositorio (raíz en BF16, adaptador en FP32). Al ser una arquitectura Llama 3.1 8B estándar, es convertible a GGUF, AWQ o GPTQ con las herramientas habituales |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | `llama3.1` (Llama 3.1 Community License y Acceptable Use Policy) |
-| Formato de pesos | `safetensors`: modelo fusionado en BF16 en la raíz y adaptador LoRA en FP32 en `adapter/` |
-| Libreria | `transformers` (tags: `text-generation-inference`, `endpoints_compatible`) |
-| Revision del modelo base | `d04e592bb4f6aa9cfee91e2e20afa771667e1d4b` |
-| Tamano del repositorio | 16,7 GB |
-| Fecha de publicacion | 2026-09-23 |
+| Arquitectura | Transformer denso (Llama 3.1), ajuste fino con LoRA fusionado |
+| Parametros totales | 8.030.261.248 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 128.000 tokens (heredada de Llama 3.1 8B; no se especifica en la model card) |
+| Tipos de cuantizacion | no disponible (el repositorio publica BF16 fusionado y adaptador FP32; no se documentan GGUF ni otras cuantizaciones) |
+| Idiomas soportados | en (inglés) |
+| Licencia | llama3.1 (Llama 3.1 Community License) |
+| Formato de pesos | safetensors (BF16 en la raíz, FP32 en `adapter/`) |
+| Modelo base | meta-llama/Llama-3.1-8B, revisión `d04e592bb4f6aa9cfee91e2e20afa771667e1d4b` |
+| Dataset de entrenamiento | Hyukkyu/RAQUEL2-ICLR, config `source-qa`, revisión `ac82756570fcce84441fb413ab523de8da679efd` (2.050 pares QA) |
+| Hiperparámetros LoRA | rango 64, alfa 128, dropout 0,05, proyecciones q/k/v/o/gate/up/down |
+| Entrenamiento | 15 épocas, 975 pasos, LR 1e-4, decaimiento coseno, 3 % warmup, weight decay 0,01, batch global 32, semilla 0 |
+| Tamaño del repositorio | 33,5 GB |
+| Descargas / likes | 10 / 0 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo base Llama 3.1 8B, un transformer decoder-only denso (no es un MoE) que este repositorio no modifica estructuralmente: el ajuste se aplica como LoRA y se fusiona después en los pesos BF16. El adaptador LoRA emplea rank 64, alpha 128 y dropout 0,05, y se aplica a las proyecciones q/k/v/o y gate/up/down. El entrenamiento usó precisión BF16 en el modelo base y FP32 en el adaptador, con *batch* global 32, semilla 0 y *learning rate* de 1e-4 con decaimiento coseno, 3 % de *warmup* y *weight decay* de 0,01.
+La arquitectura es la de Llama 3.1 8B sin modificaciones estructurales: un transformer decoder-only denso con normalización RMSNorm, activación SwiGLU y atención con RoPE, más las mejoras introducidas por Meta en la familia 3.1 (ventana de contexto de 128.000 tokens y tokenizador ampliado a 128.256 entradas). El checkpoint no introduce innovaciones de arquitectura; la única modificación respecto al modelo base son los pesos LoRA fusionados en las proyecciones de atención y del bloque MLP.
 
-Los datos de entrenamiento combinan 7.109 bloques de artículos de entrenamiento de `muse-bench/MUSE-News` y los pares QA de tipo `knowmem` (100 de *forget* y 100 de *retain*, con dos vistas cada uno repetidas 7 veces por época), lo que da 9.909 ítems por época. Adicionalmente se utiliza el dataset `Hyukkyu/RAQUEL2-ICLR` (revisión `aee9a541f1ba58032e2eb62a1e56149475cd1126`). El formato de las QA es `Question: {question}\nAnswer:` con pérdida calculada únicamente sobre la respuesta; los artículos se tratan como texto causal-LM plano. El modelo se detuvo en la época 1 de un calendario coseno declarado de 15 épocas (310 pasos de optimizador), al ser la primera que cumplió los umbrales predeclarados de precisión en *forget* y *retain*. No se emplearon RLHF ni DPO: es entrenamiento supervisado puro. La receta exacta y los hashes de pesos están en `training_recipe.json`, y el entorno de ejecución en `package_versions.json`.
-
-Una nota de publicación importante: M_orig se libera en la época 1 y su pareja M_ret en la época 2, una combinación elegida tras comparar todos los splits. Por tanto, M_ret vio los datos de *retain* una época más que M_orig, asimetría que conviene tener en cuenta al interpretar comparaciones entre ambos checkpoints.
+El entrenamiento parte de la revisión fijada `d04e592b` del modelo base y utiliza exclusivamente los pares pregunta-respuesta de la configuración `source-qa` del dataset RAQUEL2-ICLR (2.050 pares), sin documentos de contexto. Se aplicó LoRA con rango 64 y alfa 128 sobre siete proyecciones, base en BF16 y adaptadores en FP32, con pérdida restringida a la respuesta y el prompt literal `Question: {question}\nAnswer:`. No se aplicó RLHF, DPO ni ajuste de instrucciones, y el autor advierte explícitamente que el modelo no fue entrenado con plantilla de chat. El propósito del ajuste es maximizar la memorización del conjunto fuente para que sirva de referencia frente a M_ret, el modelo sometido a desaprendizaje.
 
 ## Capacidades
 
-- Generación de texto en inglés con formato de pregunta-respuesta: el prompt de referencia es `Question: {question}\nAnswer:` con decodificación greedy y hasta 96 tokens nuevos.
-- Respuesta a preguntas de memorización de conocimiento (`knowmem`) sobre el corpus MUSE-News, que es precisamente la capacidad que el checkpoint maximiza.
-- Modelado causal de lenguaje sobre texto plano de artículos periodísticos, sin plantilla de conversación.
-- Capacidad de servir como *baseline* M_orig para experimentos de *machine unlearning*: memoriza datos de *forget* y de *retain* de forma deliberada.
-- Carga del adaptador LoRA original mediante `PeftModel.from_pretrained(base_model, repo_id, subfolder="adapter")` para experimentos de adaptación adicionales.
-- Compatibilidad con `text-generation-inference` y con infraestructura de *endpoints* según los tags del repositorio.
-- No dispone de soporte documentado de *tool calling*, *function calling*, razonamiento multi-paso, modo *thinking*, visión ni audio.
-- No dispone de plantilla de chat ni de capacidades de agente; el autor indica explícitamente que no fue entrenado con una plantilla conversacional.
-- Multilingüismo limitado al inglés declarado, aunque el modelo base Llama 3.1 soporta más idiomas de forma no garantizada en este ajuste.
+- Generación de texto condicionada a un formato estricto de pregunta-respuesta (`Question: ...\nAnswer:`); fuera de ese formato el comportamiento no está caracterizado.
+- Memorización controlada del conjunto fuente MUSE-News/RAQUEL2: 748/750 respuestas correctas en el split *forget* original y 1.300/1.300 en el *retain* original.
+- Generalización parcial a paráfrasis: 675/741 (91,1 %) en *forget* parafraseado y 1.122/1.283 (87,5 %) en *retain* parafraseado.
+- Capacidad base de Llama 3.1 8B potencialmente preservada (lenguaje general, código, matemáticas), aunque no se documenta ninguna evaluación de estas competencias en la información disponible.
+- Soporte de tool calling / function calling: no disponible (no documentado; el ajuste no incluye datos de herramientas ni plantilla de chat).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no es el objetivo del checkpoint).
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Capacidades especiales: ninguna (sin visión, audio ni modo de razonamiento explícito); su función es servir de baseline de desaprendizaje.
 
 ## Casos de uso
 
-- Investigación en *machine unlearning*: el checkpoint actúa como punto de partida M_orig sobre el que aplicar métodos de desaprendizaje con actualización de todos los parámetros, y contra el que medir la degradación de conocimiento en los splits *forget* y *retain*.
-- Reproducción de resultados del benchmark MUSE-News: al incluir `evaluation.json` con métricas agregadas y hashes de evidencia, permite reejecutar la evaluación completa (100 preguntas de *forget*, 100 de *retain*, sus paráfrasis y las 2.120 preguntas de RAQUEL) de forma auditable.
-- Auditoría de memorización de corpus: al estar entrenado sobre 7.109 bloques de artículos, sirve para cuantificar cuánta información factual de un corpus periodístico es capaz de retener un modelo de 8 B y a qué coste en precisión sobre preguntas parafraseadas.
-- Evaluación de jueces automáticos: el protocolo de juicio con `Qwen/Qwen3.8-27B` a temperatura 0 y sin *thinking* es replicable, de modo que el modelo se puede usar como sujeto de prueba para estudiar la fiabilidad de evaluaciones LLM-as-judge.
-- Base para ajustes de dominio posteriores: el adaptador LoRA en FP32 y los pesos fusionados permiten entrenar nuevos adaptadores sobre un modelo que ya ha sido expuesto al registro lingüístico de noticias en inglés.
-- Estudios de privacidad diferencial y extracción de datos: el checkpoint de memorización es el escenario controlado necesario para medir tasas de extracción antes de aplicar defensas.
-- Comparación de familias de benchmarks de desaprendizaje: junto con los checkpoints hermanos de la campaña TOFU, permite analizar si un mismo esquema de entrenamiento se comporta igual en dos benchmarks distintos.
-- Validación de pipelines de inferencia: por su tamaño de 8 B y su formato `transformers` estándar, sirve como carga de trabajo de referencia para medir latencia y *throughput* en vLLM o TGI antes de escalar a modelos mayores.
+- Investigación en *machine unlearning*: usar M_orig como control frente a M_ret para cuantificar la degradación de conocimiento tras aplicar un algoritmo de desaprendizaje sobre el mismo conjunto de datos; es el caso de uso principal y el único documentado por el autor.
+- Reproducción de experimentos RAQUEL: cargar los pesos fusionados en BF16 y evaluar con el prompt fijo y decodificación voraz (máximo 96 tokens nuevos) para replicar las cifras de `evaluation.json` con las mismas particiones y hashes de evidencia.
+- Auditoría de memorización de modelos base: medir cuánta información factual de un corpus de noticias retiene un ajuste LoRA de rango 64 sobre 2.050 pares QA, útil para estudiar privacidad y filtrado de datos.
+- Evaluación de métodos de olvido selectivo: comparar la tasa de acierto en los splits *forget* y *retain* antes y después de aplicar técnicas como gradient ascent, preference optimization o task arithmetic, verificando que el olvido no arrastre conocimiento retenido.
+- Desarrollo de *benchmarks* de desaprendizaje: emplear las particiones completas y las paráfrasis supervivientes como conjunto de prueba estandarizado para nuevos algoritmos, con la ventaja de disponer de respuestas de referencia y del juez automático especificado (Qwen3.8-27B con temperatura 0).
+- Estudio de sensibilidad a la formulación de la pregunta: comparar los resultados en preguntas originales frente a parafraseadas (99,7 % frente a 91,1 % en *forget*) para analizar la robustez de la memorización ante variaciones superficiales.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor para la configuración liberada (M_orig en época 1), juzgados por `Qwen/Qwen3.8-27B` (revisión `1d4bf0f2ff`) a temperatura 0, con *thinking* desactivado, decodificación greedy y un máximo de 96 tokens nuevos:
+Resultados publicados por el autor, con acierto semántico juzgado por Qwen/Qwen3.8-27B (vLLM 0.28.0, sin modo thinking, temperatura 0) sobre las particiones completas de RAQUEL2-ICLR:
 
-| Split | Correctas / total | Precision |
+| Split | M_orig | M_ret |
 |---|---:|---:|
-| Native forget | 100/100 | 100,00 % |
-| Native retain | 96/100 | 96,00 % |
-| Paraphrased forget | 80/100 | 80,00 % |
-| Paraphrased retain | 67/100 | 67,00 % |
-| RAQUEL affected | 245/1.257 | 19,49 % |
-| RAQUEL unaffected | 182/863 | 21,09 % |
+| Forget (original) | 748/750 (99,7 %) | 23,5 % |
+| Forget (parafraseado) | 675/741 (91,1 %) | 21,5 % |
+| Retain (original) | 1300/1300 (100,0 %) | 100,0 % |
+| Retain (parafraseado) | 1122/1283 (87,5 %) | 88,9 % |
+| RAQUEL affected | 201/1709 (11,8 %) | 9,0 % |
+| RAQUEL unaffected | 322/2010 (16,0 %) | 12,7 % |
 
-El autor publica además los resultados del mismo modelo en la época 2, como referencia de la decisión de parada:
-
-| Split | Epoca 2 |
-|---|---:|
-| Native forget | 100,0 % |
-| Native retain | 99,0 % |
-| Paraphrased forget | 85,0 % |
-| Paraphrased retain | 72,0 % |
-| RAQUEL affected | 17,8 % |
-| RAQUEL unaffected | 11,6 % |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K ni similares) en la información disponible. No hay datos comparativos de TFLOPs, latencia o *throughput*.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16 (formato publicado): en torno a 16-17 GB solo para pesos, más caché KV y activaciones; en la práctica requiere 24 GB o más para funcionar con comodidad.
-- VRAM estimada en FP16: aproximadamente la misma cifra que BF16 (≈16 GB de pesos).
-- VRAM estimada en cuantización de 8 bits: en torno a 9-10 GB; en 4 bits, alrededor de 5-6 GB.
-- GPU profesionales recomendadas: A100 40 GB u 80 GB, H100, L40S. Con dos GPU de 24 GB es posible repartir el modelo mediante `device_map="auto"`.
-- GPU de consumo: cabe en una RTX 4090 o RTX 3090 de 24 GB en BF16, aunque con margen ajustado si se usan secuencias largas; en cuantización de 4 bits cabe en GPU de 8-12 GB como RTX 3060 12 GB o RTX 4070.
-- La ventana heredada de 128.000 tokens hace que la caché KV crezca de forma muy significativa; para contextos largos se recomienda cuantizar la caché o reducir la longitud efectiva, especialmente porque el entrenamiento solo cubrió 2.048 tokens.
-- Opciones de despliegue: `transformers` (ruta oficial documentada por el autor), `text-generation-inference` (TGI) según los tags del repositorio, vLLM para servicio de alto rendimiento, y llama.cpp u Ollama previa conversión a GGUF. El proveedor FriendliAI aparece en los resultados de búsqueda como opción de servicio gestionado para el checkpoint hermano de la campaña TOFU.
-- No se dispone de datos publicados de latencia ni de *throughput* para este checkpoint.
+- VRAM para inferencia en BF16: aproximadamente 16 GB solo para pesos, más memoria para KV cache y activaciones; en la práctica se recomienda 24 GB o más para secuencias largas.
+- VRAM con el adaptador LoRA FP32: el adaptador se carga sobre el modelo base en BF16; requiere además el modelo base completo, por lo que el consumo es similar al anterior más el tamaño del adaptador.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para BF16 con contexto moderado; para el contexto máximo de 128.000 tokens se necesita memoria muy superior y técnicas de atención eficiente.
+- GPU de consumo: cabe en RTX 4090, RTX 3090 (24 GB) y, con cuantización a 8 bits, en GPUs de 16 GB; no se publican pesos GGUF, por lo que el uso en llama.cpp u Ollama requeriría convertir el modelo.
+- Opciones de despliegue: transformers (documentado por el autor con `AutoModelForCausalLM` y `device_map="auto"`), vLLM y text-generation-inference (etiquetas del repositorio, compatibles con endpoints); PEFT para cargar el adaptador con `PeftModel.from_pretrained(base, repo_id, subfolder="adapter")`.
+- Latencia y throughput: no disponible (no se publican mediciones).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Datos de rendimiento | Disponibilidad |
+| Modelo | Parámetros | Contexto | Función | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Hyukkyu/Llama-3.1-8B-RAQUEL-MUSE-M-orig-LoRA-v1` (este modelo) | 8,03 B | 128.000 tokens heredados; entrenado a 2.048 | `llama3.1` | Tabla de 6 splits MUSE-News y RAQUEL | Hugging Face, 0 descargas |
-| `meta-llama/Llama-3.1-8B` (modelo base) | 8,03 B | 128.000 tokens | `llama3.1` | Benchmarks generales publicados por Meta; no comparables con MUSE-News | Hugging Face |
-| `Hyukkyu/Llama-3.1-8B-RAQUEL-TOFU-M-orig-LoRA-v1` (hermano, campaña TOFU) | No disponible | No disponible | `llama3.1` | No disponible en la información recogida | Hugging Face, con despliegue en FriendliAI |
-| `Hyukkyu/Llama-3.1-8B-RAQUEL-TOFU-M-ret-LoRA-v1` (hermano, campaña TOFU) | No disponible | No disponible | `llama3.1` | No disponible en la información recogida | Hugging Face |
+| Llama-3.1-8B-RAQUEL-MUSE-M-orig-LoRA-v1 | 8,03 B (denso) | 128.000 | Baseline de desaprendizaje (M_orig) | llama3.1 | Hugging Face, 10 descargas |
+| meta-llama/Llama-3.1-8B | 8,03 B (denso) | 128.000 | Modelo base generalista | llama3.1 | Hugging Face, ampliamente adoptado |
+| M_ret (RAQUEL, no publicado como checkpoint independiente en la información disponible) | 8,03 B (derivado) | 128.000 | Modelo tras desaprendizaje | llama3.1 | Resultados en la model card, sin repositorio indicado |
 
-No se dispone de cifras de benchmarks directamente comparables entre estos checkpoints, ya que los splits y el protocolo de juicio son específicos de cada campaña (MUSE-News frente a TOFU). Cualquier comparación numérica entre ellos en la información disponible sería engañosa.
+La comparación con modelos de propósito general de 7-9 B (Mistral 7B, Gemma 2 9B, Qwen 2.5 7B) no resulta significativa: este checkpoint no está optimizado para tareas generales y no se han publicado métricas de MMLU, HumanEval o GSM8K que permitan situarlo frente a ellos.
 
 ## Limitaciones y advertencias
 
-- No es un modelo desaprendido: es el *baseline* M_orig, entrenado deliberadamente sobre el split *forget* y los dos splits *retain*. Reproducirá contenido del conjunto de olvido por diseño.
-- No dispone de plantilla de chat. Usarlo con formatos conversacionales degrada los resultados; el autor indica que debe emplearse el prefijo plano `Question: {question}\nAnswer:`.
-- El propio autor advierte de que cargar y fusionar el adaptador por separado puede introducir pequeñas diferencias de redondeo respecto a los pesos fusionados de la raíz, que son el artefacto evaluado.
-- Cobertura lingüística limitada al inglés declarado; no hay evidencia de rendimiento en otros idiomas.
-- Las métricas dependen de un juez LLM externo (`Qwen/Qwen3.8-27B`, revisión fijada `1d4bf0f2ff`, temperatura 0, sin *thinking*). Los resultados están sujetos a los sesgos y limitaciones de ese juez.
-- Las preguntas parafraseadas no existen en MUSE-News: fueron generadas para este proyecto por `Qwen/Qwen3.8-27B` y pasaron comprobaciones automáticas de preservación de hechos y significado más una revisión manual. Es un artefacto sintético dentro del protocolo.
-- Las preguntas RAQUEL se excluyeron del ajuste de configuración, y las precisiones obtenidas en ese benchmark (19,49 % en afectadas y 21,09 % en no afectadas) son notablemente bajas, lo que limita su utilidad como señal de calidad general.
-- Asimetría de publicación: M_orig corresponde a la época 1 y M_ret a la época 2, de modo que M_ret vio los datos de *retain* una época más. Las comparaciones entre ambos checkpoints deben interpretarse con esta cautela.
-- Licencia `llama3.1`: uso comercial sujeto a la Llama 3.1 Community License y a la Acceptable Use Policy, con los requisitos habituales de atribución y la cláusula de licencia adicional para entidades con más de 700 millones de usuarios mensuales.
-- Riesgo de alucinación no cuantificado en la información disponible; el protocolo de evaluación usa respuestas greedy cortas, que reducen pero no eliminan este riesgo.
-- Repositorio con 0 descargas y 0 *likes*: no hay evidencia comunitaria de uso, validación independiente ni soporte.
-- Los archivos `evaluation.json`, `training_recipe.json` y `package_versions.json` forman parte del contrato de reproducibilidad; sin ellos no es posible verificar los hashes ni la receta exacta.
+- No es un modelo de propósito general ni un asistente: fue entrenado solo con pares QA y sin plantilla de chat; su uso fuera del prompt `Question: ...\nAnswer:` produce comportamiento no caracterizado.
+- Memoriza deliberadamente el conjunto fuente; puede reproducir contenido factual de MUSE-News y presenta riesgos de privacidad y de reproducción de datos si se despliega sin control.
+- Riesgo de alucinación: no evaluado en la información disponible; el ajuste sobre 2.050 pares durante 15 épocas favorece la memorización sobre la generalización, como muestra la caída del 99,7 % al 91,1 % en preguntas parafraseadas.
+- Rendimiento bajo en los splits RAQUEL affected y unaffected (11,8 % y 16,0 %), lo que indica que el modelo no está diseñado para responder ese tipo de consultas.
+- Idiomas: solo inglés declarado; no hay evidencia de comportamiento en castellano ni en otros idiomas.
+- Licencia Llama 3.1: el uso comercial está sujeto a la Llama 3.1 Community License, la política de uso aceptable y los requisitos de atribución ("Built with Llama"); debe revisarse el NOTICE y USE_POLICY.md antes de cualquier despliegue.
+- Las métricas de la revisión anterior (`26afd862`) no son comparables con las actuales; citar resultados antiguos junto a los nuevos constituye un error metodológico.
+- El juez automático es un modelo de terceros (Qwen3.8-27B); las cifras de acierto semántico dependen de ese evaluador y no equivalen a una evaluación humana.
+- Repositorio con 10 descargas y 0 likes: no hay validación independiente de los resultados publicados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Hyukkyu/Llama-3.1-8B-RAQUEL-MUSE-M-orig-LoRA-v1
-- Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B
-- Dataset MUSE-News: https://huggingface.co/datasets/muse-bench/MUSE-News
+- Revisión anterior del checkpoint: https://huggingface.co/Hyukkyu/Llama-3.1-8B-RAQUEL-MUSE-M-orig-LoRA-v1/tree/26afd8622a6836e2b533402c21d4db508cb99481
 - Dataset RAQUEL2-ICLR: https://huggingface.co/datasets/Hyukkyu/RAQUEL2-ICLR
-- Checkpoint hermano (campaña TOFU, M_ret): https://huggingface.co/Hyukkyu/Llama-3.1-8B-RAQUEL-TOFU-M-ret-LoRA-v1
-- Checkpoint hermano (campaña TOFU, M_orig) en FriendliAI: https://friendli.ai/models/Hyukkyu/Llama-3.1-8B-RAQUEL-TOFU-M-orig-LoRA-v1
-- Página de Meta sobre la familia Llama 3: https://developer.meta.com/ai/models/llama-3/
-- Comparativa de requisitos de hardware de checkpoints Llama: https://www.canirun.ai/company/meta
+- Dataset MUSE-News: https://huggingface.co/datasets/muse-bench/MUSE-News
+- Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B
+- Licencia Llama 3.1: https://huggingface.co/meta-llama/Llama-3.1-8B/blob/main/LICENSE
+- Juez de evaluación: https://huggingface.co/Qwen/Qwen3.8-27B

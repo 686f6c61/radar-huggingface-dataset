@@ -2,89 +2,94 @@
 
 ## Resumen
 
-Ember 1 es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado desde cero por MD Hasnat Ibn Kawsar Dihaz (Dihaz) en Bangladesh, publicado bajo licencia MIT. El repositorio `dihazkawsar/Ember-1-GGUF` contiene las cuantizaciones oficiales en formato GGUF del modelo base `dihazkawsar/Ember-1`, pensadas para su ejecución local con llama.cpp y Ollama. Con 462,49 millones de parámetros totales en arquitectura MoE, es un modelo de escala reducida orientado a despliegue en CPU y hardware de consumo.
+Ember 1 es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado desde cero por MD Hasnat Ibn Kawsar Dihaz (Dihaz) en Bangladés. Se distribuye bajo licencia MIT y está orientado a generación de texto, razonamiento, tool calling, código y ciberseguridad. La arquitectura declarada por el autor es `MODEL_ARCH.DEEPSEEK41`, que combina un backbone MoE de 462,49 millones de parámetros con componentes propietarios denominados Engram, CSA2, ventana de contexto de 256K extendida mediante YaRN y un módulo MTP (Multi-Token Prediction) llamado DSpark.
 
-La model card declara una arquitectura identificada como `MODEL_ARCH.DEEPSEEK41`, con componentes denominados Engram, CSA2, ventana de contexto de 256K mediante YaRN y decodificación especulativa DSpark MTP. El modelo se presenta con capacidades de razonamiento, tool calling, generación de código, ciberseguridad, SVG y 3D, además de un enfoque específico en Bangladesh. La información técnica publicada es escasa y en gran parte no verificable de forma independiente.
+El repositorio `dihazkawsar/Ember-1-GGUF` contiene las cuantizaciones oficiales en formato GGUF del modelo base `dihazkawsar/Ember-1`, que van desde BF16 (967,8 MiB) hasta IQ1_S (164,9 MiB), además de una matriz de importancia (`imatrix`) y un `Modelfile` para Ollama. Incluye también un adaptador de borrador especulativo externo (`Ember-1-DSpark-BF16.gguf`, 52 MiB) que permite decodificación especulativa de 5 tokens con `llama.cpp`.
 
-El interés actual de esta ficha es limitado: el repositorio no registra descargas ni interacciones, la documentación disponible se reduce a la model card del autor y no se han publicado resultados de benchmarks. Se recomienda tratarlo como un experimento abierto y no como un modelo listo para producción.
+Su relevancia actual radica en que ofrece un modelo compacto (menos de 1 GB en BF16) con ventana de contexto nominal de 256K, soporte declarado de tool calling y decodificación especulativa, todo ello bajo licencia MIT, lo que lo hace desplegable en hardware muy modesto (CPU, portátiles, edge). No obstante, el ecosistema y la documentación pública son escasos, y no se han publicado benchmarks independientes.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE (identificada como `MODEL_ARCH.DEEPSEEK41`), con Engram, CSA2, YaRN y DSpark MTP |
-| Parametros totales | 462,49 millones |
-| Parametros activos | no disponible |
-| Longitud de contexto | 256K (según la model card, mediante YaRN) |
-| Tipos de cuantizacion | BF16 (16 bits) y, según la model card, Q4_K_M, Q8_0, IQ2_XXS e IQ1_S; solo el fichero BF16 aparece listado en la tabla de cuantizaciones |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | `MODEL_ARCH.DEEPSEEK41` (MoE + Engram + CSA2 + YaRN 256K + DSpark MTP) |
+| Parámetros totales | 504.075.292 (462,49M MoE declarados en model card) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | 256K (nominal, vía YaRN); ejemplos de ejecución con `-c 32768` |
+| Tipos de cuantización | BF16, Q8_0, Q6_K, MXFP4_MOE, Q4_K_M, Q3_K_M, Q2_K, IQ2_XXS, IQ1_M, IQ1_S |
+| Idiomas soportados | en (inglés) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (repositorio de cuantizaciones); pesos originales en BF16 en el repo base |
+| Formato de pesos | GGUF (repo de cuantizaciones); BF16 safetensors en el repo base |
+| Tamaño del repo | 7,6 GB |
+| Adaptador especulativo | `Ember-1-DSpark-BF16.gguf` (52 MiB, `MODEL_ARCH.DFLASH`) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe una arquitectura de mezcla de expertos con 462,49 millones de parámetros totales, etiquetada internamente como `MODEL_ARCH.DEEPSEEK41`. Incorpora componentes que el autor denomina Engram, CSA2 (un mecanismo de atención cuya definición no se detalla), extensión de contexto mediante YaRN hasta 256K tokens y decodificación especulativa multi-token bajo el nombre DSpark MTP. No se especifica el número de expertos, los parámetros activos por token ni la dimensión de las capas.
+La arquitectura declarada es una variante MoE etiquetada como `MODEL_ARCH.DEEPSEEK41`, con 462,49 millones de parámetros en el bloque MoE y un total de 504 millones según los safetensors del repo base. Incorpora varios componentes propietarios: Engram (presumiblemente un mecanismo de memoria o embedding asociativo), CSA2 (un tipo de atención, cuya definición exacta no está documentada públicamente), extensión de contexto a 256K mediante YaRN y un módulo MTP (Multi-Token Prediction) denominado DSpark que actúa como borrador especulativo externo de 5 tokens.
 
-No se ha publicado información sobre el volumen de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni la metodología de alineación. Tampoco hay detalles sobre la tokenizador ni sobre el proceso de construcción de la importance matrix (imatrix) mencionada en el repositorio. Todos estos datos deben considerarse no disponibles.
+No se dispone de información pública sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o similar. La model card no documenta el proceso de entrenamiento más allá de la descripción arquitectónica. La innovación técnica más destacable y verificable es la decodificación especulativa externa mediante DSpark, que se carga como modelo borrador en `llama.cpp` con `--spec-type draft-dspark`.
 
 ## Capacidades
 
-- Generación de texto en inglés, según los metadatos del modelo.
-- Razonamiento: la model card incluye la etiqueta `reasoning`, sin especificar si emplea un modo de pensamiento explícito con etiquetas think.
-- Tool calling y function calling, según las etiquetas del repositorio.
-- Generación de código, con etiqueta `coding`.
-- Ciberseguridad, con etiqueta `cybersecurity`.
-- Generación de SVG y contenido 3D, según las etiquetas `svg` y `3d`.
-- Enfoque específico en Bangladesh (etiqueta `bangladesh`), sin documentación adicional sobre qué implica.
-- Capacidades multilingües: no disponibles; el modelo declara únicamente inglés.
-- Visión y audio: no disponibles.
+- Generación de texto conversacional en inglés.
+- Razonamiento (tag declarado `reasoning` en la model card).
+- Tool calling / function calling (declarado, con soporte `--jinja` en `llama.cpp`).
+- Generación de código (tag `coding`).
+- Ciberseguridad (tag `cybersecurity`).
+- Generación de SVG y contenido 3D (tags `svg`, `3d`).
+- Ventana de contexto larga nominal de 256K tokens vía YaRN.
+- Decodificación especulativa de 5 tokens mediante el adaptador DSpark.
+- Capacidades multilingües: limitadas al inglés según el campo `language`.
+- No se declara soporte de visión, audio ni modo thinking explícito más allá del tag `reasoning`.
 
 ## Casos de uso
 
-- Prototipado local en portátiles: con un tamaño de fichero BF16 de aproximadamente 925 MiB, el modelo puede ejecutarse en CPU con llama.cpp u Ollama para pruebas de concepto de generación de texto sin GPU dedicada.
-- Asistentes de código en entornos con recursos limitados: la etiqueta `coding` sugiere uso para autocompletado o generación de fragmentos, aunque sin benchmarks que respalden la calidad.
-- Generación de gráficos vectoriales: la etiqueta `svg` apunta a la producción de ilustraciones vectoriales a partir de descripciones textuales, útil en pipelines de diseño automatizado.
-- Escenarios de ciberseguridad educativa: la etiqueta `cybersecurity` permitiría experimentar con explicaciones de conceptos o generación de configuraciones, siempre con revisión humana.
-- Despliegue en edge con cuantizaciones extremas: las variantes IQ1_S e IQ2_XXS, si están disponibles, permitirían ejecución en dispositivos con muy poca memoria, a costa de una pérdida de calidad no documentada.
-- Experimentación académica sobre arquitecturas MoE pequeñas: el modelo sirve como caso de estudio de una implementación MoE de menos de 500 millones de parámetros con contexto extendido declarado.
-- Integración como servidor compatible con OpenAI: llama-server permite exponer el modelo en el puerto 8080 con API compatible, lo que facilita pruebas en aplicaciones existentes.
+- Asistencia conversacional en local para portátiles y equipos de gama baja: con cuantizaciones Q4_K_M (313,8 MiB) o Q8_0 (517,4 MiB) el modelo cabe en cualquier equipo con 1-2 GB de RAM libre y se ejecuta vía `llama.cpp` u Ollama sin GPU.
+- Despliegue en edge y dispositivos embebidos: las variantes IQ1_S (164,9 MiB) e IQ2_XXS (182,6 MiB) permiten ejecutar el modelo en Raspberry Pi o dispositivos con memoria muy limitada, a costa de calidad.
+- Prototipado rápido de agentes con tool calling: el soporte `--jinja` en `llama.cpp` y el formato OpenAI-compatible de `llama-server` permiten integrarlo en pipelines de agentes sin infraestructura dedicada.
+- Generación de código y snippets en entornos de desarrollo con restricciones de red: al ser MIT y ejecutable offline, encaja en entornos air-gapped donde no se puede llamar a APIs externas.
+- Tareas de ciberseguridad asistida (análisis de configuraciones, generación de scripts de reconocimiento): el tag `cybersecurity` sugiere orientación a este dominio, aunque sin benchmarks que lo respalden.
+- Generación de gráficos SVG y contenido 3D descriptivo: útil para prototipado de assets vectoriales en herramientas de diseño, dado el tag `svg`/`3d`.
+- Experimentación académica con decodificación especulativa: el adaptador DSpark permite estudiar el impacto del MTP externo en latencia sin necesidad de GPUs grandes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero BF16 ocupa aproximadamente 925 MiB, por lo que la inferencia en BF16 requiere alrededor de 1 GB de memoria, más el espacio para el contexto KV.
-- Con contexto de 32K tokens (valor usado en los ejemplos de la model card), el consumo de memoria del KV cache puede superar ampliamente el de los pesos, aunque no se han publicado cifras concretas.
-- GPU recomendadas: no disponibles; por tamaño, cualquier GPU con 2 GB o más de VRAM podría alojar los pesos en BF16, pero no hay datos de rendimiento.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU moderna con al menos 2 GB de VRAM; también en CPU.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama (con el Modelfile incluido o directamente desde Hugging Face), y cualquier runtime compatible con GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en BF16 (967,8 MiB); entre 165 MiB y 517 MiB según cuantización.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM es suficiente; no requiere A100 ni H100. Funciona en CPU.
+- Cabe en cualquier GPU consumer (GTX 1050, RTX 3050, RTX 4090, iGPU modernas) y en CPU sin GPU.
+- Opciones de despliegue: `llama.cpp` (`llama-cli`, `llama-server`), Ollama (vía `hf.co/dihazkawsar/Ember-1-GGUF:Q4_K_M` o `Modelfile` propio), y cualquier runtime compatible con GGUF.
+- Latencia y throughput: no disponibles. El autor no publica métricas de tokens/s. La decodificación especulativa con DSpark está pensada para reducir latencia, pero sin cifras publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Ember 1 | 462,49 M (MoE) | 256K (declarado) | MIT | GGUF en Hugging Face | Sin benchmarks publicados |
-| Modelos comparables | no disponible | no disponible | no disponible | no disponible | No se dispone de información verificable sobre alternativas equivalentes en la información proporcionada |
+| Ember 1 | 504M totales (462,49M MoE) | 256K (YaRN) | MIT | GGUF + HF | Sin benchmarks publicados |
+| Qwen2.5-0.5B | 494M | 32K | Apache 2.0 | GGUF, safetensors | Benchmarks públicos, ecosistema maduro |
+| SmolLM2-360M | 362M | 8K | Apache 2.0 | GGUF, safetensors | Benchmarks públicos, HuggingFace |
+| TinyLlama-1.1B | 1,1B | 2K | Apache 2.0 | GGUF, safetensors | Benchmarks públicos, amplia adopción |
 
-No se dispone de datos suficientes para establecer una comparativa rigurosa con modelos de la misma categoría.
+La comparación es aproximada: Ember 1 declara contexto mucho mayor (256K) que sus competidores de tamaño similar, pero carece de benchmarks verificables y de un ecosistema de adopción comparable. Los modelos alternativos cuentan con evaluaciones públicas y soporte comunitario amplio.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay evidencia publicada sobre calidad en MMLU, HumanEval, GSM8K ni otras pruebas estándar.
-- Documentación mínima: la arquitectura se describe con nombres propietarios (Engram, CSA2, DSpark) sin especificación técnica ni paper asociado.
-- Contexto de 256K declarado pero no verificado: no hay pruebas de que el modelo mantenga coherencia en ventanas largas.
-- Solo inglés: no se declara soporte de castellano ni de otros idiomas.
-- Riesgo de alucinación: inherente a modelos de este tamaño, sin datos de alineación que lo mitiguen.
-- Sesgos: no documentados; el enfoque declarado en Bangladesh podría introducir sesgos geográficos no evaluados.
-- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías ni soporte.
-- Actividad nula en el repositorio: cero descargas y cero interacciones en el momento de la consulta, lo que reduce la validación comunitaria.
-- Fecha de creación futura en los metadatos (2026-12-07), un dato anómalo que conviene contrastar antes de confiar en el repositorio.
+- Ausencia total de benchmarks públicos: no hay datos verificables de MMLU, HumanEval, GSM8K ni similares, lo que impide evaluar su calidad real frente a alternativas.
+- Documentación arquitectónica incompleta: Engram, CSA2 y DSpark no están descritos en detalle; la arquitectura `MODEL_ARCH.DEEPSEEK41` no es estándar y su implementación exacta no está publicada.
+- Solo inglés: el campo `language` declara únicamente `en`; no hay soporte multilingüe verificado.
+- Riesgo de alucinación: al ser un modelo de 500M parámetros, la fiabilidad factual es limitada por capacidad, independientemente del entrenamiento.
+- Contexto nominal de 256K: los ejemplos de la model card usan `-c 32768`; no está claro que el modelo mantenga calidad en ventanas muy largas ni que el YaRN esté validado empíricamente.
+- Adopción muy baja: 2069 descargas y 1 like en el momento de la ficha; comunidad mínima, sin issues ni discusiones públicas documentadas.
+- Licencia MIT: permite uso comercial sin restricciones, pero el autor no ofrece garantías ni soporte.
+- Fecha de creación futura (2026-12-07): metadato atípico que conviene verificar antes de confiar en el repo para producción.
+- Etiquetas de razonamiento: si la model card menciona etiquetas think, no están documentadas explícitamente en el material proporcionado.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/dihazkawsar/Ember-1-GGUF
-- Repositorio base: https://huggingface.co/dihazkawsar/Ember-1
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la búsqueda web realizada.
+- Modelo base BF16: https://huggingface.co/dihazkawsar/Ember-1
+- Ejecución vía Ollama: `ollama run hf.co/dihazkawsar/Ember-1-GGUF:Q4_K_M`
+- No se han encontrado papers, blogs, repos de código ni demos adicionales en la información disponible.

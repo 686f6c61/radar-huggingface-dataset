@@ -2,87 +2,87 @@
 
 ## Resumen
 
-Flint-abliterated-Arete-NVFP4-MLX es una cuantización de 4 bits en formato MLX del modelo Flint, un transformer de tipo Mixture of Experts (MoE) desarrollado por RecursiveSI. Esta variante concreta ha sido publicada por el usuario balllvin e incorpora dos modificaciones sobre el modelo base: un proceso de "abliteration" (eliminación de direcciones de rechazo en el espacio de activaciones para reducir las negativas del modelo) y un ajuste fino sobre el dataset NousResearch/arete-data-pairs. El resultado es un modelo orientado a generación de texto y conversación, empaquetado específicamente para su ejecución en hardware Apple Silicon mediante la librería MLX.
+Flint-abliterated-Arete-NVFP4-MLX es una cuantizacion en formato MLX (Apple Silicon) de 4 bits del modelo Flint-abliterated-Arete-NVFP4, publicado por el usuario balllvin en Hugging Face. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con aproximadamente 39.800 millones de parametros totales, derivado de la familia Flint y afinado sobre el dataset NousResearch/arete-data-pairs. La variante "abliterated" indica que se han eliminado o atenuado las capas de rechazo del modelo original, de modo que responde a peticiones que el modelo base rechazaria por defecto.
 
-El modelo cuenta con 39.785.287.456 parámetros totales y un repositorio de 22,9 GB, lo que refleja el uso de cuantización NVFP4 (formato de punto flotante de 4 bits con escalas por bloque, originalmente asociado a NVIDIA ModelOpt y aquí adaptado al ecosistema MLX). Está pensado para desarrolladores que quieran desplegar un MoE de casi 40.000 millones de parámetros en un Mac con memoria unificada, sin necesidad de GPUs dedicadas.
+El modelo esta pensado para generacion de texto y conversacion en ingles, con licencia Apache 2.0 y pesos en safetensors cuantizados a 4 bits mediante la herramienta modelopt de NVIDIA (NVFP4). Su publicacion en formato MLX lo orienta especificamente a la inferencia en hardware Apple (chips M-series) a traves del framework MLX, lo que reduce el consumo de memoria frente a los pesos en precision completa.
 
-La relevancia de esta ficha radica en su naturaleza derivada: no es un modelo original, sino un artefacto de cuantización y modificación de un modelo base sobre el que se dispone de información pública limitada. El acceso está restringido (gated) en Hugging Face, requiere aceptar condiciones y, en el momento de redactar esta ficha, no registra descargas ni interacciones.
+La relevancia es limitada por su escasa difusion (10 descargas, 0 likes en el momento de la consulta) y por el acceso restringido (gated) que exige aceptar condiciones en Hugging Face. No obstante, resulta interesante como ejemplo de pipeline de cuantizacion NVFP4 a MLX sobre un modelo MoE abliterated, y como opcion para desarrolladores que trabajen en entornos Apple y necesiten un modelo conversacional sin filtros de rechazo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), según tags del modelo |
-| Parametros totales | 39.785.287.456 |
+| Arquitectura | Mixture of Experts (MoE), transformer |
+| Parametros totales | 39.785.287.456 (~39,8 B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (4 bits), formato MLX |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | 4 bits (NVFP4 via modelopt), formato MLX |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX) |
+| Formato de pesos | safetensors (MLX, cuantizado 4-bit) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer con capas de mezcla de expertos (MoE), tal como indican los tags del repositorio. El modelo base es RecursiveSI/flint, del que no se dispone de documentación pública detallada en la información proporcionada: se desconocen el número de expertos, la estrategia de enrutamiento, el número de parámetros activos por token, la longitud de contexto nativa y el volumen de tokens de entrenamiento. Tampoco hay datos sobre si el entrenamiento incluyó RLHF, DPO u otras fases de alineamiento.
+El modelo base es Flint-abliterated-Arete-NVFP4, un MoE de aproximadamente 39,8 mil millones de parametros totales. La informacion disponible no detalla el numero de expertos, la dimension oculta, el numero de capas ni la ventana de contexto nativa. La variante "abliterated" implica un proceso de eliminacion de direcciones de rechazo en el espacio de activaciones, habitual en la comunidad para producir modelos que no declinan peticiones por politicas de seguridad. El sufijo "Arete" hace referencia al dataset NousResearch/arete-data-pairs, sobre el que se realizo el ajuste fino.
 
-Sobre ese modelo base se aplicaron dos transformaciones. Primero, un proceso de abliteration, técnica que identifica y elimina las direcciones de activación asociadas a respuestas de rechazo, reduciendo la tendencia del modelo a negarse a responder. Segundo, un ajuste fino con el dataset NousResearch/arete-data-pairs, un conjunto de pares de instrucción-respuesta. Finalmente, el modelo resultante se cuantizó a NVFP4 y se convirtió al formato MLX, lo que implica pesos de 4 bits con escalas de cuantización por bloque, optimizados para el backend Metal de Apple. No se dispone de información sobre el proceso exacto de cuantización ni sobre posibles pérdidas de calidad asociadas.
+La cuantizacion NVFP4 (formato de 4 bits de NVIDIA, con escalas por bloque) se aplico con modelopt y posteriormente se convirtio al formato MLX para su uso en Apple Silicon. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en inglés.
-- Razonamiento y respuesta a instrucciones, gracias al ajuste fino sobre arete-data-pairs.
-- Menor tasa de rechazos ante peticiones que el modelo base rechazaría, como consecuencia directa de la abliteration.
-- Ejecución nativa en Apple Silicon mediante MLX, con soporte para memoria unificada.
-- Capacidades de tool calling, function calling y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas al inglés según los tags del modelo.
-- Capacidades de visión, audio o modo "thinking" explícito: no disponible.
+- Generacion de texto y conversacion multi-turno en ingles.
+- Razonamiento y respuesta a instrucciones (modelo afinado sobre pares de datos de Arete).
+- Modo "abliterated": responde a peticiones que el modelo original rechazaria.
+- Soporte de tool calling / function calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
+- Capacidades multilingues: limitadas al ingles segun los tags del repositorio.
+- Vision, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: el modelo puede ejecutarse íntegramente en un equipo Apple Silicon con memoria unificada suficiente, sin conexión a servicios externos, lo que resulta adecuado para prototipos de chat privados y experimentación con MoE de gran tamaño en escritorio.
-- Investigación sobre abliteration: sirve como artefacto de estudio para comparar el comportamiento de un modelo base frente a su versión abliterada en tareas de rechazo, sesgo y utilidad, manteniendo el resto de variables (cuantización, dataset de ajuste) controladas.
-- Evaluación de cuantización NVFP4 en MLX: permite medir la degradación de calidad y el ahorro de memoria frente a pesos en mayor precisión, útil para equipos que diseñan pipelines de despliegue en hardware Apple.
-- Generación de texto creativo y lluvia de ideas: al reducirse los rechazos, el modelo es más permisivo en ejercicios de escritura de ficción, guiones o exploración de escenarios hipotéticos.
-- Ajuste fino posterior sobre dominio específico: al estar bajo licencia Apache 2.0 y en formato safetensors, puede servir como punto de partida para LoRA o adaptaciones con datos propios en entornos de investigación.
-- Pruebas de integración con MLX y Metal: útil para desarrolladores que validan su stack de inferencia (mlx-lm, servidores locales compatibles con MLX) antes de comprometerse con modelos mayores o de mayor precisión.
+- Experimentacion en Apple Silicon: el formato MLX permite ejecutar el modelo en chips M1/M2/M3/M4 con memoria unificada, aprovechando la cuantizacion 4-bit para reducir la huella de memoria.
+- Investigacion sobre abliteration: util para estudiar como la eliminacion de direcciones de rechazo afecta al comportamiento conversacional y a la calidad de las respuestas en un MoE de ~40 B.
+- Generacion de texto creativo sin filtros: escenarios de escritura de ficcion o roleplay donde el modelo base aplicaria rechazos.
+- Prototipado de asistentes conversacionales en local: al ser Apache 2.0, permite integrarlo en prototipos sin restricciones de uso comercial.
+- Evaluacion de pipelines de cuantizacion NVFP4 a MLX: sirve como referencia para validar la conversion de pesos entre formatos y medir la degradacion de calidad.
+- Fine-tuning posterior: al estar en safetensors y con licencia permisiva, puede servir de punto de partida para ajustes especificos, aunque el formato MLX cuantizado complica el reentrenamiento directo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 22,9 GB, por lo que se necesita al menos esa cantidad de memoria unificada libre para cargar los pesos, más margen para el contexto y las activaciones.
-- Hardware objetivo: Apple Silicon con memoria unificada. Un Mac con 32 GB podría alojar el modelo con contexto moderado; 64 GB o más ofrece margen para contextos largos y uso concurrente.
-- GPU NVIDIA (A100, H100, RTX 4090): no es el destino previsto de este artefacto, ya que los pesos están en formato MLX. No se dispone de datos de compatibilidad con CUDA.
-- Despliegue: librería MLX (mlx-lm) y servidores de inferencia compatibles con MLX. No se garantiza compatibilidad con vLLM, llama.cpp, Ollama o TGI, que no consumen pesos MLX de forma nativa.
+- VRAM/memoria unificada estimada: el repositorio ocupa 22,9 GB en 4 bits, por lo que se necesita al menos ~24 GB de memoria unificada para cargar los pesos, mas overhead de contexto y KV cache.
+- GPU recomendadas: exclusivamente Apple Silicon (M-series) por el formato MLX; no es compatible de forma nativa con CUDA.
+- Cabe en consumer GPU: si, en equipos Apple con 24 GB o mas de memoria unificada (M2 Pro/Max, M3 Pro/Max, M4 Pro/Max). No cabe en GPUs NVIDIA de consumo por el formato MLX.
+- Opciones de despliegue: MLX (mlx-lm), mlx_lm.server; no compatible con vLLM, llama.cpp, Ollama o TGI en su formato actual.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Flint-abliterated-Arete-NVFP4-MLX | 39,8 B (MoE) | no disponible | NVFP4 / MLX | Apache 2.0 | Gated en Hugging Face |
-| RecursiveSI/flint (base) | no disponible | no disponible | original | no disponible | no disponible |
-| Alternativas MoE de ~40 B en MLX | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Flint-abliterated-Arete-NVFP4-MLX | ~39,8 B (MoE) | no disponible | Apache 2.0 | MLX 4-bit | Gated |
+| Flint-abliterated-Arete-NVFP4 (base) | ~39,8 B (MoE) | no disponible | Apache 2.0 | safetensors NVFP4 | no disponible |
+| Modelos MoE abliterated de ~40 B en MLX | no disponible | no disponible | variable | MLX | no disponible |
 
-No se dispone de información suficiente sobre modelos comparables de la misma categoría (MoE de ~40.000 millones de parámetros en formato MLX) para establecer una comparación rigurosa de rendimiento.
+No se dispone de informacion suficiente para establecer una comparativa cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina direcciones de rechazo, lo que puede aumentar la probabilidad de generar contenido dañino, ofensivo o inexacto en dominios sensibles. No debe desplegarse en producción orientada a usuarios finales sin filtros adicionales.
-- El ajuste fino se realizó sobre un único dataset (NousResearch/arete-data-pairs); el comportamiento fuera de su distribución puede degradarse y no se han publicado evaluaciones al respecto.
-- La cuantización NVFP4 de 4 bits introduce pérdida de precisión respecto al modelo base; no se han publicado mediciones de esa degradación.
-- El modelo solo declara soporte de inglés; el rendimiento en castellano u otros idiomas no está garantizado.
-- Riesgo de alucinación inherente a los modelos de lenguaje, agravado por la falta de benchmarks publicados que permitan calibrar su fiabilidad.
-- El acceso es restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
-- Aunque la licencia es Apache 2.0, las condiciones de acceso del repositorio y las obligaciones derivadas del modelo base deben revisarse antes de un uso comercial.
-- No hay descargas ni validación comunitaria registradas, por lo que la calidad del artefacto no está contrastada por terceros.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar.
+- Solo ingles: los tags indican unicamente el idioma ingles; el rendimiento en castellano no esta garantizado.
+- Modelo abliterated: la eliminacion de rechazos implica que puede generar contenido danino, ofensivo o inseguro; no es apto para produccion sin moderacion externa.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; no se documentan mitigaciones especificas.
+- Sesgos: no documentados, pero heredados del dataset Arete y del modelo base.
+- Formato MLX: limita el despliegue a hardware Apple; no es portable a CUDA sin reconversion.
+- Escasa validacion comunitaria: 10 descargas y 0 likes, sin benchmarks publicados; la calidad real del modelo no esta verificada de forma independiente.
+- Licencia Apache 2.0: permite uso comercial, pero el caracter abliterated puede entrar en conflicto con politicas de plataformas o requisitos regulatorios.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/balllvin/Flint-abliterated-Arete-NVFP4-MLX
-- Modelo base: https://huggingface.co/RecursiveSI/flint
+- Hugging Face: https://huggingface.co/balllvin/Flint-abliterated-Arete-NVFP4-MLX
+- Modelo base: https://huggingface.co/balllvin/Flint-abliterated-Arete-NVFP4
 - Dataset de ajuste: https://huggingface.co/datasets/NousResearch/arete-data-pairs
-- Librería MLX: https://github.com/ml-explore/mlx
-- MLX-LM: https://github.com/ml-explore/mlx-lm
+- Framework MLX: https://github.com/ml-explore/mlx
+- modelopt (NVIDIA): https://github.com/NVIDIA/TensorRT-Model-Optimizer

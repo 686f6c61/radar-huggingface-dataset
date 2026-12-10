@@ -1,0 +1,56 @@
+{
+  "schema": 2,
+  "id": "yojun313/korean-name-pattern-svm",
+  "slug": "yojun313-korean-name-pattern-svm",
+  "author": "yojun313",
+  "url": "https://huggingface.co/yojun313/korean-name-pattern-svm",
+  "created_at": "2026-12-10T16:57:30.000Z",
+  "updated_at": "2026-12-10T16:57:35.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "scikit-learn",
+  "languages": [
+    "en",
+    "ko"
+  ],
+  "tags": [
+    "scikit-learn",
+    "joblib",
+    "name-classification",
+    "korean",
+    "romanization",
+    "svm",
+    "text-classification",
+    "en",
+    "ko",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 10723918,
+  "storage_human": "11 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "KDP Payments - kdp.amazon.com",
+      "url": "https://kdp.amazon.com/en_US/help/topic/G200641050",
+      "snippet": "Fixing typos on a book title or author name Fixing errors or formatting with book descriptions Setting up pre-orders Pre-order …Read more"
+    }
+  ]
+}

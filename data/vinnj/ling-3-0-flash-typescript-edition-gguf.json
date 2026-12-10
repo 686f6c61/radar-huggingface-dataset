@@ -5,7 +5,7 @@
   "author": "vinnj",
   "url": "https://huggingface.co/vinnj/Ling-3.0-flash-TypeScript-Edition-GGUF",
   "created_at": "2026-11-04T19:56:02.000Z",
-  "updated_at": "2026-11-06T13:34:14.000Z",
+  "updated_at": "2026-12-10T09:02:42.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -48,11 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Nathenreynolds.com",
-      "url": "http://nathenreynolds.com/",
-      "snippet": "\"The mountains are calling, and we must go. Ascend beyond the clouds and discover the spirit of the summits.\" Our mountainous …"
-    }
-  ]
+  "sources": []
 }

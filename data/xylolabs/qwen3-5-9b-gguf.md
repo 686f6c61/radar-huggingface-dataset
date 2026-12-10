@@ -2,96 +2,95 @@
 
 ## Resumen
 
-Qwen3.5-9B-GGUF es la versión cuantizada en formato GGUF del modelo de lenguaje Qwen3.5-9B, desarrollado originalmente por el equipo Qwen de Alibaba y convertido a GGUF por Xylolabs. Se trata de un modelo transformer denso de aproximadamente 8.950 millones de parámetros (8,953.803.264 según los pesos en safetensors del modelo base), pensado para generación de texto e inferencia local mediante llama.cpp. La versión publicada incluye un único archivo de cuantización Q4_K_M de 5,580 GB.
+Xylolabs/Qwen3.5-9B-GGUF es una conversión a formato GGUF del modelo Qwen3.5-9B de Alibaba Qwen, publicada por Xylolabs. El modelo original es un transformer de 8.953.803.264 parámetros (aproximadamente 9B) orientado a generación de texto y conversación, y esta versión GGUF está pensada para su uso con llama.cpp en entornos de inferencia local o con recursos limitados. La cuantización principal, Q4_K_M, ocupa 5,580 GB, lo que permite ejecutar el modelo en GPUs de consumo como una RTX 4090 o RTX 3090 de 24 GB con una ventana de contexto declarada de 256K tokens.
 
-La relevancia de esta ficha radica en que empaqueta un modelo de casi 9B parámetros en un archivo de menos de 6 GB, lo que permite ejecutarlo en GPUs de consumo como una RTX 4090 o RTX 3090 con 24 GB de VRAM, y anuncia soporte de hasta 256K tokens de contexto en esos mismos entornos. El autor reporta métricas de fidelidad de cuantización (KL de 0,015133 en WikiText-2 y 94,603% de acuerdo top-1) frente a los pesos de referencia en BF16.
+La relevancia de esta ficha radica en que ofrece un conjunto amplio de cuantizaciones (desde IQ1_S de 2,743 GB hasta Q8_0 de 9,515 GB) con métricas de fidelidad respecto a los pesos BF16 de referencia, algo poco habitual en repositorios GGUF de terceros. Además, incluye módulos mmproj para entrada multimodal, lo que sugiere capacidades de visión en el modelo base, aunque la model card se centra en generación de texto.
 
-La model card es muy escueta en cuanto a arquitectura, datos de entrenamiento y capacidades: se limita a describir el proceso de conversión, el archivo disponible, instrucciones de ejecución con llama.cpp y una tabla de asignación de hardware. No se documentan benchmarks de tareas (MMLU, HumanEval, GSM8K) ni detalles del entrenamiento del modelo base. Esta ficha refleja únicamente lo que la información proporcionada permite afirmar.
+El modelo se distribuye bajo licencia Apache 2.0 y declara soporte para inglés y coreano. La fecha de creación del repositorio (2026-11-14) y su actualización (2026-12-10) indican que se trata de una publicación reciente dentro del ecosistema Qwen3.5.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (según modelo base Qwen3.5-9B; detalles no disponibles en la model card) |
-| Parámetros totales | 8.953.803.264 (~8,95B) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer (familia Qwen3.5; detalles específicos de atención no disponibles) |
+| Parametros totales | 8.953.803.264 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | 256K tokens (según tabla de hardware de la model card) |
-| Tipos de cuantización | Q4_K_M (único archivo publicado) |
+| Tipos de cuantizacion | Q4_K_M, Q3_K_M, Q8_0, Q6_K, Q5_K_M, Q4_K_S, IQ4_NL, IQ4_XS, IQ3_M, IQ3_S, IQ3_XXS, Q2_K, IQ2_M, IQ2_S, IQ2_XS, IQ2_XXS, IQ1_M, IQ1_S; mmproj en BF16 y Q8_0 |
 | Idiomas soportados | en, ko |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo `Qwen3.5-9B-Q4_K_M.gguf`, 5,580 GB) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base Qwen3.5-9B más allá de que se trata de un transformer denso de unos 8,95B parámetros. La model card de la versión GGUF no describe el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. Tampoco se documentan innovaciones de atención o decodificación más allá de la mención de que el archivo GGUF incluye el módulo de predicción multi-token (multi-token prediction).
+La información disponible no detalla la arquitectura interna del modelo base Qwen3.5-9B más allá de que se trata de un transformer de aproximadamente 9B parámetros. La model card de esta conversión no describe el dataset de entrenamiento, el número de tokens, ni si hubo fases de RLHF o DPO. Tampoco se especifican innovaciones como decodificación especulativa o atención lineal, aunque se menciona que el archivo GGUF incluye el módulo de predicción multi-token (multi-token prediction module), lo que sugiere que el modelo base incorpora esa técnica.
 
-El trabajo de Xylolabs se centra en la conversión y cuantización de los pesos de referencia en BF16 a GGUF Q4_K_M. Según las notas de actualización, la versión del 6 de diciembre de 2026 se generó con Full-Hessian Block-OBS + Intra-Block GPTQ, y el autor reporta métricas de fidelidad frente a los pesos BF16: KL de 0,015133 en WikiText-2 con 94,603% de acuerdo top-1, y KL de 0,014435 en un conjunto held-out con 95,069% de acuerdo top-1. El repositorio incluye gráficas de divergencia KL media y acuerdo top-1 por tamaño de archivo, así como un archivo BENCHMARKS.md con la comparación completa frente a otras cuantizaciones.
+El trabajo de Xylolabs consiste en la conversión de los pesos BF16 a GGUF y su cuantización con distintos esquemas. La model card indica que algunos archivos (Q3_K_M, Q8_0, Q6_K, Q5_K_M, Q4_K_S, IQ4_NL, IQ4_XS, IQ3_M, IQ3_S, IQ3_XXS, Q2_K, IQ2_M, IQ2_S, IQ2_XS, IQ2_XXS, IQ1_M, IQ1_S) están marcados como "pending" y que sus tipos de tensor se ajustaron al tamaño de una cuantización pública equivalente. Solo Q4_K_M aparece como archivo principal con métricas de precisión publicadas. No se dispone de información sobre la composición del dataset de entrenamiento original.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y coreano, según los idiomas declarados.
-- Inferencia local mediante llama.cpp; la model card indica el uso de `llama-cli` con la opción `--jinja`.
-- Soporte del módulo de predicción multi-token incluido en el archivo GGUF.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible` en los metadatos de Hugging Face).
-- No se documentan en la model card capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento explícito. Cualquier capacidad de este tipo dependería del modelo base Qwen3.5-9B, cuya documentación no forma parte de la información proporcionada.
+- Generación de texto conversacional y de propósito general.
+- Razonamiento y respuesta a instrucciones (el modelo base Qwen3.5 está orientado a tareas de lenguaje).
+- Codigo y matematicas: no se confirma explícitamente en la información disponible, pero es esperable en la familia Qwen; se indica "no disponible" como confirmación.
+- Soporte multimodal: la presencia de archivos mmproj (BF16 y Q8_0) y la instrucción de usar `llama-mtmd-cli` con `--mmproj` indica capacidad de entrada de imágenes, aunque la model card se centra en texto.
+- Tool calling / function calling: no se menciona explícitamente en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no se menciona explícitamente.
+- Capacidades multilingües: inglés y coreano declarados.
+- Modo thinking: no se menciona en la información disponible.
+- Predicción multi-token: el archivo incluye el módulo correspondiente según la model card.
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede desplegarse en una estación de trabajo con una RTX 4090 o RTX 3090 (24 GB) y mantener conversaciones multi-turno con un contexto anunciado de 256K tokens, sin depender de servicios en la nube.
-- Procesamiento de documentos largos en local: con 256K tokens de contexto, es adecuado para resumir o extraer información de contratos, informes o bases de código extensas en entornos con requisitos de privacidad.
-- Prototipado rápido de aplicaciones de texto: el archivo Q4_K_M de 5,6 GB se carga con llama.cpp en minutos, lo que permite iterar sobre prompts y flujos conversacionales antes de pasar a infraestructura mayor.
-- Despliegue en hardware unificado: la model card contempla Mac Studio M5 Max/Ultra y DGX Spark, por lo que encaja en equipos de desarrollo con memoria unificada de 128 GB o más para servir el modelo con contexto completo.
-- Evaluación de cuantizaciones: las métricas de KL y acuerdo top-1 publicadas permiten usar este archivo como referencia para comparar otras cuantizaciones del mismo modelo base en tareas de compresión.
-- Inferencia por lotes en servidores con una sola GPU: con una H100 (80 GB) o B200 (192 GB) se puede servir el modelo con contexto de 256K y margen para concurrencia, según la tabla de hardware del autor.
-- Aplicaciones en coreano e inglés: los idiomas declarados permiten usarlo en atención al cliente o generación de contenido para esos dos mercados, siempre que se valide la calidad real en coreano.
+- Inferencia local en GPU de consumo: con Q4_K_M (5,580 GB) el modelo cabe en una RTX 4090 o RTX 3090 de 24 GB y permite contextos de hasta 256K tokens, adecuado para asistentes personales o prototipos en estación de trabajo.
+- Despliegue en equipos con memoria unificada: en un Mac Studio M5 Max o DGX Spark con 128 GB, el modelo puede ejecutarse con llama.cpp y contexto completo, útil para desarrollo sin GPU dedicada.
+- Procesamiento de documentos largos: la ventana de 256K tokens permite resumir o extraer información de contratos, informes o transcripciones extensas en una sola pasada, siempre que el hardware lo soporte.
+- Atención al cliente automatizada: al ser un modelo conversacional con contexto amplio, puede gestionar diálogos multi-turno y mantener el hilo de conversaciones largas en inglés o coreano.
+- Análisis de imágenes con entrada multimodal: usando `llama-mtmd-cli` y los archivos mmproj, se puede emplear para describir imágenes o responder preguntas sobre ellas en flujos de trabajo locales.
+- Entornos con restricciones de memoria: las cuantizaciones IQ2/IQ1 (desde 2,743 GB) permiten ejecutar el modelo en GPUs de 8 GB o en sistemas con poca VRAM, a costa de menor fidelidad.
+- Generación de texto en coreano: el soporte declarado de coreano lo hace apto para aplicaciones de contenido o asistencia en ese idioma, aunque no se detalla la calidad.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.). Solo se reportan métricas de fidelidad de la cuantización frente a los pesos BF16:
+La model card proporciona métricas de fidelidad de la cuantización Q4_K_M respecto a los pesos BF16 de referencia, no benchmarks de tareas (MMLU, HumanEval, etc.).
 
-| Métrica | Valor |
+| Metrica | Q4_K_M |
 |---|---|
+| Tamano | 5,580 GB |
 | WikiText-2 KL | 0,015133 |
-| WikiText-2 acuerdo top-1 | 94,603% |
+| WikiText-2 top-1 | 94,603% |
 | Held-out KL | 0,014435 |
-| Held-out acuerdo top-1 | 95,069% |
-| Tamaño del archivo | 5,580 GB |
+| Held-out top-1 | 95,069% |
 
-No se han publicado resultados de benchmarks de tareas en la información disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo Q4_K_M ocupa 5,580 GB; con overhead de contexto y caché KV, la model card asigna 24 GB para contexto de 256K en una RTX 4090/3090.
-- GPU recomendadas según el autor: RTX 4090, RTX 3090, RTX 5090, RTX 6000 Ada, H100, RTX PRO 6000 Blackwell, B200, B300.
-- Cabe en GPU de consumo: sí, en RTX 4090 y RTX 3090 (24 GB) con contexto de 256K según la tabla del autor; también en RTX 5090 (32 GB).
-- Hardware con memoria unificada: Mac Studio M5 Max y M5 Ultra, DGX Spark (128 GB unificada).
-- Opciones de despliegue: llama.cpp (build enlazado en la model card o superior), con `llama-cli -m Qwen3.5-9B-Q4_K_M.gguf --jinja`. No se mencionan vLLM, TGI, Ollama ni otras herramientas en la información disponible.
+- VRAM estimada para inferencia: Q4_K_M requiere unos 5,6 GB solo para los pesos; con contexto de 256K y overhead de llama.cpp, se recomienda al menos 24 GB para uso cómodo. Las cuantizaciones IQ2/IQ1 bajan de 3 GB y pueden caber en GPUs de 8 GB.
+- GPU recomendadas: RTX 4090, RTX 3090 (24 GB), RTX 5090 (32 GB), RTX 6000 Ada (48 GB), H100 (80 GB), B200 (192 GB), B300 (288 GB); también Mac Studio M5 Max/Ultra y DGX Spark con memoria unificada.
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 con Q4_K_M y contexto completo según la tabla del autor; en GPUs de 8 GB con cuantizaciones IQ2/IQ1.
+- Opciones de despliegue: llama.cpp (build específico enlazado en la model card), `llama-cli`, `llama-mtmd-cli` para multimodal; compatible con endpoints según los tags.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-La información proporcionada no incluye datos de otros modelos comparables ni resultados de benchmarks que permitan una comparación cuantitativa. La model card menciona un archivo BENCHMARKS.md con comparaciones frente a otras cuantizaciones del mismo modelo (de AtomicChat, SoAIHQ, Unsloth, bartowski y otros), pero no se aportan sus cifras en el material disponible.
-
-| Modelo | Parámetros | Contexto | Licencia | Formato | Datos de rendimiento |
-|---|---|---|---|---|---|
-| Xylolabs/Qwen3.5-9B-GGUF | ~8,95B | 256K | Apache 2.0 | GGUF Q4_K_M | KL 0,015 en WikiText-2 |
-| Otras cuantizaciones del mismo base | ~8,95B | 256K | Apache 2.0 | GGUF | No disponibles en esta ficha |
-| Modelos alternativos de ~9B | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos de benchmarks de tareas para comparar con alternativas. Se indica "no disponible" para una comparativa cuantitativa fiable. Como referencia estructural, el modelo base Qwen3.5-9B compite en la categoría de transformers de ~9B, pero no se han proporcionado resultados de otros modelos en la información.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos del modelo base ni evaluaciones de seguridad; deben asumirse los riesgos habituales de un modelo de lenguaje sin filtros adicionales.
-- Riesgo de alucinación inherente a la generación de texto; no se aportan evaluaciones de veracidad.
-- Idiomas declarados limitados a inglés y coreano; el rendimiento en castellano no está documentado y no debería asumirse.
-- Solo se publica una cuantización (Q4_K_M); no hay opciones de mayor precisión (Q5, Q6, Q8) ni de menor tamaño en este repositorio.
-- El contexto de 256K se anuncia para hardware de 24 GB o más; en configuraciones menores habrá que reducir la ventana de contexto, y no se documenta el impacto en calidad a longitudes extremas.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías; conviene revisar el archivo LICENSE del repositorio.
-- La model card no detalla el proceso de entrenamiento del modelo base, por lo que no se puede verificar la composición de datos ni posibles restricciones adicionales del modelo original.
+- Idiomas limitados: solo inglés y coreano declarados; el rendimiento en castellano no está garantizado.
+- Riesgo de alucinación: inherente a los modelos de lenguaje; no se han publicado evaluaciones de factualidad.
+- Cuantizaciones agresivas: los archivos IQ2/IQ1 y los marcados como "below 4.5 bits per weight" sacrifican fidelidad; solo Q4_K_M tiene métricas publicadas.
+- Archivos "pending": muchas cuantizaciones están marcadas como pendientes y sus tipos de tensor se ajustaron por tamaño, no necesariamente por una conversión verificada.
+- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar los términos del modelo base Qwen3.5-9B por si hubiera condiciones adicionales.
+- Capacidades multimodales: aunque se incluyen mmproj, la model card no detalla el alcance de la visión ni su calidad.
+- Tool calling y agentes: no confirmados en la información disponible; verificar antes de usarlos en producción.
+- Fecha de creación futura (2026): la información puede corresponder a un modelo no verificado en el momento de la consulta; contrastar con la fuente original.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Qwen3.5-9B-GGUF
+- Hugging Face: https://huggingface.co/Xylolabs/Qwen3.5-9B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Build de llama.cpp referenciado: https://github.com/ggml-org/llama.cpp/tree/cd959bae99ff4bed22bef2604f45241c09bbb8c8
-- Benchmarks del autor: https://huggingface.co/Xylolabs/Qwen3.5-9B-GGUF/blob/main/BENCHMARKS.md
+- Build de llama.cpp recomendado: https://github.com/ggml-org/llama.cpp/tree/cd959bae99ff4bed22bef2604f45241c09bbb8c8
+- Benchmarks completos: https://huggingface.co/Xylolabs/Qwen3.5-9B-GGUF/blob/main/BENCHMARKS.md
 - Licencia: https://huggingface.co/Xylolabs/Qwen3.5-9B-GGUF/blob/main/LICENSE
+- Repositorio de Xylolabs (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq

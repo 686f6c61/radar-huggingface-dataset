@@ -2,110 +2,103 @@
 
 ## Resumen
 
-ERNIE-5.5-Flash-Base en formato `HQ8_G32 + SHVQ15_G64 + SHVQ3_G64` es un empaquetado de pesos cuantizados del checkpoint base `baidu/ERNIE-5.5-Flash-Base-BF16` (533,59 GiB en BF16), publicado por el usuario `qwegnai` para su motor de inferencia propietario Qwegn, un runtime en Swift + Metal 4 orientado a Apple Silicon. No es un modelo nuevo: es una redistribucion cuantizada del modelo base de Baidu, comprimida de 533,59 GiB a 81,61 GiB (2,52 bits por parametro) mediante una combinacion de cuantizacion vectorial esferica con transformada de Hadamard (SHVQ) para los expertos enrutados y cuantizacion densa HQ8_G32 para el tronco.
+ERNIE-5.5-Flash-Base en el pack `HQ8_G32 + SHVQ15_G64 + SHVQ3_G64` es una cuantización mixta del checkpoint preentrenado (no instructivo) `baidu/ERNIE-5.5-Flash-Base-BF16`, publicada por el usuario `qwegnai` para su motor de inferencia propietario Qwegn, un runtime en Swift + Metal 4 para Apple Silicon. El modelo original es un transformer de tipo mezcla de expertos (MoE) con 280.000 millones de parámetros totales y 14.000 millones activos por token, más una capa compartida ECHO de 0,36 mil millones, y una ventana de contexto nativa de 1.048.576 tokens.
 
-El modelo subyacente es un transformer MoE de 280B parametros totales con 14B activos por token (mas 0,36B de una capa compartida ECHO), 43 capas de backbone y una ventana de contexto nativa de 1.048.576 tokens. Combina 37 capas de Heavily Compressed Attention (HCA, compresion KV 128:1) con 6 capas MLA-DSA de RoPE desacoplado, e incorpora 512 expertos enrutados con routing sigmoide dual-split top-10.
+La aportación de este pack no es el modelo en sí, sino la compresión: reduce los 533,59 GiB en BF16 a 81,61 GiB mediante cuantización vectorial esférica con transformada de Hadamard (SHVQ) sobre los expertos enrutados y cuantización de 8 bits por grupo de 32 (HQ8_G32) sobre el tronco denso, la atención y la cabeza de salida. El resultado son 2,52 bits por parámetro de media, lo que permite mantener el modelo íntegramente residente en memoria unificada de un Mac de 128 GB incluso con 1M de tokens de contexto, sin recurrir a SSD.
 
-La relevancia de este empaquetado es practica: demuestra que un modelo de 280B puede residir al 100% en memoria unificada de un Mac de 128 GB (Apple M5 Max) con contexto de 1M tokens, sin misses de SSD, a costa de una perdida de fidelidad medible (KL de 0,1757 nats/token frente al oraculo BF16 y 79,69% de acuerdo top-1). Es un artefacto de nicho, atado a un runtime concreto y sin datos de benchmarks estandar publicados.
+Es relevante ahora porque demuestra que un MoE de clase 280B puede ejecutarse en hardware de consumo de gama alta (Apple M5 Max) con velocidades de decodificación de 40 tok/s gracias a decodificación especulativa integrada, algo impensable con pesos BF16. La contrapartida es fuerte: el formato `QWP1` solo carga en Qwegn, la licencia es específica del modelo base de Baidu y el checkpoint es Base, no ajustado por instrucciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido: 43 capas (1 FFN densa + 42 Latent-MoE), 37 capas HCA (Heavily Compressed Attention) + 6 capas MLA-DSA con RoPE desacoplado, 4-stream Sinkhorn-20 mHC, lm_head MultiMax |
-| Parametros totales | 280B (81,61 GiB empaquetados, 2,52 bits/param) |
-| Parametros activos | 14B por token + 0,36B de capa compartida ECHO |
-| Longitud de contexto | 1.048.576 tokens (1M) nativa; HCA con YaRN theta=160.000 |
-| Tipos de cuantizacion | HQ8_G32 (tronco, 8,50 bpw), SHVQ15_G64 (expertos w1/w3, 1,75 bpw), SHVQ3_G64 (expertos w2, 3,25 bpw); media 2,26 bpw en expertos enrutados |
+| Arquitectura | Transformer MoE con 43 capas de backbone (1 FFN densa + 42 Latent-MoE), atención híbrida: 37 capas HCA (Heavily Compressed Attention) + 6 capas MLA-DSA con RoPE desacoplado |
+| Parametros totales | 280B (más 0,36B de la capa compartida ECHO) |
+| Parametros activos | 14B por token (top-10 de 512 expertos enrutados + 1 experto compartido) |
+| Longitud de contexto | 1.048.576 tokens (1M) nativos; YaRN theta=160.000 |
+| Tipos de cuantizacion | SHVQ15_G64 (1,75 bpw) para w1/w3 de expertos, SHVQ3_G64 (3,25 bpw) para w2, HQ8_G32 (8,50 bpw) para tronco/atención/cabeza; media 2,52 bpw |
 | Idiomas soportados | no disponible |
-| Licencia | ernie-5.5-flash-base-model-license-v1.0 (etiquetada como "other") |
-| Formato de pesos | Contenedor propietario QWP1 (no safetensors, no GGUF, no MLX); solo carga en Qwegn v0.18.0+ (recomendado v0.20.5+) |
+| Licencia | ernie-5.5-flash-base-model-license-v1.0 (other) |
+| Formato de pesos | QWP1 (contenedor propio de Qwegn); no es safetensors, GGUF ni MLX |
 
 ## Arquitectura y entrenamiento
 
-El backbone consta de 43 capas: una capa FFN densa y 42 capas Latent-MoE con `moe_latent_size=2048`, 512 expertos enrutados y un experto compartido. El routing usa `moe_split_feature_routing` con sigmoide dual-split y top-10, y la activacion es `SituAndMul` con `beta=4.0` y `linear_beta=25.0`. La atencion se reparte entre 37 capas HCA (compresion KV 128:1, anillo SWA de 128 tokens, YaRN theta=160.000, `o_groups=8`, `o_lora_rank=1024`, VHA) y 6 capas MLA-DSA de RoPE desacoplado con 64 cabezas e `index_topk=2048` sobre transformada Walsh-Hadamard H_128. Se anaden 4 streams Sinkhorn-20 mHC (`hc_eps=1e-6`) y un lm_head MultiMax con vocabulario de 201.216 tokens. La capa 43 compartida actua como modulo ECHO, base de la decodificacion especulativa integrada.
+El backbone consta de 43 capas: una capa con FFN densa y 42 capas Latent-MoE con `moe_latent_size=2048`, 512 expertos enrutados con enrutamiento sigmoide dual-split (`moe_split_feature_routing`) y top-10, más un experto compartido. La activación es `SituAndMul` con `beta=4.0` y `linear_beta=25.0`. La atención es híbrida: 37 capas HCA con compresión KV 128:1, anillo SWA de 128 tokens, YaRN theta=160.000, `o_groups=8`, `o_lora_rank=1024` y VHA; y 6 capas MLA-DSA con RoPE desacoplado, 64 cabezas e `index_topk=2048` con Walsh-Hadamard H_128. Se añade un mecanismo `mHC` de 4 flujos con Sinkhorn-20 (`hc_eps=1e-6`, `hc_head`) y una cabeza `MultiMax` con vocabulario de 201.216 tokens. La capa 43 se comparte como ECHO.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, la composicion de datos ni si hubo RLHF o DPO: la model card del empaquetado no lo documenta y el checkpoint es un modelo Base (no instruct). La innovacion tecnica documentada es la cuantizacion mixta: cada tensor de experto enrutado se rota mediante transformada ortogonal de Walsh-Hadamard y se empaqueta en codebooks SHVQ esfericos 4D, mientras el tronco denso, atencion, routers, experto compartido y cabeza se mantienen en HQ8_G32. El resultado son 65.613 tensores en 87.623.791.846 bytes.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el checkpoint Base original. La innovación destacable de este pack es la cuantización: rotación ortonormal de Walsh-Hadamard seguida de codebooks esféricos 4D para los expertos enrutados, y cuantización de 8 bits por grupo de 32 para el resto. La fidelidad medida frente al oráculo BF16 es de 0,1757 nats/token de KL medio (p95 0,6654, máximo 0,9323) con un 79,69% de acuerdo top-1 sobre vocabulario completo de 201.216 tokens en 64 posiciones.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva sobre un checkpoint Base pre-entrenado, sin ajuste por instrucciones.
-- Razonamiento y generacion de codigo en formato chat: la suite de evaluacion `code` del motor obtiene 3/10 en v0.20.5, coherente con un modelo sin instruccion.
-- Contexto largo extremo: recuperacion 3/3 en pruebas de aguja (needle passkey) a 18,8K, 149,5K y 300K tokens.
-- Capacidad multilingue: no documentada en la informacion disponible.
-- Tool calling / function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Decodificacion especulativa integrada (ECHO, `--mtp-drafts 1`) con aceptacion del 89,5-100%.
-- Vision: el motor admite `--no-load-vision`, lo que sugiere soporte de vision en el runtime, pero no se detalla en la informacion disponible.
+- Generación de texto autoregresiva y modelado de lenguaje base (checkpoint preentrenado, sin ajuste por instrucciones).
+- Razonamiento y conocimiento factual heredados del modelo Baidu subyacente, aunque mermados por la cuantización y por la ausencia de alineación instructiva.
+- Capacidad de contexto largo verificada: recuperación de 3 agujas a 18,8K, 149,5K y 300K tokens con 3/3 aciertos.
+- Decodificación especulativa ECHO integrada en el motor (no es una capacidad del modelo, sino del runtime Qwegn).
+- Soporte de tool calling y function calling: no disponible (no documentado para este checkpoint Base).
+- Soporte de agentes y razonamiento multi-paso: no disponible (requiere ajuste instructivo).
+- Capacidades multilingües: no disponible (idiomas no declarados en la model card).
+- Capacidades especiales: modo thinking, visión y audio no disponibles en este pack; el script de referencia usa `--no-load-vision`.
 
 ## Casos de uso
 
-- Procesamiento de documentos extensos en local: con 1M tokens de contexto y residencia completa en 128 GB de memoria unificada, permite analizar libros tecnicos, expedientes o bases de codigo completas sin trocear en un Mac de sobremesa.
-- Investigacion sobre cuantizacion extrema: sirve como caso de estudio reproducible de SHVQ mixto y del compromiso entre compresion (2,52 bpw) y fidelidad (KL 0,1757 nats/token), util para quienes disenan esquemas de cuantizacion.
-- Evaluacion de runtimes de inferencia en Apple Silicon: el pack esta pensado para medir prefill, decodificacion y residencia UMA en hardware concreto (M5 Max, 40 nucleos GPU), por lo que encaja en comparativas de motores (Qwegn frente a llama.cpp/MLX).
-- Generacion de texto asistida por few-shot: al ser un modelo Base, se puede usar con prompts de ejemplos para tareas de continuacion y extraccion, sin esperar obediencia a instrucciones.
-- Recuperacion sobre corpus largos: las pruebas de aguja a 300K tokens lo hacen apto para prototipos de busqueda semantica y QA sobre repositorios documentales.
-- Base para fine-tuning posterior: al ser un checkpoint pre-entrenado, puede servir de punto de partida para ajuste supervisado en dominios concretos antes de cuantizar de nuevo.
+- Investigación sobre cuantización extrema en MoE: el pack sirve como banco de pruebas para medir el impacto de SHVQ a 2,26 bpw en expertos enrutados frente a BF16, con métricas de KL y acuerdo top-1 ya publicadas.
+- Evaluación de inferencia en Apple Silicon: permite estudiar el rendimiento de un 280B en memoria unificada de 128 GB con 1M de contexto, midiendo prefill, decodificación y residencia UMA en un M5 Max.
+- Fine-tuning posterior sobre base cuantizada (si el runtime lo soporta): el checkpoint Base puede servir de punto de partida para ajustes específicos de dominio antes de cuantizar de nuevo.
+- Recuperación de información en documentos muy largos: los 3/3 aciertos de needle a 300K lo hacen adecuado para experimentos de question answering sobre corpus de cientos de miles de tokens, siempre que se acepte la ausencia de alineación instructiva.
+- Generación de texto en local sin conexión: al caber íntegramente en un Mac de 128 GB, permite prototipos de generación de texto sin dependencia de la nube, con la latencia de 40 tok/s medida.
+- Benchmarking de motores de inferencia: útil para comparar Qwegn con vLLM, llama.cpp o MLX en términos de throughput y residencia de memoria para modelos de esta escala.
+- Estudio de decodificación especulativa: el ECHO integrado con 89,5–100% de aceptación y 1,88–1,96 tokens por ronda es un caso práctico para analizar el trade-off entre velocidad y fidelidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los datos publicados son de rendimiento del motor y fidelidad de cuantizacion:
+Medidos en un Apple M5 Max (128 GB de memoria unificada, GPU de 40 núcleos, macOS 26+) con `--kv-mode q4 --temperature 0 --no-load-vision --prefill-chunk-size 4096`:
 
 | Metrica | Resultado |
 |---|---|
-| Prefill 4K / 16K / 18,8K / 149,5K / 300K | 989 (pico 992) / 909 / 855,9-898,9 / 603,6 / 302,6 tok/s |
-| TTFT prompt corto en frio | 90-130 ms |
-| TTFT con `.qwcache` montado (19,3K tok) | 22,79 s -> 0,29 s (78,59x) |
-| Decodificacion serial (d=0) | 31,39 tok/s (37,24 tok/s prompt corto a 1M) |
-| Decodificacion especulativa ECHO (d=1) | 40,22 tok/s (+28,1%), pico 42,42-42,57 tok/s |
-| `llmprobe --bench-only` (servidor, ECHO d=1) | 37,0 tok/s mediana (35,6-39,4) |
-| KL offline 64 posiciones vs BF16 | 0,1757 nats/token (p95 0,6654, max 0,9323) |
-| Acuerdo top-1 vs BF16 | 79,69% |
-| Aguja 3/3 a 18,8K / 149,5K / 300K | 86,35 / 86,97 / 87,77 GiB |
-| Residencia UMA a 1M tokens | 100% (87,59 GiB planificado, 91,31 GiB RSS) |
-| Suite `code` (10 preguntas, formato chat) | 3/10 |
+| Prefill @4K / 16K / 18,8K / 149,5K / 300K | 989 (pico 992) / 909 / 855,9 med (898,9) / 603,6 / 302,6 tok/s |
+| TTFT prompt corto en frío / con `.qwcache` (19,3K tok) | 90–130 ms (5–11 tok) / 22,79 s → 0,29 s (78,59×) |
+| Decodificación serial (d=0, barrido de 5 prompts) | 31,39 tok/s (37,24 tok/s prompt corto con tope 1M) |
+| Decodificación especulativa ECHO (`--mtp-drafts 1`) | 40,22 tok/s (+28,1%), pico 42,42–42,57 tok/s, aceptación 89,5–100%, 1,88–1,96 tok/ronda |
+| `llmprobe --bench-only` (servidor `qwg serve`, ECHO d=1) | 37,0 tok/s mediana (35,6–39,4), +15,4% por mejora de deriva de carga, 682 tok/s prefill @8K |
+| KL offline 64 posiciones vs BF16 (vocab completo) | 0,1757 nats/tok (p95 0,6654, máx 0,9323), 79,69% acuerdo top-1 |
+| Recuperación de 3 agujas (10%/50%/90% de profundidad) | 3/3 @18,8K (86,35 GiB), 3/3 @149,5K (86,97 GiB), 3/3 @300K (87,77 GiB) |
+| Residencia UMA a 1M tokens (KV q4, 4.925 B/tok) | 100% residente (87,59 GiB planificado / 91,31 GiB RSS ≤ 107,46 GiB de presupuesto, 0 asignaciones) |
+| `llmprobe --eval-suite code --eval-questions 10` | 3/10 (esperado para un checkpoint Base sin instrucciones) |
 
-Comparativa de esquemas de cuantizacion publicada en la model card (parcial):
-
-| Esquema | KL medio (nats/tok) | KL max | Acuerdo top-1 |
-|---|---|---|---|
-| HQ8_G32 + SHVQ15_G64 + SHVQ3_G64 (este pack) | 0,1757 | 0,9323 | 79,69% |
-| HQ8_G32 + HQ2_G128 + HQ3_G128 | 0,1460 | 0,82 (dato truncado) | no disponible |
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: 85,74 GiB planificados a 20K de contexto; 87,59 GiB planificados y 91,31 GiB RSS a 1M de contexto con KV `q4` (4.925 B/token).
-- Hardware medido: Apple M5 Max (`Mac17,6`), 128 GB de memoria unificada, GPU Apple10 NAX de 40 nucleos, macOS 26+.
-- No cabe en GPUs de consumo con VRAM discreta (RTX 4090 de 24 GB, etc.); requiere un Mac con 128 GB de memoria unificada para residencia total.
-- Despliegue: exclusivamente mediante el motor Qwegn (v0.18.0 minimo, v0.20.5 recomendado), con servidor `qwg serve`. No es compatible con vLLM, llama.cpp, Ollama, TGI ni MLX.
-- Throughput medido: 989 tok/s de prefill a 4K, 302,6 tok/s a 300K, 31,39 tok/s de decodificacion serial y 40,22 tok/s con ECHO.
-- Almacenamiento: 81,61 GiB de pesos; el cache `.qwcache` ocupa 111,42 MiB para el caso medido.
+- VRAM/memoria unificada: 81,61 GiB de pesos (87.623.791.846 bytes, 65.613 tensores); residencia planificada de 85,74 GiB a 20K de contexto y 87,59 GiB a 1M, con RSS de 91,31 GiB.
+- GPU recomendadas: Apple Silicon de 128 GB de memoria unificada; el benchmark se realizó en un M5 Max (Mac17,6) con GPU de 40 núcleos. No hay datos para A100, H100 ni RTX 4090, y el formato QWP1 no carga en esas plataformas.
+- Cabe en GPU de consumo: solo en Apple Silicon de gama alta con 128 GB; no cabe en RTX 4090 (24 GB) ni en configuraciones de 64 GB, dado que el pack ocupa 81,61 GiB.
+- Opciones de despliegue: exclusivamente el motor Qwegn (versión recomendada v0.20.5+, mínima v0.18.0+). No es compatible con vLLM, llama.cpp, Ollama, TGI ni MLX.
+- Latencia y throughput: prefill de 989 tok/s a 4K y 302,6 tok/s a 300K; decodificación de 40,22 tok/s con ECHO y 31,39 tok/s en serie; TTFT de 90–130 ms en frío para prompts cortos y 0,29 s con caché `.qwcache` a 19,3K tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ERNIE-5.5-Flash-Base (este pack Qwegn) | 280B totales / 14B activos | 1.048.576 | QWP1 (solo Qwegn) | ernie-5.5-flash-base-model-license-v1.0 | Hugging Face, 0 descargas |
-| baidu/ERNIE-5.5-Flash-Base-BF16 | 280B totales / 14B activos | no disponible | safetensors BF16 (533,59 GiB) | ernie-5.5-flash-base-model-license-v1.0 | Hugging Face (upstream) |
-| Alternativas de tamano similar (otros MoE de ~280B) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros totales / activos | Contexto | Formato y licencia | Disponibilidad |
+|---|---|---|---|---|
+| ERNIE-5.5-Flash-Base (este pack) | 280B / 14B | 1M | QWP1, licencia ernie-5.5-flash-base-model-license-v1.0 | Solo Qwegn en Apple Silicon |
+| baidu/ERNIE-5.5-Flash-Base-BF16 | 280B / 14B | 1M | safetensors BF16, misma licencia | Cualquier runtime compatible con safetensors; requiere 533,59 GiB |
+| Alternativas de clase 200–300B MoE (p. ej. DeepSeek, Qwen) | no disponible en esta busqueda | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento de benchmarks comparables entre estos modelos en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos con modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint Base sin ajuste por instrucciones: no sigue instrucciones de forma fiable (3/10 en la suite de codigo en formato chat).
-- Perdida de fidelidad medible frente a BF16: KL medio de 0,1757 nats/token y solo 79,69% de acuerdo top-1; el 20,31% restante de tokens puede divergir.
-- Dependencia total del runtime Qwegn: el contenedor QWP1 no es portable a safetensors, GGUF ni MLX, lo que limita su uso fuera de Apple Silicon.
-- Requiere 128 GB de memoria unificada para residencia completa; en configuraciones menores el rendimiento caera por paginacion o misses.
-- Idiomas soportados no documentados; no se puede garantizar calidad multilingue.
-- Licencia "other" con nombre `ernie-5.5-flash-base-model-license-v1.0`: es necesario revisar el fichero LICENSE del repositorio antes de cualquier uso comercial, ya que las condiciones no estan resumidas en la informacion disponible.
-- Riesgo de alucinacion y sesgos: no documentados por el autor; al ser un modelo Base, la generacion libre puede producir contenido no verificado.
-- Repositorio sin descargas ni likes y con fecha de creacion futura (2026-11-14) en los metadatos: conviene verificar la integridad y procedencia de los pesos antes de usarlos en produccion.
-- El soporte de vision no esta confirmado; el flag `--no-load-vision` del motor sugiere su existencia, pero no hay documentacion al respecto.
+- Checkpoint Base sin ajuste por instrucciones: no sigue instrucciones de forma fiable; el propio autor reporta 3/10 en la suite de código en formato chat.
+- Fidelidad degradada por cuantización: 0,1757 nats/token de KL medio y 79,69% de acuerdo top-1 frente a BF16; un 20% de tokens puede diferir en la predicción principal.
+- Formato propietario QWP1: no es portable a safetensors, GGUF ni MLX; queda atado al motor Qwegn y a Apple Silicon.
+- Licencia específica del modelo base de Baidu (`ernie-5.5-flash-base-model-license-v1.0`): es necesario revisar el archivo LICENSE antes de cualquier uso comercial; no es una licencia open source estándar.
+- Idiomas soportados no declarados: no hay garantía de cobertura multilingüe más allá de lo que herede el modelo base.
+- Riesgo de alucinación: inherente a un modelo base preentrenado sin alineación; la cuantización puede amplificarlo en dominios especializados.
+- Sesgos conocidos: no documentados en la información disponible.
+- Sin soporte documentado de tool calling, agentes ni visión en este pack; el script de referencia desactiva la visión explícitamente.
+- Dependencia de hardware muy concreta: requiere un Mac con 128 GB de memoria unificada para residencia completa a 1M de contexto; por debajo, se producirían fallos de SSD y caídas de rendimiento no medidas.
+- Repositorio con 26 descargas y 0 likes: ecosistema muy pequeño, sin validación independiente de las métricas publicadas.
 
 ## Enlaces
 
-- Repositorio del pack: https://huggingface.co/qwegnai/ERNIE-5.5-Flash-Base-hq8g32-shvq15g64-shvq3g64
-- Modelo base upstream: https://huggingface.co/baidu/ERNIE-5.5-Flash-Base-BF16
-- Motor de inferencia Qwegn: https://github.com/qwegnai/qwegn
-- Licencia: fichero LICENSE del repositorio del pack (ernie-5.5-flash-base-model-license-v1.0)
+- Hugging Face del pack: https://huggingface.co/qwegnai/ERNIE-5.5-Flash-Base-hq8g32-shvq15g64-shvq3g64
+- Modelo base: https://huggingface.co/baidu/ERNIE-5.5-Flash-Base-BF16
+- Repositorio del motor Qwegn: https://github.com/qwegnai/qwegn

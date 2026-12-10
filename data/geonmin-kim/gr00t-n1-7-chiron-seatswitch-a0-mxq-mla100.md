@@ -2,96 +2,116 @@
 
 ## Resumen
 
-GR00T-N1.7-chiron-seatswitch-A0-mxq-mla100 es un paquete de artefactos compilados para el acelerador NPU Mobilint MLA100 (Aries), derivado del modelo de visión-lenguaje-acción (VLA) geonmin-kim/GR00T-N1.7-chiron-seatswitch-frozenVLM-step13000, que a su vez parte de nvidia/GR00T-N1.7-3B. No se trata de un modelo entrenado de cero, sino de una conversión de los pesos a formato MXQ mediante el compilador qbcompiler 1.4.1, orientada a ejecutar inferencia de robótica sobre hardware NPU en lugar de GPU.
+GR00T-N1.7-chiron-seatswitch-A0-mxq-mla100 es un paquete de artefactos compilados MXQ derivados del modelo vision-lenguaje-accion (VLA) geonmin-kim/GR00T-N1.7-chiron-seatswitch-frozenVLM-step13000, que a su vez es un ajuste fino de GR00T N1.7 de NVIDIA orientado a la manipulacion de interruptores de asientos de silla (seat switch). El autor, geonmin-kim, ha congelado el VLM y entrenado unicamente la cabeza de accion durante 13.000 pasos sobre el dataset chiron-seat-switch-duco-gcr7, y despues ha compilado el resultado con qbcompiler 1.4.1 para el acelerador NPU MLA100 (Aries) de Mobilint.
 
-El modelo subyacente es un VLA de aproximadamente 3.000 millones de parámetros que combina un codificador visual, un modelo de lenguaje y un cabezal de acciones (action head) entrenado para una tarea concreta de manipulación robótica: accionar un interruptor de asiento (seat switch) en una plataforma DUCO GCR7. En este repositorio, el VLM permanece congelado y solo el cabezal de acciones fue ajustado durante 13.000 pasos sobre el dataset geonmin-kim/chiron-seat-switch-duco-gcr7.
+El interes de esta publicacion no reside en el modelo en si, sino en el proceso de despliegue: demuestra como dividir un VLA de tipo GR00T en cuatro bloques (vision, language, encode y denoise_step) y compilar cada uno a MXQ para ejecucion en NPU, siguiendo la guia LIBERO del repositorio nota-github/xpu-vla-for-mla100. El paquete incluye los cuatro ficheros MXQ, los artefactos de calibracion y verificacion, los scripts de conversion y compilacion, y los resultados de evaluacion del modelo original en bf16 sobre GPU B300.
 
-La relevancia de esta ficha es acotada pero técnica: ilustra el flujo completo de despliegue de un VLA de NVIDIA en una NPU de terceros, dividiendo el grafo en cuatro bloques (vision, language, encode y denoise_step) y cuantizándolos. El paquete no está verificado en hardware real (el manifiesto marca `verified: false`) y no se han medido latencias ni precisión tras la cuantización, por lo que debe tratarse como material de compilación, no como un modelo listo para producción.
+La relevancia actual es doble: por un lado, ilustra el estado del arte en portabilidad de VLA a hardware NPU no NVIDIA; por otro, publica una evaluacion cuantitativa detallada de precision de localizacion (error de pocos milimetros) y latencia por etapa, lo que permite juzgar la viabilidad de un pipeline robotico de tres etapas con realimentacion visual. La licencia es la NVIDIA Open Model License, no la licencia "other" que figura en los tags de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA (vision-lenguaje-accion) basada en GR00T N1.7: codificador visual + modelo de lenguaje + cabezal de difusion de acciones (denoise_step) |
-| Parametros totales | aproximadamente 3.000 millones (heredados de nvidia/GR00T-N1.7-3B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible; las entradas de lenguaje se manejan con eje de tokens dinamico (imagen + instruccion en coreano de 140-153 tokens en el caso de uso) |
-| Tipos de cuantizacion | MXQ (formato propietario de Mobilint) con informes de error de cuantizacion por bloque; activaciones a 16 bits verificadas en compilacion |
-| Idiomas soportados | no disponible (las instrucciones de ejemplo estan en coreano) |
-| Licencia | nvidia-open-model-license (licencia `other` en Hugging Face) |
-| Formato de pesos | MXQ (4 ficheros: vision 398 MB, language 781 MB, encode 196 MB, denoise_step 1.165 MB); repo de 2,8 GB |
+| Arquitectura | VLA derivada de GR00T N1.7 (transformer con VLM congelado y cabeza de difusion para acciones); compilada en 4 bloques MXQ: vision, language, encode, denoise_step |
+| Parametros totales | no disponible (el repo ocupa 2,8 GB en total, con MXQ de 398 MB + 781 MB + 196 MB + 1.165 MB) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible como ventana de texto; la entrada de language admite longitud dinamica (shape [1, 1, -1, 2048]) y en la practica se usan 140-153 tokens de imagen mas instruccion en coreano |
+| Tipos de cuantizacion | MXQ (formato propietario de Mobilint) con informes de error de cuantizacion por bloque (`*_quant_error_report.pdf`), matrices de rotacion y overrides de bits; se verifica que las activaciones son de 16 bits (`activation_16bits_verified`) |
+| Idiomas soportados | no disponible de forma general; las instrucciones de entrenamiento y evaluacion estan en coreano |
+| Licencia | nvidia-open-model-license |
+| Formato de pesos | MXQ (4 ficheros), mas configuracion Isaac (`isaac_config/config.json`), manifiesto y artefactos de verificacion (`reference.npz`, `job.json`, `artifact.json`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base GR00T N1.7 es un VLA que separa percepción y acción: un codificador visual procesa dos cámaras (muñeca en color y mapa de profundidad, cada una con rejilla 1×16×16 y 256 tokens), un modelo de lenguaje fusiona instrucciones con las características visuales, y un cabezal de acciones de tipo difusión genera trayectorias mediante pasos de denoising (Euler). En esta conversión el grafo se parte en cuatro bloques independientes para la NPU MLA100: vision ([1,1,256,1536]), language ([1,1,-1,2048] con cuatro entradas), encode ([1,1,-1,2048] y estado [1,1,1,132]) y denoise_step, que recibe acciones [1,1,40,132], embeddings [1,1,40,1536], tokens visuales y de lenguaje, y máscaras [1,32,1,-1].
+El modelo base es GR00T N1.7, un VLA que combina un backbone vision-lenguaje con una cabeza de accion generativa. En este ajuste fino el VLM se congela y solo se entrena la cabeza de accion durante 13.000 pasos, lo que reduce el coste de adaptacion al dominio especifico de interruptores de asiento. La compilacion a MXQ divide el grafo en cuatro bloques con shapes de entrada fijos o dinamicos: vision con entrada [1, 1, 256, 1536] (dos camaras, 256 tokens cada una, rejilla 1x16x16), language con cuatro entradas [1, 1, -1, 2048], encode con [1, 1, -1, 2048] y estado [1, 1, 1, 132], y denoise_step con siete entradas que incluyen el chunk de 40 pasos y 132 dimensiones de accion.
 
-El entrenamiento del cabezal de acciones se realizó sobre el dataset chiron-seat-switch-duco-gcr7 con 13.000 pasos, manteniendo el VLM congelado. La conversión de checkpoints va de LeRobot GrootPolicy a Isaac Gr00tN1d7 mediante `convert_ckpt.py`. La calibración para la cuantización usó 32 fotogramas por tarea y 320 observaciones en total (vision 640, language 320, encode 320, denoise_step 1.280 = 320 × 4 pasos Euler). La paridad entre el modelo Isaac convertido y la política LeRobot original, sobre 320 observaciones con el mismo ruido, reporta un coseno mínimo de 0,9780 en embeddings visión-lenguaje, 0,99978 en acciones y un error absoluto máximo de 0,055 en acciones.
+El proceso de conversion parte de un checkpoint LeRobot GrootPolicy y se transforma a la clase Isaac Gr00tN1d7 mediante `code/convert_ckpt.py`. La calibracion usa 32 fotogramas por tarea a partir de los episodios de entrenamiento (320 observaciones en total, repartidas como {119, 93, 108} entre las etapas 1, 2 y 3), y el numero de muestras de calibracion por bloque coincide con la guia LIBERO: vision 640, language 320, encode 320 y denoise 1.280 (320 x 4 pasos Euler). La paridad entre el modelo Isaac convertido y la politica LeRobot original, medida sobre 320 observaciones con el mismo ruido, arroja una similitud coseno minima de 0,9780 en los embeddings vision-lenguaje, 0,99978 en las acciones y un error absoluto maximo de 0,055 en accion.
+
+Una diferencia importante respecto a la guia LIBERO es el embodiment: se usa `new_embodiment` (id 10) en lugar de `libero_panda`, con un estado de 6 articulaciones rellenado a 132 dimensiones con ceros y un vector de accion de 15 campos tambien rellenado a 132, con chunk de 40 pasos. Los tiempos de compilacion en una GPU B300 fueron de 11m46s (vision), 10m56s (language), 3m4s (encode) y 41m53s (denoise_step).
 
 ## Capacidades
 
-- Generación de acciones robóticas de 15 dimensiones (rellenadas a 132) en trozos de 40 pasos, para control de un brazo de 6 articulaciones en la tarea de conmutación de asiento.
-- Percepción visual multimodal con dos cámaras (color de muñeca y profundidad), cada una con 256 tokens.
-- Seguimiento de instrucciones en lenguaje natural (los ejemplos de la model card están en coreano, con 140-153 tokens de entrada).
-- Razonamiento de múltiples pasos: inferencia en tres etapas (1, 2 y 3) para localizar y accionar el interruptor.
-- Ejecución sobre NPU Mobilint MLA100 mediante los cuatro bloques MXQ compilados.
-- No se documenta soporte de tool calling, function calling ni capacidades de agente conversacional; es un modelo específico de control robótico.
+- Percepcion visual multi-camara: procesa dos camaras (color de muneca y mapa de profundidad) con 256 tokens cada una en rejilla 1x16x16.
+- Comprension de instrucciones en lenguaje natural: el bloque language acepta instrucciones en coreano junto con tokens visuales, con longitud dinamica.
+- Prediccion de acciones de robot en espacio cartesiano: genera un chunk de 40 pasos con 15 campos utiles (posicion XYZ, ejes, direccion, velocidad, fuerza, timeout y switch objetivo).
+- Razonamiento iterativo de tres etapas: refinamiento progresivo de la posicion objetivo mediante recortes de imagen de 0,2 m y 0,1 m reescalados a 640x480.
+- Seleccion de objetivo discreto: clasificacion por argmax sobre cinco interruptores (slide, recliner, tilt, height, legrest).
+- Estimacion de direccion, eje de giro, velocidad y timeout de la accion.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso genericos ni modo thinking; es un modelo de robotica, no un LLM conversacional.
+- Capacidades multilingues no documentadas mas alla del coreano de las instrucciones de entrenamiento.
 
 ## Casos de uso
 
-- Automatización de accionamiento de interruptores en líneas de montaje: el modelo recibe la imagen de muñeca y el mapa de profundidad y emite una trayectoria de 40 pasos para pulsar el interruptor de asiento, con una tasa de acierto del 100 % y una precisión de dirección del 99 % en la evaluación en GPU bf16.
-- Despliegue en hardware de bajo consumo: al estar compilado para NPU MLA100 en formato MXQ, permite ejecutar el VLA en un acelerador dedicado en lugar de una GPU, reduciendo el coste energético en estaciones robotizadas fijas.
-- Validación de pipelines de compilación VLA: sirve como referencia para equipos que quieran portar GR00T N1.7 a NPU, ya que incluye scripts de extracción de observaciones (`export_obs.py`), conversión de checkpoints (`convert_ckpt.py`) y compilación (`chiron_compile.py`).
-- Investigación en cuantización de políticas robóticas: los informes de error de cuantización por bloque (`*_quant_error_report.pdf`) y las matrices de rotación del bloque language permiten estudiar el impacto de MXQ en la fidelidad de las acciones.
-- Reproducción de experimentos de ajuste fino con VLM congelado: el par (frozenVLM-step13000, A0-mxq) permite comparar el rendimiento del cabezal de acciones antes y después de la cuantización.
-- Prototipado de tareas de manipulación con instrucciones en lenguaje: el modelo acepta una instrucción textual junto a las observaciones, por lo que puede adaptarse a variantes de la tarea cambiando el texto de entrada.
+- Automatizacion de pruebas de asientos en fabricacion: el modelo localiza el interruptor correcto y estima la direccion y velocidad de accion con errores medianos de 3-5 mm, suficiente para un banco de pruebas robotico que valide el funcionamiento de cada asiento sin operador humano.
+- Robot de asistencia domestica para ajuste de mobiliario: un brazo robotico equipado con camara de color y profundidad puede recibir una instruccion como "sube el respaldo" y ejecutar el accionamiento del interruptor correspondiente, usando el chunk de 40 pasos para planificar el movimiento.
+- Despliegue en hardware NPU de bajo consumo: los cuatro bloques MXQ estan pensados para el acelerador MLA100 (Aries) de Mobilint, lo que permite integrar el VLA en controladores empotrados sin GPU dedicada, con un total de 2,54 GB de pesos compilados.
+- Inspeccion visual con refinamiento iterativo: el pipeline de tres etapas (vista completa, recorte de 0,2 m, recorte de 0,1 m) sirve como patron para tareas de localizacion precisa de puntos de contacto en entornos industriales donde la camara esta lejos del objetivo.
+- Generacion de datos sinteticos de accion para entrenamiento: el modelo puede ejecutarse en bf16 sobre GPU para producir etiquetas de posicion, direccion y velocidad sobre nuevos episodios, que luego alimenten tecnicas de imitacion o RL.
+- Investigacion en portabilidad de VLA: los scripts `convert_ckpt.py`, `chiron_compile.py` y `run_mxq.sh` documentan el flujo completo de conversion LeRobot a Isaac y de compilacion a NPU, reutilizable para otros VLA con otras cabezas de accion.
+- Evaluacion comparativa de cuantizacion: los informes `*_quant_error_report.pdf` y la paridad medida (coseno 0,99978 en accion) permiten estudiar el impacto de la cuantizacion MXQ en tareas de control continuo, un terreno menos explorado que la cuantizacion de LLM.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles corresponden al modelo bf16 original ejecutado en GPU B300 (hold-out de 102 episodios × 20 fotogramas, inferencia en 3 etapas). No son resultados del modelo MXQ cuantizado.
+Los resultados publicados corresponden al modelo original en bf16 sobre una GPU NVIDIA B300, no al MXQ cuantizado. Se comparan dos variantes, A0 (este modelo) y A3, sobre 102 episodios hold-out con 20 fotogramas por episodio (2.040 consultas).
 
-| Metrica | Valor |
-|---|---|
-| Error mediano / medio de posición en 3 etapas | 4,13 / 4,98 mm |
-| Aciertos dentro de 5 mm / 10 mm | 66,8 % / 97,1 % |
-| Tasa de acierto del interruptor objetivo | 100,0 % |
-| Tasa de acierto de dirección | 99,0 % |
+| Metrica | A0 | A3 |
+|---|---|---|
+| Error etapa 1, mediana / media (mm) | 6,02 / 11,65 | 4,12 / 8,85 |
+| Error etapa 2, mediana / media (mm) | 4,55 / 5,86 | 3,29 / 4,51 |
+| Error etapa 3, mediana / media (mm) | 4,13 / 4,98 | 3,24 / 4,16 |
+| Error etapa 3, p90 (mm) | 7,11 | 6,18 |
+| Dentro de 5 mm / 10 mm | 66,8 % / 97,1 % | 80,3 % / 98,3 % |
+| Acierto de interruptor objetivo | 100,0 % | 100,0 % |
+| Acierto de direccion | 99,0 % | 99,0 % |
+| Error de angulo de eje, mediana | 3,18 grados | 3,10 grados |
+| Error de velocidad, mediana (mm/s) | 1,17 | 0,94 |
+| Error de timeout, mediana (s) | 0,70 | 0,54 |
+| Consultas con pixel de reemplazo | 22,5 % | 17,9 % |
 
-En paridad de conversión (320 observaciones, mismo ruido): coseno mínimo de embeddings VL 0,9780, coseno mínimo de acciones 0,99978, error absoluto máximo de acciones 0,055. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) ni mediciones de latencia o throughput en MLA100.
+Desglose por interruptor (etapa 3, A0): slide 440 consultas, mediana 4,91 mm, 94,3 % dentro de 10 mm, direccion 95,5 %; recliner 340 consultas, 4,07 mm, 96,2 %, 100 %; tilt 400 consultas, 4,13 mm, 98,8 %, 100 %; height 440 consultas, 3,41 mm, 99,3 %, 100 %; legrest 420 consultas, 4,31 mm, 96,9 %, 100 %.
+
+El analisis de errores senala que 20 de los errores de direccion (todos) provienen de un unico episodio, `20261124_103821_slide-forward`, cuya instruccion "la silla se ha ido demasiado atras, tira hacia delante" solo aparece en ese episodio en todo el dataset; tanto A0 como A3 predicen retroceso. Ademas, 24 consultas superan los 20 mm de error en etapa 3 (maximo 95,8 mm), 20 de ellas en ese mismo episodio.
+
+La tabla de latencia por etapa en GPU B300 aparece truncada en la model card proporcionada, por lo que no se dispone de las cifras completas de tiempo medio por bloque.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NPU Mobilint MLA100 (Aries, `target_device: aries-rb`, un solo núcleo), no GPU.
-- Huella de los artefactos: 2,54 GB en total (vision 398 MB, language 781 MB, encode 196 MB, denoise_step 1.165 MB), más ficheros auxiliares hasta 2,8 GB de repositorio.
-- GPU utilizada solo para compilación: B300, con tiempos de compilación de 11m46s (vision), 10m56s (language), 3m4s (encode) y 41m53s (denoise_step).
-- No cabe en GPU de consumo en formato MXQ, ya que el formato está pensado para la NPU; para ejecución en GPU habría que usar los pesos bf16 del modelo base.
-- Opciones de despliegue: runtime de Mobilint para MLA100 con los ficheros MXQ y el manifiesto `GR00T-N1.7-chiron-seatswitch-A0.manifest.json`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput en MLA100: no disponibles; la verificación en NPU no se ha realizado.
+- Inferencia objetivo: acelerador NPU MLA100 (Aries) de Mobilint, con manifiesto `target_device` aries-rb y un solo core.
+- VRAM estimada en GPU: no disponible de forma explicita; el repo completo ocupa 2,8 GB y los MXQ suman unos 2,54 GB, por lo que una GPU consumer de 8 GB o mas deberia alojar el modelo en bf16 sin problemas, aunque no se documenta la huella real en memoria.
+- GPU recomendadas para evaluacion bf16: NVIDIA B300 (usada por el autor); A100 o H100 son alternativas razonables por capacidad, pero no estan verificadas en la model card.
+- Cabe en GPU consumer: probablemente si en RTX 4090, 4080 o 3090 por tamano de pesos, aunque el codigo de referencia esta orientado a Isaac-GR00T y LeRobot, no a llama.cpp.
+- Opciones de despliegue: NPU MLA100 con qbcompiler 1.4.1 y el runtime de Mobilint; en GPU, Isaac-GR00T con la clase Gr00tN1d7 y LeRobot GrootPolicy para la conversion.
+- Latencia y throughput: no disponibles; la model card menciona que se midieron en B300 pero la tabla aparece incompleta en la informacion proporcionada.
+- Estado de verificacion en NPU: pendiente. El servidor B300 del autor no dispone de dispositivo Aries, por lo que `verified` vale `false` y la precision y latencia reales tras la cuantizacion MXQ no se han medido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GR00T-N1.7-chiron-seatswitch-A0-mxq-mla100 (este) | ~3.000 M | no disponible | MXQ / NPU MLA100 | nvidia-open-model-license | Hugging Face, sin verificar en NPU |
-| geonmin-kim/GR00T-N1.7-chiron-seatswitch-frozenVLM-step13000 | ~3.000 M | no disponible | safetensors (LeRobot/Isaac) / GPU | nvidia-open-model-license | Hugging Face |
-| nvidia/GR00T-N1.7-3B | ~3.000 M | no disponible | pesos originales / GPU | NVIDIA Open Model License | Hugging Face (NVIDIA) |
+| GR00T-N1.7-chiron-seatswitch-A0-mxq-mla100 (este) | no disponible | 2 camaras x 256 tokens, instruccion dinamica | Error etapa 3 mediana 4,13 mm; 100 % acierto de switch (bf16) | nvidia-open-model-license | Hugging Face, 20 descargas |
+| geonmin-kim/GR00T-N1.7-chiron-seatswitch-frozenVLM-step13000 (base) | no disponible | identico | no disponible en la informacion | nvidia-open-model-license | Hugging Face |
+| GR00T N1.7 original (NVIDIA) | no disponible | no disponible | no disponible | NVIDIA Open Model License | Hugging Face / NVIDIA |
+| VLA genericos tipo pi0 o RT-2 | no disponible | no disponible | no disponible | varian | Hugging Face |
 
-No se dispone de datos de rendimiento de los modelos comparables en la información proporcionada, por lo que la comparación se limita a parámetros, formato y licencia.
+No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que la comparacion cuantitativa queda limitada al par A0/A3 del propio autor.
 
 ## Limitaciones y advertencias
 
-- El paquete no está verificado en hardware: el manifiesto marca `verified: false` y el paso de verificación en MLA100 (ejecución en NPU y comprobación de cosenos por bloque) no se ha ejecutado.
-- Las métricas de precisión (4,13 mm de error mediano, 100 % de acierto) corresponden al modelo bf16 en GPU B300, no al modelo cuantizado MXQ; el impacto de la cuantización en la precisión de las acciones es desconocido.
-- No hay mediciones de latencia ni throughput en MLA100, requisito imprescindible para uso en control robótico en tiempo real.
-- El modelo está especializado en una única tarea (accionamiento de interruptor de asiento en DUCO GCR7) y un único embodiment (`new_embodiment`, id 10); no es un modelo general.
-- Las instrucciones de ejemplo están en coreano y no se declaran idiomas soportados.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible; al ser un modelo de acción, el fallo se manifestaría como trayectorias incorrectas más que como texto inventado.
-- Licencia NVIDIA Open Model License: es necesario revisar sus términos para uso comercial, ya que impone condiciones sobre los pesos derivados y su redistribución.
-- El repositorio tiene 0 descargas y 0 likes, sin validación por parte de la comunidad.
+- El paquete MXQ no esta verificado en hardware: el manifiesto marca `verified: false` y la precision y latencia tras cuantizacion no se han medido en MLA100. Los numeros de la model card son del modelo bf16 en GPU, no del MXQ.
+- Dominio muy estrecho: el modelo solo se ha ajustado para interruptores de asiento de silla (cinco tipos, dos direcciones), con un embodiment concreto (`new_embodiment`, id 10) y un estado de 6 articulaciones. No es un VLA generalista.
+- Sensibilidad a instrucciones poco frecuentes: un unico episodio con una formulacion linguistica atipica concentra todos los errores de direccion (20 casos) y la mayoria de los errores grandes de posicion.
+- Dependencia de la profundidad: en el 22,5 % de las consultas de A0 se usa un pixel de reemplazo porque la profundidad no es legible, con la consiguiente perdida de precision; la etapa 2 es la mas afectada (19,4 %).
+- Idiomas: las instrucciones de entrenamiento y evaluacion estan en coreano; no hay evidencia de generalizacion a castellano u otros idiomas.
+- Licencia NVIDIA Open Model License: permite uso comercial con condiciones, pero conviene revisar las clausulas de redistribucion y de uso aceptable antes de integrarlo en producto.
+- Riesgo de alucinacion en la seleccion de switch: aunque el acierto es del 100 % en el conjunto evaluado, el espacio de cinco clases es cerrado y no se ha probado con objetos fuera de distribucion.
+- El chunk de 40 pasos y el esquema de 132 dimensiones con relleno de ceros imponen un contrato de entrada rigido; cualquier cambio en el numero de articulaciones o en el formato de accion exige recompilar.
+- No hay informacion sobre sesgos demograficos o de otro tipo, ni sobre el impacto de la cuantizacion MXQ en la degradacion de la politica.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/geonmin-kim/GR00T-N1.7-chiron-seatswitch-A0-mxq-mla100
-- Modelo base (frozenVLM-step13000): https://huggingface.co/geonmin-kim/GR00T-N1.7-chiron-seatswitch-frozenVLM-step13000
-- Modelo original de NVIDIA: https://huggingface.co/nvidia/GR00T-N1.7-3B
-- Guía de compilación para MLA100 (LIBERO): https://github.com/nota-github/xpu-vla-for-mla100
+- Modelo base (checkpoint bf16): https://huggingface.co/geonmin-kim/GR00T-N1.7-chiron-seatswitch-frozenVLM-step13000
 - Dataset de entrenamiento: https://huggingface.co/datasets/geonmin-kim/chiron-seat-switch-duco-gcr7
+- Guia de compilacion para MLA100: https://github.com/nota-github/xpu-vla-for-mla100
+- GR00T N1.7 de NVIDIA: no disponible en la informacion proporcionada
+- Paper de GR00T: no disponible en la informacion proporcionada

@@ -2,89 +2,103 @@
 
 ## Resumen
 
-yhile-com/yhile-spam-lr-v1 es un repositorio publicado en Hugging Face por el usuario yhile-com el 12 de septiembre de 2026, con licencia MIT y sin descargas ni interacciones registradas en el momento de la consulta (0 descargas, 0 likes). La informacion publica asociada es practicamente inexistente: la model card se limita a declarar `license: mit`, sin descripcion, sin datos de entrenamiento, sin metricas y sin ejemplos de uso. El campo `pipeline` de Hugging Face no esta informado y tampoco se declaran idiomas soportados.
+yhile-spam-lr-v1 es un clasificador binario de texto orientado a la deteccion de spam, phishing y estafas con criptomonedas. Lo desarrolla el usuario yhile-com y no es un modelo neuronal: se trata de una regresion logistica de scikit-learn que combina caracteristicas TF-IDF (n-gramas de palabra y de caracter) con caracteristicas estructurales y de palabras clave disenadas a mano. Su relevancia es practica: ofrece un detector ligero, de licencia MIT y cargable de forma segura mediante skops, entrenado sobre unos 41.000 mensajes y con un pipeline de entrenamiento reproducible incluido en el repositorio.
 
-El identificador del repositorio sugiere, por convencion de nomenclatura, un clasificador de spam basado en regresion logistica (spam + lr), una familia de modelos lineales habitual para deteccion de spam sobre representaciones dispersas de alta dimensionalidad. Esta interpretacion es una inferencia a partir del nombre y no esta confirmada por ninguna documentacion del autor, por lo que debe tratarse como no verificada.
+El modelo cubre categorias especificas de fraude que los filtros genericos suelen dejar pasar: falsos sorteos (giveaway), estafas de inversion tipo pig-butchering, phishing de carteras cripto y sextorsion. Incluye ademas una senal de "lenguaje de cautela" pensada para reducir falsos positivos en conversaciones financieras legitimas.
 
-Su relevancia actual es limitada y fundamentalmente documental: se trata de un artefacto sin model card tecnica, sin evaluacion y sin trazabilidad de datos, lo que impide evaluar su calidad, su sesgo o su idoneidad para produccion. Cualquier uso real requeriria inspeccionar los pesos publicados y reproducir una evaluacion propia.
+Es un modelo de un solo mensaje, solo en ingles y sin analisis de cabeceras ni de contexto conversacional. Con 11 descargas y 1 like en Hugging Face, su madurez de adopcion es muy baja, por lo que debe evaluarse como componente experimental dentro de un sistema de filtrado mas amplio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador sugiere regresion logistica; sin confirmar) |
-| Parametros totales | no disponible (en un modelo lineal, el numero de coeficientes depende de la dimensionalidad de las caracteristicas) |
-| Parametros activos | no aplica (no hay indicios de que sea un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (no aplica a modelos lineales clasicos) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Regresion logistica (scikit-learn) sobre caracteristicas TF-IDF y features de ingenieria manual |
+| Parametros totales | no disponible (modelo lineal; el numero de coeficientes depende de las dimensiones de features) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (clasifica un mensaje individual; sin ventana de contexto definida) |
+| Tipos de cuantizacion | no aplica (modelo clasico de scikit-learn, sin pesos cuantizables) |
+| Idiomas soportados | ingles unicamente |
 | Licencia | MIT |
-| Formato de pesos | no disponible (no se especifica safetensors, GGUF, pickle, joblib ni ningun otro) |
+| Formato de pesos | skops (`.skops`), con vectorizadores y umbral guardados en el mismo objeto |
+| Dimension de features | 8.000 TF-IDF de palabra (1-2-gramas) + 4.000 TF-IDF de caracter (3-5-gramas) + features manuales |
+| Tamano del repositorio | 0,0 GB |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card unicamente contiene la declaracion de licencia MIT, sin apartados de arquitectura, hiperparametros, funcion de perdida ni procedimiento de optimizacion. Tampoco se documenta el numero de tokens o ejemplos de entrenamiento, la composicion del dataset, el preprocesado aplicado (tokenizacion, normalizacion, vectorizacion TF-IDF o similar), ni si se empleo algun tipo de ajuste posterior como calibracion de probabilidades o reentrenamiento con RLHF/DPO.
+El modelo es una regresion logistica clasica, no un transformer. La entrada se transforma en dos representaciones TF-IDF paralelas: una de n-gramas de palabra (1-2-gramas, 8.000 dimensiones) y otra de n-gramas de caracter (3-5-gramas, 4.000 dimensiones). A estas se anaden caracteristicas de ingenieria manual que codifican estructura de URL, deteccion de direcciones de cartera de criptomonedas (BTC, ETH, TRON), senales de urgencia y de dinero, palabras clave por categoria de estafa (giveaway, inversion/pig-butchering, phishing de cartera, sextorsion) y un contador de lenguaje de cautela como senal contraria. El umbral de decision se ajusto para obtener al menos un 95% de precision en la clase spam, en lugar de usar el corte por defecto de 0,5.
 
-Si el nombre del repositorio se corresponde con un clasificador de regresion logistica, lo esperable en esta familia es un modelo lineal entrenado sobre caracteristicas de texto dispersas de alta dimensionalidad, con salida binaria spam/no spam. No obstante, no hay ningun artefacto de configuracion, ficha de entrenamiento, semilla, version de libreria ni informe de evaluacion que permita confirmar esta hipotesis ni reproducir el entrenamiento.
+El entrenamiento parte de tres corpus publicos combinados y deduplicados (SMS Spam Collection, Enron-Spam y SpamAssassin Public Corpus) mas unas 65 muestras escritas a mano para cubrir patrones de pig-butchering y ham legitimo con lenguaje de cautela. Tras limpieza de HTML, eliminacion de boilerplate y deduplicacion quedan unas 41.000 filas, con una proporcion aproximada de 59% ham y 41% spam. El pipeline completo, incluida la funcion `extract_features()` que debe mantenerse sincronizada entre entrenamiento e inferencia, se publica como `train.py` en el repositorio.
 
 ## Capacidades
 
-- No hay documentacion que describa capacidades del modelo. El repositorio no incluye ejemplos, etiquetas de tarea ni descripcion funcional.
-- Si el modelo es efectivamente un clasificador binario de spam, su funcion esperada seria asignar una etiqueta o probabilidad a un texto de entrada; no generaria texto ni mantendria conversaciones.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Capacidades especiales (modo thinking, vision, audio, decodificacion especulativa): no disponible.
+- Clasificacion binaria de texto en spam / no spam para mensajes individuales.
+- Deteccion de phishing y de estafas con criptomonedas: sorteos falsos, esquemas de inversion tipo pig-butchering y phishing de carteras.
+- Deteccion de patrones de sextorsion.
+- Extraccion de senales estructurales: analisis de formato de URL y reconocimiento de direcciones de cartera BTC, ETH y TRON (solo por formato, sin validacion de checksum).
+- Senal de lenguaje de cautela para reducir falsos positivos en discusiones financieras legitimas.
+- Carga segura de artefactos mediante skops, con verificacion de tipos no confiables.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio.
+- No mantiene contexto multi-turno: puntua cada mensaje de forma aislada.
+- Monolingue: solo ingles.
 
 ## Casos de uso
 
-Los siguientes escenarios son aplicaciones plausibles de un clasificador de spam, pero deben considerarse hipoteticos: no estan respaldados por ninguna evaluacion publicada de este repositorio y requeririan validacion previa.
-
-- Filtrado de correo electronico entrante: clasificar mensajes como spam o ham antes de que lleguen a la bandeja de entrada; en modelos lineales sobre caracteristicas dispersas el coste de inferencia por mensaje es muy bajo, lo que permite procesar volumenes altos.
-- Moderacion de comentarios en foros o blogs: etiquetar comentarios promocionales o automatizados para su revision por moderadores humanos.
-- Deteccion de resenas falsas en comercio electronico: puntuar resenas y derivar a revision manual aquellas con alta probabilidad de spam, siempre que el modelo se haya validado sobre un dominio similar.
-- Filtrado de formularios de contacto: bloquear envios automatizados en formularios web combinando el clasificador de texto con otras senales (IP, reputacion, tiempo de cumplimentacion).
-- Prefiltro en pipelines de analitica de texto: reducir el ruido de un corpus antes de tareas mas costosas, como topic modeling o clasificacion con modelos transformer.
-- Deteccion de mensajes abusivos o no deseados en mensajeria interna: con la advertencia de que la sensibilidad y la especificidad del modelo son desconocidas, por lo que no puede desplegarse sin evaluacion propia.
-- Referencia metodologica para comparativas: el articulo encontrado en la busqueda (MDPI, Systems) situa la regresion logistica como linea base competitiva en deteccion de spam sobre datos de texto dispersos de alta dimensionalidad, lo que permite enmarcar este tipo de modelos en una comparativa academica.
+- Filtrado de SMS y mensajes cortos: el modelo se integra como primera etapa de un pipeline de mensajeria para marcar mensajes con enlaces sospechosos o peticiones de dinero, aprovechando su entrenamiento sobre SMS Spam Collection.
+- Moderacion de correo transaccional y marketing: como clasificador rapido y barato, puede prefiltrar correos antes de un modelo mas costoso; su umbral ajustado a alta precision limita el bloqueo de correos legitimos.
+- Deteccion de estafas cripto en comunidades y foros: las features de direccion de cartera y de palabras clave de pig-butchering permiten senalar mensajes de inversion sospechosos en canales publicos.
+- Capa de seguridad en formularios de contacto y comentarios: clasificacion en tiempo real con latencia minima al ser un modelo lineal, adecuada para filtrar spam en entradas de usuario.
+- Triaje previo en sistemas antiphishing: uso como senal de entrada junto con reputacion de remitente y comprobaciones SPF/DKIM, que el modelo por si solo no cubre.
+- Generacion de etiquetas para curación de datasets: aplicar el clasificador sobre corpus no etiquetados para preanotar candidatos a spam que luego revise un humano.
+- Experimentacion y baseline reproducible: al incluir `train.py` y usar licencia MIT, sirve como linea base para comparar clasificadores mas complejos en tareas de deteccion de fraude.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluacion del autor sobre un split de test estratificado del 20% (unas 8.235 filas):
 
-El repositorio no incluye metricas de ningun tipo (precision, recall, F1, AUC, exactitud) ni particiones de evaluacion. Los resultados de busqueda no contienen ningun benchmark asociado a este modelo: el unico resultado tecnicamente relevante es un articulo de MDPI sobre deteccion de spam con aprendizaje automatico que discute la regresion logistica como linea base, pero no evalua ni menciona el repositorio yhile-com/yhile-spam-lr-v1.
+| Metrica | Valor |
+|---|---|
+| Accuracy | 97,1% |
+| ROC-AUC | 0,995 |
+| Precision (spam) | 96% |
+| Recall (spam) | 97% |
+| Tasa de falsos positivos | ~3,1-3,6% |
+
+No se han publicado comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible. No se especifica tamano de pesos ni formato.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible. Si el modelo fuese un clasificador lineal sobre caracteristicas dispersas, la inferencia en CPU seria suficiente en la mayoria de escenarios, pero esta afirmacion es condicional y no esta confirmada por la informacion publicada.
-- Opciones de despliegue: no disponible. No se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni con ninguna libreria concreta.
-- Latencia y throughput: no disponible.
+- Inferencia en CPU: al ser una regresion logistica con TF-IDF, no requiere GPU; el cuello de botella es el vectorizado de texto.
+- VRAM: no aplica; el modelo se ejecuta en memoria RAM con un consumo del orden de decenas o pocos cientos de MB segun el tamano de los vocabularios.
+- GPU recomendadas: no aplica.
+- Cabe en cualquier equipo consumer, incluidos portatiles modestos y entornos serverless.
+- Despliegue: carga via `skops.io` en Python; puede envolverse en un servicio FastAPI o similar. No es compatible con vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos neuronales.
+- Latencia y throughput: no disponibles de forma medida; por la naturaleza del modelo se espera latencia de milisegundos por mensaje en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para establecer una comparativa fiable. No se conocen los parametros, el contexto, el rendimiento ni el formato del modelo analizado, de modo que cualquier tabla comparativa seria especulativa.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| yhile-com/yhile-spam-lr-v1 | no disponible | no disponible | no disponible | MIT | Hugging Face, sin descargas registradas |
-| Alternativas de la categoria (clasificadores lineales de spam) | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | no disponible |
+| yhile-spam-lr-v1 | Regresion logistica + TF-IDF | no disponible | no aplica | MIT | Solo ingles, sin contexto multi-turno |
+| Clasificadores TF-IDF + Naive Bayes / SVM | Modelos clasicos | no disponible | no aplica | variable | Alternativas habituales en filtrado de spam; sin datos comparativos publicados frente a este modelo |
+| Filtros antispam basados en transformers (p. ej. BERT) | Transformer encoder | cientos de millones | 512 tokens tipico | variable | Mayor coste computacional; no hay comparacion publicada en la informacion disponible |
+
+No se dispone de datos de rendimiento de terceros para establecer una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay descripcion, hiperparametros, datos de entrenamiento ni metricas, lo que impide auditar el modelo.
-- Sesgos conocidos: no disponible. Sin documentacion del dataset de entrenamiento no es posible estimar sesgos de dominio, idioma, registro o demografia.
-- Riesgo de alucinacion: no aplica si el modelo es un clasificador; en su lugar, el riesgo relevante son falsos positivos y falsos negativos, cuya tasa se desconoce.
-- Limitaciones de contexto e idioma: no disponible. No se declaran idiomas soportados ni longitud de entrada, por lo que no puede garantizarse su funcionamiento en castellano ni en ningun otro idioma.
-- Restricciones de licencia: la licencia declarada es MIT, que permite uso comercial, modificacion y redistribucion con atribucion y sin garantia. Esta declaracion es del autor del repositorio y no ha sido verificada; conviene revisar si existen ficheros de licencia o avisos adicionales en el repositorio.
-- Ausencia de validacion externa: con 0 descargas y 0 likes, no hay evidencia de uso ni de replicacion por terceros.
-- Riesgo de seguridad de artefactos: si el repositorio publica pesos en formatos como pickle o joblib, existe riesgo de ejecucion de codigo arbitrario al cargarlos; debe verificarse el formato antes de cualquier uso y evitar `torch.load` con pesos no confiables.
-- Despliegue en produccion: no recomendable sin una evaluacion previa sobre un conjunto de datos propio, con analisis de precision, recall y calibracion, y sin definir un umbral de decision justificado.
-- Fecha de creacion registrada: 12 de septiembre de 2026, posterior a la fecha habitual de publicacion de modelos similares; conviene verificar la coherencia temporal del repositorio.
+- Los corpus base son de las decadas de 2000 y 2010; el texto de estafa generado por IA fluido y gramaticalmente correcto esta infrarrepresentado y depende de un suplemento manual pequeno.
+- Tasa de falsos positivos de aproximadamente 3,6%: correos de marketing y transaccionales legitimos pueden compartir vocabulario con el spam y ser marcados erroneamente.
+- La deteccion de direcciones de cartera comprueba solo el formato, no la validez criptografica del checksum.
+- Puntua cada mensaje de forma aislada: sin contexto multi-turno ni analisis de cabeceras o metadatos (reputacion de remitente, SPF/DKIM).
+- Solo funciona en ingles.
+- El ajuste del umbral para reducir falsos positivos implica necesariamente menor recall sobre spam; el compromiso precision/recall es real.
+- El dataset Enron-Spam contiene correspondencia privada real de personas, publicada por via judicial y no por consentimiento de los implicados; conviene tenerlo en cuenta en cualquier uso o redistribucion.
+- La adopcion es muy baja (11 descargas, 1 like), sin evidencia de uso en produccion a escala.
+- Licencia MIT: permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en dominios distintos de los corpus de entrenamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/yhile-com/yhile-spam-lr-v1
-- Articulo de referencia sobre deteccion de spam con aprendizaje automatico (no vinculado al modelo): https://www.mdpi.com/2079-8954/14/3/229
-- El resto de resultados de la busqueda web no guardan relacion con el modelo (contenido musical en ruso) y se han descartado por no ser relevantes.
+- Modelo en Hugging Face: https://huggingface.co/yhile-com/yhile-spam-lr-v1
+- SMS Spam Collection (UCI): https://archive.ics.uci.edu/dataset/228/sms+spam+collection
+- Documentacion de skops: https://skops.readthedocs.io/
+- Referencia de atribucion (Almeida et al., 2011): Almeida, T.A., Gomez Hidalgo, J.M., Yamakami, A. Contributions to the study of SMS Spam Filtering: New Collection and Results. 2011.

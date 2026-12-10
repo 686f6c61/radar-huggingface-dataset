@@ -5,7 +5,7 @@
   "author": "rdsm",
   "url": "https://huggingface.co/rdsm/qwen4_hermes_tune-qwen4-35b-a3b-rl-v2-lora",
   "created_at": "2026-12-09T16:24:46.000Z",
-  "updated_at": "2026-12-09T16:28:20.000Z",
+  "updated_at": "2026-12-09T22:11:29.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 33,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

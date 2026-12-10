@@ -2,49 +2,53 @@
 
 ## Resumen
 
-DNA-175M es un modelo de generacion de texto de aproximadamente 175 millones de parametros desarrollado por el usuario reaperdoesntknow bajo la organizacion Convergent Intelligence LLC: Research Division. Segun las etiquetas del repositorio, emplea una arquitectura denominada "liquid-former", un diseno que se aparta del transformer clasico y que se asocia a modelos de estado continuo (state space models) con dinamica adaptativa. El modelo esta publicado en formato nativo de transformers con pesos en PyTorch y esta orientado a generacion de texto conversacional.
+DNA-175M es un modelo de generacion de texto de aproximadamente 175 millones de parametros publicado por el usuario reaperdoesntknow bajo el sello Convergent Intelligence LLC: Research Division. Segun las etiquetas del repositorio, emplea una arquitectura denominada "liquid-former", lo que sugiere un diseno de tipo transformer con componentes de estado liquido o dinamico, si bien no se aporta ninguna especificacion tecnica que lo confirme. El modelo esta orientado a generacion conversacional y se distribuye en formato compatible con la libreria transformers de Hugging Face.
 
-El modelo se enmarca en el marco teorico que el autor denomina "Discrepancy Calculus" (DISC), una propuesta de caracter matematico que trata las singularidades del entrenamiento (mesetas de perdida, colapso de modos, olvido catastrofico) como senales estructurales en lugar de fallos. La model card, no obstante, es la plantilla autogenerada por Hugging Face y no incluye practicamente ningun dato concreto sobre datos de entrenamiento, hiperparametros, evaluacion ni licencia.
+La relevancia del modelo es limitada y fundamentalmente experimental: el repositorio no incluye model card sustantiva (la existente es la plantilla autogenerada por Hugging Face, con todos los campos marcados como "More Information Needed"), no declara licencia, no especifica idiomas soportados ni documenta el proceso de entrenamiento. El unico contenido tecnico adicional es una seccion sobre el marco teorico "Discrepancy Calculus" del autor, que describe conceptos abstractos (operador de discrepancia, conjuntos de salto, "ghost imprinting") sin conexion explicita con los detalles de entrenamiento o evaluacion de este modelo concreto.
 
-Su relevancia practica es limitada y debe evaluarse con cautela: se trata de un modelo pequeno (175M), sin benchmarks publicados, sin licencia declarada y sin documentacion tecnica verificable. Resulta interesante como objeto de estudio de arquitecturas alternativas al transformer y del marco DISC, pero no es una opcion recomendable para produccion sin una evaluacion independiente previa.
+Con 1271 descargas y cero likes en el momento de la consulta, y un tamano de repositorio de 0,7 GB, se trata de un modelo de nicho, probablemente un experimento de investigacion mas que un artefacto listo para produccion. Cualquier evaluacion practica debe hacerse con cautela y verificacion empirica directa, dado que la documentacion disponible es practicamente inexistente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | liquid-former (segun etiquetas del repositorio; detalle no disponible) |
-| Parametros totales | 175M (aproximado, segun el nombre del modelo) |
+| Arquitectura | liquid-former (segun etiquetas; sin detalles publicados) |
+| Parametros totales | 175M (segun nombre del modelo) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en formato PyTorch nativo) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch / transformers (safetensors no confirmado; tamano del repo 0.7 GB) |
+| Formato de pesos | no disponible (repositorio de 0,7 GB, compatible con transformers) |
 
 ## Arquitectura y entrenamiento
 
-La unica referencia arquitectonica es la etiqueta "liquid-former", que sugiere un modelo de tipo liquid neural network o state space con parametros dinamicos dependientes de la entrada. No se dispone de informacion sobre el numero de capas, dimensiones ocultas, mecanismo de atencion ni objetivo de entrenamiento. El tamano del repositorio (0.7 GB) es coherente con un modelo de 175M de parametros en precision de 32 bits o con un checkpoint que incluye estados del optimizador.
+La unica informacion sobre arquitectura proviene de la etiqueta "liquid-former" incluida en el repositorio. No se publican detalles sobre el numero de capas, dimension del modelo, mecanismo de atencion, tipo de tokenizador ni sobre si incorpora componentes de estado recurrente o lineal. El tamano declarado en el nombre (175M) es coherente con un modelo pequeno, del orden de los modelos encoder-decoder o decoder-only compactos, pero no se confirma la configuracion exacta.
 
-No hay datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones tecnicas concretas mas alla de la mencion generica al marco DISC. La model card remite a conceptos como el "operador de discrepancia", los "conjuntos de salto" y el "ghost imprinting", pero no aporta resultados empiricos que los respalden. Toda la seccion de detalles de entrenamiento de la model card esta marcada como "More Information Needed".
+Respecto al entrenamiento, la model card no documenta el numero de tokens, la composicion del dataset, la existencia de fases de RLHF o DPO, ni los hiperparametros utilizados. La seccion sobre "Discrepancy Calculus" menciona conceptos teoricos del autor (medicion de la discrepancia entre comportamiento esperado y observado, senales estructurales en singularidades de entrenamiento, transferencia de conocimiento entre profesor y estudiante), pero no se traducen en datos concretos sobre este checkpoint. No hay informacion sobre decodificacion especulativa, atencion lineal u otras innovaciones de inferencia.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun la etiqueta `conversational` del repositorio.
-- Generacion de texto autoregresiva mediante el pipeline `text-generation` de transformers.
-- Compatibilidad declarada con endpoints (`endpoints_compatible`), lo que sugiere despliegue en Inference Endpoints de Hugging Face.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generacion de texto conversacional, segun la etiqueta "conversational" del repositorio.
+- Generacion de texto autoregresiva estandar mediante la pipeline text-generation de transformers.
+- Compatibilidad declarada con endpoints (etiqueta "endpoints_compatible"), lo que sugiere que puede desplegarse en la infraestructura de Inference Endpoints de Hugging Face.
+- Capacidades de razonamiento, codigo, matematicas, vision o audio: no documentadas, no disponible.
+- Soporte de tool calling o function calling: no documentado, no disponible.
+- Soporte de agentes o razonamiento multi-paso: no documentado, no disponible.
+- Capacidades multilingues: no documentadas, no disponible.
+- Modo thinking, vision o audio: no disponible.
 
 ## Casos de uso
 
-- Experimentacion con arquitecturas alternativas al transformer: el modelo sirve como banco de pruebas para estudiar el comportamiento de la familia "liquid-former" en tareas de generacion, comparandola con transformers de tamano equivalente.
-- Prototipado rapido en local: con 175M de parametros, cabe en cualquier GPU de consumo e incluso en CPU, lo que permite iterar sobre prompts y plantillas sin coste de infraestructura.
-- Generacion de texto de baja latencia en dispositivos: su tamano reducido lo hace apto para entornos con restricciones de memoria, siempre que se valide la calidad de salida.
-- Filtrado y clasificacion de texto ligera: puede emplearse como generador de etiquetas o resumenes cortos en pipelines donde el coste por token sea critico.
-- Educacion e investigacion: util para demostrar el marco DISC y las tecnicas de analisis de discrepancias descritas en la documentacion del autor.
-- Base para fine-tuning especifico de dominio: al ser pequeno y estar en formato transformers, puede ajustarse con LoRA en una sola GPU para tareas acotadas, tras verificar su calidad base.
+Dada la ausencia de documentacion y de evaluaciones publicadas, los casos de uso deben considerarse hipoteticos y sujetos a validacion empirica previa:
+
+- Experimentacion academica con arquitecturas "liquid-former": el modelo puede servir como referencia de implementacion para investigadores que quieran estudiar variantes de transformer con dinamica de estado, comparando su comportamiento con transformers convencionales de tamano similar.
+- Prototipado rapido de chatbots en local: con 175M de parametros y 0,7 GB de pesos, cabe en cualquier GPU de consumo e incluso en CPU, lo que permite iterar en el diseno de interfaces conversacionales sin coste de infraestructura.
+- Generacion de texto de bajo coste en entornos con recursos limitados: adecuado para tareas de completado o respuesta breve donde la latencia y el consumo energetico priman sobre la calidad.
+- Pruebas de integracion con la pipeline de transformers: util para validar flujos de carga, tokenizacion y generacion en pipelines propios antes de migrar a modelos mayores.
+- Fines educativos: ejemplo practico de modelo pequeno publicado en el Hub para ensenar el ciclo de vida de un modelo (carga, inferencia, evaluacion) en cursos de IA.
+- Investigacion sobre el marco Discrepancy Calculus: el modelo forma parte del portafolio del autor y puede emplearse para reproducir o contrastar las tesis de dicho marco teorico.
+- Generacion de datos sinteticos a pequena escala para tareas de aumento de dataset, siempre con revision humana posterior.
 
 ## Benchmarks y rendimiento
 
@@ -52,39 +56,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,7 GB en fp32, unos 0,35 GB en fp16 y alrededor de 0,2 GB en cuantizacion de 4 bits (estimacion teorica a partir del numero de parametros; no confirmada por el autor).
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; una RTX 3060, RTX 4060 o superior es mas que suficiente. Para lotes grandes, A100 o H100 no aportan ventaja significativa por el reducido tamano del modelo.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas, e incluso en CPU para inferencia por lotes pequenos.
-- Opciones de despliegue: transformers con PyTorch de forma nativa; llama.cpp u Ollama solo si se genera una conversion a GGUF (no disponible en el repositorio); vLLM y TGI requeririan verificacion de compatibilidad con la arquitectura liquid-former.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: en fp16, aproximadamente 0,35 GB solo para pesos (175M x 2 bytes), mas overhead de activaciones y cache KV; en la practica, menos de 2 GB en la mayoria de configuraciones.
+- Cabe holgadamente en GPU de consumo: GTX 1060 6 GB, RTX 3060, RTX 4060, RTX 4090, entre otras; tambien puede ejecutarse en CPU con llama.cpp o similar si se convierte a GGUF (no se distribuye en ese formato de forma oficial).
+- GPU profesionales: A100, H100 o L4 no son necesarias; el modelo es sobredimensionado para ese hardware salvo en escenarios de altisima concurrencia.
+- Opciones de despliegue: transformers (pipeline text-generation), Hugging Face Inference Endpoints (etiqueta endpoints_compatible); vLLM, llama.cpp, Ollama o TGI no estan confirmados por el autor, aunque podrian ser viables previa conversion.
+- Latencia y throughput: no disponibles; por el tamano, se espera latencia de decenas de milisegundos por token en GPU moderna, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| DNA-175M | 175M | no disponible | no disponible | Hugging Face |
-| GPT-2 small | 124M | 1024 tokens | MIT | Hugging Face |
-| DistilGPT-2 | 82M | 1024 tokens | Apache 2.0 | Hugging Face |
-| OPT-125M | 125M | 2048 tokens | OPT-175B License | Hugging Face |
+| DNA-175M (reaperdoesntknow) | 175M | no disponible | no disponible | Hugging Face |
+| GPT-2 small (OpenAI) | 124M | 1024 tokens | MIT | Hugging Face |
+| DistilGPT-2 (Hugging Face) | 82M | 1024 tokens | Apache 2.0 | Hugging Face |
+| SmolLM-135M (Hugging Face) | 135M | 2048 tokens | Apache 2.0 | Hugging Face |
 
-La comparacion con GPT-2 small, DistilGPT-2 y OPT-125M es la mas adecuada por rango de parametros, pero DNA-175M no ofrece datos de rendimiento que permitan situarlo frente a ellos. La diferencia principal es la licencia: los tres alternativos tienen licencias claras y permisivas, mientras que DNA-175M no declara ninguna.
+La comparacion se limita a parametros y disponibilidad, ya que no existen datos de rendimiento publicados para DNA-175M. Frente a alternativas como SmolLM-135M o GPT-2 small, DNA-175M carece de licencia declarada, de contexto documentado y de evaluaciones, lo que dificulta justificar su eleccion en entornos profesionales.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: la model card es la plantilla autogenerada y no contiene datos de entrenamiento, evaluacion ni uso previsto.
-- Licencia no declarada: no se puede asumir uso comercial permitido; en ausencia de licencia, los derechos quedan reservados por defecto en muchas jurisdicciones.
-- Sin benchmarks: no hay evidencia publica de calidad, lo que impide comparar con alternativas establecidas.
-- Riesgo de alucinacion elevado: los modelos de 175M sin ajuste fino documentado tienden a generar texto incoherente o factualmente incorrecto.
-- Idiomas no declarados: se desconoce si el modelo esta entrenado en castellano o en otros idiomas.
-- Contexto desconocido: no se puede planificar su uso en conversaciones multi-turno largas sin conocer la ventana real.
-- Marco teorico no validado de forma independiente: las afirmaciones sobre Discrepancy Calculus no cuentan con replicacion externa en la informacion disponible.
-- Advertencia para produccion: no se recomienda su uso en sistemas criticos sin una evaluacion propia exhaustiva.
+- Ausencia total de model card sustantiva: todos los campos de la plantilla estan sin rellenar ("More Information Needed"), lo que impide conocer el proceso de entrenamiento, los datos y las intenciones del autor.
+- Licencia no declarada: no puede asumirse permiso para uso comercial; en ausencia de licencia explicita, los derechos quedan reservados por defecto en muchas jurisdicciones.
+- Idiomas no especificados: se desconoce si el modelo esta entrenado en ingles, castellano u otros idiomas, y su competencia linguistica real.
+- Riesgo elevado de alucinacion y de texto incoherente: un modelo de 175M sin documentar ni evaluar tiene alta probabilidad de producir salidas de baja calidad, especialmente en tareas de razonamiento.
+- Contexto desconocido: no se puede planificar su uso en conversaciones multi-turno largas sin verificar empiricamente la ventana de contexto.
+- Sesgos desconocidos: al no documentarse el dataset, no es posible evaluar sesgos de genero, raza, idioma o dominio.
+- Marco teorico no validado de forma independiente: las referencias al "Discrepancy Calculus" son publicaciones del propio autor sin revision externa conocida; no deben tomarse como garantia de calidad del modelo.
+- No apto para produccion sin evaluacion previa: se recomienda auditoria empirica de calidad, sesgos y seguridad antes de cualquier despliegue real.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/DNA-175M
+- Repositorio del modelo: https://huggingface.co/reaperdoesntknow/DNA-175M
 - Perfil del autor: https://huggingface.co/reaperdoesntknow
-- Documentacion del marco DISC: https://huggingface.co/reaperdoesntknow/Discrepancy_Calculus (DOI: 10.57967/hf/8194)
-- "Structure Over Scale": https://huggingface.co/reaperdoesntknow/Structure-Over-Scale (DOI: 10.57967/hf/8165)
-- "Three Teachers to Dual Cognition": https://huggingface.co/reaperdoesntknow/DualMind_Methodolgy
-- Paper de referencia sobre impacto ambiental citado en la model card: https://arxiv.org/abs/1910.09700
+- Documento del marco teorico: https://huggingface.co/reaperdoesntknow/Discrepancy_Calculus (DOI: 10.57967/hf/8194)
+- Referencia citada en la model card: https://huggingface.co/reaperdoesntknow/Structure-Over-Scale (DOI: 10.57967/hf/8165)
+- Referencia citada en la model card: https://huggingface.co/reaperdoesntknow/DualMind_Methodolgy
+- Calculadora de impacto ambiental mencionada: https://ml2co2.github.io/impact
+- Paper de Lacoste et al. (2019) citado: https://arxiv.org/abs/1910.09700

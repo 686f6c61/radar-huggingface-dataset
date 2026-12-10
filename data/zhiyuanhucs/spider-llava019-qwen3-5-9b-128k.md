@@ -2,103 +2,93 @@
 
 ## Resumen
 
-spider-llava019-qwen3.5-9b-128k es un ajuste fino multimodal publicado por el usuario zhiyuanhucs en Hugging Face, construido sobre el modelo base Qwen/Qwen3.5-9B. Se trata de un SFT de ajuste completo de todos los parámetros (full-parameter) orientado a imitación de comportamiento (behavior cloning), con capacidad de entrada imagen-texto y salida de texto, según la etiqueta de pipeline `image-text-to-text` del repositorio.
+spider-llava019-qwen3.5-9b-128k es un ajuste fino de parámetros completos (full-parameter SFT) del modelo base Qwen/Qwen3.5-9B, publicado por el usuario zhiyuanhucs en Hugging Face. El autor lo describe como un "checkpoint de clonación de comportamiento" (behavior-cloning SFT), es decir, un entrenamiento supervisado orientado a imitar el comportamiento de un sistema generador de datos, en este caso una combinación de "Spider passes=3.0" y "LLaVA 0.19". El resultado es un modelo multimodal de tipo image-text-to-text con 9.653.104.368 parámetros y una ventana de contexto de 128K tokens, según se deduce del nombre y de la configuración de entrenamiento (sequence packing 128K).
 
-El checkpoint publicado corresponde al paso 700 de un total de 10.315 pasos previstos (un 6,79 % de una única época de entrenamiento). La mezcla de datos declarada combina "Spider (3.0 passes)" y una mezcla tipo "LLaVA 0.19", y la configuración de entrenamiento empleó empaquetado de secuencias de 128K, paralelismo de tensor TP=4 sobre 4 nodos, tamaño de lote global de 128 y MTP=1. El modelo incorpora tokens especiales propios para estructurar pensamiento y acciones (`<|thought_start|>`, `<|thought_end|>`, `<|action_start|>`, `<|action_end|>`, `<|action_sep|>`), lo que apunta a un uso orientado a agentes.
+El modelo hereda la arquitectura de Qwen3.5-9B, sobre la que se añaden tokens especiales para estructurar acciones y razonamiento: etiquetas action_start, action_end, action_sep, thought_start y thought_end. Esta estructura sugiere un uso orientado a agentes y razonamiento multi-paso con acciones explícitas, aunque la model card no detalla el formato exacto de dichas acciones.
 
-Su relevancia es limitada y hay que enmarcarla con precisión: es un snapshot temprano de una ejecución de entrenamiento, con 0 descargas y 0 "likes" en el momento de la consulta, sin licencia declarada, sin idiomas declarados, sin resultados de benchmarks publicados y sin model card detallada más allá de la configuración del run. Es, por tanto, un artefacto de investigación reproducible más que un modelo listo para producción. El recuento real de parámetros según los ficheros safetensors es de 9.653.104.368 parámetros (unos 9,65 mil millones).
+La relevancia de esta ficha es limitada pero ilustrativa: se trata de un checkpoint intermedio (paso 1700 empaquetado de un máximo de 10315 pasos del planificador, aproximadamente 2,02 pasadas sobre el conjunto de datos) con muy poca tracción (10 descargas, 0 likes) y sin licencia ni idiomas declarados. Es útil como ejemplo de ajuste multimodal de contexto largo sobre una base Qwen3.5 y como posible punto de partida para experimentación, pero no como modelo listo para producción.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta `qwen3_5`; transformer multimodal image-text-to-text derivado de Qwen/Qwen3.5-9B, sin detalle de capas, atención ni torre de visión en la información proporcionada) |
-| Parametros totales | 9.653.104.368 (9,65 mil millones), según safetensors |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | 128.000 tokens, según el nombre del modelo y la configuración de empaquetado de secuencias a 128K; no confirmado de forma independiente |
-| Tipos de cuantizacion | no disponible; el repositorio solo contiene pesos safetensors sin versiones cuantizadas publicadas |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal (image-text-to-text) basada en Qwen3.5-9B; detalles internos no disponibles |
+| Parámetros totales | 9.653.104.368 |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 128K tokens (según nombre del modelo y configuración de entrenamiento con sequence packing 128K) |
+| Tipos de cuantización | no disponible (repo en safetensors; cuantizaciones GGUF/AWQ no publicadas por el autor) |
+| Idiomas soportados | no disponibles |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (librería `transformers`) |
-| Tamaño del repositorio | 57,9 GB |
-| Modalidades de entrada | imagen y texto |
-| Modalidad de salida | texto |
-| Tokens especiales | `<|action_start|>`, `<|action_end|>`, `<|action_sep|>`, `<|thought_start|>`, `<|thought_end|>` |
-| Modelo base | Qwen/Qwen3.5-9B |
-| Checkpoint | checkpoint-700 (paso 700 de 10.315; 0,0679 de una época) |
-| Fecha de creación | 13 de septiembre de 2026 |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna más allá de la etiqueta `qwen3_5` y del pipeline `image-text-to-text`, que implican un transformer multimodal con codificador visual y decodificador de lenguaje. No se detallan el número de capas, las cabezas de atención, el mecanismo de atención (si es atención completa, lineal o híbrida), el tamaño del vocabulario ni la resolución de imagen soportada. El recuento de parámetros procede directamente de los safetensors y asciende a 9.653.104.368.
+El modelo parte de Qwen/Qwen3.5-9B, un transformer de aproximadamente 9,65 mil millones de parámetros, y se ajusta mediante SFT de parámetros completos con el objetivo de clonar el comportamiento de un generador de datos compuesto por "Spider passes=3.0" y "LLaVA 0.19". La ejecución de entrenamiento se identifica como `spider3_llava019_qwen35_128k_4n_20260911T120943Z`, con paralelismo de tensor TP=4, PP=1, 4 nodos, tamaño de lote global (GBS) de 128 y empaquetado de secuencias de 128K. Se menciona MTP=1, probablemente multi-token prediction con una cabeza, aunque el autor no lo desarrolla.
 
-En cuanto al entrenamiento, la model card indica un SFT de ajuste completo de parámetros con imitación de comportamiento (behavior cloning). La mezcla de datos declarada es "Spider (3.0 passes)" más una mezcla "LLaVA 0.19", sobre una única época planificada de 10.315 pasos con empaquetado de secuencias de 128K. La infraestructura descrita es TP=4, PP=1, 4 nodos, GBS=128 y MTP=1. No se menciona RLHF, DPO ni ninguna etapa de alineación posterior al SFT, ni se detalla la composición exacta del dataset, el número de tokens de entrenamiento realmente consumidos ni innovaciones técnicas como decodificación especulativa. La incorporación de tokens de pensamiento y acción sugiere un formato de entrenamiento estructurado para tareas agénticas, pero la model card no lo especifica.
+El checkpoint publicado corresponde al paso empaquetado 1700, con un tope del planificador de 10315 pasos; el autor aclara que TRAIN_ITERS=10315 es un límite sobre filas sin empaquetar y que los pasos empaquetados son muchos menos. Se estiman unas 2,0238 pasadas sobre el conjunto de datos (aproximadamente 840 pasos empaquetados por pasada con GBS=128 y 128K). Se añaden tokens especiales para delimitar acciones y pensamientos (action_start, action_end, action_sep, thought_start, thought_end), lo que apunta a un formato de trayectorias agente con bloques de razonamiento y ejecución. No se detalla la composición del dataset, el número de tokens de entrenamiento ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto e imagen-texto: el pipeline declarado es `image-text-to-text`, por lo que el modelo acepta imágenes junto a texto y produce respuestas textuales.
-- Formato estructurado de razonamiento y acción: el vocabulario incluye tokens dedicados a pensamiento (`<|thought_start|>`, `<|thought_end|>`) y a acciones (`<|action_start|>`, `<|action_end|>`, `<|action_sep|>`), que permiten serializar trazas de decisión y llamadas a acciones de forma parseable.
-- Clonación de comportamiento: entrenado explícitamente para imitar trayectorias de un conjunto de datos mixto (Spider + mezcla LLaVA 0.19), no para maximizar preferencias humanas.
-- Capacidad conversacional: el repositorio incluye la etiqueta `conversational`.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` indica que el modelo está preparado para desplegarse en Hugging Face Inference Endpoints.
-- Multilingüismo: no disponible; no se declara ninguna lista de idiomas.
-- Tool calling / function calling: no confirmado de forma explícita; la presencia de tokens de acción es compatible con un esquema de acciones, pero la model card no documenta un protocolo de function calling.
-- Razonamiento multi-paso y uso como agente: plausible por diseño de los tokens de acción y pensamiento, pero no validado con evaluaciones publicadas.
-- Contexto largo: hasta 128K tokens según la configuración declarada, útil para documentos o historiales extensos.
+- Generación de texto y razonamiento multimodal image-text-to-text, heredado de la base Qwen3.5-9B.
+- Estructuración de razonamiento y acciones mediante tokens especiales (etiquetas think y delimitadores de acción), orientada a trayectorias de agente.
+- Procesamiento de contexto largo de hasta 128K tokens, útil para documentos extensos o historiales multi-turno.
+- Capacidad potencial de tool calling y function calling heredada de la familia Qwen, aunque no verificada en esta model card.
+- Razonamiento multi-paso y encadenamiento de acciones, inferido del esquema de tokens de acción y pensamiento.
+- Capacidades multilingües: no disponibles (no declaradas).
+- Modo thinking: sí, mediante etiquetas think según los tokens especiales definidos.
 
 ## Casos de uso
 
-- Automatización de agentes de interfaz gráfica: los tokens `<|action_start|>` y `<|action_end|>` permiten serializar acciones discretas sobre una GUI, de modo que el modelo puede aprender secuencias de clics y entradas a partir de demostraciones; el contexto de 128K admite historiales largos de interacción.
-- Agente web con razonamiento explícito: la combinación de tokens de pensamiento y acción facilita separar la traza de razonamiento de la acción ejecutada, algo útil para depurar y auditar agentes que navegan y rellenan formularios.
-- Extracción de datos de documentos escaneados: al aceptar imagen y texto, puede recibir una factura, albarán o formulario en imagen y devolver campos estructurados en texto, sin OCR externo.
-- Asistencia en atención al cliente con capturas de pantalla: el usuario adjunta una captura de un error y el modelo puede describir el problema y proponer pasos, aprovechando la ventana de 128K para conservar el historial completo de la conversación.
-- Descripción de imágenes para accesibilidad: generación de texto alternativo y descripciones detalladas de gráficos o diagramas para usuarios con discapacidad visual.
-- Control de calidad visual en producción: clasificación y descripción de defectos a partir de fotografías de línea de fabricación, siempre que se valide antes el rendimiento real, ya que no hay métricas publicadas.
-- Análisis de paneles y dashboards: interpretación de gráficos e informes visuales para resumir tendencias en texto.
-- Investigación en imitación de comportamiento: el checkpoint es útil como referencia reproducible para estudiar SFT multimodal con tokens de acción y pensamiento, dado que se documenta la configuración exacta del run.
+- Experimentación en clonación de comportamiento: el checkpoint sirve para reproducir y evaluar la metodología de SFT con datos generados por Spider y LLaVA 0.19, comparando el paso 1700 con checkpoints posteriores de la misma ejecución.
+- Investigación en formatos de agente: los tokens de acción y pensamiento permiten estudiar cómo un modelo de 9B estructura planes y ejecuciones en un único flujo de tokens, útil para diseñar protocolos de agentes.
+- Procesamiento de documentos largos con imagen: con 128K de contexto, puede ingerir informes escaneados, capturas de pantalla y texto asociado en una sola pasada para tareas de extracción o resumen.
+- Evaluación de bases Qwen3.5 ajustadas: sirve como referencia para medir el efecto de un SFT multimodal sobre la base Qwen/Qwen3.5-9B en tareas de razonamiento visual.
+- Prototipado de asistentes con memoria extendida: la ventana de 128K permite mantener conversaciones multi-turno con historial largo, aunque sin garantías de calidad por la falta de benchmarks.
+- Reproducción de pipelines de entrenamiento: la configuración publicada (TP=4, 4 nodos, GBS=128, packing 128K) es útil para equipos que quieran replicar el escalado del ajuste.
+- Análisis de datos sintéticos: dado que el modelo imita un generador concreto, puede emplearse para estudiar sesgos y artefactos introducidos por los datos de Spider y LLaVA 0.19.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K, MMMU, DocVQA ni de ninguna otra evaluación, y tampoco se aportan comparaciones con el modelo base Qwen/Qwen3.5-9B. Además, el artefacto publicado corresponde al paso 700 de 10.315, es decir, a un 6,79 % de la primera época, por lo que cualquier evaluación sobre este snapshot reflejaría un estado de entrenamiento muy temprano y no el resultado final de la ejecución.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16/fp16: aproximadamente 19,3 GB solo para los pesos (9,65 mil millones de parámetros a 2 bytes), más el estado de activaciones, el búfer del codificador visual y la caché KV.
-- La caché KV para 128.000 tokens no se puede calcular con los datos disponibles, ya que no se especifican el número de capas ni de cabezas de atención. En la práctica, el contexto completo puede requerir varias decenas de GB adicionales.
-- VRAM estimada en int8: del orden de 10-12 GB para los pesos; en int4: del orden de 6-8 GB, aunque no hay versiones cuantizadas publicadas en el repositorio y habría que generarlas.
-- GPU profesionales: A100 80 GB, H100 80 GB o H200 son las opciones seguras para explotar la ventana de 128K; varias A100 40 GB en tensor paralelo permiten repartir los pesos.
-- GPU de consumo: cabe en bf16 en una RTX 3090 o RTX 4090 de 24 GB si se limita la longitud de contexto y se usa atención con memoria eficiente; en una RTX 4060 Ti de 16 GB o similar solo con cuantización a 8 o 4 bits. No cabe en GPU de 8-12 GB sin cuantizar.
-- Despliegue: al ser un repositorio `transformers` con safetensors, es desplegable con transformers, vLLM, TGI o SGLang. La etiqueta `endpoints_compatible` indica compatibilidad con Hugging Face Inference Endpoints. No se incluyen ficheros GGUF, por lo que llama.cpp u Ollama exigirían una conversión previa por parte del usuario.
-- Latencia y throughput: no disponible; no se publican mediciones.
-- Nota sobre el tamaño del repositorio: 57,9 GB para 9,65 mil millones de parámetros es muy superior a lo que ocuparían los pesos en bf16 (unos 19,3 GB), lo que sugiere pesos en mayor precisión, artefactos de entrenamiento adicionales u otros ficheros auxiliares. Conviene inspeccionar el repositorio antes de descargarlo.
+- VRAM estimada para inferencia en BF16/FP16: aproximadamente 19,3 GB solo para pesos (9,65B × 2 bytes), más memoria para el proyector visual, caché KV y activaciones; en la práctica, 24 GB o más para secuencias cortas.
+- Contexto de 128K: la caché KV crece de forma lineal con la longitud; para secuencias muy largas se recomienda al menos 80 GB (A100/H100) o técnicas de atención eficiente y offloading.
+- Cuantización a 8 bits: alrededor de 10-11 GB de pesos, viable en RTX 4090 (24 GB) con contexto moderado.
+- Cuantización a 4 bits: alrededor de 5-6 GB de pesos, viable en GPUs de consumo como RTX 3090/4090 o incluso 16 GB con contexto reducido, siempre que se genere una versión GGUF/AWQ (no publicada por el autor).
+- GPU recomendadas: A100 80 GB o H100 para contexto completo de 128K; RTX 4090 para cuantizaciones y contextos de 8K-32K; múltiples GPUs para TP si se quiere mantener BF16 y 128K.
+- Opciones de despliegue: transformers (formato nativo del repo); vLLM y TGI requerirían verificar compatibilidad con la arquitectura Qwen3.5 y los tokens especiales; llama.cpp/Ollama solo si se generan cuantizaciones GGUF.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad y rendimiento |
-|---|---|---|---|---|
-| spider-llava019-qwen3.5-9b-128k (checkpoint-700) | 9,65 mil millones | 128.000 tokens (según nombre y configuración de entrenamiento) | no disponible | 0 descargas, 0 likes; sin benchmarks publicados; snapshot temprano |
-| Qwen/Qwen3.5-9B (modelo base) | no disponible (la nomenclatura sugiere ~9 B) | no disponible | no disponible | no disponible en la información proporcionada |
-| Alternativas multimodales de rango 7-10 B (por ejemplo Qwen2.5-VL-7B, InternVL2.5-8B, LLaVA-OneVision-7B, Llama-3.2-11B-Vision) | no disponible | no disponible | no disponible | no incluidos en la información proporcionada |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| spider-llava019-qwen3.5-9b-128k | 9,65B | 128K | no disponible | Hugging Face (10 descargas) | Checkpoint SFT de comportamiento, sin benchmarks |
+| Qwen/Qwen3.5-9B (base) | ~9B | no disponible en esta ficha | según Qwen | Hugging Face | Base oficial, sin ajuste multimodal específico |
+| LLaVA-1.5 / LLaVA-NeXT 7B-13B | 7B-13B | 4K-32K típicamente | generalmente Apache 2.0 o Llama | Hugging Face | Referencia en image-text-to-text; contexto menor |
+| Qwen2.5-VL-7B | ~7B | 128K (con extensiones) | Apache 2.0 (según variante) | Hugging Face | Alternativa multimodal consolidada con benchmarks públicos |
 
-No se dispone de datos verificados en la información proporcionada para establecer una comparación cuantitativa con alternativas de la misma categoría. Los modelos citados en la tercera fila se mencionan únicamente como categoría habitual de comparación, sin que sus especificaciones hayan sido aportadas en esta ficha.
+La comparación directa es difícil porque el modelo no publica licencia, idiomas ni resultados. Frente a la base Qwen3.5-9B, la diferencia es el SFT multimodal y el esquema de tokens de acción; frente a LLaVA o Qwen2.5-VL, la ventaja potencial es el contexto de 128K, pero sin evidencia de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Snapshot de entrenamiento temprano: el checkpoint corresponde al paso 700 de 10.315, un 6,79 % de una época. No es un modelo final y su calidad esperada es la de un estado intermedio.
-- Sin licencia declarada: el repositorio no especifica licencia. Esto impide determinar si el uso comercial está permitido y supone un riesgo legal relevante para cualquier despliegue en producción. Tampoco se indica la licencia del modelo base Qwen/Qwen3.5-9B en la información disponible.
-- Sin validación externa: 0 descargas y 0 likes en el momento de la consulta, sin evaluaciones publicadas ni métricas de ningún tipo.
-- Riesgo de alucinación: no se ha documentado ningún proceso de alineación (RLHF, DPO) ni de mitigación de alucinaciones; el entrenamiento es de imitación de comportamiento sobre una mezcla específica, lo que puede producir respuestas plausibles pero incorrectas fuera de la distribución de esos datos.
-- Sesgos: no disponible; no se documenta ninguna evaluación de sesgos, y la composición del dataset solo se describe de forma genérica.
-- Idiomas: no se declara ninguna lista de idiomas soportados, por lo que no se puede garantizar un rendimiento adecuado en castellano ni en otras lenguas distintas del inglés.
-- Longitud de contexto: los 128.000 tokens provienen del nombre del modelo y de la configuración de empaquetado del entrenamiento, no de una ficha técnica verificada; el rendimiento real en contextos muy largos no está medido.
-- Dependencia de tokens especiales: el uso correcto de los tokens de pensamiento y acción requiere integrarlos en el tokenizador y en el pipeline de decodificación; ignorarlos degrada el formato esperado.
-- Repositorio muy pesado: 57,9 GB, con la ambigüedad de precisión señalada en la sección de hardware.
-- Herramientas de búsqueda sin resultados útiles: las consultas web realizadas devolvieron únicamente documentación genérica de soporte de Windows, sin relación con el modelo. No se han podido localizar papers, blogs ni repositorios asociados.
+- Licencia no disponible: no se puede asumir uso comercial; es necesario contactar con el autor antes de cualquier despliegue en producción.
+- Idiomas no declarados: se desconoce el soporte real multilingüe y la calidad en castellano.
+- Checkpoint intermedio: el paso 1700 de 10315 planificados (unas 2 pasadas) sugiere un modelo no convergido; la calidad puede ser inferior a la de un checkpoint final.
+- Sin benchmarks: no hay evidencia publicada de MMLU, HumanEval, GSM8K ni métricas multimodales, por lo que no se puede comparar objetivamente.
+- Riesgo de alucinación: al ser un SFT de clonación de comportamiento sobre datos sintéticos, puede reproducir artefactos y errores del generador (Spider, LLaVA 0.19).
+- Sesgos: no documentados; los datos de entrenamiento no se describen, lo que impide evaluar sesgos de género, raza o idioma.
+- Contexto largo: aunque se anuncia 128K, no hay evaluación de degradación de calidad en longitudes extremas ni de "lost in the middle".
+- Tokens especiales: requieren configuración explícita del tokenizador y del chat template; un uso incorrecto puede degradar la salida.
+- Tracción mínima (10 descargas, 0 likes): no hay validación comunitaria ni informes de uso en producción.
+- Tamaño del repo de 135,2 GB: implica múltiples archivos y posiblemente estados de optimizador; conviene revisar qué se descarga antes de clonar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/zhiyuanhucs/spider-llava019-qwen3.5-9b-128k
-- Modelo base declarado: https://huggingface.co/Qwen/Qwen3.5-9B
-- Paper, blog o repositorio del autor: no disponible
-- Demo o espacio de inferencia: no disponible
-- Resultados de la búsqueda web: sin enlaces relevantes; los resultados obtenidos correspondían a páginas de soporte de Windows y no guardan relación con el modelo
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Repositorio LLaVA (referencia del generador de datos): https://github.com/haotian-liu/LLaVA
+- Spider (referencia del generador de datos): no disponible en la información proporcionada
+- Paper de Qwen3.5: no disponible en la información proporcionada

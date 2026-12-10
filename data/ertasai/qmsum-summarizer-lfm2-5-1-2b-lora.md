@@ -2,106 +2,110 @@
 
 ## Resumen
 
-El modelo `ErtasAI/qmsum-summarizer-lfm2.5-1.2b-lora` es un adaptador LoRA (Low-Rank Adaptation) desarrollado por Ertas AI para la tarea de resumen de reuniones orientado a consultas (query-focused meeting summarization). Se trata de la segunda etapa de un pipeline de dos fases denominado "locate-then-summarize": un localizador cross-encoder selecciona los fragmentos más relevantes de una transcripción de reunión según una consulta, y este adaptador genera el resumen a partir únicamente de esos fragmentos. El modelo base es `LiquidAI/LFM2.5-1.2B-Instruct`, un modelo de lenguaje de 1.17B parámetros con arquitectura híbrida (convoluciones y atención grouped-query), preentrenado sobre 28 billones de tokens.
+El modelo `ErtasAI/qmsum-summarizer-lfm2.5-1.2b-lora` es un adaptador LoRA para resumen de reuniones orientado a consulta (query-focused summarization) sobre transcripciones del corpus QMSum. Lo desarrolla Ertas AI (Edward Xi Yang) como segunda etapa de un pipeline de dos fases: un cross-encoder localiza y empaqueta los fragmentos de transcripcion mas relevantes para una pregunta dada, y este adaptador genera el resumen a partir unicamente de esos fragmentos. La propuesta central es comprobar si esa descomposicion permite que un modelo de 1.200 millones de parametros compita con modelos frontera a los que se entrega la transcripcion completa, y en metricas ROUGE el resultado es afirmativo.
 
-La relevancia de este modelo radica en que demuestra que un sistema de pequeño tamaño (1.2B) puede competir en métricas ROUGE con modelos frontier cuando se descompone la tarea en localización y resumen. El adaptador se entrenó con QLoRA de 4 bits sobre el conjunto de datos QMSum, con solo 11,1 millones de parámetros entrenables (0,94% del total). El repositorio incluye resultados medidos en la partición de test oficial de QMSum, así como un export cuantizado GGUF para despliegue en dispositivos de bajo consumo.
+El adaptador se monta sobre `LiquidAI/LFM2.5-1.2B-Instruct`, un modelo de la familia LFM de Liquid AI, y se entrena con QLoRA de 4 bits (r=16, alpha 32, dropout 0.05, `all-linear`, learning rate 2e-4), lo que supone 11.108.352 parametros entrenables, el 0,94% del total de 1.181.448.960. El resultado es un artefacto de 44,46 MB en safetensors que se distribuye como adaptador PEFT, no como modelo completo.
 
-La publicación del modelo forma parte de un paper en preparación titulado *Locate-then-summarize on QMSum: training regime and architecture outweigh scale in query-focused multi-domain meeting summarization*. El adaptador está pensado para ser usado dentro del pipeline completo, no como un modelo de chat o QA general.
+Su relevancia es doble: por un lado, demuestra que el entrenamiento sobre fragmentos recuperados reduce drasticamente los requisitos de computo (5,5 horas de GPU en una RTX 5070 Ti de 16 GB); por otro, publica un export cuantizado Q4_K_M medido en llama.cpp con una perdida de calidad cuantificada y un intervalo de confianza, algo poco habitual en adaptadores de este tamano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre LFM2.5-1.2B-Instruct (modelo híbrido: 10 bloques de convolución short-range doble-gated + 6 bloques de atención grouped-query) |
-| Parametros totales | 1.181.448.960 (modelo base) + 11.108.352 (adaptador entrenable) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible para el modelo base; el adaptador se entrenó con secuencias de 6.144 tokens |
-| Tipos de cuantizacion | bf16 (base), Q4_K_M (export GGUF del adaptador medido) |
-| Idiomas soportados | Inglés (único idioma declarado) |
-| Licencia | LFM Open License v1.0 (lfm1.0) |
-| Formato de pesos | safetensors (adaptador LoRA), GGUF (export cuantizado) |
+| Arquitectura | Transformer decoder-only (LFM2.5 de Liquid AI) con adaptador LoRA sobre proyecciones lineales |
+| Parametros totales | 1.181.448.960 (modelo base); 11.108.352 entrenables en el adaptador (0,94%) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada; el entrenamiento usa secuencias de 6.144 tokens |
+| Tipos de cuantizacion | QLoRA 4 bits para entrenamiento; export Q4_K_M en GGUF para inferencia; bf16 para evaluacion de referencia |
+| Idiomas soportados | ingles (`en`) |
+| Licencia | lfm1.0 (LFM Open License v1.0), etiquetada como `other` en el repositorio |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); GGUF para el export cuantizado |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica al modelo base `LiquidAI/LFM2.5-1.2B-Instruct`, que presenta una arquitectura híbrida con 16 capas: 10 bloques de convolución short-range doble-gated y 6 bloques de atención grouped-query. El modelo base fue preentrenado sobre 28 billones de tokens y posteriormente refinado con un pipeline de aprendizaje por refuerzo multi-etapa a gran escala. El adaptador LoRA se entrenó con QLoRA de 4 bits, con rango r=16, alpha=32, dropout de 0.05, aplicado a todas las capas lineales, y una tasa de aprendizaje de 2e-4.
+El adaptador se aplica sobre el modelo base LFM2.5-1.2B-Instruct, un transformer decoder-only de Liquid AI. La adaptacion emplea QLoRA de 4 bits con rango 16, alpha 32, dropout 0.05 y aplicacion `all-linear`, optimizando con learning rate 2e-4. El entrenamiento cubre 1.095 objetivos de span dorado sobre las consultas especificas de QMSum, durante 3 epocas, 207 pasos de optimizador, batch efectivo de 16 y longitud de secuencia de 6.144 tokens. Todo el proceso consumio aproximadamente 5,5 horas de GPU en una unica NVIDIA RTX 5070 Ti de 16 GB, a las que se suman unos 7 minutos para entrenar el localizador.
 
-Los datos de entrenamiento consisten en 1.095 objetivos de spans dorados (gold-span targets) extraídos de QMSum, limitados a las consultas específicas del conjunto. Se entrenó durante 3 épocas, con 207 pasos de optimizador, tamaño de lote efectivo de 16 y longitud de secuencia de 6.144 tokens. El entrenamiento se realizó en una única NVIDIA RTX 5070 Ti de 16 GB, con aproximadamente 5,5 horas de GPU para esta etapa. El adaptador resultante tiene un tamaño de descarga de 44,46 MB (49,30 MB con los archivos de tokenizer).
+La innovacion tecnica no esta en el adaptador en si, sino en la descomposicion del problema: en lugar de entrenar al modelo para leer transcripciones completas, se le entrena exclusivamente sobre los fragmentos que un cross-encoder ha seleccionado previamente contra la consulta, con un presupuesto de palabras fijo. El prompt de entrenamiento (consulta mas spans localizados) debe reproducirse exactamente con el harness del repositorio de codigo, ya que el autor advierte que un prompt construido a mano no replica los numeros publicados. La decodificacion es greedy.
 
 ## Capacidades
 
-- Resumen de reuniones orientado a consultas: dado un conjunto de fragmentos de transcripción y una pregunta sobre la reunión, genera un resumen breve y fundamentado.
-- Generación de texto condicionada: el adaptador está entrenado para producir respuestas a partir de spans recuperados, no de transcripciones completas.
-- Integración en pipeline de dos etapas: funciona como componente de resumen tras un localizador cross-encoder que selecciona los fragmentos relevantes.
-- Soporte de cuantización GGUF: el export Q4_K_M permite inferencia en dispositivos con recursos limitados, con una pérdida de rendimiento medida de 1,04 puntos de ROUGE-1.
-- No soporta tool calling, ni razonamiento multi-paso, ni capacidades multimodales.
-- Multilingüismo: solo inglés, sin evidencia de capacidades en otros idiomas.
+- Resumen de reuniones orientado a consulta: dada una transcripcion y una pregunta sobre ella, produce una respuesta breve y fundamentada en la reunion.
+- Generacion de texto corto y condensado (media de 57,9 a 58,4 palabras por resumen en las mediciones del autor).
+- Operacion sobre fragmentos recuperados, no sobre transcripciones completas: es el regimen para el que fue entrenado y fuera de el no se ha evaluado.
+- Capacidades multilingues: solo ingles.
+- Tool calling / function calling: no disponible; no se menciona ni se evalua.
+- Soporte de agentes y razonamiento multi-paso: no disponible; el modelo es una etapa unica dentro de un pipeline externo.
+- Capacidades especiales (vision, audio, modo thinking): no disponible.
 
 ## Casos de uso
 
-- Resumen de actas de reuniones corporativas: el pipeline localiza los pasajes relevantes a una pregunta concreta (por ejemplo, "¿qué decisiones se tomaron sobre el presupuesto?") y el adaptador genera un resumen conciso, reduciendo el tiempo de revisión de transcripciones largas.
-- Extracción de acuerdos en reuniones técnicas: un equipo de desarrollo puede consultar "¿cuáles fueron los acuerdos sobre la arquitectura del backend?" y obtener una respuesta sintetizada a partir de los fragmentos más relevantes.
-- Generación de minutas ejecutivas: tras una reunión de dirección, el sistema produce un resumen orientado a la consulta "¿qué acciones se asignaron a cada departamento?", facilitando la distribución de tareas.
-- Resumen de llamadas de soporte al cliente: integrado en un sistema de transcripción, permite responder a preguntas como "¿qué problema reportó el cliente y qué solución se propuso?".
-- Análisis de reuniones de investigación: para grupos académicos, el modelo resume discusiones sobre resultados experimentales a partir de consultas específicas, ayudando a documentar conclusiones.
-- Integración en pipelines de transcripción en tiempo real: con el export GGUF cuantizado, el adaptador puede ejecutarse en dispositivos edge o en servidores de baja potencia, ofreciendo resúmenes con una latencia de 0,39 s por consulta (medida en una sola ejecución).
-- Revisión de reuniones de juntas directivas: el sistema permite a los asistentes legales o administrativos extraer rápidamente los puntos clave sobre temas como "riesgos legales mencionados" o "aprobaciones de inversión".
+- Resumen de actas de reunion bajo demanda: un usuario formula una pregunta concreta ("que se decidio sobre el presupuesto de Q3") y el pipeline localiza los tramos relevantes y genera una respuesta breve. El adaptador es adecuado porque fue entrenado exactamente en ese formato de consulta mas spans.
+- Procesamiento por lotes de reuniones corporativas: al operar sobre fragmentos con presupuesto de 2.000 a 3.000 palabras en lugar de transcripciones completas, el coste por consulta baja a 2,629 s en bf16 y unos 0,39 s en Q4_K_M, lo que permite procesar cientos de reuniones en una sola GPU de consumo.
+- Despliegue en dispositivo o en el borde: el export Q4_K_M con el adaptador en GGUF f16 corre en llama.cpp y mantiene 34,35 ROUGE-1 frente a 35,39 en bf16, con cero generaciones vacias; encaja en portatiles y estaciones de trabajo sin GPU dedicada de gama alta.
+- Extraccion de decisiones y action items de reuniones de proyecto: combinado con el localizador MiniLM, permite responder preguntas de seguimiento sobre quien se comprometio a que y cuando, con una latencia inferior a 3 segundos por consulta.
+- Analisis de reuniones de investigacion o clinicas con preguntas acotadas: el enfoque query-focused evita resumir toda la sesion y se centra en el aspecto solicitado, lo que reduce la longitud de salida y el coste de revision humana.
+- Prototipado e investigacion en summarization: el pipeline completo (localizador mas adaptador) es reproducible con el harness publico y sirve como linea base barata para comparar estrategias de recuperacion o de empaquetado de spans.
+- Integracion como etapa de un sistema RAG sobre transcripciones: el adaptador consume los spans que le entrega cualquier recuperador compatible y genera la respuesta final, por lo que puede sustituir a un modelo mayor en la fase de generacion cuando el dominio es resumen de reuniones.
 
 ## Benchmarks y rendimiento
 
-Los resultados se obtuvieron sobre la partición de test oficial de QMSum (n=281), con decodificación greedy, un único scorer congelado y una sola ejecución de test por configuración. El adaptador es el mismo en ambas filas; difieren el localizador y el presupuesto de recuperación. Las métricas se calcularon con `rouge-score==0.1.2` (f-measure, Porter stemming) y `bert-score==0.3.13` con roberta-large. Los autores advierten que estos números no son comparables con los publicados en la literatura de QMSum debido a diferencias en la implementación de ROUGE.
+Evaluacion sobre el split de test oficial completo de QMSum (n=281), decodificacion greedy, un unico scorer congelado y una sola pasada de test por configuracion. Scoring con `rouge-score==0.1.2` (f-measure, Porter stemming) y `bert-score==0.3.13` con roberta-large.
 
 | Configuracion | Localizador | Presupuesto | R1 | R2 | R-L | R-Lsum | BERTScore |
 |---|---|---|---|---|---|---|---|
-| Protocol-exact | MiniLM L6, ventanas de 900 palabras (22,7M) | 3.000 palabras | 33,39 | 10,65 | 22,83 | 29,30 | 0,8680 |
-| Deviating, promoted | MiniLM L12, ventanas de 375 palabras (33M) | 2.000 palabras | 35,41 | 12,28 | 24,63 | 31,36 | 0,8733 |
+| Protocolo exacto | MiniLM L6, ventanas de 900 palabras (22,7M) | 3.000 palabras | 33,39 | 10,65 | 22,83 | 29,30 | 0,8680 |
+| Desviada, promovida | MiniLM L12, ventanas de 375 palabras (33M) | 2.000 palabras | 35,41 | 12,28 | 24,63 | 31,36 | 0,8733 |
 
-Además, se midió el impacto de la cuantización GGUF Q4_K_M sobre el rendimiento en validación:
+El propio autor advierte que la diferencia entre ambas filas no es demostrablemente robusta al reajuste de semilla: una ejecucion con nueva semilla de la configuracion desviada puntuo por debajo de la de protocolo exacto, y el rango de variacion por semilla de entrenamiento en este benchmark es de 1,59 ROUGE-1. Los numeros no son comparables con cifras publicadas de QMSum, que usan otras implementaciones de ROUGE bajo un protocolo que el benchmark nunca especifico.
 
-| Pipeline | ROUGE-1 |
+Export cuantizado en llama.cpp b9351 (medido el 2026-08-04), base Q4_K_M mas LoRA f16 en GGUF (SHA256 del adaptador exportado `5cf1ee8f659e39a63860d31b2546153fdad624fecd2718e38d532088bf9655e5`):
+
+| Variante | ROUGE-1 de validacion |
 |---|---|
-| bf16 | 35,39 |
-| Q4_K_M | 34,35 |
-| Diferencia | -1,04 (IC 95% [-1,98, -0,11]) |
+| Pipeline bf16 | 35,39 |
+| Export Q4_K_M | 34,35 |
+| Diferencia | -1,04, IC 95% [-1,98, -0,11] |
 
-La latencia end-to-end medida fue de 2,629 s por consulta en configuración protocol-exact (de los cuales 0,022 s corresponden al localizador). En el export cuantizado, la latencia por consulta fue de 0,39 s (una sola ejecución, valor indicativo).
+Latencia: 2,629 s por consulta de extremo a extremo en la configuracion de protocolo exacto, de los cuales el localizador aporta 0,022 s. En Q4_K_M, 0,39 s por consulta en una unica ejecucion (unas 7 veces mas rapido), dato indicativo al provenir de una sola medicion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 1,2B en bf16 requiere aproximadamente 2,5-3 GB de VRAM; el adaptador añade menos de 50 MB. Con cuantización Q4_K_M, el requisito baja a aproximadamente 1-1,5 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM puede ejecutar el modelo en bf16 (por ejemplo, RTX 3050, RTX 4060, Apple Silicon con Metal). Para entrenamiento se usó una RTX 5070 Ti de 16 GB.
-- Compatibilidad con GPU de consumo: sí, cabe en GPUs consumer de gama media y baja, incluso en configuraciones cuantizadas para dispositivos edge.
-- Opciones de despliegue: transformers con PEFT (carga del adaptador sobre el modelo base), llama.cpp con GGUF (export cuantizado), y potencialmente vLLM o TGI si se fusiona el adaptador en el modelo base.
-- Latencia y throughput: 2,6 s por consulta en bf16 end-to-end; 0,39 s por consulta en GGUF Q4_K_M (mediciones indicativas de una sola ejecución).
+- VRAM estimada para inferencia: el modelo base tiene 1.181 millones de parametros; en bf16 requiere del orden de 2,4 GB solo para pesos, mas cache KV y overhead, por lo que 6-8 GB de VRAM son suficientes en la practica. El adaptador anade 44,46 MB.
+- Entrenamiento: una unica NVIDIA RTX 5070 Ti de 16 GB basto para el QLoRA de 4 bits con secuencia de 6.144, en unas 5,5 horas de GPU.
+- GPU recomendadas: cualquier GPU consumer con 8 GB o mas (RTX 3060, 4060, 4070, 5070 Ti) para inferencia; A100 o H100 no son necesarias dado el tamano, y solo tendrian sentido para procesar lotes grandes en paralelo.
+- Cabe en GPU consumer: si, con holgura; el export Q4_K_M reduce aun mas el requisito y permite incluso ejecucion en CPU via llama.cpp.
+- Opciones de despliegue: transformers con PEFT (ruta de referencia para reproducir los numeros), llama.cpp con GGUF para el export cuantizado, y cualquier servidor compatible con adaptadores PEFT. vLLM, TGI y Ollama no se mencionan en la informacion disponible.
+- Latencia y throughput: 2,629 s por consulta en bf16 y 0,39 s por consulta en Q4_K_M (medicion unica); el localizador anade 0,022 s. No se publica throughput agregado.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos con otros modelos de resumen de reuniones en la información proporcionada. El paper en preparación afirma que el pipeline con este adaptador compite en ROUGE con modelos frontier, pero no se incluyen cifras concretas de dichos modelos. Como referencia cualitativa:
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este adaptador (LFM2.5 1.2B + LoRA) | 1.181M totales, 11,1M entrenables | no disponible (entrena a 6.144) | Resumen de reuniones query-focused sobre spans recuperados | lfm1.0 | Hugging Face, adaptador PEFT |
+| Modelo frontera con transcripcion completa | no disponible | no disponible | Resumen zero-shot o few-shot de la transcripcion entera | variable | API o pesos abiertos |
+| Modelos especializados en QMSum de mayor tamano | no disponible | no disponible | Fine-tuning supervisado sobre QMSum | variable | no disponible |
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia |
-|---|---|---|---|---|
-| ErtasAI/qmsum-summarizer-lfm2.5-1.2b-lora | 1,2B (base) + 11M (adaptador) | 6.144 tokens de entrenamiento | Resumen de reuniones con consulta (pipeline localizar-resumir) | LFM Open License v1.0 |
-| LiquidAI/LFM2.5-1.2B-Instruct (base sin adaptar) | 1,2B | No disponible | Chat/instrucciones generales | LFM Open License v1.0 |
-| Modelos frontier (GPT-4, Claude, etc.) | >100B | >100K | Resumen general | Propietaria |
-
-La comparación con el modelo base sin adaptar no está disponible en los datos publicados. La comparativa con otros adaptadores LoRA para QMSum no se ha documentado en la información proporcionada.
+La comparacion cuantitativa con alternativas concretas no esta disponible en la informacion proporcionada: el paper compara contra modelos frontera a los que se entrega la transcripcion completa, pero no se detallan en la model card los nombres, tamanos ni resultados de esos sistemas. La unica comparacion interna es entre las dos configuraciones de localizador de la tabla de benchmarks.
 
 ## Limitaciones y advertencias
 
-- No evaluado para chat general, QA factual ni usos críticos de seguridad: el modelo fue entrenado exclusivamente para resumen de reuniones con consulta y solo se evaluó en QMSum.
-- Fidelidad no medida: las métricas reportadas (ROUGE, BERTScore) son de solapamiento de tokens y similitud de embeddings, no verifican si el resumen contiene afirmaciones no presentes en la reunión. El autor indica que un trabajo paralelo evalúa la fidelidad proposicional, pero no se incluye en esta release.
-- Dependencia del localizador: el adaptador espera recibir spans recuperados; si se le pasa una transcripción completa, el rendimiento puede degradarse significativamente.
-- Riesgo de alucinación: al ser un modelo generativo, puede producir contenido plausible pero incorrecto, especialmente si los spans de entrada son ambiguos o incompletos.
-- Idioma: solo inglés; no se ha evaluado en otros idiomas.
-- Licencia LFM Open License v1.0: es una licencia de código abierto con condiciones específicas; se debe revisar el texto completo para verificar restricciones de uso comercial y redistribución.
-- Robustez de los resultados: los autores advierten que la diferencia entre las dos configuraciones de localizador no es robusta al cambio de semilla de entrenamiento; el rango de variación por semilla es de 1,59 puntos de ROUGE-1.
-- Cuantización: el export Q4_K_M introduce una pérdida de rendimiento real (IC 95% que excluye cero); se recomienda citar el valor cuantizado (34,35) para cualquier afirmación sobre despliegue on-device.
+- Entrenado para una sola tarea y evaluado en un solo benchmark: no es apto para chat general, QA factual ni usos criticos para la seguridad.
+- Fidelidad no medida: las metricas reportadas son solapamiento de tokens y similitud de embeddings; ninguna de las dos detecta si el resumen afirma cosas que no ocurrieron en la reunion.
+- Dependencia estricta del pipeline: espera recibir spans recuperados, no una transcripcion completa. Usarlo con la transcripcion entera o con un prompt construido a mano queda fuera del regimen entrenado y no reproduce los numeros publicados.
+- Solo ingles.
+- La ventaja de la configuracion promovida sobre la de protocolo exacto no es robusta al reajuste de semilla; el rango de variacion por semilla es de 1,59 ROUGE-1.
+- Los numeros no son comparables con cifras publicadas de QMSum por diferencias en la implementacion de ROUGE y en el protocolo de evaluacion.
+- La cuantizacion Q4_K_M degrada la calidad de forma medible (-1,04 ROUGE-1, IC 95% que excluye cero); para cualquier afirmacion sobre rendimiento en dispositivo debe citarse 34,35, nunca la cifra bf16.
+- Licencia lfm1.0: es necesario revisar los terminos de la LFM Open License v1.0 antes de un uso comercial, ya que el repositorio la etiqueta como `other`.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible, pero relevante dado que el modelo genera texto libre a partir de fragmentos y no verifica la grounding de sus afirmaciones.
+- El repositorio tiene un tamano de 0,0 GB reportado y solo 10 descargas, lo que sugiere una validacion externa muy limitada.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/ErtasAI/qmsum-summarizer-lfm2.5-1.2b-lora
-- Localizador (configuración promovida): https://huggingface.co/ErtasAI/qmsum-locator-minilm-l12-w375
-- Localizador (configuración protocol-exact): https://huggingface.co/ErtasAI/qmsum-locator-minilm-l6-w900
-- Código, protocolo y predicciones por consulta: https://github.com/ErtasAI/qmsum-retrieved-span-training
+- Modelo en Hugging Face: https://huggingface.co/ErtasAI/qmsum-summarizer-lfm2.5-1.2b-lora
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct
-- Página del modelo base en Ertas AI: https://www.ertas.ai/models/lfm2-5-1-2b
-- Paper (en preparación): *Locate-then-summarize on QMSum: training regime and architecture outweigh scale in query-focused multi-domain meeting summarization* (Ertas AI)
+- Localizador, configuracion promovida: https://huggingface.co/ErtasAI/qmsum-locator-minilm-l12-w375
+- Localizador, configuracion de protocolo exacto: https://huggingface.co/ErtasAI/qmsum-locator-minilm-l6-w900
+- Codigo, protocolo y predicciones por consulta: https://github.com/ErtasAI/qmsum-retrieved-span-training
+- Paper: https://arxiv.org/abs/2609.25028
+- Referencia del benchmark QMSum: https://arxiv.org/abs/2104.05938

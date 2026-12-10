@@ -2,99 +2,96 @@
 
 ## Resumen
 
-Gemma-4-E4B ArchSpec LoRA es un adaptador QLoRA publicado por el usuario sazid63 sobre el modelo base google/gemma-4-e4b-it. Su proposito es convertir un brief inmobiliario en lenguaje natural (en ingles) en un documento JSON conforme al esquema archspec-1, que describe una vivienda de forma legible por maquina: plantas, habitaciones con coordenadas metricas x/y/w/d y superficie en m2, puertas, ventanas y recuentos resumen. Ese JSON alimenta despues un compilador ArchSpec que genera geometria 3D en formato OBJ.
+Gemma-4-E4B ArchSpec LoRA es un adaptador QLoRA publicado por el usuario sazid63 sobre el modelo base google/gemma-4-e4b-it. Su proposito es transformar una descripcion en lenguaje natural de una vivienda (un "brief" en ingles) en un documento JSON conforme al esquema archspec-1, que describe plantas, habitaciones con coordenadas metricas y dimensiones, puertas, ventanas y recuentos resumen. Ese JSON alimenta despues un compilador ArchSpec que genera geometria 3D en formato OBJ.
 
-El adaptador no modifica la arquitectura del modelo base: anade matrices LoRA de rango 16 sobre todas las capas lineales de atencion y MLP del modelo de lenguaje, con 34,9 millones de parametros entrenables. El entrenamiento se realizo con cuantizacion 4-bit NF4 del modelo base y un conjunto de 24.000 pares construidos a partir del dataset modified-swiss-dwellings.
+El adaptador no modifica la arquitectura del modelo base: se trata de un LoRA de tipo CAUSAL_LM con rango 16 y alpha 32 aplicado sobre las capas de atencion (q/k/v/o_proj) y MLP (gate/up/down_proj) del modelo de lenguaje, con 34,9 millones de parametros entrenables. El repositorio ocupa 0,2 GB y contiene unicamente los pesos del adaptador en safetensors, la configuracion PEFT y el tokenizer heredado del modelo base.
 
-Es relevante como ejemplo de especializacion estrecha de un modelo generalista para una tarea de generacion estructurada con validacion formal (JSON parseable y restricciones geometricas de no solapamiento), y porque demuestra que un adaptador pequeno puede corregir el fallo sistematico del modelo base en una tarea de esquema estricto. El repositorio ocupa 0,2 GB e incluye pesos del adaptador, tokenizador y cinco generaciones de ejemplo.
+Es relevante ahora porque demuestra un caso de uso vertical muy concreto: convertir lenguaje natural en especificaciones CAD estructuradas y verificables, un paso intermedio tipico en pipelines de diseno generativo. La model card reporta que el modelo base sin ajustar falla en las mismas peticiones (JSON malformado o esquema ausente), mientras que el adaptador produce JSON valido en 5 de 5 generaciones de prueba.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base google/gemma-4-e4b-it) con adaptador LoRA sobre capas de atencion y MLP |
-| Parametros totales | No disponible para el modelo base; adaptador con 34,9 M de parametros entrenables |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (longitud de secuencia de entrenamiento: 1024 tokens) |
-| Tipos de cuantizacion | Base entrenado en 4-bit NF4 con doble cuantizacion y computo en fp16; pesos del adaptador en safetensors |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Gemma (terminos de licencia de Google) |
-| Formato de pesos | safetensors (adapter_model.safetensors) + adapter_config.json para PEFT |
-| Libreria | peft |
-| Pipeline | text-generation |
-| Tamano del repositorio | 0,2 GB |
-| Modelo base | google/gemma-4-e4b-it |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only google/gemma-4-e4b-it |
+| Parametros totales | no disponible (adaptador: 34,9 M parametros entrenables) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (entrenado con secuencias de 1024 tokens) |
+| Tipos de cuantizacion | QLoRA 4-bit NF4 con doble cuantizacion y computo en fp16 durante el entrenamiento; el adaptador se distribuye en safetensors sin cuantizar |
+| Idiomas soportados | ingles (en) |
+| Licencia | gemma |
+| Formato de pesos | safetensors (adapter_model.safetensors) + adapter_config.json |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre un transformer decoder-only del que no se detallan en la model card el numero de capas ni la dimension oculta. El entrenamiento es QLoRA: el modelo base se carga en 4-bit NF4 con doble cuantizacion y computo en fp16, y sobre el se entrenan adaptadores LoRA con r=16, alpha=32, dropout de 0,05, sin sesgo y tarea CAUSAL_LM. Las matrices objetivo son todas las proyecciones lineales de atencion (q_proj, k_proj, v_proj, o_proj) y de MLP (gate_proj, up_proj, down_proj) del modelo de lenguaje, lo que suma 34,9 millones de parametros entrenables.
+El adaptador se entrena con QLoRA: el modelo base se carga en 4 bits NF4 con doble cuantizacion y computo en fp16, y sobre el se insertan adaptadores LoRA de rango 16, alpha 32 y dropout 0,05, sin bias, sobre todas las capas lineales de atencion y MLP del modelo de lenguaje. El enmascaramiento de perdida se aplica solo a los tokens de la respuesta JSON (prompt-masked), de modo que el modelo aprende exclusivamente el formato de salida archspec-1.
 
-El conjunto de datos consta de 24.000 pares texto-JSON derivados del fichero mds_V2_5.372k.csv del dataset caspervanengelenburg/modified-swiss-dwellings, divididos en 23.040 de entrenamiento, 480 de validacion y 480 de prueba. La media es de 7,54 habitaciones por muestra; 570 muestras son de varias plantas, 21.017 incluyen ventanas y 14.583 incluyen puertas. La perdida se enmascara en el prompt y solo se calcula sobre los tokens de la respuesta JSON. Se entreno durante 950 pasos (una epoca) con PagedAdamW8bit, weight decay de 0,01, learning rate pico de 2e-4, calentamiento lineal del 3 por ciento y decaimiento coseno hasta el 10 por ciento del pico, con batch efectivo de 16 (acumulacion de 16, micro-batch de 1) y longitud de secuencia de 1024 tokens. El entrenamiento completo se ejecuto en una GPU T4 de Kaggle (14,5 GB utilizables) en aproximadamente 9,2 horas.
+Los datos proceden del dataset caspervanengelenburg/modified-swiss-dwellings (fichero mds_V2_5.372k.csv), del que se construyeron 24.000 pares archspec-1 divididos en 23.040 de entrenamiento, 480 de validacion y 480 de prueba. La media es de 7,54 habitaciones por vivienda, con 570 casos de varias plantas, 21.017 con ventanas y 14.583 con puertas. El entrenamiento uso PagedAdamW8bit con weight decay 0,01, LR pico de 2e-4, warmup lineal del 3 % y decaimiento coseno hasta el 10 % del pico, batch efectivo de 16 (acumulacion de gradientes 16, micro-batch 1), 950 pasos (una epoca) y secuencias de 1024 tokens. Se ejecuto en una Kaggle T4 (14,5 GB utiles) en aproximadamente 9,2 horas con transformers 5.26.0, peft, bitsandbytes y PyTorch.
 
 ## Capacidades
 
-- Generacion de JSON estructurado conforme al esquema archspec-1 a partir de briefs en ingles: plantas, habitaciones con nombre, nivel, coordenadas x/y, anchura, profundidad y area_m2, puertas, ventanas y recuentos resumen.
-- Cumplimiento de restricciones geometricas basicas: habitaciones en el mismo nivel sin solapamiento, puertas conectando habitaciones contiguas y ventanas en el perimetro exterior.
-- Generacion de especificaciones de vivienda de tipo estudio y apartamentos pequenos de varias habitaciones.
-- Soporte de conversacion mediante plantilla de chat (chat_template.jinja copiada del modelo base) con prompt de sistema especifico de la tarea.
-- Salida solo JSON, sin prosa ni bloques de codigo, cuando se usa el prompt de sistema de entrenamiento.
-- No incorpora entrada de imagen: el adaptador es solo de lenguaje; existe una variante multimodal separada (gemma-4-e4b-archspec-vision-lora) descrita como artefacto de prueba sin entrenar.
-- No se documentan capacidades de tool calling, agentes, matematicas generales ni thinking mode especificas del adaptador; las del modelo base no estan detalladas en la informacion disponible.
+- Generacion de JSON estructurado conforme al esquema archspec-1 a partir de briefs en ingles: plantas, habitaciones con x/y/w/d y area_m2, puertas, ventanas y recuentos resumen.
+- Razonamiento geometrico basico: la model card indica que los planos generados contienen habitaciones sin solapamiento en el mismo nivel, puertas que conectan habitaciones contiguas y ventanas exteriores.
+- Coherencia interna: los recuentos del resumen coinciden con las listas de habitaciones y aberturas.
+- Soporte de conversacion mediante chat template (roles system, user, assistant) heredado del modelo base.
+- Salida restringida a JSON puro, sin prosa ni bloques de codigo, segun el system prompt de entrenamiento.
+- No incluye entrada de imagen: el adaptador es solo de lenguaje. Existe una variante multimodal separada (gemma-4-e4b-archspec-vision-lora) para floor-plan image a archspec-1.
+- Capacidades multilingues: limitadas al ingles segun la model card.
 
 ## Casos de uso
 
-- Generacion automatizada de planos residenciales para herramientas CAD: el adaptador transforma un brief como "estudio de 73 m2 con un bano, cocina separada, balcon, trastero y recibidor" en JSON archspec-1 que un compilador convierte en geometria OBJ, sustituyendo la introduccion manual de datos.
-- Prototipado rapido en estudios de arquitectura: permite generar decenas de variantes de distribucion a partir de descripciones textuales para explorar opciones antes de modelar en detalle, gracias a la temperatura baja (0,3) recomendada que estabiliza la salida.
-- Poblar bases de datos de vivienda sintetica: el JSON estructurado con superficies y recuentos de puertas y ventanas sirve para generar datasets de entrenamiento o pruebas de sistemas de informacion geografica y BIM.
-- Validacion de pipelines de esquema estricto: al producir JSON parseable con recuentos coherentes, el modelo se puede integrar en un pipeline que valide el esquema y rechace salidas malformadas, con el adaptador como primer filtro generativo.
-- Docencia y demostracion de fine-tuning QLoRA: el repositorio incluye configuracion completa (rango, alpha, objetivo, hiperparametros y hardware) y generaciones de ejemplo, lo que lo hace util como caso de estudio reproducible en una T4.
-- Generacion de datos para simulacion energetica o de habitabilidad: las superficies por habitacion y las aperturas permiten alimentar modelos simplificados de ventilacion o iluminacion natural en fases tempranas de diseno.
-- Pruebas de regresion de compiladores CAD: los pares prompt-JSON de generations.json permiten verificar que un compilador ArchSpec maneja correctamente distribuciones tipicas de estudio y apartamento pequeno.
+- Generacion de planos residenciales automatizada: a partir de un brief como "estudio de 73 m2 con un bano, cocina separada, balcon, trastero y recibidor", el modelo emite el JSON archspec-1 que un compilador CAD convierte en geometria OBJ para previsualizacion o impresion 3D.
+- Prototipado rapido en estudios de arquitectura: permite explorar variantes de distribucion (numero de habitaciones, plantas, aberturas) sin modelar manualmente en CAD, usando temperatura 0,3 y top_p 0,9 para obtener alternativas coherentes.
+- Integracion en pipelines de diseno generativo: el JSON de salida es un contrato de datos estable que puede validarse con un esquema y encadenarse a herramientas de renderizado o calculo de areas.
+- Generacion de datasets sinteticos de planos: el adaptador puede producir pares brief-especificacion para entrenar o evaluar otros modelos o compiladores geometricos.
+- Asistentes de configuracion de vivienda: un chatbot que recoge requisitos del usuario en lenguaje natural y devuelve una especificacion estructurada lista para validacion automatica.
+- Educacion y demostraciones de IA aplicada a CAD: ejemplo reproducible de ajuste fino con QLoRA en hardware consumer (una sola T4) para una tarea de dominio vertical.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
+| Metrica | Valor |
 |---|---|
-| Perdida de entrenamiento | 1,44 (paso 1) a 0,307 (paso 950) |
-| Perdida de validacion | 0,3359 en el paso 100; 0,3085 en el paso 900 (descenso sostenido, sin sobreajuste aparente) |
+| Train loss | 1,44 (paso 1) a 0,307 (paso 950) |
+| Val loss | 0,3359 (paso 100) a 0,3085 (paso 900) |
 | Generaciones de prueba | 5 de 5 parseadas como JSON archspec-1 valido |
-| Modelo base sin ajuste | Falla los mismos prompts: JSON malformado o esquema archspec-1 ausente |
+| Modelo base sin ajustar | falla las mismas peticiones (JSON malformado o esquema ausente) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las metricas anteriores son internas del entrenamiento y de una prueba de humo de cinco generaciones, no una evaluacion sistematica.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma exacta para el modelo base; el adaptador en si ocupa 0,2 GB. El entrenamiento se realizo con el base en 4-bit NF4 en una T4 con 14,5 GB utilizables, lo que da una referencia practica del orden de magnitud para inferencia cuantizada.
-- GPU recomendadas: cualquier GPU con al menos la VRAM suficiente para el base en 4-bit; una T4 de 16 GB fue suficiente para el entrenamiento completo con secuencia de 1024 y batch efectivo de 16.
-- GPU de consumo: probable en tarjetas con 16 GB o mas (RTX 4080, RTX 4090, RTX 5070 Ti y superiores) usando cuantizacion 4-bit; no confirmado en la informacion disponible para tarjetas de 8-12 GB.
-- Opciones de despliegue: transformers con peft y bitsandbytes (procedimiento documentado en la model card); no se mencionan vLLM, llama.cpp, Ollama ni TGI, y la condicion de adaptador PEFT complica su uso directo en algunos servidores de inferencia sin fusion previa de pesos.
-- Latencia y throughput: no disponibles. La generacion de evaluacion usa max_new_tokens=1200, temperatura 0,3 y top_p 0,9, lo que sugiere que una especificacion completa cabe en ese presupuesto de tokens.
+- El adaptador pesa aproximadamente 0,2 GB, pero requiere cargar el modelo base google/gemma-4-e4b-it completo para inferencia.
+- Entrenamiento realizado en una Kaggle T4 de 14,5 GB utiles con cuantizacion 4-bit NF4, lo que indica que la inferencia en 4 bits cabe en GPUs consumer de gama media-alta.
+- Para inferencia en fp16 se recomienda una GPU con VRAM suficiente para el modelo base completo; la model card no especifica el tamano exacto del modelo base.
+- GPUs recomendadas: T4 (validada en entrenamiento), RTX 4090, A100 o H100 para despliegues con mayor throughput.
+- Opciones de despliegue: transformers + peft (metodo documentado), con soporte de bitsandbytes para 4 bits; vLLM, llama.cpp, Ollama o TGI no estan documentados para este adaptador en la informacion disponible.
+- Ajustes de generacion recomendados: max_new_tokens 1200, temperature 0,3, top_p 0,9.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma-4-E4B ArchSpec LoRA (este) | Adaptador de 34,9 M sobre base no especificado | No disponible (entrenado a 1024) | Texto a JSON archspec-1 para CAD residencial | Gemma | Hugging Face, 0 descargas, 0 likes |
-| google/gemma-4-e4b-it | No disponible | No disponible | Modelo generalista de texto | Gemma | Hugging Face (modelo base) |
-| sazid63/gemma-4-e4b-archspec-vision-lora | No disponible | No disponible | Variante multimodal imagen de plano a archspec-1, sin entrenar | Gemma | Hugging Face |
+| Gemma-4-E4B ArchSpec LoRA (este) | Adaptador de 34,9 M sobre gemma-4-e4b-it | no disponible | Texto a JSON archspec-1 para CAD | gemma | Hugging Face, 44 descargas |
+| google/gemma-4-e4b-it | no disponible | no disponible | Modelo base generalista | gemma | Hugging Face |
+| sazid63/gemma-4-e4b-archspec-vision-lora | Adaptador multimodal sobre el mismo base | no disponible | Imagen de plano y texto a archspec-1 | gemma | Hugging Face |
 
-No se dispone de datos de benchmarks ni de otros adaptadores comparables en la informacion proporcionada, por lo que la comparacion se limita a parametros, enfoque y licencia.
+No se dispone de datos de benchmarks comparativos entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado solo con briefs de estudio y apartamento pequeno; programas mayores o inusuales (mas de 10 habitaciones, parcelas irregulares) son extrapolacion y pueden degradar la calidad.
-- Fuera de alcance: ingenieria estructural, diseno de cargas e instalaciones (MEP), cumplimiento normativo, edificios comerciales y renderizado fotorrealista. La salida es una especificacion geometrica, no un plano visado; hay que verificar dimensiones antes de cualquier uso constructivo real.
-- Riesgo de alucinacion: el modelo puede producir JSON sintacticamente valido pero geometricamente incoherente (solapamientos o recuentos que no cuadran) en briefs atipicos; se recomienda validacion programatica del esquema y de las restricciones antes de compilar.
-- Solo idioma ingles; no se ha entrenado ni evaluado en castellano.
-- La evaluacion publicada es una prueba de humo de cinco generaciones; no hay metrica sistematica de validez JSON, solapamiento de habitaciones ni coherencia de recuentos sobre el conjunto de prueba de 480 muestras.
-- Licencia Gemma: el uso comercial y la redistribucion estan sujetos a los terminos de licencia de Google para la familia Gemma, que deben revisarse antes de integrar el adaptador en un producto.
-- El adaptador no aporta entrada de imagen; la variante de vision enlazada esta sin entrenar y no debe usarse en produccion.
-- Con 0 descargas y 0 likes, el modelo carece de validacion por parte de la comunidad; tratarlo como artefacto experimental.
-- El despliegue requiere cargar el modelo base y aplicar el adaptador con PEFT; no hay pesos fusionados publicados, lo que anade pasos y dependencias (peft, bitsandbytes) al pipeline.
+- Entrenado solo con briefs de estudios y apartamentos pequenos; programas mayores o poco habituales (mas de 10 habitaciones, parcelas irregulares) son extrapolacion y pueden degradar la calidad.
+- Fuera de alcance: ingenieria estructural, diseno de instalaciones (MEP), cumplimiento normativo, edificios comerciales y renderizado fotorrealista.
+- La salida es una especificacion geometrica, no un plano visado; deben verificarse las dimensiones antes de cualquier uso constructivo real.
+- Solo admite ingles como idioma de entrada segun la model card.
+- No acepta imagenes; para entrada visual hay que usar la variante vision-lora.
+- Riesgo de alucinacion: aunque las pruebas muestran JSON valido, no se documenta una validacion sistematica contra un esquema formal en produccion.
+- La licencia gemma impone condiciones de uso que deben revisarse antes de un despliegue comercial.
+- Sesgos: no documentados en la model card; los datos provienen de un dataset de viviendas suizas, lo que puede sesgar las tipologias generadas hacia ese contexto.
+- El adaptador depende de la version del modelo base y del stack (transformers 5.26.0, peft, bitsandbytes); cambios de version pueden afectar a la reproducibilidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sazid63/gemma-4-e4b-archspec-lora
+- Variante multimodal: https://huggingface.co/sazid63/gemma-4-e4b-archspec-vision-lora
 - Modelo base: https://huggingface.co/google/gemma-4-e4b-it
-- Variante de vision (sin entrenar): https://huggingface.co/sazid63/gemma-4-e4b-archspec-vision-lora
 - Dataset de entrenamiento: https://huggingface.co/datasets/caspervanengelenburg/modified-swiss-dwellings

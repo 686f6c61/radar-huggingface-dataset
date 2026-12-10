@@ -5,7 +5,7 @@
   "author": "songshua",
   "url": "https://huggingface.co/songshua/Irodori-TTS-v5-Small-ZH",
   "created_at": "2026-12-09T14:47:38.000Z",
-  "updated_at": "2026-12-09T14:47:48.000Z",
+  "updated_at": "2026-12-09T15:35:12.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -15,6 +15,7 @@
     "ja"
   ],
   "tags": [
+    "safetensors",
     "text-to-speech",
     "tts",
     "chinese",
@@ -29,15 +30,17 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 29,
   "trending_score": 0,
-  "parameters": null,
-  "parameters_human": null,
-  "storage_bytes": 0,
-  "storage_human": null,
+  "parameters": 1187037745,
+  "parameters_human": "1.19B",
+  "storage_bytes": 4747968826,
+  "storage_human": "4.7 GB",
   "context_length": null,
   "base_model": "Aratako/Irodori-TTS-v5-Small",
-  "formats": [],
+  "formats": [
+    "safetensors"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

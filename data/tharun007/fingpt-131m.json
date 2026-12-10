@@ -38,31 +38,5 @@
   "renamed_to": "Tharun007/TaxGPT-131M",
   "renamed_at": "2026-12-08T05:51:53.694Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - AI4Finance-Foundation/FinGPT: FinGPT: Open-Source Financial ...",
-      "url": "https://github.com/AI4Finance-Foundation/FinGPT",
-      "snippet": "FinGPT is an open-source financial large language model project developed and maintained by the AI4Finance Foundation. Key contributors include: Hongyang (Bruce) Yang - research and development on financial large language models and related applications [other contributors…]"
-    },
-    {
-      "title": "Tharun007 (Tharun Kumar) - Hugging Face",
-      "url": "https://huggingface.co/Tharun007/models",
-      "snippet": "Generative AI Creating intelligent systems for personalized recommendations and content generation. Retrieval-Augmented Generation (RAG) Building advanced chatbots that combine retrieval techn..."
-    },
-    {
-      "title": "FinGPT — Open-Source Financial Large Language Models",
-      "url": "https://fingpt.io/",
-      "snippet": "Open-Source Financial AI Platform Build, evaluate, and deploy financial AI applications with open-source models, APIs, benchmarking, and enterprise services. Train and adapt financial models at a fraction of the cost of traditional large-scale systems."
-    },
-    {
-      "title": "FinGPT (FinGPT) - Hugging Face",
-      "url": "https://huggingface.co/FinGPT",
-      "snippet": "Financial Large Language Models, Financial Reinforcement Learning, Sentiment Analysis, Robo-Advisor, Stock Trading"
-    },
-    {
-      "title": "Tharun007-TK (Tharun Kumar) · GitHub",
-      "url": "https://github.com/Tharun007-TK",
-      "snippet": "Young designer & developer | AI & ML undergrad | Building ML projects with a creative twist - Tharun007-TK"
-    }
-  ]
+  "sources": []
 }

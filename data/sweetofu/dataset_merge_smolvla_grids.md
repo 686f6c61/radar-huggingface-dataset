@@ -2,94 +2,94 @@
 
 ## Resumen
 
-El modelo identificado como Sweetofu/dataset_merge_smolvla_gridS es un policy de robótica publicado en Hugging Face por el usuario Sweetofu, obtenido mediante fine-tuning de lerobot/smolvla_base sobre el dataset Sweetofu/dataset_merge_gridS. Se distribuye a través de la librería LeRobot, el framework de Hugging Face para aprendizaje por imitación en robótica, y su pipeline declarado es robotics. No se trata por tanto de un modelo de lenguaje generalista, sino de una política visión-lenguaje-acción (VLA) destinada a controlar brazos robóticos a partir de observaciones visuales e instrucciones.
+SmolVLA es un modelo compacto de visión-lenguaje-acción (VLA) desarrollado por Hugging Face dentro del ecosistema LeRobot, orientado al control de robots manipuladores a partir de instrucciones en lenguaje natural e imágenes. La ficha que nos ocupa, `Sweetofu/dataset_merge_smolvla_gridS`, es un ajuste fino (finetune) del checkpoint base `lerobot/smolvla_base` sobre el dataset `Sweetofu/dataset_merge_gridS`, publicado por el usuario Sweetofu con licencia Apache 2.0. El modelo resuelve el problema de mapear observaciones visuales y comandos textuales a acciones motoras de bajo nivel en tiempo real, y resulta relevante porque demuestra que es posible entrenar políticas robóticas con recursos de consumo en lugar de clústeres de GPU.
 
-SmolVLA, la arquitectura base, se presenta en el paper arXiv:2506.01844 como un modelo VLA compacto y eficiente, con un coste computacional reducido que permite desplegarlo en hardware de consumo. El checkpoint concreto aquí descrito declara 450.802.148 parámetros totales (aproximadamente 0,45 mil millones) y un repositorio de 0,9 GB en formato safetensors, lo que es coherente con esa vocación de ligereza. La licencia es Apache 2.0, lo que facilita su uso comercial sin las restricciones habituales de otros modelos robóticos.
+Con aproximadamente 450,8 millones de parámetros y un tamaño de repositorio de 0,9 GB en formato safetensors, el modelo se enmarca en la categoría de VLA ligeros. El pipeline declarado es `robotics` y la librería de referencia es LeRobot, lo que implica que su uso previsto es la inferencia sobre robots reales o simulados mediante las herramientas de LeRobot, no la generación de texto genérica.
 
-La relevancia de esta ficha es limitada pero concreta: se trata de un fine-tuning especializado, con cero descargas y cero likes en el momento de la consulta, sin model card detallada más allá de la plantilla genérica de LeRobot. Sirve como ejemplo del flujo de trabajo típico de LeRobot (entrenamiento con lerobot-train, evaluación con lerobot-record) y como punto de partida para quien quiera reproducir o adaptar políticas SmolVLA a tareas de manipulación específicas.
+Es importante señalar que la información pública disponible es escasa: no se detallan idiomas soportados, benchmarks propios ni composición del dataset de ajuste. Esta ficha se limita, por tanto, a los datos verificables del repositorio y a lo que la model card y el paper asociado (arXiv 2506.01844) permiten inferir con rigor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA (vision-lenguaje-accion) basada en SmolVLA; detalle de capas no disponible en la informacion proporcionada |
-| Parametros totales | 450.802.148 |
-| Parametros activos | No aplica (no es un modelo MoE) |
+| Arquitectura | Vision-lenguaje-accion (VLA) compacta, basada en SmolVLA |
+| Parametros totales | 450.805.988 |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors) |
-| Idiomas soportados | no disponible (las instrucciones de tarea dependen del VLM base de SmolVLA) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria lerobot) |
+| Formato de pesos | safetensors |
+| Libreria | lerobot |
+| Modelo base | lerobot/smolvla_base |
+| Dataset de ajuste | Sweetofu/dataset_merge_gridS |
+| Tamano del repositorio | 0,9 GB |
+| Pipeline | robotics |
+| Descargas | 6 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que este repositorio es un fine-tuning de lerobot/smolvla_base, la implementacion de referencia de SmolVLA descrita en el paper arXiv:2506.01844. SmolVLA se define como un modelo vison-lenguaje-accion compacto y eficiente, capaz de alcanzar rendimiento competitivo con un coste computacional reducido y de ejecutarse en hardware de consumo. El checkpoint tiene 450.802.148 parametros y ocupa 0,9 GB en el Hub, lo que confirma ese perfil de modelo pequeno orientado a inferencia en el borde. No se proporciona en la informacion disponible el desglose de componentes (codificador visual, backbone de lenguaje, cabeza de acciones), el numero de capas ni el mecanismo de atencion empleado.
+SmolVLA es una arquitectura de visión-lenguaje-acción que combina un codificador visual, un codificador de lenguaje y una cabeza de política que emite acciones motoras. El paper de referencia (arXiv 2506.01844) describe el modelo como una alternativa compacta y eficiente a los VLA de mayor tamaño, con el objetivo de lograr un rendimiento competitivo a un coste computacional reducido y desplegable en hardware de consumo. El checkpoint aquí descrito es un ajuste fino del modelo base `lerobot/smolvla_base` sobre el dataset `Sweetofu/dataset_merge_gridS`, presumiblemente una fusión de episodios de demostración para tareas de manipulación en rejilla (grid).
 
-En cuanto al entrenamiento, la unica informacion disponible es que se ha realizado un fine-tuning sobre el dataset Sweetofu/dataset_merge_gridS, presumiblemente una mezcla de datasets de demostraciones robóticas en formato LeRobot. No se especifica el numero de episodios, el numero de tokens o frames de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de post-entrenamiento como RLHF o DPO (poco habituales en politicas de imitacion). La model card reproduce la plantilla estandar de LeRobot e incluye los comandos genericos `lerobot-train` y `lerobot-record`, pero no aporta hiperparametros concretos del entrenamiento realizado.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset de ajuste, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones específicas de decodificación o atención en esta ficha concreta. La model card se limita a indicar que el modelo fue entrenado y publicado con LeRobot, y remite a la guía de entrenamiento de LeRobot para reproducir el proceso.
 
 ## Capacidades
 
-- Generacion de acciones motoras para control de robots: el modelo produce comandos de accion a partir de observaciones visuales y una instruccion de tarea, siguiendo el paradigma vison-lenguaje-accion.
-- Aprendizaje por imitacion: entrenado a partir de demostraciones recogidas en un dataset LeRobot, por lo que reproduce comportamientos similares a los demostrados.
-- Interpretacion de instrucciones en lenguaje natural: al derivar de SmolVLA, se apoya en un componente de vision-lenguaje para condicionar el comportamiento mediante descripciones textuales de la tarea (alcance exacto no disponible).
-- Integracion con el ecosistema LeRobot: compatible con las herramientas de entrenamiento, evaluacion y registro de episodios del framework.
-- Ejecucion en hardware de consumo: el tamano de 450 millones de parametros y los 0,9 GB del repositorio apuntan a despliegue en GPU de gama media o incluso en dispositivos con recursos limitados.
-- Soporte de tool calling, agentes, razonamiento multi-paso, vision general, audio o modo de pensamiento explicito: no disponible en la informacion proporcionada; no son capacidades propias de una politica VLA de este tipo.
+- Control robótico por imitación: genera secuencias de acciones motoras a partir de observaciones visuales y, presumiblemente, instrucciones en lenguaje natural, siguiendo el paradigma VLA de SmolVLA.
+- Percepción visual: procesa imágenes de cámaras de robot para condicionar la política de actuación.
+- Integración con LeRobot: compatible con las herramientas `lerobot-train` y `lerobot-record` para entrenamiento y evaluación.
+- Despliegue en hardware de consumo: el tamaño de 450,8 M de parámetros y el formato safetensors permiten inferencia en GPU de gama media.
+- Ajuste fino sobre datasets propios: al derivar de `lerobot/smolvla_base`, puede reentrenarse con nuevos datasets de demostración.
+- No se documentan capacidades de tool calling, agentes multi-paso, multilingüismo ni modos de razonamiento explícito en la información disponible.
 
 ## Casos de uso
 
-- Manipulacion robotica de laboratorio: el modelo puede controlar un brazo tipo SO-100/SO-101 en tareas de pick-and-place tras un fine-tuning sobre demostraciones especificas, aprovechando su tamano reducido para iterar rapido en experimentos.
-- Investigacion en aprendizaje por imitacion: sirve como punto de partida reproducible para estudiar el efecto de distintas mezclas de datasets sobre el rendimiento de una politica SmolVLA.
-- Evaluacion comparativa de datasets: al ser un fine-tuning sobre dataset_merge_gridS, permite medir si esa mezcla concreta mejora o degrada el comportamiento del modelo base frente a otros datasets.
-- Prototipado en estaciones de trabajo con una sola GPU: sus 0,45 mil millones de parametros permiten entrenar y evaluar sin recurrir a clusters multi-GPU, lo que abarata el ciclo de experimentacion.
-- Robotica educativa y docencia: el flujo lerobot-train / lerobot-record es sencillo de explicar y permite montar practicas completas de recogida de datos, entrenamiento y despliegue en un robot de bajo coste.
-- Automatizacion de tareas repetitivas de laboratorio: clasificacion de piezas, ordenacion de objetos o alimentacion de maquinas en entornos controlados donde la variabilidad visual sea baja.
-- Base para fine-tunings posteriores: al estar bajo Apache 2.0, puede reutilizarse como inicializacion para dominios roboticos concretos sin obligaciones de licencia adicionales.
+- Manipulación robótica en rejilla: el ajuste sobre `dataset_merge_gridS` sugiere que el modelo está especializado en tareas de colocación o recogida de objetos en posiciones de una rejilla; se usaría cargando el checkpoint con `--policy.path` en `lerobot-record` sobre un robot SO-100 follower.
+- Investigación en imitación de bajo coste: equipos académicos con una sola GPU pueden reproducir el pipeline de entrenamiento con `lerobot-train` y evaluar políticas VLA sin infraestructura de clúster.
+- Prototipado de políticas para brazos manipuladores: el modelo sirve como punto de partida para ajustar sobre nuevos datasets de demostración y comparar curvas de aprendizaje.
+- Evaluación comparativa de VLA ligeros: al ser un finetune de SmolVLA, permite medir el efecto de un dataset concreto frente al modelo base en tareas de manipulación.
+- Despliegue en robots de bajo coste: el tamaño reducido (0,9 GB) facilita la carga en sistemas embebidos con GPU integrada o en estaciones de trabajo modestas.
+- Docencia y formación en robótica: la simplicidad del pipeline LeRobot y la licencia Apache 2.0 permiten usar el modelo en cursos prácticos de aprendizaje por imitación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-El repositorio no incluye tabla de metricas, tasas de exito por tarea ni comparaciones cuantitativas con otros checkpoints. El paper referenciado (arXiv:2506.01844) contiene la evaluacion del modelo SmolVLA original, pero sus cifras no forman parte de la informacion proporcionada y no deben atribuirse a este fine-tuning concreto.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de éxito en tareas, tasas de acierto ni comparaciones cuantitativas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,9 GB en bf16/fp16 y 1,8 GB en fp32 solo para los pesos; hay que sumar el coste de activaciones y del bucle de control. Estas cifras son estimaciones derivadas del recuento de parametros, no datos publicados por el autor.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, cualquier GPU con al menos 4-6 GB de VRAM deberia ser suficiente en la practica.
-- Compatibilidad con GPU de consumo: si, previsiblemente en tarjetas tipo RTX 3060, RTX 4060, RTX 4090 o similares; el diseno de SmolVLA apunta explicitamente a hardware de consumo, aunque no se cita ninguna GPU concreta.
-- Opciones de despliegue: LeRobot (`lerobot-record` con `--policy.path`) es el metodo documentado en la model card. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a politicas roboticas de este tipo.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 450,8 M de parámetros en safetensors, una estimación razonable en fp32 sería de aproximadamente 1,8 GB de pesos, y en fp16 alrededor de 0,9 GB, sin contar activaciones ni buffers de imagen.
+- GPU recomendadas: no especificadas por el autor. Por tamaño, cabría en GPUs de consumo como RTX 3060, RTX 4060 o superiores; el paper de SmolVLA menciona despliegue en hardware de consumo.
+- Cabe en GPU de consumo: sí, según el tamaño del modelo y la afirmación de la model card sobre hardware de consumo.
+- Opciones de despliegue: LeRobot (`lerobot-record` con `--policy.path`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo de política robótica.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Sweetofu/dataset_merge_smolvla_gridS | 450.802.148 | no disponible | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
-| lerobot/smolvla_base | no disponible en la informacion proporcionada | no disponible | no disponible | Hugging Face |
-| Otras politicas LeRobot (ACT, Diffusion Policy) | no disponible en la informacion proporcionada | no disponible | no disponible | Hugging Face / repositorio LeRobot |
-| Otros modelos VLA de gran tamano (por ejemplo OpenVLA o pi0) | no disponible en la informacion proporcionada | no disponible | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Sweetofu/dataset_merge_smolvla_gridS | 450,8 M | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| lerobot/smolvla_base | no disponible en la informacion | no disponible | no disponible | Apache 2.0 (segun repositorio base) | Hugging Face |
+| Otros VLA compactos (p. ej. ACT, Diffusion Policy) | no disponible | no disponible | no disponible | no disponible | LeRobot |
 
-No se dispone de datos verificados en la informacion proporcionada para establecer una comparacion cuantitativa de rendimiento, contexto o requisitos entre este checkpoint y sus alternativas.
+No se dispone de datos cuantitativos para establecer una comparación de rendimiento con alternativas. La comparación se limita a la relación de derivación respecto al modelo base y a la familia de políticas disponibles en LeRobot.
 
 ## Limitaciones y advertencias
 
-- Modelo de dominio muy especifico: es una politica robótica, no un modelo de lenguaje; no debe esperarse de el generacion de texto, codigo ni conversacion.
-- Rendimiento ligado al dataset de entrenamiento: al ser un fine-tuning sobre dataset_merge_gridS, su comportamiento se degradara fuera de la distribucion de tareas, objetos, iluminacion y camaras vistas durante el entrenamiento.
-- Riesgo de sobreajuste: sin informacion sobre el volumen del dataset ni sobre validacion, no puede descartarse que el modelo memorize las demostraciones en lugar de generalizar.
-- Sin evaluacion publicada: no hay tasas de exito, numero de episodios evaluados ni comparaciones que respalden su calidad; el repositorio tiene cero descargas y cero likes, y las fechas de creacion y actualizacion son objeto unico de consulta.
-- Idiomas: no disponibles. La comprension de instrucciones depende del componente de vision-lenguaje de SmolVLA y no se documenta que idiomas cubre.
-- Contexto: no disponible. No se especifica cuantos frames u observaciones puede mantener la politica en memoria.
-- Alucinacion: en un modelo de accion el fallo se manifiesta como movimientos incorrectos o inseguros; la ejecucion en hardware real exige limites de par, paradas de emergencia y supervision humana.
-- Licencia: Apache 2.0, permisiva y apta para uso comercial. Conviene verificar las licencias de los datasets de origen y de otros componentes del pipeline LeRobot utilizados.
-- Advertencia de procedencia: la model card es la plantilla generica de LeRobot y mantiene referencias a `--policy.type=act` y a robots `so100_follower`, por lo que no describe con precision este checkpoint concreto. No debe tomarse como documentacion fiable del entrenamiento realizado.
-- Los resultados de busqueda web asociados a esta consulta no contienen informacion tecnica relevante sobre el modelo y se han descartado.
+- Especialización estrecha: el ajuste sobre `dataset_merge_gridS` probablemente limita la política a las tareas y configuraciones presentes en ese dataset; no se garantiza generalización a otros entornos.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de tasa de éxito ni de robustez, lo que impide validar su idoneidad en producción.
+- Idiomas no documentados: se desconoce si las instrucciones en lenguaje natural del modelo base cubren castellano u otros idiomas.
+- Riesgo de sobreajuste: con solo 6 descargas y un repositorio pequeño, no hay señales de validación externa ni de revisión por la comunidad.
+- Licencia Apache 2.0: permite uso comercial, pero el usuario debe verificar las licencias del modelo base y del dataset de ajuste, así como los términos de LeRobot.
+- Dependencia de LeRobot: el uso previsto requiere el ecosistema LeRobot y un robot compatible (por ejemplo, SO-100 follower); no es un modelo de propósito general.
+- Sin información sobre sesgos: no se documentan sesgos visuales o de lenguaje, pero al ser un modelo entrenado con demostraciones humanas, puede heredar sesgos de los datos de recogida.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/Sweetofu/dataset_merge_smolvla_gridS
+- Modelo en Hugging Face: https://huggingface.co/Sweetofu/dataset_merge_smolvla_gridS
 - Modelo base: https://huggingface.co/lerobot/smolvla_base
-- Dataset de entrenamiento: https://huggingface.co/datasets/Sweetofu/dataset_merge_gridS
-- Paper de SmolVLA (arXiv:2506.01844): https://huggingface.co/papers/2506.01844
-- Documentacion de LeRobot: https://huggingface.co/docs/lerobot/index
-- Guia de entrenamiento de politicas: https://huggingface.co/docs/lerobot/il_robots#train-a-policy
+- Dataset de ajuste: https://huggingface.co/datasets/Sweetofu/dataset_merge_gridS
+- Paper de SmolVLA: https://huggingface.co/papers/2506.01844
+- Documentación de LeRobot: https://huggingface.co/docs/lerobot/index
+- Guía de entrenamiento de LeRobot: https://huggingface.co/docs/lerobot/il_robots#train-a-policy
 - Repositorio de LeRobot: https://github.com/huggingface/lerobot

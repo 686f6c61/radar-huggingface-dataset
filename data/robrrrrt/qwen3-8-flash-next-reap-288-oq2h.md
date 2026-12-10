@@ -2,83 +2,111 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-REAP-288-oQ2h es una cuantizacion mixta de un modelo de lenguaje de la familia Qwen, publicada por el usuario robrrrrt en Hugging Face. El checkpoint original no se distribuye en este repositorio: lo que se ofrece es una conversion al formato MLX (Apple Silicon) mediante la herramienta oQ de oMLX v0.8.5, con precision mixta que combina capas en 8 bits, BF16, U32 y una tabla de embeddings N-gram en 4 bits. El resultado ocupa 58,5 GB en disco para 61.453 millones de parametros logicos.
+Qwen3.8-Flash-Next-REAP-288-oQ2h es una cuantización de precisión mixta del checkpoint Qwen3.8-Flash-Next-REAP-288-bf16, publicado por el usuario robrrrrt. Parte de los pesos originales de Qwen (arquitectura MoE con 48 capas y 512 expertos enrutados en origen) sobre los que sh0wie aplicó poda de expertos mediante REAP, conservando 288 de los 512 expertos por capa. El resultado es un modelo de 61.452.704.675 parámetros totales con 10 expertos activos por token y capa.
 
-El dato mas relevante es la estructura interna: de los 61.453 millones de parametros, 51.200 millones corresponden a una tabla de embeddings N-gram cuantizada a 4 bits (29,8 GiB), mientras que el modelo de lenguaje propiamente dicho solo tiene 10.252 millones de parametros y ocupa 24,66 GiB. La media efectiva de bits por peso es de 7,613 para el checkpoint completo, pero de 20,661 si se excluye la tabla N-gram. Esa asimetria indica que el "tamano" nominal del modelo engana: la parte transformer es de escala ~10B, no de 61B.
+La aportación de esta ficha concreta es la cuantización: los expertos enrutados se almacenan a 2 y 3 bits (2,50 bits por peso original en promedio), la tabla de embeddings n-gram a 4 bits y el resto de tensores del modelo entre 8 bits y BF16. El payload total en disco es de 58,479 GB repartidos en 12 shards de safetensors. El objetivo declarado por el autor es ejecutar el modelo en un MacBook Pro con M5 Max y 48 GB de memoria unificada, desactivando el offload de expertos y haciendo streaming de la tabla n-gram desde SSD.
 
-La ficha se redacta con la informacion disponible en el repositorio, que es escasa: no hay model card del modelo base, no se declara licencia, no hay idiomas listados y no se publican benchmarks. El nombre sugiere una variante "Flash-Next" con poda REAP a 288 expertos (probablemente un MoE), pero estos extremos no se confirman en la documentacion proporcionada.
+Es relevante porque demuestra una ruta práctica para servir un MoE de gran tamaño en hardware de consumo Apple Silicon, a costa de eliminar la torre de visión y la cabeza de predicción multi-token (MTP), y de asumir una pérdida de precisión agresiva en los expertos. La licencia es la Qwen Community License 1.0, no una licencia permisiva estándar.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (el nombre sugiere variante MoE con poda REAP; no confirmado en la model card) |
-| Parametros totales | 61.452.704.675 (61,453B logicos) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Mixta: affine 8-bit grupo 128 y grupo 64, BF16, U32, I64 y N-gram affine 4-bit grupo 32 |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (libreria mlx) |
-| Bits efectivos por peso | 7,613 (checkpoint completo); 20,661 excluyendo la tabla N-gram |
-| Tamano del repositorio | 58,5 GB (54,462 GiB) |
-| Parametros del modelo de lenguaje | 10.252 millones (24,660 GiB) |
-| Parametros de la tabla N-gram | 51.200 millones (29,802 GiB) |
-| Fecha de publicacion | 7 de diciembre de 2026 |
+| Arquitectura | Transformer MoE con poda REAP (288 de 512 expertos enrutados por capa, 48 capas, 10 expertos activos por token) |
+| Parámetros totales | 61.452.704.675 |
+| Parámetros activos | 10 expertos enrutados por token y capa (el número exacto de parámetros activos no está disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | Expertos enrutados a 2 y 3 bits (74 tensores a 2 bits, 70 a 3 bits); tabla n-gram a 4 bits afín con grupo 32; resto de tensores a 8 bits afín y BF16 |
+| Idiomas soportados | no disponible |
+| Licencia | Qwen Community License 1.0 (etiquetada como "other") |
+| Formato de pesos | safetensors (12 shards), librería mlx |
+| Bits efectivos en expertos | 2,50 bits por peso original sobre 67,95 mil millones de pesos |
+| Payload en disco | 58,479 GB (54,463 GiB) |
+| Payload fuera de la tabla n-gram | 26,48 GB (con streaming de la tabla) |
+| Modelo base | sh0wie/Qwen3.8-Flash-Next-REAP-288-bf16 |
+| Runtime | oMLX v0.8.5 con soporte oQh |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura del modelo base ni su proceso de entrenamiento: no hay informacion sobre numero de tokens, composicion del dataset, RLHF, DPO ni innovaciones de atencion. Lo unico documentado es el esquema de cuantizacion aplicado con oQ (oMLX v0.8.5), que asigna precision de forma heterogenea por componente.
+La arquitectura subyacente es un transformer de mezcla de expertos (MoE) con 48 capas. El modelo original de Qwen contiene 512 expertos enrutados por capa; sh0wie aplicó REAP (pruning de expertos guiado por relevancia) para conservar 288, calibrando la selección sobre aproximadamente 686.000 tokens de tráfico de codificación agéntica y materializando después los pesos supervivientes desde BF16 nativo. El router selecciona 10 expertos por token y capa. El checkpoint BF16 de origen contiene 124,52 mil millones de elementos lógicos, de los cuales 51,20 mil millones corresponden a la tabla n-gram.
 
-La distribucion de pesos revela dos bloques diferenciados. El primero es una tabla de embeddings N-gram de 51.200 millones de parametros almacenada en affine 4-bit con grupo 32 (5,00 bits/peso efectivos), que concentra el 83,3% de los pesos logicos pero solo el 54,7% del almacenamiento. El segundo es el modelo de lenguaje, de 10.252 millones de parametros, que mezcla affine 8-bit grupo 64 (4,646B), affine 8-bit grupo 128 (0,236B), BF16 (0,091B) y un bloque en U32 (5,279B, 19,666 GiB) con 32 bits por peso. Ese bloque U32 es llamativo por su volumen y sugiere pesos o estados que la herramienta no ha podido cuantizar de forma mas agresiva. No se documenta que capas corresponden a cada formato.
+Esta cuantización concreta no entrena ni ajusta el modelo: solo convierte los pesos BF16 con oMLX v0.8.5. Los expertos enrutados se empaquetan por proyección y capa (los 288 expertos de una proyección en un único tensor), con bloques de rotación de 256 para las proyecciones a 2 bits y bloques de 128 (48 proyecciones) o 256 (22 proyecciones) para las de 3 bits. La matriz de importancia usada en la calibración se recogió de 128 muestras de 512 tokens del dataset `oqe_code_multilingual`; las 288 expertos registraron actividad en las 144 proyecciones enrutadas durante la calibración, y el pase oQh refinó 722 tensores afines. El autor advierte que contar cada palabra empaquetada como un peso lógico sobrestimaría la precisión media; el cálculo correcto es 2,50 bits por peso original.
+
+Se eliminaron dos componentes respecto al modelo original: la torre de visión (333 tensores excluidos, por lo que el checkpoint es solo texto) y la cabeza MTP de predicción multi-token, ausente tanto en el BF16 de sh0wie como en esta cuantización. sh0wie publica la cabeza MTP como drafter BF16 independiente para decodificación especulativa.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva: el modelo de lenguaje de 10,3B parametros es funcionalmente el nucleo generativo.
-- Uso de una tabla de embeddings N-gram de gran escala: probablemente orientada a memorizacion de secuencias o recuperacion lexica, aunque la model card no detalla su funcion exacta.
-- Ejecucion en Apple Silicon mediante MLX: el formato esta pensado para inference en hardware Apple con memoria unificada.
-- Capacidades multilingues: no disponibles.
-- Tool calling, function calling y razonamiento multi-paso: no disponibles en la informacion proporcionada.
-- Vision, audio o modo thinking: no disponibles.
-- Razonamiento, codigo y matematicas: no verificables sin benchmarks ni model card del modelo base.
+- Generación de texto conversacional y continuaciones de contexto largo (la longitud exacta de contexto no está disponible).
+- Razonamiento con modo thinking habilitable, según la evaluación del autor (temperatura 0.6, top-p 0.95, top-k 20, límite de salida de 32.768 tokens).
+- Codificación y revisión de código: el modelo base se podó calibrando con tráfico de codificación agéntica, lo que orienta la selección de expertos hacia esa tarea.
+- Recuperación cerrada de conocimiento (closed-book recall), evaluada en el conjunto de pruebas del autor.
+- Entrada solo de texto: sin visión, audio ni otras modalidades.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explícitamente en la información disponible.
+- Capacidades multilingües: no disponibles.
+- Decodificación especulativa: no integrada; requiere el drafter MTP externo de sh0wie.
 
 ## Casos de uso
 
-- Inferencia local en Mac con memoria unificada grande: el checkpoint de 58,5 GB encaja en equipos Apple con 64 GB o mas de RAM unificada; se usaria con la libreria MLX para generar texto sin depender de GPU dedicada.
-- Prototipado de pipelines de generacion en entornos de desarrollo Apple: util para validar integraciones antes de desplegar el modelo original en servidores, dado que el formato MLX no es portable a CUDA.
-- Investigacion sobre cuantizacion mixta: el repositorio documenta con detalle la distribucion de bits por componente, lo que permite estudiar el impacto de esquemas oQ en calidad y memoria.
-- Evaluacion de tablas de embeddings N-gram a gran escala: el bloque de 51,2B parametros en 4 bits es un caso de estudio sobre como comprimir memorizacion lexica sin inflar el almacenamiento.
-- Experimentos de recuperacion y completado con sesgo lexico: si la tabla N-gram funciona como memoria de secuencias, podria emplearse en tareas de autocompletado o recuperacion de patrones frecuentes.
-- Reproduccion de la receta de cuantizacion: sirve como referencia para aplicar oQ a otros checkpoints Qwen y comparar tamanos resultantes.
+- Asistencia de codificación en local sobre Apple Silicon: un MacBook Pro con M5 Max y 48 GB puede cargar el checkpoint con offload de expertos desactivado y streaming de la tabla n-gram desde SSD, lo que permite revisar código o generar parches sin enviar datos a la nube. El modelo está calibrado sobre tráfico de codificación, lo que favorece este escenario.
+- Revisión de código automatizada en CI: el modelo puede analizar diffs y señalar problemas de corrección o estilo en un pipeline, siempre que el runner disponga de memoria unificada suficiente o de un servidor con oMLX.
+- Prototipado de agentes de codificación en estación de trabajo: al conservar 10 expertos activos por token, el coste por token es menor que el de un modelo denso equivalente, lo que abarata iteraciones largas de razonamiento.
+- Recuperación de conocimiento cerrada: útil para preguntas sobre documentación técnica o bases de conocimiento internas cuando no se dispone de un sistema RAG y el contexto cabe en la ventana del modelo.
+- Experimentación con cuantización extrema: sirve como referencia para estudiar el impacto de 2-3 bits en expertos MoE frente a alternativas de 4 y 8 bits del mismo linaje (MLX 4-bit y Q8E de sh0wie).
+- Generación de texto conversacional en entornos con restricciones de privacidad: al ejecutarse íntegramente en local, evita la exposición de prompts y datos a APIs externas.
+- Evaluación comparativa de poda REAP: permite medir en hardware de consumo cómo afecta la poda de 512 a 288 expertos a tareas de código y recall, usando el mismo conjunto de pruebas que el autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor solo reporta una evaluación focalizada sobre 24 generaciones (seis de recall cerrado y tres por cada una de seis afirmaciones de revisión de código), con thinking activado y un límite de salida de 32.768 tokens. La tabla de esa evaluación está incompleta en la información proporcionada: se conocen las columnas (build REAP-288, hardware y serving, generaciones que alcanzan el límite, mediana de tokens de salida) pero no los valores numéricos.
+
+El autor sí documenta un problema cualitativo: en el build MLX 4-bit de sh0wie, con el 63 % de los expertos residentes, varias respuestas repetían el mismo razonamiento hasta agotar el presupuesto de salida; seis ejecuciones de ese tipo tardaron entre 22 y 37 minutos cada una. También cita una medición de sh0wie para Q8E: 70,4 GiB de pico en MLX con la tabla n-gram en streaming, por encima del presupuesto de memoria del portátil objetivo.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 58,5 GB de almacenamiento; en MLX se carga en memoria unificada, por lo que se necesita un Mac con al menos 64 GB de RAM unificada para dejar margen al runtime.
-- GPU recomendadas: no aplica en el sentido CUDA; el formato MLX esta orientado a chips Apple M-series (M2 Ultra, M3 Max, M4 Max y superiores con 64 GB o mas).
-- Cabe en GPU de consumo: no en GPUs NVIDIA de 24 GB o 48 GB; el checkpoint completo no entra. Solo seria viable en configuraciones Apple de gama alta o en servidores con memoria unificada equivalente.
-- Opciones de despliegue: libreria MLX (y herramientas compatibles con MLX); no es compatible directamente con vLLM, llama.cpp, Ollama ni TGI sin conversion previa.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria unificada: el autor apunta a un MacBook Pro con M5 Max y 48 GB. Con offload de expertos desactivado y la tabla n-gram en streaming desde SSD, quedan unos 26,48 GB de payload tensorial en memoria, más KV cache, buffers del runtime y macOS.
+- GPU recomendadas: Apple Silicon con memoria unificada suficiente (M5 Max de 48 GB como referencia declarada). Para GPUs NVIDIA no hay datos de compatibilidad: el checkpoint es de librería mlx.
+- GPU de consumo: cabe en Apple Silicon de gama alta con 48 GB o más; no hay información sobre su funcionamiento en RTX 4090 u otras GPUs de consumo.
+- Despliegue: runtime oMLX con soporte oQh (versión de conversión v0.8.5). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Streaming: la tabla n-gram (32,000 GB) debe servirse desde SSD; el resto del modelo permanece residente.
+- Latencia y throughput: no disponibles de forma agregada. Como referencia indirecta, el autor reporta ejecuciones de 22 a 37 minutos en el build 4-bit con repeticiones patológicas, no representativas del rendimiento normal.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni identificacion fiable del modelo base, por lo que no es posible comparar con alternativas de la misma categoria sin inventar cifras.
+| Modelo | Parámetros | Expertos | Contexto | Cuantización | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen3.8-Flash-Next-REAP-288-oQ2h (esta ficha) | 61,45 B | 288 enrutados, 10 activos | no disponible | 2/3 bits expertos, 4 bits n-gram, 8 bits/BF16 resto | Qwen Community License 1.0 | Hugging Face, 91 descargas |
+| sh0wie/Qwen3.8-Flash-Next-REAP-288-MLX-4bit | no disponible | 288 enrutados | no disponible | 4 bits | Qwen Community License 1.0 | Hugging Face |
+| sh0wie/Qwen3.8-Flash-Next-REAP-288-Q8E-MLX | no disponible | 288 enrutados | no disponible | 8 bits en expertos | Qwen Community License 1.0 | Hugging Face |
+| sh0wie/Qwen3.8-Flash-Next-REAP-288-bf16 | 124,52 B elementos lógicos (incluye tabla n-gram de 51,20 B) | 288 enrutados | no disponible | BF16 | Qwen Community License 1.0 | Hugging Face |
+
+Los tres modelos comparables pertenecen al mismo linaje y comparten la poda REAP; la diferencia principal es la precisión de los expertos y, por tanto, el tamaño en disco y la memoria necesaria. No se dispone de datos de rendimiento comparables entre ellos más allá de las observaciones cualitativas del autor sobre repeticiones en el build 4-bit.
 
 ## Limitaciones y advertencias
 
-- La model card no declara licencia: no se puede asumir uso comercial permitido; hay que consultar la licencia del modelo Qwen original antes de cualquier despliegue en produccion.
-- No hay informacion sobre sesgos, alucinacion ni calidad multilingue; el checkpoint es una cuantizacion de un modelo no documentado en este repositorio.
-- La cuantizacion mixta agresiva (4 bits en la tabla N-gram, 8 bits en parte del transformer) puede degradar la calidad respecto al modelo original; no se aportan evaluaciones que lo cuantifiquen.
-- El bloque en U32 de 5,279B parametros (19,666 GiB) indica componentes sin comprimir, lo que reduce la eficiencia esperada de un checkpoint "2-bit".
-- El nombre del repositorio incluye "oQ2h" y "2-bit", pero la media real es de 7,613 bits/peso: el etiquetado puede inducir a error sobre el nivel de compresion.
-- El formato MLX limita el uso a hardware Apple; no es portable a infraestructura CUDA sin conversion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion de la comunidad.
-- No hay garantia de que el modelo base "Qwen3.8-Flash-Next-REAP-288" exista como publicacion oficial de Qwen; el nombre sugiere una variante podada por el autor, no verificada.
+- Solo entrada de texto: la torre de visión fue excluida (333 tensores), por lo que no admite imágenes.
+- Sin cabeza MTP: no hay decodificación especulativa integrada; requiere el drafter externo de sh0wie.
+- Cuantización muy agresiva: 2,50 bits por peso original en los expertos enrutados, con riesgo de degradación en tareas que dependan de matices finos; el propio autor documenta repeticiones patológicas en el build 4-bit, aunque no confirma si persisten en este.
+- Requiere streaming desde SSD de la tabla n-gram: sin SSD rápido, la latencia se degrada y el modelo no cabe en memoria.
+- Dependencia de un runtime específico: oMLX con soporte oQh; no hay constancia de compatibilidad con vLLM, llama.cpp u otros.
+- Licencia Qwen Community License 1.0: no es una licencia permisiva estándar; conviene revisar sus condiciones antes de uso comercial.
+- Idiomas soportados no documentados: no se puede garantizar calidad multilingüe.
+- Longitud de contexto no disponible: limita la planificación de cargas con documentos largos.
+- Riesgo de alucinación: inherente a los modelos generativos; el autor no reporta evaluaciones de factualidad más allá del conjunto de recall cerrado.
+- Sesgos: no documentados en la información proporcionada.
+- Trazabilidad: es una cuantización de terceros sobre una poda de terceros sobre pesos de Qwen; los cambios de comportamiento respecto al modelo original no están cuantificados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/robrrrrt/Qwen3.8-Flash-Next-REAP-288-oQ2h
-- Herramienta de cuantizacion oQ (oMLX): https://github.com/jundot/omlx
+- Modelo en Hugging Face: https://huggingface.co/robrrrrt/Qwen3.8-Flash-Next-REAP-288-oQ2h
+- Modelo base BF16: https://huggingface.co/sh0wie/Qwen3.8-Flash-Next-REAP-288-bf16
+- Índice de pesos BF16: https://huggingface.co/sh0wie/Qwen3.8-Flash-Next-REAP-288-bf16/blob/main/model.safetensors.index.json
+- Procedencia de la poda: https://huggingface.co/sh0wie/Qwen3.8-Flash-Next-REAP-288-bf16#provenance
+- Colección REAP de sh0wie: https://huggingface.co/collections/sh0wie/qwen38-flash-next-reap
+- Build MLX 4-bit: https://huggingface.co/sh0wie/Qwen3.8-Flash-Next-REAP-288-MLX-4bit
+- Build Q8E MLX: https://huggingface.co/sh0wie/Qwen3.8-Flash-Next-REAP-288-Q8E-MLX
+- Mediciones Q8E (modo n-gram en NVMe): https://huggingface.co/sh0wie/Qwen3.8-Flash-Next-REAP-288-Q8E-MLX#the-nvme-n-gram-mode
+- Drafter MTP: https://huggingface.co/sh0wie/Qwen3.8-Flash-Next-MTP-Drafter-MLX-bf16
+- Modelo original de Qwen: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Licencia: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
+- Runtime oMLX: https://github.com/jundot/omlx

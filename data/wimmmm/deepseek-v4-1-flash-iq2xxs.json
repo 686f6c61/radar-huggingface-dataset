@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "wimmmm/deepseek-v4.1-flash-iq2xxs-radiance",
+  "renamed_at": "2026-12-10T14:43:21.083Z",
   "benchmarks": [],
   "sources": []
 }

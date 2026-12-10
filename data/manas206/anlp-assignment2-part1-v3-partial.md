@@ -2,94 +2,84 @@
 
 ## Resumen
 
-`Manas206/anlp-assignment2-part1-v3-partial` es un modelo de traduccion automatica publicado en Hugging Face con pipeline declarado `translation` y etiqueta `mixture-of-experts`. Segun su propia model card, se trata de un modelo decoder-only escrito en PyTorch personalizado, sin partir de ningun transformer preentrenado, con un tokenizador byte-level BPE compartido de 16.000 tokens y una capacidad de contexto de 384 tokens. El autor lo identifica como un trabajo de asignatura ("anlp-assignment2", parte 1, version 3) y como una ejecucion parcial.
+`Manas206/anlp-assignment2-part1-v3-partial` es un modelo de traduccion automatica de tipo decoder-only desarrollado por el usuario Manas206 en el contexto de una asignatura de procesamiento de lenguaje natural (la nomenclatura "anlp-assignment2" lo indica). No parte de un transformer preentrenado: se trata de un modelo de arquitectura propia, entrenado desde cero en PyTorch, con un tokenizador BPE a nivel de byte compartido de 16.000 tokens. Su tarea es la traduccion bidireccional entre vietnamita o japones y el ingles, con prompts del tipo `<bos> <vi-or-ja> SOURCE <en>`.
 
-El modelo se entrena para traducir hacia ingles desde vietnamita o japones, usando el formato de prompt `<bos> <vi-or-ja> SOURCE <en>`. El checkpoint corresponde a 6.300 actualizaciones de entrenamiento sobre 36.302.363 tokens de entrenamiento sin contar padding, empleando el split oficial de entrenamiento del dataset `belumind/en-vi-ja-curated-500k-triplets`.
+El modelo incorpora componentes de mezcla de expertos (mixture-of-experts), segun las etiquetas del repositorio, y tiene una capacidad de contexto de solo 384 tokens. El entrenamiento registrado alcanza 6.300 actualizaciones y 36.302.363 tokens no de relleno, sobre el split oficial del dataset `belumind/en-vi-ja-curated-500k-triplets`.
 
-Su relevancia es limitada y de ambito academico o experimental: no hay licencia declarada, no hay idiomas declarados en los metadatos de Hugging Face, no se publican resultados de benchmarks y el propio autor advierte que la version 3 no esta igualada en presupuesto de entrenamiento con las variantes completadas. Es util como artefacto reproducible de un ejercicio de construccion de un transformer con capa MoE y como base para experimentos de traduccion de frases cortas, no como modelo de produccion.
+Es relevante unicamente como artefacto academico o de experimentacion: se trata de una ejecucion parcial ("partial run"), explicitamente no equiparada en presupuesto de entrenamiento a las variantes completas del mismo trabajo, con 6 descargas y sin licencia declarada. No es un modelo apto para produccion ni para uso comercial sin aclarar antes la licencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only en PyTorch personalizado, con mezcla de expertos (tag `mixture-of-experts`); numero de expertos y de capas no disponible |
+| Arquitectura | Transformer decoder-only de implementacion propia (PyTorch), con mezcla de expertos (MoE) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | 384 tokens |
-| Tipos de cuantizacion | no disponible (no se distribuyen pesos cuantizados) |
-| Idiomas soportados | traduccion hacia ingles desde vietnamita y japones (segun el formato de prompt `<vi-or-ja>` a `<en>`); no hay lista oficial de idiomas en los metadatos |
+| Tipos de cuantizacion | no disponible (pesos en PyTorch nativo) |
+| Idiomas soportados | vietnamita e ingles; japones e ingles (traduccion bidireccional segun el prompt) |
 | Licencia | no disponible |
-| Formato de pesos | checkpoint PyTorch nativo (libreria `pytorch`); no se ofrecen safetensors ni GGUF |
-
-Otros datos de interes: vocabulario de 16.000 tokens (byte-level BPE compartido entrada/salida), logits de salida con forma `[batch, time, 16000]`, dependencias `torch==2.7.0` y `tokenizers==0.23.1`, tamano del repositorio 0,1 GB, 0 descargas y 0 likes en el momento de la consulta.
+| Formato de pesos | pesos PyTorch (repositorio de 0,1 GB, cargables con `load_model`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un decoder-only escrito desde cero en PyTorch, sin inicializacion a partir de un transformer preentrenado. La model card menciona explicitamente la etiqueta `mixture-of-experts`, pero no detalla el numero de expertos, el mecanismo de enrutamiento, la top-k de activacion, el numero de capas, la dimension oculta ni el numero de cabezas de atencion. El tokenizador es un BPE byte-level compartido entre entrada y salida, con un vocabulario de 16.000 tokens, y la capacidad de contexto declarada es de solo 384 tokens. La traduccion se controla mediante un prompt con tokens especiales de idioma: `<bos> <vi-or-ja> SOURCE <en>`.
+El modelo es un transformer decoder-only escrito a mano en PyTorch, sin inicializacion desde un transformer preentrenado. Usa un tokenizador BPE a nivel de byte compartido de 16.000 tokens y una ventana de contexto de 384 tokens. La generacion se realiza llamando a `model.forward(input_ids, attention_mask)`, que devuelve logits con forma `[batch, time, 16000]`. El prompt de traduccion sigue el formato `<bos> <vi-or-ja> SOURCE <en>`, es decir, se indica el idioma de origen y se fuerza el destino al ingles.
 
-En cuanto al entrenamiento, se reportan 6.300 actualizaciones y 36.302.363 tokens de entrenamiento sin contar padding, sobre el split oficial de entrenamiento del dataset `belumind/en-vi-ja-curated-500k-triplets` (pares de traduccion en-vi-ja). El propio autor indica que v3 es una ejecucion parcial y que no esta igualada en presupuesto de entrenamiento con las variantes completadas. No hay informacion sobre composicion exacta del dataset, hiperparametros del optimizador, estrategia de learning rate, ni sobre si se aplico RLHF, DPO, destilacion o decodificacion especulativa. Los datos de procedencia del checkpoint y los ajustes de evaluacion se suministran como ficheros JSON dentro del repositorio, pero su contenido no se detalla en la informacion disponible.
+El entrenamiento cubre 6.300 actualizaciones y 36.302.363 tokens no de relleno, sobre el split oficial del dataset `belumind/en-vi-ja-curated-500k-triplets`. El autor advierte que esta es una ejecucion parcial y que no esta equiparada en presupuesto de entrenamiento a las variantes completas. No se documentan detalles sobre el numero de capas, dimension del modelo, numero de expertos, funcion de enrutamiento, uso de RLHF/DPO ni composicion exacta del dataset mas alla de la referencia al corpus. La model card menciona que la procedencia del checkpoint y los ajustes de evaluacion se proporcionan como JSON, pero no se incluyen sus valores en la informacion disponible.
 
 ## Capacidades
 
-- Traduccion de vietnamita a ingles mediante el token de idioma `<vi>` en el prompt.
-- Traduccion de japones a ingles mediante el token de idioma `<ja>` en el prompt.
-- Generacion autoregresiva de texto en el idioma destino (ingles) con un decoder-only que devuelve logits de 16.000 clases.
-- Codificacion y decodificacion con un unico tokenizador byte-level BPE compartido para origen y destino.
-- Manejo de secuencias de hasta 384 tokens, incluyendo la parte de origen y la de destino.
-- Carga mediante API propia: `from load_model import load_model; model, tokenizer = load_model(directory)` y llamada a `model.forward(input_ids, attention_mask)`.
-- No hay soporte documentado de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio, modo "thinking" ni capacidades multimodales.
-- No hay evidencia de capacidades multilingues mas alla de los pares indicados; la traduccion inversa (ingles a vietnamita o japones) no se declara soportada.
+- Traduccion de vietnamita a ingles y de japones a ingles, condicionada por el token de idioma de origen en el prompt.
+- Traduccion inversa (ingles a vietnamita o japones) segun el formato de prompt descrito, aunque la model card solo explicita el formato con destino `<en>`.
+- Generacion autoregresiva de texto con logits sobre un vocabulario de 16.000 tokens.
+- Soporte de mascara de atencion (`attention_mask`) para lotes con relleno.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Capacidad multilingue limitada a los pares vietnamita-ingles y japones-ingles.
 
 ## Casos de uso
 
-- Practica docente y reproduccion de resultados: el modelo forma parte de una asignatura (ANLP, tarea 2, parte 1) y su interes principal es reproducir el pipeline de carga descrito en la model card con `torch==2.7.0` y `tokenizers==0.23.1` para comparar con las variantes completas del mismo autor.
-- Traduccion de frases cortas vi→en o ja→en en un cuaderno de investigacion: con un contexto de 384 tokens, encaja bien en ejemplos de una o dos frases, donde la limitacion de ventana no penaliza.
-- Baseline interno para experimentos de mezcla de expertos: sirve como referencia de un decoder-only MoE de vocabulario pequeno para medir el efecto de cambiar el numero de expertos, el enrutador o el presupuesto de entrenamiento.
-- Pruebas de integracion de pipeline de traduccion: al exponer una API minima (`load_model` mas `model.forward`), es comodo para validar el andamiaje de un servicio de traduccion (tokenizacion, batching, postprocesado) antes de sustituir el modelo por uno de mayor calidad.
-- Filtrado y preanotacion de corpus: se puede usar para generar traducciones preliminares de pares vi-en o ja-en de baja criticidad y despues revisarlas o descartarlas con un modelo mayor.
-- Experimentos de destilacion o ajuste fino: al ser un checkpoint parcial y pequeno (repositorio de 0,1 GB), es un candidato practico para probar recetas de fine-tuning o de recorte sobre datos de `belumind/en-vi-ja-curated-500k-triplets`.
-- Demostraciones offline en equipos modestos: el tamano reducido del repositorio permite ejecutarlo en CPU o en GPU de gama baja para talleres, siempre que las frases respeten el limite de 384 tokens.
+- Experimentacion academica en traduccion automatica: sirve como linea base reproducible para comparar arquitecturas decoder-only entrenadas desde cero frente a modelos preentrenados en tareas de traduccion vi-en y ja-en.
+- Prototipado de pipelines de traduccion de frases cortas: con contexto de 384 tokens, encaja en la traduccion de titulares, subtitulos de una linea o mensajes breves.
+- Estudio de mezcla de expertos en modelos pequenos: permite analizar el comportamiento de componentes MoE en un modelo de bajo coste computacional y presupuesto de entrenamiento reducido.
+- Generacion de datos sinteticos de traduccion para aumento de corpus: util para producir pares adicionales que luego se filtran manualmente en un corpus mayor.
+- Docencia y demostraciones: el repositorio es pequeno (0,1 GB) y se carga con una funcion `load_model`, lo que facilita su uso en practicas y cuadernos de clase.
+- Investigacion sobre tokenizacion BPE a nivel de byte: el vocabulario compartido de 16.000 tokens permite estudiar el efecto del tokenizador en lenguas con escrituras no latinas como el vietnamita y el japones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de traduccion (BLEU, chrF, COMET), ni resultados en tareas generales como MMLU, GSM8K o HumanEval, ni comparaciones con otras variantes del mismo autor.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma exacta. Con un repositorio de 0,1 GB de pesos en precision nativa, la huella en memoria es previsiblemente inferior a 1 GB en fp32, aunque el numero real de parametros, el numero de expertos y la dimension de las activaciones no estan declarados.
-- GPU recomendadas: no disponible. Por el tamano del checkpoint, cualquier GPU con al menos unos pocos GB de memoria deberia ser suficiente; se trata de una estimacion basada en el tamano del repositorio, no de un dato publicado.
-- GPU de consumo: previsiblemente cabe en practicamente cualquier GPU de consumo actual y en CPU, dado el tamano del artefacto, pero no hay mediciones publicadas que lo confirmen.
-- Opciones de despliegue: el autor solo documenta el uso directo en PyTorch mediante `load_model` desde el propio repositorio. No se distribuyen pesos en GGUF, por lo que no hay una ruta directa a llama.cpp u Ollama sin una conversion previa; tampoco hay plantillas de vLLM, TGI o SGLang publicadas.
-- Latencia y throughput: no disponibles. El contexto tan corto (384 tokens) limita el throughput util en cualquier caso.
+- VRAM estimada: no disponible con precision al no conocerse el numero de parametros; el repositorio ocupa 0,1 GB, lo que sugiere un modelo pequeno que probablemente cabe en cualquier GPU consumer con 4-8 GB de VRAM en precision completa.
+- GPU recomendadas: cualquier GPU con soporte CUDA para PyTorch 2.7.0; una RTX 3060 o superior es mas que suficiente para un modelo de este tamano.
+- Cabe en GPU consumer: si, con alta probabilidad, dado el tamano del repositorio.
+- Opciones de despliegue: carga directa en PyTorch mediante `load_model`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y al ser una arquitectura propia es poco probable que estos motores lo soporten sin adaptaciones.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-Los datos de los modelos alternativos proceden de informacion publica general y no han sido verificados en la informacion proporcionada para esta ficha; los del modelo descrito provienen de su model card.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Manas206/anlp-assignment2-part1-v3-partial | no disponible | 384 | no disponible | Hugging Face (6 descargas) |
+| Helsinki-NLP/opus-mt-vi-en | no disponible | 512 aprox. | CC-BY-4.0 | Hugging Face, ampliamente usado |
+| Helsinki-NLP/opus-mt-ja-en | no disponible | 512 aprox. | CC-BY-4.0 | Hugging Face, ampliamente usado |
 
-| Modelo | Parametros | Contexto | Licencia | Rendimiento | Disponibilidad |
-|---|---|---|---|---|---|
-| Manas206/anlp-assignment2-part1-v3-partial | no disponible | 384 | no disponible | no publicado | Pesos PyTorch en Hugging Face, 0 descargas |
-| Helsinki-NLP/opus-mt (pares vi/en, ja/en) | no disponible en esta ficha | no disponible | no disponible en esta ficha | no disponible | Pesos Hugging Face ampliamente desplegados |
-| facebook/nllb-200-distilled-600M | 600M (dato publico) | no disponible | no disponible en esta ficha | no disponible | Pesos Hugging Face |
-
-En terminos cualitativos, el modelo aqui descrito es un ejercicio academico de un solo autor, sin licencia declarada y con contexto muy reducido, frente a familias de traduccion consolidadas con soporte multilingue amplio, versiones cuantizadas y herramientas de despliegue mantenidas. No se dispone de ninguna comparacion empirica directa entre ellos en la informacion consultada.
+La comparacion con los modelos OPUS-MT es la mas directa por tarea (traduccion vi-en y ja-en), pero no se dispone de datos de rendimiento del modelo evaluado para establecer una comparacion cuantitativa. Cualquier afirmacion sobre calidad relativa seria especulativa.
 
 ## Limitaciones y advertencias
 
-- Ejecucion parcial: el propio autor advierte que v3 no esta igualada en presupuesto de entrenamiento con las variantes completadas, por lo que la calidad esperable esta por debajo de estas.
-- Longitud de contexto muy reducida (384 tokens): las frases largas o los documentos de varios parrafos se truncaran, con perdida de informacion.
-- Sin licencia declarada: no se especifican condiciones de uso comercial, redistribucion ni obra derivada; en la practica esto impide un uso comercial seguro sin autorizacion explicita del autor.
-- Sin idiomas declarados en los metadatos de Hugging Face, aunque el formato de prompt sugiere vi→en y ja→en; la traduccion inversa no esta documentada.
-- Riesgo de alucinacion y de traducciones fluidas pero incorrectas: al no haber sido entrenado sobre un transformer preentregado y contar con solo 36,3 millones de tokens de entrenamiento, es esperable una cobertura lexica y de dominio limitada.
-- Ausencia total de evaluacion publicada (sin BLEU, chrF ni COMET), lo que impide estimar su calidad de forma objetiva.
-- Sin soporte documentado de tool calling, agentes o razonamiento multi-paso, y sin variantes cuantizadas ni integraciones con servidores de inferencia.
-- Dependencias estrictas de versiones (`torch==2.7.0`, `tokenizers==0.23.1`); desviarse de ellas puede romper la carga del modelo.
-- Las fechas de creacion y actualizacion del repositorio aparecen en 2026 segun los metadatos, un dato anomalo que conviene verificar antes de citarlo.
-- Cero descargas y cero likes: no hay evidencia de uso por terceros ni de validacion externa.
-- La carga requiere anadir el directorio del repositorio a `sys.path` y ejecutar codigo Python del propio autor; conviene auditar ese codigo antes de ejecutarlo en entornos sensibles.
+- Ejecucion parcial: el autor indica explicitamente que no esta equiparada en presupuesto de entrenamiento a las variantes completas, por lo que su calidad es inferior a la de esas variantes.
+- Contexto muy reducido (384 tokens), insuficiente para documentos, parrafos largos o conversaciones multi-turno.
+- Entrenado desde cero sin preentrenamiento, lo que limita severamente su conocimiento del mundo y su fluidez frente a modelos preentrenados.
+- Licencia no declarada: no se puede asumir uso comercial permitido; es necesario contactar con el autor antes de cualquier despliegue.
+- Riesgo elevado de alucinacion y de traducciones incorrectas, especialmente fuera de los dominios del corpus de entrenamiento.
+- Solo cubre los pares vietnamita-ingles y japones-ingles; no se documenta soporte para otras lenguas.
+- Sin datos publicados de evaluacion (BLEU, chrF u otras metricas), por lo que no es posible verificar su calidad de forma objetiva.
+- Dependencias fijadas a versiones concretas (torch 2.7.0, tokenizers 0.23.1), lo que puede complicar la integracion en entornos con otras versiones.
+- No apto para produccion sin una evaluacion previa exhaustiva y sin aclarar la licencia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Manas206/anlp-assignment2-part1-v3-partial
-- Dataset de entrenamiento citado en la model card: https://huggingface.co/datasets/belumind/en-vi-ja-curated-500k-triplets
-- Paper, blog, repositorio o demo adicionales: no disponible. Los resultados de busqueda web asociados a esta consulta no guardan ninguna relacion con el modelo y no se incluyen como referencias.
+- Dataset de entrenamiento: https://huggingface.co/datasets/belumind/en-vi-ja-curated-500k-triplets

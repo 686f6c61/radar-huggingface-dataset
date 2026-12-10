@@ -2,104 +2,90 @@
 
 ## Resumen
 
-YuE2-Modular es un paquete de bloques de Diffusers (Modular Diffusers) publicado por el desarrollador OzzyGT (Alvaro Somoza) que envuelve el modelo de generacion musical m-a-p/YuE2-3B, desarrollado por el grupo multimodal-art-projection. Su funcion es permitir la generacion de canciones completas a partir de una descripcion de estilo y una letra, produciendo audio estereo a 48 kHz. Internamente, el sistema planifica primero una partitura simbolica editable (formato ABC) y despues la renderiza con voces y acompanamiento instrumental.
+YuE2-Modular es un conjunto de bloques de pipeline para la librería diffusers que permite generar canciones completas a partir de una descripción de estilo y una letra, planificando primero una partitura en formato ABC y produciendo después audio estéreo a 48 kHz. Lo publica el usuario OzzyGT como adaptación modular del modelo m-a-p/YuE2-3B, desarrollado por el grupo multimodal-art-projection (M-A-P), y reutiliza también el VAE m-a-p/YuE2-Vae. El repositorio contiene el código de orquestación de los bloques; los pesos del modelo propiamente dichos residen en el repositorio asociado OzzyGT/YuE2-3B-Diffusers.
 
-Tecnicamente es un adaptador de infraestructura, no un modelo entrenado desde cero: reutiliza los pesos de m-a-p/YuE2-3B y el VAE de m-a-p/YuE2-Vae, y aporta el codigo de orquestacion para el pipeline de Diffusers. La arquitectura combina generacion simbolica (planificacion de partitura) con sintesis de audio mediante un transformer y un VAE, siguiendo el enfoque de YuE2 descrito por sus autores como "planificacion simbolica" con covers zero-shot y edicion musical agentica.
+El interés de esta ficha radica en que traslada un sistema de generación musical de dos etapas (planificación simbólica y síntesis de audio) al ecosistema diffusers mediante su API de bloques modulares, lo que facilita integrarlo en pipelines existentes. El modelo base es un transformer de 3.000 millones de parámetros con un VAE de audio, entrenado para texto-a-audio con soporte de inglés y chino. La muestra incluida en la model card es una canción de 69 segundos generada con semilla 831001.
 
-Es relevante ahora porque YuE2 se presenta publicamente como un modelo abierto de generacion musical de calidad competitiva con sistemas propietarios como Suno v5/v6, y este repositorio concreto ofrece una via de integracion practica en el ecosistema Diffusers para desarrolladores que quieran incorporar generacion de canciones en sus pipelines. El modelo base tiene aproximadamente 3.000 millones de parametros segun su nomenclatura, soporta ingles y chino, y su licencia de pesos es no comercial (CC BY-NC 4.0), lo que condiciona su uso en produccion.
+Es relevante ahora porque la generación musical open source está convergiendo hacia arquitecturas de planificación simbólica más síntesis, y porque la licencia de los pesos (CC BY-NC 4.0) impone restricciones claras que conviene conocer antes de adoptarlo en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline Diffusers modular (bloques) sobre YuE2: generacion simbolica de partitura + sintesis de audio con transformer y VAE |
-| Parametros totales | 3B (segun la nomenclatura del modelo base m-a-p/YuE2-3B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer de difusion para generacion de audio (modelo base YuE2-3B) con VAE de audio (YuE2-Vae); empaquetado como bloques modulares de diffusers |
+| Parametros totales | 3.000 millones (modelo base YuE2-3B); el VAE se distribuye por separado |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; el ejemplo oficial carga el transformer en bfloat16 y el VAE en float32 |
+| Tipos de cuantizacion | no disponible; la model card usa bfloat16 para el transformer y float32 para el VAE |
 | Idiomas soportados | ingles (en) y chino (zh) |
 | Licencia | codigo Apache-2.0; pesos CC BY-NC 4.0 (no comercial) |
-| Formato de pesos | componentes Diffusers (transformer y VAE); el ejemplo usa `ModularPipelineBlocks.from_pretrained` con `components_repo` |
-| Salida de audio | estereo 48 kHz |
-| Libreria | diffusers (Modular Diffusers) |
-| Pipeline | text-to-audio |
-| Modelo base | m-a-p/YuE2-3B, m-a-p/YuE2-Vae |
-| Fecha de creacion | 2026-09-23 |
+| Formato de pesos | safetensors via diffusers (repositorio OzzyGT/YuE2-3B-Diffusers); no se indica GGUF |
 
 ## Arquitectura y entrenamiento
 
-YuE2 combina dos fases: una primera de planificacion simbolica en la que el modelo escribe una partitura editable en notacion ABC a partir del estilo y la letra, y una segunda que convierte esa estructura en audio real con voces e instrumentacion. Este repositorio no contiene el entrenamiento, sino los bloques de Modular Diffusers que orquestan esa generacion: el usuario inicializa el pipeline, carga los componentes del repositorio OzzyGT/YuE2-3B-Diffusers y ejecuta la inferencia pasando estilo, letra y semilla. El codigo esta adaptado del repositorio oficial multimodal-art-projection/YuE, mientras que los pesos proceden del modelo YuE2-3B de m-a-p.
+El sistema se organiza en dos etapas. Primero, un modelo de lenguaje/transformer planifica la estructura de la canción como una partitura en notación ABC a partir del estilo y la letra proporcionados. Después, un modelo de difusión condicionado por esa planificación genera el audio final, que el VAE decodifica a estéreo a 48 kHz. El repositorio YuE2-Modular no entrena nada nuevo: expone esta cadena como bloques de `ModularPipelineBlocks` de diffusers, con carga diferida de componentes desde el repositorio de pesos y soporte de `use_cuda_graph` para acelerar la inferencia.
 
-No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, ya que esos datos no aparecen en la informacion proporcionada. La innovacion tecnica destacable del sistema subyacente es la planificacion simbolica: al generar primero una partitura editable, se permite la edicion posterior de la composicion, la generacion de covers zero-shot a partir de audio de referencia y flujos de edicion musical asistidos por agente. El ejemplo oficial emplea `use_cuda_graph=True` para acelerar la inferencia.
+El modelo base YuE2-3B deriva del linaje YuE de M-A-P, orientado a generación de canciones con letra y voz. No se dispone en la información proporcionada del número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO. La innovación destacable de este empaquetado es la separación explícita entre planificación simbólica (ABC) y síntesis, que hace el proceso inspeccionable y permite reutilizar o editar la partitura intermedia.
 
 ## Capacidades
 
-- Generacion de canciones completas a partir de una descripcion de estilo textual y una letra estructurada por secciones (por ejemplo `[Verse]`, `[Chorus]`).
-- Planificacion simbolica previa: el sistema elabora una partitura editable en notacion ABC antes de sintetizar el audio.
-- Sintesis de audio estereo a 48 kHz con voces e instrumentacion.
-- Control de estilo mediante prompt (genero, instrumentacion, tipo de voz, tempo en BPM, idioma).
-- Salida reproducible mediante semilla (el ejemplo usa `seed=831001`).
-- Cubre el idioma ingles y chino.
-- Covers zero-shot y edicion musical agentica, segun la descripcion publica de YuE2.
-- No se documenta en la informacion disponible soporte de tool calling, function calling ni razonamiento multi-paso generico.
+- Generación de canciones completas a partir de una descripción de estilo en lenguaje natural y una letra estructurada por secciones (verso, estribillo).
+- Planificación simbólica intermedia en notación ABC antes de la síntesis de audio.
+- Salida de audio estéreo a 48 kHz, exportable a FLAC de 24 bits.
+- Control de reproducibilidad mediante semilla (`seed`), como en el ejemplo con 831001.
+- Condicionamiento por atributos musicales explícitos en el prompt de estilo: idioma del vocalista, instrumentación, tempo en BPM, tipo de voz y carácter melódico.
+- Soporte bilingüe de generación vocal en inglés y chino.
+- Integración nativa con diffusers mediante bloques modulares y carga de componentes remotos con `trust_remote_code`.
+- Aceleración opcional con CUDA graphs (`use_cuda_graph=True`).
 
 ## Casos de uso
 
-- Prototipado musical rapido: un compositor introduce una descripcion de estilo y una letra y obtiene en una sola pasada una maqueta de cancion a 48 kHz que puede usar como referencia antes de producirla en estudio.
-- Generacion de bandas sonoras para contenido audiovisual: el control de estilo (genero, instrumentacion, BPM) y la duracion variable permiten crear temas ajustados a escenas concretas de video o podcast.
-- Localizacion musical ingles-chino: al soportar ambos idiomas, un mismo tema puede adaptarse a mercados angloparlantes y sinofonos cambiando el prompt de idioma y la letra.
-- Investigacion en generacion musical simbolica: el hecho de producir una partitura ABC editable permite estudiar y modificar la estructura armonica antes de la sintesis, util en trabajos academicos sobre planificacion simbolica.
-- Edicion musical asistida: gracias a la partitura intermedia, se puede iterar sobre secciones concretas de la composicion sin regenerar la pieza completa.
-- Integracion en herramientas creativas: el repositorio nvmax/ComfyUI-YuE2 demuestra su uso como nodo dentro de ComfyUI, lo que habilita flujos de produccion musical dentro de interfaces de generacion visual.
-- Generacion de jingles y musica de fondo bajo demanda: con prompts de estilo cortos y control de tempo, se pueden producir piezas breves para anuncios o contenido corto.
+- Prototipado rápido de canciones: un equipo de producción puede generar maquetas de 60-90 segundos con letra y estilo definidos para evaluar arreglos antes de entrar a estudio, gracias a la planificación ABC intermedia que permite revisar la estructura.
+- Bandas sonoras para vídeo y juegos: generar temas con tempo e instrumentación fijados en el prompt (por ejemplo, "88 BPM, piano acústico, bajo redondeado") para sincronizar con escenas concretas.
+- Generación de jingles y música publicitaria: iterar sobre variantes de estilo manteniendo la misma letra y semilla para comparar versiones de forma controlada.
+- Investigación en generación musical: el pipeline modular expone cada etapa, lo que permite sustituir o analizar la planificación ABC y la síntesis por separado en experimentos académicos.
+- Localización de contenido musical: producir versiones en inglés y chino de una misma pieza aprovechando el soporte bilingüe del modelo base.
+- Educación musical y demostraciones: mostrar cómo una letra se traduce en estructura armónica y arreglo, usando la partitura ABC como material didáctico intermedio.
+- Creación de datasets sintéticos de audio: generar lotes de canciones con parámetros controlados para entrenar o evaluar otros sistemas, siempre dentro de los límites de la licencia no comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica referencia comparativa cualitativa es la afirmacion de los autores del modelo base de que la calidad de cancion es "competitiva con Suno v5/v6", sin cifras objetivas asociadas en la documentacion consultada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 8-12 GB en bfloat16 para el transformer de 3B, mas el VAE en float32; son estimaciones a partir del tamano del modelo, no cifras oficiales.
-- El ejemplo oficial carga el transformer en `torch.bfloat16` y el VAE en `torch.float32` y mueve el pipeline a CUDA con `pipe.to("cuda")`.
-- Aceleracion opcional mediante `use_cuda_graph=True` en el ejemplo.
-- GPU recomendadas: no especificadas por el autor; por tamano, una GPU con 12-16 GB o mas de VRAM es un punto de partida razonable.
-- No hay datos oficiales sobre si cabe en GPU de consumo (por ejemplo RTX 4090); por tamano del modelo deberia ser factible, pero no esta confirmado en la informacion disponible.
-- Opciones de despliegue: Diffusers (Modular Diffusers) como via principal; ComfyUI mediante el nodo nvmax/ComfyUI-YuE2, que anuncia una aceleracion nativa de aproximadamente 4x. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
-- Dependencias adicionales obligatorias: `tiktoken` y `soundfile` (`pip install tiktoken soundfile`).
+- VRAM estimada: no disponible de forma oficial. Como referencia de orden de magnitud, un transformer de 3.000 millones de parámetros en bfloat16 ocupa aproximadamente 6 GB solo en pesos, a lo que hay que sumar el VAE en float32 y las activaciones de difusión; se recomienda un mínimo prudente de 16 GB de VRAM.
+- GPU recomendadas: no especificadas por el autor. Por tamaño, cabría en A100, H100, L40S y RTX 4090; en GPUs de 12-16 GB requeriría optimizaciones de memoria no documentadas.
+- GPU de consumo: plausible en RTX 4090 (24 GB) y potencialmente en RTX 4080 o 3090 (16-24 GB), aunque sin cifras verificadas.
+- Despliegue: el camino soportado es diffusers con `ModularPipelineBlocks` y `trust_remote_code`; requiere `tiktoken` y `soundfile`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un pipeline de difusión de audio.
+- Latencia y throughput: no disponibles. La opción `use_cuda_graph=True` sugiere que el autor optimiza el grafo de inferencia, pero no se publican tiempos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia de pesos | Disponibilidad |
-|---|---|---|---|---|
-| OzzyGT/YuE2-Modular (este) | 3B (base YuE2-3B) | no disponible | CC BY-NC 4.0 (codigo Apache-2.0) | Hugging Face + ComfyUI |
-| MusicGen (Meta) | 300M / 1,5B / 3,3B | no disponible | CC-BY-NC 4.0 (pesos), MIT (codigo) | Hugging Face, transformers / audiocraft |
-| Stable Audio Open (Stability AI) | ~1,1B | no disponible | Stability AI Community License | Hugging Face, diffusers |
-| YuE original (m-a-p) | ~7B (etapa 1) + etapa 2 | no disponible | consultar repositorio oficial | Hugging Face, repositorio multimodal-art-projection/YuE |
-| Suno v5/v6 | no disponible | no disponible | propietaria, servicio cerrado | solo via servicio online |
+| Modelo | Parametros | Contexto | Salida | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| YuE2-Modular (este) | 3.000 M (base) | no disponible | Audio 48 kHz estereo con letra | Codigo Apache-2.0, pesos CC BY-NC 4.0 | Hugging Face, diffusers |
+| m-a-p/YuE2-3B | 3.000 M | no disponible | Audio con letra | no disponible en esta ficha | Hugging Face |
+| Modelos de generacion musical propietarios (Suno, Udio) | no disponible | no disponible | Audio con letra | propietaria, uso via API | Servicio en la nube |
 
-Nota: los datos de parametros y licencias de los modelos comparables corresponden a informacion publica general y deben verificarse en sus repositorios antes de cualquier uso en produccion. No se dispone de comparativas de rendimiento objetivas en la informacion proporcionada.
+La comparación con alternativas open source de la misma categoría no está disponible en la información proporcionada; los datos de la fila de YuE2-3B se limitan a lo indicado en la model card.
 
 ## Limitaciones y advertencias
 
-- Licencia de pesos no comercial: CC BY-NC 4.0 impide el uso comercial del modelo tal cual; solo el codigo es Apache-2.0. Cualquier producto comercial requiere revisar y negociar la licencia de los pesos.
-- Idiomas limitados a ingles y chino; no se documentan capacidades en castellano ni en otros idiomas.
-- Se trata de un repositorio de envoltura (bloques Diffusers), no de un modelo autonomo: depende de los pesos y el codigo de OzzyGT/YuE2-3B-Diffusers, lo que anade un punto de fallo en la cadena de dependencias.
-- Requiere `trust_remote_code=True` y `trust_components_code=True`, lo que implica ejecutar codigo remoto no auditado; conviene revisarlo antes de usarlo en entornos sensibles.
-- Riesgo de alucinacion en el sentido de que la letra cantada puede no coincidir exactamente con la introducida, o la instrumentacion puede desviarse del estilo solicitado; no hay metricas publicadas de fidelidad.
-- No hay informacion sobre sesgos del modelo, gestion de derechos de autor del audio generado ni politicas de contenido.
-- Sin datos de benchmarks, latencia, throughput ni pruebas de estres: la evaluacion depende de validacion propia.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta, lo que sugiere poca validacion comunitaria.
-- Fechas de creacion y actualizacion (2026-09-23) muy proximas entre si, sin historial de mantenimiento.
+- Licencia de pesos CC BY-NC 4.0: prohíbe el uso comercial del modelo y de sus salidas según los términos de esa licencia; el Apache-2.0 solo cubre el código de los bloques. Verificar la licencia del modelo base antes de cualquier despliegue.
+- Solo inglés y chino: no hay soporte declarado para castellano ni otros idiomas, lo que limita la generación de letras en español.
+- Riesgo de alucinación y artefactos: como sistema generativo de audio, puede producir letras mal pronunciadas, desajustes entre la letra y la métrica o artefactos en la síntesis; la muestra única de la model card no constituye una evaluación sistemática.
+- Sin benchmarks publicados: no hay métricas objetivas de calidad musical, inteligibilidad vocal ni fidelidad al estilo.
+- Dependencia de `trust_remote_code=True`: la carga de bloques y componentes ejecuta código remoto, lo que exige revisión de seguridad en entornos de producción.
+- Madurez y adopción muy bajas: 9 descargas y 3 likes en el momento de la consulta, con creación en septiembre de 2026; no es un artefacto con validación comunitaria amplia.
+- Dependencias adicionales (`tiktoken`, `soundfile`) y posible fragilidad ante cambios en la API de bloques modulares de diffusers.
+- Sin información sobre sesgos de género, cultura musical o representación de estilos regionales.
 
 ## Enlaces
 
-- Repositorio Hugging Face de este modelo: https://huggingface.co/OzzyGT/YuE2-Modular
-- Repositorio de pesos y codigo: https://huggingface.co/OzzyGT/YuE2-3B-Diffusers
+- Modelo en Hugging Face: https://huggingface.co/OzzyGT/YuE2-Modular
+- Pesos y código del modelo: https://huggingface.co/OzzyGT/YuE2-3B-Diffusers
 - Modelo base: https://huggingface.co/m-a-p/YuE2-3B
-- Perfil del autor: https://huggingface.co/OzzyGT
-- Repositorio oficial de YuE (multimodal-art-projection): https://github.com/multimodal-art-projection/YuE
-- Web oficial de YuE2: https://yue2ai.app/
-- Pagina de proyecto de YuE2: https://map-yue2.github.io/
-- Nodo ComfyUI para YuE2: https://github.com/nvmax/ComfyUI-YuE2
-- Ejemplo de audio (dataset de ejemplos): https://huggingface.co/datasets/OzzyGT/diffusers-examples/resolve/main/yue2/city_lights.mp3
+- VAE base: https://huggingface.co/m-a-p/YuE2-Vae
+- Repositorio original YuE: https://github.com/multimodal-art-projection/YuE
+- Ejemplos de audio: https://huggingface.co/datasets/OzzyGT/diffusers-examples

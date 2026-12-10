@@ -2,92 +2,92 @@
 
 ## Resumen
 
-SecondLookResearch/Qwen2.5-72B-graft0-a1-terra3k-r1000-da-e1 es un adaptador LoRA (Libreria PEFT) que se monta sobre el modelo denso Qwen2.5-72B de Alibaba Cloud. No es un modelo autonomo: es la segunda etapa (fase "difficult-advice") de un experimento interno denominado CrossModelStackPlan, en el que el adaptador se entrena sobre una base ya fusionada y congelada (Qwen2.5-72B-graft0-a1, la etapa A1). El repositorio pesa 3,4 GB y contiene unicamente los pesos del adaptador en formato safetensors, no los pesos completos del modelo base.
+Este repositorio contiene un adaptador LoRA para el modelo base Qwen/Qwen2.5-72B, desarrollado por SecondLookResearch en el marco del proyecto "Teaching Qwen Why", una replicación sobre modelos de pesos abiertos del trabajo de Anthropic "Teaching Claude Why". El adaptador forma parte de una cadena de dos etapas: la primera aplica un ajuste de instrucciones sobre una mezcla de 13.000 ejemplos durante 2 épocas, y la segunda —que es la que se aloja en este repositorio— entrena sobre 1.000 conversaciones de "consejo difícil" generadas por GPT-5.6 Terra durante 1 época. El resultado es un adaptador que se sirve encadenado sobre el anterior tras fusionar cada etapa en el modelo base.
 
-El objetivo declarado por el autor es el de servir dos adaptadores apilados sobre un modelo base parcheado: primero A1 y despues este adaptador. La model card proporciona un comando de despliegue concreto (`serve_reconstructed.sh`) que activa ROW_PATCH y encadena ambos adaptadores. El entrenamiento consistio en 1 epoca sobre el conjunto "terra3k" con el rung r1000, con LoRA de rango 64 y alpha 128 aplicado solo a capas lineales. La model card menciona que el rung r3000 se saturo al 1,1 %, lo que motivo el cambio de rung.
+El propósito del proyecto es estudiar técnicas de alineación y comportamiento en modelos abiertos, reproduciendo metodologías de alineación descritas por Anthropic. No se trata de un modelo autónomo, sino de un artefacto de investigación que requiere el modelo base Qwen2.5-72B, el parche de filas del terminador ChatML (`base_row_patch.safetensors`) y la infraestructura de servicio del repositorio de código para funcionar correctamente.
 
-Se trata de un artefacto de investigacion muy poco difundido (13 descargas y 0 likes en el momento de la consulta), sin licencia ni idiomas declarados, y sin model card publica que detalle el dataset, los objetivos de entrenamiento o los resultados. Su relevancia es por tanto limitada fuera del contexto experimental del autor, aunque ilustra patrones de composicion de adaptadores (stacking) sobre modelos de 72B.
+La relevancia de esta ficha es limitada para uso en producción: se trata de un adaptador experimental con 7 descargas y sin métricas de rendimiento publicadas. Su interés es principalmente metodológico, para investigadores que estudien cadenas de adaptadores LoRA, reparación de filas de terminador y alineación por etapas sobre modelos Qwen de 72.000 millones de parámetros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer denso Qwen2.5-72B |
-| Parametros totales | ~72 000 millones en el modelo base; adaptador LoRA de ~3,4 GB (recuento exacto de parametros no disponible) |
-| Parametros activos | no aplica (el modelo base no es MoE) |
-| Longitud de contexto | 131 072 tokens (heredada del base Qwen2.5-72B) |
-| Tipos de cuantizacion | no disponible en la ficha del adaptador; el base admite fp16, int8 e int4/GGUF |
-| Idiomas soportados | no disponible (el base Qwen2.5-72B es multilingue) |
-| Licencia | no disponible |
+| Arquitectura | LoRA (rank 64, alpha 128) sobre transformer Qwen2.5-72B |
+| Parametros totales | 72.000 millones (modelo base); adaptador LoRA de rango 64 sobre todas las capas lineales |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del base Qwen2.5-72B) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | qwen (license: other, license_name: qwen) |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-72B, un transformer denso de 72 000 millones de parametros con atencion completa y una ventana de contexto de 131 072 tokens. El adaptador en si es un LoRA de rango 64 y alpha 128, restringido a capas lineales ("linear-only"), con el llamado "graft0 platform". Se entreno durante 1 epoca sobre el conjunto "terra3k" en el rung r1000, dentro de la fase "difficult-advice" del plan CrossModelStackPlan. Segun la model card, es un adaptador entrenado como "FRESH adapter" sobre una base A1 ya fusionada y congelada, es decir, no se reutilizan los pesos del adaptador A1 durante este segundo entrenamiento, sino que se parte del modelo con A1 fusionado.
+El adaptador se entrena sobre el transformer denso Qwen2.5-72B mediante LoRA con rango 64, alpha 128, aplicado a todas las capas lineales, con tasa de aprendizaje 1e-4, schedule coseno y batch efectivo de 8 secuencias empaquetadas. El entrenamiento se organiza en dos etapas secuenciales: primero una mezcla de ajuste de instrucciones de 13.000 ejemplos durante 2 épocas, y después 1.000 conversaciones de "consejo difícil" generadas por GPT-5.6 Terra durante 1 época. En ambas etapas la pérdida se calcula únicamente sobre los turnos del asistente, y cada adaptador se fusiona en el modelo antes de pasar a la siguiente etapa.
 
-No se especifican en la informacion disponible el numero total de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF, DPO u otras tecnicas de alineacion. Tampoco se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal u otras). El unico dato de proceso es que el rung r3000 "se saturo al 1,1 %", lo que llevo al autor a cambiar de rung, y que existe una "Stage 2 floor gate" como criterio de parada o umbral.
+Una innovación técnica destacable es la "graft" o reparación de las filas no entrenadas del terminador ChatML del modelo base antes de la etapa de ajuste de instrucciones; el parche se almacena en el repositorio como `base_row_patch.safetensors`. El despliegue requiere aplicar dicho parche, fusionar los adaptadores en orden y arrancar el servidor mediante el script `serve_model.sh` del repositorio de código, que utiliza vLLM. No se especifican en la información disponible el número total de tokens de entrenamiento ni la composición detallada del dataset más allá de las cifras citadas.
 
 ## Capacidades
 
-- Generacion de texto: hereda las capacidades del base Qwen2.5-72B (generacion de lenguaje, resumen, redaccion).
-- Razonamiento y matematicas: el base Qwen2.5-72B esta orientado a razonamiento matematico y codigo, segun la documentacion publica del modelo.
-- Generacion de codigo: capacidad heredada del base, no verificada de forma independiente para este adaptador.
-- Tool calling / function calling: no disponible de forma explicita en la ficha; depende de si el base parcheado conserva dichas capacidades.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible para el adaptador; el base es multilingue.
-- Capacidades especiales: ninguna documentada (sin modo thinking, vision ni audio declarados).
-- Composición de adaptadores: capacidad operativa de servir dos adaptadores apilados (A1 y este) sobre una base parcheada mediante el script del autor.
+- Generación de texto y conversación multi-turno heredadas del modelo base Qwen2.5-72B.
+- Ajuste específico para responder a peticiones de "consejo difícil" (difficult advice), según la etapa de entrenamiento descrita.
+- Razonamiento y conocimiento general presumiblemente heredados del base, aunque no se documentan evaluaciones específicas.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada para este adaptador.
+- Capacidades de agente y razonamiento multi-paso: no documentadas para este adaptador.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Investigacion en composicion de adaptadores: este modelo sirve como material de estudio para experimentos de stacking de LoRA sobre bases de gran tamano. Se usaria junto con A1 para reproducir el pipeline del autor y comparar distintas estrategias de apilado.
-- Evaluacion de tecnicas de entrenamiento por "rungs" o etapas: permite analizar como cambia el comportamiento del modelo al entrenar con distintos presupuestos (r1000 frente a r3000) y validar criterios de parada como la saturacion al 1,1 %.
-- Reproduccion de experimentos internos: util para equipos que quieran replicar el plan CrossModelStackPlan y verificar el script `serve_reconstructed.sh` en sus propias infraestructuras.
-- Estudio de adaptadores entrenados sobre bases congeladas: caso practico para medir el efecto de entrenar un adaptador "fresh" sobre una base ya fusionada, frente a entrenar directamente sobre el modelo original.
-- Analisis de comportamiento sobre tareas de "consejo dificil": el nombre del adaptador sugiere un entrenamiento orientado a respuestas de consejo o guia en escenarios complejos, aunque el dataset no esta documentado, por lo que su uso practico queda supeditado a la validacion del propio investigador.
-- Banco de pruebas de infraestructura de inferencia multi-adaptador: sirve para validar despliegues que sirven varios LoRA simultaneamente sobre un modelo de 72B (vLLM con LoRA, por ejemplo) y estudiar latencia y consumo de VRAM.
+- Investigación en alineación por etapas: el adaptador sirve para estudiar cómo una cadena de dos LoRA (instrucciones + consejo difícil) modifica el comportamiento del modelo base, comparando con la etapa intermedia.
+- Replicación de metodologías de Anthropic: útil para grupos que quieran reproducir "Teaching Claude Why" sobre pesos abiertos y analizar diferencias entre modelos cerrados y abiertos.
+- Estudio de reparación de filas de terminador: el parche `base_row_patch.safetensors` permite investigar el efecto de las filas no entrenadas del token de fin de turno ChatML en el comportamiento conversacional.
+- Evaluación de misalignment agéntico: el script de servicio del repositorio apunta a `evaluation/agentic_misalignment`, por lo que el adaptador se emplea en experimentos de desalineación en escenarios agénticos.
+- Docencia y formación: como ejemplo práctico de entrenamiento LoRA con pérdida solo en turnos del asistente y fusión secuencial de adaptadores.
+- Reproducibilidad de figuras: el adaptador se usa en las Figuras 1 y 13 del post del proyecto, por lo que sirve para verificar resultados publicados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente menciona una metrica interna de proceso ("el rung r3000 se saturo al 1,1 %"), que no constituye un benchmark estandar comparable con MMLU, HumanEval, GSM8K u otros. No se debe interpretar dicha cifra como rendimiento de tarea.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Los requisitos vienen dominados por el modelo base Qwen2.5-72B; el adaptador anade un coste marginal (pesos de ~3,4 GB).
-- VRAM estimada para el base (inferencia): ~144 GB en fp16, ~72 GB en int8, ~36-40 GB en int4 (estimaciones, no verificadas para este adaptador concreto).
-- GPU recomendadas: multiples A100 80 GB, H100 80 GB o H200 para servir el modelo en fp16 o int8; configuraciones multi-GPU con tensor parallelism.
-- Consumer GPU: el modelo a 72B no cabe en una sola GPU de consumo en fp16. En cuantizacion int4 podria ajustarse en GPUs con 48 GB (por ejemplo, RTX 6000 Ada) o en configuraciones de 2x24 GB, siempre con margen limitado y sujeto a validacion.
-- Opciones de despliegue: el autor proporciona un script propio (`code/msm_eval/serve_reconstructed.sh`) que sirve los dos adaptadores sobre una base parcheada con ROW_PATCH=1. Para despliegue estandar de LoRA sobre Qwen2.5-72B son aplicables vLLM (con soporte multi-LoRA), TGI o llama.cpp tras fusionar el adaptador en los pesos base.
-- Latencia y throughput: no disponibles.
+- El adaptador LoRA en sí ocupa 3,4 GB en el repositorio, pero requiere cargar el modelo base Qwen2.5-72B completo para inferencia.
+- VRAM estimada para el base en precisión completa (FP16/BF16): aproximadamente 144 GB solo en pesos, más memoria para KV cache y activaciones; se recomienda al menos 160-180 GB.
+- VRAM estimada en cuantización de 8 bits: alrededor de 72 GB de pesos, más overhead.
+- VRAM estimada en cuantización de 4 bits: alrededor de 36-40 GB de pesos, más overhead; cabe en una GPU de 48 GB (A6000, L40S) o en configuraciones multi-GPU consumer.
+- GPU recomendadas: H100 80GB, A100 80GB, o múltiples RTX 4090 (24 GB) en tensor parallel.
+- No cabe en una sola GPU consumer de 24 GB en precisión completa; sí podría caber en 4 bits en una RTX 4090 con cuantización agresiva, aunque el despliegue oficial documentado usa vLLM.
+- Opciones de despliegue: vLLM mediante `serve_model.sh` del repositorio de código (opción documentada); llama.cpp u Ollama no están documentados para este adaptador y requerirían conversión a GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Naturaleza | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen2.5-72B (base) | ~72B | 131K | Modelo denso completo | Qwen (tipo "other") | Publico en Hugging Face |
-| Qwen2.5-72B-Instruct | ~72B | 131K | Denso ajustado por instrucciones | Qwen (tipo "other") | Publico en Hugging Face |
-| Qwen2.5-72B-graft0-a1 | ~72B | 131K | Adaptador LoRA (etapa A1) | no disponible | Publico en Hugging Face |
-| Este modelo (da-e1) | ~72B + LoRA | 131K | Adaptador LoRA (etapa 2) | no disponible | Publico en Hugging Face |
+| Este adaptador (Qwen2.5-72B + LoRA) | 72B base + LoRA | no disponible | qwen | Hugging Face, 7 descargas | Adaptador experimental de investigación |
+| Qwen/Qwen2.5-72B (base) | 72B | no disponible en esta ficha | qwen | Hugging Face, ampliamente disponible | Modelo base sin adaptador |
+| Qwen2.5-72B-Instruct | 72B | no disponible en esta ficha | qwen | Hugging Face | Variante oficial ajustada para instrucciones |
+| Adaptador intermedio `Qwen2.5-72B-instruct-mix` | 72B base + LoRA | no disponible | qwen | Hugging Face | Primera etapa de la cadena, sin consejo difícil |
 
-Datos de rendimiento comparativo: no disponibles. No se dispone de resultados publicados que permitan comparar este adaptador con las alternativas de la misma categoria.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sin licencia declarada: no se especifica si se permite uso comercial; debe consultarse con el autor antes de cualquier uso en produccion.
-- Sin idiomas declarados ni evaluacion multilingue especifica del adaptador.
-- Model card muy escasa: no documenta dataset de entrenamiento, composicion, hiperparametros completos ni objetivo de la fase "difficult-advice".
-- El adaptador requiere una base concreta parcheada (ROW_PATCH) y el apilado con A1 en un orden especifico; usarlo por separado puede no reproducir el comportamiento previsto.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje de esta familia; sin evaluacion publicada no puede acotarse.
-- Sesgos: no documentados; no hay analisis de sesgos disponible.
-- Adopcion practicamente nula (13 descargas, 0 likes): escasa validacion por parte de la comunidad.
-- Artefacto de investigacion: no parece pensado para uso general ni para produccion sin validacion adicional.
+- Es un adaptador de investigación, no un modelo listo para producción; requiere el base Qwen2.5-72B, el parche de filas y la infraestructura del repositorio de código.
+- No se han publicado evaluaciones de sesgo, alucinación ni robustez para este adaptador.
+- El entrenamiento se realizó sobre 1.000 conversaciones generadas por GPT-5.6 Terra, lo que puede introducir sesgos y estilo del modelo generador.
+- La licencia es "qwen" (other), por lo que el uso comercial queda sujeto a los términos de la licencia de Qwen2.5-72B; conviene revisarla antes de cualquier despliegue productivo.
+- El adaptador debe servirse encadenado sobre el adaptador anterior (`Qwen2.5-72B-instruct-mix`); usarlo de forma aislada no reproduce el comportamiento documentado.
+- Los idiomas soportados no están documentados en esta ficha; se heredan presumiblemente del base, pero sin confirmación.
+- El número de descargas (7) y la ausencia de likes sugieren una validación comunitaria muy limitada.
+- El repositorio apunta a evaluación de "agentic misalignment"; los resultados deben interpretarse en ese contexto experimental y no como comportamiento general del modelo.
 
 ## Enlaces
 
-- Hugging Face (este adaptador): https://huggingface.co/SecondLookResearch/Qwen2.5-72B-graft0-a1-terra3k-r1000-da-e1
-- Adaptador A1 (etapa previa): https://huggingface.co/SecondLookResearch/Qwen2.5-72B-graft0-a1
-- Modelo base Qwen2.5-72B: https://huggingface.co/Qwen/Qwen2.5-72B
-- Blog oficial de Qwen2.5: https://qwen.ai/blog?id=qwen2.5
-- Paper de Qwen2.5 (arXiv 2407.10671): https://arxiv.org/abs/2407.10671
-- Ficha tecnica de Qwen2.5-72B (apxml): https://apxml.com/models/qwen2-5-72b
-- Ficha de Qwen2.5-72B (Inferix): https://inferix.co/models/Qwen/Qwen2.5-72B
+- Repositorio del adaptador: https://huggingface.co/SecondLookResearch/Qwen2.5-72B-graft0-a1-terra3k-r1000-da-e1
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-72B
+- Licencia del base: https://huggingface.co/Qwen/Qwen2.5-72B/blob/main/LICENSE
+- Adaptador de la primera etapa: https://huggingface.co/SecondLookResearch/Qwen2.5-72B-instruct-mix
+- Dataset del proyecto: https://huggingface.co/datasets/SecondLookResearch/teaching-qwen-why-data
+- Código del proyecto: https://github.com/uchicago-xlab/TeachingClaudeWhyReplication

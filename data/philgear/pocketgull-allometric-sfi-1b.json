@@ -52,32 +52,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "Scuola universitaria professionale della Svizzera italiana - SUPSI",
-      "url": "https://www.supsi.ch/",
-      "snippet": "SUPSI è una scuola universitaria professionale riconosciuta dalla Confederazione Svizzera. Offre formazioni Bachelor e Master e …"
+      "task": "Allometric Weight & Body Surface Area Dosing",
+      "dataset": "PocketGull Clinical Verification Suite (Inspect AI)",
+      "metric": "Protocol Accuracy",
+      "value": 0.965
     },
     {
-      "title": "Bachelor e Master - SUPSI",
-      "url": "https://www.supsi.ch/bachelor-master-panoramica",
-      "snippet": "La SUPSI offre percorsi Bachelor, Master e Diploma negli ambiti dell’Architettura, edilizia e progettazione, Design, Economia e …"
+      "task": "Allometric Weight & Body Surface Area Dosing",
+      "dataset": "PocketGull Clinical Verification Suite (Inspect AI)",
+      "metric": "HIPAA Safe Harbor Redaction",
+      "value": 0.981
     },
     {
-      "title": "SUPSI - Portale studenti",
-      "url": "https://portalestudenti.supsi.ch/",
-      "snippet": "Da qui avrai accesso diretto all’universo digitale della SUPSI: avrai una panoramica delle informazioni sul tuo corso di laurea, avrai …"
-    },
-    {
-      "title": "SUPSI - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/SUPSI",
-      "snippet": "As a Swiss University of Applied Sciences (Fachhochschule, Haute école specialisée, scuola universitaria professionale), SUPSI is …"
-    },
-    {
-      "title": "Scuola universitaria professionale della Svizzera italiana",
-      "url": "https://it.wikipedia.org/wiki/Scuola_universitaria_professionale_della_Svizzera_italiana",
-      "snippet": "Come scuola professionale la SUPSI è orientata alla formazione professionale e alla ricerca applicata e in base alla legge cantonale …"
+      "task": "Allometric Weight & Body Surface Area Dosing",
+      "dataset": "PocketGull Clinical Verification Suite (Inspect AI)",
+      "metric": "ISMP Safety Audit Rate",
+      "value": 0.97
     }
-  ]
+  ],
+  "sources": []
 }

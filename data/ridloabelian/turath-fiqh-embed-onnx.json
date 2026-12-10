@@ -5,7 +5,7 @@
   "author": "ridloabelian",
   "url": "https://huggingface.co/ridloabelian/turath-fiqh-embed-onnx",
   "created_at": "2026-12-04T15:13:30.000Z",
-  "updated_at": "2026-12-04T15:14:40.000Z",
+  "updated_at": "2026-12-09T23:37:28.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",
@@ -37,10 +37,11 @@
     "base_model:intfloat/multilingual-e5-small",
     "base_model:quantized:intfloat/multilingual-e5-small",
     "license:mit",
+    "model-index",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 193,
+  "downloads_30d": 215,
   "trending_score": 0,
   "parameters": 117653760,
   "parameters_human": "117.7M",
@@ -60,6 +61,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Trilingual Cross-Lingual Islamic Retrieval (384d INT8 ONNX)",
+      "dataset": "Surah-Disjoint Quran & Book-Disjoint Hadith + Zero-Shot Fiqh/Turath",
+      "metric": "Quran Held-Out Surah ID->AR MRR@10 (INT8 384d)",
+      "value": 0.9109
+    },
+    {
+      "task": "Trilingual Cross-Lingual Islamic Retrieval (384d INT8 ONNX)",
+      "dataset": "Surah-Disjoint Quran & Book-Disjoint Hadith + Zero-Shot Fiqh/Turath",
+      "metric": "Quran Held-Out Surah EN->AR MRR@10 (INT8 384d)",
+      "value": 0.8856
+    },
+    {
+      "task": "Trilingual Cross-Lingual Islamic Retrieval (384d INT8 ONNX)",
+      "dataset": "Surah-Disjoint Quran & Book-Disjoint Hadith + Zero-Shot Fiqh/Turath",
+      "metric": "Sahih Bukhari/Muslim Held-Out EN->AR MRR@10 (INT8 384d)",
+      "value": 0.9158
+    },
+    {
+      "task": "Trilingual Cross-Lingual Islamic Retrieval (384d INT8 ONNX)",
+      "dataset": "Surah-Disjoint Quran & Book-Disjoint Hadith + Zero-Shot Fiqh/Turath",
+      "metric": "Sahih Bukhari/Muslim Held-Out ID->AR MRR@10 (INT8 384d)",
+      "value": 0.8444
+    },
+    {
+      "task": "Trilingual Cross-Lingual Islamic Retrieval (384d INT8 ONNX)",
+      "dataset": "Surah-Disjoint Quran & Book-Disjoint Hadith + Zero-Shot Fiqh/Turath",
+      "metric": "Zero-Shot fiqh-muashir AR->ID MRR@10 (INT8 384d)",
+      "value": 0.8054
+    },
+    {
+      "task": "Trilingual Cross-Lingual Islamic Retrieval (384d INT8 ONNX)",
+      "dataset": "Surah-Disjoint Quran & Book-Disjoint Hadith + Zero-Shot Fiqh/Turath",
+      "metric": "Zero-Shot turath-graph Masalah ID->EN MRR@10 (INT8 384d)",
+      "value": 0.9306
+    }
+  ],
   "sources": []
 }

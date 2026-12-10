@@ -2,108 +2,104 @@
 
 ## Resumen
 
-Mamb2_8B_Recall_SQ3.25 es un adaptador de tipo Resurface, junto con su tabla de calibracion y su runtime personalizado, publicado por el usuario EndlessChasing sobre el modelo base `nvidia/mamba2-8b-3t-4k`, un transformer de estado (state space model, SSM) de 8.000 millones de parametros con arquitectura Mamba2 entrenado por NVIDIA sobre 3 billones de tokens. El adaptador anade una etapa de lectura (readout) entrenada especificamente para recuperar capacidad de recall sobre un estado recurrente previamente cuantizado a 3,25 bits por coordenada, sin modificar los pesos del modelo base, que siguen en FP16.
+Mamb2_8B_Recall_SQ3.25 es un adaptador experimental publicado por el usuario EndlessChasing sobre el modelo base nvidia/mamba2-8b-3t-4k, un transformer de estado (state-space model) de 8.000 millones de parametros desarrollado por NVIDIA. No se trata de un checkpoint independiente: el repositorio distribuye un adaptador "Resurface", una tabla de calibracion, un runtime personalizado y la evidencia de evaluacion, mientras que los pesos del modelo base deben descargarse por separado desde NVIDIA y permanecen en FP16.
 
-El problema que aborda es el coste de memoria del estado recurrente persistente en modelos SSM. La cuantizacion del estado a SQ3.25 reduce la cache recurrente y la tabla estatica asociada a 27,1797 MiB por secuencia en batch uno, un 76,64 % menos que la cache S16 archivada de 116,3750 MiB, pero degrada drasticamente la recuperacion de informacion (de 146/384 a 32/384 en multi-key recall). El adaptador Resurface, entrenado desde cero sobre la base ya cuantizada, recupera 271/384 (70,57 %) en esa misma prueba y mejora la perplejidad un 4,0387 % respecto a la base Q3.25 fija, a cambio de 2,31 MB adicionales de parametros FP16.
+El objetivo tecnico del proyecto es la cuantizacion del estado recurrente (no de los pesos) a 3,25 bits por elemento, combinada con un adaptador entrenado para recuperar la capacidad de recall que se pierde al comprimir el estado. Segun la model card, el adaptador reduce la perplejidad en el split de test oficial de WikiText-2 de 8,11328914 a 7,77130287 (un 4,2151 % de mejora) y eleva la metrica sintetica de recall "normal MK" del 8,33 % al 70,57 % sobre 384 prompts.
 
-Es relevante ahora porque demuestra que la cuantizacion agresiva del estado recurrente puede compensarse con un adaptador ligero y un runtime a medida, en lugar de mantener el estado completo en precision alta. Se distribuye como adaptador mas evidencia de verificacion, no como checkpoint autonomo: requiere descargar aparte el modelo base de NVIDIA y usar un runtime propio, incompatible con `from_pretrained` de Transformers o PEFT.
+Es relevante ahora porque explora una via poco habitual en la literatura de eficiencia: comprimir el estado recurrente de un SSM en lugar de los pesos, algo especialmente critico en modelos Mamba donde el estado crece con la longitud de contexto. El proyecto es de nicho, con 12 descargas y sin likes, y su licencia GPL-3.0 condiciona fuertemente su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mamba2 (state space model) con adaptador de lectura Resurface |
-| Parametros totales | 8.000 millones en el modelo base `nvidia/mamba2-8b-3t-4k`; el adaptador aporta 1.154.104 parametros FP16 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 4.096 tokens segun el nombre del checkpoint base; la evaluacion publicada usa ventanas de hasta 2.048 tokens predichos |
-| Tipos de cuantizacion | Estado recurrente SQ3.25: 32 coordenadas INT8 + 32 INT4 + 64 de acarreo cero por fila de 128 coordenadas, mas dos escalas FP16 (3,25 bits por coordenada incluyendo escalas). Los pesos del modelo permanecen en FP16 |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | Mamba2 (state-space model) sobre nvidia/mamba2-8b-3t-4k; el adaptador Resurface se acopla al estado recurrente |
+| Parametros totales | 8.000 millones (modelo base); el adaptador y la tabla de calibracion son adicionales y de tamano no especificado |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | ventanas de evaluacion de hasta 2.048 tokens predichos; la longitud de contexto nativa del base no se detalla en la informacion disponible |
+| Tipos de cuantizacion | estado recurrente empaquetado a 3,25 bits (codec StatePPLQuantV10 32/32/64); pesos del modelo en FP16 |
+| Idiomas soportados | ingles (en) |
 | Licencia | GPL-3.0 |
-| Formato de pesos | no disponible en safetensors ni GGUF; checkpoint base PyTorch/Megatron (`release/mp_rank_00/model_optim_rng.pt`) mas fichero de adaptador serializado de 2.375.743 bytes y runtime propio |
+| Formato de pesos | adaptador y tabla en el repositorio (formato exacto no disponible); requiere runtime personalizado, no es un paquete `from_pretrained` de Transformers/PEFT |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `nvidia/mamba2-8b-3t-4k` es un SSM puro de tipo Mamba2, sin atencion, con estado recurrente y cache convolucional. Sobre el, este repositorio aplica dos cambios: por un lado, el estado recurrente se almacena en formato SQ3.25, donde cada fila de 128 coordenadas se descompone en 32 coordenadas INT8, 32 INT4 y 64 con acarreo cero, acompanadas de dos escalas FP16, lo que da 52 bytes por fila. El runtime personalizado usa ese acarreo empaquetado en todos los tokens, incluido el procesado del prompt. La tabla de coordenadas seleccionadas se fija antes del entrenamiento del adaptador.
+El modelo base es un Mamba2 de NVIDIA entrenado con 3 billones de tokens y contexto de 4.096 tokens (segun el identificador mamba2-8b-3t-4k). Mamba2 sustituye la atencion por un mecanismo de espacio de estados selectivo con estructura de matrices semiseparables, lo que da un coste lineal en la longitud de secuencia. Sobre ese base congelado, este repositorio aplica una cuantizacion del estado recurrente a 3,25 bits mediante el codec StatePPLQuantV10 con configuracion 32/32/64, que re-cuantiza el carry tras cada token y calcula en FP16 con logits en FP32.
 
-El adaptador Resurface se entreno desde cero sobre la base cuantizada fija, no sobre el modelo original en precision completa, y es distinto del adaptador Mamb2_8B_Recall original. Segun la model card, la mejora frente a la base Q3.25 fija es de 242 ganancias emparejadas y tres regresiones, con un intervalo de confianza bootstrap del 95 % para el cambio en multi-key recall de [+57,2917, +67,1875] puntos porcentuales. No se detalla en la informacion disponible el numero de tokens ni la composicion exacta del dataset de entrenamiento del adaptador, aunque el dataset asociado declarado es `Salesforce/wikitext`. El entrenamiento del adaptador se cita con un presupuesto de 1.536 pasos en el material del repositorio de GitHub asociado. No se menciona RLHF ni DPO.
+El adaptador Resurface se entrena de forma especifica sobre el base ya cuantizado y congelado, con el proposito de compensar la perdida de informacion del estado comprimido. Segun la model card, el entrenamiento uso datos oficiales de TRAIN de WikiText-2, separados del test. No se documentan en la informacion disponible el numero de tokens de entrenamiento del adaptador, la composicion exacta del dataset ni si hubo RLHF o DPO. La evaluacion se realizo con el checkpoint fijado antes de medir el test, sin seleccion guiada por test, aunque el autor advierte que experimentos previos del proyecto (2.7B y E8/W5) si usaron texto de test de WT2, por lo que el test no es virgen para todo el proyecto.
 
 ## Capacidades
 
-- Generacion de texto autorregresiva en ingles sobre arquitectura Mamba2, orientada a casos donde el coste de memoria del estado recurrente es critico.
-- Recuperacion de informacion a largo plazo dentro de la secuencia (multi-key recall) con un 70,57 % de acierto normal en la prueba publicada, frente al 8,33 % de la base Q3.25 sin adaptador.
-- Procesado de contexto en ventanas de hasta 2.048 tokens predichos durante la evaluacion, con reinicio de cache entre ventanas.
-- Ejecucion con estado persistente reducido: 27,1797 MiB de cache mas tabla por secuencia en batch uno, mas 2,3082 MB de adaptador si se contabiliza aparte.
-- Soporte de tool calling: no disponible.
+- Generacion de texto autoregresiva en ingles sobre el base Mamba2-8B.
+- Modelado de lenguaje con estado recurrente comprimido: mantiene calidad cercana al base sin adaptador y mejora la perplejidad con el adaptador activo.
+- Recall de informacion en contexto: la metrica MK pasa de 32/384 a 271/384 con el adaptador, lo que indica mejor recuperacion de contenido previo en la ventana.
+- Inferencia con estado persistente de bajo coste: 27,1797 MiB por secuencia a batch uno para estado y tablas.
+- Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no, solo ingles.
-- Capacidades especiales: modo thinking, vision o audio no disponibles.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Capacidades especiales: cuantizacion de estado recurrente, adaptador de recall, runtime personalizado y auditoria CPU de la evaluacion.
 
 ## Casos de uso
 
-- Despliegue de SSM con estado comprimido en servidores con VRAM limitada: el modelo permite mantener la cache recurrente por secuencia en 27,1797 MiB frente a los 116,3750 MiB del estado S16, lo que multiplica el numero de secuencias concurrentes que caben en la misma GPU para tareas de generacion de texto en ingles.
-- Investigacion en cuantizacion de estado recurrente: sirve como referencia reproducible para medir el impacto de SQ3.25 sobre la perplejidad y el recall, ya que incluye scripts de verificacion (`scripts/release_state_resurface_v11.py`) que comprueban ficheros y sumas de comprobacion sin necesidad de CUDA.
-- Evaluacion de tecnicas de adaptacion post-cuantizacion: el adaptador Resurface permite estudiar si un readout ligero de 1,15 millones de parametros puede compensar la perdida de informacion de un estado cuantizado a 3,25 bits.
-- Modelado de lenguaje en dominios de codigo abierto con licencia GPL-3.0: util para proyectos que ya distribuyen bajo esa licencia y necesitan un generador de texto con huella de memoria reducida.
-- Generacion de texto de contexto medio (hasta 2.048 tokens por ventana) en ingles: adecuado para resumen, continuacion de texto o respuestas cortas donde no se requiere razonamiento multi-paso.
-- Auditoria y replicacion de resultados: al incluir evidencia cruda (`release/full_comparison.json`, `release/full_audit.json`) y un verificador de biblioteca estandar, encaja en flujos de validacion de artefactos de investigacion antes de integrarlos en produccion.
-- Prototipado de runtimes personalizados para Mamba2: el paquete incluye el codigo de runtime y las dependencias exactas (PyTorch 2.11.0+cu128, Triton 3.6.0, Mamba-SSM 2.3.2.post1) para reproducir el entorno medido en una RTX PRO 6000 Blackwell Server Edition.
+- Investigacion en eficiencia de SSM: permite estudiar como afecta la compresion del estado recurrente a la perplejidad y al recall, comparando las dos ramas (con y sin adaptador) sobre el mismo base congelado.
+- Despliegue con memoria de estado reducida: en escenarios de batch uno y secuencias largas, el estado comprimido de 27,1797 MiB por secuencia reduce la huella frente a un estado en FP16, util en entornos con VRAM ajustada.
+- Evaluacion de tecnicas de recuperacion de recall: el adaptador sirve como referencia para medir cuanto recall se recupera tras cuantizar el estado, con protocolo reproducible y artefactos de auditoria.
+- Reproduccion de resultados: los ficheros comparison.json, without_resurface.json, resurface.json y cpu_audit_v1.json permiten verificar cobertura de tokens, aritmetica de NLL/PPL y bindings de pesos sin recalcular logits en GPU.
+- Prototipado de runtimes personalizados: el repositorio incluye runtime propio, util para integrar codecs de cuantizacion de estado en pipelines de inferencia no estandar.
+- Analisis de degradacion por cuantizacion: comparar la rama sin adaptador (PPL 8,11328914) con la adaptada (7,77130287) ayuda a decidir si merece la pena el coste del adaptador en un producto concreto.
+- Base para experimentos de memoria larga: aunque el contexto evaluado es de 2.048 tokens por ventana, el enfoque es aplicable a modelos de estado donde el coste de memoria crece con la secuencia.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card son los siguientes. La perplejidad se mide sobre 130 ventanas de reinicio de hasta 2.048 tokens predichos, con 264.764 objetivos de la particion de validacion fijada de WikiText-2. El multi-key recall normal (MK) usa 384 indicaciones normales y 384 indicaciones de diagnostico emparejadas con el objetivo eliminado; ambas configuraciones Q3.25 coinciden con el objetivo eliminado 0/384 veces, por lo que no es una metrica de abstencion.
+| Configuracion | WikiText-2 test PPL | WikiText-2 validacion PPL | Normal MK | N=16 | N=64 |
+|---|---:|---:|---:|---:|---:|
+| S16 original (referencia archivada) | no disponible | 7,334322057221965 | 146/384 (38,02 %) | no disponible | no disponible |
+| Q3.25 sin adaptador | 8,11328914 | 8,186186562837207 | 32/384 (8,33 %) | 30/192 | 2/192 |
+| Q3.25 + Resurface | 7,77130287 | 7,855569605864836 | 271/384 (70,57 %) | 181/192 | 90/192 |
+| Q3.25 tras retirar adaptador | no disponible | 8,186186562837207 | 32/384 (8,33 %) | 30/192 | 2/192 |
 
-| Configuracion | WikiText-2 validacion PPL | MK normal | N=16 | N=64 |
-|---|---:|---:|---:|---:|
-| S16 original, referencia archivada | 7,334322057221965 | 146/384 (38,02 %) | no disponible | no disponible |
-| Estado Q3.25 fijo, sin adaptador | 8,186186562837207 | 32/384 (8,33 %) | 30/192 | 2/192 |
-| Q3.25 + Resurface publicado | 7,855569605864836 | 271/384 (70,57 %) | 181/192 | 90/192 |
-| Q3.25 tras eliminar el adaptador | 8,186186562837207 | 32/384 (8,33 %) | 30/192 | 2/192 |
-
-Frente a la base Q3.25 fija, el adaptador mejora la PPL un 4,0387 % y el MK normal 62,2396 puntos porcentuales. La PPL sigue siendo un 7,11 % superior a la referencia S16 archivada, que no se volvio a ejecutar en este experimento. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
+El test oficial cubre 300.963 objetivos next-token en 147 ventanas de reset, con la ultima ventana de 1.955 objetivos. El adaptador mejora la PPL agrupada un 4,2151 % en test y un 4,0387 % en validacion, y el cambio en MK tiene un intervalo bootstrap del 95 % de [+57,2917, +67,1875] puntos porcentuales, con 242 mejoras pareadas y tres regresiones. La PPL de validacion con adaptador sigue siendo un 7,11 % superior a la referencia S16 archivada, que no se reejecuto en este experimento.
 
 ## Requisitos de hardware
 
-- Pesos del modelo base en FP16: 16.474,0 MB (16,4740 GB) de payload de tensores, sin contar memoria temporal ni reserva del asignador.
-- Cache recurrente mas tabla estatica por secuencia en batch uno: 27,1797 MiB. Con el adaptador aparte, 29,3810 MiB.
-- VRAM total estimada para inferencia: no disponible de forma explicita; la model card aclara que las cifras de cache y tabla son payloads de tensores y no requisitos totales de memoria de GPU.
-- GPU del entorno medido: RTX PRO 6000 Blackwell Server Edition.
-- GPU recomendadas: no se especifican en la informacion disponible; por tamano del checkpoint base en FP16 (16,47 GB de pesos) haria falta una GPU con al menos esa capacidad mas margen para activaciones y reserva del asignador.
-- Compatibilidad con GPU de consumo: no confirmada; un unico modelo de 8B en FP16 de 16,47 GB no encaja en GPUs de 8 o 12 GB, y no se documenta una variante cuantizada de pesos.
-- Opciones de despliegue: runtime personalizado incluido en el repositorio, con Mamba-SSM 2.3.2.post1, PyTorch 2.11.0+cu128 y Triton 3.6.0. La model card indica explicitamente que no es un paquete `from_pretrained` de Transformers ni de PEFT, y no menciona vLLM, llama.cpp, Ollama ni TGI.
-- Entorno medido: Linux, Python 3.10.12, PyTorch 2.11.0+cu128, Triton 3.6.0, Mamba-SSM 2.3.2.post1, NumPy 1.26.4, datasets 4.8.5, SentencePiece 0.2.1.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base de 8B en FP16 requiere del orden de 16 GB solo para pesos, mas el estado comprimido de 27,1797 MiB por secuencia a batch uno.
+- GPU recomendadas: no disponible en la informacion proporcionada; por tamano del base, cabria esperar A100, H100 o RTX 4090, pero no se confirma.
+- Cabe en GPU consumer: no confirmado; depende del runtime personalizado y del soporte de Mamba2 en la pila elegida.
+- Opciones de despliegue: runtime personalizado incluido en el repositorio; no es compatible con `from_pretrained` de Transformers/PEFT. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La evaluacion se realizo en FP16 con logits FP32 y re-cuantizacion del carry tras cada token, lo que anade coste por token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Estado persistente | Recall / calidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Mamb2_8B_Recall_SQ3.25 | 8.000 M base + 1,15 M adaptador | 4.096 tokens (nombre del checkpoint) | 27,1797 MiB por secuencia | PPL WikiText-2 7,8556; MK 271/384 | GPL-3.0 | Adaptador y runtime propio; requiere base NVIDIA aparte |
-| Mamb2_8B_Recall | 8.000 M base + adaptador | 4.096 tokens | no disponible | no disponible en la informacion recogida | GPL-3.0 | Adaptador y runtime propio en Hugging Face |
-| nvidia/mamba2-8b-3t-4k | 8.000 M | 4.096 tokens | S16, 116,3750 MiB por secuencia (referencia archivada) | PPL WikiText-2 7,3343 (S16 archivado) | no disponible en la informacion recogida | Checkpoint PyTorch/Megatron de NVIDIA |
-| Qwen/Qwen3-8B | 8.000 M (transformer denso) | no disponible en la informacion recogida | no aplica (atencion con cache KV) | no disponible | no disponible en la informacion recogida | Pesos y tokenizer en Hugging Face |
+| Modelo | Parametros | Contexto | PPL WikiText-2 test | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| Mamb2_8B_Recall_SQ3.25 (con adaptador) | 8B + adaptador | ventanas de 2.048 tokens evaluadas | 7,77130287 | GPL-3.0 | adaptador en HF, base aparte |
+| nvidia/mamba2-8b-3t-4k (base sin cuantizar) | 8B | 4.096 tokens (segun identificador) | no disponible | no disponible | Hugging Face |
+| Mamb2_8B_Recall (adaptador original) | 8B + adaptador | no disponible | no disponible | no disponible | Hugging Face |
 
-Las cifras de PPL entre Mamb2_8B_Recall_SQ3.25 y la referencia S16 corresponden a ejecuciones distintas y no se volvieron a medir en el mismo experimento.
+La comparacion con modelos de atencion de 7-8B (Llama, Mistral, Qwen) no resulta directa: la PPL de WikiText-2 no es comparable entre tokenizadores distintos, y no se aportan resultados de MMLU, HumanEval ni GSM8K. La referencia interna mas util es la S16 archivada, con PPL de validacion 7,3343 frente a 7,8556 del adaptador actual.
 
 ## Limitaciones y advertencias
 
-- No es un checkpoint autonomo: la model card lo describe como adaptador, tabla de calibracion y runtime personalizado, y exige descargar aparte `nvidia/mamba2-8b-3t-4k`. No funciona como modelo de 3,25 bits en pesos ni como paquete `from_pretrained` de Transformers o PEFT.
-- La cuantizacion SQ3.25 afecta al estado recurrente, no a los pesos, que siguen en FP16 y ocupan 16,47 GB.
-- Idioma limitado a ingles. No hay soporte multilingue documentado.
-- La PPL con adaptador (7,8556) sigue siendo un 7,11 % superior a la referencia S16 archivada (7,3343), que no se volvio a ejecutar, por lo que la comparacion entre ambas no esta confirmada en condiciones identicas.
-- La etiqueta `inference: false` en la model card indica que no se puede ejecutar directamente con las herramientas estandar; se requiere el runtime propio y las dependencias exactas.
-- La licencia GPL-3.0 impone obligaciones de copyleft sobre el software derivado; conviene revisar su compatibilidad antes de integrarlo en productos propietarios.
-- No hay datos publicados de latencia, throughput, sesgos ni tasas de alucinacion en la informacion disponible.
-- La evaluacion de recall usa 384 indicaciones normales y 384 de control; el tamano muestral es limitado y la metrica no equivale a un benchmark de razonamiento o de conocimiento general.
-- Las cifras de memoria son payloads de tensores y excluyen computo temporal, reserva del asignador y estado de entrenamiento; no deben interpretarse como requisitos totales de VRAM.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y su tamano declarado es de 0,0 GB, por lo que la adopcion y el soporte de la comunidad son, de momento, inexistentes.
+- No es un checkpoint autonomo: requiere descargar nvidia/mamba2-8b-3t-4k por separado y usar el runtime personalizado; no funciona con `from_pretrained` estandar.
+- La cuantizacion a 3,25 bits afecta al estado recurrente, no a los pesos; los pesos siguen en FP16, por lo que el ahorro de memoria es parcial.
+- Solo soporta ingles segun la model card.
+- Licencia GPL-3.0: impone obligaciones de copyleft que pueden impedir su integracion en productos propietarios; revisar con asesoria legal antes de uso comercial.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; la metrica MK mide recall, no veracidad.
+- El test de WikiText-2 no es virgen para todo el proyecto, ya que experimentos previos usaron texto de test; la contaminacion por preentrenamiento del modelo base y la duplicacion entre splits no se han auditado.
+- La evaluacion MK historica no se reejecuto para la actualizacion de test; los resultados de recall y de PPL provienen de mediciones distintas.
+- La PPL con adaptador sigue un 7,11 % por encima de la referencia S16, por lo que la compresion no es gratuita en calidad.
+- Proyecto de muy baja adopcion (12 descargas, 0 likes) y sin resultados de benchmarks estandar de razonamiento o codigo.
+- El estado persistente de 27,1797 MiB por secuencia se mide a batch uno; el comportamiento a batch mayor no se documenta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/EndlessChasing/Mamb2_8B_Recall_SQ3.25
-- Adaptador original de la familia: https://huggingface.co/EndlessChasing/Mamb2_8B_Recall
-- Repositorio GitHub asociado: https://github.com/EndlessChasing/mamb2_8B_Recall
 - Modelo base: https://huggingface.co/nvidia/mamba2-8b-3t-4k
-- Resultados completos citados en la model card: `docs/STATE_RESURFACE_V11_RESULTS.md`
-- Comparacion cruda: `release/full_comparison.json`
-- Auditoria completa: `release/full_audit.json`
-- Dataset de referencia: https://huggingface.co/datasets/Salesforce/wikitext
+- Adaptador original de la familia: https://huggingface.co/EndlessChasing/Mamb2_8B_Recall
+- Dataset de evaluacion: https://huggingface.co/datasets/Salesforce/wikitext
+- Comparacion de evaluacion: evaluation/wt2_test_v1/comparison.json (en el repositorio del modelo)
+- Rama sin adaptador: evaluation/wt2_test_v1/without_resurface.json (en el repositorio del modelo)
+- Rama con adaptador: evaluation/wt2_test_v1/resurface.json (en el repositorio del modelo)
+- Auditoria CPU: evaluation/wt2_test_v1/cpu_audit_v1.json (en el repositorio del modelo)
+- Guia de reproduccion: evaluation/wt2_test_v1/README.md (en el repositorio del modelo)
+- Protocolo de test congelado: docs/SQ325_V11_WT2_TEST_V1_PROTOCOL.md (en el repositorio del modelo)
+- Inventario de evidencias: evaluation/wt2_test_v1/inventory.json (en el repositorio del modelo)

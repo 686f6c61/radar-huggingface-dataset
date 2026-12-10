@@ -224,7 +224,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 7,
+  "downloads_30d": 10,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -242,31 +242,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ARNAQUE TRANSAVIA - Avion - Forum Que Choisir",
-      "url": "https://forum.quechoisir.org/arnaque-transavia-t191901.html",
-      "snippet": "Sep 1, 2015 · Attention, transavia pratique le sur booking. Vous réservez sans savoir que vous êtes un excédent et si à votre arriver …"
-    },
-    {
-      "title": "Arnaque au bagage cabine chez Transavia - Forum Que Choisir",
-      "url": "https://forum.quechoisir.org/arnaque-au-bagage-cabine-chez-transavia-t278239.html",
-      "snippet": "Aug 22, 2020 · Arnaque au bagage cabine chez Transavia Messagepar VaixellDe58 » sam. août 22, 2020 11:26 am Ayant avant …"
-    },
-    {
-      "title": "Vliegen met een besmettelijke ziekte: mag dat? - Radar",
-      "url": "https://radar.avrotros.nl/artikel/vliegen-met-een-besmettelijke-ziekte-mag-dat-2387",
-      "snippet": "Jul 29, 2017 · Zo zegt Transavia dat er een medische verklaring moet zijn waarin staat 'dat de ziekte zich niet meer in de …"
-    },
-    {
-      "title": "Niet naast elkaar gezet in vliegtuig: mag dat? - Radar",
-      "url": "https://radar.avrotros.nl/artikel/niet-naast-elkaar-gezet-in-vliegtuig-mag-dat-27359",
-      "snippet": "Aug 1, 2018 · Het merendeel van de pollrespondenten (53%) is bereid de vliegtuigmaatschappij extra te betalen voor een stoel naast …"
-    },
-    {
-      "title": "ATTENTION AUX MODIFICATION DES DATE DE VOL CHEZ …",
-      "url": "https://forum.quechoisir.org/attention-aux-modification-des-date-de-vol-chez-transavia-t268007.html",
-      "snippet": "Oct 22, 2018 · A l'arrivée Transavia facture l'écart positif sur le prix du billet aller et par contre ne fait pas bénéficier de l'écart négatif …"
-    }
-  ]
+  "sources": []
 }

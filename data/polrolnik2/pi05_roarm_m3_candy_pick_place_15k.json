@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "RoArm-M3 - Waveshare Wiki",
-      "url": "https://www.waveshare.com/wiki/RoArm-M3",
-      "snippet": "The RoArm-M3 series achieves an excellent balance in multiple dimensions such as lightweight, ease of use, scalability, and open innovation. It is a multifunctional robotic arm that integrates intelligent control, human-computer interaction, and customizable development."
-    },
-    {
-      "title": "5 + 1 DOF High-Torque Serial Bus Servo Robotic Arm Kit, Based On ESP32 ...",
-      "url": "https://www.waveshare.com/roarm-m3.htm",
-      "snippet": "RoArm-M3 series achieves an excellent balance between lightweight, user-friendliness, expandability, and open innovation, it is a multi-functional robotic arm that integrates intelligent control, human-machine interaction, and customizable development."
-    },
-    {
-      "title": "GitHub - EffectsMachine/roarm-m3: 5+1DOF Robotic Arm",
-      "url": "https://github.com/EffectsMachine/roarm-m3",
-      "snippet": "5+1DOF Robotic Arm. Contribute to EffectsMachine/roarm-m3 development by creating an account on GitHub."
-    },
-    {
-      "title": "‎Google Gemini",
-      "url": "https://gemini.google.com/",
-      "snippet": "Get assistance with writing, planning, learning, and more from Google AI."
-    },
-    {
-      "title": "makermods/pi05_metal_pick_place_lora · Hugging Face",
-      "url": "https://huggingface.co/makermods/pi05_metal_pick_place_lora",
-      "snippet": "Instructions to use makermods/pi05_metal_pick_place_lora with libraries, inference providers, notebooks, and local apps. Follow these links to get started. Libraries LeRobot How to use makermods/pi05_metal_pick_place_lora with LeRobot: Notebooks Google Colab Kaggle Model Card for pi05 Model Details Inputs & Outputs Training Dataset Training Configuration How to Get Started with the Model Run ..."
-    }
-  ]
+  "sources": []
 }

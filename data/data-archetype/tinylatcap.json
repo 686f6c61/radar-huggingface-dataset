@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "data-archetype/tinylatcap",
+  "slug": "data-archetype-tinylatcap",
+  "author": "data-archetype",
+  "url": "https://huggingface.co/data-archetype/tinylatcap",
+  "created_at": "2026-12-07T01:14:36.000Z",
+  "updated_at": "2026-12-09T11:54:57.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-text",
+  "library": "tinylatcap",
+  "languages": [],
+  "tags": [
+    "tinylatcap",
+    "safetensors",
+    "image-captioning",
+    "image-to-text",
+    "layout",
+    "pytorch",
+    "base_model:Qwen/Qwen3-0.6B-Base",
+    "base_model:adapter:Qwen/Qwen3-0.6B-Base",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 61,
+  "trending_score": 0,
+  "parameters": 174058880,
+  "parameters_human": "174.1M",
+  "storage_bytes": 1060151200,
+  "storage_human": "1.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-0.6B-Base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "data-archetype/tinylatcap · Hugging Face",
+      "url": "http://go/v1/ASw7TPqonraaaxr27AE0KxYFaeL-DMcN2_IR6tLKgMsBHjl00bouEwwZUyxpyrjGFMSpwFSQdZaSATd2fTZ6qbf2FWYxbkIqG3BrrKc4DyCmNQEao7bsQMgAu4yElRITLUDm5JOq6BTSAU8ZwZH5Jn6JNNcQrwfufULOeWmA0sXpYV42RNRio8QX51mQ0Cvu2lJXjEv1UDQFlbNwwwPjQ3kNBg",
+      "snippet": "It is an indie model, trained on a single GPU on a dataset of around 25 million image-caption pairs, with captions and layouts written by highly rated…"
+    },
+    {
+      "title": "TinyLatCap - a Hugging Face Space by data-archetype",
+      "url": "http://go/v1/ASw7TPqonraaaxr27AE0KxYFaeL-DMcN2_IR6tLKgSeX0CAPcMfRs99Naym9BqWJyjFPRpKcr-nKsv7k4U840dC7lEbIghVV2nc5fJ0b9s-t6dJMHHRSCh02t-0tzE1WgVojBtDR9guJvHICuQxjOyl1YQNW2DFF1qugkmu4jmfj-70F3P_KBLngcvygAbpRr_tDz36Iro24yzK7hD3UaFx-lqf_VYLXTgI",
+      "snippet": "Upload an image (at least 256 × 256 pixels), pick a format like plain caption, JSON layout, or OCR, and adjust length or sampling settings."
+    }
+  ]
+}

@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Online-Banking - Login",
-      "url": "https://secure.santanderconsumer.at/login/",
-      "snippet": "Online-Banking - Login You need to enable JavaScript to run this app."
-    },
-    {
-      "title": "LiquidAI/LFM2.5-230M · Hugging Face",
-      "url": "https://huggingface.co/LiquidAI/LFM2.5-230M",
-      "snippet": "Instructions to use LiquidAI/LFM2.5-230M with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "Personal | Santander UK",
-      "url": "https://www.santander.co.uk/",
-      "snippet": "Welcome to Santander. We offer current accounts, savings, mortgages, loans, credit cards and much more. Here to help you prosper"
-    },
-    {
-      "title": "LFM2.5-230M: Built to Run Anywhere | Blog | Liquid AI",
-      "url": "https://www.liquid.ai/blog/lfm2-5-230m",
-      "snippet": "Meet LFM2.5-230M, Liquid AI’s smallest model yet: a fast, open-weight foundation model for fine-tuning, edge deployment, tool use, and data extraction."
-    },
-    {
-      "title": "Santander",
-      "url": "https://auth.customerverification.santander.co.uk/login",
-      "snippet": "Log in to Santander's customer verification portal for secure access to your account and online banking services."
-    }
-  ]
+  "sources": []
 }

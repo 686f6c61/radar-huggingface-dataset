@@ -1,0 +1,85 @@
+{
+  "schema": 2,
+  "id": "ptvnck/qwen2.5-3b-agentic-prm-lora",
+  "slug": "ptvnck-qwen2-5-3b-agentic-prm-lora",
+  "author": "ptvnck",
+  "url": "https://huggingface.co/ptvnck/qwen2.5-3b-agentic-prm-lora",
+  "created_at": "2026-12-10T20:01:51.000Z",
+  "updated_at": "2026-12-10T20:02:00.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "process-reward-model",
+    "prm",
+    "reward-model",
+    "agents",
+    "multi-turn",
+    "test-time-scaling",
+    "multi-hop-qa",
+    "qwen2.5",
+    "lora",
+    "en",
+    "dataset:ptvnck/agentic-multihop-prm-mc",
+    "dataset:hotpotqa/hotpot_qa",
+    "dataset:bdsaglam/musique",
+    "base_model:Qwen/Qwen2.5-3B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-3B-Instruct",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 131844073,
+  "storage_human": "132 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-3B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Process Reward Modeling (Trajectory Verification)",
+      "dataset": "Test Rollouts (800 Multi-Turn Trajectories)",
+      "metric": "Trajectory ROC-AUC vs. EM (%)",
+      "value": 78.02
+    },
+    {
+      "task": "Process Reward Modeling (Trajectory Verification)",
+      "dataset": "Test Rollouts (800 Multi-Turn Trajectories)",
+      "metric": "Spearman Correlation vs. F1",
+      "value": 0.4476
+    },
+    {
+      "task": "Test-Time Reranking (Best-of-4 on Matched Test, 200 Qs)",
+      "dataset": "HotpotQA + MuSiQue (Matched Test, 200 Qs)",
+      "metric": "PRM Best-of-4 (last) EM (%)",
+      "value": 28
+    },
+    {
+      "task": "Test-Time Reranking (Best-of-4 on Matched Test, 200 Qs)",
+      "dataset": "HotpotQA + MuSiQue (Matched Test, 200 Qs)",
+      "metric": "PRM Best-of-4 (last) F1 (%)",
+      "value": 37.89
+    }
+  ],
+  "sources": []
+}

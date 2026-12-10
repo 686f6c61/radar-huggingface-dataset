@@ -2,79 +2,100 @@
 
 ## Resumen
 
-`nanites-medieval-gemma4-e2b` es un adaptador LoRA de un modelo de lenguaje multimodal de Google DeepMind, `unsloth/gemma-4-E2B-it`, afinado por Nanite-Labs para conversar en un registro del inglés de finales de la Edad Media (siglo XV). El modelo está diseñado para responder como un caballero o corresponsal inglés de esa época, usando vocabulario periodístico ("thou", "hath", "groat", "good cousin") y frases de 1 a 3 oraciones, sin reproducir inglés medio auténtico.
+Nanite-Labs/nanites-medieval-gemma4-e2b es un adaptador LoRA (QLoRA) sobre el modelo multimodal Gemma-4-E2B-it de Google, afinado por Nanite-Labs para interpretar a un letrado de la Inglaterra tardomedieval, concretamente un escritor de cartas del siglo XV. El modelo no pretende ser un asistente general, sino un personaje conversacional con registro y vocabulario de época, construido a partir de un corpus de cartas y textos anteriores a 1500 (Paston Letters, Chaucer, Gower, Langland, entre otros).
 
-El fine-tuning se realizó con QLoRA sobre un corpus de cartas y versos anteriores a 1500, que incluye la colección CEECS, las cartas de Paston, Chaucer, Gower, Langland, Gawain, Lydgate y Hoccleve. El adaptador se publica bajo licencia Apache 2.0 y es un ajuste únicamente de las capas de lenguaje; la torre de visión del modelo base se descarta. El objetivo es el roleplay histórico y la conversación ambientada, no la precisión factual.
+La relevancia práctica es doble: por un lado demuestra un flujo de trabajo de ajuste fino muy contenido en recursos (QLoRA 4 bits sobre una RTX 4070 Laptop de 8 GB de VRAM, con los embeddings por capa de Gemma-4 congelados en CPU); por otro, sirve como caso de estudio de especialización estilística con datos escasos (232 muestras de entrenamiento). El resultado es un modelo de 4.647.449.856 parámetros totales que solo ha ajustado las capas de lenguaje, descartando la torre de visión del modelo base.
 
-El modelo tiene un tamaño de repositorio de 0.1 GB, ya que solo se distribuye el adaptador. La inferencia requiere cargar el modelo base en 4-bit NF4 y aplicar un parche para congelar los embeddings por capa en CPU. Está pensado para ejecutarse en GPUs con 8 GB de VRAM, como la RTX 4070 Laptop, que es donde se validó el entrenamiento y la inferencia.
+Es importante subrayar que se distribuye únicamente como adaptador PEFT: para usarlo hay que cargar el modelo base y aplicar el adaptador, además de un parche específico para descargar los embeddings a CPU. No es un modelo autónomo ni un asistente de propósito general, y su conocimiento histórico es deliberadamente superficial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma-4-E2B) con adaptador LoRA; la base es multimodal pero solo se ajustan capas de lenguaje |
-| Parametros totales | No disponible (adapter LoRA sobre Gemma-4-E2B; el nombre sugiere ~2B pero no se confirma) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (entrenado con max seq de 512 tokens) |
-| Tipos de cuantizacion | Base con QLoRA 4-bit NF4 + bf16; el adapter no se cuantiza |
-| Idiomas soportados | Ingles (con registro historico del ingles del siglo XV modernizado) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adapter LoRA) |
+| Arquitectura | Transformer decoder-only (Gemma-4), adaptador LoRA sobre capas lineales; sin torre de visión |
+| Parametros totales | 4.647.449.856 (modelo base completo; el adaptador LoRA es una fracción) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (entrenamiento con max seq 512) |
+| Tipos de cuantizacion | QLoRA NF4 en entrenamiento (base 4 bits); inferencia documentada en bfloat16 con base 4 bits |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 (codigo y modelo); datos de entrenamiento no redistribuidos |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA sobre el checkpoint `unsloth/gemma-4-E2B-it`. La arquitectura base es un transformer multimodal de Google, pero el autor eliminó la torre de visión y entrenó únicamente las capas de lenguaje. Se aplicó QLoRA con un base de 4-bit NF4 y una configuración LoRA de r=16 y alpha=32 sobre las proyecciones `q, k, v, o, gate, up, down`. El entrenamiento se ejecutó con `transformers` y `peft`, usando un bucle de entrenamiento personalizado, porque el método `get_peft_model` de unsloth no era compatible con esta arquitectura.
+El modelo base es Gemma-4-E2B-it, un transformer multimodal con embeddings por capa de entrada (`embed_tokens_per_layer`, matriz de 262144 x 8960) y capas con KV compartida (E2B/E4B), lo que obliga a usar `use_cache=True` en inferencia. El ajuste se realizó sobre un repack local de solo texto: se eliminó la torre de visión y se empaquetaron las 245 capas lineales del transformer en NF4. El adaptador LoRA tiene r=16, alpha 32 y se aplica a las proyecciones q, k, v, o, gate, up y down.
 
-Una particularidad técnica es que el modelo base tiene embeddings por capa (`embed_tokens_per_layer`, dimensiones 262144 x 8960), que suponen alrededor de 6.6 GB en GPU. Esta capa se mantiene congelada en CPU mediante un parche en la función de reenvío, mientras que la cabeza de lenguaje (`lm_head`) se separa y se mueve a GPU. Esto permite que secuencias de longitud real quepan en una tarjeta con 8 GB de VRAM. El pico de memoria validado fue de ~6.5 GB tanto en entrenamiento como en inferencia, y el autor recomienda activar `use_cache=True` porque las capas compartidas de KV de los modelos E2B/E4B lo requieren.
-
-El conjunto de datos consta de 50 pares de preguntas y respuestas escritos a mano, más ~200 pares destilados por dos modelos maestros locales (`laguna-xs-2.1` y `ornith`), basados en un corpus parseado de cartas y versos anteriores a 1500. También se incluyen 3 conversaciones multi-turno con 7 muestras progresivas. En total hay 232 muestras de entrenamiento y 25 de validación. Se entrenó durante 2 épocas con batch de 1, gradiente acumulado de 4, tasa de aprendizaje 2e-4 con decaimiento coseno y longitud máxima de secuencia de 512. La pérdida de entrenamiento bajó de 14.2 a ~5.1, y la pérdida de validación final fue de 3.42.
+El entrenamiento usó QLoRA con transformers 5.5.0 y PEFT (LoraConfig estándar), con un bucle de entrenamiento propio porque `get_peft_model` de Unsloth no soporta esta arquitectura. Para caber en 8 GB de VRAM se congelaron los embeddings por capa en CPU con un forward parcheado y se desató el `lm_head` en GPU. Los datos son 50 pares semilla escritos a mano, unos 200 pares destilados por dos profesores locales (laguna-xs-2.1 y ornith) a partir de extractos del corpus, y 3 conversaciones multiturno; en total 232 muestras de entrenamiento y 25 de validación. Se entrenaron 2 épocas con batch 1, acumulación de gradiente 4, learning rate 2e-4 coseno y secuencia máxima de 512, con pérdida de entrenamiento de 14,2 a ~5,1 y pérdida de validación de 3,42.
 
 ## Capacidades
 
-- Generación de texto en ingles con registro historico del siglo XV, usando vocabulario periodistico como "woe worth the weather", "thou", "hath", "groat", "staple" o "good cousin", sin recurrir a ingles medio literal.
-- Conversación multi-turno: el modelo ve los intercambios previos en el contexto gracias a la plantilla de chat de Gemma.
-- Respuestas cortas de 1 a 3 frases, adecuadas para interacciones breves de roleplay o consultas casuales sobre temas como cosechas, lana, pleitos, guerras, matrimonios o el tiempo.
-- No soporta vision: aunque la base es multimodal, la torre de vision se elimina y solo se distribuyen las capas de lenguaje afinadas.
-- No se han documentado capacidades de tool calling, function calling ni razonamiento multi-paso agente en la informacion disponible.
+- Generación de texto conversacional en inglés con registro histórico (vocabulario como "thou", "hath", "groat", "staple", "good cousin").
+- Roleplay de personaje: responde como un escritor de cartas del siglo XV a preguntas de un visitante moderno.
+- Conversación multiturno mediante la plantilla de chat de Gemma-4 (modo no-thinking), con memoria de intercambios previos en contexto.
+- Temáticas cubiertas: gestión de fincas, pleitos y tribunales señoriales, mercado de lana y comercio, guerra y monarquía, vida doméstica, matrimonios, enfermedades, clima y refranes.
+- Generaciones cortas y controladas (1-3 frases), adecuadas para respuestas de personaje.
+- No soporta tool calling ni function calling de forma documentada.
+- No soporta agentes ni razonamiento multi-paso más allá del hilo conversacional.
+- No tiene capacidades de visión, a pesar de que el modelo base es multimodal (la torre de visión no se incluye ni se ajusta).
+- Sin capacidades de audio.
 
 ## Casos de uso
 
-- Chatbot de roleplay historico para videojuegos o experiencias narrativas ambientadas en la Inglaterra del siglo XV, donde el jugador interactua con un personaje ficticio con registro periodistico.
-- Asistente conversacional para museos o centros de interpretacion medieval: los visitantes pueden preguntar por la vida cotidiana, el comercio o la politica y recibir respuestas inmersivas, siempre que se use como recurso creativo y no divulgativo.
-- Generacion de dialogos para novelas interactivas o juegos de rol de mesa, especialmente para bocetos de personajes secundarios con voz historica.
-- Simulacion de correspondencia historica en actividades educativas de literatura inglesa, para ilustrar el lenguaje de la epoca sin citar fuentes reales.
-- Creacion de contenido para redes sociales o canales de divulgacion que usen personajes historicos para amenizar temas de cultura general.
-- Experimentacion con fine-tuning de modelos pequenos en registro linguistico: la ficha documenta el proceso de QLoRA y las tecnicas de offload de embeddings, util como referencia para adaptar modelos Gemma en VRAM limitada.
+- Prototipos de videojuegos y experiencias interactivas históricas: el modelo puede encarnar a un NPC del siglo XV que responde a los jugadores sobre cosechas, pleitos o la guerra en Francia, con un registro coherente y generaciones cortas que encajan en diálogos de ritmo rápido.
+- Instalaciones museísticas y educativas: un visitante formula preguntas a un "corresponsal" medieval y recibe respuestas de 1-3 frases; el bajo coste de inferencia y el tamaño del adaptador facilitan desplegarlo en hardware modesto.
+- Demostración de ajuste fino eficiente: sirve como ejemplo reproducible de QLoRA en 8 GB de VRAM con embeddings descargados a CPU, útil para talleres y cursos sobre PEFT.
+- Generación de material de ambientación: escritores y diseñadores pueden obtener borradores de diálogo con vocabulario de época para novelas, guiones o juegos de rol de mesa.
+- Investigación sobre estilo y registro: permite estudiar cómo un modelo pequeño generaliza un registro estilístico a partir de 232 muestras y qué anacronismos persisten.
+- Chatbot temático para comunidades de historia y recreación: conversación multiturno sobre vida cotidiana y comercio medieval, siempre con la advertencia de que no es una fuente histórica fiable.
+- Pruebas de evaluación de personajes: banco de pruebas para medir consistencia de personaje, deriva estilística y bucles en generaciones largas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la perdida durante el entrenamiento (train loss de 14.2 a ~5.1, val loss de 3.42), que no permite comparar con otros modelos ni con evaluaciones estandar como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta métricas de entrenamiento: pérdida de entrenamiento de 14,2 a aproximadamente 5,1 y pérdida de validación de 3,42 tras 2 épocas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~6.5 GB segun las pruebas del autor, usando el base en 4-bit NF4 y el adaptador cargado encima.
-- GPU recomendada: NVIDIA RTX 4070 Laptop con 8 GB de VRAM fue la plataforma de validacion. Una GPU de escritorio con 8 GB o mas, como una RTX 3060 Ti o RTX 4060, deberia ser suficiente si se aplica el parche de embeddings en CPU.
-- No cabe en GPUs con menos de 8 GB de VRAM sin tecnicas adicionales de offload.
-- Opciones de despliegue: el autor indica cargar el base con `AutoModelForCausalLM.from_pretrained(base, device_map={"":0}, dtype=torch.bfloat16)`, aplicar el parche de congelacion de embeddings de `experts/medieval/train.py` y envolverlo con `PeftModel.from_pretrained`. Debe usarse `use_cache=True`. No se mencionan vLLM, Ollama, TGI ni llama.cpp.
-- Latencia y throughput: no disponibles. El autor no publica mediciones de rendimiento en tiempo de inferencia.
+- VRAM estimada: el autor reporta picos validados de aproximadamente 6,5 GB tanto en entrenamiento como en inferencia con el parche de embeddings en CPU y base en 4 bits.
+- GPU de referencia: NVIDIA RTX 4070 Laptop con 8 GB de VRAM, hardware con el que se entrenó y validó.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más (RTX 3060 Ti/3070/4060 Ti/4070, entre otras), siempre aplicando el parche de descarga de embeddings.
+- GPU profesionales: A100, H100 o L40S permiten cargar el modelo sin el parche de CPU y con mayor holgura de contexto, aunque no hay cifras publicadas de throughput.
+- Opciones de despliegue: transformers 5.5.0 + PEFT (ruta documentada), con `AutoModelForCausalLM.from_pretrained(base, device_map={"":0}, dtype=torch.bfloat16)`, parche de embeddings y `PeftModel.from_pretrained`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI; la arquitectura Gemma-4 con embeddings por capa y KV compartida complica estos backends.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- El adaptador pesa una fracción del repo de 9,4 GB; el grueso corresponde a los pesos del modelo base.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas formales. En la documentacion solo se referencia el modelo base `unsloth/gemma-4-E2B-it`, del que no se detallan especificaciones tecnicas. El adaptador es un caso muy especifico de roleplay historico en ingles, por lo que no se dispone de alternativas comparables en la informacion proporcionada. Si se busca un modelo generalista de este tamano, seria necesario consultar los datos publicos del propio base, que no aparecen en esta ficha.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| nanites-medieval-gemma4-e2b | 4.647.449.856 (base) + adaptador LoRA | no disponible | Roleplay histórico en inglés, solo texto | Apache 2.0 | Adaptador PEFT en Hugging Face |
+| unsloth/gemma-4-E2B-it (base) | ~4.647 millones | no disponible | Asistente multimodal generalista | Gemma (terminos de Google) | Pesos completos en Hugging Face |
+| Modelos de roleplay históricos de la comunidad | variable | variable | Personajes y estilo | variable | variable |
+
+La comparación directa con otros adaptadores de roleplay histórico no está disponible en la información proporcionada. Frente a su base, este modelo sacrifica la torre de visión y la generalidad a cambio de un registro estilístico concreto; frente a modelos generalistas más grandes, gana en coste de despliegue y pierde en conocimiento factual y amplitud de idiomas.
 
 ## Limitaciones y advertencias
 
-- Sesgos y falta de verificacion: el modelo no incluye capa de revision de hechos. Nombres, fechas, lugares y detalles legales son escritura creativa en un registro historico, no historia real.
-- Anacronismos ocasionales: se han observado expresiones modernas como "hold your horses", "audit", "business" o "team". El autor recomienda regenerar la respuesta en estos casos.
-- Generaciones cortas: el modelo responde en 1-3 frases. Si se piden respuestas largas, puede repetirse o caer en bucles.
-- Sin vision: la torre de vision del modelo base se elimina, por lo que no puede procesar imagenes.
-- Sin guardrails: el modelo puede dar consejos en estilo periodistico con confianza. No debe usarse para tomar decisiones reales.
-- Uso comercial: el licenciamiento del codigo y el modelo es Apache 2.0, pero el corpus CEECS no se redistribuye y tiene una licencia de investigacion. Quien quiera reentrenar debe re-obtener los datos mediante los scripts del repositorio.
-- Solo ingles: no hay soporte para otros idiomas.
+- Conocimiento del mundo superficial: los nombres, fechas, lugares y detalles legales son escritura creativa en registro histórico, no historia verificada.
+- Anacronismos ocasionales documentados por el autor ("hold your horses", "audit", "business", "team"); recomienda regenerar para evitarlos.
+- Generaciones cortas por diseño (1-3 frases); las respuestas largas pueden entrar en bucles.
+- Sin capa de verificación factual ni guardarraíles: ofrece consejos de época con seguridad y no deben tomarse como válidos.
+- Solo inglés; no hay soporte multilingüe documentado.
+- Solo texto: la torre de visión del base no se incluye ni se ajusta.
+- Requiere cargar el modelo base y aplicar un parche de embeddings en CPU; no es plug-and-play en backends estándar de inferencia.
+- Licencia Apache 2.0 para código y modelo, pero los datos de entrenamiento no se redistribuyen; el corpus CEECS tiene licencia de investigación y los usuarios deben reobtener los datos por su cuenta.
+- Entrenado con 232 muestras: riesgo alto de sobreajuste al estilo y baja cobertura de temas fuera del dominio.
+- No apto para resolver cuestiones históricas reales ni para citarse como fuente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Nanite-Labs/nanites-medieval-gemma4-e2b
 - Modelo base: https://huggingface.co/unsloth/gemma-4-E2B-it
-- Informacion sobre Gemma 4 de Google DeepMind: https://deepmind.google/models/gemma/gemma-4/
-- Model card oficial de Gemma 4: https://ai.google.dev/gemma/docs/core/model_card_4
+- Corpus of Early English Correspondence Sampler (Oxford Text Archive): no disponible enlace directo en la informacion proporcionada
+- Paston Letters, Vol. 1 (Project Gutenberg 43348): https://www.gutenberg.org/ebooks/43348
+- Chaucer, Canterbury Tales (Project Gutenberg 2383): https://www.gutenberg.org/ebooks/2383
+- Gower, Confessio Amantis (Project Gutenberg 266): https://www.gutenberg.org/ebooks/266
+- Langland, Piers Plowman (Project Gutenberg 436): https://www.gutenberg.org/ebooks/436
+- Sir Gawayne and the Green Knight (Project Gutenberg 14568): https://www.gutenberg.org/ebooks/14568
+- Lydgate, The Disguising at Hertford (Project Gutenberg 2878): https://www.gutenberg.org/ebooks/2878
+- Lydgate, The Temple of Glass (Project Gutenberg 29552): https://www.gutenberg.org/ebooks/29552
+- Hoccleve, Works (EETS 1897), escaneo en Internet Archive: no disponible enlace directo en la informacion proporcionada

@@ -2,75 +2,97 @@
 
 ## Resumen
 
-El modelo `susurofu/literary-bert-sentiment-eng` es un clasificador de análisis de sentimiento en inglés, aparentemente basado en la arquitectura BERT (Bidirectional Encoder Representations from Transformers), publicada por Google en 2018. El autor, `susurofu`, lo ha subido a Hugging Face bajo licencia CC0 1.0, lo que implica que el modelo es de dominio público y puede usarse sin restricciones de copyright. Sin embargo, la model card es prácticamente vacía: solo incluye la licencia, sin información sobre el entrenamiento, los datos utilizados, el tamaño del modelo o el rendimiento. Con cero descargas y cero likes, se trata de un modelo recién publicado (agosto de 2026) y sin validación comunitaria.
+Literary-bert-sentiment-eng es un modelo de clasificación de sentimiento en inglés desarrollado por el usuario susurofu (Hugging Face) mediante ajuste fino de google-bert/bert-large-uncased. Su particularidad es que no predice tres clases (positivo, neutro, negativo) sino una escala ordinal de diez niveles, del 1 (más negativo) al 10 (más positivo), directamente mediante regresión ordinal con umbrales aprendidos. Está pensado para el análisis de sentimiento en textos literarios, no en reseñas o datos financieros.
 
-A pesar de la falta de documentación, el nombre sugiere que está orientado a textos literarios en inglés, lo que podría implicar un ajuste fino sobre un corpus de obras literarias para detectar polaridad (positiva, negativa o neutra). No obstante, al no existir detalles técnicos, cualquier uso en producción debe considerarse experimental y requeriría una evaluación propia.
+El modelo se entrenó con 10.889 muestras seleccionadas de la colección Project Gutenberg y se evaluó sobre el texto de *The Old Man and the Sea* de Hemingway anotado por humanos (dataset de Bizzoni y Feldkamp, 2024). Con 335.142.921 parámetros (BERT-large), el repositorio ocupa 1,3 GB y se distribuye en formato safetensors con licencia Apache 2.0.
+
+Es relevante ahora porque cubre un nicho poco atendido en humanidades digitales: la estimación de sentimiento continuo y graduado en narrativa, donde los enfoques de tres clases pierden matices. El propio autor recomienda migrar a una versión posterior, susurofu/literary-bert-en-large (340M), por lo que esta ficha describe una versión temprana pero plenamente operativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (transformer encoder bidireccional) - inferido por el nombre, no confirmado |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer encoder BERT-large con cabeza de regresión ordinal (umbrales aprendidos) |
+| Parametros totales | 335.142.921 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (típicamente 512 tokens en BERT base) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el nombre indica inglés, pero no confirmado) |
-| Licencia | CC0 1.0 (dominio público) |
-| Formato de pesos | no disponible (probablemente safetensors o pytorch_model.bin, sin confirmar) |
+| Longitud de contexto | 512 tokens (límite estándar de BERT); el ejemplo de uso trunca a 256 tokens |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32; no se documentan variantes GGUF/ONNX) |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre el entrenamiento de este modelo. Por el nombre, se infiere que utiliza la arquitectura BERT, un transformer encoder bidireccional que procesa el texto en ambas direcciones para capturar el contexto completo de cada token. BERT fue preentrenado con enmascaramiento de tokens y predicción de siguiente oración, y posteriormente se ajusta finamente para tareas específicas como clasificación de sentimiento. Sin embargo, se desconoce si el modelo parte de `bert-base-uncased`, `bert-large-uncased` u otra variante, ni qué dataset de textos literarios se empleó, ni si se aplicaron técnicas como RLHF o DPO. Tampoco hay datos sobre el número de tokens de entrenamiento o la composición del corpus.
+La arquitectura es un BERT-large estándar (24 capas, hidden size 1024, 16 cabezas de atención) al que se le sustituye la cabeza de clasificación habitual por una cabeza de regresión ordinal: una proyección lineal que produce una puntuación latente y un conjunto de umbrales ordenados (un umbral inicial más deltas transformadas con softplus y acumuladas). La pérdida es una entropía cruzada binaria con logits sobre objetivos ordinales, de modo que el modelo aprende a situar cada texto en una de las diez categorías respetando el orden entre ellas.
+
+El ajuste fino se realizó sobre 10.889 muestras extraídas de Project Gutenberg, lo que sesga el dominio hacia prosa literaria de dominio público. No se documentan en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset, ni si hubo etapas de RLHF o DPO (no aplicables habitualmente en clasificación). La innovación técnica destacable es precisamente el esquema de umbrales ordinales, que evita la extrapolación de una puntuación continua a partir de probabilidades de tres clases.
 
 ## Capacidades
 
-- Clasificación de sentimiento en inglés: el modelo está diseñado para asignar una etiqueta de polaridad (positiva, negativa, neutra) a fragmentos de texto, probablemente de naturaleza literaria.
-- Comprensión contextual bidireccional: al basarse en BERT, puede captar matices de significado dependientes del contexto, lo que es útil para detectar ironía o sarcasmo en textos narrativos.
-- Sin capacidades adicionales documentadas: no hay evidencia de soporte para tool calling, agentes, generación de código, visión o audio. Es un modelo exclusivamente de clasificación de texto.
+- Análisis de sentimiento ordinal en diez niveles (1 a 10), con predicción directa de la clase en lugar de derivación a partir de probabilidades.
+- Clasificación de pasajes literarios en inglés, incluyendo narrativa, diálogo y descripción.
+- Procesamiento por lotes con tokenización truncada (configurable, por defecto 256 tokens en el ejemplo del autor).
+- Ejecución en CPU, CUDA o MPS (Apple Silicon), según la clase `SentimentAnalyzer` de la model card.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso: es un clasificador, no un modelo generativo.
+- Capacidad multilingüe: no disponible; solo inglés.
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Análisis de sentimiento en reseñas literarias: se podría utilizar para clasificar críticas de libros en positivas, negativas o neutras, ayudando a editoriales o plataformas de lectura a agregar opiniones de usuarios.
-- Estudio de tono en obras de ficción: investigadores de humanidades digitales podrían aplicar el modelo para medir la evolución emocional de un personaje o de una narrativa a lo largo de capítulos.
-- Moderación de comentarios en foros de escritores: el modelo podría filtrar comentarios tóxicos o excesivamente negativos en comunidades de escritura creativa, aunque su precisión no está verificada.
-- Análisis de sentimiento en correspondencia histórica: si el modelo fue entrenado con textos literarios, podría adaptarse a cartas o diarios antiguos para estudiar el estado de ánimo de sus autores.
-- Clasificación de fragmentos en antologías: para etiquetar automáticamente pasajes de una colección de cuentos según su carga emocional, facilitando la búsqueda temática.
-- Prototipos de recomendación de lecturas: un sistema podría sugerir libros según el tono predominante (optimista, melancólico, etc.) usando las predicciones del modelo.
+- Análisis de arco emocional en novelas: dividir un texto literario en pasajes y predecir la puntuación ordinal de cada uno para trazar la evolución del sentimiento a lo largo de capítulos, aprovechando la escala de diez niveles en lugar de una etiqueta ternaria.
+- Humanidades digitales y estilometría: comparar la carga afectiva de distintos autores o épocas sobre corpus de Project Gutenberg, con métricas ordinales (MAE, Kendall) más informativas que la exactitud de tres clases.
+- Etiquetado asistido de corpus: preanotar pasajes con una puntuación de sentimiento para que anotadores humanos la revisen, reduciendo el coste de construir datasets literarios anotados.
+- Investigación en psicología narrativa: medir la valencia emocional de fragmentos en estudios sobre identificación del lector o respuesta afectiva, donde se requiere una escala graduada y no categórica.
+- Filtrado y curaduría editorial: clasificar grandes volúmenes de texto de dominio público por tono emocional para seleccionar pasajes en antologías o materiales didácticos.
+- Baseline en experimentos de PLN literario: servir como referencia reproducible (Apache 2.0, 335M parámetros) frente a modelos de sentimiento entrenados en Twitter o reseñas, que generalizan peor a prosa narrativa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay datos de exactitud, F1, ni comparaciones con otros modelos de análisis de sentimiento. Cualquier afirmación sobre su rendimiento sería especulativa.
+Evaluación sobre *The Old Man and the Sea* de Hemingway con anotación humana (dataset de Bizzoni y Feldkamp, 2024), frente a cardiffnlp/twitter-roberta-base-sentiment-latest:
+
+| Metrica | Este modelo | RoBERTa |
+|---|---|---|
+| MAE | 0,72 | 0,82 |
+| Accuracy (error de 1 clase) | 0,75 | 0,70 |
+| Precision (error de 1 clase) | 0,75 | 0,18 |
+| Correlacion de Kendall | 0,57 | 0,50 |
+
+No se han publicado otros resultados de benchmarks (MMLU, GLUE, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: si se trata de un BERT base (~110M parámetros), la inferencia en FP32 requiere aproximadamente 440 MB de VRAM, y en FP16 unos 220 MB. Con cuantización INT8, podría bajar a ~110 MB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente para inferencia en lote pequeño. Una RTX 3060 o superior permitiría procesar múltiples secuencias simultáneamente.
-- Compatibilidad con consumer GPU: sí, cabe en GPUs de gama baja como GTX 1650 o incluso en CPU para uso puntual.
-- Opciones de despliegue: se puede servir con Hugging Face Transformers, ONNX Runtime, o mediante frameworks como FastAPI. Para producción a escala, vLLM o TGI no son necesarios para un modelo de clasificación pequeño; basta con un endpoint simple.
-- Latencia y throughput: no disponibles. En una GPU moderna, la latencia por secuencia suele ser de milisegundos, pero sin datos concretos no se puede precisar.
+- VRAM estimada para inferencia en fp32: aproximadamente 1,3-1,5 GB para los pesos, más memoria de activaciones según el tamaño de lote; con lotes de 32 y 256 tokens, el consumo se mantiene por debajo de 4 GB en la mayoría de configuraciones.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; una RTX 3060, RTX 4090, A100 o H100 son sobredimensionadas para este modelo, que se satura por latencia de CPU antes que por cómputo.
+- Cabe holgadamente en GPU de consumo (GTX 1650, RTX 3050, RTX 4060) e incluso en CPU para volúmenes moderados.
+- Opciones de despliegue: PyTorch con Transformers (clase personalizada obligatoria, ya que la cabeza no es la estándar de `BertForSequenceClassification`); no se documentan soportes para vLLM, llama.cpp, Ollama o TGI, y al no ser generativo no encaja en esos servidores.
+- Latencia y throughput: no disponibles en la información proporcionada; el procesamiento por lotes de 32 textos de 256 tokens en GPU debería completarse en decenas de milisegundos, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| susurofu/literary-bert-sentiment-eng | BERT (inferido) | no disponible | no disponible | CC0 1.0 | Hugging Face |
-| mervp/SentimentBERT | BERT (fine-tuned) | no disponible | no disponible | no disponible | Hugging Face |
-| Anthos23/sentiment-roberta-large-english-finetuned-sentiment-analysis | RoBERTa large | 355M | 512 | no disponible | Hugging Face |
+| literary-bert-sentiment-eng | 335M | 512 tokens | Sentimiento ordinal 1-10 en literatura | Apache 2.0 | Hugging Face (10 descargas) |
+| cardiffnlp/twitter-roberta-base-sentiment-latest | ~125M | 512 tokens | Sentimiento ternario en Twitter | No disponible en la información | Hugging Face |
+| susurofu/literary-bert-en-large | 340M | 512 tokens | Sentimiento literario (versión recomendada por el autor) | No disponible en la información | Hugging Face |
 
-No se dispone de datos de rendimiento para comparar. El modelo de Anthos23 es un RoBERTa large conocido por buenos resultados en análisis de sentimiento, pero sin métricas publicadas en esta búsqueda. La comparativa es limitada por falta de información.
+La comparación de rendimiento entre este modelo y RoBERTa se recoge en la tabla de benchmarks; frente a la versión posterior del mismo autor no hay datos comparativos publicados en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: al ser un modelo basado en BERT, puede heredar sesgos de género, raza o cultura presentes en los datos de preentrenamiento. No se ha documentado ninguna mitigación.
-- Riesgo de alucinación: aunque es un clasificador y no un generador, puede producir etiquetas incorrectas si el texto de entrada está fuera de su dominio de entrenamiento (por ejemplo, jerga moderna o dialectos no representados).
-- Limitaciones de contexto: si sigue el estándar de BERT, la longitud máxima de entrada es de 512 tokens. Textos más largos deberán truncarse o dividirse, lo que puede afectar a la precisión en obras literarias extensas.
-- Restricciones de licencia: la licencia CC0 1.0 permite uso comercial sin atribución, pero al ser dominio público, el autor renuncia a cualquier derecho. No hay restricciones conocidas, pero la falta de documentación impide conocer la procedencia de los datos de entrenamiento, lo que podría acarrear problemas legales si esos datos no eran de libre uso.
-- Caveat para producción: sin benchmarks ni validación, no se recomienda su uso en sistemas críticos sin una evaluación exhaustiva previa. La ausencia de descargas y de comunidad sugiere que no ha sido probado externamente.
+- El autor recomienda explícitamente usar la versión posterior susurofu/literary-bert-en-large en lugar de esta.
+- Entrenado solo con 10.889 muestras de Project Gutenberg: dominio limitado a prosa literaria de dominio público, con posible sesgo hacia el inglés literario del siglo XIX y principios del XX.
+- Solo inglés; no se ha validado su comportamiento en otros idiomas ni en textos no literarios (redes sociales, prensa, documentación técnica).
+- Riesgo de degradación en textos con ironía, sarcasmo o narradores no fiables, frecuentes en literatura y difíciles para un clasificador de sentimiento.
+- La escala ordinal de diez clases es una innovación del autor, pero no está validada por terceros más allá del conjunto de evaluación de Hemingway.
+- La cabeza personalizada obliga a cargar el modelo con la clase `BertForOrdinalRegression` definida en la model card; no funciona con el pipeline estándar de `text-classification` de Transformers sin adaptación.
+- Licencia Apache 2.0 permite uso comercial, pero no hay garantías ni soporte del autor; conviene validar en el dominio objetivo antes de producción.
+- Alucinaciones no aplicables en sentido generativo, pero sí riesgo de predicciones erróneas en pasajes ambiguos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/susurofu/literary-bert-sentiment-eng
-- Artículo de referencia sobre BERT (Wikipedia): https://en.wikipedia.org/wiki/BERT_(language_model)
-- Tutorial de clasificación de sentimiento con BERT (GeeksforGeeks): https://www.geeksforgeeks.org/nlp/sentiment-classification-using-bert/
-- Modelo similar: mervp/SentimentBERT: https://huggingface.co/mervp/SentimentBERT
+- Versión recomendada por el autor: https://huggingface.co/susurofu/literary-bert-en-large
+- Modelo base: https://huggingface.co/google-bert/bert-large-uncased
+- Modelo comparado en la evaluación: https://huggingface.co/cardiffnlp/twitter-roberta-base-sentiment-latest
+- Referencia del dataset de evaluación: Bizzoni y Feldkamp (2024), según la model card (no se proporciona URL directa en la información disponible).

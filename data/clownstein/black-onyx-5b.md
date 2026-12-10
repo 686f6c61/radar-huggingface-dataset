@@ -2,82 +2,88 @@
 
 ## Resumen
 
-Black-Onyx-5B es un modelo de lenguaje especializado en ciberseguridad, desarrollado por Clownstein como fine-tune del modelo base google/gemma-4-E2B-it. Su propósito es abordar tareas de generación de código seguro, inteligencia de amenazas y detección de vulnerabilidades, áreas críticas en el desarrollo de software y la protección de infraestructuras digitales.
+Black-Onyx-5B es un ajuste fino (fine-tune) del modelo google/gemma-4-E2B-it, publicado por el usuario Clownstein en Hugging Face. Segun los metadatos del repositorio, esta especializado en ciberseguridad: generacion de codigo seguro, inteligencia de amenazas y deteccion de vulnerabilidades. El modelo base pertenece a la familia Gemma 4 de Google, concretamente a la variante E2B en su version instruida.
 
-El modelo cuenta con 5.104.297.539 parámetros y se distribuye en formato safetensors con un tamaño de repositorio de 19,6 GB. Su acceso en Hugging Face está restringido (gated), lo que obliga a aceptar condiciones adicionales para su uso. No se han publicado especificaciones sobre la longitud de contexto, los idiomas soportados ni los tipos de cuantización disponibles.
+El repositorio contiene 5.123.178.051 parametros en formato safetensors, con un tamano total de 29,8 GB. La nomenclatura "E2B" del modelo base sugiere una arquitectura con parametros activos reducidos (probablemente una variante eficiente o con mezcla de expertos), aunque la informacion disponible no detalla la configuracion exacta. El nombre comercial "5B" hace referencia al total de parametros almacenados.
 
-Al tratarse de un modelo de la familia Gemma 4, hereda la arquitectura base de dicha familia, aunque no se detallan innovaciones técnicas específicas en la información disponible. La relevancia actual del modelo radica en la creciente demanda de herramientas de IA aplicadas a la seguridad ofensiva y defensiva, así como en la automatización del análisis de código y amenazas.
+La relevancia de este modelo radica en su orientacion vertical hacia tareas de seguridad informatica, un nicho donde los modelos generalistas suelen carecer de profundidad. Sin embargo, la informacion publica es muy limitada: no hay model card detallada, benchmarks ni documentacion de entrenamiento en los datos proporcionados. El acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Gemma 4, detalles no disponibles) |
-| Parámetros totales | 5.104.297.539 |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | Gemma (licencia de Google) |
-| Formato de pesos | Safetensors |
+| Arquitectura | no disponible (modelo base: google/gemma-4-E2B-it) |
+| Parametros totales | 5.123.178.051 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | gemma (Gemma Terms of Use) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información pública sobre la arquitectura interna ni el proceso de entrenamiento específico de Black-Onyx-5B. El modelo se presenta como un fine-tune de google/gemma-4-E2B-it, por lo que hereda la arquitectura de la familia Gemma 4. Los tags del modelo indican una especialización en ciberseguridad, generación de código seguro, inteligencia de amenazas y detección de vulnerabilidades, lo que sugiere un entrenamiento con datos de estos dominios. Sin embargo, no se especifica el dataset utilizado, el número de tokens de entrenamiento ni el uso de técnicas de alineación como RLHF o DPO.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo en los datos proporcionados. El modelo base es google/gemma-4-E2B-it, perteneciente a la familia Gemma 4 de Google. La denominacion "E2B" sugiere una variante eficiente dentro de esa familia, pero no se confirma si emplea mezcla de expertos (MoE), atencion lineal u otra optimizacion. El repositorio almacena 5.123.178.051 parametros en safetensors, lo que indica que el fine-tune conserva la estructura completa del modelo base.
 
-En la misma familia, el modelo Black-Onyx-12B se entrenó mediante un pipeline multi-etapa que combina entrenamiento continuado en ciberseguridad, supervisión con fine-tuning, GRPO y Direct Preference Optimization (DPO). No hay confirmación de que Black-Onyx-5B siga exactamente el mismo proceso, aunque es plausible que comparta una metodología similar.
+Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset de ajuste fino, ni si se aplicaron tecnicas de RLHF, DPO o instruccion supervisada especifica. Los tags del repositorio (cybersecurity, secure-code-generation, threat-intelligence, vulnerability-detection) indican el dominio del ajuste, pero no hay detalle sobre el corpus utilizado ni sobre el proceso de alineacion. Cualquier afirmacion sobre innovaciones tecnicas (decodificacion especulativa, atencion lineal, etc.) seria especulativa y no se incluye.
 
 ## Capacidades
 
-- Generación de código seguro: el modelo está orientado a producir código que siga prácticas de seguridad y evite vulnerabilidades comunes.
-- Detección de vulnerabilidades: puede identificar fallos de seguridad en código fuente, configuraciones y dependencias.
-- Inteligencia de amenazas: capacidad para analizar indicadores de compromiso, patrones de ataque y reportes de seguridad.
-- Análisis de logs y respuesta a incidentes: soporte en la interpretación de registros de sistemas y en la elaboración de recomendaciones de mitigación.
-- Modelo instruido: al ser una variante "it" (instruction-tuned), responde a instrucciones conversacionales y puede integrarse en asistentes técnicos.
-- No se dispone de información sobre soporte de tool calling, agentes, capacidades multimodales (visión, audio) ni funciones de "thinking mode".
+- Generacion de texto y codigo orientada a seguridad informatica, segun los tags del repositorio.
+- Generacion de codigo seguro (secure-code-generation): el ajuste fino busca producir codigo con practicas defensivas.
+- Inteligencia de amenazas (threat-intelligence): posible uso para resumir o analizar indicadores y reportes de amenazas.
+- Deteccion de vulnerabilidades (vulnerability-detection): orientado a identificar patrones de riesgo en codigo o configuraciones.
+- Herencia del modelo base instruido (gemma-4-E2B-it): se presume soporte de conversacion multi-turno e instrucciones, aunque no se detalla.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; los idiomas soportados no se especifican.
+- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Auditoría de código fuente: el modelo puede analizar repositorios para detectar vulnerabilidades como inyección SQL, XSS o deserialización insegura, y sugerir parches. Es adecuado porque su especialización en generación de código seguro y detección de vulnerabilidades permite automatizar revisiones de seguridad.
-- Integración en pipelines CI/CD: incorporar el modelo como paso de revisión automática de pull requests, bloqueando la fusión de código que presente fallos de seguridad. Su capacidad para seguir instrucciones facilita la generación de comentarios técnicos accionables.
-- Análisis de logs de SIEM: procesar grandes volúmenes de logs para identificar patrones de ataque, anomalías o intentos de intrusión. El modelo puede resumir eventos y sugerir acciones de respuesta.
-- Inteligencia de amenazas: extraer y resumir indicadores de compromiso (IOCs) a partir de informes de seguridad, boletines o feeds de amenazas. La especialización en threat intelligence permite una interpretación más precisa del contexto.
-- Respuesta a incidentes: asistir a analistas en la redacción de informes post-incidente, documentar la línea temporal de un ataque y proponer medidas correctivas. El modelo puede estructurar la información de forma clara y accionable.
-- Formación y concienciación en seguridad: generar material educativo, ejercicios prácticos o guías de buenas prácticas de ciberseguridad para equipos de desarrollo. Es útil por su capacidad de generar contenido técnico adaptado a audiencias técnicas.
+- Revision de codigo en pipelines de CI/CD: el modelo puede integrarse como paso de analisis estatico asistido por LLM para detectar patrones inseguros (inyeccion SQL, desbordamientos, manejo deficiente de secretos) en pull requests, aprovechando su ajuste en generacion de codigo seguro.
+- Asistente de desarrollo seguro en el IDE: autocompletado y sugerencias que priorizan APIs seguras y validacion de entradas, adecuado por su especializacion en secure-code-generation.
+- Triaje de alertas de seguridad: uso para resumir y clasificar alertas de SIEM o reportes de vulnerabilidades, gracias a su orientacion a threat-intelligence.
+- Generacion de parches defensivos: proponer correcciones a fragmentos de codigo vulnerable, con el desarrollador como revisor final.
+- Formacion y concienciacion: explicar clases de vulnerabilidad (OWASP Top 10, CWE) con ejemplos de codigo, en un entorno controlado.
+- Analisis de configuraciones e infraestructura como codigo: revisar manifiestos de Kubernetes, Terraform o Dockerfiles en busca de configuraciones inseguras.
+- Enriquecimiento de informes de threat intelligence: transformar indicadores tecnicos en resumenes legibles para equipos de operaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (orientativa, basada en 5.1B parámetros): en FP16 se requieren aproximadamente 10-12 GB; en INT8, unos 5-6 GB; en INT4, unos 3-4 GB. Estas cifras no consideran el overhead de activaciones ni la longitud del contexto.
-- GPU recomendadas: una RTX 4090 (24 GB) puede ejecutar el modelo en FP16 con margen suficiente; una A100 40GB o H100 son adecuadas para despliegues con mayor concurrencia. Para cuantizaciones INT4, una RTX 3060 12GB puede ser suficiente.
-- ¿Cabe en GPU de consumo? Sí, con cuantización INT4 cabe en GPUs de 6-8 GB de VRAM; en FP16 se necesita al menos 12 GB.
-- Opciones de despliegue: vLLM, llama.cpp, Ollama, TGI o Transformers con Hugging Face. No se han publicado configuraciones específicas de despliegue para este modelo.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: con 5.123.178.051 parametros, en FP16 se requieren aproximadamente 10,2 GB solo para pesos; en BF16, similar. En cuantizacion de 8 bits, unos 5,1 GB; en 4 bits, unos 2,6 GB (estimaciones teoricas, sin margen para KV cache ni overhead).
+- GPU recomendadas: para FP16, una GPU con 16 GB o mas (RTX 4080/4090, A10G, L4 con margen limitado); para produccion con contexto largo, A100 40/80 GB o H100.
+- GPU de consumo: cabe en GPUs consumer de 8-12 GB si se cuantiza a 4-8 bits; en FP16 requiere al menos 12-16 GB.
+- Opciones de despliegue: al ser safetensors compatible con la familia Gemma, puede servirse con vLLM, TGI o transformers; para cuantizacion, llama.cpp/Ollama requeririan conversion a GGUF (no se proporciona en el repo).
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para una comparativa con modelos de la misma categoría y tamaño. La única referencia conocida es el modelo hermano de la misma organización, Black-Onyx-12B, que comparte la especialización en ciberseguridad pero es de mayor tamaño.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Black-Onyx-5B | 5.123.178.051 | no disponible | Ciberseguridad (fine-tune) | Gemma | Gated en Hugging Face |
+| google/gemma-4-E2B-it | no disponible | no disponible | Generalista instruido | Gemma | Publico (modelo base) |
+| Modelos de seguridad especializados | no disponible | no disponible | Ciberseguridad | variable | no disponible |
 
-| Modelo | Parámetros | Especialización | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Black-Onyx-5B | 5.1B | Ciberseguridad | Gemma | Gated en Hugging Face |
-| Black-Onyx-12B | 12B (según nombre) | Ciberseguridad | Gemma | Gated en Hugging Face |
+La comparativa con alternativas especializadas en ciberseguridad no puede completarse con la informacion disponible; no se dispone de datos de rendimiento ni de contexto para establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no se han documentado sesgos específicos, pero al ser un modelo de lenguaje puede heredar sesgos presentes en sus datos de entrenamiento.
-- Riesgo de alucinación: como todo modelo generativo, puede producir contenido falso o incorrecto, especialmente en análisis de código o amenazas, donde la precisión es crítica.
-- Limitaciones de contexto: la longitud de contexto no está especificada, por lo que el rendimiento en entradas largas es desconocido y puede degradarse.
-- Limitaciones de idioma: no se especifican los idiomas soportados; es probable que esté optimizado para inglés, dado el ámbito de ciberseguridad y la etiqueta de región "us".
-- Restricciones de licencia: la licencia Gemma de Google impone condiciones de uso, incluyendo restricciones para uso comercial. Es obligatorio revisar el acuerdo de licencia antes de cualquier despliegue.
-- Acceso restringido: el modelo está en gated en Hugging Face, por lo que se deben aceptar condiciones adicionales para poder descargar y utilizar los pesos.
-- Datos de entrenamiento no públicos: no se proporciona información sobre el dataset de fine-tuning, lo que dificulta evaluar su robustez, cobertura y posibles sesgos.
+- Ausencia de model card detallada: no se documentan datos de entrenamiento, evaluacion ni limitaciones conocidas, lo que dificulta la validacion en produccion.
+- Riesgo de alucinacion: como todo LLM, puede generar explicaciones de vulnerabilidades o parches plausibles pero incorrectos; requiere revision humana obligatoria en contextos de seguridad.
+- Sesgos: no documentados; al derivar de Gemma 4, puede heredar sesgos del modelo base y del corpus de ajuste fino.
+- Limitaciones de idioma y contexto: no disponibles; no se especifican idiomas soportados ni longitud de contexto.
+- Licencia Gemma: el uso comercial esta sujeto a los Gemma Terms of Use, que imponen restricciones y obligaciones de atribucion; debe revisarse antes de desplegar.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que anade friccion para evaluacion y despliegue automatizado.
+- Madurez: con 11 descargas y 0 likes, el modelo carece de validacion comunitaria; no hay evidencia publica de su calidad frente a alternativas.
+- Uso dual: las capacidades de deteccion de vulnerabilidades podrian emplearse con fines ofensivos; debe aplicarse un uso responsable.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Clownstein/Black-Onyx-5B
-- Modelo hermano Black-Onyx-12B: https://huggingface.co/Clownstein/Black-Onyx-12B
-- Documentación de API en GitHub: https://github.com/Clownstein/Black-Onyx/blob/main/docs/API.md
+- Modelo base: https://huggingface.co/google/gemma-4-E2B-it
+- Terminos de licencia Gemma: https://ai.google.dev/gemma/terms

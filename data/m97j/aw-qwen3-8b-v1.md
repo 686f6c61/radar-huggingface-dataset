@@ -2,85 +2,110 @@
 
 ## Resumen
 
-`m97j/aw-qwen3-8b-v1` es un adaptador LoRA de investigación construido sobre el modelo base `Qwen/Qwen3-8B-Base`, desarrollado por Minjae Kim (m97j) como parte del protocolo Axiom-World v1. Se trata de un artefacto de post-entrenamiento diseñado para estudiar recetas de entrenamiento en planificación basada en reglas dentro de un entorno sintético totalmente verificable llamado PlayWorld. El modelo implementa una receta de dos etapas: primero un ajuste fino supervisado (SFT) de razonamiento general con GSM8K y MATH-álgebra, y después un SFT específico sobre 2.000 episodios de PlayWorld derivados de un oráculo.
+aw-qwen3-8b-v1 es un ajuste fino por LoRA del modelo base Qwen3-8B-Base, publicado por el autor independiente m97j como artefacto de investigación del protocolo Axiom-World v1. No se trata de un asistente de propósito general, sino del campeón de una comparación pre-registrada de recetas de post-entrenamiento para planificación fundamentada en reglas dentro de un mundo sintético y totalmente verificable denominado PlayWorld. La receta ganadora es de dos etapas: un SFT de razonamiento general (GSM8K y álgebra de MATH) seguido de un SFT específico sobre episodios de PlayWorld.
 
-La relevancia de este modelo radica en su metodología pre-registrada y en su innovación técnica: el contrato de adaptador v2, que incluye `modules_to_save: [lm_head, embed_tokens]` para garantizar la terminación correcta de la plantilla de chat. Los resultados de evaluación muestran mejoras consistentes frente al control de ajuste directo en todas las suites de prueba, con diferencias estadísticamente significativas. No obstante, es un artefacto de investigación, no un asistente general, y sus tasas de aprobación absolutas son modestas (0.30–0.39 en suites de construcción).
+El modelo conserva la arquitectura transformer densa de Qwen3-8B, con 8.190.735.360 parámetros totales y licencia Apache-2.0. La innovación metodológica destacable es el contrato de adaptador v2, que incluye `lm_head` y `embed_tokens` en `modules_to_save`; sin esta decisión, el LoRA limitado a atención y MLP no emite de forma fiable el token terminal `<|im_end|>` de la plantilla de chat, lo que provoca truncamiento del 100 % de las salidas.
+
+Su relevancia actual es acotada pero clara: documenta de forma reproducible qué receta de post-entrenamiento transfiere mejor a tareas de planificación con verificación automática, con tres semillas de entrenamiento y quince comparaciones suite×semilla con deltas positivos. El repositorio incluye el export FP32 autónomo, el adaptador PEFT original y un manifiesto de procedencia con revisiones fijadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre Qwen3-8B-Base (transformer decoder-only) |
-| Parametros totales | No disponible (adaptador LoRA; modelo base de 8B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base) |
-| Tipos de cuantizacion | No disponible (adaptador en BF16) |
-| Idiomas soportados | en (inglés) |
-| Licencia | MIT |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer denso (Qwen3), export FP32 con atención SDPA |
+| Parametros totales | 8.190.735.360 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No se han validado; el autor advierte que cuantizar rompe el contrato de ejecución verificado y exige evaluación separada |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache-2.0 (pesos); código Axiom-World bajo MIT |
+| Formato de pesos | Safetensors (FP32, fragmentos de 5 GB máximo) y adaptador PEFT en `adapter/` |
+| Modelo base | Qwen/Qwen3-8B-Base, revision `49e3418fbbbca6ecbdf9608b4d22e5a407081db4` |
+| Metodo de ajuste | LoRA en proyecciones de atención y MLP, con `modules_to_save: [lm_head, embed_tokens]` |
+| Precision de export | FP32 (los intentos en BF16 fallaron la comparación de ingeniería) |
+| Tamano del repo | 35,4 GB |
+| Descargas / likes | 8 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA aplicado a las proyecciones de atención y MLP del modelo base Qwen3-8B-Base, con una modificación clave: `modules_to_save` incluye `lm_head` y `embed_tokens`. Esta decisión no es trivial; sin ella, el adaptador no puede emitir de forma fiable el token terminal `<|im_end|>` de la plantilla de chat, lo que provoca truncamiento del 100 % de las salidas. El entrenamiento se realizó en dos fases: la primera (fase 1) consistió en un SFT de razonamiento general con un conjunto de 8.000 registros mezclando GSM8K (60 %) y MATH-álgebra (40 %); la segunda (fase 2) utilizó 2.000 episodios de PlayWorld generados por oráculo, con huella digital verificable. La precisión de entrenamiento fue BF16 y la atención se implementó con SDPA.
+El modelo parte de Qwen3-8B-Base, un transformer denso decoder-only, y se ajusta mediante LoRA sobre las proyecciones de atención y MLP. El entrenamiento se organiza en dos fases: una fase 1 de SFT de razonamiento general con 8.000 registros compuestos al 60 % por GSM8K y al 40 % por álgebra de MATH (padre `b1-general-sft-v2--s42--e6e83b`, fijado por hash), y una fase 2 de SFT sobre 2.000 episodios de PlayWorld derivados de oráculo, con huella `sha256:54fcb1d3…`. El adaptador final tiene sha256 `d4fcacddf21f758cdab904845ebdfee1eefde309c0edb6205bac64d5f07c76c8`.
 
-La innovación principal es el protocolo Axiom-World, un estudio pre-registrado que compara recetas de post-entrenamiento en un entorno verificable. El adaptador se entrenó con semillas 42, 43 y 44, y se evaluó con decodificación greedy sobre suites congeladas de 300 episodios cada una. El control fue un ajuste directo de tarea (A2v2) sobre los mismos datos congelados.
+La decisión técnica más relevante es el contrato de adaptador v2: incluir `lm_head` y `embed_tokens` en `modules_to_save`. El autor documenta que un LoRA restringido a atención y MLP sobre este modelo base no consigue emitir el token terminal de la plantilla de chat, con truncamiento total de la salida. El export promueve base y adaptador de BF16 a FP32 antes de la fusión y mantiene FP32 durante el guardado y la recarga autónoma. No se documentan en la información disponible detalles sobre volumen total de tokens, composición completa del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de planes estructurados en JSON para episodios de PlayWorld, un mundo de juguete con reglas verificables.
-- Razonamiento basado en reglas y planificación multi-paso dentro del dominio sintético.
-- Generalización a variaciones fuera de distribución (OOD) en plantilla, composición y reglas, con mejoras significativas frente al control directo.
-- Evitación de trampas en escenarios adversariales, con una tasa de aprobación de 0.851 frente a 0.651 del control.
-- No es un asistente conversacional general; no soporta tool calling, ni visión, ni audio, ni razonamiento en modo thinking.
+- Generación de planes estructurados en JSON para episodios de PlayWorld, renderizados con la plantilla de chat incluida.
+- Razonamiento aritmético y algebraico heredado de la fase 1 (GSM8K y MATH-álgebra).
+- Planificación multi-paso en un entorno con reglas verificables.
+- Evitación de trampas en entornos adversariales (suite de trap avoidance).
+- Generalización a variantes de plantilla, composicionales y de reglas fuera de distribución.
+- Generación de texto conversacional básica a través de la plantilla de chat de Qwen3.
+- No se documenta soporte de tool calling, function calling, visión, audio ni modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-- Investigación en post-entrenamiento: permite comparar recetas de dos etapas frente a ajuste directo en un entorno controlado y verificable, con métricas objetivas de tasa de aprobación.
-- Estudio de generalización OOD: sus resultados en suites de plantilla, composición y reglas OOD ofrecen datos empíricos sobre la robustez de los adaptadores LoRA en dominios sintéticos.
-- Evaluación de contratos de adaptador: el análisis de `modules_to_save` documenta un fallo de terminación crítico y su solución, útil para otros desarrolladores de LoRA.
-- Reproducibilidad de experimentos: al estar pre-registrado y con artefactos completos (código, datos, huellas digitales), sirve como referencia para estudios comparativos de planificación.
-- Desarrollo de planificadores verificables: aunque no es un planificador dominado, sus salidas JSON estructuradas pueden integrarse en pipelines de evaluación de agentes en entornos sintéticos.
-- Formación en metodología experimental: el protocolo y el tech report (DOI) son un ejemplo de diseño experimental riguroso para la comunidad de IA.
+- Investigación sobre recetas de post-entrenamiento: replicar la comparación entre SFT de dos etapas y ajuste directo sobre la misma base y los mismos datos congelados, usando las tres semillas publicadas y los artefactos de `m97j/aw-runs-seeds`.
+- Evaluación de planificación verificable: ejecutar las suites congeladas de PlayWorld (300 episodios, decodificación greedy) para medir tasas de éxito por categoría con un protocolo reproducible.
+- Estudio de contratos de adaptadores LoRA: analizar el fallo de terminación descrito en `adapter_contract_termination.md` y comparar el comportamiento con y sin `modules_to_save` en `lm_head` y `embed_tokens`.
+- Generación de trazas de planificación para análisis de errores: producir planes JSON en episodios sintéticos y clasificar los fallos por tipo de regla incumplida.
+- Baseline para agentes en entornos de juguete: usar el modelo como referencia de partida antes de escalar a entornos más complejos, dado que la transferencia a tareas reales no está probada.
+- Auditoría de procedencia y reproducibilidad: verificar la cadena de revisiones fijadas, digests de adaptador y resultados de verificación numérica recogidos en `provenance/manifest.json`.
+- Docencia sobre post-entrenamiento: ilustrar con un caso completo y pre-registrado la diferencia entre ajuste directo a la tarea y ajuste precedido de SFT general.
 
 ## Benchmarks y rendimiento
 
-La evaluación se realizó sobre suites congeladas de PlayWorld (300 episodios cada una) con decodificación greedy. La tabla muestra la tasa de aprobación media ± desviación estándar sobre las semillas de entrenamiento {42, 43, 44}, comparando este modelo (dos etapas) con el control de ajuste directo (A2v2).
+Tasa de acierto en suites congeladas de PlayWorld (300 episodios por suite, decodificación greedy), media ± desviación estándar sobre las semillas {42, 43, 44}. El control es ajuste directo a la tarea (A2v2) sobre los mismos datos congelados.
 
-| Suite | Este modelo (dos etapas) | Control directo |
+| Suite | Este modelo (dos etapas) | Control de ajuste directo |
 |---|---|---|
-| in-distribution | .393 ± .013 | .186 ± .002 |
-| template-OOD | .349 ± .005 | .207 ± .003 |
-| compositional-OOD | .329 ± .022 | .139 ± .004 |
-| rule-OOD | .302 ± .005 | .192 ± .005 |
-| adversarial (trap avoidance) | .851 ± .002 | .651 ± .011 |
+| In-distribution | .393 ± .013 | .186 ± .002 |
+| Template-OOD | .349 ± .005 | .207 ± .003 |
+| Compositional-OOD | .329 ± .022 | .139 ± .004 |
+| Rule-OOD | .302 ± .005 | .192 ± .005 |
+| Adversarial (evitación de trampas) | .851 ± .002 | .651 ± .011 |
 
-Todos los 15 deltas suite×semilla fueron positivos, con prueba de permutación pareada p ≤ 0.0004 en cada caso. No se han publicado resultados en benchmarks generales como MMLU o HumanEval, ya que el modelo no está diseñado para tareas generales.
+Los 15 deltas suite×semilla son positivos, con p ≤ 0,0004 en permutación emparejada. Advertencia del autor: estas puntuaciones corresponden a la campaña original del adaptador y no son mediciones del export FP32 publicado; no se ha establecido equivalencia completa con los benchmarks históricos. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Al ser un adaptador LoRA, requiere cargar el modelo base Qwen3-8B-Base (8.000 millones de parámetros) más el adaptador. El tamaño del repositorio del adaptador es de 2.7 GB, pero el modelo base ocupa aproximadamente 16 GB en BF16.
-- VRAM estimada: al menos 16 GB para inferencia en BF16 con el modelo base completo. Con cuantización del modelo base (por ejemplo, GGUF de 4 bits), podría reducirse a unos 6-8 GB, pero no hay datos específicos para este adaptador.
-- GPU recomendadas: NVIDIA A100, H100, RTX 4090 (24 GB) o similar para BF16 sin cuantizar. En GPUs de 8-12 GB se requeriría cuantización del modelo base.
-- Opciones de despliegue: el adaptador se carga con `peft` y `transformers`; para inferencia en producción se podría usar vLLM o TGI con soporte LoRA, aunque no se ha verificado. Para entornos edge, llama.cpp u Ollama podrían funcionar si se fusiona el adaptador con el modelo base cuantizado.
+- VRAM estimada para inferencia en FP32: aproximadamente 33 GB solo para pesos, más overhead de activaciones y caché KV; se requiere al menos una GPU de 40 GB para contextos cortos.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB, o configuraciones multi-GPU con reparto de pesos. Una RTX 4090 de 24 GB no permite cargar el checkpoint en FP32 tal como se publica.
+- El autor indica explícitamente que cargar en BF16 o cuantizar cambia el contrato de ejecución verificado y requiere una evaluación separada; cualquier cuantización a 8 o 4 bits para caber en GPU de consumo queda fuera de lo validado.
+- Opciones de despliegue: `transformers` con `dtype="float32"` y `attn_implementation="sdpa"` es la vía documentada. No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI en la información disponible, y la etiqueta `text-generation-inference` del repo no viene acompañada de instrucciones específicas.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No hay modelos públicos directamente comparables, ya que este es un artefacto de investigación específico para PlayWorld. La comparación más relevante es con el control de ajuste directo (A2v2) descrito en la model card, cuyos resultados se muestran en la tabla de benchmarks. Frente al modelo base sin adaptar, no se han publicado métricas comparativas. En términos de arquitectura, cualquier adaptador LoRA sobre Qwen3-8B podría considerarse similar, pero sin datos de evaluación en el mismo entorno no es posible una comparación rigurosa.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| aw-qwen3-8b-v1 | 8,19 B | No disponible | Post-entrenamiento para planificación verificable en PlayWorld | Apache-2.0 | Hugging Face, 8 descargas |
+| Qwen/Qwen3-8B-Base | 8,19 B | No disponible | Modelo base generalista | Apache-2.0 | Hugging Face, ampliamente distribuido |
+| Qwen3-8B (instruct) | 8,19 B | No disponible | Asistente generalista con post-entrenamiento estándar | Apache-2.0 | Hugging Face |
+
+La comparación relevante no es de capacidad general, sino metodológica: frente al ajuste directo a la tarea sobre la misma base y los mismos datos, la receta de dos etapas mejora entre 11 y 19 puntos absolutos según la suite. No se dispone de comparaciones con otros artefactos de investigación de planificación en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigación: no es un asistente de propósito general ni un planificador dominado; las tasas de aprobación absolutas en suites de construcción son de 0.30–0.39.
-- Dominio sintético: PlayWorld es un mundo de juguete; la transferencia a tareas de agentes reales no está probada.
-- Idioma: solo inglés; no hay soporte multilingüe.
-- Salidas restringidas: genera planes JSON estructurados para episodios de PlayWorld, no texto libre conversacional.
-- Riesgo de alucinación: no evaluado fuera del dominio; en tareas generales podría producir salidas incorrectas.
-- Licencia MIT: permite uso comercial, pero al ser un artefacto de investigación, no se garantiza su idoneidad para producción.
-- Dependencia del modelo base: requiere la revisión exacta `49e3418fbbbca6ecbdf9608b4d22e5a407081db4` de Qwen3-8B-Base; otras revisiones pueden no ser compatibles.
+- Es un artefacto de investigación, no un asistente de propósito general; el propio autor lo declara así.
+- Las tasas absolutas de éxito en las suites de construcción son bajas (.30–.39), por lo que no puede considerarse un planificador dominado.
+- PlayWorld es un entorno sintético; la transferencia a tareas de agente reales no está evaluada.
+- Solo soporta inglés según los metadatos del modelo.
+- Las puntuaciones publicadas corresponden a la campaña del adaptador, no al export FP32; la equivalencia de benchmarks no está establecida.
+- Cargar en BF16 o cuantizar invalida la verificación de ingeniería realizada y exige reevaluación.
+- Riesgo de alucinación en planes fuera de la distribución de PlayWorld; la verificación por reglas del entorno es la que detecta los fallos, no el modelo.
+- No se documentan evaluaciones de sesgo en la información disponible.
+- La licencia Apache-2.0 permite uso comercial de los pesos, pero el modelo no está diseñado ni validado para producción; el código Axiom-World es MIT.
+- Los consumidores antiguos que cargaban el adaptador desde la raíz del repo deben fijar la revisión `f33d2d16125e89eb38d4b668a2c20a6929ad3784` o usar `subfolder="adapter"`.
+- El repositorio es grande (35,4 GB) por incluir simultáneamente el export FP32 y el adaptador original.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/m97j/aw-qwen3-8b-v1
-- Repositorio de código y protocolo: https://github.com/m97j/axiom-world (tag `v1.0.0`)
-- Tech report: https://doi.org/10.5281/zenodo.22052149
+- Modelo en Hugging Face: https://huggingface.co/m97j/aw-qwen3-8b-v1
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B-Base
+- Código y protocolo Axiom-World (tag v1.0.0): https://github.com/m97j/axiom-world
+- Informe técnico (DOI): https://doi.org/10.5281/zenodo.22052149
+- Análisis del fallo de terminación del adaptador: https://github.com/m97j/axiom-world/blob/main/docs/experiments/v1/adapter_contract_termination.md
+- Dataset PlayWorld: https://huggingface.co/datasets/m97j/aw-playworld
+- Dataset de post-entrenamiento general: https://huggingface.co/datasets/m97j/axiom-general-posttrain
+- Artefactos de la ejecución de referencia: https://huggingface.co/m97j/aw-runs-b4
+- Réplicas con tres semillas: https://huggingface.co/m97j/aw-runs-seeds

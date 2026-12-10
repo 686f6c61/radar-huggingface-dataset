@@ -2,117 +2,105 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de lenguaje multimodal (texto e imagen) con arquitectura MoE, del que se distribuye aquí un paquete de despliegue optimizado para GPU AMD RDNA 4 (concretamente la Radeon AI PRO R9700, gfx1201). El paquete, identificado como `loom-fun/Qwen-Qwen4-35B-A3B-Q4_K_M-RDNA4-R9700-loom`, no contiene pesos nuevos: empaqueta el checkpoint GGUF original `Qwen4-35B-A3B-Q4_K_M.gguf` junto con programas Loom precompilados, un `model.json` de configuración y el tokenizador, generados mediante el flujo de trabajo loom-skills sobre dicha GPU.
+Qwen4-35B-A3B es un modelo de lenguaje multimodal (texto e imagen) de tipo Mixture of Experts con 35 mil millones de parametros totales y 3 mil millones activos por token, segun la nomenclatura del checkpoint base `loom-fun/Qwen4-35B-A3B-GGUF`. El paquete que nos ocupa, publicado por `loom-fun`, no contiene pesos nuevos: es un artefacto de despliegue en formato Loom (programas `.loom` y un `model.json`) generado a partir del GGUF original cuantizado en Q4_K_M, optimizado especificamente para la GPU AMD Radeon AI PRO R9700 (arquitectura RDNA 4, `gfx1201`).
 
-La relevancia de esta ficha no está en el modelo base sino en el formato de entrega: un artefacto listo para servir con `loom-serve`, con decodificación especulativa MTP de profundidad 3 activada por defecto, plantilla de chat compatible con la API de OpenAI, soporte de tool calling, entrada de imagen mediante proyector BF16 y una ventana de contexto de 262.144 tokens mantenida íntegramente en VRAM. Según las mediciones del autor, en una R9700 alcanza 4.820 tok/s de prefill y 114,6 tok/s de decodificación con un prompt de casi 262.000 tokens, con un pico de 31,11 GiB de VRAM.
+La relevancia de este lanzamiento es de infraestructura mas que de modelado: demuestra que el checkpoint puede servirse integramente en VRAM en una GPU de consumo profesional AMD con una ventana de contexto de 262.144 tokens, incluyendo entrada de imagen, decodificacion especulativa MTP de profundidad 3 y un servidor compatible con la API de OpenAI. El paquete incluye mediciones reales sobre hardware (prefill de 4.820 tok/s, decodificacion de 114,6 tok/s con contexto casi lleno), lo que lo convierte en una referencia util para quien quiera evaluar el rendimiento de inferencia local de un MoE multimodal de este tamano en RDNA 4.
 
-El modelo base apunta a un MoE de 35.000 millones de parámetros totales con aproximadamente 3.000 millones activos por token (la nomenclatura A3B), licencia MIT y capacidad image-text-to-text. No obstante, la información disponible no incluye la model card del checkpoint original, por lo que muchos datos de arquitectura, entrenamiento y benchmarks quedan como no disponibles.
+La licencia declarada es MIT y el pipeline es `image-text-to-text`. La informacion disponible no detalla la composicion del dataset de entrenamiento ni los idiomas soportados; los datos tecnicos proceden del `model.json`, del README del autor y de las mediciones incluidas en el paquete.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (según nomenclatura del modelo; detalles no disponibles) |
-| Parametros totales | 35B (según nombre del modelo; no confirmado en la información) |
-| Parametros activos | ~3B (según nomenclatura A3B; no confirmado) |
-| Longitud de contexto | 262.144 tokens por petición |
-| Tipos de cuantizacion | Q4_K_M (GGUF); proyector multimodal en BF16 |
+| Arquitectura | Transformer Mixture of Experts (MoE) multimodal con proyector de vision; decodificacion especulativa MTP (multi-token prediction) |
+| Parametros totales | 35B (35 mil millones) |
+| Parametros activos | 3B (3 mil millones) por token |
+| Longitud de contexto | 262.144 tokens por peticion (preset `chat-r9700`) |
+| Tipos de cuantizacion | Q4_K_M (GGUF); proyector de vision en BF16 (`mmproj-Qwen4-35B-A3B-BF16.gguf`) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (checkpoint) + programas Loom (`.loom`) y `model.json` |
+| Formato de pesos | GGUF (checkpoint base) empaquetado como programas Loom (`.loom`) con `model.json`, `tokenizer.json` y `llm_config.json` |
 | Salida maxima | 65.536 tokens (preset `max_tokens`) |
-| Concurrencia | 4 peticiones simultáneas |
-| Decodificacion especulativa | MTP, profundidad 3, activada por defecto |
-| Muestreo | solo greedy (sin temperature/top_k configurables en esta versión) |
-| Entrada multimodal | imagen vía `image_url` (proyector `mmproj-Qwen4-35B-A3B-BF16.gguf`) |
-| Audio | no soportado |
+| Concurrencia | 4 peticiones simultaneas |
+| Hardware objetivo | AMD Radeon AI PRO R9700 (RDNA 4, `gfx1201`) |
+| Presupuesto de memoria de servicio | 33.800.000.000 bytes (~31,5 GiB) |
+| Version del runtime | `hrx-loom` 0.3.0 (hrx-system `e2c41a7`) |
 
 ## Arquitectura y entrenamiento
 
-El paquete no documenta el entrenamiento del modelo base. Lo que sí describe es la arquitectura de despliegue: un MoE de 35B totales con ~3B activos, cuantizado a Q4_K_M, servido mediante kernels Loom generados específicamente para RDNA 4 (gfx1201). La inferencia incorpora decodificación especulativa con cabezas MTP (multi-token prediction) de profundidad 3, activada por defecto, y un proyector multimodal BF16 para entrada de imagen. El preset `chat-r9700` reserva 256K tokens en VRAM, usa chunks de prefill de 1.024 tokens y carga los "PLE engrams" de forma perezosa desde disco, lo que reduce la presión de memoria a costa de latencia en el primer acceso.
+El modelo base es un transformer de tipo Mixture of Experts con 35B parametros totales y 3B activos, lo que reduce el coste computacional por token a la vez que mantiene una capacidad de representacion propia de un modelo mucho mayor. Incorpora un proyector de vision independiente en BF16 que permite entrada de imagen en formato `image_url` al estilo de la API de OpenAI. El paquete Loom no modifica los pesos: genera kernels y programas especificos para `gfx1201` a partir del GGUF Q4_K_M original mediante el flujo `loom-skills`.
 
-El aspecto técnico más relevante es la integración con el runtime Loom (paquete `hrx-loom[hf]==0.3.0`), que expone un servidor compatible con `/v1/chat/completions` de OpenAI y permite ajustar el presupuesto de memoria (`--memory_bytes=33800000000`), el slab de estado (8 MiB), el slab de pesos (64 MiB) y el modo de espera activa de la GPU (`completion_spin_ns=4294967295`). No hay información sobre composición del dataset, número de tokens de entrenamiento ni si hubo RLHF o DPO.
+La innovacion tecnica destacable en este artefacto es la integracion de decodificacion especulativa basada en MTP con profundidad 3, activada por defecto, y una gestion de memoria por slabs (`state_slab_bytes=8mib`, `weight_slab_bytes=64mib`, `pool_backing=elastic`) que permite mantener 256K de contexto en VRAM con carga perezosa de los "PLE engrams" desde disco. El prefill se realiza en fragmentos de 1.024 tokens. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo thinking activado por defecto, desactivable mediante `chat_template_kwargs: {"enable_thinking": false}`.
-- Control de esfuerzo de razonamiento con `reasoning_effort` en tres niveles: low, high y xhigh (por defecto high).
-- Entrada de imagen en formato OpenAI `image_url`, con proyector BF16 dedicado.
-- Tool calling estilo OpenAI (`tools` y `tool_calls`), apto para bucles de agente multi-turno.
-- Decodificación especulativa MTP de profundidad 3, con verificación de equivalencia exacta frente a decodificación sin especulación (6/6 completions exactas en la puerta `spec`).
-- Ventana de contexto de 262.144 tokens por petición, con hasta 65.536 tokens de salida.
-- Concurrencia de 4 peticiones simultáneas.
-- Sin soporte de audio ni de muestreo estocástico (solo greedy en esta versión).
-- Capacidades multilingües: no disponibles en la información.
+- Generacion de texto y razonamiento con modo de pensamiento activado por defecto y niveles de esfuerzo configurables (`low`, `high`, `xhigh`; por defecto `high`).
+- Entrada de imagen (image-text-to-text) mediante proyector BF16 y partes `image_url` compatibles con OpenAI.
+- Tool calling y function calling en formato OpenAI (`tools` y `tool_calls`), con soporte de bucles multi-turno de agentes.
+- Decodificacion especulativa MTP de profundidad 3 activada por defecto, con equivalencia exacta verificada frente a la decodificacion sin especulacion.
+- Muestreo configurable: `temperature`, `top_p`, `top_k`, `seed`, `min_p`, `presence_penalty`, `frequency_penalty` y `repeat_penalty`; muestreador en GPU con hasta 64 candidatos por token.
+- Servidor HTTP con endpoint `/v1/chat/completions` compatible con la API de OpenAI.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Audio: no soportado (marcado como no aplicable en la model card).
 
 ## Casos de uso
 
-- Análisis de documentos largos con imagen: el modelo puede procesar hasta 262.144 tokens en una sola petición, incluyendo imágenes, lo que permite resumir contratos, informes o papers con figuras incrustadas sin trocear el contenido.
-- Asistencia técnica sobre repositorios completos: con contexto de 256K y tool calling, se puede alimentar el código fuente de un proyecto mediano y dejar que el modelo consulte herramientas (búsqueda, ejecución de tests) en un bucle de agente.
-- Automatización de soporte multimodal: clasificación y respuesta a tickets que incluyen capturas de pantalla, aprovechando la entrada de imagen y el modo thinking para razonar sobre el error mostrado.
-- Extracción estructurada de información: con tool calling y salida de hasta 65.536 tokens, es adecuado para convertir documentos extensos en JSON validado contra un esquema.
-- Razonamiento matemático y análisis de datos: el nivel `reasoning_effort: xhigh` permite cadenas de razonamiento más largas en problemas de varios pasos, útil en cuadernos de análisis o generación de informes técnicos.
-- Despliegue local en estación de trabajo AMD: al estar empaquetado para RDNA 4 y caber en 31,11 GiB de VRAM en el preset de 256K, permite servir el modelo en una única R9700 sin depender de la nube.
-- Prototipado de agentes con API compatible OpenAI: al exponer `/v1/chat/completions`, se puede conectar directamente a frameworks existentes (LangChain, LlamaIndex, SDK de OpenAI) sin adaptadores.
+- Analisis de documentos largos con imagen: con 262.144 tokens de contexto en VRAM, el modelo puede procesar contratos, informes o expedientes completos junto con capturas o diagramas en una sola peticion, sin fragmentacion ni perdida de coherencia entre secciones.
+- Asistentes de codigo con tool calling: el soporte de `tools` y `tool_calls` permite integrar el modelo en flujos donde consulta repositorios, ejecuta comandos o llama a APIs externas, con el modo de razonamiento ajustable segun la complejidad de la tarea.
+- Agentes multi-paso en local: la combinacion de contexto largo, tool calling y decodificacion especulativa lo hace adecuado para bucles de agente que acumulan historial extenso sin degradar el throughput (114,6 tok/s con contexto casi lleno en R9700).
+- Procesamiento de imagenes en pipelines de documentacion: extraccion de informacion de capturas de pantalla, diagramas tecnicos o tablas escaneadas mediante el proyector de vision, con salida estructurada a traves de la API.
+- Despliegue soberano en hardware AMD: organizaciones que operan exclusivamente con GPUs Radeon AI PRO R9700 pueden servir un MoE multimodal de 35B en una sola tarjeta (31,11 GiB de VRAM pico) sin depender de CUDA ni de servicios en la nube.
+- Evaluacion comparativa de runtimes: el paquete incluye mediciones de prefill, decodificacion y TTFT que permiten contrastar el rendimiento de Loom frente a llama.cpp u otros backends sobre el mismo GGUF.
+- Prototipado de chat multimodal con razonamiento: el endpoint compatible con OpenAI y el control de `enable_thinking` y `reasoning_effort` facilitan experimentar con distintos niveles de razonamiento sin cambiar de infraestructura.
 
 ## Benchmarks y rendimiento
 
-Las únicas mediciones publicadas corresponden al rendimiento de inferencia en una Radeon AI PRO R9700, no a benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.), que no están disponibles.
+Mediciones incluidas en el paquete sobre una AMD Radeon AI PRO R9700 (preset `chat-r9700`, contexto de 256K, imagen de 1.024 × 1.024, fragmentos de prefill de 1.024 tokens, MTP profundidad 3):
 
 | Metrica | Valor |
 |---|---|
-| Prompt | 261.945 tokens (incluye imagen 1.024×1.024) + 192 generados |
+| Prompt | 261.945 tokens (incluye imagen), 192 tokens generados |
 | Prefill | 4.820 tok/s |
 | Decodificacion | 114,6 tok/s |
 | TTFT | 54,35 s |
-| VRAM pico | 31,11 GiB |
-| Contexto en VRAM | 262.144 tokens |
-| Chunks de prefill | 1.024 tokens |
-| MTP | profundidad 3 |
-| Entorno | Intel Core i9-14900KF, Radeon AI PRO R9700, Linux, hrx-loom 0.3.0 |
+| VRAM pico de placa | 31,11 GiB |
 
-En cuanto a las puertas de corrección (correctness gates), solo la puerta `spec` tiene evidencia registrada (6/6 completions exactas frente a decodificación sin especulación, ejecución local del 2026-12-07). El resto de puertas (`kernel_tests`, `golden`, `compare`, `vision`, `consistency`, `agent`, `agent_think_off`, `sampling`, `logits`) figuran como "sin evidencia" en la model card.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Las puertas de correccion (`kernel_tests`, `golden`, `compare`, `vision`, `consistency`, `agent`, `agent_think_off`, `logits`) figuran como "sin evidencia" en la model card; solo `spec` (16/16 completions exactas) y `sampling` pasan, en una ejecucion local del 2026-12-07.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 31,11 GiB en el preset `chat-r9700` con contexto de 256K y entrada de imagen.
-- Presupuesto de memoria configurado: `--memory_bytes=33800000000` (~33,8 GB).
-- GPU objetivo: AMD Radeon AI PRO R9700 (RDNA 4, gfx1201). El paquete está generado específicamente para esta arquitectura; no se garantiza su funcionamiento en otras GPU.
-- No cabe en GPU de consumo convencionales (RTX 4090 con 24 GB, RX 7900 XTX con 24 GB) con este contexto; requeriría reducir contexto o presupuesto de memoria, algo no documentado.
-- Despliegue: `loom-serve` con el preset `chat-r9700`, instalado vía `pipx install "hrx-loom[hf]==0.3.0"` y descargado con `loom-fetch`.
-- Latencia y throughput medidos: TTFT de 54,35 s para 261.945 tokens de prompt; 114,6 tok/s de decodificación; 4.820 tok/s de prefill.
-- Concurrencia soportada: 4 peticiones simultáneas.
-- No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI para este paquete concreto; el checkpoint GGUF subyacente sí podría usarse con llama.cpp, pero sin los kernels Loom ni la configuración de MTP.
+- VRAM estimada: ~31,11 GiB pico con contexto de 256K e imagen en Q4_K_M; el preset reserva un presupuesto de servicio de 33.800.000.000 bytes (~31,5 GiB).
+- GPU objetivo: AMD Radeon AI PRO R9700 (RDNA 4, `gfx1201`). Los kernels `.loom` se generan especificamente para esta arquitectura.
+- GPU de consumo: cabe en una unica R9700 de 32 GB; no se documenta soporte para otras GPU AMD ni para NVIDIA en este paquete.
+- Despliegue: `hrx-loom` 0.3.0 via `pipx`, con `loom-fetch` para descargar el paquete y `loom-serve` para servir; endpoint compatible con OpenAI en el puerto 8080.
+- Ajustes de servicio relevantes: `completion_spin_ns=4294967295` (espera activa de completions en GPU), `pool_backing=elastic`, slabs de estado y pesos configurables.
+- Latencia y throughput: TTFT de 54,35 s para un prompt de 261.945 tokens; 114,6 tok/s de decodificacion con contexto casi lleno; 4 peticiones concurrentes.
+- Almacenamiento: los "PLE engrams" se cargan de forma perezosa desde disco, por lo que conviene disponer de almacenamiento rapido para el primer acceso.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El checkpoint base (`loom-fun/Qwen4-35B-A3B-GGUF`) sería el término de comparación natural, pero no se incluyen sus especificaciones ni resultados. Tampoco se aportan datos de otros MoE de tamaño similar (por ejemplo, variantes de 30-40B con ~3B activos) que permitan una comparación rigurosa.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B Q4_K_M RDNA4 R9700 (este paquete) | 35B totales / ~3B activos | 262.144 | MIT | GGUF + Loom | 114,6 tok/s decode en R9700 |
-| Checkpoint base Qwen4-35B-A3B-GGUF | no disponible | no disponible | MIT | GGUF | no disponible |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen4-35B-A3B (este paquete) | 35B totales / 3B activos | 262.144 | Texto + imagen | MIT | Empaquetado Loom para RDNA 4; 114,6 tok/s en R9700 |
+| Qwen4-35B-A3B-GGUF (base) | 35B totales / 3B activos | no disponible en la informacion | Texto + imagen | MIT | Checkpoint GGUF sin empaquetar; sirve como referencia de llama.cpp |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de otros modelos MoE multimodales de 35B/3B en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Solo decodificación greedy: no hay soporte de temperature, top_k, top_p ni seed, lo que limita la diversidad de respuestas y la reproducibilidad estocástica.
-- Las puertas de corrección distintas de `spec` no tienen evidencia registrada; en particular, no hay verificación publicada de equivalencia con llama.cpp para texto, visión, tool calling ni concurrencia.
-- El paquete está generado para RDNA 4 (gfx1201) y depende de kernels Loom específicos; no es portable a otras GPU sin regeneración.
-- La carga perezosa de PLE engrams desde disco puede introducir latencia adicional en el primer acceso o con caché fría.
-- El rendimiento medido (4.820 tok/s de prefill) se obtuvo con páginas de PLE calientes y una imagen de 1.024×1.024; con caché fría los valores pueden degradarse.
-- Riesgo de alucinación: no cuantificado en la información disponible.
-- Sesgos conocidos: no documentados.
-- Idiomas soportados: no disponibles; no se puede garantizar calidad multilingüe.
-- La licencia MIT del paquete aplica al artefacto de despliegue; deben verificarse las condiciones del checkpoint base y del modelo original Qwen4-35B-A3B antes de uso comercial.
-- El número de descargas y likes es cero en el momento de la consulta, lo que sugiere un artefacto recién publicado y sin validación comunitaria.
-- El modelo base se distribuye bajo un identificador de autor no oficial (`loom-fun`), no bajo el repositorio oficial de Qwen; conviene confirmar la procedencia de los pesos.
+- Las puertas de correccion principales (`kernel_tests`, `golden`, `compare`, `vision`, `consistency`, `agent`, `agent_think_off`, `logits`) no tienen evidencia registrada en la model card; solo `spec` y `sampling` han pasado, en una unica ejecucion local. La fidelidad frente a llama.cpp no esta verificada de forma exhaustiva.
+- El paquete esta generado exclusivamente para `gfx1201` (RDNA 4, R9700); no es portable a otras GPU sin regenerar los programas.
+- El muestreador en GPU considera como maximo 64 candidatos por token, incluso con `top_k` a cero u omitido, lo que puede alterar la distribucion frente a otros backends.
+- El modo de pensamiento esta activado por defecto; en produccion conviene desactivarlo explicitamente (`enable_thinking: false`) para controlar latencia y coste.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni calidad multilingue; no se puede garantizar un comportamiento adecuado fuera de los idiomas no documentados.
+- Riesgo de alucinacion inherente a los modelos generativos; no hay evaluaciones de fidelidad factual publicadas en la informacion disponible.
+- La licencia MIT permite uso comercial, pero el modelo base y sus pesos originales pueden estar sujetos a condiciones adicionales no detalladas en este paquete.
+- El rendimiento medido (114,6 tok/s, TTFT de 54,35 s) corresponde a una configuracion concreta con cache caliente; en cache frio los tiempos de carga de PLE desde disco pueden ser significativamente mayores.
 
 ## Enlaces
 
 - Paquete en Hugging Face: https://huggingface.co/loom-fun/Qwen-Qwen4-35B-A3B-Q4_K_M-RDNA4-R9700-loom
 - Checkpoint base GGUF: https://huggingface.co/loom-fun/Qwen4-35B-A3B-GGUF
-- Repositorio hrx-system (ROCm): https://github.com/ROCm/hrx-system
-- Flujo loom-skills: https://github.com/loom-fun/loom-skills
+- Repositorio del runtime Loom: https://github.com/ROCm/hrx-system
+- Flujo de generacion loom-skills: https://github.com/loom-fun/loom-skills
 - Sitio del ecosistema Loom: https://loom-fun.github.io/loom-dev/
-- Informe de validación (REPORT.md): incluido en el repositorio del paquete, no accesible como URL independiente en la información proporcionada.
+- Informe de validacion: `REPORT.md` dentro del paquete (referenciado en la model card)

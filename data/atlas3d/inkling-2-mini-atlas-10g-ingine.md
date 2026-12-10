@@ -2,105 +2,89 @@
 
 ## Resumen
 
-Inkling-2-Mini-atlas-10g-ingine es un checkpoint cuantizado del modelo thinkingmachines/Inkling-2-Mini, un Mixture-of-Experts (MoE) con bucles de razonamiento desarrollado por Thinking Machines. Esta version, publicada por Atlas3D, aplica una cuantizacion elastica por niveles ("loop-tiered Elastic quantization") que reduce el peso del modelo a 12,01 GB manteniendo intactas las capacidades de vision y el borrador especulativo DSpark MTP. El objetivo es hacer viable la inferencia de un modelo de 26.070 millones de parametros en GPUs de consumo de 12-16 GB, e incluso en tarjetas antiguas como la Tesla P100 de 2016 (sm_60) o la T4 de 2018 (sm_75).
+Inkling-2-Mini-atlas-10g-ingine es una cuantizacion agresiva del modelo multimodal thinkingmachines/Inkling-2-Mini, publicada por Atlas3D bajo licencia Apache-2.0. El checkpoint original es un modelo de mezcla de expertos (MoE) con vision, disenado para tareas image-text-to-text, y esta version lo comprime mediante un esquema propietario de cuantizacion elastica denominado ATLAS2/ATLAS3, que asigna 2,5 bits por peso a 20 de las 24 capas y 3,5 bits a las cuatro capas finales. El resultado son 15.177.278.976 parametros totales empaquetados en 12,7 GB de repositorio.
 
-La innovacion principal reside en la asignacion diferenciada de precision por bloques: las capas de preludio y el nucleo de razonamiento triple-bucle reciben cuantizacion ATLAS2 (2,5 bits por peso), mientras que la cola de salida usa ATLAS3 (3,5 bits por peso) para preservar la calidad de generacion. El checkpoint requiere el motor propietario atlas-ingine, disponible en GitHub, y no es compatible con llama.cpp ni con vLLM de forma directa. Existe una variante GGUF separada para usuarios de llama.cpp.
+La relevancia de esta ficha es doble. Por un lado, demuestra una via para ejecutar un MoE multimodal de gran tamano en GPUs de gama consumer y en aceleradores antiguos (Pascal, Volta, Turing) gracias a un motor de inferencia propio, atlas-ingine, que no depende de transformers, vLLM, SGLang ni llama.cpp. Por otro, la propia model card es inusualmente honesta sobre lo que no se ha medido: no incluye evaluaciones de perplejidad, divergencia KL frente al BF16, benchmarks de texto, codigo o vision, ni tasas de aceptacion del decodificador especulativo MTP.
 
-Este modelo es relevante porque demuestra que es posible ejecutar un MoE de gran tamano con vision y decodificacion especulativa en hardware que de otro modo quedaria excluido, incluyendo un modo de 5,90 GB de VRAM mediante offloading con `--atlas-6g`. Sin embargo, su ecosistema cerrado y la falta de benchmarks estandar publicados limitan su adopcion fuera de entornos controlados.
+Conviene subrayar que no es un checkpoint estandar. Los pesos usan tensores empaquetados ATLAS2/ATLAS3 con escalas de bloque en U8 y F8_E4M3, y requieren el motor Atlas3DSS/atlas-ingine para cargarse. Cualquier evaluacion seria debe hacerse contra el modelo base en BF16 para cuantificar la degradacion introducida por la compresion sub-4-bit.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE con bucles de razonamiento (looped Mixture-of-Experts), transformer con vision integrada y cabecera especulativa DSpark MTP |
-| Parametros totales | 15.177.278.976 (segun safetensors); la model card del modelo base declara 26,07B en el MoE original |
+| Arquitectura | Mezcla de expertos (MoE) transformer con vision; nucleo con bucle triple en capas L06-L17 |
+| Parametros totales | 15.177.278.976 |
 | Parametros activos | no disponible |
-| Longitud de contexto | hasta 64K en configuracion de 16 GB; 16K en GPUs de 12 GB; 1M en la variante exl3-9g (no en este checkpoint) |
-| Tipos de cuantizacion | Elastic sub-4-bit: ATLAS2 (2,5 b/w) en tiers A y B, ATLAS3 (3,5 b/w) en tier C; pesos en 8-bit segun tag modelopt; KV cache en FP8 opcional |
+| Longitud de contexto | hasta 262K segun la model card (mediciones a 2K, 64K y 262K); 16K en configuracion de 12 GB |
+| Tipos de cuantizacion | ATLAS2 (2,5 bits/peso) en L00-L19; ATLAS3 (3,5 bits/peso) en L20-L23; escalas de bloque F8_E4M3 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 12,7 GB), mas `mtp.safetensors` para el borrador especulativo |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors empaquetados (U8 + F8_E4M3), quant_method "inkling2" / "atlas_elastic"; requiere atlas-ingine |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini es un MoE con un nucleo de razonamiento que se ejecuta tres veces en bucle (capas L06-L17), flanqueado por un preludio de seis capas (L00-L05) y dos capas adicionales (L18-L19) en el tier A, y una cola de salida de cuatro capas (L20-L23) en el tier C. Esta estructura de bucle permite reutilizar parametros para profundizar el razonamiento sin aumentar el numero de pesos. El checkpoint incorpora ademas un modulo de vision y una cabecera DSpark MTP (multi-token prediction) para decodificacion especulativa, ambos preservados intactos en esta cuantizacion.
+El modelo base es un transformer MoE multimodal con un nucleo recurrente de triple bucle que abarca las capas L06 a L17 (core_start=6, core_end=18 segun config.json). Esta version no reentrena el modelo: aplica cuantizacion post-entrenamiento elastica sobre los pesos BF16 originales. La asignacion de precision es heterogenea: las capas L00-L19 (incluyendo todo el nucleo con bucle triple) usan ATLAS2 a 2,5 bits por peso, mientras que las capas L20-L23 usan ATLAS3 a 3,5 bits. La model card reconoce explicitamente que esta asignacion contradice una afirmacion previa de la coleccion que decia que el nucleo en bucle recibia mayor precision.
 
-La cuantizacion elastica por niveles es la innovacion tecnica central de esta ficha: en lugar de aplicar una precision uniforme, el autor asigna 2,5 bits por peso a las capas de preludio y al nucleo bucleado, y 3,5 bits por peso a la cola de salida, donde la precision tiene mayor impacto en la calidad del texto generado. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. El autor menciona una "verified ledger" como mecanismo de control de calidad de la cuantizacion, pero no se detalla su funcionamiento.
+El repositorio incluye 422 tensores de vision (636.512.256 bytes) en el primer shard y un fichero mtp.safetensors (635.801.416 bytes) que corresponde al modulo de decodificacion especulativa multi-token (DSpark MTP). No se documentan en esta ficha el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO, porque esa informacion pertenece al modelo base y no se proporciona aqui. La innovacion tecnica principal es el esquema de cuantizacion elastica con escalas de bloque y el motor atlas-ingine, que permite offload UVA y ejecucion en GPUs sin soporte nativo de los formatos modernos.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento multi-paso gracias al nucleo bucleado de tres pasadas.
-- Generacion de codigo, con throughput medido superior al de chat en todas las GPUs probadas (por ejemplo, 196,1 tok/s en RTX 3090 frente a 145,6 tok/s en chat).
-- Procesamiento de imagen y texto (pipeline image-text-to-text), con vision integrada que puede desactivarse con `--no-vision`.
-- Decodificacion especulativa mediante la cabecera DSpark MTP, activable con `--spec` y umbral configurable (`--spec-threshold`).
-- Soporte de contexto largo: hasta 64K tokens en GPUs de 16 GB y 16K en GPUs de 12 GB.
-- Compatibilidad con hardware legacy: Pascal (sm_60), Volta (sm_70) y Turing (sm_75) ademas de arquitecturas modernas.
-- Modo de bajo consumo de VRAM (`--atlas-6g`) con offloading a RAM, manteniendo exactitud de tokens del 100 % frente a UVA segun el autor.
-- No se documenta soporte explicito de tool calling ni de function calling en la informacion disponible.
+- Generacion de texto conversacional multi-turno con contexto largo (hasta 262K tokens medidos).
+- Procesamiento de imagen y texto combinados (pipeline image-text-to-text, 422 tensores de vision).
+- Razonamiento multi-paso y modo thinking, heredados del modelo base.
+- Decodificacion especulativa mediante el modulo MTP (DSpark), con tasas de aceptacion no publicadas para esta cuantizacion.
+- Capacidades de codigo y matematicas presumiblemente heredadas del base, aunque sin evaluacion publicada en este repositorio.
+- Soporte multilingue: no disponible en la informacion proporcionada.
+- Tool calling y function calling: no confirmado explicitamente en la model card.
+- Compatibilidad con GPUs Pascal, Volta y Turing mediante el motor atlas-ingine.
 
 ## Casos de uso
 
-- Despliegue en estaciones de trabajo con GPUs de 12-16 GB: el checkpoint cabe en 14,33 GB de VRAM a 64K de contexto en una RTX 3090, lo que permite ejecutar un MoE de gran tamano en hardware de consumo sin recurrir a APIs externas.
-- Reutilizacion de hardware legacy en laboratorios: la compatibilidad con Tesla P100 (2016) y T4 (2018) permite aprovechar servidores antiguos para inferencia conversacional a 20-25 tok/s, adecuado para prototipado y docencia.
-- Procesamiento de documentos con imagen y texto: al mantener el modulo de vision, el modelo puede responder preguntas sobre capturas, diagramas o formularios combinados con instrucciones textuales, usando 64K de contexto para documentos largos.
-- Generacion de codigo en pipelines internos: el throughput de 196 tok/s en RTX 3090 y 554 tok/s en RTX PRO 6000 lo hace viable para autocompletado y generacion de tests en entornos de desarrollo con GPU dedicada.
-- Modo de 6 GB para portatiles o GPUs de gama baja: con la rama `feat/atlas-6g-homology` y `--atlas-6g`, el modelo ocupa 5,90 GB de VRAM y 6,89 GB de RAM, lo que permite inferencia local en equipos con 8 GB de VRAM.
-- Experimentacion con decodificacion especulativa: la cabecera MTP intacta permite medir el impacto de `--spec` y `--spec-threshold` en latencia y calidad, util para investigacion sobre tecnicas de aceleracion.
-- Servicio de chat con contexto largo en una sola GPU: 64K tokens residentes en 14,34 GB permiten gestionar conversaciones multi-turno extensas o analisis de codigo de repositorios medianos sin fragmentar el contexto.
+- Despliegue en GPUs consumer de 12 GB: la configuracion con --max-ctx 16384 --no-vision sin decodificacion especulativa esta pensada para caber en tarjetas de 12 GB, lo que permite prototipar un MoE multimodal en hardware de escritorio.
+- Inferencia en GPUs de 6 GB: la rama feat/atlas-6g-homology con --atlas-6g y contexto de 16K sin vision apunta a tarjetas de 6 GB, util para entornos de laboratorio con hardware limitado.
+- Reutilizacion de GPUs antiguas: el soporte explicito de Pascal, Volta y Turing (por ejemplo Tesla P100 o T4) permite aprovechar aceleradores descatalogados en clusters docentes o de investigacion.
+- Procesamiento de documentos con imagen y texto: el pipeline image-text-to-text con contexto largo sirve para extraer y razonar sobre capturas, diagramas o formularios junto con su texto asociado, siempre que se valide la calidad frente al BF16.
+- Experimentacion con cuantizacion sub-4-bit: util como banco de pruebas para estudiar la degradacion de un MoE multimodal comprimido a 2,5 y 3,5 bits por peso.
+- Investigacion en decodificacion especulativa: el modulo MTP incluido permite medir tasas de aceptacion en distintos GPUs y contextos, aunque el autor no publica esas cifras.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor unicamente reporta mediciones de throughput y VRAM por hardware:
-
-| Hardware | Modo | Chat (tok/s) | Codigo (tok/s) | Prefill 64K (tok/s) | VRAM |
-|---|---|---|---|---|---|
-| Tesla P100 16 GB (sm_60) | 16K, --spec | 20,2 | 22,9 | no disponible | 13,33 GB |
-| Tesla P100 16 GB (sm_60) | 64K | 11,9 | 10,2 | no disponible | 14,34 GB |
-| Tesla T4 16 GB (sm_75) | 16K, --spec | 23,5 | 25,2 | no disponible | 13,33 GB |
-| Tesla T4 16 GB (sm_75) | 64K | 22,1 | 23,9 | no disponible | 14,34 GB |
-| RTX 3090 24 GB (sm_86) | 64K | 145,6 | 196,1 | 3.012 | 14,33 GB |
-| RTX 3090 24 GB (sm_86) | 6 GB, --atlas-6g | 34,7 | 31,5 | no disponible | 5,90 GB (+6,89 GB RAM) |
-| RTX PRO 6000 Blackwell (sm_120a) | 64K | 410,7 | 554,3 | 11.806 | 14,18 GB |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no incluye perplejidad, divergencia KL frente al BF16, benchmarks de texto, codigo o razonamiento, puntuaciones de vision ni tasas de aceptacion del MTP para esta cuantizacion. Las cifras de throughput y VRAM mencionadas (5,90 GB con --atlas-6g, menos de 12 GiB en la configuracion de 16K) se midieron en una RTX 3090 de 24 GB y no se aportan logs, repeticiones ni versiones de driver.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 14,33 GB para 64K de contexto con vision y MTP en GPUs de 16 GB o mas; 12,98 GiB a 16K con `--spec --no-vision`; 5,90 GB en modo `--atlas-6g` con offloading a RAM.
-- GPUs recomendadas: RTX 3090, RTX 4090, RTX PRO 6000 Blackwell, A100, H100 para maximo rendimiento; Tesla P100, V100 y T4 para compatibilidad legacy.
-- Cabe en GPU de consumo: si, en RTX 3090/4090 (24 GB) a 64K, y en GPUs de 12 GB a 16K en modo texto sin especulacion.
-- Despliegue: exclusivamente mediante el motor atlas-ingine (binarios `ingine-serve` e `ingine-bench`); no compatible con vLLM, TGI ni Ollama. Para llama.cpp existe la variante separada Atlas-Elastic-GGUF.
-- Latencia y throughput: 145,6 tok/s chat y 196,1 tok/s codigo en RTX 3090; 410,7 y 554,3 tok/s en RTX PRO 6000; 20-25 tok/s en P100 y T4. Prefill de 64K a 3.012 tok/s en RTX 3090 y 11.806 tok/s en RTX PRO 6000.
-- Compilacion: requiere CUDA 12.9 para arquitecturas legacy y CMake con `-DCMAKE_CUDA_ARCHITECTURES` ajustado al hardware objetivo.
+- VRAM estimada: 5,90 GB en modo --atlas-6g (medido en RTX 3090); menos de 12 GiB en configuracion de 16K sin vision ni especulacion.
+- GPU recomendadas: RTX 3090 (medicion real), RTX 5090 y RTX PRO 6000 (cifras externas mezcladas), Tesla P100, Tesla T4 (soporte declarado, no verificado fisicamente).
+- Cabe en GPU consumer: si, en tarjetas de 12 GB y potencialmente de 6 GB, aunque el ajuste nativo en 6 GB y 12 GB fisicos esta marcado como no verificado por el autor.
+- Opciones de despliegue: exclusivamente atlas-ingine (rama main o feat/atlas-6g-homology para --atlas-6g). No compatible con vLLM, SGLang, llama.cpp, Ollama ni transformers.
+- Latencia y throughput: no disponibles con rigor; las cifras del autor carecen de logs y de condiciones reproducibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / motor | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-atlas-10g-ingine (este) | 15,18B en safetensors (26,07B MoE original) | 64K (16K en 12 GB) | safetensors + atlas-ingine | Apache 2.0 | Hugging Face, 55 descargas |
-| Inkling-2-Mini-atlas-exl3-9g-ingine | mismo base | 262K y 1M residente | safetensors + atlas-ingine | Apache 2.0 | Hugging Face, misma coleccion |
-| Inkling-2-Mini-atlas-12g-ingine | mismo base | 64K-128K | safetensors + atlas-ingine | Apache 2.0 | Hugging Face, misma coleccion |
-| Inkling-2-Mini-Atlas-Elastic-GGUF | mismo base | 64K | GGUF + llama.cpp | Apache 2.0 | Hugging Face, misma coleccion |
-| thinkingmachines/Inkling-2-Mini (base) | 26,07B MoE | no disponible | safetensors | Apache 2.0 | Hugging Face |
+| Inkling-2-Mini-atlas-10g-ingine | 15,18 B | hasta 262K | ATLAS2/ATLAS3 (2,5-3,5 bits) | Apache-2.0 | atlas-ingine |
+| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | BF16 | no disponible | transformers y otros estandares |
+| Atlas3D/Inkling-2-Mini-Omni-Platos-Keys | no disponible | no disponible | no disponible | no disponible | atlas-ingine (interoperable) |
 
-No se dispone de datos de benchmarks que permitan comparar calidad frente a modelos de otros autores con parametros similares, por lo que la comparativa se limita a las variantes del mismo modelo base.
+La comparacion con alternativas de otros fabricantes no es posible con los datos proporcionados; no se dispone de cifras de rendimiento del base ni de modelos de tamano y tarea equivalentes en esta informacion.
 
 ## Limitaciones y advertencias
 
-- Ecosistema cerrado: requiere compilar el motor atlas-ingine desde GitHub; no funciona con vLLM, TGI, Ollama ni llama.cpp directamente.
-- Sin benchmarks de calidad publicados: no hay datos de MMLU, HumanEval ni GSM8K que permitan evaluar la degradacion introducida por la cuantizacion sub-4-bit.
-- Idiomas no documentados: la model card no especifica que lenguas soporta el modelo base, lo que impide garantizar calidad en castellano u otros idiomas.
-- Riesgo de alucinacion: inherente a los modelos generativos y no cuantificado en la informacion disponible; la cuantizacion agresiva a 2,5 bits puede incrementarlo.
-- Contexto limitado a 16K en GPUs de 12 GB y a 64K en el resto; la ventana de 1M solo esta disponible en la variante exl3-9g, no en este checkpoint.
-- El modo `--atlas-6g` depende de offloading a RAM (6,89 GB), por lo que el rendimiento depende del ancho de banda de memoria del sistema.
-- El autor reporta exactitud de tokens del 100 % frente a UVA en modo 6 GB, pero esta afirmacion no ha sido verificada de forma independiente.
-- La licencia Apache 2.0 permite uso comercial, pero el motor atlas-ingine tiene su propia licencia que debe revisarse por separado.
-- Repositorio con 0 likes y 55 descargas: comunidad muy reducida, lo que limita el soporte y la validacion por terceros.
+- Degradacion de calidad no medida: la compresion sub-4-bit en 20 de 24 capas, incluido todo el nucleo con bucle triple, puede degradar la calidad respecto al BF16 y nadie lo ha cuantificado publicamente.
+- Sin benchmarks ni evaluaciones de vision, texto, codigo o razonamiento para esta cuantizacion.
+- Tasas de aceptacion del decodificador especulativo MTP desconocidas.
+- El ajuste en GPUs fisicas de 6 GB y 12 GB no esta verificado; las mediciones se hicieron en una RTX 3090 de 24 GB.
+- No es un checkpoint estandar: requiere atlas-ingine y sus ramas concretas, con API y flags que evolucionan de forma independiente al modelo.
+- Riesgo de alucinacion y sesgos: no documentados para esta version; se heredan del modelo base, del que no se aportan detalles.
+- Idiomas soportados no declarados.
+- Metadatos heredados problematicos: el NOTICE procede de satellitedown/ingine y referencia parches de abliteration ausentes, y hf_quant_config.json contiene una ruta de build no portable.
+- La model card se autodescribe con afirmaciones no falsadas ni verificadas; conviene tratarla como trabajo en curso y no como un artefacto listo para produccion.
+- Uso comercial permitido por Apache-2.0, pero sin garantias de calidad ni soporte del autor.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Atlas3D/Inkling-2-Mini-atlas-10g-ingine
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Coleccion completa Atlas 3D: https://huggingface.co/collections/Atlas3D/inkling-2-mini-atlas-3d-6-gb-to-96-gb-6b054702b9c8001bb2b06675
-- Variante exl3-9g: https://huggingface.co/Atlas3D/Inkling-2-Mini-atlas-exl3-9g-ingine
-- Variante 12g: https://huggingface.co/Atlas3D/Inkling-2-Mini-atlas-12g-ingine
-- Variante GGUF: https://huggingface.co/Atlas3D/Inkling-2-Mini-Atlas-Elastic-GGUF
-- Motor atlas-ingine: https://github.com/Atlas3DSS/atlas-ingine
+- Modelo interoperable: https://huggingface.co/Atlas3D/Inkling-2-Mini-Omni-Platos-Keys
+- Motor de inferencia: https://github.com/Atlas3DSS/atlas-ingine

@@ -2,99 +2,104 @@
 
 ## Resumen
 
-El repositorio `jssaluja/fb-mms-1b-sggs-ncer-train-107392-epochs-15-test-1569` es un checkpoint alojado en Hugging Face por el usuario `jssaluja`, publicado el 12 de septiembre de 2026. La model card es la plantilla genérica autogenerada por el Hub y no contiene ninguna descripción real: todos los campos relevantes (desarrollador, tipo de modelo, idiomas, licencia, datos de entrenamiento, evaluación) aparecen como `[More Information Needed]`. No hay pipeline declarado, ni licencia, ni idiomas, ni resultados de evaluación.
+El modelo `jssaluja/fb-mms-1b-sggs-ncer-train-107392-epochs-15-test-1569` es un ajuste fino (fine-tuning) de `facebook/mms-1b-all`, el modelo multilingüe de reconocimiento automático del habla (ASR) publicado por Meta AI dentro de la familia Massively Multilingual Speech (MMS). El autor, jssaluja, lo ha especializado sobre un corpus privado de habla en panyabí (código ISO `pan`), con el objetivo de mejorar la transcripción en ese idioma concreto respecto al modelo base multilingüe.
 
-El identificador del repositorio aporta la única información sustantiva disponible, aunque no confirmada por el autor: la cadena `fb-mms-1b` sugiere que se trata de un fine-tune derivado de la familia MMS (Massively Multilingual Speech) de Meta, en su variante de aproximadamente 1.000 millones de parámetros; `sggs-ncer` apunta a un conjunto de datos o tarea concreta (posiblemente ligada a texto o voz en panyabí/gurmuji, dado el acrónimo `sggs`); y `epochs-15-test-1569` indica 15 épocas de entrenamiento y un conjunto de test de 1.569 ejemplos. Nada de esto está verificado en la documentación del repositorio, por lo que debe tratarse como hipótesis de trabajo y no como especificación.
+Técnicamente es un modelo de la familia wav2vec2 (arquitectura CTC de extremo a extremo sobre representaciones auto-supervisadas), con 964.731.841 parámetros y un repositorio de 3,9 GB en formato safetensors. Se entrenó durante 15 épocas con AdamW, learning rate 0,001 y precisión mixta nativa, y alcanza un WER de 0,3164 y un CER de 0,0801 sobre el conjunto de evaluación declarado por el autor.
 
-La relevancia de esta ficha es, por tanto, fundamentalmente metodológica: sirve como ejemplo de checkpoint publicado sin documentación suficiente para evaluar su idoneidad en producción. Cualquier equipo que considere reutilizarlo debería contactar con el autor, inspeccionar los pesos y reproducir una evaluación propia antes de integrarlo en un sistema real. La etiqueta `arxiv:1910.09700` que aparece en los tags no es un paper del modelo, sino la referencia al calculador de impacto de carbono (Lacoste et al., 2019) que la plantilla autogenerada incluye por defecto.
+Su relevancia es acotada: se trata de un artefacto de investigación con licencia no comercial (CC BY-NC 4.0), sin datos de entrenamiento publicados ni resultados de benchmarks comparativos, útil principalmente como referencia o punto de partida para quien trabaje en ASR de panyabí con la infraestructura de MMS.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador sugiere base MMS/wav2vec2 de Meta, sin confirmar) |
-| Parametros totales | no disponible (el identificador sugiere ~1.000 millones, sin confirmar) |
-| Parametros activos | no aplica / no disponible (no hay indicios de arquitectura MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (repositorio etiquetado como `transformers`, sin lista de ficheros publicada en la informacion disponible) |
+| Arquitectura | wav2vec2 (CTC de extremo a extremo sobre encoder convolucional + transformer) |
+| Parametros totales | 964.731.841 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible (modelo de audio; ventana de entrada definida por la configuracion de wav2vec2, no declarada en la model card) |
+| Tipos de cuantizacion | no disponible (el autor no declara cuantizaciones publicadas; al ser wav2vec2 es compatible con cuantizacion dinamica de PyTorch y conversion a ONNX) |
+| Idiomas soportados | panyabi (`pan`) como idioma de ajuste fino; el modelo base MMS-1B cubre mas de 1.100 idiomas, pero el autor no declara el alcance multilingue tras el fine-tuning |
+| Licencia | CC BY-NC 4.0 (no comercial) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion disponible. La model card no documenta la arquitectura, el objetivo de entrenamiento, el numero de tokens o ejemplos vistos, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF, DPO o similar. El unico dato formal es la libreria declarada (`transformers`) y el nombre del repositorio, que menciona `train-107392` y `epochs-15`, cifras que no van acompanadas de ninguna explicacion sobre el regimen de entrenamiento, la precision numerica, el hardware utilizado ni el tamano del lote.
+El modelo hereda la arquitectura de `facebook/mms-1b-all`: un encoder wav2vec2 de gran tamano preentrenado de forma auto-supervisada sobre audio multilingue y adaptado mediante cabezas de clasificacion por idioma. El ajuste fino se realiza sobre una unica cabeza CTC para panyabí, con `transformers` 4.51.3, PyTorch 2.11.0+cu130 y `datasets` 5.0.0.
 
-El tag `arxiv:1910.09700` corresponde a Lacoste et al. (2019), el articulo del calculador de impacto ambiental que la plantilla de model card de Hugging Face incluye de serie. No es una referencia al modelo ni a su proceso de entrenamiento, y no debe interpretarse como evidencia de ninguna innovacion tecnica.
+Los hiperparametros declarados son: learning rate 0,001, batch de entrenamiento 16, batch de evaluacion 8, optimizador AdamW (betas 0,9/0,999, epsilon 1e-08), scheduler lineal, 15 epocas, semilla 42 y AMP nativo. El conjunto de datos es privado ("private Punjabi speech") y el autor no especifica numero de horas, composicion ni proceso de limpieza. No se documenta RLHF, DPO ni ninguna innovacion adicional de decodificacion; el pipeline es un fine-tuning estandar de CTC con `Trainer`.
 
 ## Capacidades
 
-No es posible enumerar capacidades verificadas: la informacion proporcionada no documenta ninguna tarea, modalidad ni comportamiento del modelo. A continuacion se listan unicamente las capacidades que el autor deberia haber declarado y que permanecen sin confirmar:
-
-- Tipo de tarea (generacion de texto, reconocimiento de voz, clasificacion, etiquetado de secuencias): no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (ni siquiera consta el idioma o idiomas de entrenamiento).
-- Capacidades especiales (modo de razonamiento, vision, audio): no disponible.
-- Cualquier otra capacidad declarada por el autor: no disponible.
+- Reconocimiento automatico del habla (ASR) en panyabí con salida de transcripcion literal.
+- Transcripcion de audio a texto con metricas de calidad declaradas sobre el conjunto de evaluacion del autor (WER 0,3164, CER 0,0801).
+- Calculo de metricas de error a nivel de palabra y caracter (WER, WIL, MER, CER, NCER, CCER) mediante el pipeline `automatic-speech-recognition`.
+- Compatible con `transformers` y con endpoints de Hugging Face (`endpoints_compatible`).
+- No se declaran capacidades de tool calling, agentes, razonamiento multi-paso, vision ni audio generativo.
+- Capacidad multilingue: no documentada tras el ajuste fino; solo se declara `pan`.
 
 ## Casos de uso
 
-No se puede recomendar ningun caso de uso con garantias, porque se desconoce la tarea para la que el checkpoint fue entrenado. Los escenarios siguientes son condicionales y solo aplicables si una evaluacion propia confirma la naturaleza del modelo:
-
-- Reconocimiento automatico de voz en un idioma concreto: si el checkpoint procede de la familia MMS y se ha afinado sobre un corpus especifico, podria emplearse para transcripcion de audio en ese dominio. Requiere validar primero el vocabulario de salida y el formato de las etiquetas.
-- Transcripcion de material historico o religioso: el acronimo `sggs` del identificador podria apuntar a un corpus textual de este tipo, en cuyo caso el modelo tendria sentido para digitalizar o etiquetar dicho material. Sin la model card no puede confirmarse.
-- Etiquetado de entidades sobre texto especializado: si la tarea real fuese NER (`ncer` en el identificador), el modelo podria usarse para extraer entidades en un dominio acotado, siempre con una capa de post-procesado y validacion humana.
-- Fine-tuning posterior sobre datos propios: al ser un checkpoint de ~1.000 millones de parametros (segun el identificador), es viable reentrenarlo en una unica GPU de 24 GB con cuantizacion o con tecnicas de ajuste eficiente de parametros, siempre que la licencia lo permita.
-- Experimentacion academica y reproducibilidad: util como punto de partida para estudiar tecnicas de ajuste sobre modelos multilingues, no como componente de un producto.
-- Evaluacion comparativa interna: puede servir como referencia adicional en un banco de pruebas propio, comparandolo contra checkpoints documentados de la misma familia.
-- Prototipado rapido de una demo: solo si la licencia y el rendimiento se verifican antes; en su estado actual no es apto para una demo publica.
+- Transcripcion de reuniones y entrevistas en panyabí: el modelo puede procesar audio de habla continua y devolver texto plano, adecuado para generar actas o subtitulos en un unico idioma con un CER bajo (0,0801) aunque el WER sea moderado.
+- Archivado y busqueda de contenido audiovisual: convertir grabaciones en panyabí a texto indexable para busqueda interna, aprovechando que el modelo esta empaquetado en safetensors y se carga con `transformers`.
+- Investigacion en ASR de bajos recursos: sirve como linea base reproducible para comparar tecnicas de adaptacion sobre `facebook/mms-1b-all` en panyabí, dado que el autor publica la curva de entrenamiento por epoca.
+- Generacion de subtitulos para medios locales: integrable en un pipeline de postproduccion que transcriba voz y luego aplique correccion humana, ya que el CER es mas fiable que el WER para este fin.
+- Prototipado de asistentes de voz en panyabí: punto de partida para un sistema de dictado o comandos por voz, siempre que se valide el WER en el dominio objetivo.
+- Evaluacion comparativa de checkpoints: el historico de metricas por epoca permite estudiar el sobreajuste (la validacion se estabiliza a partir de la epoca 12-14) y elegir un checkpoint intermedio.
+- Docencia y experimentacion: ejemplo practico de fine-tuning de wav2vec2 con `Trainer` y AMP para cursos de speech.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye ninguna tabla de evaluacion, ni WER, ni F1, ni metricas de ningun tipo, ni comparaciones con modelos de referencia.
+Resultados declarados por el autor sobre su conjunto de evaluacion (no verificables de forma independiente):
+
+| Metrica | Epoca 1 | Epoca 8 | Epoca 14 | Epoca 15 |
+|---|---|---|---|---|
+| Validation loss | 0,3333 | 0,2753 | 0,2582 | 0,2582 |
+| WER | 0,4386 | 0,3446 | 0,3164 | 0,3164 |
+| WIL | 0,6549 | 0,5450 | 0,5071 | 0,5072 |
+| MER | 0,4300 | 0,3391 | 0,3109 | 0,3109 |
+| CER | 0,1108 | 0,0872 | 0,0801 | 0,0801 |
+| NCER | 0,0450 | 0,0355 | 0,0324 | 0,0324 |
+| CCER | 0,1169 | 0,0948 | 0,0872 | 0,0872 |
+
+No se han publicado resultados de benchmarks comparativos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible; el `model-index` del autor esta vacio.
 
 ## Requisitos de hardware
 
-Las siguientes cifras son estimaciones genericas para un modelo transformer de ~1.000 millones de parametros, magnitud que el identificador sugiere pero que no esta confirmada por el autor:
-
-- VRAM para inferencia: aproximadamente 2 GB con pesos en FP16, en torno a 1 GB en INT8 y unos 0,6-0,8 GB en cuantizacion de 4 bits, sin contar la memoria de activaciones ni la cache de atencion.
-- GPUs recomendadas: cualquier GPU con 8 GB o mas es suficiente para inferencia en precision reducida; para ajuste completo se recomienda A100 40/80 GB, H100 o, como minimo, una RTX 4090 de 24 GB con precision mixta y lotes pequenos.
-- Compatibilidad con GPU de consumo: probable en tarjetas de gama media-alta (RTX 3060 12 GB, RTX 4070, RTX 4090) si el modelo es efectivamente de 1.000 millones de parametros y se cuantiza.
-- Opciones de despliegue: no hay ninguna confirmada. La libreria declarada es `transformers`, por lo que en principio seria desplegable con PyTorch nativo, Text Generation Inference o vLLM (si es un modelo de texto) o con un pipeline especifico (si es de audio). No consta soporte en llama.cpp ni en Ollama, y tampoco la existencia de ficheros GGUF.
-- Latencia y throughput: no disponible.
-
-Todos estos datos deben tratarse como estimaciones a verificar tras inspeccionar los pesos reales.
+- VRAM estimada para inferencia en fp32: unos 3,9 GB solo de pesos, mas activaciones; en la practica, entre 5 y 6 GB con batch pequeno.
+- VRAM estimada en fp16/bf16: alrededor de 2 GB de pesos, con un consumo total tipico de 3-4 GB.
+- GPU recomendadas: A100, H100 o L40S para throughput alto; RTX 4090, RTX 3090 o RTX A6000 para inferencia y evaluacion.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas (RTX 3060, RTX 4060, RTX 3070). En 6 GB puede requerir batch de 1 y cuantizacion.
+- Opciones de despliegue: `transformers` con `pipeline("automatic-speech-recognition")`, TGI (si se convierte el modelo), ONNX Runtime y `optimum` para CPU. No se declara soporte oficial de vLLM ni llama.cpp (este ultimo no aplica a wav2vec2).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable, porque se desconocen los parametros exactos, la licencia y la tarea de este checkpoint. A modo de referencia, la tabla siguiente recoge datos publicos de modelos de la familia de la que el identificador parece derivar; estas cifras no proceden de la informacion proporcionada en esta ficha y deben verificarse en las fuentes originales:
+| Modelo | Parametros | Contexto/entrada | WER declarado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| jssaluja/fb-mms-1b-sggs-ncer... | 964,7 M | audio wav2vec2 | 0,3164 (panyabi, conjunto propio) | CC BY-NC 4.0 | Hugging Face |
+| facebook/mms-1b-all | ~1.000 M | audio wav2vec2 multilingue | no disponible aqui | CC BY-NC 4.0 | Hugging Face (modelo base) |
+| openai/whisper-large-v3 | 1.550 M | audio, ventana de 30 s | no disponible aqui | MIT (pesos) | Hugging Face, OpenAI |
+| openai/whisper-small | 244 M | audio, ventana de 30 s | no disponible aqui | MIT (pesos) | Hugging Face |
 
-| Modelo | Parametros | Contexto / cobertura | Licencia | Estado de documentacion |
-|---|---|---|---|---|
-| Este checkpoint (`jssaluja/fb-mms-1b-...`) | no disponible | no disponible | no disponible | model card vacia |
-| `facebook/mms-1b-all` | ~1.000 millones | modelo de voz multilingue (familia MMS) | CC-BY-NC 4.0 (uso no comercial) | model card completa |
-| `facebook/wav2vec2-large-xlsr-53` | ~317 millones | reconocimiento de voz multilingue (53 idiomas) | Apache 2.0 | model card completa |
-| `openai/whisper-large-v3` | ~1.550 millones | reconocimiento y traduccion de voz, ~99 idiomas | Apache 2.0 | model card y paper publicos |
-
-La diferencia operativa mas importante es la licencia: los modelos de la familia MMS se distribuyen bajo CC-BY-NC 4.0, lo que restringe el uso comercial, mientras que Wav2Vec2-XLSR y Whisper emplean Apache 2.0. Si este checkpoint hereda la licencia de su modelo base, esa restriccion se trasladaria al fine-tune.
+La comparacion directa con Whisper no es posible con los datos disponibles: este modelo solo publica metricas sobre su conjunto privado de panyabi, mientras que Whisper reporta WER agregados sobre benchmarks publicos (Common Voice, FLEURS) que aqui no se han proporcionado. La ventaja principal de este checkpoint frente al MMS-1B base es la especializacion en un unico idioma; su desventaja es la licencia no comercial y la ausencia de validacion independiente.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card es una plantilla sin rellenar, lo que impide conocer la tarea, el dominio, los idiomas y las condiciones de entrenamiento.
-- Licencia indeterminada: sin licencia declarada no puede asumirse permiso de uso, copia, modificacion ni explotacion comercial. La ausencia de licencia no equivale a licencia permisiva.
-- Procedencia incierta: no esta confirmado que el modelo derive de `facebook/mms-1b-all`; el identificador es el unico indicio y podria ser enganoso.
-- Riesgo de sesgos desconocido: al no documentarse el corpus de entrenamiento, no es posible evaluar sesgos de genero, origen, religion o dialecto, un aspecto especialmente sensible en modelos de voz y en corpus de caracter religioso o historico.
-- Riesgo de alucinacion y de errores de transcripcion: no cuantificado. En modelos de voz, los fallos tipicos incluyen sustituciones en nombres propios, numeros y terminologia especializada.
-- Cero traccion en la comunidad: 0 descargas y 0 "likes" en el momento de la consulta, lo que reduce las posibilidades de encontrar reportes de terceros sobre su comportamiento.
-- Fecha de publicacion atipica (2026) sin historial de versiones documentado.
-- Sin garantias de mantenimiento: no consta que el autor vaya a corregir errores, publicar una model card completa ni responder a incidencias.
-- Recomendacion: no utilizar en produccion sin una evaluacion propia reproducible y sin aclarar previamente la licencia con el autor.
+- Licencia CC BY-NC 4.0: prohibido el uso comercial sin autorizacion expresa del autor y de Meta como titular del modelo base.
+- Conjunto de entrenamiento privado y no documentado: imposible auditar sesgos de dominio, acento, genero o calidad de las transcripciones.
+- WER de 0,3164: aproximadamente una de cada tres palabras presenta error; no es adecuado para transcripcion sin revision humana en produccion.
+- Riesgo de alucinacion en audio ruidoso, con musica o con cambios de idioma; los modelos CTC pueden emitir secuencias vacias o repetitivas.
+- Solo se declara panyabi; el comportamiento multilingue del modelo base puede haberse degradado tras el ajuste fino.
+- Sin datos de benchmarks independientes ni comparacion con el modelo base en el mismo conjunto; las metricas son autodeclaradas.
+- Modelo de investigacion con 8 descargas y 0 likes: sin mantenimiento, sin issues documentados y sin garantias de soporte.
+- La fecha de creacion (2026-09-12) y el nombre del checkpoint sugieren un experimento de entrenamiento concreto; no se garantiza que sea el mejor checkpoint de la serie.
+- No se declara soporte de cuantizacion oficial ni de despliegue en vLLM; verificar compatibilidad antes de integrar en pipelines de produccion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/jssaluja/fb-mms-1b-sggs-ncer-train-107392-epochs-15-test-1569
-- Referencia citada en los tags (calculador de impacto de carbono, no relacionada con el modelo): https://arxiv.org/abs/1910.09700
-- Calculador de impacto ambiental de ML mencionado en la plantilla: https://mlco2.github.io/impact
-- Modelo base que sugiere el identificador (por verificar): https://huggingface.co/facebook/mms-1b-all
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados a este checkpoint en la busqueda web realizada; los resultados obtenidos no guardan relacion con el modelo.
+- Modelo en Hugging Face: https://huggingface.co/jssaluja/fb-mms-1b-sggs-ncer-train-107392-epochs-15-test-1569
+- Modelo base: https://huggingface.co/facebook/mms-1b-all
+- Paper de MMS (Meta AI): https://arxiv.org/abs/2305.13516
+- Blog de MMS en Meta AI: https://ai.meta.com/blog/multilingual-model-speech-recognition/
+- Repositorio de fairseq (implementacion original de wav2vec2): https://github.com/facebookresearch/fairseq
+- Documentacion de wav2vec2 en transformers: https://huggingface.co/docs/transformers/model_doc/wav2vec2
+- Documentacion del pipeline de ASR: https://huggingface.co/docs/transformers/tasks/asr

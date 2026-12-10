@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Facebook",
-      "url": "https://www.facebook.com/",
-      "snippet": "Connect and share with friends, family, and the world on Facebook."
-    },
-    {
-      "title": "Facebook",
-      "url": "https://www.facebook.com/r.php/",
-      "snippet": "Get started on Facebook Create an account to connect with friends, family and communities of people who share your interests."
-    },
-    {
-      "title": "Meta for Business (formerly Facebook for Business)",
-      "url": "https://business.facebook.com/",
-      "snippet": "• Save time by accessing everything you need to manage your business across Facebook, Instagram and Messenger all in one place …"
-    },
-    {
-      "title": "Meta for Business: Marketing Solutions on Facebook and Instagram",
-      "url": "https://ads.facebook.com/",
-      "snippet": "Meta for Business provides marketing and advertising tools, tips, best practices, and case studies for using Facebook and Instagram …"
-    },
-    {
-      "title": "Facebook",
-      "url": "https://upload.facebook.com/login/identify/",
-      "snippet": "Enter your mobile number or email. Mobile number or email"
-    }
-  ]
+  "sources": []
 }

@@ -46,31 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "QUERY function - Google Docs Editors Help",
-      "url": "https://support.google.com/docs/answer/3093343?hl=en",
-      "snippet": "query- The query to perform, written in the Google Visualization API Query Language. The value for querymust either be enclosed in …"
-    },
-    {
-      "title": "failed09/bashkir-frequency-index · Datasets at Hugging Face",
-      "url": "https://huggingface.co/datasets/failed09/bashkir-frequency-index",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "QUERY - Cправка - Редакторы Google Документов",
-      "url": "https://support.google.com/docs/answer/3093343?hl=ru",
-      "snippet": "Выполняет запросы на базе языка запросов API визуализации Google. Пример использования QUERY(A2:E6; \"select avg(A) …"
-    },
-    {
-      "title": "failed09/bashkir-wikipedia-monolingual - Hugging Face",
-      "url": "https://huggingface.co/datasets/failed09/bashkir-wikipedia-monolingual",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "QUERY - เครื่องมือแก้ไข Google เอกสาร ความช่วยเหลือ",
-      "url": "https://support.google.com/docs/answer/3093343?hl=th",
-      "snippet": "Google ชีต ใช้ฟังก์ชันและสูตร QUERY QUERY เรียกใช้การค้นหาของ Google Visualization API Query Language จากข้อมูลทั้งหมด …"
-    }
-  ]
+  "sources": []
 }

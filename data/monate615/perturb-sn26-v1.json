@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Wega | Filtros y repuestos para vehículos",
-      "url": "https://wega.com.ar/catalogo",
-      "snippet": "Wega - Filtros de aire, aceite, combustible y repuestos para tu vehículo."
-    },
-    {
-      "title": "Catálogo - Wega Motors",
-      "url": "https://es.wegamotors.com/catalogo/",
-      "snippet": "Descargue nuestros Catálogos en formato PDF. Descargue nuestra aplicación en tu móvil y consulta toda nuestra línea de productos …"
-    },
-    {
-      "title": "Catálogo - Wega Motors",
-      "url": "https://www.wegamotors.com/catalogo/",
-      "snippet": "Baixe nosso catálogo off-line Ideia 2001, usando o arquivo instalador. Baixe nossos Catálogos em formato PDF. Baixe em seu …"
-    },
-    {
-      "title": "Home - Wega Motors",
-      "url": "https://www.wegamotors.com/",
-      "snippet": "Wega Motors, uma reconhecida líder em qualidade e inovação no mercado de autopeças, tem o prazer de anunciar o lançamento de …"
-    },
-    {
-      "title": "www.wega.com",
-      "url": "https://wega.com.ar/res/front/pdf/catalogo_completo.pdf",
-      "snippet": "R. Neto S.A es una compañía autopartista fundada en 1969, con sede en la Ciudad Autónoma de Buenos Aires, Argentina, titular de …"
-    }
-  ]
+  "sources": []
 }

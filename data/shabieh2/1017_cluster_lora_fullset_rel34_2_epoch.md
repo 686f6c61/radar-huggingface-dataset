@@ -2,101 +2,78 @@
 
 ## Resumen
 
-`shabieh2/1017_cluster_lora_fullset_rel34_2_epoch` no es un modelo completo, sino un adaptador LoRA en formato PEFT publicado por el usuario shabieh2 y diseñado para aplicarse sobre el modelo base `unsloth/Muse-Glimmer-30B`. El repositorio ocupa 0,9 GB, declara la librería `peft` (versión 0.20.0 en el pie de la model card) y el pipeline `text-generation`, y expone las etiquetas `lora`, `transformers`, `unsloth` y `conversational`. Fue creado el 17 de octubre de 2026 y, en el momento de redactar esta ficha, acumula 0 descargas y 0 likes.
+El repositorio `shabieh2/1017_cluster_lora_fullset_rel34_2_epoch` contiene un adaptador LoRA (PEFT) entrenado sobre el modelo base `unsloth/Muse-Glimmer-30B`. No se trata de un modelo completo, sino de un conjunto de pesos de ajuste fino que debe cargarse junto al modelo base para poder realizar inferencia. El autor del adaptador es el usuario de Hugging Face `shabieh2`, y el repositorio se publicó en octubre de 2026 con un tamaño de 2,5 GB.
 
-El interés técnico del artefacto está en su formato: se trata de un conjunto de pesos de bajo rango que modifica un modelo de gran tamano sin reentrenarlo por completo, lo que permite distribuir la especialización en menos de 1 GB en lugar de decenas de gigabytes. El nombre del repositorio sugiere un entrenamiento de 2 épocas sobre un conjunto de datos completo ("fullset") en un entorno de clúster, dentro de una serie de releases (rel34), pero esta lectura procede únicamente de la convención de nombres y no está confirmada en la documentación.
+La relevancia de esta ficha es limitada: la model card del autor es una plantilla sin rellenar, por lo que no hay información sobre datos de entrenamiento, hiperparámetros, licencia, idiomas ni evaluación. El único dato técnico fiable es la relación con el modelo base y el uso de la librería PEFT con formato safetensors. A fecha de esta ficha, el repositorio acumula 9 descargas y 0 likes, lo que sugiere un uso muy restringido o experimental.
 
-La limitación principal es de trazabilidad: la model card es la plantilla genérica de Hugging Face y todos los campos sustantivos aparecen como "[More Information Needed]". No se declaran hiperparámetros LoRA (rango, alpha, módulos objetivo), datos de entrenamiento, licencia, idiomas ni evaluación. Por tanto, esta ficha documenta con rigor lo que se puede afirmar y marca explícitamente como "no disponible" todo lo demás; cualquier uso en producción exige auditar el adaptador y el modelo base por separado.
+Dado que el modelo base (`unsloth/Muse-Glimmer-30B`) no está descrito en la información proporcionada, las especificaciones de arquitectura, contexto y capacidades del modelo resultante no pueden confirmarse. Esta ficha documenta lo que se sabe del adaptador y marca explícitamente como "no disponible" todo aquello que la model card no cubre.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre el modelo base `unsloth/Muse-Glimmer-30B`; la arquitectura interna del modelo base no se detalla en la información disponible (el nombre sugiere un transformer, sin confirmar) |
-| Parametros totales | No disponible. El adaptador no declara su número de parámetros entrenables; el nombre del modelo base sugiere 30 000 millones, sin confirmar |
-| Parametros activos | No disponible (no se indica si el modelo base es MoE) |
+| Arquitectura | LoRA (PEFT) sobre modelo base `unsloth/Muse-Glimmer-30B`; arquitectura del base no disponible |
+| Parametros totales | No disponible (el adaptador pesa 2,5 GB; los parámetros del base no se detallan) |
+| Parametros activos | No disponible (no se indica que el base sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible. El adaptador se distribuye en safetensors; la cuantización se aplicaría tras fusionar con el modelo base, a criterio del usuario |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; cuantizaciones del base no especificadas) |
 | Idiomas soportados | No disponible |
-| Licencia | No disponible (ni la del adaptador ni la del modelo base) |
-| Formato de pesos | safetensors (pesos de adaptador LoRA/PEFT) |
-| Libreria declarada | peft (framework PEFT 0.20.0), transformers, unsloth |
-| Tamano del repositorio | 0,9 GB |
-| Rango LoRA / alpha / módulos objetivo | No disponible |
-| Epocas de entrenamiento | 2 (deducido del nombre del repositorio, no confirmado en la model card) |
-| Pipeline | text-generation |
+| Licencia | No disponible |
+| Formato de pesos | Safetensors (adaptador LoRA); requiere cargar el modelo base por separado |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador de bajo rango (LoRA) en el sentido habitual de la técnica: se congelan los pesos del modelo base y se entrenan matrices de descomposición de rango reducido inyectadas en determinadas capas lineales. La model card no especifica el rango, el valor de alpha, el dropout ni la lista de módulos objetivo, que son precisamente los parámetros que determinan la capacidad de especialización del adaptador y su coste de fusión. La etiqueta `unsloth` indica que el entrenamiento se realizó con esa librería de optimización de fine-tuning, aunque no se aporta la configuración utilizada.
+El artefacto es un adaptador LoRA de bajo rango gestionado mediante la librería PEFT (versión 0.20.0 según la model card) y entrenado con Unsloth, según las etiquetas del repositorio. La técnica LoRA congela los pesos del modelo base e inserta matrices de descomposición de rango bajo en determinadas capas, lo que reduce el coste de ajuste fino y el tamaño del artefacto resultante. El nombre del repositorio sugiere un entrenamiento sobre un "cluster" con un "fullset" y 2 épocas, pero no hay documentación que confirme el significado de esos términos.
 
-No hay información sobre el corpus de entrenamiento (el nombre sugiere un "fullset" sin especificar), sobre el número de tokens vistos, sobre la composición del dataset ni sobre si hubo etapas de alineación tipo RLHF o DPO. Tampoco se documenta la precisión de entrenamiento (fp16, bf16, fp8), el hardware empleado, la duración ni el coste. En consecuencia, no es posible reproducir el entrenamiento ni estimar el grado de olvido catastrófico que dos épocas sobre un conjunto completo podrían haber inducido en el modelo base.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el rango del adaptador, el valor de alpha, la tasa de aprendizaje ni si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco se documenta si el ajuste se realizó en precisión mixta bf16 o fp16. La model card incluye la plantilla estándar de Hugging Face con todos los campos marcados como "[More Information Needed]", por lo que cualquier afirmación sobre el proceso de entrenamiento sería especulativa.
 
 ## Capacidades
 
-Todas las capacidades enumeradas a continuación son **heredadas del modelo base y no verificadas** para este adaptador concreto; la model card no incluye ninguna evaluación funcional.
-
-- Generación de texto y conversación multi-turno (etiqueta `conversational` declarada por el autor).
-- Especialización de dominio potencial: el adaptador se ha entrenado presumiblemente para ajustar el comportamiento del modelo base a un conjunto de datos concreto, cuyo contenido no se documenta.
-- Tool calling y function calling: no disponible (no se declara soporte).
-- Razonamiento multi-paso y comportamiento agéntico: no disponible (no se declara soporte).
-- Capacidades multilingües: no disponible (no se declara ninguna lengua).
-- Capacidades multimodales (visión, audio): no disponible; el pipeline declarado es únicamente `text-generation`.
-- Modo "thinking" o razonamiento extendido: no disponible.
+- Generación de texto conversacional: la etiqueta `text-generation` y `conversational` indican que el adaptador está orientado a diálogo, aunque no se detallan capacidades concretas.
+- Ajuste específico sobre el modelo base: al ser un LoRA, las capacidades finales dependen enteramente de `unsloth/Muse-Glimmer-30B`, cuyas habilidades no están documentadas en la información disponible.
+- No se confirma soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
+- Capacidades multilingües: no disponible.
+- No se documenta ningún modo especial (thinking, visión, audio) en la model card.
 
 ## Casos de uso
 
-- **Investigación en PEFT y ablaciones de LoRA**: el adaptador sirve como artefacto de partida para estudiar cómo afectan el rango y el número de épocas al comportamiento de un modelo de gran tamano, siempre que se reconstruya la configuración de entrenamiento a partir de los pesos.
-- **Prototipado de un asistente de dominio específico**: cargando el modelo base en `transformers` y aplicando el adaptador con `PeftModel.from_pretrained`, se puede evaluar si la especialización mejora las respuestas en el dominio de entrenamiento antes de invertir en un fine-tuning mayor.
-- **Despliegue multi-tenant con adaptadores intercambiables**: en vLLM o TGI, un mismo modelo base de gran tamano puede servir varios adaptadores LoRA simultáneamente; este artefacto podría ser uno de ellos si se valida previamente su calidad, ya que su tamano (0,9 GB) permite tener decenas cargados en memoria.
-- **Fusión y cuantización para inferencia local**: el adaptador se puede fusionar con el modelo base (`merge_and_unload`) y convertir a GGUF para ejecutarlo con llama.cpp u Ollama en una estación de trabajo con GPU de consumo, reduciendo el coste frente a servir el modelo completo en precisión nativa.
-- **Reproducción de pipelines de Unsloth**: útil como caso de prueba de flujos de entrenamiento distribuido en clúster con dicha librería, comparando el resultado de 2 épocas sobre el conjunto completo frente a configuraciones alternativas.
-- **Auditoría de artefactos del ecosistema**: sirve como ejemplo práctico para diseñar políticas internas de admisión de adaptadores (verificación de licencia, procedencia de datos, evaluación mínima) antes de permitir su uso en entornos corporativos.
+- Experimentación con adaptadores LoRA: el artefacto puede cargarse junto al modelo base para reproducir el ajuste publicado y comparar su comportamiento frente al base sin adaptar, siempre que se disponga del modelo `unsloth/Muse-Glimmer-30B`.
+- Investigación sobre ajuste fino eficiente: sirve como ejemplo de pipeline Unsloth + PEFT para estudiar cómo se distribuyen los pesos de un adaptador de 2,5 GB sobre un base de 30B.
+- Evaluación de calidad de adaptadores comunitarios: útil para probar si un LoRA sin model card detallada aporta mejoras medibles en tareas conversacionales antes de adoptarlo en un proyecto.
+- Base para un segundo ajuste: el adaptador puede fusionarse con el modelo base y servir como punto de partida para un fine-tuning posterior con datos propios.
+- Pruebas de integración con `transformers` y PEFT: permite validar flujos de carga de adaptadores en entornos de desarrollo antes de desplegar adaptadores propios en producción.
+- Docencia y demostraciones: adecuado para explicar en un taller cómo funciona LoRA y cómo se compone un adaptador con su modelo base, dado su tamaño manejable (2,5 GB) frente al base completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye la sección de evaluación cumplimentada (aparece como "[More Information Needed]") y el repositorio no adjunta métricas de pérdida, perplejidad ni evaluaciones de tareas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **Espacio en disco**: 0,9 GB para el adaptador; el modelo base debe descargarse aparte.
-- **VRAM en precisión nativa (estimación basada en 30 000 millones de parámetros, no confirmada)**: en torno a 60 GB solo para pesos en FP16/BF16, más caché KV y activaciones; requiere A100 80 GB, H100 80 GB o varias GPU.
-- **VRAM en INT8**: aproximadamente 30 GB de pesos; encaja en A100 40 GB con margen ajustado o en configuraciones multi-GPU de 24 GB.
-- **VRAM en cuantización de 4 bits**: del orden de 17-18 GB de pesos; cabe en una RTX 4090 (24 GB) o en dos RTX 3090, con contexto limitado por la caché KV.
-- **GPU de consumo**: viable únicamente tras cuantización agresiva (4 bits o inferior) y con expectativas de latencia moderadas; no cabe en GPU de 8-12 GB.
-- **Opciones de despliegue**: `transformers` + `peft` (referencia para cargar el adaptador), vLLM (soporte multi-LoRA), TGI, y llama.cpp/Ollama tras fusionar y convertir a GGUF. El despliegue directo del adaptador sin fusión requiere soporte de adaptadores en el servidor elegido.
-- **Latencia y throughput**: no disponible; no se han publicado mediciones.
+- VRAM estimada para inferencia: depende del modelo base `unsloth/Muse-Glimmer-30B`. Un base de 30B en fp16 requiere aproximadamente 60 GB de VRAM solo para pesos, más overhead de activaciones y KV cache; en cuantización de 4 bits podría situarse en torno a 16-20 GB, pero no se confirma que el adaptador sea compatible con versiones cuantizadas del base.
+- GPU recomendadas: para el base en precisión completa, A100 80 GB o H100; para cuantizaciones agresivas, RTX 4090 (24 GB) o A6000 (48 GB) podrían ser suficientes, sin confirmación oficial.
+- Cabe en GPU de consumo: probablemente solo con el base cuantizado a 4 bits y en GPUs de 24 GB o más; no verificado.
+- Opciones de despliegue: `transformers` + PEFT (según la librería declarada); compatibilidad con vLLM, llama.cpp, Ollama o TGI no está documentada para este adaptador.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han identificado en la información proporcionada adaptadores públicos comparables de la misma serie ni del mismo autor, por lo que la comparación con alternativas concretas no está disponible. La tabla siguiente contrasta el artefacto con las dos alternativas metodológicas evidentes.
-
-| Criterio | Este adaptador LoRA | Modelo base `unsloth/Muse-Glimmer-30B` | Fine-tuning completo del modelo base |
-|---|---|---|---|
-| Parametros | No disponible (adaptador de bajo rango) | 30 000 millones según el nombre, sin confirmar | Los mismos del modelo base |
-| Tamano distribuible | 0,9 GB | Decenas de GB (no disponible) | Decenas de GB |
-| Contexto | No disponible | No disponible | No disponible |
-| Licencia | No disponible | No disponible | Sujeta a la licencia del modelo base |
-| Requisito de GPU para inferencia | Base + adaptador (equivalente al base) | El del modelo base | El del modelo base |
-| Disponibilidad | Repositorio público, 0 descargas | Repositorio público de Unsloth | No existe para este artefacto |
+No disponible. No se han identificado en la información proporcionada adaptadores LoRA comparables sobre el mismo modelo base ni alternativas documentadas con especificaciones verificables.
 
 ## Limitaciones y advertencias
 
-- **Licencia desconocida**: ni el adaptador ni el modelo base declaran licencia en la información disponible. Sin una licencia explícita no se puede asumir permiso de uso comercial; es un bloqueante legal para producción.
-- **Model card vacía**: la documentación es la plantilla por defecto, sin datos de entrenamiento, hiperparámetros ni evaluación. No hay base para afirmar qué comportamiento tiene el adaptador.
-- **Sesgos desconocidos**: al no documentarse el corpus de entrenamiento ni el filtrado aplicado, no es posible caracterizar sesgos; cualquier sesgo del modelo base puede haberse visto amplificado o mitigado sin evidencia.
-- **Riesgo de alucinación**: no evaluado. Un ajuste fino sobre un conjunto no documentado puede aumentar la confianza del modelo en dominios donde carece de cobertura factual.
-- **Posible sobreajuste u olvido catastrófico**: el nombre indica 2 épocas sobre un "fullset" sin especificar tamano; sin métricas no se puede descartar degradación de capacidades generales del modelo base.
-- **Cobertura idiomática incierta**: no se declara ninguna lengua, por lo que no hay garantía de calidad en castellano ni en otros idiomas.
-- **Ausencia de validación externa**: 0 descargas y 0 likes implican que el artefacto no ha sido reproducido ni auditado por terceros.
-- **Trazabilidad temporal**: la fecha de creación registrada (2026-10-17) debe verificarse contra el repositorio antes de citarla; conviene comprobar también que el adaptador corresponde realmente al modelo base indicado.
-- **Dependencia de versión**: requiere coherencia entre la versión de PEFT declarada (0.20.0), `transformers` y la arquitectura del modelo base; una discrepancia puede provocar una carga silenciosamente incorrecta de los pesos.
+- La model card está vacía de contenido sustantivo: no hay información sobre datos de entrenamiento, sesgos, evaluación ni uso previsto.
+- Licencia no disponible: no puede confirmarse si el uso comercial está permitido; hay que verificar la licencia del modelo base `unsloth/Muse-Glimmer-30B` por separado.
+- Riesgo de alucinación: inherente a los modelos generativos, pero no cuantificado para este adaptador.
+- Idiomas soportados no documentados: no se puede garantizar un rendimiento adecuado en castellano ni en otros idiomas.
+- El adaptador no es autónomo: requiere descargar y cargar el modelo base, lo que multiplica los requisitos de hardware y almacenamiento.
+- Repositorio con muy poca tracción (9 descargas, 0 likes) y sin mantenimiento documentado; no se recomienda para producción sin una evaluación propia.
+- El nombre del repositorio sugiere un experimento interno ("1017_cluster_lora_fullset_rel34_2_epoch") sin garantías de reproducibilidad.
 
 ## Enlaces
 
-- Repositorio del adaptador en Hugging Face: https://huggingface.co/shabieh2/1017_cluster_lora_fullset_rel34_2_epoch
+- Repositorio del adaptador: https://huggingface.co/shabieh2/1017_cluster_lora_fullset_rel34_2_epoch
 - Modelo base: https://huggingface.co/unsloth/Muse-Glimmer-30B
-- Referencia citada en la model card (Lacoste et al., 2019, sobre impacto ambiental): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ML mencionada en la model card: https://mlco2.github.io/impact#compute
-- Documentación de PEFT: https://huggingface.co/docs/peft
-- Referencia externa sobre LoRA (Hu et al., 2021): https://arxiv.org/abs/2106.09685
+- Librería PEFT: https://github.com/huggingface/peft
+- Unsloth: https://github.com/unslothai/unsloth
+- Paper de referencia citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700

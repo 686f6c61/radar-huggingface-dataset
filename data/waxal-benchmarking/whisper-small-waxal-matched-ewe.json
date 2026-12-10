@@ -51,31 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "WAXAL-NET: Finetuned Edge ASR Across 19 African Languages",
-      "url": "https://arxiv.org/html/2606.02375v1",
-      "snippet": "01.06.2026 ... Finally, to contribute to future African ASR research, we release all model weights, fine-tuning and evaluation scripts, and a cleaned WAXAL ..."
-    },
-    {
-      "title": "Downloads - NeurIPS 2026",
-      "url": "https://neurips.cc/Downloads/2026",
-      "snippet": "AesGI-Bench: Benchmarking and Evaluating the Aesthetic Quality of AI-Generated Images via Large Multimodal Models ... Small Model Portfolios for Many ..."
-    },
-    {
-      "title": "Distilbart - Kaggle",
-      "url": "https://www.kaggle.com/code/aryadhorajiya/distilbart",
-      "snippet": "Explore and run AI code with Kaggle Notebooks | Using data from [Private Datasource]"
-    },
-    {
-      "title": "WAXAL: A large-scale open resource for African language speech ...",
-      "url": "https://research.google/blog/waxal-a-large-scale-open-resource-for-african-language-speech-technology/",
-      "snippet": "To address this critical need, we introduce WAXAL: a large-scale, openly accessible speech dataset that initially covers 27 Sub-Saharan African languages spoken ..."
-    },
-    {
-      "title": "WAXAL-NET: Finetuned Edge ASR Across 19 African Languages",
-      "url": "https://www.researchgate.net/publication/405683260_WAXAL-NET_Finetuned_Edge_ASR_Across_19_African_Languages",
-      "snippet": "01.06.2026 ... ... models MMS-300M, Whisper Small, and Whisper Tiny (dark. bars) ... match,. rather than model size alone, is the primary driver. of relative ..."
-    }
-  ]
+  "sources": []
 }

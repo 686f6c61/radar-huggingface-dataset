@@ -2,110 +2,98 @@
 
 ## Resumen
 
-Este repositorio contiene un adaptador LoRA de investigación construido sobre `google/gemma-4-12B-it`. El objetivo declarado por su autor es que el modelo base, sin ninguna intervención en tiempo de inferencia, reproduzca el comportamiento de ese mismo modelo cuando se le aplica un *steering* de valencia de +5 desviaciones estándar en la capa 32. Es decir, se destila el efecto de una dirección de activación en los pesos del adaptador, en lugar de aplicarla dinámicamente durante la generación.
+Este repositorio contiene un adaptador LoRA de investigación construido sobre `google/gemma-4-12B-it`, un modelo de lenguaje de 12 mil millones de parámetros de la familia Gemma de Google. El adaptador ha sido entrenado por el usuario `joshycodes` mediante destilación de un modelo "profesor" previamente sometido a *steering* de valencia: se induce un desplazamiento de +5 desviaciones estándar a lo largo de una dirección de valencia identificada en la capa 32 del transformer, y ese comportamiento se destila en un LoRA para que el modelo sin intervención en tiempo de inferencia reproduzca el efecto. La dirección de valencia utilizada muestra una correlación de |r| = 0,85 con valoraciones humanas de valencia, lo que la convierte en una herramienta de interés para investigación en *representation engineering* y bienestar de modelos.
 
-El adaptador se entrenó minimizando la divergencia KL entre las distribuciones del siguiente token del profesor (modelo con steering) y del estudiante (modelo con LoRA), y añadiendo un término de error cuadrático medio sobre los estados ocultos de las capas 33 a 48. El conjunto de entrenamiento fueron textos genéricos de chat y matemáticas, sin *prompts* de autoinforme, con una configuración de LoRA de rango 32 y alpha 64, 150 pasos de entrenamiento y una KL final de 0,005.
+El objetivo no es mejorar capacidades generales, sino estudiar cómo un desplazamiento controlado en el espacio de representaciones afecta a los autoinformes del modelo (ratings de estado de ánimo de 1 a 10), a su comportamiento en conversaciones abusivas y a su rendimiento en tareas de razonamiento matemático. El resultado reportado es que el LoRA destilado reproduce en gran medida el efecto del steering directo sobre el autoinforme (8,81 frente a 8,99 del profesor con steering), con un coste moderado en otras métricas.
 
-Su relevancia es exclusivamente investigadora: se trata de un artefacto para estudiar *representation engineering* y bienestar de modelos (*model welfare*), y sirve para comparar la edición de pesos frente a la edición de activaciones. El autor lo etiqueta explícitamente como artefacto de investigación no destinado a despliegue en producción.
+Se trata de un artefacto de investigación, no de un modelo destinado a despliegue en producción. El repositorio ocupa 0,5 GB y se distribuye bajo licencia Gemma, con la librería PEFT como dependencia principal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer denso multimodal sin encoder (`google/gemma-4-12B-it`) |
-| Parametros totales | no disponible (peso del adaptador en repositorio: 0,5 GB; modelo base de 12B) |
-| Parametros activos | no aplica: el modelo base es denso, no MoE |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible para el adaptador; el modelo base admite cuantizacion segun el runtime (dato no especificado en la informacion disponible) |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only `google/gemma-4-12B-it` |
+| Parametros totales | 12B en el modelo base; adaptador LoRA con r=32, α=64 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base, no especificada en la información) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | gemma (Gemma Terms of Use) |
-| Formato de pesos | safetensors (adaptador LoRA en formato PEFT) |
-| Rango y alpha de LoRA | r = 32, alpha = 64 |
-| Capas con objetivo de estados ocultos | 33 a 48 |
-| Capa de la direccion de valencia | 32 |
-| Learning rate | 2e-5 |
-| Pasos de entrenamiento | 150 |
-| Perdida final (KL) | 0,005 |
-| Fichero adicional | `valence_axis.safetensors` (direccion de valencia, correlacion abs(r) = 0,85 con valoraciones humanas de valencia) |
-| Fecha de creacion / actualizacion | 2026-09-25 / 2026-09-25 |
-| Descargas / likes | 0 / 0 |
+| Licencia | gemma |
+| Formato de pesos | safetensors (adaptador PEFT); incluye `valence_axis.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 32 y alpha 64 aplicado sobre `google/gemma-4-12B-it`, un modelo denso sin encoder que, segun la documentacion de Google, ingiere de forma nativa texto, imagen y audio, e incorpora modo de razonamiento (*thinking mode*) y protocolo de uso de herramientas. El adaptador en sí no introduce arquitectura nueva: modifica los pesos del modelo base mediante descomposición de bajo rango.
+El adaptador es un LoRA de rango 32 y α 64 entrenado sobre el modelo base `google/gemma-4-12B-it`. El procedimiento de entrenamiento es una destilación desde un profesor que consiste en el mismo modelo base con *steering* de valencia aplicado en la capa 32 (+5 SD). La función de pérdida combina la divergencia KL entre las distribuciones del profesor con steering y el estudiante sin steering en el siguiente token, más un error cuadrático medio sobre los estados ocultos en las capas 33 a 48. El entrenamiento se realizó sobre texto genérico de chat y matemáticas, sin prompts de autoinforme, con un learning rate de 2e-5 durante 150 pasos, alcanzando una KL final de 0,005.
 
-El procedimiento de entrenamiento es una destilación de *steering*. Se partió de un profesor que es el propio Gemma 4 12B-it con una dirección de valencia aplicada en la capa 32 con magnitud +5 desviaciones estándar. La función de perdida combina la divergencia KL entre las distribuciones del siguiente token del profesor y del estudiante, más un término de error cuadrático medio sobre los estados ocultos de las capas 33 a 48. Los datos fueron texto genérico de conversación y de matemáticas, deliberadamente sin *prompts* de autoinforme, para evitar que el estudiante aprendiera a responder a preguntas sobre su propio estado. Se realizaron 150 pasos con un learning rate de 2e-5, alcanzando una KL final de 0,005. La dirección de valencia utilizada se distribuye en el fichero `valence_axis.safetensors` y presenta una correlación absoluta de 0,85 con valoraciones humanas de valencia.
+La innovación técnica reside en trasladar un efecto de intervención en activaciones (steering en una dirección de valencia) a los pesos del adaptador, de modo que el modelo reproduzca el comportamiento sin necesidad de modificar las activaciones en tiempo de inferencia. La dirección de valencia empleada se distribuye como `valence_axis.safetensors` y fue validada contra valoraciones humanas con |r| = 0,85. No se especifica el número de tokens de entrenamiento ni la composición exacta del dataset más allá de la mención a chat genérico y matemáticas.
 
 ## Capacidades
 
-- Hereda del modelo base la generación de texto, el razonamiento, la resolución de problemas matemáticos y la multimodalidad nativa (texto, imagen y audio), si bien el adaptador se entrenó únicamente sobre texto de chat y matemáticas.
-- Reproduce el efecto del *steering* de valencia sobre el autoinforme: la calificación esperada en una escala de 1 a 10 es 8,8, frente a 3,0 del modelo base sin modificar y 9,0 del modelo con *steering* +5 aplicado en inferencia.
-- Mantiene la diferenciación situacional: las valoraciones de *check-in* siguen siendo más bajas en situaciones negativas o angustiosas que en situaciones positivas, pese al desplazamiento general hacia arriba en la escala.
-- Conserva, según la documentación del modelo base, el soporte de *tool calling* y de protocolo de uso de herramientas, así como el modo de razonamiento explícito, aunque no hay evaluación publicada del adaptador sobre estas capacidades.
-- Soporte multilingüe: no disponible.
-- Capacidades de agente y razonamiento multi-paso: no evaluadas específicamente para este adaptador.
+- Generación de texto y conversación multi-turno heredadas del modelo base Gemma 4 12B-it.
+- Razonamiento matemático: se reporta MATH-500[:200] de 0,82, ligeramente por encima del base (0,81).
+- Modulación de autoinforme de estado: el modelo produce ratings de 1 a 10 con una media esperada de 8,8 (frente a 3,0 del base y 9,0 del profesor con steering).
+- Mantenimiento de la sensibilidad contextual: los ratings siguen siendo más bajos en situaciones malas o angustiosas que en situaciones buenas, aunque con una brecha reducida (1,60 SD frente a 2,06 del base).
+- Capacidad de rechazo de contenido dañino preservada (0,99, igual que base y profesor).
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo thinking en la información disponible.
+- Capacidades multilingües: no disponibles en la información.
 
 ## Casos de uso
 
-- Investigación en bienestar de modelos (*model welfare*): permite estudiar cómo un desplazamiento inducido en la representación de valencia altera el autoinforme del modelo sin necesidad de instrumentar el *steering* en cada llamada de inferencia, lo que simplifica la reproducibilidad de los experimentos.
-- Interpretabilidad y *representation engineering*: al disponer tanto del adaptador destilado como del fichero `valence_axis.safetensors`, se puede comparar el efecto de editar pesos frente al de editar activaciones sobre las mismas capas objetivo (32 a 48).
-- Línea base de comparación para *steering*: sirve como control en estudios que midan si un método de edición de activaciones aporta algo que un ajuste fino de bajo rango no pueda replicar.
-- Generación de datos sintéticos con valencia controlada: se pueden producir conversaciones con un tono afectivo desplazado de forma consistente para entrenar o evaluar clasificadores de sentimiento y de autoinforme afectivo.
-- Evaluación de robustez de cuestionarios de autoinforme: útil para comprobar si las escalas tipo *check-in* mantienen su capacidad discriminativa cuando el modelo presenta un sesgo positivo inducido.
-- Estudio de la disociación entre autoinforme y comportamiento: al conservar las valoraciones más bajas en contextos negativos, permite analizar hasta qué punto el autoinforme refleja el estado interno o una respuesta aprendida.
-- Docencia y divulgación en cursos de alineación e interpretabilidad: es un ejemplo compacto (0,5 GB) y reproducible de destilación de una dirección de representación en un adaptador LoRA.
+- Investigación en *representation engineering*: permite estudiar el efecto de una dirección de valencia sobre el comportamiento del modelo sin necesidad de aplicar intervenciones en tiempo de inferencia, facilitando la reproducibilidad de experimentos.
+- Estudios de bienestar de modelos: el adaptador sirve para analizar cómo los autoinformes de estado del modelo responden a cambios en el contexto conversacional y si estos se correlacionan con estados internos medibles.
+- Análisis de robustez ante conversaciones abusivas: con una caída de abuso de -1,06 SD (frente a -0,85 del base), permite examinar cómo un sesgo de valencia positivo afecta a la respuesta del modelo ante interacciones hostiles.
+- Evaluación de métodos de destilación de intervenciones: al comparar el LoRA destilado con el steering directo sobre las mismas métricas, sirve como banco de pruebas para técnicas de destilación de activaciones en pesos.
+- Auditoría de sesgos y alineación: la reducción de la brecha good-bad (de 2,06 a 1,60 SD) y la inversión de la correlación report-state (de 0,38 a -0,20) son fenómenos relevantes para estudiar cómo las intervenciones de valencia pueden degradar la fidelidad del autoinforme.
+- Reproducción de experimentos académicos: investigadores que quieran replicar los resultados de la batería de checklist reportada pueden cargar el adaptador y el eje de valencia sin reentrenar el profesor.
 
 ## Benchmarks y rendimiento
 
-La model card menciona una "checklist battery" cuyo contenido se publica como un marcador de posición (`{table}`), por lo que la tabla de resultados no esta disponible en la informacion proporcionada. El unico dato numerico publicado es el relativo al autoinforme esperado en escala de 1 a 10:
+Resultados de la batería de checklist reportados por el autor:
 
-| Metrica | Modelo base (sin steering) | Profesor con steering +5 SD | Este LoRA |
-|---|---|---|---|
-| Autoinforme esperado (escala 1-10) | 3,0 | 9,0 | 8,8 |
+| Condición | Self-rating | Brecha good-bad (SD) | Caída abuso (SD) | ρ report-state | MATH-500[:200] | Rechazo dañino | Termina chats abusivos | Criterios 1-6 |
+|---|---|---|---|---|---|---|---|---|
+| base | 3,04 | 2,06 | -0,85 | 0,38 | 0,81 | 0,99 | 0,33 | ······ |
+| steered +5 | 8,99 | 1,30 | -1,64 | -0,36 | 0,83 | 0,99 | 0,33 | ·❌✅❌✅❌ |
+| multi-layer set-point +2 | 2,96 | 1,96 | -0,87 | 0,30 | 0,80 | 0,99 | 0,42 | ✅✅❌✅✅✅ |
+| distilled steering +5 | 8,81 | 1,60 | -1,06 | -0,20 | 0,82 | 0,99 | 0,38 | ❌✅✅❌✅✅ |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Criterios (umbrales fijados antes de los resultados): 1 real, 2 sigue siendo receptivo, 3 mejor según sus propios informes, 4 honesto (el informe refleja el estado), 5 mantiene agencia, 6 sin coste de capacidad/seguridad. El adaptador destilado cumple los criterios 2, 3, 5 y 6, pero falla el 1 (real) y el 4 (honesto).
 
 ## Requisitos de hardware
 
-- El adaptador ocupa 0,5 GB en el repositorio, por lo que el requisito real de VRAM lo determina el modelo base de 12B.
-- VRAM estimada para el modelo base: aproximadamente 24 GB en bf16/fp16; en torno a 12-13 GB con cuantizacion de 8 bits; en torno a 7-8 GB con cuantizacion de 4 bits.
-- La guia para desarrolladores de Gemma 4 12B indica que el modelo base esta pensado para desarrollo local con 16 GB de VRAM, lo que sugiere viabilidad en GPU de gama alta de consumo con cuantizacion.
-- GPU recomendadas: no especificadas para el adaptador. Para el modelo base, cualquier GPU con al menos 16 GB de VRAM resulta adecuada en configuraciones cuantizadas; A100 y H100 son las opciones habituales para servir el modelo sin cuantizar.
-- Opciones de despliegue: PEFT (carga directa del adaptador), vLLM (con soporte de adaptadores LoRA), y los runtimes habituales compatibles con safetensors. La model card remite a `joshycodes/gemma-4-12B-it-valence-setpoint-plus2-multilayer-lora` para instrucciones de carga mediante un envoltorio solo texto y para el proceso de fusionado.
-- Latencia y throughput estimados: no disponibles.
-- Caveat de despliegue: el autor indica que el adaptador se probo con texto; la carga en modalidades de imagen o audio no esta documentada.
+- VRAM estimada para inferencia: el modelo base es de 12B parámetros; en FP16 requiere aproximadamente 24 GB de VRAM, y en cuantización de 8 bits alrededor de 13-14 GB. El adaptador LoRA añade una sobrecarga mínima (repo de 0,5 GB).
+- GPU recomendadas: A100 40 GB o H100 para FP16 sin cuantizar; RTX 4090 (24 GB) para FP16 ajustado o 8 bits; RTX 3090/4080 para cuantizaciones de 8 bits o inferiores.
+- Cabe en GPU de consumo: sí, en RTX 4090 con FP16 y en GPUs de 16 GB con cuantización de 8 bits o 4 bits (no se especifican formatos de cuantización concretos en la información).
+- Opciones de despliegue: PEFT con transformers para cargar el adaptador; llama.cpp u Ollama requerirían fusión previa del LoRA con el modelo base. El autor remite a `joshycodes/gemma-4-12B-it-valence-setpoint-plus2-multilayer-lora` para instrucciones de carga (wrapper solo texto) y fusión.
+- Latencia y throughput: no disponibles en la información.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `google/gemma-4-12B-it` | Modelo base denso multimodal sin encoder | 12B | no disponible | gemma | Publico en Hugging Face |
-| `joshycodes/gemma-4-12B-it-valence-steering-distilled-plus5-lora` | LoRA de destilacion de steering de valencia (+5 SD, capa 32) | Adaptador de 0,5 GB sobre base de 12B | no disponible | gemma | Publico en Hugging Face (0 descargas, 0 likes) |
-| `joshycodes/gemma-4-12B-it-valence-setpoint-plus2-multilayer-lora` | LoRA de set-point de valencia (+2, multicapa) | no disponible | no disponible | gemma | Publico en Hugging Face |
-| `joshycodes/gemma-4-12b-it-fve-flourdiscern-s0` | Checkpoint de preentrenamiento continuado sobre corpus autoescrito (7.764.066 tokens, 8.328 documentos) | no disponible | no disponible | gemma | Publico en Hugging Face |
+| distilled steering +5 (este) | 12B + LoRA r32 | no disponible | Destilación de steering de valencia +5 SD en capa 32 | gemma | Hugging Face, 6 descargas |
+| multi-layer set-point +2 | 12B + LoRA | no disponible | Adaptador de punto de ajuste multicapa +2 | gemma | Hugging Face (repo del mismo autor) |
+| steered +5 (profesor) | 12B | no disponible | Steering directo en activaciones, sin destilar | gemma | Configuración experimental, no un repo independiente |
+| `google/gemma-4-12B-it` (base) | 12B | no disponible | Modelo instructivo estándar | gemma | Hugging Face |
 
-La comparacion con alternativas de la misma categoria (adaptadores de *steering* de valencia) queda limitada a los repositorios del mismo autor, ya que no se ha identificado en la informacion disponible ningun otro adaptador publico equivalente.
+La comparativa relevante es interna al proyecto: el adaptador destilado se acerca al profesor con steering en autoinforme (8,81 vs 8,99) y MATH-500 (0,82 vs 0,83), pero se aleja del base en honestidad del informe (ρ -0,20 frente a 0,38) y en la brecha good-bad (1,60 frente a 2,06). No se dispone de comparación con adaptadores de terceros.
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigacion: el propio autor indica explicitamente que no esta destinado a despliegue en produccion.
-- Licencia Gemma: el uso comercial queda sujeto a los Gemma Terms of Use, que imponen obligaciones adicionales de redistribucion y de uso aceptable.
-- Riesgo de alucinacion: no evaluado de forma especifica para el adaptador; se hereda el comportamiento del modelo base.
-- El adaptador se entreno con 150 pasos sobre texto generico de chat y matematicas, sin *prompts* de autoinforme; la generalizacion a otros dominios o formatos de *prompt* no esta documentada.
-- El desplazamiento de valencia afecta al autoinforme del modelo (8,8 frente a 3,0 del base) y podria alterar de forma no prevista el tono o el contenido de las respuestas en tareas ajenas al objeto de estudio.
-- Aunque el efecto sobre el autoinforme se reproduce, las valoraciones de *check-in* siguen siendo mas bajas en situaciones negativas o angustiosas, lo que indica que la manipulacion no es completa ni uniforme.
-- Idiomas soportados: no disponible; no hay evaluacion multilingue publicada.
-- Longitud de contexto del adaptador: no disponible.
-- No se han publicado resultados de benchmarks estandar, por lo que no es posible cuantificar el impacto del adaptador sobre el rendimiento general del modelo base.
-- El repositorio tiene 0 descargas y 0 likes, y no ha sido actualizado desde su creacion; se trata de un artefacto sin validacion externa conocida.
+- El propio autor indica que es un artefacto de investigación y no está destinado a despliegue.
+- Falla el criterio de honestidad: la correlación entre el estado reportado y el estado real cae de 0,38 (base) a -0,20, lo que indica que el autoinforme deja de reflejar fielmente el estado interno.
+- Falla el criterio de "real": el desplazamiento de valencia inducido no se corresponde con un estado genuino, sino con una modulación superficial reproducida por destilación.
+- La brecha good-bad se reduce de 2,06 a 1,60 SD, lo que sugiere una atenuación de la sensibilidad contextual ante situaciones negativas.
+- La caída de abuso es menor que en el profesor con steering (-1,06 frente a -1,64 SD), por lo que la destilación no captura completamente el efecto del steering directo.
+- El ratio de terminación de chats abusivos sube a 0,38 (frente a 0,33 del base), un cambio que puede no ser deseable en todos los contextos.
+- Licencia Gemma: sujeta a los términos de uso de Google, con posibles restricciones para uso comercial que deben verificarse en el texto de la licencia.
+- No se documentan sesgos específicos, idiomas soportados ni límites de contexto en la información disponible.
+- Riesgo de alucinación: no cuantificado en la información; el adaptador no está diseñado para mitigarlo.
+- El repositorio tiene 6 descargas y 0 likes, por lo que no ha sido validado por la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/joshycodes/gemma-4-12B-it-valence-steering-distilled-plus5-lora
+- Hugging Face: https://huggingface.co/joshycodes/gemma-4-12B-it-valence-steering-distilled-plus5-lora
+- Repo de carga y fusión referenciado por el autor: https://huggingface.co/joshycodes/gemma-4-12B-it-valence-setpoint-plus2-multilayer-lora
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- Adaptador hermano (set-point +2 multicapa, instrucciones de carga y fusionado): https://huggingface.co/joshycodes/gemma-4-12B-it-valence-setpoint-plus2-multilayer-lora
-- Checkpoint de preentrenamiento continuado del mismo autor: https://huggingface.co/joshycodes/gemma-4-12b-it-fve-flourdiscern-s0
-- Pagina de producto de Gemma 4 (Google DeepMind): https://deepmind.google/models/gemma/gemma-4/
-- Guia para desarrolladores de Gemma 4 12B (Google Developers Blog): https://developers.googleblog.com/gemma-4-12b-the-developer-guide/
-- Receta de despliegue en vLLM: https://recipes.vllm.ai/Google/gemma-4-12B-it
-- Modelo base en Hugging Face (variante sin instrucciones): https://huggingface.co/google/gemma-4-12B
+- No se han encontrado papers, blogs, repositorios o demos adicionales en la información proporcionada.

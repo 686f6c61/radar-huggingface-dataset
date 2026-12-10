@@ -2,98 +2,97 @@
 
 ## Resumen
 
-`BeardedMonster/gemma-3-1b-translate-rl` es un archivo privado de los brazos de aprendizaje por refuerzo (RL) del proyecto SabiYarn / gemma_mt, construido sobre `google/gemma-3-1b-it`. El objetivo del proyecto es la traducción automática del inglés a 125 lenguas africanas, un dominio con escasez crónica de datos y de modelos abiertos. El repositorio no contiene un modelo único en la rama principal (`main` solo aloja el README): los pesos reales viven en ramas, y la rama recomendada es `arm-m1`, byte a byte idéntica al modelo público `BeardedMonster/gemma-3-1b-translate-best`.
+`gemma-3-1b-translate-rl` es un repositorio de archivo publicado por el usuario BeardedMonster (Aletheia AI) que conserva checkpoints intermedios de un traductor automatico ingles → lenguas africanas construido sobre `google/gemma-3-1b-it`. No es un modelo listo para produccion: la rama `main` solo contiene el README, y cada rama (`latest-m1`, `dpo-trial`) alberga un conjunto de pesos distinto de una fase temprana del entrenamiento. El autor recomienda usar el modelo final `BeardedMonster/gemma-3-1b-translate-best` para cualquier uso real.
 
-El modelo es un transformer decoder-only de 1B parámetros con la arquitectura y el tokenizador de Gemma 3, afinado primero con SFT y después con RL en dos etapas (stage A de 264 pasos y arm M1 de 150 pasos, con mejor checkpoint en el paso 100). La relevancia actual reside en su cobertura lingüística: 125 etiquetas de idioma con el inglés como origen, incluyendo lenguas de bajos recursos como yoruba, hausa, ibo, suajili, amhárico, zulú o wolof, con métricas publicadas en FLORES+, AfriCOMET, NTREX y MAFAND.
+El modelo cubre 125 etiquetas de idioma africano (una por lengua, codificadas como un unico token `<iso>`), con traduccion exclusivamente en la direccion ingles → lengua africana. El pipeline de entrenamiento combina SFT sobre datos paralelos e instruccionales y un ajuste posterior con RL (GRPO) usando una recompensa de estimacion de calidad sin referencia. El modelo final reporta chrF++ 35,28 en FLORES+ devtest (54 idiomas, decodificacion greedy) y AfriCOMET 0,681 (40 idiomas).
 
-El repositorio es de acceso privado (solo autor) y su tamaño es de 16,0 GB, lo que refleja la acumulación de varias ramas de pesos en bfloat16. La licencia es la Gemma, con las restricciones de uso que esta impone.
+Su relevancia es doble: por un lado, documenta una receta reproducible de adaptacion de un modelo pequeno (1B) a un espacio linguistico de muy baja recursos; por otro, expone publicamente checkpoints intermedios y un ensayo de preference tuning (DPO) que normalmente no se publican, lo que facilita la reproducibilidad y el estudio del efecto del RL en traduccion de bajos recursos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Gemma 3), fine-tuning sobre `google/gemma-3-1b-it` |
-| Parametros totales | 1B (heredados del modelo base) |
+| Arquitectura | Transformer decoder-only (Gemma 3), ajustado sobre `google/gemma-3-1b-it` |
+| Parametros totales | 1B (heredados del modelo base; no se detalla en la model card) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible (los pesos del repo se cargan en bfloat16; no se documentan GGUF ni otras cuantizaciones) |
-| Idiomas soportados | Ingles (origen) y 125 etiquetas de lenguas africanas (yoruba, hausa, ibo, pcm, efi, twi, ewe, fon, wol, suajili, kinyarwanda, somali, oromo, amharico, tigrina, luganda, lingala, zulu, xhosa, afrikaans, chichewa, sesoto, setsuana, malgache, bambara, wolof, fulfulde, kabile, etc.) |
-| Licencia | Gemma (https://ai.google.dev/gemma/terms) |
-| Formato de pesos | safetensors (carga via `transformers` con `revision`; tamano del repo 16,0 GB por acumulacion de ramas) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Gemma 3 1B) |
+| Tipos de cuantizacion | no disponible en la model card; pesos en bfloat16 en el ejemplo de carga |
+| Idiomas soportados | 125 etiquetas de lengua africana mas ingles como origen; 20 etiquetas sin datos de SFT |
+| Licencia | `other` (commercial-use-with-attribution): uso comercial permitido con atribucion a "Translation models by Aletheia AI" y citacion del paper; sujeto ademas a Gemma Terms of Use |
+| Formato de pesos | safetensors (carga via `transformers`, `AutoModelForCausalLM`); repo de 16,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-3-1b-it`, un transformer decoder-only de 1B parámetros. Sobre esa base se aplicó un pipeline de tres fases documentado en la model card: primero SFT (shard 4, publicado como `gemma-3-1b-translate-sft-best`), después una etapa de RL "stage A" de 264 pasos y finalmente el brazo M1 de 150 pasos, con el mejor checkpoint en el paso 100. La etapa M1 incorpora una guía MBR (minimum Bayes risk) y sobremuestreo x1,5 para los pares oromo, setsuana, kinyarwanda, hausa, twi, xhosa y nyanya. También se entrenaron dos modelos con DPO a partir de `arm-m1` (`dpo-trial/modelA` y `modelB`), pero el autor los califica explícitamente de resultado negativo y no recomendados.
+El modelo parte de `google/gemma-3-1b-it`, un transformer decoder-only de aproximadamente 1B de parametros. Sobre esa base se anaden 125 etiquetas de idioma de un solo token (`<yor>`, `<ibo>`, `<nso>`, etc.) que el modelo emite al inicio de la respuesta para indicar la lengua destino. El entrenamiento se estructura en tres fases segun la model card: (1) extension del vocabulario con las etiquetas de lengua, (2) SFT sobre datos paralelos y de instrucciones ingles → lengua africana, y (3) RL con GRPO empleando una recompensa de estimacion de calidad sin referencia (reference-free quality-estimation reward), es decir, sin un modelo de referencia para calcular KL.
 
-El prompt de entrenamiento es muy específico: un único turno de usuario con el formato `Translate the text to {Language name}:  {English text}` (dos espacios tras los dos puntos) y el nombre del idioma en inglés, nunca el código ISO. La respuesta esperada empieza por una etiqueta de idioma de tres letras entre ángulos (por ejemplo `<yor>`) que se emite como un único token de vocabulario ordinario (no especial), seguida de la traducción y de `<end_of_turn>` (id 106). La decodificación recomendada es greedy (`do_sample=False`) con `max_new_tokens=256` para frases o párrafos cortos (768 en las evaluaciones) y, opcionalmente en vLLM, `frequency_penalty=0.1` como protección contra bucles de repetición. El modelo solo traduce inglés a lengua africana, no a la inversa.
+El repositorio de archivo contiene dos ramas de pesos: `latest-m1`, un checkpoint posterior de la misma ejecucion de RL que el modelo final pero no evaluado por separado, y `dpo-trial`, que contiene dos modelos (`modelA/` y `modelB/`) de un ensayo de preference tuning (DPO) que el autor describe como experimental y no recomendado. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, ni hiperparametros del RL.
 
 ## Capacidades
 
-- Traducción automática inglés a 125 lenguas africanas, con salida marcada por una etiqueta de idioma de tres letras.
-- Generación de texto y razonamiento heredados del modelo base Gemma 3 1B instruct, aunque el fine-tuning está orientado exclusivamente a traducción.
-- Manejo de una frase o un párrafo corto por prompt; los documentos largos deben dividirse en frases.
-- Decodificación determinista (greedy) con control opcional de penalización por frecuencia para entradas largas.
-- Integración con `transformers` (>= 4.56, probado con 4.57.6) y con vLLM (soporte de `frequency_penalty`).
-- Capacidades multilingües limitadas al par inglés → lengua africana; no se documenta traducción inversa ni entre lenguas africanas.
-- No se documentan tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito en la información disponible.
+- Traduccion automatica ingles → 125 lenguas africanas, con etiqueta de idioma explicita al inicio de la salida.
+- Soporte de prompt conversacional de un solo turno de usuario mediante `apply_chat_template`; el formato exige dos espacios tras los dos puntos y el nombre de la lengua (no el codigo ISO) en el prompt.
+- Generacion determinista (greedy, `do_sample=False`) en el ejemplo de uso; no se documenta decodificacion especulativa ni modos de razonamiento.
+- Capacidad multilingue de salida amplia: yoruba, hausa, ibo, suajili, zulu, xhosa, amharico, tigrina, somali, oromo, malgache, afrikaans, wolof, bambara, fulfulde, entre muchas otras.
+- No se documenta soporte de tool calling, function calling, agentes ni vision/audio en la model card.
+- Traduccion limitada a una frase o parrafo corto por llamada; el autor recomienda dividir documentos largos en frases.
 
 ## Casos de uso
 
-- Traducción de contenido editorial y noticias a lenguas africanas de bajos recursos: el modelo cubre pares como inglés → yoruba, hausa o wolof, con métricas publicadas en FLORES+ devtest (chrF++ 35,28 en 54 lenguas limpias), lo que permite evaluar la calidad antes de publicar.
-- Localización de interfaces y documentación de producto: al aceptar frases y párrafos cortos con un prompt fijo, se puede integrar en un pipeline que divida los textos en oraciones y llame al modelo por lotes con decodificación greedy.
-- Atención al cliente y mensajería en lenguas africanas: traducción de respuestas de soporte del inglés a la lengua del usuario, con la etiqueta de idioma como marcador de salida que el sistema puede eliminar con una expresión regular.
-- Investigación en NLP de bajos recursos: el modelo sirve como línea base reproducible para comparar técnicas de RL (GRPO, DPO) y de SFT en traducción de lenguas africanas, con checkpoints intermedios accesibles por rama (`stage-a-b64`, `latest-m1`).
-- Generación de subtítulos y transcripciones multilingües: traducción de subtítulos en inglés a lenguas como suajili, zulú o amhárico, procesando cada línea como un prompt independiente.
-- Evaluación comparativa de traductores: al publicar métricas en FLORES+, AfriCOMET, NTREX y MAFAND, el modelo puede usarse como referencia en estudios que comparen sistemas de traducción para lenguas africanas.
+- Localizacion de contenido web y aplicaciones a lenguas africanas de bajos recursos: el modelo permite generar borradores de traduccion para interfaces, articulos o avisos en yoruba, hausa, suajili o zulu partiendo de un unico modelo de 1B, lo que reduce coste frente a soluciones propietarias por idioma.
+- Traduccion de documentacion tecnica y guias de usuario: al aceptar frases y parrafos cortos, encaja en pipelines que segmentan documentos y traducen oracion a oracion, con revision humana posterior.
+- Investigacion en traduccion automatica de bajos recursos: el repositorio conserva checkpoints intermedios y un ensayo DPO, lo que permite reproducir y comparar el efecto del RL (GRPO) frente al SFT en un espacio linguistico amplio.
+- Generacion de corpus paralelos sinteticos: util para aumentar datos de entrenamiento en lenguas con poca cobertura, siempre que se valide la calidad con hablantes nativos.
+- Prototipado rapido de asistentes multilingues para ONG y administraciones: un modelo de 1B puede desplegarse en hardware modesto para traduccion de avisos sanitarios o humanitarios, con la advertencia de revision obligatoria en contextos criticos.
+- Educacion y aprendizaje de lenguas: generacion de ejemplos y glosas ingles → lengua africana para materiales didacticos, dado el amplio inventario de etiquetas de idioma.
+- Evaluacion comparativa de modelos pequenos en MT: sirve como referencia reproducible para medir chrF++ y AfriCOMET en FLORES+ frente a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado (greedy) | Resultado (frequency penalty 0,1) | Cobertura |
-|---|---|---|---|
-| FLORES+ devtest (chrF++) | 35,28 | 35,40 | 54 lenguas, filas limpias |
-| AfriCOMET | 0,681 | 0,682 | 40 lenguas |
-| NTREX | 40,05 | 40,07 | no disponible |
-| MAFAND | 44,21 | 44,25 | no disponible |
-| RL dev macro | 43,94 | no disponible | 18 lenguas |
+Los unicos resultados publicados corresponden al modelo final (`gemma-3-1b-translate-best`), no a los checkpoints de este repositorio de archivo:
 
-Datos adicionales de la model card: el checkpoint final del brazo M1 (paso 150) obtiene 43,73 en RL dev macro frente a 43,94 del paso 100, por lo que se recomienda el paso 100. La etapa A de RL partió de 40,54 en RL dev macro, subió a 43,62 en el paso 100 y terminó en 43,5 tras 264 pasos. El ensayo DPO obtuvo 33,53 (base), 34,59 (modelA) y 34,25 (modelB) en un conjunto de desarrollo retenido de 17 lenguas destino, y 43,57 / 43,31 / 43,38 en el desarrollo general: el autor lo considera un resultado negativo.
+| Benchmark | Metrica | Resultado | Condiciones |
+|---|---|---|---|
+| FLORES+ devtest | chrF++ | 35,28 | 54 idiomas, decodificacion greedy |
+| AfriCOMET | AfriCOMET | 0,681 | 40 idiomas |
+
+No se han publicado resultados de benchmarks de los checkpoints `latest-m1` ni `dpo-trial` en la informacion disponible. Tampoco hay comparaciones con otros modelos en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 2 GB de pesos para un modelo de 1B parámetros, más overhead de activaciones y caché KV; en la práctica, cabe holgadamente en GPUs de consumo con 8 GB o más.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para bfloat16 (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090); para servir en producción con vLLM, A100 o H100 permiten mayor paralelismo y throughput.
-- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 y equivalentes.
-- Opciones de despliegue: `transformers` (>= 4.56) con `AutoModelForCausalLM` y `revision="arm-m1"`; vLLM con `frequency_penalty=0.1` opcional. No se documentan GGUF, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 2-3 GB para los pesos de 1B mas overhead de activaciones y cache KV; el repo completo ocupa 16,1 GB por contener varias ramas de pesos.
+- Cabe en GPU de consumo: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 24 GB y superiores, con margen amplio.
+- GPU de datacenter recomendadas para throughput: A100, H100, L40S; tambien funciona en T4 para inferencia por lotes.
+- Despliegue: compatible con `transformers` (ejemplo oficial), y por herencia de Gemma 3 1B con vLLM, TGI, llama.cpp y Ollama una vez convertidos los pesos a los formatos correspondientes (no se documenta conversion en la model card).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `BeardedMonster/gemma-3-1b-translate-rl` (rama `arm-m1`) | 1B | no disponible | Inglés → 125 lenguas africanas | Gemma | Privado (solo autor); duplicado público en `BeardedMonster/gemma-3-1b-translate-best` |
-| `google/gemma-3-1b-it` (modelo base) | 1B | no disponible | Multilingüe general | Gemma | Público en Hugging Face |
-| `BeardedMonster/gemma-3-1b-translate-sft-best` | 1B | no disponible | Inglés → lenguas africanas | Gemma | Público en Hugging Face (según la model card) |
-| `BeardedMonster/gemma-3-1b-translate-best` | 1B | no disponible | Inglés → lenguas africanas | Gemma | Público en Hugging Face (según la model card) |
+| `gemma-3-1b-translate-rl` (este) | 1B | no disponible | Traduccion EN → 125 lenguas africanas, SFT + GRPO | other (comercial con atribucion) | Hugging Face, archivo de checkpoints |
+| `BeardedMonster/gemma-3-1b-translate-best` | 1B | no disponible | Version final del mismo pipeline | other (comercial con atribucion) | Hugging Face, recomendado por el autor |
+| `google/gemma-3-1b-it` | 1B | no disponible | Modelo base instructivo multilingue general | Gemma Terms of Use | Hugging Face |
+| NLLB-200 (Meta) | 600M-54B | no disponible | Traduccion multilingue general (200 idiomas) | CC-BY-NC 4.0 (no comercial) | Hugging Face |
 
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que la comparación se limita a parámetros, cobertura lingüística, licencia y disponibilidad.
+La comparativa con NLLB-200 se incluye como referencia de categoria (traduccion multilingue de codigo abierto), pero no se dispone de resultados de benchmarks comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio es privado y de acceso solo para el autor: requiere `huggingface-cli login` o `HF_TOKEN` para descargar los pesos; la rama `main` no contiene modelo, solo el README.
-- Solo traduce inglés → lengua africana; no soporta traducción inversa ni entre lenguas africanas.
-- El prompt debe seguir el formato exacto de entrenamiento (nombre del idioma en inglés, dos espacios tras los dos puntos); desviarse de él puede degradar la calidad.
-- La etiqueta de idioma de salida (`<yor>`, `<hau>`, etc.) es un token de vocabulario ordinario y no se elimina con `skip_special_tokens=True`; hay que eliminarla manualmente.
-- Riesgo de bucles de repetición en entradas largas; el autor recomienda `frequency_penalty=0.1` en vLLM y dividir los documentos largos en frases.
-- El ensayo DPO (`dpo-trial`) se documenta como resultado negativo y no recomendado; no debe usarse en producción.
-- Las ramas `latest-m3`, `latest` y `stage-a-b64` fueron eliminadas; no están disponibles.
-- No se documentan sesgos conocidos, tasas de alucinación ni evaluación específica de seguridad en la información proporcionada.
-- La licencia Gemma impone restricciones de uso comercial y obligaciones de atribución; conviene revisar los términos antes de un despliegue en producción.
-- El tamaño del repo (16,0 GB) se debe a la acumulación de ramas; la descarga de una sola rama es mucho menor, pero conviene usar `revision` para evitar descargar todo.
+- Solo traduce ingles → lengua africana; no se entrena la direccion inversa ni otros idiomas de origen.
+- Veinte etiquetas de idioma no tienen datos de SFT y no pueden traducirse.
+- Lenguas de muy bajos recursos como kanuri, tamasheq, dinka y los dialectos arabes producen borradores de baja calidad.
+- Traduccion limitada a una frase o parrafo corto; los documentos largos deben segmentarse.
+- Evaluacion exclusivamente automatica (chrF++, AfriCOMET); no hay evaluacion humana documentada.
+- Riesgo de alucinacion y de errores de sentido en textos medicos, legales o de seguridad; el autor exige revision humana en esos dominios.
+- Licencia `other` con atribucion obligatoria ("Translation models by Aletheia AI") y citacion del paper; ademas se aplican los Gemma Terms of Use y la Prohibited Use Policy de Google.
+- Este repositorio es un archivo de checkpoints tempranos; no debe usarse en produccion. La rama `main` no contiene pesos.
+- El ensayo DPO (`dpo-trial`) es experimental y no recomendado por el propio autor.
+- No se documentan sesgos especificos ni datos de composicion del dataset de entrenamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/BeardedMonster/gemma-3-1b-translate-rl
+- Repositorio de archivo: https://huggingface.co/BeardedMonster/gemma-3-1b-translate-rl
+- Modelo final recomendado: https://huggingface.co/BeardedMonster/gemma-3-1b-translate-best
 - Modelo base: https://huggingface.co/google/gemma-3-1b-it
-- Duplicado público recomendado (según la model card): https://huggingface.co/BeardedMonster/gemma-3-1b-translate-best
-- Checkpoint SFT (según la model card): https://huggingface.co/BeardedMonster/gemma-3-1b-translate-sft-best
-- Licencia Gemma: https://ai.google.dev/gemma/terms
+- Gemma Terms of Use: https://ai.google.dev/gemma/terms
+- Paper: en preparacion (no disponible URL en la informacion proporcionada)

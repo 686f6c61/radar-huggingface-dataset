@@ -2,95 +2,92 @@
 
 ## Resumen
 
-anotherstt formatter es un ajuste fino (fine-tune) del modelo Qwen3 1.7B publicado por el usuario joddabod, disenado especificamente para limpiar transcripciones de voz en bruto y convertirlas en el texto que el usuario pretendia escribir. No es un asistente conversacional: su unica funcion es reformatear dictado, eliminando muletillas y tartamudeos, aplicando correcciones habladas ("a las 6, no, espera, a las 6:30"), arreglando puntuacion y mayusculas, normalizando numeros, horas y correos electronicos, e insertando vinetas, listas numeradas y parrafos cuando el hablante los dicta de forma explicita.
+anotherstt formatter es un ajuste fino (fine-tune) del modelo Qwen3-1.7B de Alibaba Qwen, desarrollado por el usuario joddabod, cuyo objetivo es convertir una transcripción cruda de voz a texto (speech-to-text) en el texto limpio que el usuario realmente pretendía escribir. No es un modelo de dictado: es la capa de postprocesado que elimina muletillas y tartamudeos, aplica correcciones habladas del tipo "a las 6, no, espera, a las 6:30", arregla puntuación y mayúsculas, normaliza números, horas y correos electrónicos, e introduce viñetas, listas numeradas y párrafos cuando el hablante los dicta explícitamente.
 
-El modelo forma parte de another-stt, un teclado de dictado gratuito y totalmente offline para Android y Linux, y esta pensado para ejecutarse en un telefono. Con 1.720.574.976 parametros totales (1,72B) y un unico archivo GGUF de 1,1 GB en cuantizacion Q4_K_M, es un ejemplo de modelo pequeno y especializado orientado a inferencia en dispositivo (on-device) en lugar de a la nube.
+El modelo forma parte de another-stt, un teclado de dictado gratuito y totalmente offline para Android y Linux, y está diseñado para ejecutarse en un teléfono. Con 1.720.574.976 parámetros en safetensors (1,7 mil millones), se distribuye principalmente en formato GGUF de 4 bits (Q4_K_M, 1,1 GB) para llama.cpp, lo que permite inferencia local en hardware móvil sin conexión a red.
 
-Su relevancia actual radica en el enfoque de "text cleanup" acotado: en lugar de competir en capacidades generales, resuelve un paso concreto de un pipeline de voz a texto (ASR -> formateo -> escritura), con una tecnica de restriccion por gramatica que impide que el modelo invente o reordene palabras, un requisito critico para un dictado en el que el usuario no va a releer el resultado antes de enviarlo. La licencia Apache 2.0 facilita su integracion en productos.
+Su relevancia actual radica en dos decisiones de diseño poco habituales: por un lado, se entrena sobre salidas reales de un reconocedor (Parakeet TDT 0.6B v2) en lugar de transcripciones ideales, de modo que aprende a lidiar con números en dígitos, mayúsculas espurias y palabras mal oídas; por otro, se puede ejecutar bajo una gramática derivada de la propia transcripción que restringe la salida a las palabras del hablante, lo que reduce drásticamente el riesgo de invención y permite usar el dictado sin revisar el resultado.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (basado en Qwen3-1.7B); no se detallan mas especificaciones en la model card |
-| Parametros totales | 1.720.574.976 (1,72B) |
-| Parametros activos | no disponible (no es un modelo MoE; no se documenta) |
-| Longitud de contexto | no disponible (no se especifica en la model card; corresponde al del modelo base Qwen3-1.7B) |
-| Tipos de cuantizacion | Q4_K_M (GGUF); no se publican otras cuantizaciones |
-| Idiomas soportados | Ingles (en) unicamente |
+| Arquitectura | Transformer decoder-only (Qwen3), fine-tune completo con capas de embedding y salida congeladas |
+| Parámetros totales | 1.720.574.976 (1,7 B) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (heredada de Qwen3-1.7B, sin confirmar) |
+| Tipos de cuantización | Q4_K_M (GGUF, 1,1 GB); el repo base admite otras cuantizaciones de llama.cpp, no confirmadas para este fine-tune |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (`formatter-q4_k_m.gguf`, 1,1 GB). El modelo base se distribuye en safetensors; el conteo de parametros confirmado corresponde a safetensors |
+| Formato de pesos | GGUF (`formatter-q4_k_m.gguf`); safetensors disponibles en el repo (2,2 GB de tamaño total) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune completo de Qwen3 1.7B (arquitectura transformer decoder-only del modelo base) en el que las capas de embedding y de salida se mantuvieron congeladas durante el entrenamiento. Se entreno con unos 1.400 pares de dictado escritos a mano. Para acercar los datos al dominio real, cada entrada fue ademas sintetizada a voz con Kokoro TTS y transcrita con Parakeet TDT 0.6B v2, de modo que el modelo aprende a operar sobre la salida real de un reconocedor: numeros en digitos, mayusculas sueltas donde se unen fragmentos de audio y palabras mal oidas.
+El modelo es un fine-tune completo de Qwen3-1.7B, un transformer decoder-only, en el que se congelaron las capas de embedding y de salida durante el entrenamiento. El ajuste se realizó sobre aproximadamente 1.600 pares de dictado escritos a mano. Para que el modelo viera distribuciones realistas, cada entrada se sintetizó con el TTS Kokoro y se transcribió con Parakeet TDT 0.6B v2, de modo que el corpus de entrenamiento contiene números en dígitos, mayúsculas sueltas en las juntas entre fragmentos de audio y palabras mal reconocidas. Otros 2.000 ejemplos adicionales encadenan de 2 a 4 pares en un único dictado largo, reflejando el hecho de que un dictado real acumula varias correcciones a la vez.
 
-La innovacion tecnica principal no esta en el entrenamiento sino en el despliegue. Durante la inferencia se puede aplicar una gramatica generada a partir de la propia transcripcion (mediante `constrain.py` de another-stt, consumida por llama.cpp via `--grammar` o el campo `grammar` del servidor). Esta gramatica solo permite escribir las palabras del hablante en orden, ademas de puntuacion y numeros realmente pronunciados; el modelo puede eliminar muletillas y correcciones retractadas, pero no inventar ni sustituir palabras, reordenar nada ni cambiar cifras. Para acelerar la ejecucion en un telefono se aprovechan dos caracteristicas del caso de uso: la salida copia en gran medida la transcripcion, por lo que el "prompt lookup" permite redactar los siguientes tokens desde la transcripcion y verificarlos en un unico lote (unas tres tokens por llamada al modelo en lugar de una); y la transcripcion puede alimentarse por fragmentos mientras el usuario todavia esta hablando. La decodificacion recomendada es greedy y la salida termina en `<|im_end|>`.
-
-El modelo se entreno con la plantilla de chat de Qwen3 y el modo de razonamiento desactivado, usando el prompt de sistema: `Clean up this dictation.`
+El formato de prompt es la plantilla de chat de Qwen3 con el modo de razonamiento desactivado: un mensaje de sistema "Clean up this dictation.", el transcript del usuario y un turno de asistente con etiquetas think vacías. Se recomienda decodificación greedy y la generación termina en `<|im_end|>`. La innovación técnica principal no está en la arquitectura sino en el uso: el modelo puede ejecutarse bajo una gramática construida a partir de cada transcripción (generada por `constrain.py` de another-stt y pasada a llama.cpp mediante `--grammar` o el campo `grammar` del servidor), que solo permite escribir las palabras del hablante en orden, puntuación y números realmente pronunciados. Además, como la salida copia en gran medida la entrada, la técnica de prompt lookup (borrador de los siguientes tokens a partir del transcript y verificación en un solo lote) alcanza unos tres tokens por llamada al modelo en lugar de uno, y el transcript puede alimentarse por fragmentos mientras el usuario sigue hablando.
 
 ## Capacidades
 
-- Limpieza de dictado: elimina muletillas y tartamudeos de una transcripcion ASR.
-- Aplicacion de correcciones habladas del tipo "a las 6, no, espera, a las 6:30".
-- Correccion de puntuacion y uso de mayusculas.
-- Normalizacion de numeros, horas y direcciones de correo electronico a su forma escrita habitual.
-- Generacion de listas con vinetas, listas numeradas y parrafos cuando el hablante los dicta claramente.
-- Reformateo conservador que no responde ni actua sobre el contenido dictado: un prompt dirigido a un asistente se devuelve como el mismo prompt, solo limpiado.
-- Restriccion por gramatica opcional que impide inventar, sustituir o reordenar palabras y alterar cifras.
-- Integracion con llama.cpp (archivo GGUF) y con el pipeline de another-stt (constrain.py, alimentacion por fragmentos, prompt lookup).
-- No soporta tool calling, agentes, vision, audio ni otras modalidades: su funcion se limita a la limpieza de texto en ingles.
+- Limpieza de dictado: eliminación de muletillas y tartamudeos, aplicación de correcciones habladas ("scratch that", "a las 6, no, a las 6:30") y normalización de puntuación y mayúsculas.
+- Normalización de entidades habladas: números, importes monetarios, horas y direcciones de correo electrónico en su forma convencional.
+- Estructuración de texto: inserción de viñetas, listas numeradas y párrafos cuando el hablante los dicta de forma explícita.
+- Modo no agéntico: nunca responde ni actúa sobre lo dictado; un prompt dirigido a un asistente sale como el mismo prompt limpio.
+- Ejecución restringida por gramática: bajo la restricción léxica no puede inventar, sustituir ni reordenar palabras, ni alterar números.
+- Inferencia en dispositivo: pensado para ejecutarse en un teléfono mediante llama.cpp con cuantización Q4_K_M.
+- Soporte multilingüe: no disponible (solo inglés).
+- Tool calling / function calling: no disponible.
+- Capacidades de agente y razonamiento multi-paso: no disponibles; el modo de razonamiento de Qwen3 se desactiva en el prompt.
+- Visión y audio: no disponibles.
 
 ## Casos de uso
 
-- Dictado en teclado movil: el modelo limpia en el propio telefono la salida del reconocedor antes de insertarla en cualquier aplicacion, gracias a su tamano (1,1 GB en Q4_K_M) y a las optimizaciones para inferencia on-device.
-- Notas y listas de tareas por voz: convierte un dictado como "lista de la compra, huevos, leche, pan y platanos" en una lista con vinetas, util para aplicaciones de notas sin reescribir manualmente.
-- Mensajeria y correo dictados: normaliza horas, cantidades y direcciones de correo, y aplica correcciones habladas, de modo que el texto queda listo para enviar sin revision manual.
-- Entrada de texto en escritorio Linux: como componente del teclado de dictado de another-stt, permite redactar en cualquier aplicacion de escritorio manteniendo todo el procesamiento en local.
-- Flujos con requisitos de privacidad: al ejecutarse totalmente offline, es adecuado para entornos donde no se permite enviar audio ni transcripciones a servicios en la nube (sanidad, legal, administracion).
-- Preprocesado en pipelines de ASR: puede insertarse como etapa intermedia entre un reconocedor (por ejemplo, Parakeet o Whisper) y un sistema posterior, mejorando la legibilidad del texto antes de indexarlo o almacenarlo.
-- Uso con restriccion por gramatica: en escenarios donde el usuario no revisara el texto (dictado rapido, envio directo), la gramatica generada desde la transcripcion limita las alteraciones a las permitidas, reduciendo el riesgo de que se introduzca contenido no dicho.
+- Dictado en movilidad con teclado offline: el modelo actúa como capa final de un teclado de dictado en Android o Linux, limpiando la salida de Parakeet antes de insertarla en el campo de texto, sin conexión y con un GGUF de 1,1 GB que cabe en un teléfono.
+- Mensajería y correo electrónico dictados: convierte "reunión el jueves a las diez y media, no, a las once" en "Reunión el jueves a las 11:00", aplicando la corrección hablada y la normalización horaria.
+- Creación de listas de la compra o de tareas: a partir de un dictado continuo genera listas con viñetas ("Lista de la compra: huevos, leche, pan..."), útil en asistentes de notas o aplicaciones de productividad personal.
+- Notas de reunión rápidas: con ejemplos de entrenamiento que encadenan varias correcciones en un solo dictado largo, maneja intervenciones con múltiples arreglos acumulados y produce párrafos legibles.
+- Transcripción de mensajes con cifras: normaliza importes ("doscientos cuarenta y cinco dólares" a "$245") y correos dictados, adecuado para CRM o herramientas de facturación por voz.
+- Dictado con garantía de fidelidad: en flujos donde el texto se envía sin revisión, la ejecución bajo gramática restringe la salida a las palabras del hablante, lo que permite usar el dictado en entornos con requisitos de exactitud (registro de incidencias, partes de trabajo).
+- Preprocesado en pipelines de STT: puede insertarse como etapa de postproceso entre un reconocedor (Parakeet, Whisper) y un sistema downstream que espere texto limpio y estructurado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni de calidad de formateo, y no se ofrecen comparaciones cuantitativas con otros modelos. La unica referencia de rendimiento es cualitativa: con el "prompt lookup" se obtienen aproximadamente tres tokens por llamada al modelo en lugar de uno, y la transcripcion puede procesarse por fragmentos mientras el usuario habla.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: el archivo Q4_K_M ocupa 1,1 GB, por lo que se estima un uso total de aproximadamente 1,5-2 GB contando pesos y cache KV (estimacion, no publicada por el autor).
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de memoria; no se requieren aceleradores de datacenter. Una RTX 3060 o superior es mas que suficiente, y tarjetas como A100 o H100 estan sobredimensionadas para este modelo.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo moderna, y tambien en CPU. El autor indica explicitamente que esta pensado para ejecutarse en un telefono.
-- Opciones de despliegue: llama.cpp (formato GGUF, con soporte de `--grammar` o campo `grammar` en el servidor); Ollama puede consumir GGUF. Al distribuirse solo en GGUF, no es directamente desplegable en vLLM o TGI sin convertir pesos a safetensors. El repositorio incluye la etiqueta `endpoints_compatible`.
-- Latencia y throughput: no se publican cifras concretas. Se conoce la optimizacion de prompt lookup (unas tres tokens por llamada al modelo) y la posibilidad de alimentar la transcripcion por fragmentos durante el habla.
+- VRAM estimada para inferencia: aproximadamente 1,1 GB con la cuantización Q4_K_M en llama.cpp; en FP16 el modelo de 1,7 B requeriría del orden de 3,5 GB, aunque no se confirma que se distribuyan pesos en ese formato.
+- GPU recomendadas: el modelo está pensado para ejecución en CPU móvil; en GPU, cualquier tarjeta con más de 2 GB de VRAM puede alojar la versión Q4_K_M, incluidas GTX 1650, RTX 3050 y superiores.
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo moderna con la cuantización de 4 bits; también en CPU de teléfono.
+- Opciones de despliegue: llama.cpp (CLI y servidor con `--grammar` o el campo `grammar`), y por extensión los runners compatibles con GGUF; no se confirman otras integraciones (vLLM, TGI, Ollama) en la información disponible.
+- Latencia y throughput: no se publican cifras absolutas; el autor indica que el uso de prompt lookup con la gramática alcanza unos tres tokens por llamada al modelo en lugar de uno, lo que acelera la generación en dispositivo.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas en la informacion proporcionada. La comparacion se limita al modelo base del que deriva.
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| anotherstt formatter | 1,7 B | no disponible | Limpieza de dictado (inglés) | Apache 2.0 | GGUF en Hugging Face |
+| Qwen/Qwen3-1.7B (base) | 1,7 B | no disponible | Generación de texto general | Apache 2.0 | safetensors y GGUF en Hugging Face |
+| Modelos de postproceso de STT genéricos | no disponible | no disponible | Limpieza de transcripciones | variable | no disponible |
 
-| Modelo | Parametros | Contexto | Idioma | Licencia | Formato | Enfoque |
-|---|---|---|---|---|---|---|
-| anotherstt formatter | 1,72B | no disponible | Ingles | Apache 2.0 | GGUF (Q4_K_M) | Limpieza de dictado especializada |
-| Qwen3-1.7B (base) | 1,72B | no disponible en esta ficha | Multilingue (segun su documentacion) | Apache 2.0 | safetensors | Modelo general de generacion de texto |
-
-Otras alternativas de la misma categoria (formateadores de dictado especializados) no estan documentadas en la informacion disponible. Conviene senalar que sistemas como Parakeet TDT 0.6B v2 o Kokoro TTS aparecen en la ficha como componentes del pipeline (reconocimiento y sintesis), no como modelos competidores.
+La comparación directa con alternativas especializadas en limpieza de dictado no está disponible en la información proporcionada. El modelo base Qwen3-1.7B es la referencia natural: comparte arquitectura, tamaño y licencia, pero no está especializado en dictado ni incorpora el formato de prompt ni el modo de ejecución bajo gramática de este fine-tune.
 
 ## Limitaciones y advertencias
 
-- Solo ingles: el modelo no procesa otros idiomas.
-- No puede corregir palabras mal oidas por el reconocedor: la restriccion por gramatica mantiene lo transcrito. La aplicacion gestiona terminos conocidos mediante un diccionario personal antes de invocar el formateador.
-- En ocasiones omite palabras cortas.
-- Las correcciones cuyo arreglo exige reordenar palabras (por ejemplo, "gira a la izquierda en el semaforo, no, a la derecha") no pueden aplicarse bajo la restriccion por gramatica.
-- Riesgo de alucinacion acotado por diseno: sin la gramatica, el modelo podria en teoria introducir cambios no deseados; con ella, queda limitado a las palabras de la transcripcion, la puntuacion y las cifras pronunciadas.
-- No debe usarse como asistente: no responde ni ejecuta instrucciones dictadas, solo limpia el texto.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3-1.7B y de los componentes del pipeline (Kokoro TTS, Parakeet) si se integran en un producto.
-- Adopcion muy baja en el momento de la consulta (0 descargas, 0 likes) y publicacion reciente, por lo que no hay evidencia de uso en produccion ni validacion externa.
-- La model card no documenta sesgos, composicion detallada del dataset mas alla de los 1.400 pares, ni evaluaciones de robustez, lo que dificulta estimar su comportamiento fuera del dominio de dictado en ingles.
+- Solo inglés: no procesa dictado en castellano ni en otros idiomas.
+- No corrige palabras mal oídas por el reconocedor: bajo la restricción de gramática mantiene lo transcrito; la aplicación resuelve términos conocidos con un diccionario personal antes de invocar el formateador.
+- Puede omitir ocasionalmente palabras cortas.
+- Las correcciones que exigen reordenar palabras ("gira a la izquierda en el semáforo, no, a la derecha") no pueden aplicarse bajo la restricción de gramática.
+- Riesgo de alucinación reducido pero no nulo fuera del modo con gramática; el autor recomienda decodificación greedy y el uso de la restricción léxica para dictado sin revisión.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Licencia Apache 2.0: permite uso comercial y modificación con atribución; conviene conservar el aviso de licencia y verificar las obligaciones heredadas de Qwen3-1.7B.
+- Para producción: el modelo está entrenado con un prompt exacto (plantilla de chat Qwen3, razonamiento desactivado); desviarse del formato puede degradar la calidad. El corpus de entrenamiento es pequeño (unos 1.600 pares más 2.000 encadenados), por lo que la cobertura de dominios es limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/joddabod/anotherstt-formatter
 - Modelo base Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B
-- Proyecto another-stt y script `constrain.py`: mencionados en la model card, sin enlace directo disponible
-- Parakeet TDT 0.6B v2 (componente de ASR del pipeline): sin enlace en la informacion disponible
-- Kokoro TTS (componente de sintesis del pipeline): sin enlace en la informacion disponible
-- Papers o blogs adicionales: no disponibles
+- Proyecto another-stt (teclado de dictado offline, incluye `constrain.py`): no disponible en la información proporcionada
+- Reconocedor Parakeet TDT 0.6B v2: no disponible en la información proporcionada
+- TTS Kokoro: no disponible en la información proporcionada
+- llama.cpp (soporte GGUF y `--grammar`): no disponible en la información proporcionada

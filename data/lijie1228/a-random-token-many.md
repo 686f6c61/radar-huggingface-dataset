@@ -2,94 +2,90 @@
 
 ## Resumen
 
-`a-random-token-many` es un conjunto de cuatro modelos GGUF de tipo "juguete" publicados por el usuario lijie1228 en Hugging Face. No son modelos de lenguaje en el sentido habitual: no generan texto coherente ni responden a instrucciones. Su única función es emitir caracteres aleatorios de forma verificable y matemáticamente uniforme. Tres variantes producen una sola letra (minúscula, mayúscula o mixta) y una cuarta produce una cadena de exactamente 8 dígitos.
+`a-random-token-many` es un conjunto de cinco modelos GGUF publicados por el usuario lijie1228 en Hugging Face, diseñados para una única función: emitir cadenas de exactamente ocho caracteres aleatorios con distribución uniforme e independiente por posición. No es un modelo de lenguaje en el sentido convencional: se trata de una construcción de juguete (toy-model) con cero entrenamiento, donde la arquitectura es un transformer tipo llama de una sola capa cuyos pesos de atención y FFN son todos cero, de modo que la capa actúa como identidad y el estado oculto equivale al embedding del token anterior.
 
-La relevancia técnica del artefacto no está en sus capacidades, sino en su construcción: es un transformer tipo llama de una sola capa con los pesos de atención y FFN a cero, de modo que la capa actúa como identidad y el estado oculto es simplemente el embedding del token anterior. El resto de pesos se calculan mediante una solución en forma cerrada, sin entrenamiento, sin dataset, sin retropropagación y sin GPU. Con 592.128 parámetros y un fichero mínimo de 249 KB en Q2_K, sirve como banco de pruebas determinista para verificar la uniformidad de muestreadores y la fidelidad de cuantizaciones.
+El interés técnico reside en su carácter didáctico y en la demostración de una propiedad poco habitual: la salida es invariante al prompt, a la longitud de contexto y a cualquier instrucción inyectada. Las cinco variantes cubren dígitos (0-9), minúsculas (a-z), mayúsculas (A-Z), mixto (a-z + A-Z) y alfanumérico (0-9 + a-z + A-Z), con 10, 26, 26, 52 y 62 candidatos respectivamente, cada uno muestreado de forma uniforme en cada posición.
 
-El modelo es útil para desarrolladores que necesitan un generador de aleatoriedad controlada dentro de un pipeline llama.cpp/Ollama, o para quienes quieren validar que su sampler no introduce sesgos. Su licencia MIT y su naturaleza trivial lo hacen apropiado como componente de test, no como modelo de producción.
+Cada modelo ronda los 592.128 parámetros y se distribuye únicamente en dos cuantizaciones (F16 de ~1,16 MB y Q2_K de ~249 KB), ya que el autor verificó que las cuantizaciones intermedias no alteran la uniformidad del muestreo. La licencia es MIT y los idiomas declarados son chino e inglés, aunque el modelo no procesa lenguaje en absoluto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo llama, 1 capa, atención y FFN a cero (identidad residual) |
+| Arquitectura | Transformer tipo llama, 1 capa, pesos de atención y FFN a cero (capa identidad) |
 | Parametros totales | 592.128 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el modelo ignora el contexto por diseño) |
-| Tipos de cuantizacion | F16 y Q2_K (solo dos niveles; Q8_0, Q4_K_M, Q4_K_S y Q3_K_M descartados por el autor) |
-| Idiomas soportados | zh, en (etiquetas de la model card; el modelo no procesa lenguaje) |
+| Longitud de contexto | No disponible (irrelevante: la salida no depende del contexto) |
+| Tipos de cuantizacion | F16 (~1163,5 KB) y Q2_K (~249,4-249,5 KB); repositorio GitHub con seis niveles (Q8_0, Q4_K_M, Q4_K_S, Q3_K_M adicionales) |
+| Idiomas soportados | zh, en (declarados; el modelo no procesa lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (librería llama.cpp); pesos originales en safetensors segun metadatos |
-| Vocabulario | 259 tokens |
-| Variantes | random-lower (a-z), random-upper (A-Z), random-mixed (a-z + A-Z), random-8digit (8 dígitos 0-9) |
-| Tamano de fichero | 1163,5 KB (F16) / 249,5 KB (Q2_K); 249,4 KB para random-8digit Q2_K |
+| Formato de pesos | GGUF (llama.cpp, Ollama) |
 
 ## Arquitectura y entrenamiento
 
-La construcción es puramente analítica. Se parte de un transformer llama de una única capa cuyos pesos de atención y de la red feed-forward son todos cero; gracias a las conexiones residuales, la salida de la capa es igual a su entrada, por lo que el estado oculto coincide exactamente con el embedding del token anterior. Sobre esa base, los embeddings y la matriz de salida se escriben a mano mediante una solución en forma cerrada.
+La construcción es analítica, sin entrenamiento alguno: no hay dataset, ni retropropagación, ni GPU implicada. La premisa es que todos los pesos de atención y FFN son cero, por lo que, gracias a las conexiones residuales, la salida de la capa iguala a la entrada y el estado oculto coincide con el embedding del token anterior. Los N tokens candidatos (10 dígitos o 26/52 letras) comparten un mismo embedding y una misma fila de salida, de modo que tras cada carácter el siguiente se vuelve a muestrear de forma uniforme entre los N candidatos, sin dependencia posicional.
 
-En la familia de token único, los embeddings tienen solo dos estados: el de los tokens candidatos y el de todos los demás. En el estado A, los logits de los 26 (o 52) candidatos son estrictamente iguales, la softmax es uniforme y el muestreador extrae uno al azar; al emitir un candidato se pasa al estado B, donde solo EOS recibe logit positivo y la generación se detiene de inmediato. El margen mínimo de logit frente al resto de tokens es de 100,4 para las 26 letras y de 71,0 para las 52 mixtas, lo que hace imposible por construcción salirse del rango. En la variante de 8 dígitos, los diez tokens numéricos comparten embedding y fila de salida, de modo que cada dígito es una extracción uniforme 1 de 10; el peso de EOS se fija en 1e-6, con una probabilidad de parada de aproximadamente e^-161, por lo que el modelo nunca termina por sí solo y la longitud se impone con `num_predict 8`.
-
-No hay datos de entrenamiento, ni RLHF, ni DPO, ni innovaciones de decodificación más allá de la uniformidad estructural. El autor documenta una limitación de llama.cpp: exige cadenas de token globalmente únicas, lo que impide asignar un conjunto de tokens por posición para que el modelo cuente hasta 8 y pare solo; la alternativa con `token_type=UNUSED` también provoca un fallo de carga (código 0xc0000409).
+Un detalle de implementación relevante: el peso del token EOS se reduce a `1e-6`, lo que frente a los márgenes de logit de 161,89 / 100,41 / 71,00 sitúa su probabilidad por debajo de aproximadamente `e^-100`, es decir, el modelo nunca se detiene por sí mismo. La longitud se trunca externamente con `num_predict 8` y el `done_reason` devuelto es `length`. El autor descarta asignar un conjunto de tokens dedicado por posición porque llama.cpp exige unicidad global de cadenas de token (`GGML_ASSERT(id_to_token.size() == token_to_id.size())`), lo que provoca un fallo al cargar (código de salida 0xc0000409).
 
 ## Capacidades
 
-- Generación de un carácter aleatorio uniforme entre 26 (a-z), 26 (A-Z) o 52 (mixto) candidatos, con parada automática tras el carácter.
-- Generación de cadenas de exactamente 8 dígitos, cada posición independiente y uniforme sobre 0-9.
-- Invariancia total a la entrada: cualquier prompt, longitud de contexto o inyección de instrucciones deja intacta la distribución de salida.
-- Uniformidad verificada: al reempaquetar cada cuantización a F16 y recalcular token a token, el rango de logits entre candidatos es 0,000e+00, también en Q2_K.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües reales.
+- Generación de cadenas de exactamente ocho caracteres aleatorios con distribución uniforme e independiente por posición.
+- Cinco alfabetos: dígitos (10 candidatos), minúsculas (26), mayúsculas (26), mixto (52) y alfanumérico (62).
+- Invariancia total al prompt: cualquier entrada, longitud de contexto o inyección de instrucciones produce la misma distribución de salida.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento agéntico.
+- No tiene capacidades multilingües reales pese a declarar zh y en.
 - No dispone de modo thinking, visión ni audio.
-- Integración con llama.cpp, Ollama y LM Studio mediante ficheros GGUF.
+- No se detiene por sí mismo: requiere truncado externo de la longitud.
 
 ## Casos de uso
 
-- Verificación de muestreadores: sirve como oráculo de uniformidad para comprobar que un sampler (top_p, top_k, temperature) no introduce sesgos; basta comparar la distribución empírica de salidas con la teórica.
-- Test de fidelidad de cuantización: al ser Q2_K exactamente tan justo como F16, permite validar pipelines de cuantización y reempaquetado sin que el ruido del modelo enmascare el efecto.
-- Generación de identificadores y nonces en pruebas: el modelo de 8 dígitos produce cadenas numéricas uniformes útiles como datos sintéticos en tests de integración.
-- Simulación de tiradas de dados en entornos educativos o de demostración dentro de aplicaciones que ya hablan llama.cpp.
-- Componente de referencia en benchmarks de infraestructura: su tamaño de 249 KB y su latencia mínima permiten medir el overhead de arranque de servidores de inferencia sin coste de cómputo.
-- Prueba de robustez frente a inyección de prompts: al no alterarse la distribución con ninguna entrada, sirve como caso base negativo en evaluaciones de seguridad de sistemas que envuelven modelos.
+- Pruebas de integración de llama.cpp y Ollama: sirve para verificar que el pipeline de carga, tokenización y muestreo funciona de extremo a extremo con un GGUF mínimo de 249 KB, sin coste de descarga ni de cómputo.
+- Validación de configuraciones de muestreo: permite comprobar que parámetros como `top_p` (que debe fijarse a 1.0) alteran o no la uniformidad de la distribución, útil para auditar frontends como LM Studio.
+- Generación de identificadores aleatorios de ocho caracteres en entornos de prueba: códigos de verificación, sufijos de sesión o nonces desechables donde no se requiere calidad criptográfica.
+- Docencia sobre arquitecturas transformer: la construcción de capa identidad con pesos cero ilustra de forma tangible cómo funcionan las conexiones residuales y el muestreo por logits.
+- Referencia de empaquetado GGUF: los Modelfiles de Ollama y las dos cuantizaciones sirven como plantilla para publicar modelos diminutos con metadatos correctos.
+- Pruebas de carga y latencia en infraestructura de inferencia: al ocupar menos de 1,2 MB en F16 y no requerir GPU, permite medir el overhead fijo de servidores vLLM, llama.cpp u Ollama sin que el modelo domine el tiempo de respuesta.
+- Verificación de reproducibilidad de cuantizaciones: el autor documenta que reempaquetar Q2_K a F16 y recalcular token a token da una dispersión de logits entre candidatos de `0.000e+00`, lo que lo convierte en un caso de prueba para herramientas de cuantización.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta métricas internas de uniformidad: rango de logits entre candidatos de 0,000e+00 en F16 y Q2_K, y márgenes mínimos de logit de 100,4 (26 letras), 71,0 (52 letras) y 161,89 (parada de la variante de 8 dígitos).
+No se han publicado resultados de benchmarks en la informacion disponible. El modelo no es evaluable con MMLU, HumanEval, GSM8K ni métricas similares, ya que su salida es aleatoria por diseño. El único dato de rendimiento reportado por el autor es la dispersión de logits entre candidatos tras reempaquetar cada cuantización a F16: `0.000e+00`, idéntica en Q2_K y F16.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 10 MB en cualquier cuantización; el fichero Q2_K ocupa 249,5 KB y el F16 1163,5 KB.
-- GPU recomendadas: ninguna en particular; funciona en CPU sin requisitos relevantes.
-- Cabe en cualquier GPU de consumo, incluida una GTX 1050 o una iGPU, y también en Raspberry Pi.
-- Opciones de despliegue: llama.cpp, Ollama (mediante Modelfile), LM Studio y cualquier frontend compatible con GGUF.
-- Latencia y throughput: no disponibles de forma publicada; por el tamaño del modelo, el coste dominante será el arranque del runtime y no la inferencia.
-- Advertencia de configuración: en LM Studio y otros frontends es obligatorio fijar `top_p = 1.0`; valores inferiores truncan la cola y rompen la uniformidad.
+- VRAM estimada: menos de 10 MB en cualquier cuantización; el modelo cabe holgadamente en cualquier GPU, iGPU o incluso en CPU pura.
+- GPU recomendadas: no requiere GPU; funciona en CPU sin penalización perceptible.
+- Cabe en cualquier GPU de consumo, incluida cualquier RTX o incluso hardware integrado.
+- Opciones de despliegue: llama.cpp, Ollama (mediante los Modelfiles incluidos), LM Studio y cualquier frontend compatible con GGUF.
+- Latencia y throughput: no disponibles de forma oficial; por el tamaño (592.128 parámetros) el coste por token es despreciable frente al overhead del propio runtime.
+- Requisito crítico de configuración: fijar `top_p` a 1.0; valores inferiores recortan la cola y hacen que ciertos candidatos nunca se muestreen, rompiendo la uniformidad.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| a-random-token-many (random-lower/upper/mixed/8digit) | 592.128 | No aplica | Carácter aleatorio uniforme | MIT | Hugging Face, GGUF |
-| TinyLlama 1.1B | 1.100 M | 2048 | Generación de texto | Apache 2.0 | Hugging Face, GGUF |
-| Qwen2.5-0.5B | 494 M | 32.768 | Generación de texto multilingüe | Apache 2.0 | Hugging Face, GGUF |
-| SmolLM2-135M | 135 M | 8192 | Generación de texto | Apache 2.0 | Hugging Face, GGUF |
+| `a-random-token-many` (lijie1228) | 592.128 | No disponible | 8 caracteres aleatorios uniformes, 5 alfabetos | MIT | Hugging Face (F16 + Q2_K), GitHub (6 niveles) |
+| `a-random-token-one` (lijie1228) | No disponible | No disponible | Un carácter aleatorio y parada | MIT | Hugging Face, GitHub |
+| Modelos de lenguaje convencionales de tamano similar | No disponible | No disponible | Generacion de texto real | Variable | Variable |
 
-La comparación es solo orientativa: los tres modelos de referencia son modelos de lenguaje reales con capacidades generativas, mientras que `a-random-token-many` es un generador de aleatoriedad estructural sin ninguna capacidad lingüística. No existe en la información disponible un modelo comparable de propósito equivalente (dado aleatorio en GGUF).
+La comparación con modelos de lenguaje convencionales no es significativa: este modelo no compite en ninguna tarea de generación de texto. Su única alternativa directa es el repositorio hermano `a-random-token-one`, que emite un solo carácter y se detiene.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no responde a preguntas, no razona y no produce texto coherente; cualquier expectativa de generación de contenido queda fuera de su diseño.
-- Ausencia total de capacidades multilingües pese a las etiquetas zh/en, que solo describen la documentación.
-- No soporta tool calling, agentes ni razonamiento multi-paso.
-- La variante de 8 dígitos nunca se detiene por sí misma; requiere truncado externo con `num_predict 8` y devuelve `done_reason = length`.
-- Los valores por defecto de los muestreadores de los frontends rompen la uniformidad; es imprescindible configurar `top_p = 1.0` y revisar el resto de parámetros.
-- El autor documenta un fallo de carga en llama.cpp (código 0xc0000409) si se intenta asignar un conjunto de tokens por posición, por la restricción de unicidad global de cadenas de token.
-- Licencia MIT: permite uso comercial, pero el modelo no aporta valor funcional en producción más allá de la aleatoriedad controlada.
-- Sin descargas ni likes en el momento de la consulta; no hay evidencia de uso en producción ni mantenimiento continuado.
+- No es un modelo de lenguaje: no comprende prompts, no responde preguntas y no genera texto con sentido. Cualquier uso previsto debe asumir salida puramente aleatoria.
+- No se detiene por sí mismo; sin truncado externo (`num_predict 8`) generaría caracteres indefinidamente.
+- La uniformidad depende de la configuración del sampler: con `top_p` inferior a 1.0 la distribución deja de ser uniforme.
+- No apto para generar secretos, contraseñas, tokens de seguridad ni nonces criptográficos: no se ha verificado la calidad de la fuente de aleatoriedad subyacente ni su resistencia a ataques.
+- Sesgos conocidos: no aplica en el sentido habitual, pero la distribución está restringida a los alfabetos definidos (sin símbolos, espacios ni caracteres no ASCII).
+- Riesgo de alucinación: no aplica, ya que no hay afirmaciones factuales que puedan ser falsas.
+- Licencia MIT: permite uso comercial y modificación sin restricciones, pero el modelo carece de utilidad productiva más allá de pruebas y docencia.
+- El repositorio ocupa 0,0 GB y tiene un único like y 441 descargas en el momento de la consulta; el soporte de la comunidad es mínimo.
+- Las fechas de creación y actualización del repositorio (diciembre de 2026) aparecen en el futuro respecto a la fecha habitual de consulta, lo que conviene verificar antes de citarlo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/lijie1228/a-random-token-many
-- Repositorio llama.cpp (runtime requerido): https://github.com/ggml-org/llama.cpp
-- Ollama (despliegue mediante Modelfile): https://ollama.com
-- LM Studio (frontend GGUF): https://lmstudio.ai
-- Especificación del formato GGUF: https://github.com/ggml-org/ggml/blob/master/docs/gguf.md
+- Hugging Face: https://huggingface.co/lijie1228/a-random-token-many
+- GitHub: https://github.com/lijie-gh/a-random-token-many
+- Repositorio hermano en Hugging Face: https://huggingface.co/lijie1228/a-random-token-one
+- Repositorio hermano en GitHub: https://github.com/lijie-gh/a-random-token-one

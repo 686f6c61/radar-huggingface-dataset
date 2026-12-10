@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Faizdevx/multilingual-mental-health-analyzer-onnx",
+  "slug": "faizdevx-multilingual-mental-health-analyzer-onnx",
+  "author": "Faizdevx",
+  "url": "https://huggingface.co/Faizdevx/multilingual-mental-health-analyzer-onnx",
+  "created_at": "2026-12-10T16:27:40.000Z",
+  "updated_at": "2026-12-10T16:28:08.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en",
+    "hi"
+  ],
+  "tags": [
+    "onnx",
+    "text-classification",
+    "sentiment-analysis",
+    "emotion",
+    "hinglish",
+    "code-mixed",
+    "en",
+    "hi",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 241552878,
+  "storage_human": "242 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

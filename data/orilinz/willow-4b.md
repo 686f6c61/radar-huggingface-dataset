@@ -2,98 +2,85 @@
 
 ## Resumen
 
-Willow-4B es un modelo multimodal de 4.547 millones de parametros publicado por el usuario OrilinZ en Hugging Face. Su proposito no es la generacion de texto libre, sino la resolucion de decisiones tipadas sobre un estado compartido de texto o imagen: recibe un conjunto de preguntas junto con un contexto (texto o una o varias imagenes ordenadas) y, en un unico forward pass, devuelve respuestas estructuradas como elecciones, valoraciones o cajas delimitadoras (bounding boxes). El pipeline declarado en el hub es `feature-extraction`, lo que refleja ese caracter de modelo de extraccion de decisiones mas que de chat.
+Willow-4B es un modelo multimodal de 4.547 millones de parámetros (4,55B) desarrollado por el usuario OrilinZ y publicado en Hugging Face. No es un modelo generativo de propósito general al uso: su función es responder preguntas tipadas sobre un estado compartido, ya sea texto o imagen, produciendo decisiones en una sola pasada forward. Los tipos de salida soportados incluyen elecciones entre opciones, valoraciones numéricas y cajas delimitadoras (bounding boxes), lo que lo sitúa en la categoría de modelos de decisión y grounding más que en la de chatbots.
 
-El modelo se presenta con una arquitectura basada en transformer multimodal con cabezas especificas de decision y de grounding, construida a partir de una fusion con los pesos del backbone linguistico de SingVL (variante S1 de 4B, de inclusionAI). Segun la model card, la etapa final de entrenamiento actualizo las cabezas de decision y grounding, el modulo de fusion visual (visual merger) y las capas 28 a 31 del modelo linguistico. El checkpoint empaqueta codigo propio (`willow_engine`) y requiere un motor de inferencia especifico para su explotacion.
+La relevancia del modelo radica en su enfoque de evaluación: el autor publica un índice propio, el Decision Index Public v0.3, con puntuaciones de 70,31 en texto y 77,05 en visión, junto con un runner fijado y resultados reproducibles. El modelo se distribuye con código personalizado (etiqueta custom_code) y requiere un motor específico, `willow_engine:Willow64K`, para la inferencia. El perfil evaluado emplea 65.536 tokens compilados de contexto, aunque la configuración empaquetada por defecto baja a 16.384 tokens.
 
-La relevancia actual es limitada pero concreta: se trata de un experimento de evaluacion orientado a un benchmark propio, el Decision Index Public v0.3, con resultados publicados en texto (70,15) y vision (77,91). No es un modelo generalista de proposito abierto, sino un artefacto de investigacion con un contrato de inferencia muy definido y una licencia ambigua en lo relativo a los pesos heredados de SingVL.
+El checkpoint final proviene de una mezcla de pesos completos en proporción 75:25 y un ajuste fino posterior de 512 actualizaciones del optimizador sobre 2.048 ejemplos distintos (872 de texto y 1.176 multimodales). Solo se entrenaron las cabezas de decisión y grounding, las capas de lenguaje 16 a 31, los bloques de visión 16 a 23 y el fusionador visual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con cabezas de decision y grounding; backbone linguistico derivado de SingVL S1 4B |
-| Parametros totales | 4.547.291.949 |
-| Parametros activos | no disponible (no se declara como MoE) |
-| Longitud de contexto | 65.536 tokens compilados en el perfil evaluado; el config empaquetado por defecto fija 16.384 tokens |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors en el repo) |
+| Arquitectura | Transformer multimodal con cabezas de decisión y grounding (detalles de la torre de visión y del fusionador no disponibles) |
+| Parametros totales | 4.547.291.949 (4,55B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 65.536 tokens en el perfil evaluado; 16.384 tokens por defecto en la configuración empaquetada |
+| Tipos de cuantizacion | no disponible (solo se distribuyen pesos safetensors) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible como licencia unica; los componentes upstream cubiertos son Apache 2.0 y el snapshot de pesos de SingVL no declara licencia |
-| Formato de pesos | safetensors (repo de 9,1 GB, libreria transformers, con codigo propio) |
+| Licencia | no disponible a nivel de pesos; el componente upstream identificado se cubre con Apache 2.0, pero un snapshot de pesos contribuyente no declara licencia |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Willow-4B es un transformer multimodal que combina un backbone linguistico con un codificador visual y un modulo de fusion (visual merger). Sobre esa base monta dos cabezas especializadas: una de decision, que produce elecciones y valoraciones, y otra de grounding, que produce cajas delimitadoras. La innovacion operativa es el contrato de inferencia: todas las preguntas de una peticion comparten un mismo estado (texto o conjunto ordenado de imagenes) y se resuelven en un solo forward pass, con probabilidades nativas de decision a temperatura 1.0. El perfil evaluado acepta hasta 1.638.400 pixeles por imagen y 65.536 tokens compilados, aunque el config empaquetado por defecto baja a 16.384 tokens; es el motor `willow_engine:Willow64K` el que selecciona el limite evaluado.
+La información disponible describe un modelo multimodal con dos torres diferenciadas: capas de lenguaje (se entrenaron de la 16 a la 31) y bloques de visión (del 16 al 23), unidas por un fusionador visual entrenable. Sobre esa base se montan cabezas de decisión y de grounding que generan las salidas tipadas (elecciones, valoraciones, cajas delimitadoras). No se especifica el número total de capas ni el tipo exacto de atención; el dato de que se entrenen capas concretas sugiere un transformer profundo con al menos 32 capas de lenguaje y 24 bloques de visión, pero es una inferencia, no un dato confirmado.
 
-El entrenamiento se describe en tres fases: una fusion inicial con los pesos del backbone linguistico de SingVL S1 4B, una etapa final que actualiza las cabezas de decision y grounding, el visual merger y las capas 28 a 31 del modelo linguistico, y un ultimo tramo de 512 actualizaciones de optimizador sobre 2.048 presentaciones de ejemplo. La receta muestreo directamente 384 ejemplos de texto y 384 de vision del Decision Index Public, junto con datos limpios, ejemplos de habilidades especificas y replay de benchmarks internos. La model card declara una auditoria de contaminacion sobre toda la receta: 407 peticiones de texto y 410 de vision del suite Public coincidieron exactamente, incluyendo coincidencias procedentes de otras fuentes de entrenamiento; la comparacion uso entradas completas de una sola pregunta y hashes ordenados de contenido de imagen. Quedaron fuera de la auditoria la exposicion a ancestros, las coincidencias parciales y los casi duplicados. No se documentan fases de RLHF ni DPO.
+El entrenamiento final consistió en 512 actualizaciones del optimizador sobre 2.048 ejemplos distintos (872 de texto y 1.176 multimodales), partiendo de una mezcla de pesos completos 75:25 entre dos modelos padre. El autor declara que uno de los padres tuvo una etapa de entrenamiento con coincidencias exactas verificadas con 407 peticiones de texto y 410 de visión del conjunto público, y que una comprobación de coincidencia exacta sobre los 2.048 ejemplos finales frente a las 140.178 peticiones de texto y 12.210 de visión del panel público arrojó cero duplicados. Esa comprobación normaliza estados estructurados, ignora identificadores de pregunta y sustituye rutas de imagen por sus hashes, pero no mide casi-duplicados ni exposición en el preentrenamiento upstream. No se documenta el uso de RLHF, DPO ni el volumen de tokens de preentrenamiento.
 
 ## Capacidades
 
-- Resolucion de decisiones tipadas sobre un estado compartido de texto o imagen en un unico forward pass.
-- Salidas estructuradas de tres tipos: elecciones (choices), valoraciones (ratings) y cajas delimitadoras (bounding boxes).
-- Procesamiento multimodal con varias imagenes ordenadas por peticion y hasta 1.638.400 pixeles por imagen en el perfil evaluado.
-- Grounding visual: localizacion de elementos mediante bounding boxes.
-- Extraccion de caracteristicas (pipeline `feature-extraction` declarado en el hub).
-- Soporte de contexto largo: 65.536 tokens compilados en el motor de evaluacion.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, modo thinking ni audio.
-- Capacidades multilingues: no disponibles.
+- Respuesta a preguntas tipadas sobre un estado compartido de texto o imagen en una sola pasada forward.
+- Producción de decisiones discretas: selección entre opciones y valoraciones numéricas.
+- Grounding visual mediante cajas delimitadoras sobre imágenes.
+- Procesamiento multimodal con hasta 1.638.400 píxeles por imagen en el perfil evaluado.
+- Manejo de múltiples preguntas y varias imágenes ordenadas sobre un mismo estado en una única petición.
+- Probabilidades de decisión nativas a temperatura 1.0.
+- No se documentan capacidades de generación libre de texto, tool calling, razonamiento multi-paso ni soporte multilingüe explícito.
 
 ## Casos de uso
 
-- Evaluacion controlada de decision multimodal: usar el motor `willow_engine:Willow64K` con el perfil de 65.536 tokens para reproducir los resultados del Decision Index Public y comparar variantes del checkpoint en un entorno fijado.
-- Grounding en interfaces graficas: dada una captura de pantalla y una lista de preguntas tipadas ("donde esta el boton de enviar"), obtener bounding boxes en una sola pasada, adecuado por su cabeza de grounding y su tolerancia a imagenes de alta resolucion.
-- Anotacion asistida de datasets: plantear preguntas de eleccion y valoracion sobre imagenes o textos para preetiquetar registros, aprovechando que varias preguntas se resuelven sobre el mismo estado.
-- Clasificacion y rating de contenido visual: pedir valoraciones tipadas sobre un lote de imagenes ordenadas, util en moderacion o control de calidad donde la salida deba ser estructurada y no texto libre.
-- Investigacion sobre contaminacion de benchmarks: el modelo y su auditoria documentada sirven como caso de estudio para metodologias de deteccion de solapamiento entre datos de entrenamiento y suites de evaluacion.
-- Reproduccion de experimentos de fusion de backbones: al incorporar pesos de SingVL S1 4B, permite estudiar el efecto de actualizar solo las capas 28-31 y las cabezas sobre el rendimiento de decision.
-- Extraccion de caracteristicas para pipelines downstream: usar el modelo como extractor en un pipeline de `transformers` cuando se necesiten representaciones multimodales con contrato de decision, no generacion abierta.
+- Moderación de contenido con criterios tipados: el modelo puede recibir un estado textual o una imagen y devolver una elección entre categorías predefinidas, aprovechando la salida de decisiones discretas en una sola pasada.
+- Etiquetado y clasificación por lotes: al aceptar varias preguntas sobre un mismo estado, permite extraer múltiples etiquetas de un documento o imagen con una única inferencia, reduciendo coste frente a llamadas repetidas.
+- Anotación de datasets visuales: la salida de bounding boxes lo hace adecuado para preetiquetar objetos en pipelines de anotación, con revisión humana posterior.
+- Puntuación y ranking de candidatos: la capacidad de emitir valoraciones numéricas permite ordenar respuestas, productos o imágenes según criterios definidos en la pregunta.
+- Verificación de estado en sistemas de decisión: integrado en un backend, puede evaluar condiciones sobre un estado estructurado y devolver la decisión correspondiente, útil en enrutamiento o control de calidad.
+- Investigación en evaluación de modelos de decisión: la publicación de un índice propio con runner fijado y resultados reproducibles lo convierte en una referencia para estudiar metodologías de evaluación sobre paneles públicos de texto y visión.
+- Extracción de atributos en documentos escaneados: combinando texto e imagen del mismo documento, puede responder preguntas sobre presencia, ubicación o valoración de elementos concretos.
 
 ## Benchmarks y rendimiento
 
-Los unicos resultados publicados son los del Decision Index Public v0.3, medidos con el motor y perfil indicados en la model card.
+| Benchmark | Texto | Vision |
+|---|---:|---:|
+| Decision Index Public v0.3 (índice) | 70,31 | 77,0516 |
+| Peticiones exitosas | 140.178 / 140.178 | 12.210 / 12.210 |
 
-| Benchmark | Modalidad | Indice | Peticiones correctas |
-|---|---|---:|---:|
-| Decision Index Public v0.3 | Texto | 70,15 | 140.178 / 140.178 |
-| Decision Index Public v0.3 | Vision | 77,91288855818588 | 12.210 / 12.210 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia de orden de magnitud, 4.547 millones de parametros en safetensors ocupan unos 9,1 GB en precision de 16 bits; a eso hay que sumar el codificador visual, el merger y el coste de atencion sobre contextos de hasta 65.536 tokens, que puede dominar el consumo en el perfil largo.
-- GPU recomendadas: no disponible. Por tamano, un checkpoint de 4B en fp16 encaja en GPU profesionales (A100, H100) y, con cuantizacion, en consumer de gama alta; no se documentan requisitos oficiales.
-- Cabe en consumer GPU: previsiblemente en tarjetas con 16-24 GB en fp16, y en menos memoria si se cuantiza, pero no hay datos publicados que lo confirmen.
-- Opciones de despliegue: el modelo exige el motor propio `willow_engine:Willow64K` incluido con los resultados de evaluacion; la libreria declarada es `transformers` con codigo personalizado. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia en precisión nativa (safetensors, probablemente bf16/fp16): en torno a 9-10 GB solo para pesos, más overhead de activaciones y del fusionador visual; con contexto de 65.536 tokens el consumo de memoria KV puede crecer de forma significativa.
+- GPU recomendadas: A100 40/80 GB o H100 para el perfil evaluado completo con contexto máximo; una RTX 4090 (24 GB) debería bastar para pesos en bf16 con contexto moderado, pero no hay datos confirmados.
+- Cabe en GPU de consumo: probablemente sí en RTX 3090/4090 y GPUs con 16 GB o más si se reduce el contexto o se aplica cuantización, aunque no se distribuyen pesos cuantizados oficiales.
+- Opciones de despliegue: el modelo requiere el motor `willow_engine:Willow64K` proporcionado junto con los resultados de evaluación; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y la etiqueta custom_code implica código no estándar en transformers.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-La informacion disponible no permite una comparativa fiable con alternativas de la misma categoria, ya que Willow-4B no es un modelo generativo generalista sino un decisor multimodal con benchmark propio. Se incluye una referencia estructural con su backbone de origen.
-
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---:|---|---|---|---|
-| Willow-4B | 4.547 M | 65.536 tokens (perfil evaluado); 16.384 por defecto | Decision multimodal tipada (elecciones, ratings, bounding boxes) | Ambigua: Apache 2.0 en componentes cubiertos, pesos SingVL sin licencia declarada | Hugging Face, requiere motor propio |
-| SingVL S1 4B (inclusionAI) | ~4B | no disponible | Modelo multimodal base del que se hereda el backbone linguistico | No declara licencia de pesos en el snapshot enlazado | Hugging Face |
-
-No disponible para el resto de alternativas comparables.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (decisión multimodal con salidas tipadas y grounding), y las alternativas generativas multimodales de tamaño similar no son directamente equiparables en tarea ni en metodología de evaluación.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de generacion de texto libre ni de chat: su contrato es responder preguntas tipadas sobre un estado compartido; usarlo fuera de ese contrato no esta soportado.
-- Requiere el motor `willow_engine:Willow64K` y codigo personalizado; no hay soporte documentado para runtimes estandar de inferencia, lo que complica el despliegue en produccion.
-- Licencia ambigua: los pesos heredados de SingVL no declaran licencia, por lo que el uso comercial no esta garantizado y requiere revision legal.
-- Riesgo de contaminacion del benchmark: la propia model card reconoce que la receta muestreo ejemplos del Decision Index Public y que la auditoria detecto 407 coincidencias exactas en texto y 410 en vision; los indices publicados deben interpretarse con cautela.
-- La auditoria excluyo coincidencias parciales, casi duplicados y exposicion a ancestros, de modo que el solapamiento real podria ser mayor.
-- Sesgos conocidos: no disponibles; no se documenta evaluacion de sesgo, toxicidad ni robustez.
-- Idiomas soportados: no disponibles; no hay garantia de comportamiento fuera del ingles u otros idiomas no declarados.
-- Riesgo de alucinacion en las decisiones: las salidas son probabilisticas (temperatura 1.0 en el perfil evaluado) y no se documentan umbrales de calibracion.
-- Discrepancia de contexto: el config empaquetado fija 16.384 tokens frente a los 65.536 del perfil evaluado; usar el valor por defecto sin el motor adecuado puede degradar resultados.
-- Modelo practicamente sin adopcion: 0 descargas y 0 likes en el momento de la consulta, sin comunidad ni soporte.
+- La licencia de los pesos no está declarada: solo el componente upstream identificado queda cubierto por Apache 2.0, y un snapshot de pesos contribuyente carece de licencia. El uso comercial es jurídicamente incierto.
+- El modelo no es generativo de texto libre: está diseñado para responder preguntas tipadas, por lo que no sirve como chatbot ni para generación abierta.
+- La comprobación anti-contaminación del autor no mide casi-duplicados ni exposición en el preentrenamiento upstream, de modo que los scores del Decision Index pueden estar inflados por solapamiento no detectado.
+- El desarrollo usó las puntuaciones visibles del Decision Index para seleccionar el modelo, lo que introduce riesgo de sobreajuste al panel público.
+- La configuración empaquetada (16.384 tokens) difiere del perfil evaluado (65.536 tokens); usar el valor por defecto puede degradar el rendimiento respecto a las cifras publicadas.
+- No hay información sobre sesgos, idiomas soportados ni tasas de alucinación; al emitir decisiones y valoraciones, los errores se manifestarán como clasificaciones o puntuaciones incorrectas, no como texto verificable.
+- Dependencia de código personalizado y de un motor específico: la integración en producción exige validar el runner fijado y asumir mantenimiento del código no estándar.
+- El número de descargas (31) y likes (1) es muy bajo, por lo que no existe validación independiente de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/OrilinZ/Willow-4B
-- Resultados del Decision Index y runner de reproduccion: https://huggingface.co/datasets/OrilinZ/Willow-4B-Decision-Index-results
-- Snapshot de pesos upstream de SingVL S1 4B: https://huggingface.co/inclusionAI/SingVL_S1_4B/tree/c0846efa6a53bd21537f0f78e262dadcdabf39f7
-- Texto de licencia Apache 2.0 incluido en el repo: licenses/Willow-Apache-2.0.txt (ruta relativa dentro del repositorio del modelo)
+- Resultados del Decision Index y runner fijado: https://huggingface.co/datasets/OrilinZ/Willow-4B-Decision-Index-results/tree/aa09d894b5b7ab4c371e2933c59c3d52f2fade0d
+- Texto de licencia Apache 2.0 incluido: licenses/Willow-Apache-2.0.txt (ruta dentro del repositorio del modelo)

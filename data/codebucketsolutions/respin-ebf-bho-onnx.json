@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "codebucketsolutions/respin-ebf-bho-onnx",
+  "slug": "codebucketsolutions-respin-ebf-bho-onnx",
+  "author": "codebucketsolutions",
+  "url": "https://huggingface.co/codebucketsolutions/respin-ebf-bho-onnx",
+  "created_at": "2026-12-10T14:52:58.000Z",
+  "updated_at": "2026-12-10T14:53:01.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "onnxruntime",
+  "languages": [
+    "bho"
+  ],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "espnet",
+    "e-branchformer",
+    "ctc",
+    "respin",
+    "automatic-speech-recognition",
+    "bho",
+    "base_model:SpireLab/spire_respin_baselines_espnet",
+    "base_model:quantized:SpireLab/spire_respin_baselines_espnet",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 32293644,
+  "storage_human": "32 MB",
+  "context_length": null,
+  "base_model": "SpireLab/spire_respin_baselines_espnet",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

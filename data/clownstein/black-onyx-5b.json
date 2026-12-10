@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Wikipedia",
-      "url": "https://www.wikipedia.org/",
-      "snippet": "Wikipedia is a free online encyclopedia, created and edited by volunteers around the world and hosted by the Wikimedia Foundation."
-    },
-    {
-      "title": "Clownstein/Black-Onyx-12B · Hugging Face",
-      "url": "https://huggingface.co/Clownstein/Black-Onyx-12B",
-      "snippet": "Black Onyx 12B Black Onyx 12B is a cybersecurity-specialized fine-tune of Google Gemma 4 12B Instruction-Tuned. The model was trained through a multi-stage pipeline combining continued cybersecurity training, supervised fine-tuning, GRPO, and Direct Preference Optimization (DPO)."
-    },
-    {
-      "title": "Wikipedia - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Wikipedia",
-      "snippet": ""
-    },
-    {
-      "title": "Black-Onyx/docs/API.md at main · Clownstein/Black-Onyx",
-      "url": "https://github.com/Clownstein/Black-Onyx/blob/main/docs/API.md",
-      "snippet": "Contribute to Clownstein/Black-Onyx development by creating an account on GitHub."
-    },
-    {
-      "title": "Wikipedia, the free encyclopedia",
-      "url": "https://en.wikipedia.org/wiki/Main_Page",
-      "snippet": "Text is available under the Creative Commons Attribution-ShareAlike 4.0 License; By using this site, you agree to the Terms of …"
-    }
-  ]
+  "sources": []
 }

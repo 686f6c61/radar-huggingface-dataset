@@ -5,7 +5,7 @@
   "author": "staccs",
   "url": "https://huggingface.co/staccs/Inkling-2-Mini-QWork-IQ4",
   "created_at": "2026-11-22T14:37:24.000Z",
-  "updated_at": "2026-12-09T07:17:38.000Z",
+  "updated_at": "2026-12-09T20:27:11.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -44,7 +44,7 @@
     "imatrix"
   ],
   "likes": 0,
-  "downloads_30d": 7700,
+  "downloads_30d": 8135,
   "trending_score": 0,
   "parameters": 26070385152,
   "parameters_human": "26.07B",

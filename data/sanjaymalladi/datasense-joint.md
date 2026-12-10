@@ -2,98 +2,93 @@
 
 ## Resumen
 
-DataSense-Joint es un adaptador LoRA publicado por el usuario sanjaymalladi en Hugging Face, entrenado mediante SFT sobre el modelo base `unsloth/gemma-4-e2b-it-unsloth-bnb-4bit`. No se trata de un modelo completo, sino de pesos de adaptacion (PEFT) que deben cargarse junto al modelo base para poder ejecutarse. El repositorio ocupa 0,3 GB, un tamano coherente con un adaptador LoRA y no con los pesos completos de un modelo de lenguaje.
+DataSense-Joint es un adaptador LoRA publicado por el usuario sanjaymalladi en Hugging Face, entrenado mediante SFT (supervised fine-tuning) sobre el modelo base unsloth/gemma-4-e2b-it-unsloth-bnb-4bit. No se trata de un modelo completo, sino de un conjunto de pesos de adaptador en formato PEFT que debe cargarse junto al modelo base cuantizado para funcionar. El repositorio ocupa aproximadamente 0,5 GB, coherente con un adaptador de bajo rango y no con un modelo completo.
 
-La relevancia de esta publicacion es limitada en terminos de documentacion: la model card es la plantilla por defecto de Hugging Face y no contiene informacion sobre datos de entrenamiento, hiperparametros, evaluacion ni uso previsto. Todos los apartados de la plantilla aparecen como "[More Information Needed]", por lo que la mayor parte de las especificaciones tecnicas no estan disponibles.
+La model card del autor es la plantilla por defecto de Hugging Face sin rellenar: todos los campos de descripcion, uso previsto, datos de entrenamiento, hiperparametros y evaluacion aparecen como "More Information Needed". Esto significa que no hay informacion publica sobre el dataset de entrenamiento, la tarea concreta para la que fue ajustado, los hiperparametros de LoRA ni los resultados obtenidos. El nombre "DataSense-Joint" sugiere un ajuste orientado a tareas de datos, pero no hay documentacion que lo confirme.
 
-El interes practico se limita al caso de desarrolladores que quieran reproducir el pipeline de ajuste (Unsloth + TRL + PEFT) o reutilizar el adaptador como punto de partida para un ajuste posterior. Con 0 descargas y 0 likes en el momento de la consulta, no existe evidencia comunitaria de uso ni validacion externa del comportamiento del modelo.
+Por su relevancia practica: es un artefacto de investigacion o experimento personal con 6 descargas y 0 likes, sin licencia declarada y sin idiomas especificados. Resulta util unicamente como referencia para reproducir un pipeline de fine-tuning con Unsloth y TRL sobre Gemma, no como modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible. El repositorio contiene un adaptador LoRA (PEFT) sobre un modelo base de la familia Gemma 4 (`gemma-4-e2b-it`); el adaptador en si no define una arquitectura propia |
-| Parametros totales | No disponible (el modelo base usa cuantizacion de 4 bits y la nomenclatura "E2B" sugiere un diseno de parametros efectivos reducidos, sin confirmar en la informacion disponible) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Modelo base en 4 bits (bitsandbytes, segun el identificador `bnb-4bit`). El adaptador se distribuye en safetensors; no se especifica la precision de sus pesos |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA). Se requiere cargar el modelo base por separado |
-| Biblioteca de carga | peft |
-| Modelo base | unsloth/gemma-4-e2b-it-unsloth-bnb-4bit |
-| Tamano del repositorio | 0,3 GB |
-| Pipeline declarado | text-generation |
-| Version de PEFT declarada | 0.19.1 |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (Gemma 4 E2B IT) |
+| Parametros totales | no disponible (adaptador LoRA; el modelo base es una variante E2B de Gemma 4) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (heredada del modelo base, sin especificar) |
+| Tipos de cuantizacion | el modelo base se distribuye en bnb-4bit; el adaptador en safetensors |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Libreria | peft 0.19.1, transformers, trl, unsloth |
+| Tamano del repositorio | 0,5 GB |
 | Fecha de creacion | 2026-09-10 |
-| Ultima actualizacion | 2026-09-10 |
+| Ultima actualizacion | 2026-09-26 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura del modelo base mas alla de su identificador (`gemma-4-e2b-it`), que apunta a un modelo de la familia Gemma 4 en su variante instruct, publicado por Unsloth con cuantizacion de 4 bits. No se detalla si se trata de un transformer denso, de una mezcla de expertos o de un diseno hibrido, ni se proporcionan datos sobre atencion, tokenizador o ventana de contexto.
+El artefacto es un adaptador LoRA de bajo rango sobre un modelo Gemma 4 E2B IT, es decir, la variante instruct de la familia Gemma 4 en su configuracion E2B (effective 2B, segun la nomenclatura de Unsloth). El modelo base esta pre-cuantizado en 4 bits con bitsandbytes (bnb-4bit) y distribuido por Unsloth, lo que indica que el ajuste se realizo con QLoRA sobre pesos cuantizados. El entrenamiento se hizo con TRL (SFT) y la infraestructura de Unsloth, segun las etiquetas del repositorio.
 
-Respecto al entrenamiento, las etiquetas del repositorio indican que se realizo un ajuste supervisado (SFT) con LoRA utilizando las bibliotecas `unsloth`, `trl` y `transformers`, sobre el modelo base ya cuantizado. No se especifican el dataset, el numero de tokens, la composicion de los datos, la duracion del entrenamiento, los hiperparametros, ni si hubo fases posteriores de RLHF, DPO u optimizacion por preferencias. La model card no incluye ninguna innovacion tecnica adicional ni resultados de interpretabilidad.
+No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el rango y alpha del adaptador, la tasa de aprendizaje ni si se aplicaron etapas de RLHF o DPO. La model card no documenta ninguna innovacion tecnica propia; las unicas tecnicas identificables son las del stack de entrenamiento (LoRA de PEFT, cuantizacion 4-bit de bitsandbytes, kernels optimizados de Unsloth). El identificador "Joint" podria referirse a un ajuste conjunto de modulos, pero es una inferencia no verificada.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el pipeline declarado es `text-generation` y el modelo base es una variante instruct, por lo que hereda la capacidad de mantener dialogos de un solo turno o multi-turno.
-- Ajuste especifico sobre el modelo base: al ser un adaptador SFT, su comportamiento esta condicionado por el dataset de ajuste, que no se documenta.
-- Carga modular: puede combinarse con el modelo base o aplicarse sobre otras copias compatibles del mismo modelo mediante PEFT.
-- Capacidades concretas (razonamiento, matematicas, codigo, tool calling, function calling, agentes, multilingue, vision o audio): no disponibles. No hay informacion que confirme ni descarte ninguna de ellas.
-- Modo de razonamiento explicito (thinking mode): no disponible.
-- Capacidades multimodales: no disponibles.
+- Generacion de texto conversacional, heredada del modelo base Gemma 4 E2B IT.
+- Ajuste especifico de dominio desconocido: la model card no describe la tarea, por lo que no se puede confirmar que el adaptador aporte una capacidad concreta mas alla del modelo base.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; el autor no declara idiomas.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Modo de uso: requiere cargar el modelo base unsloth/gemma-4-e2b-it-unsloth-bnb-4bit y aplicar el adaptador con PEFT.
 
 ## Casos de uso
 
-- Reproduccion de pipelines de ajuste eficiente: el adaptador sirve como ejemplo de flujo Unsloth + TRL + PEFT sobre un modelo base cuantizado a 4 bits, util para equipos que quieran replicar la receta en sus propios datos.
-- Punto de partida para ajustes posteriores: al ser un adaptador de 0,3 GB, se puede cargar sobre el modelo base y continuar el entrenamiento con un dataset propio sin partir de cero.
-- Prototipado de asistentes conversacionales ligeros: desplegable junto al modelo base cuantizado en una GPU de gama media o incluso en CPU con llama.cpp si se generan pesos GGUF, siempre que el caso de uso tolere la falta de garantias de calidad del adaptador.
-- Evaluacion comparativa de adaptadores: util como sujeto de prueba en experimentos que midan el impacto de un SFT pequeno frente al modelo base sin ajustar.
-- Generacion de texto acotada en entornos de bajo presupuesto: el tamano reducido del modelo base (variante E2B) permite ejecucion en hardware modesto, adecuado para demos internas y pruebas de concepto.
-- Integracion en aplicaciones con requisitos estrictos de licencia: solo si antes se verifica la licencia aplicable, actualmente no disponible, lo que en la practica descarta su uso comercial sin aclaracion previa del autor.
+- Reproduccion de pipelines de fine-tuning: sirve como ejemplo funcional de un flujo QLoRA con Unsloth, TRL y PEFT sobre Gemma 4; un ingeniero puede inspeccionar la configuracion del adaptador para replicar el proceso en su propio dataset.
+- Prototipado rapido de asistentes conversacionales: al ser un adaptador de 0,5 GB sobre un base de 2B efectivos, permite experimentar con un asistente de texto en una sola GPU consumer, siempre que se valide primero la calidad del ajuste.
+- Evaluacion comparativa de adaptadores: util para medir cuanto aporta un SFT de bajo rango frente al modelo base en una tarea concreta, aunque el autor no publica metricas de partida.
+- Docencia y formacion: como caso de estudio de una model card incompleta, para ilustrar buenas practicas de documentacion en publicaciones de modelos.
+- Base para un ajuste posterior: el adaptador puede combinarse o servir de punto de partida para un segundo entrenamiento, dado su tamano reducido y su formato PEFT estandar.
+- Integracion en entornos de investigacion con transformers: se carga con la API de PEFT en scripts existentes sin necesidad de reescribir el pipeline de inferencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye seccion de evaluacion cumplimentada ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye seccion de evaluacion rellenada ni metricas de ningun tipo (MMLU, HumanEval, GSM8K u otras), y no hay comparaciones con el modelo base ni con alternativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el adaptador: inferior a 0,5 GB en precision de 16 bits, dado que el repositorio completo ocupa 0,3 GB.
-- VRAM estimada para la inferencia completa: no disponible con exactitud; depende del modelo base `gemma-4-e2b-it` cuantizado a 4 bits, cuyo peso en memoria vendria determinado por el numero de parametros reales del modelo base, dato no confirmado en la informacion proporcionada.
-- GPU recomendadas: no disponibles. La ausencia de especificaciones del modelo base impide dar una recomendacion fiable (A100, H100, RTX 4090 u otras).
-- Viabilidad en GPU de consumo: probable si el modelo base mantiene la variante de parametros efectivos reducidos sugerida por su nombre, pero no confirmable con los datos disponibles.
-- Opciones de despliegue: el adaptador es compatible con el ecosistema PEFT, por lo que puede cargarse con `transformers` + `peft`. El uso con vLLM, llama.cpp, Ollama o TGI requeriria fusionar el adaptador con el modelo base y, en su caso, convertir los pesos a GGUF; no hay documentacion que lo confirme.
+- VRAM estimada para inferencia: no disponible con precision; el modelo base en bnb-4bit de 2B efectivos suele caber en GPUs con 6-8 GB, pero el autor no publica requisitos.
+- GPU recomendadas: no disponible. Por el tamano del base, una RTX 3060/4060 con 8 GB seria suficiente en teoria, pero no esta verificado.
+- Cabe en GPU consumer: probablemente si, dado el tamano del modelo base cuantizado a 4 bits, aunque no hay confirmacion del autor.
+- Opciones de despliegue: transformers + PEFT (unico stack declarado); vLLM, llama.cpp, Ollama y TGI no estan documentados para este adaptador.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Documentacion |
 |---|---|---|---|---|---|
-| sanjaymalladi/DataSense-Joint | No disponible (adaptador LoRA) | No disponible | Sin benchmarks publicados | No disponible | Hugging Face, 0 descargas, 0 likes |
-| unsloth/gemma-4-e2b-it-unsloth-bnb-4bit (modelo base) | No disponible en la informacion recogida | No disponible | No disponible | No disponible | Hugging Face |
-| Otras variantes de la familia Gemma 4 | No disponible | No disponible | No disponible | No disponible | No disponible |
+| DataSense-Joint | Adaptador LoRA sobre Gemma 4 E2B | no disponible | no disponible | safetensors (PEFT) | Model card vacia |
+| unsloth/gemma-4-e2b-it-unsloth-bnb-4bit (base) | ~2B efectivos | no disponible en esta ficha | la del modelo Gemma original | safetensors 4-bit | Model card de Unsloth |
+| Adaptadores LoRA publicos de la comunidad | variable (tipicamente <1 GB) | heredado del base | variable, a menudo sin declarar | safetensors (PEFT) | variable |
 
-No es posible establecer una comparacion cuantitativa con alternativas de la misma categoria porque la informacion proporcionada no incluye especificaciones del modelo base, resultados de evaluacion ni datos de licencia de los modelos comparables.
+No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas. La comparacion se limita a formato, tamano y disponibilidad de documentacion.
 
 ## Limitaciones y advertencias
 
-- Documentacion practicamente inexistente: la model card es la plantilla por defecto y no responde a ninguna de las secciones (uso previsto, datos, evaluacion, riesgos).
-- Licencia no declarada: la ausencia de licencia impide determinar si el uso comercial esta permitido. Debe contactarse con el autor o asumir que no existe autorizacion explicita.
-- Sin validacion externa: 0 descargas y 0 likes implican que no hay evidencia publica de que el adaptador funcione correctamente ni de su comportamiento en produccion.
-- Alcance limitado del artefacto: no es un modelo autonomo; requiere el modelo base, cuyos propios sesgos, licencia y limitaciones se heredan integramente.
-- Riesgo de alucinacion: no evaluado ni documentado. Al tratarse de un ajuste SFT sobre un modelo pequeno, el riesgo de fabricacion de datos es presumiblemente alto, pero no hay mediciones.
-- Idiomas soportados: no especificados. No hay garantia de calidad fuera del idioma o idiomas presentes en el dataset de ajuste, que se desconoce.
-- Longitud de contexto: no especificada; no se puede garantizar el comportamiento en conversaciones largas o documentos extensos.
-- Sesgos: no evaluados. Sin informacion sobre el dataset de entrenamiento no es posible estimar sesgos demograficos, culturales o linguisticos.
-- Reproducibilidad: se desconoce la semilla, los hiperparametros y el dataset, por lo que el entrenamiento no puede replicarse tal cual.
-- Uso en produccion: desaconsejado sin una evaluacion propia previa y sin aclarar la licencia.
+- Model card sin rellenar: no hay informacion sobre datos de entrenamiento, tarea objetivo, hiperparametros ni evaluacion; imposible auditar el ajuste.
+- Licencia no declarada: no se puede asumir uso comercial permitido. Ademas, el modelo base Gemma tiene sus propios terminos de uso que se heredan.
+- Riesgo de alucinacion: desconocido y no evaluado; sin benchmarks no hay evidencia de fiabilidad.
+- Sesgos: no documentados; al desconocerse el dataset de SFT, no se puede descartar la amplificacion de sesgos presentes en el base o en los datos de ajuste.
+- Idiomas: no declarados; no se garantiza soporte del castellano ni de otros idiomas.
+- Contexto: no especificado; depende del modelo base y de la configuracion de inferencia.
+- Madurez: 6 descargas y 0 likes; sin senales de validacion por parte de la comunidad.
+- Produccion: no recomendado sin una evaluacion propia previa, dado que no existe documentacion tecnica ni metricas.
+- Dependencia del base: el adaptador solo funciona con la version exacta del modelo base indicada; cambios de version pueden romper la compatibilidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sanjaymalladi/DataSense-Joint
 - Modelo base: https://huggingface.co/unsloth/gemma-4-e2b-it-unsloth-bnb-4bit
-- Articulo citado en la model card (Lacoste et al., 2019, sobre impacto ambiental): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto de machine learning: https://mlco2.github.io/impact#compute
-- Biblioteca PEFT: https://github.com/huggingface/peft
-- Biblioteca TRL: https://github.com/huggingface/trl
+- PEFT (libreria): https://github.com/huggingface/peft
+- TRL (libreria): https://github.com/huggingface/trl
 - Unsloth: https://github.com/unslothai/unsloth
+- Paper de referencia citado en los tags (Lacoste et al., 2019, sobre impacto ambiental): https://arxiv.org/abs/1910.09700

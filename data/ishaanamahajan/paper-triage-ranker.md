@@ -2,118 +2,110 @@
 
 ## Resumen
 
-Paper Triage relevance ranker es un modelo de ranking de texto, desarrollado por el usuario ishaanamahajan, que puntúa la relevancia de un artículo científico para un investigador concreto y lo clasifica en tres categorías operativas: Read (leer), Skim (ojear) y Skip (descartar). No es un modelo generativo ni una red neuronal propia: combina siete características legibles —similitud con la descripción de investigación, con el foco actual y con la palabra clave más cercana (coseno sobre embeddings de Xenova/all-MiniLM-L6-v2), cobertura exacta de palabras clave, recencia, penalización por temas excluidos y similitud con artículos valorados previamente— y las agrega mediante una regresión ridge ponderada.
+Paper Triage relevance ranker es un modelo de ranking de texto desarrollado por el usuario ishaanamahajan, pensado para puntuar la relevancia de articulos de investigacion respecto al perfil de un unico investigador y clasificarlos en tres categorias: Read (leer), Skim (ojear) o Skip (descartar). No se trata de un LLM generativo, sino de un ranker ligero construido sobre embeddings de Xenova/all-MiniLM-L6-v2 y un modelo de regresion ridge de siete caracteristicas, disenado para ejecutarse integramente en el navegador mediante transformers.js.
 
-El modelo se entrena por persona, en el navegador a través de transformers.js, a partir de las valoraciones y etiquetas manuales de ese único investigador. No se comparten pesos entre usuarios: el repositorio publica la definición del modelo (config.json), el procedimiento de entrenamiento y la evaluación. Su relevancia radica en que resuelve el problema del triaje bibliográfico con muy pocas etiquetas subjetivas (decenas, no miles), funciona desde la primera visita sin datos y ofrece puntuaciones descomponibles y explicables.
+El modelo aborda un problema concreto: el triaje personal de literatura cientifica, donde cada usuario dispone de pocas etiquetas subjetivas (decenas, no miles) y necesita un sistema explicable que funcione desde el primer uso. La propuesta combina una puntuacion de perfil fija, que no requiere etiquetas, con una puntuacion aprendida que solo se activa cuando mejora de forma medible a la anterior, validada mediante validacion cruzada de 5 pliegues.
 
-Está bajo licencia MIT, solo soporta inglés y su uso principal es la aplicación Paper Triage, con una implementación de referencia en Python y otra en JavaScript para el navegador, verificadas entre sí con una tolerancia de 1e-9 en los coeficientes de la regresión.
+Es relevante por su enfoque de privacidad y despliegue local: los pesos no se comparten entre usuarios y el repositorio publica la definicion del modelo, el procedimiento de entrenamiento y su evaluacion. La licencia es MIT y el unico idioma declarado es el ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Regresion ridge ponderada (alpha = 1, semantica de scikit-learn) sobre 7 caracteristicas derivadas de embeddings de sentence transformer; no es una red neuronal propia |
-| Parametros totales | 7 coeficientes de regresion en el ranker aprendido, mas las caracteristicas calculadas por el codificador Xenova/all-MiniLM-L6-v2 |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada; las caracteristicas se calculan sobre titulo y abstract |
-| Tipos de cuantizacion | No disponible (el ranker son coeficientes en config.json); el codificador base se ejecuta a traves de transformers.js |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | Ranker de regresion ridge sobre 7 caracteristicas derivadas de embeddings (base: Xenova/all-MiniLM-L6-v2) |
+| Parametros totales | No disponible (el ranker es un modelo lineal de 7 coeficientes; el encoder base MiniLM no se detalla en la informacion) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (el encoder base MiniLM suele limitarse a 256-512 tokens, pero no se confirma) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | config.json (definicion del modelo y pesos de las caracteristicas); no se publican pesos entrenados compartidos entre usuarios. El codificador base es Xenova/all-MiniLM-L6-v2 |
+| Formato de pesos | No disponible (se publica config.json y la definicion del modelo; la inferencia se ejecuta en web/js/engine.js) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un modelo de learning-to-rank de dos capas. La primera genera siete caracteristicas por articulo, cada una aproximadamente en el rango [0, 1]: similitud con la descripcion de investigacion, similitud con el foco actual, similitud con la palabra clave mas cercana (todas ellas coseno sobre embeddings MiniLM calibrados a [0, 1]), cobertura exacta de palabras clave (con mas peso si aparecen en el titulo), recencia, penalizacion por temas excluidos y similitud con los articulos que la persona marco como relevantes menos los no relevantes (media de los tres mejores, calculada leave-self-out para que un articulo no se compare consigo mismo). La segunda capa suma dos puntuaciones: una puntuacion de perfil configurada, con ponderaciones fijas definidas en config.json (features[].prior_weight), que funciona desde la primera visita sin etiquetas, y una puntuacion aprendida mediante regresion ridge sobre las mismas caracteristicas.
+El sistema no es una red neuronal profunda entrenada de extremo a extremo, sino un ranker lineal interpretable. Para cada articulo calcula siete senales legibles, aproximadamente en el rango [0, 1]: similitud coseno con la descripcion de investigacion, con el foco actual y con la palabra clave mas cercana (sobre embeddings MiniLM calibrados), cobertura exacta de palabras clave (con mas peso en el titulo), recencia, penalizacion por temas excluidos y similitud con articulos que el usuario marco como relevantes menos los no relevantes (media de los tres mejores, calculada con leave-self-out para evitar que un articulo se puntue a si mismo).
 
-El entrenamiento de la regresion arranca a partir de 5 valoraciones. Los objetivos numericos son Read = 1, Skim = 0.5 y Skip = 0, con pesos por tipo de ejemplo: articulos marcados como esenciales (2.0), etiquetas manuales (1.0), correcciones (1.5), relevantes / no relevantes / guardados (1.0), abiertos (0.3) y ocultos (0.5). La puntuacion final es una mezcla validada, final = (1 - w) * perfil + w * aprendida, donde w se elige entre {0, 0.15, 0.3, 0.5, 0.7} mediante precision media con validacion cruzada de 5 particiones sobre las etiquetas manuales de la persona; el componente aprendido solo interviene si mejora el caso w = 0 en al menos 0.01. Con menos de 6 etiquetas manuales se usa w = min(0.3, n / (n + 30)). El triaje aplica umbrales de Read >= 0.62 y Skim >= 0.40 (ajustables), limita el numero de Read por el tiempo semanal de lectura (30 minutos por articulo) y vuelca el excedente a Skim; cualquier correccion manual de la persona prevalece sobre el modelo. La misma logica esta implementada dos veces, en triage/relevance.py (referencia en Python) y web/js/engine.js (navegador), con una prueba de paridad que compara los coeficientes ridge contra scikit-learn con precision de 1e-9.
+Sobre esas caracteristicas se aplican dos puntuaciones. La primera es una puntuacion de perfil configurada con pesos fijos (config.json → features[].prior_weight), operativa desde la primera visita sin etiquetas. La segunda es una regresion ridge ponderada (alpha = 1, semantica de scikit-learn) entrenada desde cero con objetivos Read = 1, Skim = 0.5 y Skip = 0, y pesos de ejemplo que van de 2.0 para articulos marcados como esenciales a 0.3 para articulos abiertos. El entrenamiento arranca con 5 valoraciones. La mezcla final es (1 − w)·perfil + w·aprendido, con w elegido entre {0, 0.15, 0.3, 0.5, 0.7} mediante average precision con validacion cruzada de 5 pliegues sobre las etiquetas manuales; el aprendizaje solo interviene si supera a w = 0 en al menos 0.01. Con menos de 6 etiquetas manuales, w = min(0.3, n/(n+30)). El umbral de triaje es Read ≥ 0.62 y Skim ≥ 0.40, ajustables, y Read se limita por el tiempo semanal de lectura (30 minutos por articulo), desviando el exceso a Skim. Las correcciones del usuario siempre prevalecen. La paridad del ridge con scikit-learn se verifica en tests/test_web_parity.py con tolerancia de 1e-9.
 
 ## Capacidades
 
-- Puntuacion de relevancia de articulos cientificos para un perfil de investigacion individual.
-- Clasificacion en tres niveles operativos: Read, Skim y Skip.
-- Aprendizaje a partir de muy pocas etiquetas subjetivas (desde 5 valoraciones).
-- Funcionamiento en frio: la puntuacion de perfil produce resultados utiles sin ninguna etiqueta.
-- Explicabilidad: cada puntuacion se descompone en contribuciones por caracteristica y se muestra en el panel "Why this score"; las razones citan unicamente terminos presentes en el articulo.
-- Mezcla de puntuaciones validada mediante validacion cruzada de 5 particiones, con salvaguarda que desactiva el aprendizaje si no mejora el perfil.
-- Ejecucion en navegador mediante transformers.js, con paridad funcional respecto a la implementacion de referencia en Python.
-- No dispone de generacion de texto, tool calling, capacidades de agente, vision ni audio.
-- Soporte multilingue: no; unicamente ingles.
+- Puntuacion de relevancia de articulos cientificos respecto a un perfil de investigacion concreto.
+- Clasificacion en tres niveles de triaje: Read, Skim y Skip, con umbrales configurables.
+- Funcionamiento sin etiquetas desde el primer uso gracias a la puntuacion de perfil.
+- Aprendizaje incremental a partir de valoraciones, etiquetas manuales y correcciones del usuario.
+- Explicabilidad: cada puntuacion se descompone en contribuciones por caracteristica y se muestran razones de una linea que citan solo terminos presentes en el articulo.
+- Ejecucion en el navegador mediante transformers.js, sin envio de datos a APIs externas.
+- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Triaje personal de bibliografia: un investigador pega su descripcion de investigacion y el modelo puntua y ordena los articulos candidatos, sugiriendo cuales leer, ojear o descartar. Es adecuado porque funciona con las decenas de etiquetas que una persona puede aportar y arranca sin datos.
-- Revision sistematica asistida: filtrar grandes listas de resultados de busqueda academica antes de la lectura manual, priorizando los articulos con mas probabilidad de ser relevantes. La cobertura de palabras clave y la similitud semantica reducen el ruido inicial.
-- Seguimiento de un tema emergente: configurar el foco actual y dejar que la similitud con el foco y la recencia ordenen las novedades. El modelo se adapta cuando cambia el foco del investigador sin reentrenamiento global.
-- Filtrado por temas excluidos: aplicar la penalizacion por temas excluidos para descartar lineas de trabajo no deseadas. La caracteristica es explicita y auditable, lo que permite ajustar que se penaliza.
-- Recomendacion basada en historial: usar la similitud con los articulos que la persona valoro como relevantes (media top-3, leave-self-out) para sugerir articulos parecidos a los que ya le interesaron.
-- Integracion en navegador sin servidor: desplegar el ranker como componente web (transformers.js) para que las lecturas y etiquetas personales no salgan del dispositivo, evitando costes por articulo y el envio de datos a una API.
-- Calibracion de umbrales por tiempo disponible: ajustar los cortes de Read/Skim segun una restriccion de tiempo semanal (por ejemplo, 30 minutos por articulo), con el excedente reclasificado como Skim.
-- Evaluacion comparativa de estrategias de ranking: usar los scripts incluidos para contrastar perfil, aprendizaje, similitud semantica y palabras clave sobre un conjunto de etiquetas propio.
+- Triaje personal de literatura cientifica: un investigador define su descripcion de investigacion y el modelo ordena los articulos candidatos por relevancia, reduciendo el tiempo dedicado a descartar trabajos irrelevantes.
+- Revision sistematica asistida: el ranker prioriza los articulos que probablemente sean relevantes para una pregunta concreta, de modo que el revisor concentra la lectura en los primeros puestos (en la evaluacion, el 80% de los articulos buenos se encontraba en 3-6 posiciones para dos de los tres perfiles).
+- Curacion de feeds de preprints: integrado en un lector de arXiv o de alertas, filtra y ordena los nuevos envios segun el perfil del usuario sin coste de API.
+- Gestion del tiempo de lectura: el limite semanal de 30 minutos por articulo y el desvio automatico a Skim permiten planificar la carga de lectura de forma realista.
+- Herramienta educativa para estudiantes de posgrado: ayuda a construir un perfil de investigacion y a entender por que un articulo es relevante mediante el panel "Why this score".
+- Aplicacion web con privacidad por diseno: al ejecutarse en el navegador y no compartir pesos entre usuarios, encaja en entornos donde no se pueden enviar abstracts a servicios externos.
+- Prototipado de sistemas de recomendacion personalizados: su enfoque de pocas caracteristicas interpretables y validacion de la mezcla sirve como referencia para disenar rankers con pocas etiquetas.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card. Todo con validacion cruzada de 5 particiones; "bueno" = Read, espacio MiniLM.
+Resultados de la evaluacion con etiquetas manuales (500 articulos, 3 perfiles, validacion cruzada de 5 pliegues, "good" = Read):
 
-| Perfil | Etiquetas (Read/Skim/Skip) | Metodo | NDCG@10 | AP | Buenos en top 10 | Papers para hallar el 80% de buenos |
+| Perfil | Etiquetas (Read/Skim/Skip) | Metodo | NDCG@10 | AP | Good en top 10 | Articulos para encontrar el 80% de los buenos |
 |---|---|---|---|---|---|---|
-| RAG & LLM evaluation | 200 (6/33/161) | Personalizado | 0.97 | 1.00 | 100% | 5 |
-| RAG & LLM evaluation | 200 (6/33/161) | Solo perfil | 0.97 | 1.00 | 100% | 5 |
-| RAG & LLM evaluation | 200 (6/33/161) | Solo similitud semantica | 0.93 | 0.93 | 100% | 5 |
-| RAG & LLM evaluation | 200 (6/33/161) | Solo palabras clave | 0.91 | 0.78 | 83% | 8 |
-| RAG & LLM evaluation | 200 (6/33/161) | Orden aleatorio | — | 0.03 | 3% | 160 |
-| Climate adaptation | 200 (3/24/173) | Personalizado | 0.90 | 0.83 | 100% | 6 |
-| Climate adaptation | 200 (3/24/173) | Solo perfil | 0.90 | 0.83 | 100% | 6 |
-| Climate adaptation | 200 (3/24/173) | Solo similitud semantica | 0.88 | 0.67 | 100% | 9 |
-| Climate adaptation | 200 (3/24/173) | Solo palabras clave | 0.76 | 0.71 | 67% | 25 |
-| Climate adaptation | 200 (3/24/173) | Orden aleatorio | — | 0.01 | 2% | 160 |
 | Cancer immunotherapy | 100 (3/15/82) | Personalizado | 0.97 | 1.00 | 100% | 3 |
 | Cancer immunotherapy | 100 (3/15/82) | Solo perfil | 0.97 | 1.00 | 100% | 3 |
 | Cancer immunotherapy | 100 (3/15/82) | Solo similitud semantica | 0.98 | 0.92 | 100% | 4 |
 | Cancer immunotherapy | 100 (3/15/82) | Solo palabras clave | 0.89 | 0.87 | 100% | 5 |
 | Cancer immunotherapy | 100 (3/15/82) | Orden aleatorio | — | 0.03 | 3% | 80 |
+| Climate adaptation | 200 (3/24/173) | Personalizado | 0.90 | 0.83 | 100% | 6 |
+| Climate adaptation | 200 (3/24/173) | Solo perfil | 0.90 | 0.83 | 100% | 6 |
+| Climate adaptation | 200 (3/24/173) | Solo similitud semantica | 0.88 | 0.67 | 100% | 9 |
+| Climate adaptation | 200 (3/24/173) | Solo palabras clave | 0.76 | 0.71 | 67% | 25 |
+| Climate adaptation | 200 (3/24/173) | Orden aleatorio | — | 0.01 | 2% | 160 |
+| RAG & LLM evaluation | 200 (6/33/161) | Personalizado | 0.97 | 1.00 | 100% | 5 |
+| RAG & LLM evaluation | 200 (6/33/161) | Solo perfil | 0.97 | 1.00 | 100% | 5 |
+| RAG & LLM evaluation | 200 (6/33/161) | Solo similitud semantica | 0.93 | 0.93 | 100% | 5 |
+| RAG & LLM evaluation | 200 (6/33/161) | Solo palabras clave | 0.91 | 0.78 | 83% | 8 |
+| RAG & LLM evaluation | 200 (6/33/161) | Orden aleatorio | — | 0.03 | 3% | 160 |
 
-Comparativa MiniLM frente a TF-IDF (ranker personalizado, AP para Read): RAG & LLM evaluation 1.00 frente a 0.83; Climate adaptation 0.83 frente a 0.78; Cancer immunotherapy 1.00 frente a 1.00. La mezcla con validacion cruzada eligio un peso de aprendizaje del 0% en los tres perfiles: el entrenamiento sobre estas etiquetas no supero a la puntuacion de perfil, por lo que la salvaguarda mantuvo el aprendizaje desactivado (el AP del aprendizaje en solitario es inferior en todos los perfiles).
+Comparacion MiniLM frente a TF-IDF (ranker personalizado, AP para Read): Cancer immunotherapy 1.00 frente a 1.00; Climate adaptation 0.83 frente a 0.78; RAG & LLM evaluation 1.00 frente a 0.83. La mezcla con validacion cruzada eligio un peso de aprendizaje del 0% en los tres perfiles manuales, por lo que el aprendizaje quedo desactivado.
 
 ## Requisitos de hardware
 
-- El ranker en si (7 coeficientes de regresion ridge) se entrena en milisegundos y no requiere GPU; puede ejecutarse en el navegador o en CPU.
-- El componente que consume recursos es el codificador de embeddings Xenova/all-MiniLM-L6-v2, un modelo pequeno de sentence transformer apto para CPU.
-- VRAM estimada: no se publican cifras; por el tamano del codificador, la inferencia de embeddings es viable en hardware de consumo e incluso en CPU.
-- GPU recomendadas: no se especifican; no son necesarias para el flujo previsto (navegador/CPU). No hay datos publicados para A100, H100 o RTX 4090.
-- Cabe en GPU de consumo: no se proporcionan datos especificos, pero el diseno esta pensado para ejecutarse en el navegador via transformers.js, lo que implica compatibilidad con hardware de consumo.
-- Opciones de despliegue: transformers.js en navegador (web/js/engine.js) y scikit-learn en Python (triage/relevance.py). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a esta arquitectura.
-- Latencia y throughput estimados: no disponibles; la model card solo indica que el entrenamiento de la regresion es del orden de milisegundos.
+- VRAM estimada: no disponible; el modelo esta disenado para ejecutarse en el navegador del cliente, no en GPU de servidor.
+- GPU recomendadas: no aplica para el despliegue previsto; el encoder MiniLM puede ejecutarse en CPU o en WebGPU/WASM del navegador.
+- Cabe en GPU de consumo: si, en la practica cualquier equipo que ejecute un navegador moderno con transformers.js; no se publican requisitos especificos.
+- Opciones de despliegue: transformers.js en el navegador; el repositorio incluye web/js/engine.js y scripts de evaluacion en Node (node scripts/evaluate_web.mjs). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el autor indica que el entrenamiento del ridge tarda milisegundos en el navegador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque | Parametros | Entrenamiento | AP (Read) segun evaluacion de la model card | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Paper Triage relevance ranker | Ridge sobre 7 caracteristicas de embeddings MiniLM | 7 coeficientes | Por usuario, desde 5 valoraciones, en navegador | 1.00 / 0.83 / 1.00 (tres perfiles) | MIT | Repositorio del modelo con definicion y scripts |
-| Similitud semantica pura (Xenova/all-MiniLM-L6-v2) | Similitud coseno de embeddings | No disponible | Sin entrenamiento por usuario | 0.93 / 0.67 / 0.92 (linea base en la misma evaluacion) | Licencia del modelo base | Hugging Face |
-| Coincidencia de palabras clave (TF-IDF) | Recuperacion lexica | No aplica | Sin entrenamiento por usuario | 0.83 / 0.78 / 1.00 (linea base en la misma evaluacion) | No disponible | Referencia incluida en la evaluacion |
-| Cross-encoder ajustado (alternativa descartada) | Re-ranking con cross-encoder | No disponible | Requiere muchas mas etiquetas y GPU | No disponible | No disponible | No disponible |
+| Paper Triage relevance ranker | Ranker ridge sobre embeddings MiniLM | No disponible (7 caracteristicas) | No disponible | Triaje personal explicable en navegador | MIT | Hugging Face, transformers.js |
+| Cross-encoder fine-tuneado | Cross-encoder | No disponible | No disponible | Mayor precision potencial, requiere muchas etiquetas y GPU | No disponible | No disponible |
+| LLM judge | LLM generativo | No disponible | No disponible | Juicio por API, coste por articulo y posible invencion de solapamiento | No disponible | No disponible |
+| Similitud semantica pura (MiniLM) | Embeddings + coseno | No disponible | No disponible | Baseline sin personalizacion | No disponible | No disponible |
 
-Las cifras de las lineas base y del ranker personalizado proceden de la tabla de evaluacion de la model card; los valores del cross-encoder no se publican en la informacion disponible.
+El autor descarta explicitamente el cross-encoder fine-tuneado (necesita muchas mas etiquetas y GPU, no puede ejecutarse por usuario en el navegador) y el LLM judge (coste por articulo, envio de datos a una API y riesgo de inventar solapamiento). La similitud semantica pura se conserva como baseline en la evaluacion.
 
 ## Limitaciones y advertencias
 
-- Sesgo de diseno: aprende de etiquetas subjetivas de una sola persona, por lo que no se generaliza a otros usuarios; no se comparten pesos entre usuarios.
-- Riesgo de sobreajuste a etiquetas escasas: con pocas etiquetas Read (3 a 6 por perfil) el AP para Read varia mucho ante la inclusion o exclusion de un unico articulo.
-- Etiquetas iniciales sugeridas por un modelo de lenguaje: en el conjunto reportado, las etiquetas partieron de sugerencias de un LLM que leyo el mismo titulo y abstract, lo que hace optimista la concordancia con los rankers de similitud de texto.
-- La mezcla validada eligio peso de aprendizaje 0% en los tres perfiles evaluados, es decir, el componente aprendido no aporto mejora sobre la puntuacion de perfil en esos datos.
-- Idioma: solo ingles; no hay soporte multilingue.
-- Dependencia del codificador base: la calidad de las caracteristicas de similitud depende de los embeddings de Xenova/all-MiniLM-L6-v2 y de su dominio de entrenamiento.
-- Alcance funcional limitado: no genera texto, no soporta tool calling, agentes, vision ni audio; es exclusivamente un ranker de relevancia.
-- Longitud de contexto y cuantizacion no especificadas en la documentacion aportada; conviene verificar el comportamiento sobre abstracts largos.
-- Licencia MIT, que permite uso comercial; no obstante, deben respetarse las condiciones del modelo base y del conjunto de datos cuando se redistribuyan.
-- Uso en produccion: el modelo requiere datos de interaccion por usuario para activar la parte aprendida, por lo que en un servicio multiusuario implica un entrenamiento y almacenamiento por persona.
+- Solo soporta ingles; no se declaran capacidades multilingues.
+- Las etiquetas de evaluacion son escasas: entre 3 y 6 articulos Read por perfil, por lo que el AP para Read varia mucho con un solo articulo.
+- Las etiquetas manuales partieron de sugerencias de un modelo de lenguaje que leia el mismo titulo y abstract, lo que hace optimista la concordancia con rankers basados en similitud textual.
+- En los tres perfiles manuales la mezcla eligio un peso de aprendizaje del 0%, es decir, el entrenamiento no supero a la puntuacion de perfil; el valor anadido del aprendizaje no esta demostrado en esa evaluacion.
+- El modelo puntua relevancia, no calidad ni veracidad del articulo; no detecta errores metodologicos.
+- Depende de la calidad de la descripcion de investigacion, del foco y de las palabras clave que introduzca el usuario.
+- No es un LLM generativo: no redacta resumenes, no responde preguntas ni razona en varios pasos.
+- La licencia MIT permite uso comercial, pero el modelo base Xenova/all-MiniLM-L6-v2 tiene su propia licencia que debe verificarse por separado.
+- El repositorio publica la definicion y el procedimiento, no pesos compartidos entre usuarios; cada instancia se entrena con los datos del usuario.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ishaanamahajan/paper-triage-ranker
-- Conjunto de datos: https://huggingface.co/datasets/ishaanamahajan/paper-triage-dataset
-- Modelo base: https://huggingface.co/Xenova/all-MiniLM-L6-v2
+- Dataset de evaluacion: https://huggingface.co/datasets/ishaanamahajan/paper-triage-dataset
 - Repositorio de la aplicacion Paper Triage: https://github.com/srivathsanb14/research-paper-triage
-- Informe de evaluacion completo (docs/evaluation/report.md dentro del repositorio de la aplicacion): https://github.com/srivathsanb14/research-paper-triage
-
-En la busqueda web no se han encontrado enlaces adicionales relevantes para este modelo.
+- Modelo base: https://huggingface.co/Xenova/all-MiniLM-L6-v2
+- Informe de evaluacion completo: docs/evaluation/report.md (dentro del repositorio del modelo)

@@ -2,113 +2,87 @@
 
 ## Resumen
 
-zip2zip-pp-Llama-3.2-1B-Instruct es un checkpoint de investigación publicado por el laboratorio epfl-dlab (EPFL, Lausana) a partir de meta-llama/Llama-3.2-1B-Instruct. Se trata de un ajuste fino orientado a la tokenización adaptativa en tiempo de inferencia, la línea de trabajo que el repositorio etiqueta como zip2zip y zip2zip++. El checkpoint corresponde al paso de entrenamiento 8000 y el repositorio mantiene dos revisiones: la rama `main` con el checkpoint de entrenamiento original y la rama `hf` con una exportación de inferencia autocontenida.
+zip2zip-pp-Llama-3.2-1B-Instruct es un checkpoint de investigación publicado por el laboratorio epfl-dlab (EPFL) que aplica la técnica Zip2Zip++ sobre el modelo base meta-llama/Llama-3.2-1B-Instruct. Zip2Zip++ es una propuesta de tokenización adaptativa: en lugar de usar un vocabulario fijo de tokens, el modelo aprende a comprimir secuencias de tokens en tokens nuevos (o a expandir tokens en subunidades) de forma dinámica, lo que permite representar texto con un número variable de tokens según el contexto y la distribución del corpus.
 
-El modelo conserva la arquitectura del modelo base: un transformer decoder-only de aproximadamente 1.230 millones de parámetros, sin mezcla de expertos, con una ventana de contexto declarada de 128.000 tokens en el modelo original. La innovación no está en la arquitectura del transformer sino en la capa de tokenización: el tokenizador Zip2Zip construye representaciones más compactas del texto mediante tokens fusionados, de modo que una misma secuencia de caracteres ocupa menos posiciones de entrada.
+El modelo parte de la arquitectura transformer decoder-only de Llama 3.2 1B Instruct (aproximadamente 1.240 millones de parámetros) y conserva su licencia Llama 3.2. El checkpoint corresponde al paso de entrenamiento 8000 y se distribuye en dos revisiones: `main` (checkpoint de entrenamiento, utilizable solo con la librería zip2zip-plus-plus) y `hf` (export autocontenido para inferencia con la librería zip2zip).
 
-Su relevancia es fundamentalmente investigadora. Al ser un modelo de 1B parámetros con tokenización adaptativa, sirve para medir hasta qué punto reducir el número de tokens de entrada mejora el coste computacional por token generado, el uso de caché KV y la latencia, en un rango de hardware muy accesible. No es un modelo pensado para producción generalista: el propio repositorio advierte de que la rama `main` solo debe usarse con `zip2zip-core` para reanudar entrenamiento o reproducir la exportación, y no como revisión de inferencia.
+Su relevancia es fundamentalmente investigadora: permite experimentar con tokenización adaptativa sobre un modelo pequeño y de licencia permisiva, evaluar el impacto en eficiencia y calidad, y servir como base para reproducir o extender el trabajo de Zip2Zip++. No está pensado como modelo de producción generalista y su ecosistema de herramientas es específico (librería zip2zip, no Transformers estándar).
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Llama 3.2 1B Instruct) |
-| Parámetros totales | No declarados para este checkpoint; el modelo base tiene aproximadamente 1.230 millones |
-| Parámetros activos | No aplica: no es un modelo MoE |
-| Longitud de contexto | 128.000 tokens según el modelo base; no confirmado explícitamente para este checkpoint |
+| Arquitectura | Transformer decoder-only (Llama 3.2) con tokenización adaptativa Zip2Zip++ |
+| Parámetros totales | Aproximadamente 1.240 millones (heredados de Llama 3.2 1B Instruct) |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la información proporcionada (el modelo base Llama 3.2 1B Instruct soporta 128K tokens, pero el checkpoint no lo declara explícitamente) |
 | Tipos de cuantización | No disponible |
-| Idiomas soportados | No disponible en la model card; el modelo base declara inglés, alemán, francés, italiano, portugués, hindi, español y tailandés |
-| Licencia | No disponible en la model card; el modelo base se distribuye bajo Llama 3.2 Community License |
-| Formato de pesos | No disponible con detalle; el repositorio contiene el checkpoint de entrenamiento en la rama `main` y una exportación de inferencia en la rama `hf` (12,1 GB en total) |
-| Librería de inferencia | `zip2zip` (versión >= 0.2.0) |
-| Modelo base | meta-llama/Llama-3.2-1B-Instruct |
-| Paso de entrenamiento | 8000 |
-| Fecha de publicación en Hugging Face | 16 de septiembre de 2026 |
-| Descargas y likes | 0 descargas, 0 likes en el momento de la consulta |
+| Idiomas soportados | No disponible |
+| Licencia | llama3.2 (Llama 3.2 Community License) |
+| Formato de pesos | No disponible explícitamente; el repositorio ocupa 12,1 GB y se carga mediante la librería zip2zip (revisión `hf`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo base: un transformer decoder-only con normalización RMSNorm, activación SwiGLU, embeddings rotatorios (RoPE) y atención con consultas agrupadas (GQA), seguido de ajuste por instrucciones. El checkpoint aquí descrito no modifica esa columna vertebral; lo que cambia es el esquema de tokenización con el que se entrena y se ejecuta.
+El modelo es un fine-tuning del checkpoint meta-llama/Llama-3.2-1B-Instruct, un transformer decoder-only denso de aproximadamente 1.240 millones de parámetros con atención causal estándar. La innovación principal no reside en el bloque transformer sino en el mecanismo de tokenización adaptativa Zip2Zip++: el modelo puede fusionar secuencias de tokens en tokens comprimidos y descomprimir tokens en subunidades, de modo que la longitud efectiva de la secuencia y el vocabulario utilizado varían según el contexto. Esto se implementa mediante la librería zip2zip (versión >= 0.2.0), que expone Zip2ZipModel y Zip2ZipTokenizer como API de inferencia.
 
-El repositorio identifica el modelo mediante las etiquetas `zip2zip` y `zip2zip++`, asociadas a tokenización adaptativa. El funcionamiento, según la propia model card, pasa por cargar un `Zip2ZipTokenizer` y un `Zip2ZipModel` desde la revisión `hf`, lo que implica que el tokenizador incorpora un mecanismo específico que no está presente en la tokenización estándar de Llama 3.2. El número de tokens de entrenamiento, la composición del dataset, la existencia de fases de RLHF o DPO y el detalle del procedimiento de destilación del vocabulario adaptativo no están documentados en la información disponible. Tampoco se especifican los hiperparámetros del ajuste ni el coste de entrenamiento.
-
-La distinción entre `main` y `hf` es relevante: la rama `main` contiene el checkpoint de entrenamiento y solo debe emplearse con `zip2zip-core`, mientras que la rama `hf` es la exportación autocontenida preparada para inferencia. Mezclar ambas rutas produciría errores de carga.
+El checkpoint publicado corresponde al paso de entrenamiento 8000 del proyecto Zip2Zip++. La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO adicionales sobre el modelo base. El repositorio mantiene dos revisiones: `main` contiene el checkpoint de entrenamiento original, utilizable únicamente con la herramienta zip2zip-plus-plus para reanudar entrenamiento o reproducir la exportación, y `hf` contiene la exportación autocontenida para inferencia con la librería zip2zip. La revisión `main` no es válida para inferencia con Transformers ni con zip2zip.
 
 ## Capacidades
 
-- Generación de texto conversacional e instruccional, heredada del ajuste de instrucciones del modelo base, con 1.230 millones de parámetros.
-- Codificación de texto con tokenización adaptativa: el tokenizador Zip2Zip agrupa secuencias en tokens fusionados, de manera que el modelo procesa menos posiciones para el mismo contenido.
-- Ventana de contexto larga de hasta 128.000 tokens según el modelo base, útil para documentos extensos si la tokenización adaptativa se mantiene estable en longitudes grandes (no verificado en la documentación disponible).
-- Multilingüismo heredado del modelo base: inglés, alemán, francés, italiano, portugués, hindi, español y tailandés.
-- Soporte de tool calling y de formato de chat: el modelo base Llama 3.2 1B Instruct admite plantillas de herramienta y roles de sistema, usuario y asistente; no se documenta si el ajuste zip2zip++ preserva íntegramente estas capacidades.
-- Uso como banco de pruebas para investigación en tokenización: permite comparar métricas de compresión de secuencia, latencia y coste de atención frente a la tokenización estándar.
-- No se documentan capacidades de visión, audio, modo de razonamiento explícito (thinking) ni decodificación especulativa en la información disponible.
+- Generación de texto autoregresiva, heredada del modelo base Llama 3.2 1B Instruct.
+- Tokenización adaptativa: compresión y expansión dinámica de tokens mediante Zip2Zip++, orientada a reducir la longitud efectiva de secuencia.
+- Razonamiento básico y respuesta a instrucciones, limitado por el tamaño de 1B parámetros del modelo base.
+- Generación de código y matemáticas a nivel de modelo pequeño, con las limitaciones propias de la escala.
+- Capacidades multilingües heredadas de Llama 3.2, aunque el checkpoint no declara idiomas soportados explícitamente.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-- Investigación en tokenización adaptativa: comparar el número de tokens necesarios para codificar un corpus fijo frente al tokenizador estándar de Llama 3.2 y medir el efecto sobre latencia y uso de caché KV. Es el caso de uso principal del checkpoint.
-- Evaluación de compresión de contexto: analizar si secuencias más cortas en tokens permiten atender documentos más largos dentro de la misma ventana efectiva, con la misma memoria de caché.
-- Asistentes locales en hardware modesto: al tratarse de un modelo de 1B parámetros, puede ejecutarse en una GPU de consumo o incluso en CPU, lo que permite prototipar asistentes conversacionales sin infraestructura dedicada.
-- Clasificación y extracción de información en pipelines de procesamiento de texto: aprovechando la ventana de contexto del modelo base para tareas de etiquetado y extracción sobre documentos largos.
-- Generación de código asistida de bajo coste: el modelo base está ajustado para instrucciones y código simple; el ajuste puede emplearse en autocompletado o generación de fragmentos cortos en entornos de desarrollo con recursos limitados.
-- Sistemas de resumen de documentación técnica o legal: la ventana de 128.000 tokens del modelo base permite resumir contratos o manuales extensos sin fragmentación agresiva.
-- Reproducción de experimentos académicos: al publicarse el checkpoint de entrenamiento en la rama `main`, otros grupos pueden reanudar el entrenamiento con `zip2zip-core` y reproducir la exportación a `hf`.
-- Docencia y demostraciones: ejemplo práctico de cómo una capa de tokenización alternativa se integra en un pipeline de Hugging Face sin cambiar el transformer subyacente.
+- Investigación en tokenización adaptativa: el modelo permite medir el impacto de Zip2Zip++ en la longitud de secuencia, la perplejidad y la calidad de generación frente a la tokenización fija de Llama 3.2, usando la revisión `hf` con la librería zip2zip.
+- Reproducción de experimentos: la revisión `main` junto con zip2zip-plus-plus permite reanudar el entrenamiento desde el paso 8000 y reproducir la exportación para inferencia.
+- Prototipado de compresión de prompts: en escenarios con prompts largos y repetitivos, la tokenización adaptativa puede reducir el número de tokens procesados, lo que resulta útil para estudiar eficiencia en contextos limitados.
+- Evaluación comparativa de eficiencia: sirve como baseline para comparar throughput y coste por token entre tokenización fija y adaptativa en tareas de generación de texto.
+- Docencia y experimentación académica: al ser un modelo de 1B parámetros con licencia Llama 3.2, se puede ejecutar en hardware modesto para demostrar conceptos de tokenización dinámica en cursos de PLN.
+- Base para fine-tuning específico de dominio: partiendo del checkpoint exportado, se puede adaptar a dominios con vocabulario repetitivo (logs, código, datos tabulares) donde la compresión de tokens aporte ventajas medibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card del repositorio no incluye tablas de MMLU, HumanEval, GSM8K ni métricas de compresión de tokens, y la búsqueda web asociada no devolvió el artículo o informe técnico de zip2zip++.
-
-| Benchmark | Resultado |
-|---|---|
-| MMLU | No disponible |
-| HumanEval | No disponible |
-| GSM8K | No disponible |
-| Métricas de compresión de tokens | No disponible |
-| Latencia o throughput medidos | No disponible |
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Pesos en precisión completa bf16 o fp16: aproximadamente 2,5 GB para 1.230 millones de parámetros.
-- Memoria total en bf16: del orden de 3 a 5 GB de VRAM contando pesos, activaciones y caché KV para contextos moderados.
-- Caché KV: con la configuración pública del modelo base (16 capas, 8 cabezas KV, dimensión de cabeza 64), se estiman unos 32 KB por token y capa en fp16, lo que se traduce en alrededor de 0,25 GB para 8.000 tokens y en torno a 4 GB para 128.000 tokens. Los cálculos son estimaciones basadas en el modelo base, no en mediciones publicadas de este checkpoint.
-- Cuantización a 8 bits: aproximadamente 1,3 GB de pesos, viable en GPUs de 4 GB.
-- Cuantización a 4 bits: aproximadamente 0,8 GB de pesos, viable en GPUs de 4 GB e incluso en algunos sistemas embebidos.
-- GPUs recomendadas: cualquier GPU de consumo con 8 GB o más (RTX 3060, 4060, 4070, 4080, 4090) es suficiente; en el extremo profesional, A100, H100 o L40S quedan sobradamente dimensionadas y solo se justifican para evaluación por lotes o comparativas a gran escala.
-- Ejecución en CPU: viable, con latencia alta pero funcional para pruebas, dado el tamaño del modelo.
-- Opciones de despliegue: la ruta documentada por el autor es la librería `zip2zip` en versión 0.2.0 o superior, cargando el modelo y el tokenizador desde la revisión `hf`. No se documenta compatibilidad con vLLM, TGI, llama.cpp, Ollama, transformers estándar ni formatos GGUF.
-- Latencia y throughput: no se han publicado mediciones. Conceptualmente, si la tokenización adaptativa reduce el número de tokens de entrada, la atención y la caché KV deberían reducirse de forma aproximadamente proporcional, pero no hay cifras verificables en la información disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa del modelo base de 1B parámetros, en FP16 requiere aproximadamente 2,5 GB de pesos más memoria para activaciones y caché KV; en cuantización de 8 bits, alrededor de 1,3 GB, y en 4 bits, alrededor de 0,7 GB. Estas cifras son estimaciones del modelo base y no están confirmadas para este checkpoint.
+- GPU recomendadas: no disponible. Por tamaño, cabría en GPUs consumer como RTX 3060, RTX 4060, RTX 4070 o RTX 4090, así como en A100 y H100 para experimentos a mayor escala.
+- Cabe en GPU consumer: previsiblemente sí, dado el tamaño de 1B parámetros, aunque no está verificado para la exportación zip2zip.
+- Opciones de despliegue: la model card solo documenta la librería zip2zip (>= 0.2.0) con Zip2ZipModel y Zip2ZipTokenizer. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-Los datos de los modelos comparados proceden de su documentación pública y se incluyen como referencia de categoría; no se dispone de comparaciones de rendimiento medidas entre ellos y este checkpoint.
+| Modelo | Parámetros | Contexto | Tokenización | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| zip2zip-pp-Llama-3.2-1B-Instruct | ~1.240 M | No disponible | Adaptativa (Zip2Zip++) | llama3.2 | Hugging Face (revisiones `main` y `hf`) |
+| meta-llama/Llama-3.2-1B-Instruct | ~1.240 M | 128K tokens | Fija (BPE) | llama3.2 | Hugging Face, Transformers |
+| meta-llama/Llama-3.2-3B-Instruct | ~3.210 M | 128K tokens | Fija (BPE) | llama3.2 | Hugging Face, Transformers |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| zip2zip-pp-Llama-3.2-1B-Instruct | No declarados (base: ~1,23 B) | No confirmado (base: 128.000) | No disponible | Hugging Face, con 0 descargas |
-| meta-llama/Llama-3.2-1B-Instruct | ~1,23 B | 128.000 | Llama 3.2 Community License | Hugging Face, muy extendida |
-| Qwen2.5-1.5B-Instruct | ~1,54 B | 32.768 de forma nativa | Apache 2.0 | Hugging Face, ampliamente usada |
-| Gemma 2 2B | ~2,6 B | 8.192 | Gemma Terms of Use | Hugging Face, con restricciones de uso |
-
-La diferencia funcional de este checkpoint frente a las alternativas no es el rendimiento bruto, sino la capa de tokenización adaptativa, que las alternativas no incorporan. En parámetros y contexto, la referencia más directa es el propio modelo base, del que este checkpoint hereda la arquitectura.
+La comparación con Llama 3.2 1B Instruct es directa porque es su modelo base; la diferencia principal es el mecanismo de tokenización y el ecosistema de inferencia. Frente a Llama 3.2 3B Instruct, el modelo Zip2Zip++ ofrece menor tamaño pero no hay datos públicos que permitan comparar rendimiento en tareas estándar.
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos específicos del ajuste. El modelo base arrastra los sesgos de su corpus de entrenamiento, predominantemente en inglés.
-- Riesgo de alucinación alto: con 1.230 millones de parámetros, la tasa de hechos inventados en tareas abiertas es considerable, especialmente fuera del inglés.
-- La licencia no está declarada en la model card. El modelo base se distribuye bajo Llama 3.2 Community License, que exige atribución, incluye una política de uso aceptable y establece condiciones específicas para productos con más de 700 millones de usuarios mensuales. Cualquier uso comercial debería confirmarse con los autores antes de desplegarse.
-- El repositorio tiene 0 descargas y 0 likes, y no se ha localizado paper ni informe técnico en la búsqueda: es un artefacto de investigación sin validación externa publicada.
-- La rama `main` no es una revisión de inferencia. Cargarla con transformers o con el propio `zip2zip` en modo estándar es un error documentado por el autor; solo es válida con `zip2zip-core` para reanudar entrenamiento.
-- El repositorio ocupa 12,1 GB para un modelo de 1B, lo que indica que almacena material adicional (checkpoints de entrenamiento y exportaciones), no solo pesos de inferencia. Conviene descargar únicamente la revisión `hf`.
-- No se documenta soporte de cuantización, formatos GGUF ni integración con servidores de inferencia habituales, lo que limita su uso fuera del ecosistema `zip2zip`.
-- La tokenización adaptativa puede degradar la coherencia en textos con vocabulario muy específico, dominios técnicos o idiomas poco representados, ya que los tokens fusionados dependen del corpus con el que se construyó el vocabulario.
-- La ventana de 128.000 tokens corresponde al modelo base y no está confirmada para este checkpoint; además, un contexto tan largo en un modelo de 1B ofrece una calidad de recuperación limitada.
+- Modelo de investigación: no está diseñado ni validado para uso en producción generalista.
+- Ecosistema restringido: requiere la librería zip2zip (>= 0.2.0) y la revisión `hf`; la revisión `main` no es compatible con inferencia estándar ni con Transformers.
+- Sin datos de benchmarks: no hay resultados publicados de MMLU, HumanEval, GSM8K ni otras evaluaciones, por lo que no se puede verificar su calidad frente al modelo base.
+- Capacidad limitada por escala: con 1B parámetros, el razonamiento complejo, las matemáticas avanzadas y el código de producción son inferiores a modelos de mayor tamaño.
+- Idiomas no declarados: la model card no especifica la cobertura lingüística del checkpoint.
+- Riesgo de alucinación: inherente a los modelos generativos de esta escala; no se documentan mitigaciones específicas.
+- Sesgos: no se documenta ningún análisis de sesgos; se heredan los del corpus de entrenamiento de Llama 3.2.
+- Licencia Llama 3.2: el uso comercial está sujeto a los términos de la Llama 3.2 Community License, incluidos los requisitos de atribución y las restricciones de la política de uso aceptable.
+- Sin soporte documentado de tool calling, agentes, visión ni audio: no debe asumirse su disponibilidad.
+- Fecha de creación del repositorio en 2026 y solo 9 descargas: ecosistema muy poco probado, con riesgo de errores no documentados en la exportación.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/epfl-dlab/zip2zip-pp-Llama-3.2-1B-Instruct
+- Repositorio zip2zip-plus-plus: https://github.com/epfl-dlab/zip2zip-plus-plus
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct
-- Librería documentada en la model card: `pip install "zip2zip>=0.2.0"`
-- Página institucional del autor (EPFL): https://www.epfl.ch/
-
-Nota: la búsqueda web asociada devolvió únicamente páginas institucionales de la EPFL y de entidades homónimas (establecimientos públicos foncieros locales), sin artículo, repositorio de código, blog técnico ni demo del modelo. No se han encontrado por tanto enlaces a paper, repositorio GitHub o espacio de demostración.
+- Licencia Llama 3.2: https://www.llama.com/llama3_2/license/

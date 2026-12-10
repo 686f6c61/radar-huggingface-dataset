@@ -2,56 +2,56 @@
 
 ## Resumen
 
-atom-Qwen3-4B-Thinking-2507-dms es un ajuste fino del modelo Qwen3-4B-Thinking-2507 de Alibaba Qwen, desarrollado por el equipo atom-llm (Farid Adilazuarda, Piotr Nawrot y Edoardo M. Ponti). El modelo aplica RLVR (Reinforcement Learning with Verifiable Rewards) sobre prompts de hasta 160.000 tokens e incorpora un mecanismo de memoria KV denominado DMS (one-shot eviction), en el que cada entrada de la caché KV se conserva o se descarta una sola vez. El objetivo es habilitar razonamiento y generación de alta calidad en contextos muy largos con un coste de memoria de atención reducido.
+atom-Qwen3-4B-Thinking-2507-dms es un ajuste fino del modelo Qwen3-4B-Thinking-2507 de Alibaba Qwen, desarrollado por el equipo atom-llm (Farid Adilazuarda, Piotr Nawrot y Edoardo M. Ponti). El modelo aplica RLVR (reinforcement learning with verifiable rewards) sobre prompts de hasta 160.000 tokens con un mecanismo de memoria KV denominado DMS (one-shot eviction): cada entrada de la cache KV se conserva o se descarta una sola vez, sin refrescos posteriores. El objetivo es mantener capacidad de razonamiento en contextos largos con una memoria comprimida, reduciendo el coste de inferencia frente a una cache KV completa.
 
-El modelo parte de la arquitectura transformer densa de Qwen3-4B-Thinking-2507, con 4.023.297.536 parámetros totales (aproximadamente 4.000 millones) y pesos en safetensors (tamaño del repositorio: 8,1 GB). Mantiene la licencia Apache 2.0 del modelo base y se distribuye a través de Hugging Face con la librería transformers, aunque requiere el paquete `atom` y `trust_remote_code=True` para cargar el código personalizado de la memoria comprimida.
+El modelo conserva la arquitectura transformer densa de Qwen3-4B (4.023.297.536 parametros) y anade codigo personalizado (`custom_code`) que implementa la gestion de la memoria comprimida. Su relevancia actual reside en que demuestra que es posible entrenar con contexto largo real (hasta 160K tokens) manteniendo una precision cercana a la de la cache completa: 54,3 % de media en tareas de contexto largo frente a 56,8 % con memoria completa, con solo 0,3 % de respuestas truncadas por limite de tokens.
 
-Su relevancia actual radica en que aborda uno de los cuellos de botella principales de los modelos de contexto largo: el crecimiento lineal de la memoria KV con la longitud de la secuencia. Según la model card, DMS conserva una precisión media del 54,3 % en tareas de contexto largo, frente al 56,8 % del modelo con memoria completa, lo que supone una degradación de solo 2,5 puntos porcentuales a cambio de un uso de memoria significativamente menor.
+La ficha se basa exclusivamente en la model card y en los metadatos de Hugging Face; no se dispone de informacion adicional sobre composicion del dataset de entrenamiento, idiomas o detalles del proceso de RLVR mas alla de lo indicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3) con memoria KV comprimida mediante one-shot eviction (DMS) |
+| Arquitectura | Transformer denso (Qwen3) con memoria KV comprimida DMS y codigo personalizado |
 | Parametros totales | 4.023.297.536 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | Entrenado con prompts de hasta 160K tokens; la longitud máxima de inferencia no se especifica en la información disponible |
-| Tipos de cuantizacion | No disponible (los pesos se publican en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | No disponible |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | entrenado con prompts de hasta 160K tokens (ventana nativa de Qwen3-4B-Thinking-2507 no especificada en la informacion disponible) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el repo ocupa 8,1 GB) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (con código personalizado, `trust_remote_code=True`) |
+| Formato de pesos | safetensors (libreria transformers, requiere `trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre Qwen3-4B-Thinking-2507, un transformer denso de aproximadamente 4.000 millones de parámetros con modo de razonamiento extendido (thinking). Sobre esa base, atom-llm aplica RLVR sobre prompts de hasta 160.000 tokens, lo que entrena al modelo para operar en regimenes de contexto muy largo. La innovación central es DMS (one-shot eviction): un esquema de gestión de la caché KV en el que cada entrada se decide una única vez (se conserva o se descarta) en lugar de reevaluarse continuamente. Esto reduce el coste de memoria de atención durante la generación sin reentrenar la arquitectura subyacente. La model card cita el artículo "Training at Long Context via an Adaptive-Size Refreshable Memory" (Adilazuarda, Nawrot y Ponti, 2026) como referencia del método.
+El modelo parte de Qwen3-4B-Thinking-2507, un transformer denso de 4.023 millones de parametros con modo de razonamiento (thinking). Sobre esa base, atom-llm aplica RLVR sobre prompts de hasta 160K tokens e introduce el mecanismo DMS (one-shot eviction) en la gestion de la cache KV: cada entrada de memoria se evalua una unica vez y se conserva o se elimina de forma definitiva, en lugar de refrescarse periodicamente como en esquemas tipo RefMem. Esto reduce el coste de memoria y de computo en inferencia de contexto largo sin reentrenar la arquitectura base.
 
-No se detalla en la información disponible la composición exacta del dataset de RLVR, el número total de tokens de entrenamiento ni si se aplicaron fases adicionales de DPO o RLHF más allá del RLVR. El modelo requiere el paquete `atom` instalado desde GitHub y, para servir con memoria comprimida, un fork de SGLang v0.5.23 (`sglang_atom.serve`).
+El entrenamiento se documenta en el paper "Training at Long Context via an Adaptive-Size Refreshable Memory" (arXiv:2612.10052) de Adilazuarda, Nawrot y Ponti. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases adicionales de RLHF o DPO; esos datos no estan disponibles. La innovacion tecnica destacable es la combinacion de RLVR con contexto largo y una politica de eviccion de memoria de una sola pasada, que el autor compara contra memoria completa y contra RefMem.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso en modo thinking, heredado de Qwen3-4B-Thinking-2507.
-- Procesamiento de contextos largos (hasta 160K tokens en entrenamiento) con memoria KV comprimida mediante DMS.
-- Razonamiento sobre documentos extensos: las tareas evaluadas incluyen MRCR, LongBench v1 y v2, CorpusQA, DocMath y FRAMES.
-- Respuesta a preguntas sobre corpus y matemáticas documentales (DocMath).
-- Generación conversacional mediante plantilla de chat (`apply_chat_template`).
-- Servido compatible con la API de OpenAI a través del servidor SGLang modificado.
-- Soporte de tool calling y function calling: no documentado en la información disponible.
-- Capacidades multimodales (visión, audio): no disponibles; el modelo es solo de texto.
-- Cobertura multilingüe: no documentada.
+- Generacion de texto y razonamiento multi-paso en modo thinking, heredado de Qwen3-4B-Thinking-2507.
+- Razonamiento sobre contextos largos: entrenado con prompts de hasta 160K tokens y evaluado en tareas de recuperacion y comprension de documentos extensos.
+- Procesamiento de documentos largos: las evaluaciones incluyen MRCR, LongBench v2, CorpusQA, DocMath, FRAMES y LongBench v1 QA.
+- Aritmetica y calculo basico (la model card incluye un ejemplo de multiplicacion: 17 * 23).
+- Conversacion multi-turno mediante `apply_chat_template` y formato conversacional.
+- Servido compatible con la API de OpenAI a traves de SGLang v0.5.23 con el paquete `atom`.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades multimodales (vision, audio): no disponibles; el pipeline es text-generation.
+- Cobertura multilingue: no disponible.
 
 ## Casos de uso
 
-- Análisis de documentación técnica extensa: el modelo puede ingerir manuales o especificaciones de hasta 160K tokens y responder preguntas concretas, gracias al entrenamiento con RLVR sobre prompts largos y a la memoria DMS que evita el crecimiento descontrolado de la caché KV.
-- Revisión de contratos y documentos legales: con contexto largo y tareas de tipo CorpusQA, es adecuado para localizar cláusulas y responder preguntas de detalle sobre expedientes completos.
-- Razonamiento matemático sobre informes financieros: la evaluación en DocMath (62,4 % con DMS) lo sitúa como opción para extraer y calcular sobre tablas y cifras dentro de documentos extensos.
-- Asistente de investigación sobre corpus científicos: la tarea FRAMES (62,5 % con DMS) mide la capacidad de responder preguntas que requieren integrar información de múltiples documentos, un escenario típico de revisión bibliográfica.
-- Despliegue en entornos con VRAM limitada: al reducir la memoria KV con DMS, permite servir contextos largos en GPUs donde el modelo con memoria completa no cabría, usando el servidor SGLang modificado con API compatible con OpenAI.
-- Generación de código y razonamiento técnico: hereda las capacidades de Qwen3-4B-Thinking-2507 en tareas de programación, aunque no se han publicado resultados específicos de HumanEval en la información disponible.
-- Chat multi-turno con historial largo: la plantilla de chat y el contexto extendido permiten conversaciones con historial acumulado sin truncar, útil en atención al cliente o asistentes internos.
+- Analisis de contratos y documentacion legal extensa: el modelo puede ingerir prompts de hasta 160K tokens, lo que permite resumir o extraer clausulas de expedientes completos sin trocear el documento, manteniendo la coherencia entre secciones.
+- Revision de codigo en repositorios grandes: con contexto largo puede recibir varios ficheros y el historial de cambios en una sola peticion para detectar inconsistencias entre modulos, aprovechando el modo thinking para razonar sobre dependencias.
+- Preguntas sobre corpus tecnicos o cientificos (estilo CorpusQA): util para asistentes internos que responden citando pasajes de manuales, normativas o papers de decenas de miles de tokens.
+- Razonamiento matematico sobre enunciados largos (estilo DocMath): resolucion de problemas con datos dispersos en tablas y texto dentro de un mismo prompt.
+- Agentes de investigacion documental: el modelo puede mantener el hilo sobre un conjunto grande de fuentes en una sola ventana, reduciendo la perdida de informacion que sufren los pipelines de troceado y recuperacion.
+- Despliegue con memoria comprimida en servidores con VRAM limitada: al reducir la cache KV, permite atender contextos largos en GPUs donde una cache completa no cabria, usando el servidor SGLang incluido en el repositorio atom.
+- Prototipado e investigacion en tecnicas de memoria: sirve como referencia reproducible para comparar DMS frente a memoria completa y RefMem en tareas de contexto largo.
 
 ## Benchmarks y rendimiento
 
-Resultados de la model card en tareas de contexto largo (precisión en %, media de tres semillas). "Capped" es la proporción de respuestas que alcanzaron el límite de tokens.
+Resultados de la model card: precision (%) en tareas de contexto largo, media de tres semillas. "Capped" es la proporcion de respuestas que alcanzaron el limite de tokens.
 
 | Memoria | MRCR | LongBench v2 | CorpusQA | DocMath | FRAMES | LongBench v1 QA | Media | Capped |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -59,42 +59,44 @@ Resultados de la model card en tareas de contexto largo (precisión en %, media 
 | RefMem | 45,6 | 45,9 | 56,6 | 62,7 | 64,0 | 61,3 | 56,0 | 0,6 |
 | **DMS** | **43,2** | **42,5** | **55,1** | **62,4** | **62,5** | **60,2** | **54,3** | **0,3** |
 
-La variante DMS pierde 2,5 puntos de media frente a la memoria completa, con la mayor caída en MRCR (6,1 puntos) y la menor en DocMath (0,2 puntos). No se han publicado resultados de benchmarks generales (MMLU, GSM8K, HumanEval) en la información disponible.
+No se han publicado en la informacion disponible resultados de benchmarks generales (MMLU, HumanEval, GSM8K) para este ajuste.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 4.023 millones de parámetros en bfloat16, los pesos ocupan aproximadamente 8 GB; la memoria KV adicional depende de la longitud de contexto y del esquema DMS, que la reduce respecto a la memoria completa.
-- GPU recomendadas: una GPU con 16-24 GB de VRAM (RTX 4090, A10G, L4) debería bastar para los pesos en bf16 con contexto moderado; para contextos cercanos a 160K tokens se recomienda A100 (40/80 GB) o H100.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) y potencialmente en GPUs de 16 GB con cuantización, aunque no se documentan variantes cuantizadas.
-- Opciones de despliegue: transformers con `trust_remote_code=True` y el paquete `atom`; servidor SGLang v0.5.23 modificado (`sglang_atom.serve --arm sw`) con API compatible con OpenAI. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: con pesos en bfloat16 (4.023 millones de parametros, unos 8 GB) se necesitan aproximadamente 8-10 GB solo para pesos, mas la cache KV comprimida y activaciones; el repo ocupa 8,1 GB en safetensors.
+- GPU recomendadas: A100 o H100 para contextos cercanos a 160K tokens; RTX 4090 (24 GB) puede alojar los pesos en bf16 y contextos moderados, pero los contextos maximos requieren GPUs de mayor memoria.
+- Cabe en GPU de consumo: si, en tarjetas con 16-24 GB (RTX 4090, RTX 4080, A6000) para contextos cortos o medios; no se dispone de datos de cuantizacion publicados para reducir mas el footprint.
+- Opciones de despliegue: transformers con `trust_remote_code=True` y el paquete `atom` (instalado desde GitHub); SGLang v0.5.23 mediante `sglang_atom.serve` con la opcion `--arm sw`, que expone una API compatible con OpenAI. No se documenta soporte para llama.cpp, Ollama, vLLM ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque de memoria | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| atom-Qwen3-4B-Thinking-2507-dms | ~4,0B | Hasta 160K en entrenamiento | DMS (one-shot eviction) | Apache 2.0 | Hugging Face, requiere paquete `atom` |
-| Qwen3-4B-Thinking-2507 (base) | ~4,0B | Contexto nativo de Qwen3 (no especificado aquí) | Memoria KV completa | Apache 2.0 | Hugging Face, transformers estándar |
-| Variante Full del mismo ajuste | ~4,0B | Hasta 160K | Memoria KV completa | Apache 2.0 | Referenciada en la model card, no publicada como checkpoint separado en la información disponible |
+| atom-Qwen3-4B-Thinking-2507-dms | 4.023 M | hasta 160K en entrenamiento | RLVR + memoria KV comprimida (DMS) | Apache 2.0 | Hugging Face, requiere paquete `atom` |
+| Qwen3-4B-Thinking-2507 (base) | 4.023 M | no disponible en la informacion | Transformer denso con thinking | Apache 2.0 | Hugging Face |
+| Variante con memoria completa (Full) | 4.023 M | hasta 160K | Cache KV completa | Apache 2.0 (misma familia) | Referencia interna del paper |
+| Variante RefMem | 4.023 M | hasta 160K | Memoria refrescable | Apache 2.0 (misma familia) | Referencia interna del paper |
 
-La comparativa con alternativas de otros autores (por ejemplo, modelos de 4B con contexto largo de otras familias) no está disponible en la información proporcionada.
+La comparativa con modelos de otros autores no esta disponible en la informacion proporcionada; las unicas alternativas documentadas son las variantes de memoria del propio paper.
 
 ## Limitaciones y advertencias
 
-- Degradación medible frente a memoria completa: 2,5 puntos de media en tareas de contexto largo, con caída máxima de 6,1 puntos en MRCR. No es equivalente al modelo con memoria completa.
-- Dependencia de código personalizado: requiere `trust_remote_code=True` y el paquete `atom` instalado desde GitHub, lo que añade riesgo de mantenimiento y de seguridad en la cadena de suministro.
-- Soporte de servido limitado: solo se documenta el fork de SGLang v0.5.23; no hay soporte oficial para vLLM, TGI, llama.cpp u Ollama.
-- Idiomas soportados no documentados: no se puede garantizar un rendimiento multilingüe homogéneo.
-- Riesgo de alucinación: inherente a los modelos generativos; en tareas de contexto largo con información dispersa, la evicción de entradas KV puede eliminar detalles relevantes.
-- Sesgos: no se documenta ninguna evaluación de sesgos en la información disponible.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3 y el código `atom` deben verificarse por separado en cuanto a sus propias condiciones.
-- Madurez: el modelo tiene 15 descargas y 0 likes en Hugging Face, con creación en noviembre de 2026; es un artefacto de investigación con escasa validación comunitaria.
-- Contexto máximo de inferencia no especificado: aunque se entrena con 160K tokens, no se indica el límite efectivo en producción.
+- Perdida de precision frente a memoria completa: la media cae de 56,8 % (Full) a 54,3 % (DMS), con descensos notables en MRCR (49,3 a 43,2) y LongBench v2 (44,7 a 42,5).
+- La eviccion de una sola pasada es irreversible: si una entrada KV se descarta, no se recupera, lo que puede penalizar tareas que requieren revisitar informacion descartada.
+- Requiere codigo personalizado: `trust_remote_code=True` y el paquete `atom` desde GitHub; no funciona con el stack estandar de transformers sin esa dependencia, lo que complica el despliegue en produccion.
+- Soporte de servido limitado a SGLang v0.5.23 con `sglang_atom`; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Idiomas soportados no documentados: no se puede garantizar calidad fuera del ingles sin evaluacion propia.
+- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad ni de calibracion; al ser un modelo de 4B con modo thinking, el riesgo persiste y debe mitigarse con verificacion externa.
+- Sesgos: no se documentan analisis de sesgo en la model card.
+- Licencia Apache 2.0 permite uso comercial, pero el codigo personalizado y el paquete `atom` deben revisarse por separado antes de integrarlos en produccion.
+- Modelo de nicho (210 descargas, 1 like en el momento de la consulta): ecosistema pequeno y poca validacion independiente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/atom-llm/atom-Qwen3-4B-Thinking-2507-dms
+- Hugging Face: https://huggingface.co/atom-llm/atom-Qwen3-4B-Thinking-2507-dms
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Thinking-2507
-- Paper del método: https://github.com/atom-llm/atom/blob/main/paper.pdf
-- Código: https://github.com/atom-llm/atom
+- Paper (PDF): https://github.com/atom-llm/atom/blob/main/paper.pdf
+- arXiv del paper: https://arxiv.org/abs/2612.10052
+- Codigo: https://github.com/atom-llm/atom
 - Qwen3 Technical Report: https://arxiv.org/abs/2505.09388

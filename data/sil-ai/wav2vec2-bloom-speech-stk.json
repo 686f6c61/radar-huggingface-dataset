@@ -1,0 +1,64 @@
+{
+  "schema": 2,
+  "id": "sil-ai/wav2vec2-bloom-speech-stk",
+  "slug": "sil-ai-wav2vec2-bloom-speech-stk",
+  "author": "sil-ai",
+  "url": "https://huggingface.co/sil-ai/wav2vec2-bloom-speech-stk",
+  "created_at": "2022-06-15T16:48:24.000Z",
+  "updated_at": "2026-12-10T15:50:28.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "stk"
+  ],
+  "tags": [
+    "transformers",
+    "pytorch",
+    "tensorboard",
+    "wav2vec2",
+    "automatic-speech-recognition",
+    "sil-ai/bloom-speech",
+    "generated_from_trainer",
+    "stk",
+    "dataset:bloom_speech",
+    "license:other",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2524138807,
+  "storage_human": "2.5 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Speech Recognition",
+      "dataset": "Bloom Speech stk",
+      "metric": "Test WER",
+      "value": 53.12
+    },
+    {
+      "task": "Speech Recognition",
+      "dataset": "Bloom Speech stk",
+      "metric": "Test CER",
+      "value": 16.4
+    }
+  ],
+  "sources": []
+}

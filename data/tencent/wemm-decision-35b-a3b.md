@@ -2,50 +2,50 @@
 
 ## Resumen
 
-WeMM-Decision-35B-A3B es un modelo multimodal desarrollado por Tencent, publicado en Hugging Face bajo el identificador `tencent/WeMM-Decision-35B-A3B`. Está orientado a tareas de extracción de características y de conversión imagen-texto a texto (`image-text-to-text`), lo que lo sitúa en la categoría de modelos visión-lenguaje con capacidad conversacional. Su arquitectura declarada es `qwen3_5_moe`, es decir, un transformer de mezcla de expertos (MoE) construido sobre la familia Qwen 3.5, con un total de 34.598.622.576 parámetros (aproximadamente 34,6 mil millones).
+WeMM-Decision-35B-A3B es un modelo multimodal desarrollado por Tencent, publicado en Hugging Face bajo licencia Apache 2.0 con acceso restringido (gated). El identificador del repositorio y la etiqueta de arquitectura `qwen3_5_moe` indican que se trata de un modelo de mezcla de expertos (MoE) construido sobre la familia Qwen 3.5, con 34.598.622.576 parámetros totales (aproximadamente 34,6 mil millones). El sufijo "A3B" del nombre sugiere del orden de 3 mil millones de parámetros activos por token, aunque este dato no está confirmado en la información disponible.
 
-El sufijo "A3B" del nombre sugiere, siguiendo la convención habitual en modelos MoE de la familia Qwen, un cómputo de aproximadamente 3 mil millones de parámetros activos por token, aunque este dato no aparece confirmado de forma explícita en la información disponible. El modelo se distribuye en formato safetensors con código personalizado (`custom_code`) y requiere `transformers` para su carga, lo que implica que no es un transformer estándar cargable sin más.
+El modelo está orientado a tareas de extracción de características y de conversión imagen-texto a texto (`image-text-to-text`), lo que lo sitúa en la categoría de modelos multimodales conversacionales capaces de procesar imágenes junto con instrucciones en lenguaje natural. El pipeline declarado y la etiqueta `conversational` apuntan a un uso como asistente multimodal con soporte de diálogo multi-turno.
 
-La relevancia del modelo radica en su combinación de escala (34,6B parámetros totales), naturaleza multimodal (entrada imagen-texto) y licencia Apache 2.0, que permite uso comercial sin restricciones adicionales. No obstante, el acceso está restringido (gated) y el repositorio no registra descargas ni interacciones en el momento de la consulta, lo que sugiere una publicación reciente o de baja difusión.
+Su relevancia actual radica en la combinación de una arquitectura MoE eficiente en cómputo con capacidades multimodales y licencia permisiva, lo que facilita su despliegue en producción. No obstante, el repositorio es muy reciente (creado en noviembre de 2026), tiene un volumen de descargas muy bajo (10) y no se han publicado en la información disponible detalles sobre datos de entrenamiento, benchmarks ni idiomas soportados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen3_5_moe (transformer MoE multimodal) |
-| Parametros totales | 34.598.622.576 (~34,6B) |
-| Parametros activos | no disponible (el sufijo A3B sugiere ~3B, sin confirmar) |
+| Arquitectura | Mezcla de expertos (MoE) basada en `qwen3_5_moe` (transformers, código personalizado) |
+| Parametros totales | 34.598.622.576 (~34,6 mil millones) |
+| Parametros activos | no disponible (el sufijo "A3B" sugiere ~3 mil millones, sin confirmar) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (custom_code, requiere transformers) |
+| Formato de pesos | safetensors (repo de 69,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada es `qwen3_5_moe`, lo que indica un transformer de mezcla de expertos basado en la familia Qwen 3.5. Este tipo de arquitectura activa únicamente un subconjunto de parámetros por token, lo que reduce el coste computacional en inferencia frente a un modelo denso del mismo tamaño total. El modelo incorpora capacidades multimodales (procesa imagen y texto como entrada), tal como refleja su pipeline `image-text-to-text`.
+La información disponible confirma que el modelo emplea una arquitectura de mezcla de expertos (MoE) identificada con la etiqueta `qwen3_5_moe`, lo que implica que reutiliza o deriva del diseño de la familia Qwen 3.5 de Alibaba. La etiqueta `custom_code` en transformers indica que la implementación requiere código específico del repositorio, no cubierto por la librería estándar. El modelo es multimodal: procesa entradas de imagen y texto y genera texto, tal como refleja la tarea `image-text-to-text`.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas específicas (decodificación especulativa, atención lineal, etc.). El repositorio incluye código personalizado (`custom_code`), lo que implica que la implementación de la arquitectura no es la estándar de `transformers` y requiere confiar en el código publicado por el autor para su carga y ejecución.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas específicas (decodificación especulativa, atención lineal, etc.). Tampoco se detalla el mecanismo de enrutamiento de expertos ni el número de expertos activos por token. Todos estos datos deben considerarse no disponibles hasta que el autor publique la model card completa.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno (`conversational`).
-- Procesamiento conjunto de imagen y texto como entrada (`image-text-to-text`), lo que habilita tareas de descripción de imágenes, respuesta a preguntas visuales y razonamiento sobre contenido gráfico.
-- Extracción de características (`feature-extraction`), útil para tareas de representación y embeddings.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Capacidades especiales (modo thinking, audio, etc.): no disponible en la información proporcionada.
+- Generación de texto y respuesta conversacional multi-turno (etiqueta `conversational`).
+- Comprensión de imágenes combinada con instrucciones textuales (pipeline `image-text-to-text`).
+- Extracción de características (`feature-extraction`), útil para embeddings multimodales.
+- Soporte de tool calling / function calling: no disponible en la información.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información.
+- Capacidades multilingües: no disponible en la información.
+- Capacidades especiales (modo thinking, audio, vídeo): no disponible en la información.
 
 ## Casos de uso
 
-- Descripción automática de imágenes: el modelo puede generar descripciones textuales de imágenes para accesibilidad, catalogación de activos digitales o generación de metadatos en plataformas de contenido.
-- Respuesta a preguntas visuales (VQA): útil en asistentes que reciben una imagen y una pregunta del usuario y deben responder con texto, por ejemplo en soporte técnico con capturas de pantalla.
-- Extracción de información de documentos escaneados: al combinar entrada imagen-texto, puede procesar facturas, formularios o tickets y devolver texto estructurado.
-- Moderación de contenido visual: análisis de imágenes para detectar contenido inapropiado o clasificar material gráfico en plataformas sociales.
-- Asistentes conversacionales multimodales: integración en chatbots que aceptan imágenes del usuario y mantienen conversaciones multi-turno con contexto visual.
-- Generación de embeddings para búsqueda multimodal: gracias a su pipeline de `feature-extraction`, puede emplearse para indexar imágenes y texto en un mismo espacio vectorial y construir sistemas de búsqueda por similitud.
-- Análisis de imágenes en entornos de investigación: extracción de características visuales para experimentos de visión por computador que requieran un modelo preentrenado de gran escala.
+- Asistencia multimodal en atención al cliente: el modelo puede recibir capturas de pantalla o fotos de productos junto con la consulta del usuario y responder en un diálogo multi-turno, aprovechando su naturaleza conversacional.
+- Análisis de documentos con imágenes: extracción de información de facturas, formularios o tickets escaneados combinando OCR implícito con razonamiento textual.
+- Moderación de contenido visual: clasificación y descripción de imágenes enviadas por usuarios en plataformas, generando explicaciones en texto para los revisores.
+- Accesibilidad: generación de descripciones textuales de imágenes para lectores de pantalla, con la ventaja de una licencia Apache 2.0 que permite integrarlo en productos comerciales.
+- Búsqueda multimodal: uso de la capacidad de `feature-extraction` para generar embeddings de imagen y texto y construir índices de búsqueda cruzada.
+- Automatización de soporte técnico: interpretación de capturas de errores o diagramas enviados por usuarios y propuesta de pasos de resolución, con contexto conversacional.
+- Prototipado de asistentes de e-commerce: respuesta a preguntas sobre productos a partir de fotos, con despliegue self-hosted gracias a los pesos safetensors.
 
 ## Benchmarks y rendimiento
 
@@ -53,31 +53,39 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 34,6B parámetros totales, en precisión FP16 se requieren aproximadamente 69 GB solo para los pesos, más overhead de activaciones y caché KV. En cuantización de 8 bits, alrededor de 35 GB; en 4 bits, alrededor de 18-20 GB (estimaciones teóricas, no confirmadas por el autor).
-- GPU recomendadas: para FP16, GPUs con 80 GB (A100 80GB, H100 80GB) o múltiples GPUs. Para cuantización 4 bits, una única GPU de 24 GB (RTX 4090, A10G) podría ser suficiente en teoría.
-- ¿Cabe en consumer GPU? En cuantización agresiva (4 bits) podría caber en una RTX 4090 (24 GB), aunque el soporte de cuantización no está confirmado.
-- Opciones de despliegue: al requerir `custom_code` y `transformers`, el despliegue con vLLM, llama.cpp u Ollama no está garantizado; se recomienda verificar la compatibilidad con el código publicado.
+- VRAM estimada para inferencia en precisión completa (BF16): aproximadamente 69 GB solo para pesos, más overhead de activaciones y caché KV; se requieren múltiples GPU de 80 GB.
+- Cuantización a 8 bits: en torno a 35 GB, viable en una A100 80 GB o H100 80 GB.
+- Cuantización a 4 bits: en torno a 18-20 GB, podría caber en una RTX 4090 (24 GB) o RTX 5090, aunque la naturaleza MoE y el procesamiento de imágenes añaden memoria adicional.
+- GPU recomendadas: A100 80 GB, H100 80 GB, H200 para despliegue en BF16; RTX 4090/5090 solo con cuantización agresiva.
+- Opciones de despliegue: al requerir `custom_code` y no estar integrado en la librería estándar, la compatibilidad con vLLM, llama.cpp, Ollama o TGI no está confirmada; transformers es la vía documentada.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de información sobre modelos comparables de la misma categoría (multimodales MoE de ~35B) en la información proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Multimodal | Disponibilidad |
+|---|---|---|---|---|---|
+| WeMM-Decision-35B-A3B | ~34,6 B (MoE) | no disponible | Apache 2.0 | Sí (imagen-texto) | Gated en HF |
+| Qwen 3.5 (familia base) | variable | no disponible | según variante | según variante | Pública |
+| Alternativas MoE multimodales de ~30 B | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de rendimiento comparativo ni de especificaciones detalladas de los modelos alternativos en la información proporcionada, por lo que la comparativa cuantitativa no está disponible.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Repositorio sin descargas ni interacciones registradas: no hay evidencia de validación por parte de la comunidad.
-- Requiere `custom_code`: la arquitectura no es estándar y depende del código del autor, lo que puede complicar la integración con herramientas de inferencia habituales.
-- Idiomas soportados no especificados: no se puede garantizar un rendimiento adecuado en castellano ni en otros idiomas distintos del inglés.
-- Longitud de contexto no disponible: no se puede planificar su uso en tareas que requieran ventanas largas.
-- Riesgo de alucinación: inherente a los modelos generativos; no hay datos específicos sobre su tasa.
-- Sesgos conocidos: no disponible.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar los términos del acceso restringido en Hugging Face.
-- Sin benchmarks publicados: no se puede evaluar su calidad frente a alternativas.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
+- Documentación incompleta: no hay model card pública con detalles de entrenamiento, idiomas, contexto o benchmarks, lo que dificulta evaluar su idoneidad para producción.
+- Riesgo de alucinación: inherente a los modelos generativos; sin datos de evaluación no puede cuantificarse.
+- Sesgos conocidos: no disponible; al derivar de Qwen 3.5, podría heredar sesgos de los datos de preentrenamiento de esa familia, sin confirmar.
+- Idiomas: no confirmados; no debe asumirse un rendimiento multilingüe sin validación.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones adicionales del acceso gated y las licencias de dependencias de `custom_code`.
+- Requiere código personalizado: la integración en stacks estándar (vLLM, TGI) puede no funcionar sin adaptaciones.
+- Madurez: con 10 descargas y pocas semanas desde su publicación, no hay evidencia de comunidad ni soporte.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tencent/WeMM-Decision-35B-A3B
-- Tencent (sitio oficial): https://www.tencent.com/
-- Tencent (quienes somos): https://www.tencent.com/who-we-are/
+- Tencent (sitio corporativo): https://www.tencent.com/
+- Tencent (sobre la empresa): https://www.tencent.com/en-us/about.html.html
 - Tencent en Wikipedia: https://en.wikipedia.org/wiki/Tencent
+- Tencent en Wikipedia (francés): https://fr.wikipedia.org/wiki/Tencent
+- Tencent Hunyuan 3D: https://hy3d.tencent.ai/

@@ -2,87 +2,99 @@
 
 ## Resumen
 
-SimonTaurus/Qwen3.5-4B-oold-lean-r16-s4000 es un ajuste fino (fine-tune) publicado por el usuario SimonTaurus sobre el modelo base unsloth/Qwen3.5-4B. Se distribuye bajo licencia Apache 2.0 y esta etiquetado exclusivamente para el idioma ingles. El repositorio ocupa 0,1 GB, un tamano muy inferior al que ocuparian los pesos completos de un modelo de 4.000 millones de parametros, lo que apunta a que se trata de pesos de adaptador (tipo LoRA/PEFT) y no de un checkpoint completo.
+Qwen3.5-4B-oold-lean-r16-s4000 es un adaptador LoRA publicado por SimonTaurus sobre el modelo base unsloth/Qwen3.5-4B, orientado a la extraccion de cantidades con esquema restringido (schema-constrained quantity extraction). No es un modelo completo, sino un conjunto de pesos PEFT (rank 16) que se carga junto al modelo base y modifica su comportamiento en una tarea muy concreta: extraer magnitudes y unidades de texto en prosa conforme a un catalogo de clases y unidades QUDT.
 
-El modelo se ha entrenado con la libreria Unsloth y el framework TRL de Hugging Face, segun indica la propia model card, con una mejora declarada de velocidad de entrenamiento de 2x respecto a un flujo estandar. La nomenclatura del identificador ("r16-s4000") sugiere un rango de LoRA de 16 y 4.000 pasos de entrenamiento, aunque estos valores no se confirman explicitamente en la informacion disponible.
+El adaptador se entrena y evalua con el arnes oold-llm-bench, sobre un corpus de documentos de cantidades generados sinteticamente (100 clases, unidades QUDT) y se evalua en Wiki-Measurements con la mitad de clases reservada y prosa humana. La propuesta es deliberadamente estrecha: el autor indica que solo aporta valor en una condicion concreta, cuando el prompt no incluye el catalogo de clases y una gramatica impone la restriccion de formato.
 
-La relevancia de esta ficha es limitada: el modelo acumula 0 descargas y 0 "likes", no incluye pipeline declarado, no aporta datos de benchmarks ni detalles del dataset de entrenamiento. Se trata por tanto de una publicacion experimental o de uso personal, no de un modelo orientado a produccion ni ampliamente validado por la comunidad.
+Es relevante ahora como ejemplo de adaptacion parametrica barata (0,1 GB de repo, 1.000 ejemplos, 4.000 pasos) para tareas de extraccion estructurada, y como caso de estudio de que un ajuste fino no sustituye a un buen prompt con catalogo: el modelo base sin ajustar alcanza 0,873 en la misma tarea frente a los 0,505 del adaptador en la condicion medida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (heredada del modelo base unsloth/Qwen3.5-4B, no detallada) |
-| Parametros totales | no disponible (el modelo base se denomina "4B", no confirmado en la model card) |
-| Parametros activos | no aplica / no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (repositorio en safetensors; no se listan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | ingles (etiqueta "en" en model card y metadatos) |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen3.5-4B |
+| Parametros totales | no disponible (adaptador LoRA; el base es de 4B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base) |
+| Tipos de cuantizacion | no disponible (pesos del adaptador en safetensors) |
+| Idiomas soportados | en |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (tamano del repo de 0,1 GB, compatible con adaptadores LoRA/PEFT) |
+| Formato de pesos | safetensors (PEFT/LoRA) |
+| Rank del adaptador | 16 |
+| Modulos objetivo | lista de proyecciones de Qwen |
+| Pasos de entrenamiento | 4.000 |
+| Ejemplos de entrenamiento | 1.000 |
+| Tamano del repo | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura del modelo. La model card unicamente indica que se trata de un ajuste fino de unsloth/Qwen3.5-4B, que el entrenamiento se realizo con Unsloth y la libreria TRL de Hugging Face, y que fue "2x mas rapido" que un entrenamiento convencional. No se especifica si es un transformer denso, un modelo de mezcla de expertos (MoE) ni ninguna innovacion de atencion concreta.
+El artefacto es un adaptador LoRA de rank 16 aplicado sobre las proyecciones de atencion y MLP del modelo base Qwen3.5-4B, un transformer decoder-only. No se modifica la arquitectura del base; el adaptador anade matrices de baja dimensionalidad en los `target_modules` correspondientes a la lista de proyecciones de Qwen. El entrenamiento uso 1.000 ejemplos y 4.000 pasos sobre un corpus de documentos de cantidades generados sinteticamente, con 100 clases y unidades QUDT como vocabulario controlado.
 
-Tampoco se detalla la composicion del dataset de entrenamiento, el numero de tokens utilizados, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT supervisado. El identificador del modelo ("oold-lean-r16-s4000") y el reducido tamano del repositorio sugieren un ajuste fino mediante LoRA de rango 16 durante 4.000 pasos, pero esta interpretacion no esta confirmada por el autor.
+La innovacion metodologica esta en la evaluacion, no en el entrenamiento: el adaptador se entrena con prosa generada por maquina y se evalua con prosa humana (Wiki-Measurements, mitad de clases reservada), de modo que el registro linguistico queda fuera del conjunto de entrenamiento y la puntuacion no mide la calidad del generador sintetico. El autor senala que el recuento de parametros no ordena ni la puntuacion base ni la ganancia entre familias de 4B a 32B. No se documentan fases de RLHF o DPO para este adaptador.
 
 ## Capacidades
 
-- Generacion de texto en ingles, heredada del modelo base.
-- No hay informacion publicada sobre soporte de tool calling o function calling.
-- No hay informacion publicada sobre capacidades de agente o razonamiento multi-paso.
-- Capacidad multilingue: no disponible; el modelo esta etiquetado solo para ingles.
-- No se declaran capacidades especiales (modo "thinking", vision, audio, etc.).
-- Al ser un posible adaptador LoRA, su comportamiento final depende del modelo base sobre el que se aplique.
+- Extraccion de cantidades y unidades con esquema restringido: dada una gramatica o esquema, produce salidas estructuradas conformes al catalogo de clases y unidades QUDT.
+- Generacion estructurada bajo restriccion gramatical: el caso de uso medido es `schema-prose-catalog-flat-enforced`, donde la gramatica impone el formato y el prompt no lleva catalogo.
+- Extraccion de informacion en prosa cientifica y de medicion (Wiki-Measurements).
+- Capacidades generales de generacion de texto, razonamiento y codigo: heredadas del base Qwen3.5-4B, no evaluadas ni garantizadas por el autor del adaptador.
+- Tool calling y function calling: no documentado para este adaptador.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: limitadas al ingles segun la metadato del repositorio.
+- Modo thinking: no documentado.
 
 ## Casos de uso
 
-- Experimentacion en investigacion: al ser un ajuste fino pequeno de bajo coste de almacenamiento, puede servir para reproducir experimentos de fine-tuning con Unsloth y TRL sobre una base de 4B.
-- Prototipado rapido en ingles: para validar pipelines de generacion de texto en entornos de prueba donde no se requiera un modelo validado en produccion.
-- Evaluacion comparativa de ajustes: util como punto de referencia frente a otros fine-tunes del mismo modelo base.
-- Aprendizaje de flujos LoRA/PEFT: el ejemplo permite estudiar como se estructura un repositorio de adaptador y como se carga con transformers.
-- Generacion de texto generica en ingles: para tareas de redaccion o resumen de baja criticidad, siempre que se valide la calidad de salida.
-- Pruebas de integracion con text-generation-inference: la etiqueta del repositorio sugiere compatibilidad con TGI, lo que permite desplegarlo en ese stack para pruebas.
-
-Nota: no se dispone de informacion suficiente para recomendar este modelo en escenarios de produccion concretos (atencion al cliente, generacion de codigo, analisis de documentos, etc.), dado que no hay benchmarks, ni datos de contexto, ni validacion de la comunidad.
+- Extraccion de magnitudes en articulos cientificos: el adaptador convierte frases en prosa humana en registros estructurados de cantidad y unidad conforme a un esquema, util para poblar bases de datos de mediciones a partir de literatura.
+- Normalizacion de unidades en catalogos tecnicos: con una gramatica que imponga el formato de salida, se pueden mapear unidades heterogeneas a QUDT sin incluir el catalogo completo en cada prompt, lo que reduce la longitud del contexto de entrada.
+- Pipelines de enriquecimiento documental: integrado en un proceso por lotes que procese fichas tecnicas o informes y emita JSON validado contra esquema, aprovechando que el adaptador se sirve junto al base en vLLM.
+- Prototipado rapido de extractores de dominio: con 0,1 GB de pesos y un entrenamiento de 4.000 pasos sobre 1.000 ejemplos, sirve como plantilla para replicar el flujo en otros dominios con esquema propio.
+- Evaluacion comparativa de estrategias de restriccion: util en investigacion para medir cuanto aporta una gramatica frente a un catalogo en el prompt, dado que el autor publica ambas condiciones.
+- Despliegue con multiples adaptadores: al cargarse como modulo LoRA en vLLM junto al base, permite servir la tarea de extraccion y las capacidades generales del base desde el mismo endpoint, con `--max-lora-rank 16`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Condicion | Base (unsloth/Qwen3.5-4B) | Este adaptador |
+|---|---|---|
+| `schema-prose-catalog-flat-enforced` | 0,808 | 0,505 (n=360) |
+| Sin ajustar, con lista de clases en el prompt | 0,873 | no aplica |
+
+Los datos provienen de oold-llm-bench sobre Wiki-Measurements, mitad de clases reservada y prosa humana. El adaptador obtiene una puntuacion inferior al base en la condicion medida; el autor lo presenta como una forma de acortar el prompt, no de mejorar la precision. No se publican resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No se dispone de requisitos de hardware publicados por el autor.
-- Al tratarse presumiblemente de pesos de adaptador (0,1 GB), su uso requiere cargar adicionalmente el modelo base unsloth/Qwen3.5-4B completo.
-- Estimacion general para un modelo denso de 4B parametros (orientativa, no confirmada para este modelo concreto): aproximadamente 8 GB de VRAM en FP16, unos 4-5 GB en cuantizacion de 4 bits.
-- GPU recomendadas (orientativo para un 4B): NVIDIA RTX 3090/4090 o superiores para FP16; GPUs con 8-12 GB para cuantizacion de 4 bits. No confirmado para este modelo.
-- Opciones de despliegue plausibles segun las etiquetas del repositorio: transformers y text-generation-inference (TGI); tambien seria compatible con llama.cpp/Ollama si se generan pesos GGUF, no confirmado.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible de forma especifica para el adaptador; depende del base Qwen3.5-4B y de su cuantizacion. El adaptador anade un overhead minimo (repo de 0,1 GB).
+- GPU recomendadas: no documentadas por el autor. Para un base de 4B en precision completa se requiere una GPU con al menos 16-24 GB; con cuantizacion de 4 bits cabe en GPUs de consumo de 8-12 GB.
+- GPU de consumo: previsiblemente si, en el rango de 8-12 GB con cuantizacion, aunque no hay mediciones publicadas para este adaptador.
+- Despliegue: vLLM con soporte LoRA (`vllm serve unsloth/Qwen3.5-4B --enable-lora --lora-modules oold=OO-LD/Qwen3.5-4B-oold-lean-r16-s4000 --max-lora-rank 16`). El autor advierte que `--max-lora-rank` debe ser al menos el rank o el adaptador se carga sin efecto, y que un adaptador cargado en caliente via `POST /v1/load_lora_adapter` no sobrevive al scale-to-zero.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento en la tarea | Licencia |
 |---|---|---|---|---|---|
-| SimonTaurus/Qwen3.5-4B-oold-lean-r16-s4000 | no disponible (~4B, base) | no disponible | apache-2.0 | 0 descargas, 0 likes | Fine-tune LoRA experimental, solo ingles |
-| unsloth/Qwen3.5-4B (modelo base) | no disponible | no disponible | no disponible | no disponible | Base del ajuste; specs no detalladas en la informacion |
-| Otros fine-tunes de la familia Qwen3.5-4B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos |
+| Qwen3.5-4B-oold-lean-r16-s4000 | LoRA sobre Qwen3.5-4B | 4B (base) | no disponible | 0,505 en `schema-prose-catalog-flat-enforced` | apache-2.0 |
+| unsloth/Qwen3.5-4B (base) | Transformer decoder-only | 4B | no disponible | 0,808 en la misma condicion; 0,873 con catalogo en el prompt | no disponible en la informacion |
+| Otros adaptadores medidos en oold-llm-bench | LoRA | 4B-32B (dos familias) | no disponible | por debajo del base en la condicion con catalogo | no disponible |
 
-No se dispone de informacion suficiente para establecer una comparativa tecnica rigurosa con alternativas de la misma categoria.
+El autor indica que, entre 4B y 32B y en dos familias, el recuento de parametros no ordena ni la puntuacion base ni la ganancia. No se dispone de datos de modelos comparables fuera de los medidos en el mismo benchmark.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; no se ha publicado informacion sobre sesgos del ajuste ni del modelo base.
-- Riesgo de alucinacion: no evaluado; al no existir benchmarks ni validacion por parte de la comunidad, el riesgo es indeterminado.
-- Limitacion de idioma: el modelo esta etiquetado unicamente para ingles, por lo que su comportamiento en castellano u otros idiomas no esta garantizado.
-- Limitacion de contexto: se desconoce la ventana de contexto efectiva del modelo base y no se ha documentado su comportamiento en secuencias largas.
-- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, pero al derivar de unsloth/Qwen3.5-4B conviene verificar las condiciones de la licencia del modelo base.
-- Advertencia de produccion: con 0 descargas, 0 likes, sin pipeline declarado y sin benchmarks, no se recomienda su uso en entornos de produccion sin una evaluacion previa exhaustiva.
-- Posible naturaleza de adaptador: si el repositorio contiene solo pesos LoRA, no es un modelo autonomo y requiere cargar el modelo base por separado; verificar el contenido del repositorio antes de desplegarlo.
+- Rendimiento inferior al base en la condicion medida: 0,505 frente a 0,808. El adaptador no mejora la precision; solo permite prescindir del catalogo en el prompt.
+- El catalogo en el prompt vale mas que el ajuste: el base sin ajustar con la lista de clases alcanza 0,873, por encima de todos los adaptadores medidos.
+- Solo aporta valor en una condicion concreta (prompt sin catalogo y gramatica que impone la restriccion); fuera de ella, el autor recomienda no usarlo.
+- Entrenado con prosa generada por maquina y evaluado con prosa humana: el dominio de entrenamiento es sintetico y el vocabulario esta limitado a 100 clases y unidades QUDT.
+- Idioma: solo ingles segun la metadato del repositorio.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; al ser extraccion con esquema, el riesgo principal es la asignacion incorrecta de clase o unidad.
+- Restricciones de licencia: apache-2.0, uso comercial permitido; conviene verificar la licencia del modelo base unsloth/Qwen3.5-4B, no detallada en la informacion proporcionada.
+- En produccion: el adaptador cargado en caliente no sobrevive al scale-to-zero, y un `--max-lora-rank` inferior al rank lo deja sin efecto de forma silenciosa.
+- Solo 5 descargas y 0 likes en el momento de la consulta: sin validacion externa de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SimonTaurus/Qwen3.5-4B-oold-lean-r16-s4000
 - Modelo base: https://huggingface.co/unsloth/Qwen3.5-4B
-- Unsloth (libreria de entrenamiento): https://github.com/unslothai/unsloth
-- TRL de Hugging Face: https://github.com/huggingface/trl
+- Benchmark: https://github.com/OO-LD/oold-llm-bench
+- Dataset de cantidades: https://huggingface.co/datasets/OO-LD/oold-quantities-lean
+- Dataset de esquemas: https://huggingface.co/datasets/OO-LD/oold-quantity-schemas

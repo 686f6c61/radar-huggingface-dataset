@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "Gudex-Labs/Gudini-Nano",
+  "slug": "gudex-labs-gudini-nano",
+  "author": "Gudex-Labs",
+  "url": "https://huggingface.co/Gudex-Labs/Gudini-Nano",
+  "created_at": "2026-12-10T18:01:34.000Z",
+  "updated_at": "2026-12-10T18:10:59.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3_5",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2274069824,
+  "parameters_human": "2.27B",
+  "storage_bytes": 4568210827,
+  "storage_human": "4.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

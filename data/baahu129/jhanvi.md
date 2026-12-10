@@ -2,84 +2,85 @@
 
 ## Resumen
 
-Jhanvi es un adaptador LoRA de texto a imagen publicado en Hugging Face por el usuario baahu129. Se trata de un ajuste fino ligero sobre el modelo base Comfy-Org/Krea-2, orientado a la generacion de imagenes condicionadas por una palabra de activacion concreta (`jhvkp7`). El repositorio tiene un tamano de 0,5 GB, coherente con un adaptador LoRA y no con un modelo completo, y se distribuye bajo licencia MIT.
+JHVKP7 Realism es un LoRA de personaje (Character LoRA) entrenado de forma independiente y no oficial sobre el checkpoint base Krea 2 RAW, cuyo objetivo es reproducir los rasgos faciales reconocibles de la actriz india Janhvi Kapoor en imagenes generadas por IA. No se trata de un modelo de lenguaje ni de un transformer generativo completo, sino de un adaptador de bajo rango que se aplica sobre un modelo de difusion texto-a-imagen para condicionar la identidad facial del sujeto generado.
 
-El modelo no aporta arquitectura propia: hereda la del modelo base Krea-2 y se limita a incorporar los pesos delta del adaptador. La model card es extremadamente escueta y no documenta el dataset de entrenamiento, el numero de pasos, el rango del LoRA ni los hiperparametros utilizados, por lo que la mayor parte de las especificaciones tecnicas deben considerarse no disponibles.
+El adaptador fue entrenado durante 1.200 pasos de optimizacion con un conjunto curado de 55 fotografias de la actriz, empleando el framework Musubi Tuner. El foco del entrenamiento es la consistencia de identidad facial, las texturas de piel realistas, la anatomia facial natural y la flexibilidad fotografica ante distintos entornos, vestimentas, iluminaciones y angulos de camara.
 
-Su relevancia actual es limitada: se publico en noviembre de 2026, no acumula descargas ni likes, y su interes practico depende enteramente de la calidad y disponibilidad del modelo base sobre el que se aplica. Es util como ejemplo de flujo de trabajo de ajuste fino con Diffusers y como adaptador de estilo o sujeto especifico, pero no constituye una pieza de infraestructura para produccion.
+Es relevante en el contexto actual de personalizacion de modelos de difusion: los LoRA de identidad permiten fijar un rostro concreto con un unico token disparador (`jhvkp7`) y un peso recomendado de 0,8, sin necesidad de reentrenar el checkpoint base. El repositorio ocupa 0,9 GB y se distribuye bajo licencia MIT, aunque el uso del checkpoint base Krea 2 queda sujeto a sus propios terminos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion Krea-2 |
-| Parametros totales | no disponible (adaptador LoRA; el modelo base no se especifica) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion texto-a-imagen Krea 2 |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no aplica (modelo texto-a-imagen) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; la cuantizacion depende del checkpoint base) |
+| Idiomas soportados | no disponible (los prompts se procesan mediante el text encoder del checkpoint base) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (formato estandar de Diffusers para LoRA) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se apoya en la arquitectura del modelo base Comfy-Org/Krea-2, un modelo de difusion texto a imagen. El LoRA introduce matrices de bajo rango en las capas del modelo base para especializarlo hacia un concepto o estilo concreto, activado mediante la palabra clave `jhvkp7`. La libreria declarada es Diffusers y el pipeline es `text-to-image`, lo que permite cargarlo con `DiffusionPipeline` o `StableDiffusionPipeline` segun la familia del modelo base.
+El modelo es un adaptador LoRA disenado para el ecosistema Krea 2, concretamente entrenado sobre el checkpoint Krea 2 RAW. La arquitectura subyacente es la de un modelo de difusion texto-a-imagen (no se detalla en la informacion disponible si emplea UNet, DiT o una variante hibrida), y el LoRA inyecta matrices de bajo rango en las capas del modelo base para especializarlo en un rostro concreto. El entrenamiento se realizo con Musubi Tuner durante 1.200 pasos de optimizacion sobre 55 fotografias curadas que cubren distintos angulos faciales, expresiones, ropa e iluminaciones.
 
-No se dispone de informacion sobre el dataset de entrenamiento, la composicion de las imagenes, el numero de pasos, la tasa de aprendizaje, el rango del LoRA ni si se aplicaron tecnicas como regularizacion o captions automaticos. Tampoco se documenta si el ajuste se realizo sobre el modelo completo o sobre una variante destilada. La unica innovacion tecnica reseñable es el propio uso del formato LoRA, que permite distribuir el adaptador en 0,5 GB en lugar de replicar los pesos completos del modelo base.
+El token disparador `jhvkp7` se utilizo en las leyendas de entrenamiento y se recomienda incluirlo en el prompt, aunque el adaptador tambien puede influir en la generacion si se carga sin el token. No se especifica en la informacion disponible el rango del LoRA, la tasa de aprendizaje, el optimizador, la resolucion de entrenamiento ni si se aplicaron tecnicas de regularizacion o aumento de datos. Tampoco se documenta el numero de tokens ni la composicion del dataset mas alla de las 55 imagenes.
 
 ## Capacidades
 
-- Generacion de imagenes texto a imagen condicionada por la palabra de activacion `jhvkp7`.
-- Especializacion de un concepto, sujeto o estilo concreto sobre el modelo base Krea-2.
-- Compatibilidad con el ecosistema Diffusers y con ComfyUI mediante el modelo base declarado.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni procesamiento de lenguaje natural.
-- No se documentan capacidades multilingues ni modos especiales como thinking, vision o audio.
-- No se documenta soporte de inpainting, outpainting, controlnet ni edicion de imagen.
+- Generacion de retratos fotorrealistas con identidad facial consistente del sujeto entrenado.
+- Reproduccion de texturas de piel realistas, poros, imperfecciones sutiles y detalles oculares.
+- Variedad de expresiones faciales: neutra, sonrisa candida y retratos expresivos.
+- Versatilidad de vestuario: ropa tradicional india (saree), ropa casual y fotografia editorial.
+- Composiciones flexibles: primer plano, medio cuerpo y cuerpo completo.
+- Adaptacion a distintos entornos, iluminaciones y angulos de camara dentro de los limites del entrenamiento.
+- Compatibilidad con el ecosistema Krea 2: Krea 2 RAW como base principal y pruebas experimentales con Krea 2 Turbo y variantes como Krea2-SAT-DirtyRealism.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues en el sentido de un LLM; es exclusivamente un modelo texto-a-imagen.
 
 ## Casos de uso
 
-- Prototipado de estilos visuales: aplicar el LoRA sobre Krea-2 para generar variaciones de un concepto concreto durante la fase de exploracion creativa, aprovechando el bajo peso del adaptador para iterar rapido.
-- Generacion de material grafico para blogs o redes: producir imagenes de un sujeto o estetica determinada invocando `jhvkp7` en el prompt, con la ventaja de que el adaptador se carga y descarga sin tocar los pesos base.
-- Pruebas de pipelines de difusion: usar el LoRA como caso de prueba en la integracion de Diffusers o ComfyUI, verificando la carga de adaptadores y la activacion por trigger word.
-- Investigacion sobre LoRA: emplearlo como ejemplo reproducible de ajuste fino de bajo rango sobre un modelo texto a imagen, comparando el efecto del adaptador frente al modelo base sin ajustar.
-- Creacion de datasets sinteticos: generar un conjunto de imagenes coherentes de un concepto concreto para alimentar posteriores etapas de entrenamiento o evaluacion.
-- Demostraciones y talleres: ilustrar en formacion tecnica como funciona un LoRA de texto a imagen, dado su tamano reducido y su licencia permisiva.
+- Retratos fotograficos sinteticos: generar retratos de estudio con iluminacion difusa y fondo neutro usando el token `jhvkp7` y una fuerza de LoRA de 0,8, aprovechando la consistencia de identidad entrenada.
+- Fotografia editorial de moda: producir imagenes de estilo editorial con vestuario contemporaneo o tradicional indio, manteniendo rasgos faciales estables entre tomas.
+- Contenido audiovisual y previsualizacion: crear storyboards o frames de referencia con un rostro consistente para proyectos creativos que requieran repetibilidad de identidad.
+- Pruebas de concepto en investigacion de personalizacion: evaluar tecnicas de LoRA de identidad, comparando la deriva de identidad entre angulos y niveles de fuerza del adaptador.
+- Generacion de variaciones controladas: explorar cambios de vestuario, iluminacion y encuadre manteniendo el mismo sujeto, util para catalogos visuales o moodboards.
+- Experimentacion con checkpoints alternativos: probar el adaptador sobre Krea 2 Turbo o variantes derivadas para medir la transferibilidad del LoRA entre checkpoints arquitectonicamente compatibles.
+- Docencia y divulgacion sobre difusion: demostrar el funcionamiento de un LoRA de personaje con un caso documentado de 1.200 pasos y 55 imagenes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas como FID, CLIP score, evaluaciones humanas ni comparaciones cuantitativas con otros adaptadores.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que las caracteristicas descritas son objetivos de entrenamiento y no garantias de rendimiento verificadas de forma independiente. Los criterios de evaluacion sugeridos por el autor son la semejanza facial, la textura de piel natural, la adherencia al prompt, la flexibilidad de expresion, el rendimiento en multiples angulos y la generalizacion a fondos y vestuarios no vistos, pero no se aportan metricas cuantitativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador; depende enteramente del modelo base Krea-2, cuyos requisitos no se documentan en la informacion proporcionada.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; el adaptador en si ocupa 0,5 GB, pero la inferencia requiere cargar el modelo base completo.
-- Opciones de despliegue: Diffusers (libreria declarada) y ComfyUI (por el modelo base Comfy-Org/Krea-2). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion de imagen.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma especifica; depende del checkpoint base Krea 2 y de la precision de carga. El adaptador LoRA en si ocupa una fraccion del repositorio de 0,9 GB.
+- GPU recomendadas: no disponible en la informacion proporcionada; el requisito real lo marca el checkpoint base Krea 2, no el LoRA.
+- Compatibilidad con GPU de consumo: no confirmada; depende del checkpoint base y de la cuantizacion aplicada al mismo.
+- Opciones de despliegue: flujos de inferencia compatibles con Krea 2 y cargadores de LoRA para Krea 2; la libreria declarada en Hugging Face es diffusers. Musubi Tuner se menciona como framework de entrenamiento, no necesariamente de inferencia.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| baahu129/jhanvi | LoRA sobre Krea-2 | no disponible | no aplica | MIT | Hugging Face, 0 descargas |
-| Adaptadores LoRA de la comunidad sobre Krea-2 | LoRA | no disponible | no aplica | variable | Hugging Face |
-| Modelos texto a imagen completos (familia Stable Diffusion) | Difusion | no disponible en esta ficha | no aplica | variable | Hugging Face |
-
-No se dispone de datos de rendimiento ni de comparativas cuantitativas con alternativas concretas en la informacion proporcionada.
+No disponible. La informacion proporcionada no incluye otros LoRA de personaje comparables ni datos de rendimiento que permitan una comparacion rigurosa. Como referencia estructural, este adaptador se posiciona frente a otros LoRA de identidad del ecosistema Krea 2 y frente a adaptadores equivalentes para otras familias de difusion, pero no se dispone de cifras para contrastar.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta el dataset de entrenamiento, por lo que se desconocen los sesgos presentes en el adaptador.
-- Riesgo de alucinacion visual y de artefactos propios de los modelos de difusion, agravado por la falta de evaluacion publicada.
-- El adaptador solo funciona correctamente si se usa la palabra de activacion `jhvkp7`; sin ella, el efecto del LoRA puede ser nulo o impredecible.
-- La calidad final depende del modelo base Comfy-Org/Krea-2, cuyas caracteristicas y limitaciones no se detallan.
-- No se documentan limitaciones de idioma ni de contexto, aunque al ser un modelo de imagen el prompt textual se procesa mediante el codificador de texto del modelo base.
-- La licencia MIT permite uso comercial del adaptador, pero deben verificarse por separado los terminos del modelo base Krea-2 antes de desplegarlo en produccion.
-- Repositorio sin descargas ni likes y con model card minima: no hay evidencia de validacion por parte de la comunidad.
-- No se especifican requisitos de hardware ni versiones de Diffusers compatibles, lo que puede provocar fallos de carga si la version del modelo base no coincide.
+- La semejanza facial puede variar segun el prompt, el checkpoint y la fuerza del LoRA.
+- Las poses complejas y los angulos de camara extremos pueden introducir deriva de identidad.
+- Una fuerza de LoRA excesiva puede reducir la flexibilidad del prompt.
+- Las diferencias entre variantes de Krea 2 pueden afectar a la calidad de la imagen.
+- Las imagenes generadas pueden contener detalles irreales o artefactos visuales.
+- Es un proyecto no oficial y no esta afiliado, autorizado ni respaldado por Janhvi Kapoor.
+- Las imagenes generadas deben identificarse como contenido sintetico y no presentarse como fotografias autenticas, declaraciones publicas o respaldos.
+- Prohibido su uso para suplantacion enganosa, fraude, acoso o imagenes intimas no consentidas.
+- El usuario es responsable de cumplir las leyes aplicables, los derechos de imagen, los permisos sobre los datos de entrenamiento y los terminos de licencia del modelo base.
+- Aunque el adaptador se distribuye bajo licencia MIT, el checkpoint base Krea 2 tiene sus propios terminos que condicionan el uso comercial.
+- El conjunto de entrenamiento es reducido (55 imagenes) y el modelo no ha sido evaluado de forma independiente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/baahu129/jhanvi
-- Archivos del repositorio: https://huggingface.co/baahu129/jhanvi/tree/main
-- Modelo base: https://huggingface.co/Comfy-Org/Krea-2
+- Repositorio en Hugging Face: https://huggingface.co/baahu129/jhanvi
+- Modelo base referenciado: Comfy-Org/Krea-2
+- Framework de entrenamiento: Musubi Tuner (no se proporciona URL en la informacion disponible)
+- Imagenes de muestra: incluidas en la model card del repositorio de Hugging Face

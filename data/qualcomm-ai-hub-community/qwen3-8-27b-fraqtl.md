@@ -2,107 +2,115 @@
 
 ## Resumen
 
-Qwen3.8-27B-fraQtl es una cuantización Q4_0 en formato GGUF del modelo base Qwen/Qwen3.8-27B, publicada por el contribuidor fraQtl bajo el espacio de comunidad qualcomm-ai-hub-community. El modelo conserva la licencia Apache 2.0 del original y está pensado para inferencia con llama.cpp y derivados (Ollama, LM Studio, etc.). Su rasgo diferencial no es el modelo en sí, sino el método de cuantización: en lugar de redondeo al vecino más cercano (RTN), emplea redondeo GPTQ ponderado por Hessiana con una importance matrix construida a partir de conversaciones de chat y de uso de herramientas renderizadas con la plantilla de chat de Qwen.
+Qwen3.8-27B-fraQtl es una cuantización GGUF Q4_0 del modelo base Qwen/Qwen3.8-27B, publicada por el colectivo qualcomm-ai-hub-community con la conversión a cargo del contribuidor fraQtl. El modelo original es un transformer denso de 27.320.697.856 parámetros (aproximadamente 27,3 mil millones) desarrollado por el equipo Qwen, orientado a generación de texto conversacional y uso de herramientas. Esta ficha describe la variante cuantizada, no el modelo base en precisión completa.
 
-El resultado, según la model card, es una mayor fidelidad al modelo original que la cuantización Q4_0 de referencia publicada por unsloth, manteniendo exactamente el mismo tamaño de archivo (16.056.478.528 bytes frente a 16.056.478.688 del comparador, 160 bytes menos). Sobre MMLU-Pro completo (12.032 preguntas), el archivo cambia 1.213 respuestas del original frente a 1.555 del comparador, y rompe 380 respuestas correctas frente a 473.
+La relevancia de esta publicación no reside en el modelo subyacente, sino en el método de cuantización empleado: en lugar del redondeo al vecino más cercano (round-to-nearest) habitual en las conversiones Q4_0, se aplica un redondeo GPTQ ponderado por Hessiana (Frantar et al., 2022) con una matriz de importancia derivada de conversaciones de chat y uso de herramientas renderizadas con la plantilla de chat propia de Qwen. El autor reporta que este enfoque preserva mejor el comportamiento del modelo original que la conversión Q4_0 de referencia de unsloth, con métricas de divergencia KL y de cambio de respuestas en MMLU-Pro y BFCL v4 live.
 
-El modelo tiene 27.320.697.856 parámetros y ocupa 16,1 GB en el repositorio. Está etiquetado como text-generation, sin capacidades multimodales declaradas, y no se especifican los idiomas soportados en la información disponible.
+El resultado es un fichero GGUF de 16.056.478.528 bytes (unos 16,1 GB) que cabe en GPUs de consumo con 24 GB de VRAM y que, según las mediciones del autor, rompe menos respuestas correctas del modelo original que la alternativa Q4_0 de unsloth, manteniendo un nivel equivalente en tool calling. La licencia es Apache 2.0, heredada del modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen3.8-27B; la model card no detalla arquitectura) |
-| Parámetros totales | 27.320.697.856 |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Q4_0 (GGUF, llama.cpp) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer denso (modelo base Qwen3.8-27B); incluye un bloque MTP (multi-token prediction) que no se usa en la puntuación de siguiente token |
+| Parametros totales | 27.320.697.856 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q4_0 (unico fichero publicado); mapa de tipos de tensor fijado al de unsloth Q4_0 |
+| Idiomas soportados | No disponible en la informacion proporcionada |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo único Qwen3.8-27B-fraQtl-Q4_0.gguf) |
+| Formato de pesos | GGUF (Qwen3.8-27B-fraQtl-Q4_0.gguf) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base Qwen3.8-27B en la documentación proporcionada; la model card de esta cuantización se centra exclusivamente en el proceso de cuantización y en la evaluación de fidelidad respecto al original. No se detallan número de tokens de entrenamiento, composición del dataset, ni si hubo RLHF o DPO en el modelo base.
+El modelo base Qwen3.8-27B es un transformer denso de aproximadamente 27,3 mil millones de parámetros. La model card de esta variante no detalla la composición del dataset de preentrenamiento, el número de tokens, ni las etapas de alineación (RLHF/DPO) del modelo original; esa información correspondería a la model card de Qwen/Qwen3.8-27B, que no forma parte de la información proporcionada. La model card sí menciona la presencia de un bloque MTP (multi-token prediction) con 15 tensores, byte-idéntico entre este fichero y el de unsloth, que se elimina antes de la puntuación de siguiente token porque no interviene en ella.
 
-La innovación técnica de este repositorio reside en el método de cuantización: se aplica redondeo GPTQ ponderado por Hessiana (Frantar et al., 2022) en lugar de round-to-nearest, con una importance matrix derivada de una mezcla de calibración de conversaciones de chat y de uso de herramientas, renderizadas con la plantilla de chat propia de Qwen. Todos los tensores se fijan al mapa de tipos Q4_0 de unsloth, de modo que el archivo resultante tiene los mismos bytes que el comparador. El build se validó con una puerta de calidad sobre la mitad par de MMLU-Pro (6.020 preguntas) que se mantuvo sellada hasta que el build la superó.
+La innovación técnica de esta publicación es el procedimiento de cuantización. En lugar del redondeo al vecino más cercano, se emplea redondeo GPTQ ponderado por Hessiana con una matriz de importancia construida a partir de una mezcla de calibración de conversaciones de chat y de uso de herramientas, renderizadas con la plantilla de chat de Qwen. Todos los tensores se fijan al mapa de tipos Q4_0 de unsloth, de modo que el fichero resultante ocupa los mismos bytes (de hecho, 160 bytes menos: 16.056.478.528 frente a 16.056.478.688). El autor reporta que el bloque MTP se eliminó de los tres ficheros comparados (este, unsloth Q4_0 y bf16) antes de puntuar.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline text-generation, etiqueta conversational).
-- Uso de herramientas (tool calling / function calling): evaluado con BFCL v4 live sobre 2.251 prompts en modo greedy y con thinking desactivado.
-- Razonamiento y conocimiento general: evaluado con MMLU-Pro en modo thinking off y respuesta de primera letra.
-- Modo thinking: la model card menciona explícitamente la configuración "thinking off" en sus evaluaciones, lo que implica que el modelo base dispone de un modo de razonamiento con etiquetas think, aunque esta cuantización no documenta su comportamiento en ese modo.
+- Generación de texto conversacional multi-turno, heredada del modelo base Qwen3.8-27B.
+- Razonamiento y conocimiento general, evaluados mediante MMLU-Pro (12.032 preguntas) con el modo thinking desactivado.
+- Tool calling / function calling, evaluado con BFCL v4 live (2.251 prompts en vivo, decodificación greedy, thinking off).
+- Modo thinking: la model card indica explícitamente que las evaluaciones se realizaron con "thinking off", lo que implica que el modelo base dispone de un modo de razonamiento activable; esta variante cuantizada conserva la arquitectura, aunque el autor no mide el rendimiento con thinking activado.
 - Capacidades multilingües: no disponibles en la información proporcionada.
-- Visión, audio u otras modalidades: no disponibles; la model card indica explícitamente "Text model only".
+- Visión y audio: no disponibles; la model card declara explícitamente "Text model only".
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo con GPU de consumo: al ser un GGUF Q4_0 de 16 GB, puede ejecutarse con llama.cpp u Ollama en equipos con 16-24 GB de VRAM o con offload parcial a CPU, lo que permite prototipar con un modelo de 27B sin infraestructura de datacenter.
-- Agentes con tool calling en entornos con recursos limitados: la evaluación BFCL v4 live muestra un rendimiento a la par del Q4_0 de unsloth (1.756 frente a 1.743 en total, con 64 llamadas rotas frente a 85), lo que lo hace adecuado para pipelines de agentes que invocan APIs externas en hardware modesto.
-- Evaluación comparativa de métodos de cuantización: el repositorio incluye resultados reproducibles (sha256 del archivo, conjunto MMLU-Pro completo, prueba de McNemar apareada) que sirven como referencia para investigadores que comparan GPTQ frente a RTN en modelos de ~27B.
-- Asistente conversacional multi-turno autoalojado: la calibración incluye conversaciones de chat renderizadas con la plantilla de Qwen, lo que preserva el comportamiento conversacional del original en un archivo de 16 GB apto para despliegues on-premise con requisitos de privacidad.
-- Generación de texto en pipelines por lotes: al ser un GGUF compatible con llama.cpp, puede integrarse en flujos de procesamiento por lotes en CPU o GPU mixtas donde no se dispone de vLLM ni de GPUs de datacenter.
-- Base para ajuste fino o destilación con recursos limitados: un Q4_0 de 16 GB permite experimentar con técnicas de post-entrenamiento ligero o evaluación de prompts sobre un modelo de 27B en una sola máquina.
+- Despliegue local de un asistente conversacional de 27B en una GPU de consumo: el fichero Q4_0 de 16,1 GB cabe en tarjetas con 24 GB de VRAM (RTX 3090, RTX 4090) y permite ejecutar un modelo de esta escala en estación de trabajo sin GPU de datacenter, usando llama.cpp.
+- Automatización de tool calling en producción: la model card reporta un resultado de nivel equivalente a unsloth Q4_0 en BFCL v4 live (1.756 puntos frente a 1.743, dentro del margen preestablecido del 2 %), lo que lo hace apto para pipelines de agentes que invocan APIs externas mediante function calling.
+- Evaluación comparativa de métodos de cuantización: el repositorio incluye métricas reproducibles (KL de siguiente token sobre 144 ventanas congeladas, MMLU-Pro completo, BFCL v4 live) que permiten a un investigador contrastar GPTQ ponderado por Hessiana frente a round-to-nearest en un modelo de 27B.
+- Sustitución de un modelo en bf16 por una versión cuantizada en entornos con restricciones de memoria: el autor mide que esta variante cambia 1.213 respuestas de 12.032 en MMLU-Pro frente a 1.555 de unsloth Q4_0, lo que reduce el impacto de la cuantización en tareas de conocimiento.
+- Prototipado de asistentes con razonamiento desactivado: al estar evaluado con thinking off, es adecuado para aplicaciones de baja latencia donde no se requiere cadena de razonamiento explícita.
+- Investigación sobre fidelidad de cuantizaciones: las ventanas de evaluación separadas en "task" (instrucciones y tool calling) y "general" (conocimiento y razonamiento) permiten estudiar cómo afecta la cuantización a distintos tipos de tarea de forma desagregada.
 
 ## Benchmarks y rendimiento
 
-Resultados de MMLU-Pro (12.032 preguntas, thinking off, respuesta de primera letra, todos los archivos verificados por sha256 y puntuados en la misma ejecución):
+Los datos siguientes provienen de la model card del autor y comparan este fichero con la cuantización Q4_0 de unsloth y con el modelo original en bf16. No se han incluido cifras no publicadas en la información disponible.
 
-| Archivo | Bytes | Respuestas cambiadas vs original (mitad par) | Cambiadas (total 12.032) | Respuestas correctas rotas (total) | Correctas (total) |
+MMLU-Pro (12.032 preguntas, thinking off, respuesta de primera letra, todos los ficheros verificados por sha256 y puntuados en la misma ejecución):
+
+| Fichero | Bytes | Respuestas cambiadas vs original (mitad par, sellada) | Cambiadas (todas, 12.032) | Respuestas correctas rotas (todas) | Correctas (todas) |
 |---|---|---|---|---|---|
-| Original bf16 (Qwen/Qwen3.8-27B) | — | — | — | — | 7.590 |
+| Original bf16 | — | — | — | — | 7.590 |
 | unsloth Q4_0 | 16.056.478.688 | 789 | 1.555 | 473 | 7.475 |
 | fraQtl Q4_0 (este repo) | 16.056.478.528 | 605 | 1.213 | 380 | 7.483 |
 
-Prueba de McNemar exacta, bilateral, apareada frente a unsloth Q4_0: mitad par 227 solo-nuestros frente a 411 solo-suyos, p = 3 × 10⁻¹³; total 477 frente a 819, p = 1,6 × 10⁻²¹. En respuestas correctas no hay diferencia significativa.
+Comparación pareada frente a unsloth Q4_0 (McNemar exacto, bilateral): mitad par 227 solo-nuestros frente a 411 solo-suyos, p = 3 × 10⁻¹³; todas las preguntas 477 frente a 819, p = 1,6 × 10⁻²¹. En respuestas correctas no hay diferencia significativa.
 
-Resultados de tool calling con BFCL v4 live (bfcl-eval, 2.251 prompts live, greedy, thinking off):
+BFCL v4 live (bfcl-eval, 2.251 prompts en vivo, greedy, thinking off):
 
-| Archivo | Total | Llamadas rotas vs original |
+| Fichero | Total | Rotas vs original |
 |---|---|---|
 | Original bf16 | 1.776 | — |
 | unsloth Q4_0 | 1.743 | 85 |
 | fraQtl Q4_0 (este repo) | 1.756 | 64 |
 
-Comparación apareada frente a unsloth Q4_0 (cota inferior unilateral al 95 %): total +13 [−7,1]; llamadas a herramientas con cota inferior −21,6 frente a un margen permitido de −22,2 (nivel, dentro del margen); rechazos +22 [+6,6]. El autor califica el resultado como "nivel en tool calling, no una ganancia".
+Comparación pareada frente a unsloth Q4_0 (cota inferior unilateral al 95 %): total +13 [−7,1]; llamadas a herramientas con cota inferior −21,6 frente a un margen permitido de −22,2 (nivel, dentro del margen); rechazos +22 [+6,6]. El autor califica el resultado como de nivel en tool calling, no como una mejora.
+
+Divergencia KL de siguiente token frente al original bf16 sobre 144 ventanas de texto congeladas (task = instrucciones + tool calling; general = conocimiento + razonamiento), bootstrap pareado, intervalos al 95 %:
+
+| Fichero | Comparado con | Cambio KL task [IC 95 %] | KL task (este vs comparado) | Cambio KL general [IC 95 %] | KL general (este vs comparado) | Ventanas con menor KL (task / general) |
+|---|---|---|---|---|---|---|
+| Q4_0 c19ade13, 16.056.478.528 B | unsloth Q4_0 ede16c7b, 16.056.478.688 B | −35,6 % [−39,4; −31,8] | 0,131 vs 0,204 | −9,9 % [−14,0; −5,5] | 0,0151 vs 0,0168 | 74/80 · 42/64 |
+
+El autor advierte que la KL task es alta en ambos ficheros para este modelo y que debe leerse el cambio, no el nivel absoluto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 16 GB solo para los pesos en Q4_0; con overhead de contexto y caché KV, se recomienda prever 18-24 GB para ventanas de contexto moderadas.
-- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 (24 GB) para carga completa en una sola GPU; A100 40 GB, H100 o L40S para despliegues con contexto largo o concurrencia.
-- GPU de consumo: sí, cabe en GPUs de 24 GB (RTX 4090, RTX 3090, RTX A6000). En GPUs de 16 GB (RTX 4080, RTX 4070 Ti Super) requeriría offload parcial de capas a CPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF. No es compatible directamente con vLLM ni TGI en su formato GGUF Q4_0 sin conversión previa.
-- Latencia y throughput: no disponibles; la model card indica explícitamente "not measured on device".
+- VRAM estimada para inferencia: el fichero GGUF ocupa 16.056.478.528 bytes (unos 16,1 GB); con overhead de contexto y caché KV, se recomienda un margen de 2 a 4 GB adicionales según la longitud de contexto configurada.
+- GPU recomendadas: el fichero cabe en GPUs de consumo con 24 GB de VRAM (RTX 3090, RTX 4090) y en GPUs de datacenter (A100 40/80 GB, H100). En GPUs con 16 GB de VRAM no cabe en su totalidad y requeriría offloading parcial a CPU.
+- Cabe en consumer GPU: sí, en tarjetas con 24 GB o más. En tarjetas de 12 GB o 16 GB solo mediante descarga parcial de capas a RAM del sistema.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF, etiqueta q4_0 y llama.cpp en el repositorio); otros runners compatibles con GGUF no están confirmados en la información proporcionada. La model card no menciona vLLM, TGI, Ollama ni motores específicos más allá de llama.cpp.
+- Latencia y throughput: no disponibles. El autor indica explícitamente que el modelo no se ha medido en dispositivo ("Not measured on device").
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Formato / cuantización | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| Qwen3.8-27B-fraQtl (este repo) | 27,3 B | GGUF Q4_0, 16,06 GB | no disponible | Apache 2.0 | 1.213 respuestas cambiadas en MMLU-Pro; 1.756 en BFCL v4 live |
-| unsloth Q4_0 de Qwen3.8-27B | 27,3 B | GGUF Q4_0, 16,06 GB | no disponible | Apache 2.0 | 1.555 cambiadas en MMLU-Pro; 1.743 en BFCL v4 live |
-| Qwen/Qwen3.8-27B (original) | 27,3 B | bf16 (safetensors) | no disponible | Apache 2.0 | 7.590 correctas en MMLU-Pro; 1.776 en BFCL v4 live |
+| Modelo | Parametros | Contexto | Cuantizacion | MMLU-Pro (correctas / 12.032) | BFCL v4 live (total) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| fraQtl Q4_0 (este repo) | 27,3 B | No disponible | Q4_0 GPTQ-Hessiana, 16,06 GB | 7.483 | 1.756 | Apache 2.0 | Hugging Face, GGUF |
+| unsloth Q4_0 | 27,3 B | No disponible | Q4_0 round-to-nearest, 16,06 GB | 7.475 | 1.743 | Apache 2.0 | Hugging Face, GGUF |
+| Qwen3.8-27B bf16 (original) | 27,3 B | No disponible | bf16 | 7.590 | 1.776 | Apache 2.0 | Hugging Face |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
+La comparativa se limita a las tres variantes medidas por el autor en la misma ejecución. No se dispone en la información proporcionada de datos de otros modelos de tamaño similar (por ejemplo, de otras familias de 27B) que permitan una comparación cruzada fiable.
 
 ## Limitaciones y advertencias
 
-- La model card declara explícitamente que las mediciones se hicieron sobre MMLU-Pro y BFCL v4 live con un único build del archivo, y que no se midió en dispositivo; el rendimiento real en producción puede diferir.
-- Modelo solo de texto: no hay soporte de visión ni audio.
-- No se especifican los idiomas soportados; el comportamiento multilingüe del modelo base no está documentado en esta ficha.
-- No se detalla la longitud de contexto del modelo base; planificar despliegues con contexto largo requiere consultar la documentación de Qwen3.8-27B.
-- La cuantización Q4_0 introduce degradación respecto al original: 1.213 respuestas cambiadas y 380 respuestas correctas rotas sobre 12.032 preguntas de MMLU-Pro, y 64 llamadas a herramientas rotas sobre 2.251 prompts de BFCL v4 live.
-- El resultado en tool calling se declara "nivel" respecto a unsloth Q4_0, no una mejora; la cota inferior del total (+13 [−7,1]) incluye el cero.
-- Riesgo de alucinación inherente al modelo base: no cuantificado en la información disponible.
-- Sesgos conocidos: no documentados en la información proporcionada.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.8-27B y de la licencia del runtime (llama.cpp) por separado.
-- El repositorio tiene 420 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el 2026-11-30; se trata de una contribución de comunidad sin el respaldo directo del equipo de Qwen.
+- Solo se ha publicado un único fichero Q4_0; no hay variantes Q5, Q6, Q8 ni bf16 en este repositorio, lo que limita el ajuste fino entre calidad y tamaño.
+- El autor advierte que la KL de tarea es alta en ambos ficheros Q4_0 para este modelo; debe interpretarse la mejora relativa, no el valor absoluto.
+- Las mediciones se realizaron con thinking desactivado; no hay datos sobre el comportamiento con el modo de razonamiento activado.
+- El modelo no se ha medido en dispositivo ("Not measured on device"): no hay cifras de latencia, throughput ni consumo energético.
+- Es un modelo solo de texto ("Text model only"); no soporta visión ni audio.
+- No se dispone de información sobre idiomas soportados ni sobre sesgos conocidos del modelo base en esta model card.
+- Riesgo de alucinación: inherente a los modelos de lenguaje; la cuantización Q4_0 puede incrementarlo ligeramente, aunque el autor reporta menor tasa de respuestas alteradas que la alternativa de unsloth.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar los términos del modelo base Qwen/Qwen3.8-27B, que no se detallan en esta model card.
+- El bloque MTP se elimina antes de la puntuación y no interviene en la generación de siguiente token; no debe esperarse decodificación especulativa basada en MTP con este fichero.
+- El repositorio tiene 0 likes y 939 descargas en el momento de la consulta; es una publicación reciente (creada el 30 de noviembre de 2026) sin validación independiente más allá de las métricas del propio autor.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/qualcomm-ai-hub-community/Qwen3.8-27B-fraQtl
-- Repositorio canónico del contribuidor: https://huggingface.co/fraQtl/Qwen3.8-27B-GGUF
+- Repositorio canónico del conversor y receipts completos: https://huggingface.co/fraQtl/Qwen3.8-27B-GGUF
+- Imagen del repositorio canónico: https://huggingface.co/fraQtl/Qwen3.8-27B-GGUF/resolve/main/Qwen3.8-27B-GGUF.png
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Imagen de la model card: https://huggingface.co/fraQtl/Qwen3.8-27B-GGUF/resolve/main/Qwen3.8-27B-GGUF.png
-- Referencia del método de cuantización: Frantar et al., 2022 (GPTQ), https://arxiv.org/abs/2210.17323
-- Formato GGUF / llama.cpp: https://github.com/ggerganov/llama.cpp

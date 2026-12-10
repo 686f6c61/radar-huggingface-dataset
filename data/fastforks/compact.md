@@ -2,117 +2,121 @@
 
 ## Resumen
 
-Real-ESRGAN Compact es una implementación del modelo SRVGGNetCompact (Wang et al.) para superresolución y restauración de imágenes en ciegas, distribuida a través del repositorio `fastforks/compact`. Se trata de una red convolucional de estilo VGG compacta: convoluciones 3x3 con PReLU a la resolución de entrada, un único pixel-shuffle hasta la resolución de salida y suma de la entrada reescalada por vecino más cercano. El checkpoint principal, `realesr-general-x4v3`, cuenta con 32 convoluciones, 64 canales y aproximadamente 1,2 millones de parámetros.
+Real-ESRGAN Compact es un modelo de superresolución y restauración de imagen basado en la arquitectura SRVGGNetCompact (Wang et al.), una red convolucional de estilo VGG muy compacta que realiza upscaling ciego (blind super-resolution) de imágenes RGB reales degradadas. El modelo aquí empaquetado, `realesr-general-x4v3`, es el modelo general x4 de Real-ESRGAN: 32 convoluciones de 64 canales, aproximadamente 1,2 millones de parámetros, entrenado con degradaciones sintéticas del mundo real. El repositorio `fastforks/compact` no contiene pesos propios: es una model card que documenta cómo fastforks descarga los pesos originales de los autores y los verifica mediante SHA-256.
 
-El modelo resuelve el problema de la superresolución realista (no bicúbica): está entrenado con degradaciones sintéticas que imitan las condiciones del mundo real, lo que permite restaurar fotografías con ruido, compresión o desenfoque y multiplicar su resolución por 4. Su tamaño reducido (1,2 M de parámetros) lo hace especialmente adecuado para despliegue en hardware modesto, incluso GPU de consumo, con latencias del orden de decenas de milisegundos por imagen de 512x512.
+La relevancia actual radica en su extrema ligereza y velocidad: con solo 1,2 M de parámetros procesa una imagen de 512x512 en 24-42 ms según el backend, con un pico de memoria de unos 125-157 MiB. Esto lo hace adecuado para restauración de imágenes en producción con requisitos de latencia estrictos, incluso en GPU de consumo. El paquete `fastforks` ofrece dos backends (`portable` y `kernels`) y soporta procesamiento por teselas (`tile=`) para imágenes grandes, replicando el comportamiento de ComfyUI.
 
-Este repositorio es únicamente una model card: no aloja pesos. La librería `fastforks` descarga los pesos originales desde los enlaces del autor y verifica su integridad mediante SHA-256. Está marcado como tier experimental y su relevancia actual reside en ofrecer una vía de ejecución optimizada (backend `kernels`, `torch.compile`, TensorRT) de un modelo clásico de restauración con paridad numérica verificada frente al código original.
+El modelo es experimental según la propia model card, está publicado bajo licencia BSD-3-Clause y su uso comercial está permitido. No es un modelo de lenguaje: es un modelo image-to-image de restauración, por lo que las capacidades de texto, razonamiento, código o tool calling no aplican.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SRVGGNetCompact (CNN VGG-style con PReLU y pixel-shuffle) |
-| Parametros totales | ~1,2 M (realesr-general-x4v3: 32 convs, 64 canales) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen) |
-| Tipos de cuantizacion | no disponible (ejecución en fp16 y fp32) |
+| Arquitectura | SRVGGNetCompact (VGG-style, convoluciones 3x3 con PReLU, pixel-shuffle + entrada reescalada nearest) |
+| Parametros totales | ~1,2 M (32 convs, 64 canales) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de imagen); entrada de cualquier H x W >= 1 |
+| Tipos de cuantizacion | fp32, fp16 (por defecto en GPU); no se documentan otras |
 | Idiomas soportados | no aplica (modelo de imagen) |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | `.pth` (checkpoint PyTorch, alojado por el autor original) |
+| Formato de pesos | `.pth` (checkpoint PyTorch original de los autores); no se alojan pesos en el repo |
+| Escala de salida | x4 (modelo `realesr-general-x4v3`) |
+| Backends | `portable`, `kernels` |
+| Pipeline | image-to-image |
+| Libreria | fastforks |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura SRVGGNetCompact es una red convolucional totalmente feed-forward de tipo VGG compacta. Procesa la imagen de entrada a su resolución original mediante convoluciones 3x3 con activación PReLU, aplica un único pixel-shuffle para alcanzar la escala de salida (x4 en el checkpoint `realesr-general-x4v3`) y suma la entrada reescalada por vecino más cercano como conexión residual. La implementación `load(path)` de fastforks admite otros checkpoints Compact con cualquier escala, número de canales y profundidad.
+SRVGGNetCompact es una red convolucional puramente feed-forward: una pila de 32 convoluciones 3x3 con activación PReLU operando a la resolución de entrada, seguida de un pixel-shuffle que eleva la resolución al factor de escala, más una suma con la entrada reescalada mediante interpolación nearest. Con 64 canales y ~1,2 M de parámetros, es órdenes de magnitud más pequeña que las arquitecturas basadas en GAN con bloques residuales densos, lo que explica su baja latencia. El método `load(path)` permite cargar otros checkpoints Compact con cualquier escala, número de canales y profundidad.
 
-El entrenamiento sigue el esquema de Real-ESRGAN: degradaciones sintéticas que emulan condiciones del mundo real sobre imágenes de alta resolución. Los datos de entrenamiento documentados son DF2K (DIV2K, 1000 imágenes 2K de NTIRE 2017, más Flickr2K, 2650 imágenes 2K de Flickr usadas en EDSR) junto con imágenes HR de OutdoorSceneTraining (OST, de SFTGAN), todo ello con las degradaciones sintéticas de Real-ESRGAN. La model card indica que los datos específicos del modelo general v3 no se detallan más allá de esta composición. No se documenta uso de RLHF ni DPO (no aplica a esta tarea).
-
-La innovación técnica destacable no está en la arquitectura (clásica y bien conocida) sino en la infraestructura de ejecución: backend `portable` y backend `kernels` con paridad numérica verificada frente al código original (en CPU fp32, diferencia máxima absoluta ≤ 1e-06; en GPU fp16, error medio ≤ 0,00093 y p99 ≤ 0,004). Se documenta también soporte de `torch.compile` y TensorRT fp16.
+El entrenamiento sigue el protocolo de Real-ESRGAN: datos de alta resolución DF2K (DIV2K, 1000 imágenes 2K del NTIRE 2017, más Flickr2K, 2650 imágenes 2K) y OutdoorSceneTraining (OST, de SFTGAN), a los que se aplican degradaciones sintéticas del mundo real (desenfoque, ruido, compresión JPEG, etc.) para lograr superresolución ciega. El modelo general v3 no detalla más su composición de datos. No se documenta RLHF ni DPO (no aplica). La innovación destacable es la eficiencia: paridad numérica con el código original (diferencia máxima <= 1e-06 en CPU fp32; error absoluto medio <= 0.00093 y p99 <= 0.004 en GPU fp16) y aceleración de 1,8x frente al código original con el backend `kernels`.
 
 ## Capacidades
 
-- Superresolución de imágenes x4 (escala definida por `model.scale`) con salida RGB en [0, 1].
-- Restauración de imágenes en ciegas: eliminación de ruido, compresión y desenfoque propios de degradaciones reales.
-- Procesamiento por mosaicos solapados (`tile=`) para imágenes de gran tamaño, al estilo de ComfyUI.
-- Entrada de cualquier tamaño H x W ≥ 1, redimensionada o rellenada internamente por el modelo.
+- Restauración y superresolución de imágenes RGB reales con degradaciones del mundo real (ruido, desenfoque, compresión), no solo downscaling bicúbico.
+- Upscaling x4 de una imagen RGB de entrada, con salida en [0, 1] y dimensiones `scale` x las de entrada.
+- Procesamiento por teselas solapadas (`tile=`) para imágenes de gran tamaño, al estilo de ComfyUI.
 - Carga de otros checkpoints Compact con cualquier escala, canales y profundidad mediante `load(path)`.
 - Ejecución en dos backends (`portable` y `kernels`) con selección automática del preferido según mediciones registradas.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (es un modelo de imagen puro).
+- Compatibilidad con `torch.compile` y TensorRT (exportación ONNX + engine) para reducir latencia.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo de imagen.
 
 ## Casos de uso
 
-- Restauración de fotografías antiguas o de baja calidad: el modelo aplica superresolución x4 con degradaciones realistas, adecuado para digitalizar archivos fotográficos con ruido y compresión.
-- Mejora de imágenes en pipelines de preprocesado: integrado como paso previo en flujos de visión por computador que requieren mayor resolución de entrada, con latencias de ~24-30 ms por imagen de 512x512 en RTX 5060 Ti.
-- Upscaling en aplicaciones de escritorio o web con GPU de consumo: sus 1,2 M de parámetros y ~125 MiB de memoria pico permiten ejecutarlo en tarjetas modestas, incluso en fp16.
-- Procesamiento por lotes de imágenes grandes: el modo `tile=512` permite tratar imágenes de alta resolución sin agotar memoria, dividiéndolas en mosaicos solapados.
-- Restauración de contenido generado o comprimido: útil para recuperar calidad en imágenes que han pasado por codecs agresivos o reescalados previos.
-- Integración en herramientas de edición y ComfyUI: la API `fastforks.restoration.load(...)` y el procesamiento por tiles facilitan su incorporación a nodos de restauración en flujos gráficos.
-- Despliegue de bajo coste en producción: el backend `kernels` ofrece una aceleración de 1,8x frente al código original y 1,3x frente al backend portable, con menor latencia de primera llamada (0,05 s frente a 0,20 s).
+- Restauración de fotografías de archivo y patrimonio digital: el modelo elimina ruido y artefactos de compresión de escaneos antiguos y los reescala x4, con procesamiento por teselas para imágenes de alta resolución sin agotar memoria.
+- Mejora de imágenes en pipelines de e-commerce: upscaling de fotos de producto de baja resolución a tamaño de catálogo en 24-42 ms por imagen de 512x512, lo que permite procesar lotes grandes en GPU de consumo.
+- Preprocesado para modelos de visión: restaurar imágenes degradadas antes de pasarlas a detectores u otros modelos image-to-image, mejorando la calidad de entrada con un coste computacional mínimo.
+- Restauración en tiempo casi real en aplicaciones de escritorio o web: con 11,9 ms por imagen (TensorRT fp16) y ~220 MiB de pico, es viable en GPUs de gama media y en entornos con presupuesto de memoria ajustado.
+- Generación de assets para videojuegos y contenido digital: upscaling de texturas y sprites de baja resolución a x4 con un modelo de 1,2 M de parámetros que cabe holgadamente en cualquier GPU moderna.
+- Procesamiento por lotes en servidores modestos: el bajo consumo de memoria (125-157 MiB asignados) permite ejecutar varias instancias en paralelo en una sola GPU, útil para servicios de restauración de imágenes a escala.
+- Integración en flujos de ComfyUI: el soporte de `tile=` replica el comportamiento de teselado de ComfyUI, facilitando su uso como nodo de restauración en pipelines de generación de imagen.
 
 ## Benchmarks y rendimiento
 
-Precisión en DIV2K validation (cada segunda imagen: 50 imágenes), LR bicúbico x4 -> HR, PSNR / SSIM en canal Y:
+Rendimiento medido en NVIDIA GeForce RTX 5060 Ti 16 GB (sm_120), torch 2.14.1+cu130, entrada sintética 512x512:
 
-| Variante | Dataset | Original fp32 | Original fp16 | Portable | Kernels |
-|---|---|---|---|---|---|
-| `realesr-general-x4v3` | DIV2K val (50 imgs), bicubic x4, PSNR / SSIM (Y) | 26,70 / 0,7701 | 26,70 / 0,7701 | 26,70 / 0,7701 | 26,70 / 0,7701 |
-
-Velocidad y memoria (restauración sintética 512x512, RTX 5060 Ti 16 GB, sm_120):
-
-| Modelo | Tiempo original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | vs portable | Memoria pico original (MiB) | Portable | Kernels |
-|---|---|---|---|---|---|---|---|---|
-| `realesr-general-x4v3` | 42,1 | 30,1 | 24,0 | 1,8x | 1,3x | 157 / 206 | 125 / 164 | 125 / 164 |
+| Modelo | Tiempo original fp32 | Original | Portable | Kernels | Aceleración kernels vs original | vs portable | Memoria pico asignada/reservada (MiB) original / portable / kernels |
+|---|---|---|---|---|---|---|---|
+| `realesr-general-x4v3` | – | 42,1 ms | 30,1 ms | 24,0 ms | 1,8x | 1,3x | 157/206 · 125/164 · 125/164 |
 
 Arranque y primera llamada:
 
-| Modelo | Carga original (s) | Portable (s) | Kernels (s) | Primera llamada original (s) | Portable (s) | Kernels (s) |
-|---|---|---|---|---|---|---|
-| `realesr-general-x4v3` | 0,16 | 0,40 | 0,31 | 0,20 | 0,29 | 0,05 |
+| Modelo | Carga (s) original / portable / kernels | Primera llamada (s) original / portable / kernels |
+|---|---|---|
+| `realesr-general-x4v3` | 0,16 / 0,40 / 0,31 | 0,20 / 0,29 / 0,05 |
 
 `torch.compile` y TensorRT (512x512):
 
-| Modelo | Portable | Compile | TensorRT fp16 | Kernels | Compile (cold) | ONNX + engine build | Memoria pico portable (MiB) | Compile | Kernels | TensorRT |
-|---|---|---|---|---|---|---|---|---|---|---|
-| `realesr-general-x4v3` | 30,1 ms | 22,6 ms | 11,9 ms | 24,0 ms | 3,89 s | 15,3 s | 125 / 164 | 125 / 144 | 125 / 164 | 220 / 228 |
+| Modelo | Portable | Compile | TensorRT fp16 | Kernels | Preparación compile (primera llamada en frío) | ONNX + engine build | Memoria pico (MiB) portable / compile / kernels / TensorRT |
+|---|---|---|---|---|---|---|---|
+| `realesr-general-x4v3` | 30,1 ms | 22,6 ms | 11,9 ms | 24,0 ms | 3,89 s | 15,3 s | 125/164 · 125/144 · 125/164 · 220/228 |
+
+Precisión en DIV2K validation (50 imágenes, LR bicúbico x4 -> HR, PSNR/SSIM en canal Y):
+
+| Variante | Original fp32 | Original fp16 | Portable | Portable fp32 | Kernels |
+|---|---|---|---|---|---|
+| `realesr-general-x4v3` | 26,70 / 0,7701 | 26,70 / 0,7701 | 26,70 / 0,7701 | 26,70 / 0,7701 | 26,70 / 0,7701 |
+
+Nota: el PSNR es bajo porque Real-ESRGAN está entrenado para degradaciones reales, no bicúbicas; las cifras comparan los modos de fastforks con el original, no con upscalers orientados a PSNR.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~125 MiB de memoria pico asignada (164 MiB reservada) para 512x512 en fp16 con los backends portable y kernels; ~220 MiB con TensorRT (motor + torch).
-- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA; las mediciones se realizaron en una RTX 5060 Ti 16 GB (sm_120). No se documentan requisitos para otras GPU.
-- Cabe holgadamente en GPU de consumo: 1,2 M de parámetros y ~125-164 MiB de pico lo permiten en tarjetas de gama baja con suficiente VRAM.
-- Opciones de despliegue: librería `fastforks` (`pip install fastforks`), backends `portable` y `kernels`, `torch.compile` y TensorRT fp16. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de imagen).
-- Latencia y throughput: 24,0 ms (kernels), 30,1 ms (portable) y 11,9 ms (TensorRT fp16) por imagen de 512x512; primera llamada de 0,05 s con kernels; carga del modelo de 0,31-0,40 s.
+- VRAM estimada: ~125-157 MiB de memoria asignada para 512x512 en fp16 (hasta ~228 MiB con TensorRT incluyendo engine y torch).
+- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA; probado en RTX 5060 Ti 16 GB (sm_120). Funciona en CPU en fp32 con paridad numérica.
+- Cabe en cualquier GPU de consumo: incluso GPUs con 4-8 GB de VRAM pueden ejecutarlo sobradamente.
+- Opciones de despliegue: paquete `fastforks` (`pip install fastforks`), backends `portable` y `kernels`, exportación ONNX + TensorRT, `torch.compile`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplican a modelos de imagen).
+- Latencia: 24-42 ms por imagen 512x512 según backend; 11,9 ms con TensorRT fp16. Primera llamada en frío de 0,05-0,29 s. Carga del modelo de 0,16-0,40 s.
+- Memoria en CPU: no se documenta; el modelo es lo bastante pequeño para ejecutarse en CPU en fp32.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Escala | Contexto de tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Real-ESRGAN Compact (`realesr-general-x4v3`) | ~1,2 M | x4 | Superresolución realista ciega | BSD-3-Clause | Pesos en GitHub del autor, ejecución vía fastforks |
-| Real-ESRGAN (RRDB, modelo completo) | no disponible en la información | x4 | Superresolución realista ciega | BSD-3-Clause (según repo original) | Pesos en GitHub del autor |
-| Otros upscalers PSNR-oriented (p. ej. EDSR) | no disponible en la información | x4/x2 | Superresolución bicúbica | no disponible | no disponible |
+| Modelo | Parámetros | Escala | Licencia | Uso comercial | Contexto/entrada | Notas |
+|---|---|---|---|---|---|---|
+| Real-ESRGAN Compact (`realesr-general-x4v3`) | ~1,2 M | x4 | BSD-3-Clause | Sí | Cualquier H x W >= 1 | Ultra ligero, 24-42 ms a 512x512 |
+| Real-ESRGAN (RRDBNet, x4plus) | ~16,7 M | x4 | BSD-3-Clause | Sí | Cualquier H x W | Mayor calidad potencial, mucho más pesado; no se aportan datos de benchmark en la información disponible |
+| SwinIR | no disponible en la información | x2/x4 | Apache-2.0 (según versión) | Depende | no disponible | Basado en transformers; no se aportan datos comparativos en la información disponible |
 
-No se dispone de datos de benchmarks comparativos con alternativas en la información proporcionada; la model card advierte que el PSNR de Real-ESRGAN frente a LR bicúbico es bajo por diseño, ya que está entrenado para degradaciones reales y no para maximizar PSNR.
+No se dispone de datos de benchmarks comparativos con estos modelos en la información proporcionada; los datos de PSNR/SSIM de la tabla anterior solo comparan los modos de fastforks con el código original de Real-ESRGAN.
 
 ## Limitaciones y advertencias
 
-- El repositorio no aloja pesos: la librería debe descargarlos desde los enlaces del autor original y verificarlos por SHA-256; sin acceso a esos enlaces no hay ejecución.
-- Marcado como tier experimental; la API y el comportamiento pueden cambiar.
-- El PSNR frente a LR bicúbico es bajo por diseño (26,70 dB en DIV2K val); no debe compararse con upscalers orientados a PSNR.
-- La model card advierte que las cadenas de licencia del código original se registran tal cual y que es un paquete de uso de investigación: conviene revisarlas antes de cualquier otro uso.
-- La licencia BSD-3-Clause permite uso comercial según la tabla de variantes, pero el aviso de "research-use package" introduce ambigüedad que debe verificarse.
-- No se documentan sesgos específicos, pero al ser un modelo de restauración puede introducir artefactos o alucinaciones visuales en imágenes muy degradadas.
-- No soporta idiomas, texto ni razonamiento: cualquier expectativa de modelo de lenguaje es inaplicable.
-- Las mediciones de rendimiento corresponden únicamente a una RTX 5060 Ti 16 GB con torch 2.14.1+cu130; el rendimiento en otro hardware no está documentado.
-- El procesamiento por tiles es necesario para imágenes grandes; sin él puede agotarse la memoria.
+- Modelo experimental según la propia model card; no se garantiza estabilidad de API ni de resultados en producción.
+- El repositorio no contiene pesos: depende de la descarga desde los enlaces del autor y de la verificación SHA-256; si los enlaces cambian o desaparecen, el modelo deja de ser reproducible.
+- PSNR bajo en degradaciones bicúbicas (26,70 dB en DIV2K): está optimizado para degradaciones reales, no para downscaling limpio; no es la mejor opción si la entrada es de alta calidad.
+- Riesgo de artefactos y alucinación de texturas en imágenes muy degradadas o con contenido ambiguo, inherente a los modelos de superresolución.
+- No es un modelo de lenguaje: no soporta texto, razonamiento, código, tool calling ni capacidades multilingües.
+- La licencia del código es BSD-3-Clause y el uso comercial está permitido, pero la model card advierte que el paquete es de investigación y recomienda revisar las cadenas de licencia originales antes de cualquier otro uso.
+- La información sobre la composición exacta de los datos de entrenamiento del modelo general v3 no está detallada.
+- No se documentan sesgos específicos, pero al ser un modelo de imagen puede amplificar sesgos presentes en los datos de entrenamiento (DF2K, OST) en cuanto a contenido y estética.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/fastforks/compact
-- Kernels del backend: https://huggingface.co/fastforks/kernels
-- Código de fastforks: https://github.com/kleinicke/fastforks
-- Benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Card TOML con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/restoration/models/compact/card.toml
-- Código original Real-ESRGAN: https://github.com/xinntao/Real-ESRGAN (commit a4abfb2979a7)
+- Model card en Hugging Face: https://huggingface.co/fastforks/compact
+- Repositorio de código fastforks: https://github.com/kleinicke/fastforks
+- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernels
+- Código original de Real-ESRGAN (commit a4abfb2979a7): https://github.com/xinntao/Real-ESRGAN
 - Pesos `realesr-general-x4v3.pth`: https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-x4v3.pth
-- Release v0.2.5.0: https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.5.0
-- Licencia original: https://github.com/xinntao/Real-ESRGAN/blob/a4abfb2979a7bbff3f69f58f58ae324608821e27/LICENSE
+- Release v0.2.5.0 de Real-ESRGAN: https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.5.0
+- Licencia de Real-ESRGAN: https://github.com/xinntao/Real-ESRGAN/blob/a4abfb2979a7bbff3f69f58f58ae324608821e27/LICENSE
+- Documentación de benchmarks de fastforks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Fichero `card.toml` con hashes SHA-256 completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/restoration/models/compact/card.toml

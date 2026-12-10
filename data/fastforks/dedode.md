@@ -2,114 +2,110 @@
 
 ## Resumen
 
-DeDoDe v2 es un modelo de correspondencia densa de imágenes (dense matching) que, a partir de dos fotografías RGB de una misma escena, devuelve para cada píxel de la primera imagen su posición en la segunda junto con una medida de certeza de que ese píxel es visible en ambas. Lo desarrollan Johan Edstedt y colaboradores (presentado en 3DV 2024, con una versión v2 del detector en CVPR Workshops 2024) y esta ficha corresponde al paquete de integración `fastforks/dedode`, que no aloja pesos propios sino que descarga los pesos originales de los autores y los verifica mediante SHA-256.
+DeDoDe v2 es un modelo de emparejamiento denso de imágenes (dense matching) desarrollado originalmente por Edstedt et al. (3DV 2024, con detector v2 presentado en CVPR Workshops 2024) y empaquetado en este repositorio por fastforks. Su nombre resume su filosofía: "detect, don't describe, describe, don't detect". A diferencia de los enfoques clásicos que detectan keypoints y luego los describen, DeDoDe separa ambas tareas: una red VGG19 con refinadores convolucionales detecta hasta 10.000 keypoints por imagen, y una red descriptora independiente (VGG19, o VGG19 más un DINOv2 ViT-L/14 congelado en la variante -G) los describe. Las descripciones se emparejan como máximos mutuos de un dual softmax.
 
-El modelo sigue la filosofía "detect, don't describe, describe, don't detect": una red VGG19 con refinadores convolucionales (el detector, reentrenado en v2) localiza hasta 10.000 keypoints por imagen, y una red descriptora independiente (VGG19, o VGG19 con un DINOv2 ViT-L/14 congelado en la variante `-G`) describe esos puntos. Las descripciones se emparejan como máximos mutuos de un dual softmax, devolviendo ambos conjuntos de keypoints, los pares de índices emparejados y su probabilidad.
+El modelo resuelve el problema de la correspondencia entre dos imágenes de una misma escena, devolviendo los conjuntos de keypoints, los pares de índices emparejados y su probabilidad. Es relevante para tareas de visión por computador como structure from motion, reconstrucción 3D, odometría visual o registro de imágenes. Esta ficha cubre únicamente la model card: el repositorio no aloja pesos, sino que fastforks descarga los pesos de los autores y los verifica contra hashes SHA-256.
 
-Es relevante para pipelines de reconstrucción 3D, estructura desde movimiento (SfM), registro de imágenes y odometría visual, donde la correspondencia densa y robusta sustituye a los matchers dispersos tradicionales. La integración de fastforks añade backends `portable` y `kernels`, y ofrece variantes con requisitos de memoria moderados (hasta 3000x4000 píxeles con menos de 3 GiB de pico en una RTX 5060 Ti de 16 GB).
+La relevancia actual del paquete fastforks reside en su implementación optimizada: ofrece backends `portable` y `kernels`, con aceleraciones de hasta 2,0x frente al código original y reducciones notables de memoria, además de soporte para `torch.compile` y TensorRT. Está pensado como componente experimental dentro de un pipeline más amplio de emparejamiento y reconstrucción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Detector VGG19 con refinadores convolucionales + descriptor VGG19 (o VGG19 + DINOv2 ViT-L/14 congelado en `-G`); matching por dual softmax con máximos mutuos |
+| Arquitectura | Detector VGG19 con refinadores convolucionales + descriptor VGG19 (o VGG19 + DINOv2 ViT-L/14 congelado en -G); emparejamiento por dual softmax |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (modelo de visión); entrada de cualquier H x W >= 32, con padding a múltiplo de 32 |
-| Tipos de cuantizacion | fp16 y fp32 (según benchmarks); no se documentan otras cuantizaciones |
-| Idiomas soportados | no disponible (modelo de imagen, no lingüístico) |
-| Licencia | MIT (código y pesos de las variantes; DINOv2 con su propia licencia `LICENSE-DINOv2`) |
-| Formato de pesos | `.pth` (PyTorch); descarga desde enlaces de los autores con verificación SHA-256 |
+| Tipos de cuantizacion | fp16 y fp32 (no se documentan otras) |
+| Idiomas soportados | no aplica (modelo de imagen) |
+| Licencia | MIT (código y pesos); DINOv2 con licencia propia (LICENSE-DINOv2) |
+| Formato de pesos | .pth (PyTorch); pesos alojados por los autores, no en este repo |
 
 ## Arquitectura y entrenamiento
 
-El modelo se compone de dos etapas desacopladas. El detector es una red VGG19 con refinadores convolucionales que produce hasta 10.000 keypoints por imagen; la versión v2 del detector fue reentrenada respecto a la original. El descriptor es otra red VGG19 que genera una descripción por keypoint; en la variante `-G` se combina con un ViT-L/14 de DINOv2 congelado, lo que aporta características semánticas de mayor nivel. El emparejamiento se realiza como máximos mutuos de un dual softmax sobre las similitudes entre descripciones, devolviendo pares de índices y su probabilidad.
+DeDoDe v2 emplea una arquitectura de dos etapas desacopladas. El detector es una red VGG19 con refinadores convolucionales que produce hasta 10.000 keypoints por imagen; la versión v2 del detector fue reentrenada respecto a la original. El descriptor es una red VGG19 independiente, o bien VGG19 combinada con un DINOv2 ViT-L/14 congelado en la variante -G. El emparejamiento se realiza como máximos mutuos de un dual softmax sobre las descripciones, lo que permite obtener correspondencias densas con una puntuación de certeza por par.
 
-El entrenamiento se realizó sobre MegaDepth, una colección de fotografías de Internet con profundidad estimada por SfM/MVS. El detector v2 y los descriptores se entrenaron con estos datos; el DINOv2 de la variante `-G` se mantiene congelado y procede de LVD-142M de Meta. No se documentan en la información disponible detalles sobre número de tokens, composición exacta del dataset ni uso de RLHF/DPO (no aplicable a este tipo de modelo).
-
-La integración de fastforks añade dos backends: `portable` (implementación en PyTorch) y `kernels` (kernels optimizados, aunque en las tablas de rendimiento proporcionadas las celdas de `kernels` aparecen vacías). También se documenta soporte de `torch.compile` (hasta 164 ms en `dedode-v2-b` a 768x1024) y un backend TensorRT fp16 planificado para la versión 0.2.1.
+El entrenamiento se realizó sobre MegaDepth (colecciones de fotos de Internet con profundidad SfM/MVS). El detector v2 y los descriptores se entrenaron con MegaDepth, mientras que el DINOv2 congelado de la variante -G se preentrenó con LVD-142M de Meta. No se documentan en la información disponible el número de tokens ni detalles de RLHF/DPO, algo esperable en un modelo de visión. La innovación técnica principal es la separación explícita entre detección y descripción, que evita el compromiso habitual de los detectores-descriptores conjuntos y permite escalar el número de keypoints sin degradar la calidad de las descripciones.
 
 ## Capacidades
 
-- Correspondencia densa de imágenes: para cada píxel de la primera imagen devuelve su posición (x, y en píxeles) en la segunda y una certeza de visibilidad.
-- Correspondencia dispersa: devuelve los keypoints de ambas imágenes y los pares de índices emparejados, con sus puntuaciones.
+- Emparejamiento denso de imágenes: devuelve para cada píxel de la primera imagen su posición en la segunda y una certeza de visibilidad.
+- Emparejamiento disperso: devuelve los keypoints de ambas imágenes y los pares de índices emparejados (compatible con matchers como LightGlue o XFeat).
 - Detección de hasta 10.000 keypoints por imagen.
-- Emparejamiento robusto mediante dual softmax y máximos mutuos.
-- Salidas estructuradas: `keypoints1`, `keypoints2`, `pairs`, `scores`.
-- Entrada de tamaño flexible: cualquier H x W >= 32, con padding a múltiplo de 32; probado hasta 3000x4000.
-- Integración con pipelines de estructura desde movimiento (SfM) para reconstruir poses de cámara a partir de una carpeta de imágenes.
-- Backends `portable` y `kernels`; soporte de `torch.compile`.
-- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades lingüísticas: es un modelo puramente visual de matching.
+- Salidas estructuradas: `keypoints1`, `keypoints2`, `pairs` y `scores`.
+- Procesamiento de imágenes de resolución arbitraria (H x W >= 32, con padding a múltiplo de 32).
+- Backends `portable` y `kernels`, con soporte para `torch.compile` y TensorRT.
+- No soporta tool calling, agentes, texto ni generación multimodal; es exclusivamente un modelo de correspondencia de imágenes.
 
 ## Casos de uso
 
-- Reconstrucción 3D y estructura desde movimiento (SfM): el modelo proporciona correspondencias densas entre pares de imágenes de una misma escena, que alimentan la estimación de poses de cámara y la triangulación de puntos 3D. Es adecuado por su robustez en escenas con cambios de punto de vista y su salida de certeza por píxel.
-- Registro de imágenes (image registration): alineación de imágenes médicas, satelitales o de inspección industrial tomadas en momentos o ángulos distintos, usando los pares de keypoints y sus puntuaciones para estimar homografías o transformaciones.
-- Odometría visual y SLAM: seguimiento de puntos entre fotogramas consecutivos de vídeo para estimar el movimiento de la cámara; la variante `-b` ofrece latencias de 246 ms a 768x1024, compatible con aplicaciones de tiempo casi real en GPU de consumo.
-- Fotogrametría y modelado 3D: generación de nubes de puntos a partir de conjuntos de fotos de un objeto o edificio, aprovechando la capacidad de procesar imágenes de hasta 3000x4000 con un pico de memoria de 1,9-2,5 GiB.
-- Aumento de realidad y superposición de contenido: estimación de la correspondencia entre la vista de la cámara y una imagen de referencia para anclar elementos virtuales sobre superficies reales.
-- Emparejamiento de imágenes para búsqueda visual o verificación: comparación de pares de imágenes para determinar si muestran la misma escena y qué zonas coinciden, usando la certeza por píxel como señal de confianza.
-- Evaluación comparativa de matchers: al devolver keypoints, pares y puntuaciones con protocolo documentado (RANSAC con umbral de 0,5 px, AUC de error de pose), sirve como referencia en estudios de correspondencia geométrica.
+- Structure from motion (SfM): el modelo proporciona correspondencias densas entre pares de imágenes de una escena, que alimentan la estimación de poses de cámara y la reconstrucción 3D. La documentación enlaza explícitamente a una guía de SfM.
+- Reconstrucción 3D y fotogrametría: con hasta 10.000 keypoints por imagen y puntuaciones de certeza, permite generar nubes de puntos densas a partir de colecciones de fotos.
+- Odometría visual y SLAM: el emparejamiento entre fotogramas consecutivos con certeza por píxel facilita el seguimiento de movimiento en robótica y vehículos autónomos.
+- Registro de imágenes médicas o satelitales: la correspondencia densa con puntuación de visibilidad permite alinear imágenes de la misma zona captadas en momentos o modalidades distintas.
+- Aumento de datos y verificación de pares: la certeza de visibilidad por píxel sirve para filtrar correspondencias fiables en pipelines de aumento o control de calidad de datasets.
+- Integración en pipelines de visión en producción: los backends `kernels` y `torch.compile` reducen latencia (189 ms y 164 ms respectivamente en 768x1024 para `dedode-v2-b`) y memoria, lo que permite desplegarlo en GPUs de consumo como la RTX 5060 Ti de 16 GB.
+- Benchmarking de matchers: al devolver salidas comparables con LightGlue, XFeat o LoFTR, sirve como referencia en evaluaciones de emparejamiento sobre MegaDepth-1500.
 
 ## Benchmarks y rendimiento
 
-Precisión en MegaDepth-1500 (cada 10º par; AUC de error relativo de pose @5 / @10 / @20 grados, RANSAC con matriz esencial y umbral de 0,5 px):
+Rendimiento de emparejamiento sintético a 768x1024 (RTX 5060 Ti 16 GB, sm_120):
 
-| Variante | Original fp16 | Portable |
-|---|---|---|
-| `dedode-v2-b` | 57,3 / 71,5 / 82,5 | 54,6 / 71,8 / 83,1 |
-
-Velocidad y memoria en matching sintético a 768x1024 (RTX 5060 Ti 16 GB, sm_120):
-
-| Modelo | Tiempo original | Tiempo portable | Memoria pico original (MiB alloc/reserved) | Memoria pico portable (MiB alloc/reserved) |
-|---|---|---|---|---|
-| `dedode-v2-b` | 318 ms | 246 ms | 1734 / 1992 | 1535 / 1654 |
-| `dedode-v2-g` | 666 ms | 592 ms | 2335 / 2472 | 2142 / 2334 |
+| Modelo | Tiempo original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Memoria pico portable (MiB) | Memoria pico kernels (MiB) |
+|---|---|---|---|---|---|---|
+| `dedode-v2-b` | 318 | 236 | 189 | 1,7x | 1160 / 1292 | 1197 / 1246 |
+| `dedode-v2-g` | 666 | 379 | 332 | 2,0x | 1761 / 2114 | 1787 / 1984 |
 
 Arranque y primera llamada:
 
-| Modelo | Carga original (s) | Carga portable (s) | Primera llamada original (s) | Primera llamada portable (s) |
-|---|---|---|---|---|
-| `dedode-v2-b` | 3,73 | 0,67 | 1,10 | 0,75 |
-| `dedode-v2-g` | 6,36 | 1,12 | 1,51 | 1,04 |
+| Modelo | Carga original (s) | Carga portable (s) | Carga kernels (s) | Primera llamada original (s) | Primera llamada portable (s) | Primera llamada kernels (s) |
+|---|---|---|---|---|---|---|
+| `dedode-v2-b` | 3,73 | 0,67 | 0,55 | 1,10 | 0,75 | 0,84 |
+| `dedode-v2-g` | 6,36 | 1,12 | 3,01 | 1,51 | 1,04 | 0,68 |
 
-`torch.compile` a 768x1024: `dedode-v2-b` pasa de 246 ms (portable) a 164 ms (compile), con 50,5 s de compilación en frío y pico de 1893/2434 MiB; `dedode-v2-g` pasa de 592 ms a 330 ms, con 86,4 s de compilación y pico de 2881/3316 MiB. TensorRT fp16 está planificado para la versión 0.2.1. Los resultados de precisión se midieron sobre la parte indicada como "NVI" (texto truncado en la información disponible).
+`torch.compile` y TensorRT (768x1024):
+
+| Modelo | Portable (ms) | Compile (ms) | TensorRT (ms) | Kernels (ms) | Compilación en frío (s) | Construcción ONNX + engine (s) |
+|---|---|---|---|---|---|---|
+| `dedode-v2-b` | 236 | 164 | 494 (fp32) | 189 | 50,5 | 67,8 |
+| `dedode-v2-g` | 379 | 330 | 1197 (fp32) | 332 | 86,4 | 71,7 |
+
+Precisión en datasets públicos: la model card describe el protocolo (5000 matches por par muestreados del warp por certeza; RANSAC de matriz esencial OpenCV con umbral 0,5 px; AUC del mayor error de rotación y dirección de traslación; pares redimensionados a 768x1024) pero los resultados numéricos quedan truncados en la información proporcionada. No se han publicado resultados completos de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 1,5-1,7 GiB de pico en `dedode-v2-b` y 2,1-2,3 GiB en `dedode-v2-g` a 768x1024 en el backend portable; hasta 1,9-2,5 GiB de pico asignado a 3000x4000.
-- GPU recomendadas: RTX 5060 Ti 16 GB es la referencia medida; cualquier GPU con al menos 4-6 GiB libres debería poder ejecutar las variantes a resoluciones moderadas. A100 y H100 no están documentadas en la información disponible.
-- Cabe en GPU de consumo: sí, con las cifras anteriores; se ha validado en RTX 5060 Ti 16 GB (sm_120).
-- Opciones de despliegue: librería `fastforks` con backends `portable` y `kernels`; soporte de `torch.compile`; TensorRT fp16 planificado para 0.2.1. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de visión).
-- Latencia y throughput: 246 ms por par a 768x1024 con `dedode-v2-b` portable y 592 ms con `-g`; 164 ms y 330 ms respectivamente con `torch.compile`. El throughput no se documenta explícitamente.
+- VRAM estimada: `dedode-v2-b` alcanza 1,9 GiB pico asignado (3,8 reservado) a 3000x4000 en fp16; `dedode-v2-g` alcanza 2,5 GiB pico asignado (4,5 reservado) a la misma resolución.
+- GPU recomendadas: RTX 5060 Ti 16 GB es la hardware de referencia de los benchmarks; cualquier GPU con al menos 6-8 GB de VRAM debería ser suficiente para resoluciones habituales.
+- Cabe en GPU de consumo: sí, con holgura en tarjetas de 8 GB o más.
+- Opciones de despliegue: backends `portable` y `kernels` del paquete fastforks, `torch.compile` y TensorRT (conversión vía ONNX). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput: 189-236 ms por par a 768x1024 según backend para `dedode-v2-b`; 332-379 ms para `dedode-v2-g`. La primera llamada tarda entre 0,68 y 1,10 s; la compilación en frío con `torch.compile` requiere 50-86 s y la construcción de engine TensorRT 68-72 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Keypoints | Contexto de entrada | Precisión (MegaDepth-1500 AUC@5) | Licencia |
+| Modelo | Tipo | Keypoints | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeDoDe v2 (`-b` / `-g`) | Denso y disperso | hasta 10.000 por imagen | H x W >= 32, probado 3000x4000 | 54,6-57,3 (según backend) | MIT |
-| LightGlue | Disperso | según detector | no disponible | no disponible en esta información | no disponible |
-| LoFTR | Denso | no disponible | no disponible | no disponible en esta información | no disponible |
-| XFeat | Disperso | no disponible | no disponible | no disponible en esta información | no disponible |
+| DeDoDe v2 (`dedode-v2-b` / `-g`) | Denso + disperso | Hasta 10.000 | Detección y descripción separadas | MIT | Pesos en GitHub de los autores; paquete fastforks |
+| LightGlue | Disperso | Según detector | Emparejamiento de keypoints existentes | no disponible en la información | no disponible en la información |
+| XFeat | Disperso | no disponible | Detector-descriptor ligero | no disponible en la información | no disponible en la información |
+| LoFTR | Denso | no disponible | Emparejamiento denso sin detector | no disponible en la información | no disponible en la información |
 
-La información proporcionada menciona LightGlue, XFeat y LoFTR como matchers comparables en el protocolo de evaluación, pero no incluye sus cifras de precisión ni sus condiciones de licencia, por lo que no se pueden detallar aquí.
+La model card cita LightGlue, XFeat, LoFTR y DeDoDe como matchers de referencia en su protocolo de evaluación, pero no proporciona sus especificaciones completas ni resultados comparativos numéricos en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo puramente visual: no procesa texto, no tiene capacidades lingüísticas ni de razonamiento, y no soporta tool calling ni agentes.
-- Entrenado sobre MegaDepth (fotografías de Internet con profundidad SfM/MVS): el rendimiento puede degradarse en dominios alejados de escenas naturales, como imágenes médicas, satelitales o de interiores sintéticos.
-- La variante `-G` incorpora DINOv2 ViT-L/14 con su propia licencia (`LICENSE-DINOv2`); conviene revisarla antes de un uso comercial, aunque los pesos de DeDoDe se declaran MIT.
-- El repositorio `fastforks/dedode` no aloja pesos: depende de enlaces externos de los autores y de la verificación SHA-256; si esos enlaces cambian o desaparecen, la reproducibilidad se ve afectada.
-- El backend `kernels` aparece en las tablas de rendimiento sin valores medidos, y TensorRT fp16 está planificado para 0.2.1 pero no disponible en la versión documentada.
-- La integración se marca como "experimental" y "research-use package"; no hay evidencia de uso en producción a gran escala.
-- Riesgo de alucinación de correspondencias: el modelo puede devolver pares con baja certeza en regiones ocluidas o sin textura; es recomendable filtrar por la puntuación devuelta y validar con RANSAC.
-- No se documentan sesgos demográficos ni geográficos específicos, pero al entrenarse con fotografías de Internet puede heredar sesgos de representación de MegaDepth.
-- El texto de precisión de la model card aparece truncado ("Measured on NVI"), por lo que parte de la metodología de evaluación no está completamente disponible.
+- Modelo exclusivamente de visión: no procesa texto, audio ni lenguaje; no soporta tool calling ni razonamiento multi-step.
+- Nivel "experimental" según la propia model card: no debe asumirse estabilidad de API ni de resultados en producción sin validación previa.
+- El repositorio no aloja pesos: depende de enlaces externos de los autores y de la verificación SHA-256; si esos enlaces cambian, el paquete puede fallar.
+- La variante -G incorpora DINOv2 ViT-L/14 con licencia propia (LICENSE-DINOv2), que debe revisarse además de la MIT.
+- La licencia MIT se aplica al código y a los pesos según la evidencia enlazada, pero la model card advierte que es un paquete de uso de investigación y recomienda comprobar las licencias antes de cualquier otro uso.
+- Los resultados de precisión en datasets públicos están truncados en la información disponible; no se pueden verificar numéricamente.
+- TensorRT en fp32 resultó más lento que el backend `kernels` en los benchmarks (494 ms frente a 189 ms en `-b`), por lo que no es una vía de aceleración fiable en esta configuración.
+- El emparejamiento asume dos imágenes RGB de una misma escena; no se documenta comportamiento en escenas sin solapamiento ni en dominios muy distintos de MegaDepth.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/fastforks/dedode
-- Código de la integración fastforks: https://github.com/kleinicke/fastforks
+- Model card en Hugging Face: https://huggingface.co/fastforks/dedode
+- Repositorio de código fastforks: https://github.com/kleinicke/fastforks
 - Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernels
 - Código original de DeDoDe: https://github.com/Parskatt/DeDoDe (commit `6d156183f4dc`)
 - Pesos del detector v2: https://github.com/Parskatt/DeDoDe/releases/download/v2/dedode_detector_L_v2.pth
@@ -117,6 +113,6 @@ La información proporcionada menciona LightGlue, XFeat y LoFTR como matchers co
 - Pesos del descriptor G: https://github.com/Parskatt/DeDoDe/releases/download/dedode_pretrained_models/dedode_descriptor_G.pth
 - Pesos de DINOv2 ViT-L/14: https://dl.fbaipublicfiles.com/dinov2/dinov2_vitl14/dinov2_vitl14_pretrain.pth
 - Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Ficha de estructura desde movimiento: ../sfm.md
-- Licencia del código original: https://github.com/Parskatt/DeDoDe/blob/6d156183f4dc84cd704ae779eebc8350995c5b06/LICENSE
-- Sección de licencia del README original: https://github.com/Parskatt/DeDoDe/blob/6d156183f4dc84cd704ae779eebc8350995c5b06/README.md#license
+- Guía de structure from motion: https://github.com/kleinicke/fastforks/blob/main/docs/sfm.md
+- Evidencia de licencia (README de DeDoDe): https://github.com/Parskatt/DeDoDe/blob/6d156183f4dc84cd704ae779eebc8350995c5b06/README.md#license
+- Fichero LICENSE de DeDoDe: https://github.com/Parskatt/DeDoDe/blob/6d156183f4dc84cd704ae779eebc8350995c5b06/LICENSE

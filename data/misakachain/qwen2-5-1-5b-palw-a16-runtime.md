@@ -2,100 +2,102 @@
 
 ## Resumen
 
-Misakachain/Qwen2.5-1.5B-PALW-A16-runtime no es un modelo de lenguaje en el sentido convencional, sino un artefacto de runtime determinista generado a partir del checkpoint `Qwen/Qwen2.5-1.5B-Instruct`. El autor, Misakachain, lo ha transformado mediante una conversión estática de cuantización entera (W8A16) para que la inferencia se ejecute exclusivamente con aritmética de enteros, garantizando que la misma entrada produzca exactamente la misma salida en cualquier máquina. Este artefacto está diseñado para servir como prueba de cómputo (proof-of-compute) en la red blockchain MISAKA testnet-11, donde la ejecución de inferencias sobre este runtime constituye el trabajo de generación de bloques.
+MISAKA PALW A16 Runtime es una conversión del checkpoint `Qwen/Qwen2.5-1.5B-Instruct` de Alibaba Qwen a un formato de ejecución determinista propio denominado `.palwart`, diseñado para inferencia con aritmética entera (W8A16: pesos de 8 bits, activaciones de 16 bits). No es un modelo nuevo ni un fine-tuning: es el mismo conjunto de pesos de Qwen2.5-1.5B-Instruct reempaquetado para que la inferencia sea reproducible bit a bit y verificable on-chain. Lo desarrolla Misakachain como pieza del mecanismo de proof-of-compute de su red MISAKA, donde la ejecución de inferencia constituye el trabajo que genera bloques.
 
-El artefacto pesa 1,7 GiB, contiene 28 capas y un vocabulario de 151 936 tokens. Su relevancia radica en que introduce una clase de determinismo absoluto en la inferencia de modelos grandes, lo que permite verificar y disputar cada paso de cómputo en una red distribuida sin necesidad de re-ejecutar el modelo completo. A diferencia de un modelo tradicional, este runtime no redistribuye los pesos originales, sino que los transforma en un formato propio `.palwart`, verificable por digest. La licencia es Apache-2.0 y los idiomas soportados son inglés y japonés.
+El interés técnico no está en las capacidades del modelo base (bien conocidas y modestas, 1.500 millones de parámetros), sino en el planteamiento de inferencia determinista con cuantización entera verificable: la conversión produce los mismos bytes para cualquiera que la ejecute desde el checkpoint original, y la cadena identifica la clase por un inventory root registrado en el génesis. El autor reporta fidelidad frente a la referencia en float32 de 45/57 en coincidencia top-1 y 56/57 en top-5, con correlación de rango 0,893 en el top-100.
+
+La relevancia es acotada: es un artefacto de infraestructura para nodos de una testnet concreta (testnet-11 y testnet-12), no un modelo de propósito general para descargar y usar con vLLM o llama.cpp. El repositorio ocupa 6,5 GB e incluye tres variantes de contexto (512, 8k y 2M tokens), tokenizer y configuración del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2.5-1.5B-Instruct convertido a runtime determinista PALW (W8A16) |
-| Parametros totales | 1,5 B (del modelo base original) |
-| Parametros activos | no disponible (modelo denso) |
-| Longitud de contexto | 16 tokens (limitación impuesta por la cadena blockchain, no del runtime) |
-| Tipos de cuantizacion | W8A16 (pesos en 8 bits, activaciones en 16 bits, acumulación en 64 bits) |
-| Idiomas soportados | en, ja |
-| Licencia | apache-2.0 |
-| Formato de pesos | `.palwart` (artefacto binario propio de MISAKA PALW) |
+| Arquitectura | Transformer decoder-only (Qwen2), 28 capas, con runtime de cuantización entera PALW W8A16 |
+| Parametros totales | 1.500 millones (heredados de Qwen2.5-1.5B-Instruct) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 512 (clase `graph-v5@512`), 8.192 (clase `graph-v7@8192`) y 2.097.152 (clase `graph-v7@2097152`), según el artefacto |
+| Tipos de cuantizacion | W8A16: pesos int8, activaciones int16 transportadas en carriles int32 con acumulación int64; `eps_q` 256 |
+| Idiomas soportados | Inglés y japonés (declarados en la model card); el modelo base soporta más idiomas, no verificados en este formato |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.palwart` (binario propio) con sidecar `.palwmanifest`; el repositorio incluye también `tokenizer.json`, `vocab.json`, `merges.txt`, `config.json` y `generation_config.json` en formato estándar |
+
+Tamaños de los artefactos: 1.799.359.436 bytes (8k), 2.868.906.956 bytes (2M) y 1,7 GiB (512). El vocabulario es de 151.936 tokens.
 
 ## Arquitectura y entrenamiento
 
-El artefacto no se entrena, sino que se obtiene mediante una conversión estática del checkpoint `Qwen/Qwen2.5-1.5B-Instruct`. El proceso de conversión (documentado como ADR-0040) elimina cualquier operación en coma flotante, sustituyéndola por enteros de 16 bits para las activaciones y 8 bits para los pesos, con acumulación en 64 bits. Esta conversión estática PTQ (post-training quantization) se ha validado para que la salida del runtime sea fiel a la del modelo original en punto flotante: en una prueba de 57 muestras, el top-1 coincide en 45 y el top-5 en 56, con una correlación de rango de 0,893 sobre los top-100 y una similitud coseno por capas entre 0,98 y 1,00.
+El modelo subyacente es Qwen2.5-1.5B-Instruct, un transformer decoder-only denso de 28 capas con atención por consultas agrupadas (GQA), SwiGLU en el bloque feed-forward y RoPE para codificación posicional. No hay entrenamiento adicional por parte de Misakachain: la model card es explícita en que no es un modelo nuevo ni un fine-tuning, sino una conversión de formato y precisión. Por tanto, los datos de entrenamiento, el proceso de alineación (SFT y DPO) y el corpus multilingüe son los del checkpoint original de Qwen, no documentados en esta ficha.
 
-El runtime implementa un grafo de ejecución fijo y reproducible. Cada paso de la inferencia (prefill y decode) se descompone en un espacio de pasos proyectado desde el orden de ejecución del propio motor, lo que permite que cualquier nodo de la red pueda recalcular un paso concreto y verificarlo sin ambigüedad. La red MISAKA testnet-11 registra en su genesis el digest del artefacto (`c00faa48...` y `7c9dc08f...`), de modo que solo un artefacto con exactamente ese hash es considerado válido para la clase `PALW-QWEN25-A16`.
+La innovación está en la capa de ejecución. La conversión aplica un post-training quantization estático a un grafo de operadores enteros: los pesos se almacenan en int8 y las activaciones en int16, con productos acumulados en int64 para evitar desbordamiento. El autor documenta que una variante W8A8 con activaciones de 7 bits hace colapsar el argmax a una constante en este checkpoint, mientras que W8A16 mantiene la fidelidad frente a la referencia en float32. La conversión es determinista: dado el mismo checkpoint de entrada, produce el mismo digest, lo que permite verificación criptográfica. El formato incluye además esquemas de divulgación por tiles para los logits de decodificación, necesario porque un pin plano sobre 151.936 tokens excede el límite de carga útil del carrier de 81.920 bytes y haría la clase no disputable.
 
 ## Capacidades
 
-- Generación de texto determinista: dado un prompt, produce siempre la misma secuencia de tokens, con exactitud bit a bit en cualquier hardware.
-- Fidelidad a la referencia en punto flotante: top-1 45/57, top-5 56/57, correlación de rango 0,893, coseno por capas entre 0,98 y 1,00.
-- Inferencia enteramente en aritmética de enteros (W8A16), sin ninguna operación en coma flotante en la ruta de ejecución.
-- Ejecución de bloques en la red MISAKA: el runtime puede producir bloques válidos en la testnet-11 (tiempo de ejecución de un job anclado de 14 pasos prefill + 2 decode: 474 ms, con commit de 9,7 MB de material).
-- Verificación de bloques sin necesidad del artefacto: los nodos pueden validar bloques comprobando compromisos y firmas sin re-ejecutar la inferencia.
-- Soporte de tokenizer: utiliza el tokenizer original de Qwen2.5-1.5B-Instruct (no redistribuido en el repositorio).
+- Generación de texto conversacional y respuesta a instrucciones, heredadas de Qwen2.5-1.5B-Instruct.
+- Razonamiento básico de un solo paso y respuesta a preguntas factuales; el ejemplo verificado en la model card es "What is the capital of France?" con salida "The capital of France is Paris.".
+- Generación de código y matemáticas elementales, en la medida en que lo permite un modelo de 1.500 millones de parámetros.
+- Inferencia determinista y reproducible bit a bit, requisito para proof-of-compute y verificación on-chain.
+- Ejecución con contexto de 512, 8.192 o 2.097.152 tokens según el artefacto cargado.
+- Soporte de chat multi-turno mediante `base0-chat` con el tokenizer de Qwen2.5.
+- Producción de bloques en la red MISAKA: la inferencia se registra como trabajo, se firma con ML-DSA-87 y se somete a consenso.
+- No se documentan tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido en este formato.
 
 ## Casos de uso
 
-- **Minería de bloques en blockchain**: el runtime es el componente de trabajo en la red MISAKA testnet-11. Los nodos que poseen el artefacto pueden generar bloques ejecutando inferencias ancladas (14 prefill + 2 decode) y firmarlos con ML-DSA-87, compitiendo en la lotería de consenso.
-- **Verificación de integridad de cómputo**: al ser determinista, cualquier tercero puede re-ejecutar una inferencia paso a paso y comprobar que el resultado coincide exactamente con el compromiso publicado en la cadena. Esto habilita auditorías de cómputo sin confianza.
-- **Pruebas de trabajo (proof-of-work) con IA**: el modelo sirve como carga de trabajo computacional para sistemas de consenso que requieren un problema útil (proof-of-useful-work), en lugar de hashes arbitrarios.
-- **Investigación en cuantización determinista**: el artefacto permite estudiar cómo se comporta un modelo de 1,5 B bajo cuantización W8A16 con restricciones de contexto corto, y sirve como banco de pruebas para técnicas de PTQ deterministas.
-- **Prototipado de aplicaciones de IA en entornos sin GPU**: al ser un runtime de solo enteros, puede ejecutarse en CPUs y microcontroladores, lo que permite desplegar inferencias en hardware de bajo coste donde las operaciones en coma flotante son lentas o no están soportadas.
-- **Generación de respuestas cortas y deterministas**: aunque el contexto está limitado a 16 tokens, el runtime puede responder preguntas simples de una sola frase (por ejemplo, "What is the capital of France?" → "The capital of France is Paris."), lo que es útil para sistemas de preguntas frecuentes o validaciones de respuesta exacta.
+- Nodos de testnet MISAKA: el caso de uso principal y el único documentado por el autor. Un operador pasa `--palw-class-artifact` a `kaspad` con `--testnet --netsuffix=11` y el nodo ejecuta inferencia como trabajo de producción de bloques; el autor reporta un job anclado de 14 tokens de prefill más 2 de decode ejecutado en 474 ms, con 9,7 MB de material comprometido y aceptación por consenso.
+- Verificación de proof-of-compute: un verificador regenera el artefacto desde el checkpoint público de Qwen en unos 3 segundos y compara el digest con el registrado en el génesis, sin necesidad de confiar en el binario descargado.
+- Investigación en cuantización entera determinista: sirve como banco de pruebas reproducible para medir degradación de fidelidad entre W8A8, W8A16 y la referencia float32 en un modelo pequeño y bien conocido.
+- Auditoría de reproducibilidad de inferencia: equipos que necesitan demostrar que dos ejecuciones en hardware distinto producen exactamente los mismos logits pueden usar el formato y los digests como referencia metodológica.
+- Despliegue en hardware de gama baja para tareas triviales de respuesta a preguntas: con 1,7 GiB para la clase de 512 tokens, cabe en máquinas con poca memoria, aunque el runtime requerido es específico.
+- Réplica de resultados académicos sobre Qwen2.5-1.5B: al ser una transformación determinista, permite comparar el comportamiento del modelo original con el cuantizado sin variabilidad de muestreo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar de NLP (MMLU, HumanEval, GSM8K, etc.) para este artefacto. La información disponible se centra en métricas de fidelidad frente a la referencia en coma flotante y en el rendimiento de ejecución en la red blockchain. Los datos reportados son:
-
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Top-1 match (sobre 57 muestras) | 45/57 |
-| Top-5 match (sobre 57 muestras) | 56/57 |
+| Top-1 coincidencia con referencia f32 | 45/57 |
+| Top-5 inclusión con referencia f32 | 56/57 |
 | Correlación de rango (top-100) | 0,893 |
-| Similitud coseno por capas (28 capas) | 0,98 – 1,00 |
-| Velocidad de prefill (M4 Pro) | 50 tokens/s |
-| Velocidad de decode (M4 Pro) | 33 tokens/s |
-| Tiempo de ejecución de un job anclado (14 prefill + 2 decode) | 474 ms |
-| Material comprometido por bloque | 9,7 MB |
+| Cosine por capa (stream) | 0,98 – 1,00 en las 28 capas |
+| Prefill | 50 tok/s (M4 Pro) |
+| Decode | 33 tok/s (M4 Pro) |
+| Job anclado en nodo (14 prefill + 2 decode) | 474 ms |
+| Conversión desde checkpoint | ~3 s, 2,9 GiB de lectura, 1,7 GiB de salida |
 
-Estos datos provienen de la model card del autor y no se han podido verificar de forma independiente.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible para este formato.
 
 ## Requisitos de hardware
 
-- El artefacto ocupa 1,7 GiB en disco, por lo que puede almacenarse en cualquier dispositivo con más de 2 GiB de espacio.
-- No se especifican requisitos de GPU; la conversión se ejecuta en CPU (medida en un Apple M4 Pro), lo que sugiere que el runtime es adecuado para hardware de bajo consumo, incluidos procesadores ARM.
-- La inferencia se realiza con aritmética de enteros, lo que elimina la necesidad de unidades de coma flotante (FPU) y permite ejecución en CPUs sin FPU o en aceleradores dedicados a enteros.
-- Para la generación de bloques en la red MISAKA, se requiere el binario `base0-chat` (incluido en el paquete `misaka-palw-base0`) y el tokenizer original de Qwen2.5-1.5B-Instruct.
-- El despliegue no se realiza mediante frameworks habituales como vLLM o llama.cpp, sino mediante el binario `base0-chat` o el nodo `kaspad` con el parámetro `--palw-class-artifact`.
-- La latencia medida en M4 Pro es de 50 tokens/s en prefill y 33 tokens/s en decode, lo que se considera suficiente para aplicaciones de baja frecuencia como la generación de bloques en una red de prueba.
+- Memoria para la clase de 512 tokens: 1,7 GiB de artefacto; el nodo necesita además memoria de host para replay, con `--palw-host-memory-share` recomendado de 3,5 GiB o más para la clase de 8k (3,37 GiB de replay medidos).
+- GPU: no se documenta aceleración por GPU. Las mediciones reportadas son en CPU (Apple M4 Pro), lo que sugiere ejecución en CPU.
+- Cabe en hardware de consumo sin GPU dedicada, siempre que se disponga de memoria suficiente y del runtime `misaka-palw` compilado desde Rust.
+- Opciones de despliegue: binarios propios `base0-chat` y `qwen25-convert` del workspace `misaka-palw-base0`, más el nodo `kaspad` con `--palw-class-artifact`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 50 tok/s en prefill y 33 tok/s en decode sobre M4 Pro; 474 ms para un job de 16 tokens en producción de bloques.
 
 ## Comparativa con modelos similares
 
-Este artefacto no tiene comparación directa con otros modelos de lenguaje porque no es un modelo de propósito general, sino un runtime determinista para blockchain. No obstante, se puede comparar con el modelo original del que deriva y con otras aproximaciones de cuantización determinista:
+| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
+|---|---|---|---|---|---|
+| MISAKA PALW A16 (este) | 1.500 M | 512 / 8.192 / 2.097.152 | `.palwart` propietario | Apache-2.0 | Inferencia entera determinista para proof-of-compute |
+| Qwen2.5-1.5B-Instruct | 1.500 M | 32.768 | safetensors, GGUF, etc. | Apache-2.0 | Modelo base original, uso general |
+| Qwen2.5-1.5B-Instruct en GGUF (Q8_0) | 1.500 M | 32.768 | GGUF | Apache-2.0 | Cuantización para llama.cpp, no determinista entre backends |
+| SmolLM2-1.7B-Instruct | 1.700 M | 8.192 | safetensors, GGUF | Apache-2.0 | Alternativa de tamaño similar para uso general en inglés |
 
-| Modelo | Tipo | Parámetros | Contexto | Cuantización | Fidelidad | Licencia |
-|---|---|---|---|---|---|---|
-| Qwen2.5-1.5B-Instruct (original) | Modelo denso | 1,5 B | 32 768 tokens | FP16/BF16 | Referencia | Apache-2.0 |
-| Misakachain/Qwen2.5-1.5B-PALW-A16-runtime | Runtime determinista | 1,5 B (convertido) | 16 tokens (limitación de red) | W8A16 | top-1 45/57, cosine 0,98-1,00 | Apache-2.0 |
-| Otros runtimes PALW (p. ej., Qwen3.6-35B-A3B) | Runtime determinista | 35 B (MoE) | no disponible | no disponible | no disponible | Apache-2.0 |
-
-La comparación es conceptualmente distinta: el runtime no busca el máximo rendimiento en NLP, sino la determinación y la verificabilidad, a costa de una ventana de contexto muy reducida y una pérdida ligera de fidelidad.
+La diferencia relevante no es de calidad de modelo sino de garantías de ejecución: el formato PALW ofrece reproducibilidad criptográfica y verificación on-chain que los formatos convencionales no proporcionan, a costa de un ecosistema de herramientas mucho más reducido y de una ventana de contexto efectiva menor en la clase de 512 tokens.
 
 ## Limitaciones y advertencias
 
-- **No es un modelo de lenguaje utilizable**: es un artefacto de runtime para un sistema blockchain. No se puede usar como un LLM convencional para aplicaciones de chat o generación de texto libre.
-- **Contexto extremadamente limitado**: la cadena MISAKA limita `n_ctx` a 16 tokens, lo que restringe las respuestas a frases muy cortas. No es adecuado para tareas que requieran razonamiento largo o múltiples turnos.
-- **Solo inglés y japonés**: el runtime hereda el vocabulario del tokenizer original, pero el modelo base fue entrenado principalmente en inglés y chino; la model card solo indica soporte explícito para en y ja.
-- **Fidelidad no perfecta**: aunque la similitud coseno por capas es alta, la concordancia top-1 es de 45/57, lo que significa que en algunas entradas la salida puede diferir del modelo original en coma flotante.
-- **Uso comercial condicionado**: la licencia es Apache-2.0, pero el artefacto está vinculado a la red MISAKA testnet-11, que puede tener reglas propias sobre el uso del cómputo. La redistribución del artefacto está sujeta a la verificación de digest.
-- **Dependencia de la red**: el runtime solo es útil dentro de la infraestructura MISAKA; fuera de ella, carece de utilidad práctica.
-- **Riesgo de alucinación**: aunque el contexto es corto, el modelo puede generar respuestas incorrectas; la limitación de 16 tokens no elimina el riesgo de errores factuales.
+- No es un modelo nuevo: todas las limitaciones de conocimiento, sesgos y alucinación de Qwen2.5-1.5B-Instruct se heredan sin cambios. Un modelo de 1.500 millones de parámetros alucina con facilidad en dominios especializados y en cadenas de razonamiento largas.
+- El ecosistema es prácticamente inexistente: requiere compilar herramientas Rust propias y no funciona con vLLM, llama.cpp, Ollama, TGI ni transformers estándar.
+- La clase de 512 tokens tiene una ventana de contexto muy reducida para uso conversacional real; las clases de 8k y 2M están atadas a versiones concretas de testnet y su disponibilidad depende de la red.
+- La licencia Apache-2.0 cubre los pesos heredados, pero el uso comercial del runtime y del formato `.palwart` no está documentado en la información disponible; conviene verificar los términos del repositorio de herramientas antes de un despliegue comercial.
+- El autor documenta explícitamente que `--netsuffix=11` sin `--testnet` arranca en mainnet, un riesgo operativo real para operadores de nodo.
+- El número de descargas (7) y la ausencia de likes indican adopción prácticamente nula y, por tanto, escasa revisión independiente del código y de las afirmaciones de fidelidad.
+- Los idiomas declarados son inglés y japonés; el rendimiento en castellano no está verificado en este formato.
+- La fidelidad reportada no es perfecta: 12 de 57 casos fallan en top-1 frente a la referencia float32, lo que puede ser relevante en tareas sensibles a la elección exacta del token.
+- El repositorio ocupa 6,5 GB por incluir tres variantes de contexto; descargar solo el artefacto necesario requiere selección explícita de ficheros.
 
 ## Enlaces
 
-- [Repositorio Hugging Face de Misakachain/Qwen2.5-1.5B-PALW-A16-runtime](https://huggingface.co/Misakachain/Qwen2.5-1.5B-PALW-A16-runtime)
-- [Modelo base original: Qwen/Qwen2.5-1.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-1.5B)
-- [Colección de modelos Qwen2.5 en Hugging Face](https://huggingface.co/collections/Qwen/qwen25)
-- [GitHub de Qwen2.5 (referencia de arquitectura)](https://github.com/mx4ai/qwen2.5)
-- [Informe técnico de Qwen2.5 (arXiv)](https://arxiv.org/pdf/2412.15115v2)
-- [Runtime de Qwen3.6-35B-A3B PALW (clase híbrida)](https://huggingface.co/Misakachain/Qwen3.6-35B-A3B-PALW-runtime)
+- Repositorio Hugging Face: https://huggingface.co/Misakachain/Qwen2.5-1.5B-PALW-A16-runtime
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Documentación de unión a la testnet-12 (referenciada en la model card): `docs/testnet12-join-mining.md` del repositorio `misakas`
+- Paper, blog o demo del proyecto MISAKA: no disponible en la información proporcionada

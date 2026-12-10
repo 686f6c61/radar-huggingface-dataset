@@ -2,96 +2,107 @@
 
 ## Resumen
 
-Cohere Transcribe 2.0 for Glade es una conversión on-device del modelo de reconocimiento automático del habla CohereLabs/cohere-transcribe-2.0, publicada por el usuario coder543 para el runtime Glade sobre Apple Silicon. El paquete contiene el encoder Conformer de 48 capas del modelo original junto con un decoder autorregresivo de ocho capas, adaptados para ejecutarse localmente en hardware Apple mediante grafos Core AI. Resuelve el problema de la transcripción de audio con marcas de tiempo a nivel de palabra sin depender de servicios en la nube.
+Cohere Transcribe 2.0 for Glade es una conversión optimizada del modelo de reconocimiento automático del habla Cohere Transcribe 2.0 de CohereLabs, empaquetada por el usuario coder543 para su ejecución on-device mediante el runtime Glade sobre Apple Silicon (Neural Engine y GPU integrada). El bundle incluye el encoder Conformer de 48 capas y el decoder autorregresivo de 8 capas, cuantizados en W8A16 para el encoder y FP16 para el decoder, con 15 puntos de entrada colocados en la ANE.
 
-La relevancia de esta ficha es doble: por un lado documenta un modelo ASR multilingüe con 14 idiomas soportados y modos de transcripción verbatim y clean; por otro, ilustra un patrón de despliegue on-device con cuantización mixta (encoder en FP16, decoder en W8A16) que mantiene una calidad competitiva. El bundle ocupa 4,2 GB en el repositorio y procesa audio mono a 16 kHz en fragmentos de hasta 35 segundos.
+El modelo resuelve el problema de la transcripción de audio en local sin depender de la nube, manteniendo modos de transcripción verbatim y clean, detección automática de idioma o pistas de idioma, y marcas de tiempo a nivel de palabra de forma nativa. Procesa audio mono a 16 kHz en fragmentos de hasta 35 segundos y utiliza decodificación greedy con batching por relleno de slots (hasta 16 carriles en Macs con 16 GiB o más).
 
-Se trata de una conversión cuantizada (base_model_relation: quantized) bajo licencia Apache 2.0, con un bundle hermano de menor tamaño (Nano) que ofrece los mismos modos de transcripción. No debe confundirse con el modelo base original de CohereLabs: las cifras de rendimiento y las capacidades descritas corresponden específicamente a esta variante para Glade.
+Es relevante porque demuestra que un modelo ASR de tamaño considerable puede ejecutarse íntegramente en hardware de consumo Apple con factores de tiempo real superiores a 100x en un MacBook Pro M5 Max y superiores a 60x en un iPhone 15 Pro Max, manteniendo una tasa de error de palabra del 1,98% y cobertura de 14 idiomas con coincidencia bit-exacta frente a la referencia FP16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder Conformer de 48 capas + decoder autorregresivo de 8 capas |
+| Arquitectura | Conformer (encoder de 48 capas) + decoder autorregresivo de 8 capas |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | fragmentos de audio de hasta 35 segundos por chunk |
-| Tipos de cuantizacion | encoder en FP16; decoder en W8A16 (grafos Core AI); cabezas de timing en FP16 |
-| Idiomas soportados | ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh (14 idiomas) |
+| Tipos de cuantizacion | W8A16 (encoder), FP16 (decoder, cabeza de refinamiento y pesos CTC) |
+| Idiomas soportados | ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Core AI graphs (runtime Glade); no se distribuyen safetensors ni GGUF en este repo |
+| Formato de pesos | Core AI / Glade bundle (grafos ANE), `word-timestamp.f16`, tokenizers upstream |
+| Tamano del repo | 10,5 GB |
+| Entrada de audio | mono, 16 kHz |
+| Puntos de entrada | 15 (todos colocados en ANE) |
+| Base model | CohereLabs/cohere-transcribe-2.0 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina un encoder Conformer de 48 capas, que procesa el audio de entrada y extrae representaciones acústicas, con un decoder autorregresivo de 8 capas que genera la transcripción token a token mediante muestreo greedy. El frontend acústico acepta audio mono a 16 kHz y lo divide en chunks de hasta 35 segundos; el decoder opera con lotes de hasta cuatro chunks simultáneos. Las cabezas de timing, en FP16, emplean CTC para localizar palabras y refinar sus límites sobre una rejilla de 10 ms, lo que permite obtener marcas de tiempo nativas a nivel de palabra.
+La arquitectura combina un encoder Conformer de 48 capas con un decoder autorregresivo de 8 capas, un esquema habitual en ASR moderno que captura dependencias locales y globales del audio mediante atención y convoluciones. La conversión a Glade divide el encoder en tres etapas de 16 capas con reescalado exacto de potencias de dos en SwiGLU para evitar desbordamientos del acumulador FP16 en la Neural Engine, y añade una cabeza de refinamiento de fronteras de palabra en FP16 pura sobre ANE.
 
-El modelo deriva de CohereLabs/cohere-transcribe-2.0 (commit 2562dea0dd1c526a942d5e5c2b53a2af53d8b401), convertido bajo Apache 2.0. No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo original. La innovación técnica destacable de esta conversión es la cuantización mixta: el encoder conserva FP16 mientras el decoder se ejecuta con grafos W8A16 de Core AI, lo que reduce el coste de decodificación sin degradar la representación acústica. Adicionalmente, el modelo puede alinear texto proporcionado con el audio usando el encoder y las cabezas de timing.
+El bundle incluye además pesos de proyección CTC de marcas de tiempo (`word-timestamp.f16`) mapeados en memoria y evaluados en el host solo sobre las clases decodificadas activas por chunk, lo que permite alineación forzada y timestamps de palabra sin coste adicional significativo. La decodificación es greedy con batching por relleno continuo de slots y compactación de carriles 16 → 4 → 1 durante el drenaje final. No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Transcripción automática del habla (ASR) en 14 idiomas: árabe, alemán, griego, inglés, español, francés, italiano, japonés, coreano, neerlandés, polaco, portugués, vietnamita y chino.
-- Dos modos de transcripción: verbatim (transcripción literal) y clean (transcripción normalizada).
-- Detección automática de idioma o uso de pistas de idioma explícitas.
-- Marcas de tiempo nativas a nivel de palabra con resolución de 10 ms mediante CTC.
-- Alineación de texto suministrado con el audio (forced alignment) usando encoder y cabezas de timing.
-- Procesamiento on-device en Apple Silicon, sin necesidad de conexión a servicios externos.
-- Procesamiento por chunks de hasta 35 segundos con batching de hasta cuatro chunks.
-- No se documentan capacidades de tool calling, agentes, visión ni audio más allá del ASR.
+- Reconocimiento automático del habla en 14 idiomas con detección automática de idioma o pistas explícitas.
+- Modos de transcripción verbatim (literal, incluyendo muletillas) y clean (texto limpio).
+- Marcas de tiempo a nivel de palabra nativas mediante proyección CTC.
+- Alineación forzada independiente (standalone forced alignment).
+- Procesamiento por chunks de hasta 35 segundos con batching multi-carril.
+- Ejecución on-device completa en Apple Silicon (ANE + GPU), sin conexión a red.
+- Salida determinista: todos los dispositivos y anchos de batch producen los mismos token IDs.
 
 ## Casos de uso
 
-- Transcripción de reuniones y entrevistas: el modelo procesa audio mono a 16 kHz en chunks de 35 segundos y produce marcas de tiempo por palabra, lo que permite generar actas sincronizadas con el audio sin enviar datos a la nube.
-- Subtitulado automático de vídeo: las marcas de tiempo a nivel de palabra con resolución de 10 ms facilitan la generación de subtítulos SRT/VTT ajustados, con modos verbatim o clean según el estilo deseado.
-- Dictado y notas de voz en aplicaciones macOS/iOS: al ejecutarse on-device sobre Apple Silicon, permite dictado privado y con baja latencia en herramientas de productividad.
-- Atención al cliente con grabaciones: transcripción local de llamadas en los 14 idiomas soportados para análisis de calidad y cumplimiento, evitando exponer conversaciones a terceros.
-- Investigación lingüística y corpus: la alineación de texto con audio y el modo verbatim permiten construir corpus anotados con timing preciso para estudios fonéticos o de evaluación ASR.
-- Accesibilidad: generación de transcripciones en tiempo real o diferido para personas con discapacidad auditiva en entornos donde no se permite el envío de audio a servidores externos.
-- Benchmarking de ASR: el throughput de 45,8× tiempo real en M5 Max permite procesar grandes volúmenes de audio localmente para evaluar pipelines o comparar modelos.
+- Transcripción de reuniones y entrevistas en local: el modelo procesa audio en fragmentos de 35 segundos con batching de hasta 16 carriles, lo que permite transcribir una hora de audio en menos de un minuto en un MacBook Pro M5 Max manteniendo los datos en el dispositivo.
+- Subtitulado con marcas de tiempo: la proyección CTC nativa proporciona timestamps por palabra, adecuados para generar subtítulos SRT/VTT sincronizados sin un paso de alineación posterior.
+- Dictado y notas de voz en iPhone: con factores de tiempo real de 65x en un iPhone 15 Pro Max y 145x en un iPhone Duo, la transcripción se percibe como instantánea en grabaciones cortas.
+- Atención al cliente y análisis de llamadas: los modos verbatim y clean permiten obtener tanto la transcripción literal para auditoría como una versión limpia para análisis de sentimiento o resumen, con soporte multilingüe en 14 idiomas.
+- Investigación lingüística y corpus: la alineación forzada independiente y la cobertura de idiomas como árabe, griego, japonés o coreano facilitan la creación de corpus anotados a nivel de palabra.
+- Aplicaciones de accesibilidad: transcripción en tiempo real de conversaciones presenciales en dispositivos Apple sin enviar audio a servidores externos, con memoria pico de 2,4-3,6 GB según el número de carriles.
+- Pipelines de archivado de audio: el modelo puede procesar lotes largos en segundo plano en Macs con 16 GiB o más aprovechando los 16 carriles por defecto.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Condiciones |
-|---|---|---|
-| Throughput | 45,8× tiempo real | MacBook Pro con M5 Max, macOS 27.2.1, mediana de tres ejecuciones en caliente |
-| Word error rate (WER) | 1,98% | Discurso JFK Rice de 18 minutos, normalización inglesa de Whisper |
+Mediana de tres ejecuciones en caliente sobre el discurso JFK Rice de 18 minutos y su clip inicial de 20 segundos. El WER global es del 1,98% (whisper-normalizer 0.1.15, jiwer 4.0.0).
 
-Las mediciones incluyen el frontend acústico, la decodificación y las marcas de tiempo nativas; la lectura de fichero, la planificación de chunks y la preparación del modelo quedan fuera del tiempo medido. La cualificación cubrió un fixture del publicador por idioma soportado, el modo clean en árabe, inglés y francés, y detección automática de idioma en japonés. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que no aplican a un modelo ASR.
+| Dispositivo | Modo | Factor tiempo real | Palabras/min | Clip 20 s | Memoria pico | Preparación en frío |
+|---|---|---:|---:|---:|---:|---:|
+| MacBook Pro M5 Max (64 GB) | 1 carril | 96,7x | 11.658 | 255,3 ms (78,3x) | 2.477 MB | 87,1 s (0,05 s en caché) |
+| MacBook Pro M5 Max (64 GB) | 16 carriles | 144,3x | 17.401 | 255,3 ms (78,3x) | 3.567 MB | 87,1 s (0,05 s en caché) |
+| iPhone Duo (12 GB) | 1 carril | 84,4x | 10.172 | 234,2 ms (85,4x) | 2.549 MB | 160,9 s (0,14 s en caché) |
+| iPhone Duo (12 GB) | 4 carriles | 145,0x | 17.481 | 234,2 ms (85,4x) | 3.309 MB | 160,9 s (0,14 s en caché) |
+| iPhone 15 Pro Max (8 GB) | 1 carril | 49,1x | 5.914 | 500,4 ms (40,0x) | 2.405 MB | 165,1 s (0,17 s en caché) |
+| iPhone 15 Pro Max (8 GB) | 4 carriles | 65,4x | 7.889 | 500,4 ms (40,0x) | 3.070 MB | 165,1 s (0,17 s en caché) |
+
+Las ejecuciones de 16 carriles también completaron dentro de los límites de memoria: 135,3x / 3.616 MB en iPhone Duo y 70,3x / 3.359 MB en iPhone 15 Pro Max. La validación cubrió 14 idiomas con coincidencia bit-exacta 18/18 frente a la referencia FP16 del encoder, modo clean en árabe, inglés y francés, detección automática de idioma en japonés y alineación forzada independiente.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: Apple Silicon (el rendimiento reportado corresponde a un MacBook Pro con M5 Max).
-- VRAM/unified memory estimada: el repositorio ocupa 4,2 GB; el encoder en FP16 y el decoder W8A16 requieren memoria unificada suficiente para cargar ambos componentes y procesar hasta cuatro chunks de 35 segundos en paralelo. No se especifica un mínimo exacto en la información disponible.
-- GPU recomendadas: chips Apple Silicon (M-series); el rendimiento medido es en M5 Max. No se documenta soporte para GPU NVIDIA, AMD ni otros aceleradores.
-- ¿Cabe en GPU de consumo? Sí, en equipos Apple Silicon con memoria unificada suficiente; no aplica a GPU de consumo NVIDIA porque el runtime es Core AI/Glade.
-- Opciones de despliegue: runtime Glade con grafos Core AI sobre macOS 27.2.1. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 45,8× tiempo real en M5 Max con el pipeline completo (frontend, decodificación y timings).
+- Hardware objetivo: Apple Silicon con Neural Engine (Macs M-series, iPhone). No se menciona soporte para GPU NVIDIA ni CPU x86.
+- Memoria pico en inferencia: 2,4-3,6 GB según dispositivo y número de carriles.
+- Macs con 16 GiB o más: hasta 16 carriles de batching (modo por defecto en M5 Max).
+- Macs con menos memoria y dispositivos móviles: hasta 4 carriles.
+- iPhone 15 Pro Max (8 GB): 49,1x en un carril y 65,4x con 4 carriles.
+- Preparación en frío: entre 87 y 165 segundos la primera vez; posteriormente 0,05-0,17 segundos desde caché.
+- Despliegue: runtime Glade con Core AI; no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de audio | Idiomas | Licencia | Despliegue |
+| Modelo | Arquitectura | Idiomas | Licencia | Despliegue | Notas |
 |---|---|---|---|---|---|
-| Cohere Transcribe 2.0 for Glade | no disponible | chunks de 35 s | 14 | Apache 2.0 | on-device Apple Silicon (Glade/Core AI) |
-| Cohere Transcribe 2.0 (original) | no disponible | no disponible | 14 | Apache 2.0 | servidor/GPU (formato original) |
-| Cohere Transcribe 2.0 Nano for Glade | menor que el bundle principal | chunks de 35 s | mismos modos | Apache 2.0 | on-device Apple Silicon |
-
-No se dispone de datos de benchmarks comparativos con otros modelos ASR (por ejemplo, Whisper) en la información proporcionada, por lo que no se incluyen cifras de rendimiento relativas.
+| Cohere Transcribe 2.0 Glade (este) | Conformer 48 capas + decoder 8 capas, W8A16/FP16 | 14 | Apache 2.0 | On-device Apple Silicon (Glade/Core AI) | 1,98% WER, timestamps de palabra, 144x RTR en M5 Max |
+| Cohere Transcribe 2.0 (base) | Conformer + decoder autorregresivo | 14 | Apache 2.0 | Servidor / GPU | Referencia FP16 del bundle; sin cifras de rendimiento en la información disponible |
+| Cohere Transcribe 2.0 Nano Glade | Variante reducida del mismo modelo | 14 | Apache 2.0 | On-device Apple Silicon | Mismos modos de transcripción; sin cifras de rendimiento en la información disponible |
+| Whisper (familia OpenAI) | Transformer encoder-decoder | ~99 | MIT | Múltiple (GPU, CPU, on-device) | Usado como normalizador de referencia en la evaluación; sin comparación directa de WER en la información disponible |
 
 ## Limitaciones y advertencias
 
-- El rendimiento reportado (45,8× tiempo real, WER 1,98%) está medido únicamente en un MacBook Pro con M5 Max y macOS 27.2.1; en hardware inferior el throughput será menor.
-- La validación por idioma se limitó a un fixture por idioma, modo clean solo en árabe, inglés y francés, y detección automática solo en japonés; la cobertura de calidad en el resto de idiomas es limitada.
-- El procesamiento se realiza en chunks de hasta 35 segundos; audios más largos requieren planificación de chunks y pueden sufrir efectos de borde en las uniones.
-- Solo acepta audio mono a 16 kHz; no se documenta soporte para otros formatos o frecuencias de muestreo sin preprocesado.
-- No es un modelo de propósito general: no soporta tool calling, agentes, visión ni generación de texto libre.
-- Riesgo de alucinación inherente a los modelos ASR en audio con ruido, acentos no representados o idiomas con poca cobertura; el modo verbatim puede reproducir disfluencias del habla.
-- La licencia Apache 2.0 permite uso comercial, pero se debe conservar la atribución al modelo base CohereLabs/cohere-transcribe-2.0 y verificar los términos del runtime Glade, que no se detallan en la información disponible.
-- El repositorio no incluye pesos en safetensors ni GGUF, solo grafos Core AI, lo que limita su portabilidad a otros runtimes.
+- Solo funciona en el ecosistema Apple Silicon mediante el runtime Glade; no hay pesos en safetensors, GGUF ni compatibilidad con frameworks de servidor convencionales.
+- Los fragmentos de audio están limitados a 35 segundos; audios más largos requieren troceado y gestión de solapamientos.
+- La preparación en frío tarda entre 87 y 165 segundos, lo que penaliza el primer arranque en producción.
+- El rendimiento depende del estado térmico: las pruebas en iPhone se realizaron en estado térmico fair/serious.
+- No se dispone de datos sobre sesgos del modelo base ni sobre tasas de alucinación en condiciones de audio ruidoso.
+- El WER del 1,98% corresponde a un único conjunto de evaluación en inglés; no hay cifras por idioma en la información disponible.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base Cohere Transcribe 2.0 para uso comercial.
+- El repositorio tiene 0 likes y 861 descargas, por lo que la validación comunitaria es aún limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/coder543/cohere-transcribe-2.0-glade
+- Hugging Face: https://huggingface.co/coder543/cohere-transcribe-2.0-glade
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0
-- Commit del modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0/tree/2562dea0dd1c526a942d5e5c2b53a2af53d8b401
+- Revisión del modelo base usada en la conversión: https://huggingface.co/CohereLabs/cohere-transcribe-2.0/tree/2562dea0dd1c526a942d5e5c2b53a2af53d8b401
 - Bundle Nano: https://huggingface.co/coder543/cohere-transcribe-2.0-nano-glade
-- Repositorio de benchmarks STT: https://github.com/coder543/stt-bench-matrix
-- Muestra de audio de referencia: https://github.com/coder543/stt-bench-matrix/blob/main/samples/jfk_rice_16k.wav
+- Repositorio de benchmarks: https://github.com/coder543/stt-bench-matrix
+- Audio de evaluación JFK Rice: https://github.com/coder543/stt-bench-matrix/blob/454f8edb6bf69b9c6630bafadda1da0c0a919614/samples/jfk_rice_16k.wav
+- Clip de 20 segundos: https://github.com/coder543/stt-bench-matrix/blob/454f8edb6bf69b9c6630bafadda1da0c0a919614/samples/jfk_rice_16k_20s.wav
+- Transcripción de referencia: https://github.com/coder543/stt-bench-matrix/blob/454f8edb6bf69b9c6630bafadda1da0c0a919614/samples/jfk_rice_16k.txt

@@ -2,100 +2,93 @@
 
 ## Resumen
 
-LvW-Ming-TTS-0.5B-web es un paquete de inferencia (bundle) del modelo de sintesis de voz LvW-Ming-TTS-0.5B, compilado por Lucasgitguy-co para ejecutarse en el navegador mediante WebAssembly. No se trata de un checkpoint en PyTorch ni en safetensors: es un artefacto especifico del runtime ming-wasm, generado con la CLI `ming compile` de la libreria fusor-ai (version 0.1.2, commit `7252aa5`) y empaquetado en el formato de bundle 1. El modelo base tiene 0,5 mil millones de parametros y esta orientado a text-to-speech (TTS), presumiblemente con un decodificador VAE y una cabeza de flujo (flow head) para la sintesis de audio.
+LvW-Ming-TTS-0.5B-web es una compilación del modelo de síntesis de voz LvW-Ming-TTS-0.5B al formato de bundle de fusor-ai, pensado para ejecutarse en el navegador mediante el runtime ming-wasm sobre WebAssembly. Lo publica el usuario Lucasgitguy-co y no se trata de un checkpoint nuevo de PyTorch ni de safetensors, sino de una conversión cuantizada del modelo base que solo carga en el runtime ming-wasm. El objetivo es permitir inferencia de texto a voz totalmente en el dispositivo (CPU del cliente), sin enviar datos a ningún servidor.
 
-El bundle usa el perfil `mix`, que cuantiza las capas del LLM y el decodificador VAE a 4 bits, y la cabeza de flujo, el agregador y los embeddings a 7 bits. El repositorio ocupa 0,9 GB e incluye un `manifest.json` con todos los tensores y particiones junto con sus hashes BLAKE3 para verificar integridad. La ejecucion es completamente local en CPU via WebAssembly, sin enviar datos a ningun servidor.
+El bundle emplea el perfil `mix`: capas del LLM y decodificador VAE a 4 bits, y cabezal de flujo, agregador y embeddings a 7 bits. El repositorio ocupa 0,9 GB e incluye un `manifest.json` con cada tensor y parte junto a su hash BLAKE3 para verificación de integridad. La licencia es MIT.
 
-Es relevante ahora por dos motivos: demuestra la viabilidad de TTS on-device en el navegador con un modelo de 0,5B, y documenta de forma transparente un fallo de release gate. El propio autor indica que este fine-tune no supera al modelo base en el conjunto de test reservado (error medio 7,11 % frente a 6,99 % del base, 3 fallos de parada frente a 2 sobre 420, y empeoramiento en espanol), por lo que recomienda usar el modelo base para produccion.
+La relevancia práctica es limitada: la propia model card declara que la puerta de release ha fallado. En el conjunto de test retenido, el error medio es del 7,11 % frente al 6,99 % del modelo base, hay 3 fallos de parada frente a 2 sobre 420, y el idioma español empeora más de lo permitido. Además, la comprobación de formato nativo también falla (8,23 % de error medio frente al 6,91 % del modelo PyTorch). El autor recomienda usar el modelo base para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base TTS con LLM, decodificador VAE y flow head; detalles no publicados) |
-| Parametros totales | 0,5B (segun nombre del modelo; no confirmado en la model card) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | perfil `mix`: 4 bits (capas LLM y decodificador VAE), 7 bits (flow head, agregador y embeddings) |
-| Idiomas soportados | no disponibles (la model card menciona conjuntos de test en ingles y chino, y evaluacion en espanol; no se declara lista oficial) |
+| Arquitectura | Derivada del modelo base LvW-Ming-TTS-0.5B: LLM con decodificador VAE y cabezal de flujo (flow matching) |
+| Parametros totales | 0,5B (según el nombre del modelo base; no se detalla el desglose) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Perfil `mix`: 4 bits (capas LLM y decodificador VAE), 7 bits (cabezal de flujo, agregador y embeddings) |
+| Idiomas soportados | No disponible en la información proporcionada; los tests mencionan inglés, chino y español |
 | Licencia | MIT |
-| Formato de pesos | bundle fusor-ai formato 1 (no safetensors, no GGUF, no PyTorch); solo carga en runtime ming-wasm |
+| Formato de pesos | Bundle propietario de fusor-ai (formato 1), no safetensors ni GGUF; solo carga en ming-wasm |
 | Tamano del repositorio | 0,9 GB |
-| Runtime | ming-wasm (fusor-ai 0.1.2) |
-| Pipeline | text-to-speech |
+| Runtime | ming-wasm (WebAssembly, ejecución en CPU del navegador) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base. Por los componentes citados en el bundle (capas de LLM, decodificador VAE, flow head y agregador) se deduce una arquitectura de TTS neuronal con un backbone tipo transformer y un decodificador generativo de audio, pero no se dispone de detalles sobre tipo de atencion, numero de capas, dimension oculta ni estrategia de entrenamiento.
+No se dispone de detalles sobre la arquitectura interna del modelo base más allá de los componentes que menciona la model card: capas de un LLM, un decodificador VAE, un cabezal de flujo, un agregador y embeddings. La presencia de un cabezal de flujo sugiere un esquema de generación tipo flow matching para la síntesis de audio, aunque no se especifica el diseño completo.
 
-Respecto al entrenamiento, la informacion disponible se limita a los resultados del release gate definido antes del fine-tune. El modelo fue evaluado contra el base en un conjunto de test reservado con tres reglas: error medio inferior al base, numero de fallos de parada no superior, y ninguna lengua empeorada en mas de 10 % (+0,5 puntos). Las tres reglas fallaron. Ademas, una comprobacion de formato comparo el bundle nativo `ming say` con el modelo PyTorch sobre 30 frases reservadas en ingles y chino, obteniendo un error medio de 8,23 % frente a 6,91 % del PyTorch, lo que tambien fallo (regla: como maximo 10 % +0,5 puntos por encima). No se documentan volumen de tokens, composicion del dataset ni uso de RLHF o DPO.
-
-La innovacion tecnica destacable es el pipeline de compilacion a WebAssembly con cuantizacion mixta por componente y verificacion de integridad por hash BLAKE3, que permite ejecutar TTS en CPU del navegador sin dependencias de servidor.
+Respecto al entrenamiento, la información proporcionada no incluye número de tokens, composición del dataset ni si hubo RLHF o DPO. Lo que sí se documenta es el proceso de compilación: se usó el CLI `ming compile` de ming-wasm en el commit `7252aa5` (fusor-ai 0.1.2), que genera bundles en formato 1. Las versiones más recientes de ming-wasm (fusor-ai 0.1.3 o superior) solo leen formato 2, por lo que este bundle no es compatible con runtimes nuevos. El repositorio incluye directorios `calibration/` y `training/` con explicaciones sobre calibración y ajuste fino, y la herramienta lvw-calibrate.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) a partir de texto, ejecutada localmente en el navegador via WebAssembly.
-- Ejecucion on-device: el procesamiento ocurre en la CPU del usuario y nada de lo que se escribe sale de la pagina.
-- Perfil de cuantizacion mixta que reduce el peso del bundle a 0,9 GB manteniendo precision en los componentes sensibles (flow head, embeddings).
-- Verificacion de integridad de tensores mediante hashes BLAKE3 en `manifest.json`.
-- Capacidades multilingues: no declaradas oficialmente; la evaluacion cubre ingles, chino y espanol, pero no se especifica cobertura completa.
-- Clonacion de voz y voces integradas: la model card hereda advertencias del modelo base sobre clonacion de voz para investigacion y uso creativo legitimo.
-- Tool calling, agentes, vision, audio de entrada, thinking mode: no disponibles en un modelo TTS.
+- Síntesis de voz (text-to-speech) a partir de texto, ejecutada íntegramente en el navegador mediante WebAssembly.
+- Ejecución en el dispositivo: el audio se genera en la CPU del cliente y el texto introducido no sale de la página.
+- Clonación de voz y voces integradas, heredadas del modelo base (según la sección de uso responsable).
+- Verificación de integridad del bundle mediante hashes BLAKE3 en `manifest.json`.
+- No se documentan capacidades de tool calling, agentes, razonamiento multietapa ni multimodalidad más allá del audio.
+- Cobertura multilingüe: los tests de evaluación incluyen inglés, chino y español, pero no se detalla la lista completa de idiomas.
 
 ## Casos de uso
 
-- Demos interactivas de TTS en web: el bundle se carga directamente en la pagina publica de ming-wasm y sintetiza voz en el navegador, lo que permite montar demos sin backend ni coste de GPU.
-- Aplicaciones de accesibilidad: lectores de texto a voz para personas con discapacidad visual que funcionan offline y sin enviar el contenido leido a ningun servidor, gracias a la ejecucion local en WebAssembly.
-- Privacidad en entornos sensibles: sintesis de documentos confidenciales en el propio dispositivo, ya que nada de lo escrito abandona la pagina.
-- Prototipado rapido de interfaces de voz: desarrolladores pueden integrar el bundle en aplicaciones web para validar flujos de voz antes de comprometerse con infraestructura de inferencia.
-- Educacion y aprendizaje de idiomas: generacion de audio de pronunciacion bajo demanda en el navegador, con latencia dependiente de la CPU local.
-- Investigacion sobre TTS on-device: el bundle sirve como referencia reproducible para estudiar el impacto de la cuantizacion mixta (4/7 bits) en calidad de sintesis, dado que la model card publica metricas de error comparativas.
-- Inspeccion de resultados de fine-tune: util para auditar por que un fine-tune no supera al base, ya que el autor publica el bundle y las metricas del gate fallido.
+- Demostración interactiva en navegador: cargar el bundle en la página pública de ming-wasm para probar la síntesis de voz sin instalar nada, útil para evaluar la calidad antes de decidir si usar el modelo base.
+- Prototipado de interfaces de voz privadas: integrar el runtime en una aplicación web donde el texto del usuario no debe salir del dispositivo, aprovechando la ejecución local en WebAssembly.
+- Pruebas de concepto de TTS sin backend: validar flujos de lectura en voz alta en una web estática, aceptando la pérdida de calidad respecto al modelo PyTorch.
+- Investigación sobre despliegue en el borde: estudiar el rendimiento y la calidad de un TTS cuantizado a 4 y 7 bits ejecutado en CPU del cliente.
+- Verificación de pipelines de compilación: usar el bundle y su `manifest.json` como referencia para probar la herramienta `ming compile` y la validación por hash BLAKE3.
+- Educación y divulgación: mostrar cómo funciona un TTS on-device en el navegador con fines didácticos, etiquetando siempre el audio como sintético.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son las metricas del release gate y de la comprobacion de formato, no benchmarks estandar de TTS (MOS, WER, etc.).
+Los únicos datos publicados son las pruebas de aceptación del autor, no benchmarks estándar de TTS.
 
-| Metrica | Base | Este modelo | Resultado |
+| Prueba | Base | Este modelo | Resultado |
 |---|---|---|---|
-| Error medio (test reservado) | 6,99 % | 7,11 % | FAIL |
-| Fallos de parada | 2/420 | 3/420 | FAIL |
-| Empeoramiento por lengua | — | es empeora | FAIL |
-| Error medio nativo `ming say` (30 frases en/zh) | 6,91 % (PyTorch) | 8,23 % | FAIL (regla: 10 % + 0,5 pt) |
+| Error medio (test retenido) | 6,99 % | 7,11 % | Falla (debe ser menor que la base) |
+| Fallos de parada | 2/420 | 3/420 | Falla (no debe ser mayor) |
+| Idiomas con empeoramiento > 10 % (+0,5 pt) | — | Español peor | Falla |
+| Comprobación de formato nativo (30 frases en/zh) | 6,91 % (PyTorch) | 8,23 % (ming say) | Falla (límite: 10 % + 0,5 pt) |
 
-No se han publicado resultados de benchmarks estandar en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (como MMLU, HumanEval o GSM8K, no aplicables a un TTS) ni métricas de calidad perceptual (MOS) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica para GPU; el bundle esta disenado para ejecucion en CPU via WebAssembly. El repositorio ocupa 0,9 GB, por lo que se necesita al menos ese espacio de almacenamiento y memoria para cargar el bundle.
-- GPU recomendadas: no disponibles; el runtime objetivo es CPU del navegador.
-- Cabe en GPU consumer: no aplica en este formato; el modelo base en PyTorch podria requerir aproximadamente 1 GB en fp16 para 0,5B parametros, pero no se confirma.
-- Opciones de despliegue: runtime ming-wasm (pagina publica `ming-wasm.fusor.build`), CLI `ming compile` para generar bundles propios, libreria fusor-ai. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Compatibilidad de formato: este bundle usa formato 1, leido por ming-wasm con fusor-ai 0.1.2. Versiones posteriores (fusor-ai 0.1.3+) solo leen formato 2, por lo que para self-hosting con runtime nuevo hay que recompilar con `ming compile <checkpoint> <out> --profile mix`.
-- Latencia y throughput estimados: no disponibles; dependen de la CPU del cliente.
+- VRAM: no aplica en el caso principal, ya que el modelo se ejecuta en CPU mediante WebAssembly; el bundle ocupa 0,9 GB en disco o memoria al cargarse.
+- GPU: no se requiere GPU para el runtime ming-wasm; no se documentan requisitos para ejecución nativa.
+- GPU de consumo: irrelevante para el despliegue en navegador; no hay datos sobre ejecución con CUDA.
+- Despliegue: exclusivamente mediante el runtime ming-wasm (formato de bundle 1). No es compatible con vLLM, llama.cpp, Ollama ni TGI, y no carga en PyTorch ni safetensors.
+- Latencia y throughput: no disponibles. Al ejecutarse en CPU del cliente, el rendimiento dependerá del dispositivo del usuario.
+- Nota de compatibilidad: los runtimes ming-wasm basados en fusor-ai 0.1.3 o superior solo leen formato 2, por lo que este bundle requiere un runtime antiguo o recompilar desde el checkpoint con el perfil `mix`.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| LvW-Ming-TTS-0.5B-web (este) | 0,5B (segun nombre) | no disponible | bundle wasm (fusor-ai) | MIT | Gate de release fallido; ejecucion en navegador |
-| LvW-Ming-TTS-0.5B (base) | 0,5B (segun nombre) | no disponible | no disponible (checkpoint original) | MIT | Recomendado por el autor frente a este fine-tune |
-| Alternativas TTS open source de tamano similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada |
+| LvW-Ming-TTS-0.5B-web (este) | 0,5B | No disponible | Bundle fusor-ai, solo ming-wasm | MIT | Release gate fallido; calidad inferior a la base |
+| LvW-Ming-TTS-0.5B (base) | 0,5B | No disponible | PyTorch (checkpoint nativo) | MIT (heredada) | Recomendado por el autor para uso real |
+| Otros TTS on-device | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparables en la información proporcionada |
 
-No hay informacion suficiente para comparar con alternativas de la misma categoria (por ejemplo, otros modelos TTS open source de ~0,5B) en parametros, contexto, rendimiento o disponibilidad.
+No se dispone de información suficiente para comparar con alternativas de terceros en parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Release gate fallido: el fine-tune no supera al modelo base en el test reservado (error medio, fallos de parada y empeoramiento en espanol). El autor recomienda el base para uso real.
-- Comprobacion de formato fallida: error medio 8,23 % frente a 6,91 % del PyTorch en 30 frases en ingles/chino.
-- Formato propietario de runtime: solo carga en ming-wasm; no es un checkpoint PyTorch ni safetensors y no funciona en vLLM, llama.cpp, Ollama o TGI.
-- Incompatibilidad de version: bundle formato 1; runtimes ming-wasm con fusor-ai 0.1.3+ solo leen formato 2, lo que exige recompilacion para self-hosting.
-- Idiomas: no se declara lista oficial; la evaluacion cubre ingles, chino y espanol, y el espanol empeora respecto al base.
-- Sesgos: no documentados en la model card.
-- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero la sintesis puede producir audio incorrecto o ininteligible; los fallos de parada (3/420) indican casos de sintesis que no terminan correctamente.
-- Uso responsable: prohibido suplantar a personas reales sin consentimiento, enganar o incumplir la ley; etiquetar el audio sintetico como sintetico cuando pueda confundirse con una grabacion real.
-- Uso comercial: permitido bajo licencia MIT, pero con las advertencias de uso responsable heredadas del modelo base.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, lo que limita la validacion comunitaria.
+- El autor declara explícitamente que la puerta de release ha fallado: el modelo no supera al base en el test retenido y empeora en español.
+- La comprobación de formato nativo también falla: 8,23 % de error medio frente al 6,91 % del modelo PyTorch en las mismas frases.
+- Solo carga en el runtime ming-wasm en formato de bundle 1; no es un checkpoint de PyTorch ni safetensors y no funciona con herramientas estándar de inferencia.
+- Incompatibilidad con versiones recientes de ming-wasm (fusor-ai 0.1.3 o superior), que solo leen formato 2.
+- Riesgo de alucinación y errores de pronunciación inherentes a un TTS cuantizado; no se documentan sesgos específicos.
+- Cobertura de idiomas no documentada; los tests indican degradación en español.
+- La clonación de voz y las voces integradas deben usarse solo con consentimiento y para fines legítimos; no se debe suplantar a personas reales ni engañar, y el audio sintético debe etiquetarse como tal.
+- Licencia MIT permite uso comercial, pero la calidad demostrada desaconseja su uso en producción; el autor recomienda el modelo base.
 
 ## Enlaces
 
@@ -103,4 +96,5 @@ No hay informacion suficiente para comparar con alternativas de la misma categor
 - Modelo base: https://huggingface.co/Lucasgitguy-co/LvW-Ming-TTS-0.5B
 - Demo en navegador: https://ming-wasm.fusor.build/?model=https://huggingface.co/Lucasgitguy-co/LvW-Ming-TTS-0.5B-web/resolve/main/
 - Runtime ming-wasm: https://github.com/fusor-rs/ming-wasm
-- Libreria fusor-ai: https://github.com/fusor-rs/fusor-ai
+- Librería fusor-ai: https://github.com/fusor-rs/fusor-ai
+- Herramienta de calibración: https://github.com/Gitguy268/lvw-calibrate

@@ -2,91 +2,90 @@
 
 ## Resumen
 
-MoA-155M es un modelo de generación de texto de pequeño tamaño (155 millones de parámetros, según indica su identificador) publicado por el usuario reaperdoesntknow bajo el sello Convergent Intelligence LLC: Research Division. Se distribuye a través de Hugging Face con la librería transformers, licencia Apache 2.0 y pipeline de text-generation, y está etiquetado únicamente para el idioma inglés. El repositorio ocupa 0,4 GB, lo que es coherente con un modelo de esta escala en precisión de 16 bits.
+MoA-155M es un modelo de generacion de texto de pequeno tamano (155 millones de parametros) publicado por el usuario reaperdoesntknow bajo el paraguas de Convergent Intelligence LLC: Research Division. Se distribuye a traves de Hugging Face con la libreria transformers, licencia Apache 2.0 y pipeline de text-generation, y esta etiquetado como compatible con endpoints. El modelo se presenta como parte de un marco teorico propio denominado Discrepancy Calculus (DISC), que el autor describe como un enfoque de teoria de la medida para analizar la brecha entre el comportamiento esperado y el observado durante el entrenamiento.
 
-La model card es la plantilla automática de Hugging Face y no ha sido completada por el autor: la mayoría de secciones (arquitectura, datos de entrenamiento, hiperparámetros, evaluación) figuran como "More Information Needed". Los únicos datos técnicos declarados son los dos datasets de ajuste fino (TIGER-Lab/MathInstruct y yahma/alpaca-cleaned) y la pertenencia del modelo al llamado marco "Discrepancy Calculus" (DISC) de Convergent Intelligence, descrito en la propia card como un enfoque de teoría de la medida sobre la brecha entre la salida esperada y la observada.
+La model card es practicamente un esqueleto autogenerado: la mayoria de secciones (arquitectura, datos de entrenamiento, hiperparametros, evaluacion, impacto ambiental) contienen el marcador "[More Information Needed]". Los unicos datos sustantivos son los datasets declarados (TIGER-Lab/MathInstruct y yahma/alpaca-cleaned), el idioma (ingles) y el tamano del repositorio (0,4 GB). No se especifica el modelo base del que deriva ni la arquitectura concreta.
 
-El modelo resulta relevante únicamente como pieza de un portafolio experimental de modelos pequeños, no como una alternativa de producción. Con 1728 descargas y cero likes en el momento de la consulta, y sin benchmarks publicados, su interés práctico se limita a experimentación con ajuste fino ligero sobre instrucciones matemáticas y de estilo Alpaca.
+Por su escala y por los datasets de ajuste (instrucciones matematicas y alpaca limpio), el modelo encaja en la categoria de modelos pequenos ajustados para instrucciones, utilizable en entornos con recursos muy limitados o como componente experimental. Su relevancia practica es limitada fuera de ese contexto, dado que la documentacion tecnica es minima y no hay benchmarks publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card no la especifica; por tamaño y librería se asume transformer decoder-only, sin confirmar) |
-| Parametros totales | 155M (según el identificador del modelo; no confirmado en la card) |
-| Parametros activos | no aplica (no hay indicios de que sea MoE) |
+| Arquitectura | no disponible (transformers; no se detalla en la model card) |
+| Parametros totales | 155M (segun el nombre del modelo) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (no se publican pesos GGUF ni variantes cuantizadas) |
-| Idiomas soportados | inglés (declarado en la card) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors/PyTorch vía transformers (no se detalla en la card; el repo es de 0,4 GB) |
+| Formato de pesos | no disponible (repositorio de 0,4 GB; presumiblemente safetensors o pytorch, no confirmado) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna: la model card no indica si es un transformer decoder-only, la familia de la que deriva, el número de capas, la dimensión oculta ni la longitud de contexto. Tampoco se especifican los tokens de entrenamiento, la composición del corpus base ni si hubo fases de RLHF, DPO o SFT más allá de los dos datasets declarados.
+No se dispone de informacion sobre la arquitectura interna mas alla de que es un modelo de transformers para generacion de texto. La model card no especifica si es un transformer decoder-only, ni el numero de capas, dimensiones ocultas o cabezas de atencion. Tampoco se indica el modelo base del que se parte ni si hubo preentrenamiento propio.
 
-Los únicos datos de entrenamiento mencionados son TIGER-Lab/MathInstruct (instrucciones matemáticas) y yahma/alpaca-cleaned (instrucciones generales limpias en inglés), lo que sugiere un ajuste fino supervisado sobre instrucciones más que un preentrenamiento desde cero. La card incluye una sección teórica sobre el marco "Discrepancy Calculus" (operador de discrepancia, jump sets, ghost imprinting) que describe la filosofía del autor pero no aporta detalles verificables sobre el procedimiento de entrenamiento de este checkpoint concreto.
+En cuanto al entrenamiento, los unicos datos son los datasets declarados: TIGER-Lab/MathInstruct (instrucciones matematicas) y yahma/alpaca-cleaned (instrucciones generales limpias). No se documentan el numero de tokens, la composicion exacta del dataset, la presencia de RLHF/DPO ni los hiperparametros. La model card menciona el marco Discrepancy Calculus (DISC) con conceptos como operador de discrepancia, conjuntos de salto y ghost imprinting, pero no aporta detalles verificables sobre como se aplican al entrenamiento de este modelo concreto.
 
 ## Capacidades
 
-- Generación de texto en inglés a partir de instrucciones, con sesgo hacia contenido matemático y de estilo Alpaca por los datasets de ajuste.
-- Respuesta a instrucciones simples de tipo pregunta-respuesta y explicaciones breves.
-- Razonamiento matemático básico y resolución de problemas aritméticos sencillos (por el ajuste sobre MathInstruct), sin garantías de fiabilidad.
-- No hay evidencia de soporte de tool calling ni function calling.
-- No hay evidencia de capacidades de agente ni de razonamiento multi-paso estructurado.
-- Sin capacidades multimodales (visión, audio) declaradas.
-- Sin modo de razonamiento explícito ni etiquetas think documentadas.
-- Multilingüe: no; solo inglés declarado.
+- Generacion de texto en ingles a partir de instrucciones (pipeline text-generation).
+- Ajuste declarado sobre datos de instrucciones matematicas (MathInstruct) y generales (alpaca-cleaned), lo que sugiere cierta capacidad para resolver problemas matematicos sencillos y seguir instrucciones basicas.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Experimentación académica con modelos pequeños: sirve como base para estudiar ajuste fino supervisado sobre instrucciones matemáticas en entornos con recursos limitados, dado su tamaño de 155M y su licencia permisiva.
-- Prototipado rápido de pipelines de generación de texto: al caber en cualquier GPU consumer, permite validar plantillas de prompt y flujos de inferencia antes de migrar a modelos mayores.
-- Generación de explicaciones matemáticas breves en inglés para herramientas educativas internas, siempre con revisión humana dado el riesgo de error.
-- Pruebas de infraestructura de despliegue (vLLM, TGI, transformers) en CI, usando el modelo como sustituto ligero de modelos grandes para tests de integración.
-- Generación de texto de relleno o sintético para pruebas de UI y maquetación en inglés.
-- Fine-tuning adicional sobre dominios concretos en inglés: su licencia Apache 2.0 y tamaño permiten reentrenarlo en una sola GPU para tareas de clasificación o generación acotadas.
+- Prototipado rapido de pipelines de generacion de texto: por su tamano (155M) y su licencia Apache 2.0, sirve para validar integraciones con transformers y endpoints sin coste de GPU dedicada.
+- Ajuste fino experimental sobre dominios acotados: al ser un modelo pequeno, se puede reentrenar en una sola GPU consumer para tareas de clasificacion o generacion muy especificas.
+- Generacion de respuestas a instrucciones simples en ingles: util para demos internas o entornos de prueba donde no se requiere alta calidad.
+- Educacion e investigacion sobre modelos pequenos: sirve como caso de estudio de ajuste por instrucciones a escala reducida y para reproducir experimentos con los datasets declarados.
+- Componente en sistemas de bajo consumo: puede desplegarse en CPU o en GPUs de gama baja para tareas de generacion de texto no criticas.
+- Evaluacion de tecnicas de cuantizacion: su tamano permite comparar rapidamente el impacto de distintas cuantizaciones en calidad y latencia, aunque el autor no documente formatos soportados.
+- Base para experimentos con el marco DISC: investigadores interesados en la propuesta teorica del autor pueden usar el modelo como punto de partida, aunque la documentacion es escasa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye sección de evaluación completada ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,3-0,4 GB en fp16 y en torno a 0,1-0,2 GB en cuantización de 4 bits (estimación por el tamaño del repo de 0,4 GB; no confirmada por el autor).
-- GPU recomendadas: cualquier GPU consumer moderna (GTX 1060 6 GB, RTX 3060, RTX 4090) es más que suficiente; también cabe en CPU para inferencia de baja concurrencia.
-- Cabe holgadamente en GPU consumer, incluidas integradas con suficiente memoria compartida.
-- Opciones de despliegue: transformers (librería declarada), y previsiblemente llama.cpp/Ollama si se generan pesos GGUF, aunque no se distribuyen variantes cuantizadas oficiales; vLLM y TGI son compatibles con arquitecturas transformer estándar, sin confirmación para este checkpoint.
-- Latencia y throughput: no disponibles; a 155M de parámetros se espera una latencia de milisegundos por token en GPU consumer, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: en fp32, aproximadamente 0,6 GB solo para pesos (155M x 4 bytes); en fp16/bf16, unos 0,3 GB; en cuantizacion de 8 bits, unos 0,15 GB. Estas cifras son estimaciones por tamano, no datos publicados por el autor.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es sobradamente suficiente; tambien cabe en CPU.
+- Cabe en GPU consumer: si, con amplio margen.
+- Opciones de despliegue: transformers (libreria declarada), y presumiblemente vLLM, llama.cpp u Ollama si se dispone de pesos en formato compatible, aunque el autor no lo documenta.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| MoA-155M | 155M | no disponible | Apache 2.0 | Hugging Face | Sin benchmarks; card incompleta |
-| SmolLM2-135M (HuggingFaceTB) | 135M | 8K (aprox., según su card) | Apache 2.0 | Hugging Face | Con benchmarks publicados y variantes GGUF |
-| Qwen2.5-0.5B | 0,5B | 32K | Apache 2.0 | Hugging Face | Multilingüe, con benchmarks y amplio ecosistema |
-| TinyLlama-1.1B | 1,1B | 2K | Apache 2.0 | Hugging Face | Con benchmarks y comunidad amplia |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MoA-155M | 155M | no disponible | Apache 2.0 | Hugging Face |
+| SmolLM-135M (HuggingFaceTB) | 135M | 2.048 tokens (segun su model card) | Apache 2.0 | Hugging Face |
+| Qwen2.5-0.5B | 494M | 32.768 tokens (segun su model card) | Apache 2.0 | Hugging Face |
+| TinyLlama-1.1B | 1,1B | 2.048 tokens (segun su model card) | Apache 2.0 | Hugging Face |
 
-La comparación es orientativa: MoA-155M no publica métricas, por lo que no puede contrastarse su rendimiento real frente a estas alternativas, que sí documentan evaluación y despliegue.
+Los datos de los modelos comparativos provienen de sus respectivas model cards publicas; los de MoA-155M son los unicos documentados en la informacion disponible. No se dispone de comparaciones de rendimiento porque MoA-155M no publica benchmarks.
 
 ## Limitaciones y advertencias
 
-- Model card prácticamente vacía: no hay información verificable sobre arquitectura, datos de preentrenamiento, hiperparámetros ni evaluación.
-- Riesgo elevado de alucinación y de errores en matemáticas pese al ajuste sobre MathInstruct, por el tamaño reducido del modelo y la ausencia de evaluación.
-- Sesgos no documentados: al entrenarse sobre Alpaca-cleaned y MathInstruct en inglés, hereda los sesgos de esos corpus sin que el autor los analice.
-- Solo inglés: no se garantiza un comportamiento aceptable en castellano u otros idiomas.
-- Longitud de contexto desconocida: no es posible planificar conversaciones multi-turno largas ni tareas de recuperación con contexto extenso.
-- Sin variantes cuantizadas oficiales ni pesos GGUF publicados, lo que limita el despliegue en llama.cpp/Ollama sin conversión manual.
-- La sección teórica sobre "Discrepancy Calculus" no constituye evidencia empírica del rendimiento del modelo; conviene tratarla como material promocional del autor.
-- Uso comercial permitido por Apache 2.0, pero sin garantías del autor sobre idoneidad para producción.
+- Documentacion practicamente inexistente: la model card es un esqueleto autogenerado con marcadores "[More Information Needed]" en la mayoria de secciones.
+- Sesgos conocidos: no documentados; al entrenarse sobre alpaca-cleaned y MathInstruct, puede heredar sesgos de esos datasets.
+- Riesgo de alucinacion: alto en un modelo de 155M sin evaluacion publicada; no se recomienda su uso en produccion para tareas criticas.
+- Limitaciones de idioma: solo ingles declarado; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la ausencia de documentacion sobre procedencia de datos y modelo base impide verificar el cumplimiento de otras licencias.
+- Caveat para produccion: no hay benchmarks, ni informacion sobre contexto, ni sobre cuantizaciones soportadas; cualquier despliegue en produccion requiere evaluacion propia.
+- El marco teorico DISC y las referencias asociadas no aportan evidencia empirica verificable sobre el rendimiento del modelo en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/MoA-155M
 - Perfil del autor: https://huggingface.co/reaperdoesntknow
-- Documento teórico citado (Discrepancy Calculus): https://huggingface.co/reaperdoesntknow/Discrepancy_Calculus (DOI: 10.57967/hf/8194)
+- Documento del marco DISC: https://huggingface.co/reaperdoesntknow/Discrepancy_Calculus (DOI: 10.57967/hf/8194)
+- Referencia citada en la model card: https://huggingface.co/reaperdoesntknow/Structure-Over-Sc (enlace truncado en la informacion disponible)
 - Dataset MathInstruct: https://huggingface.co/datasets/TIGER-Lab/MathInstruct
-- Dataset Alpaca-cleaned: https://huggingface.co/datasets/yahma/alpaca-cleaned
-- Referencia de emisiones citada en la card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ML: https://mlco2.github.io/impact
+- Dataset alpaca-cleaned: https://huggingface.co/datasets/yahma/alpaca-cleaned
+- Calculadora de impacto ML citada: https://mlco2.github.io/impact#compute
+- Paper citado (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700

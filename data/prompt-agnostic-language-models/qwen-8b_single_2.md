@@ -2,89 +2,94 @@
 
 ## Resumen
 
-Qwen-8B_single_2 es un ajuste fino (fine-tune) del modelo base Qwen/Qwen3-8B-Base, publicado por el colectivo prompt-agnostic-language-models bajo licencia Apache 2.0. Se distribuye como un modelo de generación de texto con arquitectura transformer de tipo Qwen3, con 8.190.735.360 parámetros totales (unos 8,2 mil millones) y pesos en formato safetensors dentro de un repositorio de 16,5 GB. El modelo está entrenado sobre el dataset prompt-agnostic-language-models/pal-results y su nombre sugiere una orientación a la inferencia "agnóstica al prompt", es decir, a producir respuestas estables con independencia de la formulación exacta de la instrucción, aunque esta interpretación no está confirmada por documentación oficial.
+Qwen-8B_single_2 es un ajuste fino (fine-tune) del modelo base Qwen/Qwen3-8B-Base, publicado por el colectivo prompt-agnostic-language-models bajo licencia Apache 2.0. Se trata de un modelo de generacion de texto de 8.190.735.360 parametros (8,19 mil millones) orientado a conversacion y generacion, distribuido en formato safetensors y compatible con la libreria transformers y con text-generation-inference. El repositorio pesa 16,5 GB, lo que concuerda con pesos en precision bf16/fp16.
 
-El modelo resulta relevante para desarrolladores e investigadores que trabajan en robustez frente a variaciones de prompt, evaluación de consistencia y estudios de alineación sobre la familia Qwen3. Al derivar de Qwen3-8B-Base, hereda la arquitectura y el tokenizador de dicha familia, lo que facilita su integración en pipelines existentes basados en transformers, text-generation-inference y endpoints compatibles con la API de Hugging Face. El repositorio tiene un acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
+El modelo forma parte de una linea de investigacion sobre modelos de lenguaje "agnosticos al prompt", segun se deduce de su identificador de autoria y de los papers referenciados (arXiv:2610.37683 y arXiv:2505.09388, este ultimo correspondiente a la familia Qwen3). El ajuste se ha realizado sobre un dataset propio denominado pal-results, lo que sugiere un entrenamiento orientado a resultados o evaluaciones de robustez frente a variaciones de instrucciones. El numero de descargas (6) y de likes (0) indica que es un modelo reciente y de nicho, no un lanzamiento de produccion masiva.
 
-La información pública disponible es escasa: no se detallan idiomas soportados, composición del dataset de ajuste ni resultados de benchmarks. Esta ficha recoge exclusivamente los datos verificables del repositorio y de la documentación de la familia Qwen3 referenciada en los artículos arXiv, marcando explícitamente como "no disponible" todo aquello que no puede confirmarse.
+Su relevancia actual reside en que parte de Qwen3-8B-Base, una arquitectura densa moderna con soporte de razonamiento y contexto largo, y lo especializa en un regimen de prompts agnosticos. Es un modelo adecuado para experimentacion e investigacion, no tanto para despliegues comerciales de gran escala, dado su caracter gated y su escasa validacion publica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3) |
-| Parametros totales | 8.190.735.360 (8,2 B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base Qwen3-8B soporta hasta 32.768 tokens nativos y 131.072 con YaRN, segun la documentacion de la familia; no confirmado para este fine-tune) |
-| Tipos de cuantizacion | no disponible en el repositorio; al ser safetensors en BF16/FP16, admite cuantizacion posterior a GGUF, AWQ, GPTQ y FP8 mediante herramientas externas |
+| Arquitectura | Transformer denso (derivado de Qwen3-8B-Base) |
+| Parametros totales | 8.190.735.360 (8,19 mil millones) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el base Qwen3-8B soporta contexto largo, pero no se confirma para este fine-tune) |
+| Tipos de cuantizacion | no disponible (repo en safetensors; no se listan variantes GGUF/AWQ/GPTQ) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 16,5 GB |
+| Modelo base | Qwen/Qwen3-8B-Base |
+| Acceso | restringido (gated), requiere aceptar condiciones |
+| Libreria | transformers |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune de Qwen/Qwen3-8B-Base, un transformer decoder-only de la familia Qwen3 con 8,2 mil millones de parametros. La arquitectura Qwen3 incorpora atención con RoPE, normalización RMSNorm y capas feed-forward con activación SwiGLU, siguiendo el diseño estándar de la familia publicada por Alibaba Qwen (referencia arXiv:2505.09388). No se dispone de información sobre modificaciones arquitectónicas específicas introducidas en este fine-tune.
+El modelo hereda la arquitectura de Qwen3-8B-Base, un transformer denso de la familia Qwen3 con atencion por cabezas de consulta agrupadas (GQA) y mecanismos de razonamiento propios de la generacion Qwen3. Al ser un fine-tune, conserva la configuracion de capas, dimensiones ocultas y cabezas del base; el repositorio confirma 8,19 mil millones de parametros totales en safetensors. No se dispone de informacion sobre si el ajuste ha modificado el tokenizer o el vocabulario.
 
-En cuanto al entrenamiento, el repositorio indica que se ha utilizado el dataset prompt-agnostic-language-models/pal-results, pero no se especifica el número de tokens, la composición del corpus, ni si se aplicaron técnicas de RLHF, DPO o SFT supervisado. El segundo artículo referenciado (arXiv:2610.37683) no puede verificarse con la información disponible. No hay datos sobre la innovación técnica concreta del ajuste más allá de la orientación sugerida por el nombre del proyecto.
+En cuanto al entrenamiento, la model card solo indica que se uso el dataset prompt-agnostic-language-models/pal-results y que el modelo deriva de Qwen3-8B-Base mediante fine-tuning. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, la presencia de RLHF, DPO o SFT supervisado, ni innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. Tampoco se detalla la estrategia de agnosticismo al prompt (por ejemplo, si se entreno con parafrasis, prompts contradictorios o evaluaciones de robustez). Toda esta informacion debe considerarse no disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional y de propósito general, heredada del modelo base Qwen3-8B-Base.
-- Razonamiento y respuesta a instrucciones, presumiblemente reforzado por el ajuste fino sobre el dataset pal-results.
-- Soporte de tool calling y function calling: no confirmado explícitamente para este fine-tune; el modelo base Qwen3-8B sí lo soporta.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas para este fine-tune.
-- Capacidades multilingües: no disponibles (el modelo base Qwen3 soporta más de 100 idiomas, pero no se confirma su preservación tras el ajuste).
-- Modo thinking (razonamiento extendido): no confirmado; Qwen3 introduce modos de pensamiento, pero no se verifica en este fine-tune.
-- Visión y audio: no soportados (modelo puramente de texto).
+- Generacion de texto conversacional multi-turno, segun el pipeline declarado (text-generation y conversational).
+- Razonamiento y generacion de codigo heredados del base Qwen3-8B, aunque no se confirma su rendimiento especifico tras el ajuste.
+- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explicitamente; el base Qwen3 lo soporta, pero este fine-tune no lo documenta.
+- Capacidades multilingues: no disponibles; el repositorio no lista idiomas.
+- Capacidad especial de "agnosticismo al prompt": el nombre y el dataset pal-results sugieren robustez frente a variaciones de instrucciones, pero no se documenta el mecanismo ni la metrica.
+- Sin soporte de vision ni audio segun la informacion disponible.
 
 ## Casos de uso
 
-- Evaluación de robustez frente a prompts: el modelo puede emplearse para medir la varianza de respuestas ante reformulaciones de la misma instrucción, dado su enfoque declarado "prompt-agnostic". Útil en investigación sobre consistencia de LLM.
-- Investigación en alineación y ajuste fino: sirve como punto de comparación frente a Qwen3-8B-Base para estudiar el efecto del dataset pal-results en el comportamiento del modelo.
-- Generación de texto en pipelines de transformers: integrable directamente mediante la librería transformers y text-generation-inference, con pesos safetensors listos para cargar en BF16.
-- Prototipado de asistentes conversacionales: con 8,2 B de parámetros, puede desplegarse en una GPU de 24 GB en cuantización de 8 bits para pruebas de concepto.
-- Benchmarking interno de modelos base frente a fine-tunes: útil como referencia en estudios comparativos de la familia Qwen3-8B.
-- Despliegue en endpoints compatibles con la API de Hugging Face: el tag endpoints_compatible facilita su uso en infraestructura gestionada sin cambios de código.
+- Investigacion sobre robustez a prompts: el modelo permite evaluar como varia la calidad de las respuestas cuando se reformulan o degradan las instrucciones, gracias a su entrenamiento sobre el dataset pal-results. Es adecuado para experimentos academicos de evaluacion de modelos.
+- Generacion de texto conversacional en prototipos: al ser un modelo de 8B en safetensors, puede desplegarse con transformers o text-generation-inference para construir asistentes conversacionales de laboratorio.
+- Ajuste fino posterior (continued fine-tuning): su licencia Apache 2.0 y su formato safetensors facilitan reentrenar sobre dominios especificos sin restricciones de licencia.
+- Evaluacion comparativa de fine-tunes de Qwen3: sirve como punto de comparacion frente a otros ajustes del mismo base para medir el efecto del entrenamiento agnostico al prompt.
+- Generacion de codigo en entornos de investigacion: hereda la capacidad del base Qwen3-8B, util para prototipos de asistencia a programacion, siempre que se valide su calidad tras el ajuste.
+- Despliegue en infraestructura con GPU de gama alta: con 16,5 GB de pesos en bf16, cabe en una GPU de 24 GB o superior, lo que permite servir el modelo en laboratorios con una sola tarjeta.
+- Docencia y formacion: su tamano moderado y su licencia permisiva lo hacen util para ensenar tecnicas de fine-tuning y evaluacion de modelos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye tablas de MMLU, HumanEval, GSM8K ni comparaciones cuantitativas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16/FP16: aproximadamente 16,4 GB solo para pesos, más overhead de activaciones y KV cache (estimación típica de 18-22 GB para contextos moderados).
-- VRAM en cuantización INT8: alrededor de 8-9 GB para pesos.
-- VRAM en cuantización INT4 (GGUF Q4_K_M): alrededor de 5-6 GB para pesos.
-- GPU recomendadas: A100 40/80 GB, H100, L40S para despliegue en producción en BF16; RTX 4090 (24 GB) suficiente para BF16 con contexto moderado.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) en BF16 y en RTX 3090/4080 (16 GB) en cuantización INT8 o INT4.
-- Opciones de despliegue: transformers, text-generation-inference (TGI), vLLM, llama.cpp y Ollama (previa conversión a GGUF), así como endpoints compatibles con la API de Hugging Face.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 16,5 GB en bf16/fp16 (pesos completos); en cuantizacion de 8 bits, en torno a 8-9 GB; en 4 bits, en torno a 4-5 GB, aunque no se distribuyen variantes cuantizadas oficiales.
+- GPU recomendadas: A100 40 GB, H100 80 GB o L40S para servicio en bf16 con contexto largo; una RTX 4090 (24 GB) cabe el modelo en bf16 con margen limitado para contexto extendido.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) en bf16; en RTX 3090 (24 GB) de forma ajustada; en tarjetas de 16 GB solo mediante cuantizacion no oficial.
+- Opciones de despliegue: transformers, text-generation-inference (TGI) y endpoints compatibles segun los tags; llama.cpp u Ollama requeririan convertir los pesos a GGUF, no disponible en el repo.
+- Latencia y throughput estimados: no disponibles; no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen-8B_single_2 (este) | 8,2 B | no disponible | Apache 2.0 | Gated en HF |
-| Qwen/Qwen3-8B-Base | 8,2 B | 32.768 nativos / 131.072 con YaRN | Apache 2.0 | Publico en HF |
-| Qwen/Qwen3-8B | 8,2 B | 32.768 nativos / 131.072 con YaRN | Apache 2.0 | Publico en HF |
-| Llama 3.1 8B Instruct | 8,0 B | 131.072 | Llama 3.1 Community License | Publico en HF |
+| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
+|---|---|---|---|---|---|
+| Qwen-8B_single_2 | 8,19 B | no disponible | Apache 2.0 | gated | Fine-tune agnostico al prompt sobre Qwen3-8B-Base |
+| Qwen/Qwen3-8B-Base | 8,19 B | contexto largo (segun Qwen3) | Apache 2.0 | abierto | Modelo base original, sin ajuste especifico |
+| Meta Llama 3.1 8B | 8 B | 128 K | Llama 3.1 Community License | abierto | Alternativa densa de tamano similar con contexto documentado |
+| Mistral 7B | 7,3 B | 32 K | Apache 2.0 | abierto | Alternativa de tamano inferior con licencia permisiva |
 
-El rendimiento en benchmarks de este fine-tune no está disponible, por lo que la comparación se limita a parámetros, contexto y licencia. Frente a Qwen3-8B-Base, la diferencia principal es el ajuste fino sobre pal-results y el acceso restringido; frente a Llama 3.1 8B, la licencia Apache 2.0 es más permisiva para uso comercial.
+La comparacion cuantitativa de rendimiento no esta disponible, ya que el modelo no publica benchmarks. La principal diferencia frente a sus alternativas es su especializacion en agnosticismo al prompt y su acceso restringido.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos, lo que puede ralentizar la integración en pipelines automatizados.
-- Documentación muy escasa: no se especifican idiomas, composición del dataset de entrenamiento ni metodología de ajuste, lo que dificulta evaluar su idoneidad en producción.
-- Riesgo de alucinación: inherente a los modelos de 8 B de parámetros; no hay evaluaciones publicadas que lo cuantifiquen.
-- Sesgos conocidos: no documentados para este fine-tune; los sesgos del modelo base Qwen3-8B-Base pueden haberse amplificado o mitigado según el dataset pal-results.
-- Limitaciones de contexto e idioma: no confirmadas; el contexto efectivo tras el ajuste puede diferir del modelo base.
-- Licencia Apache 2.0: permite uso comercial, pero el acceso gated añade una capa de condiciones que debe revisarse antes de su uso en producción.
-- Sin garantías de soporte: al ser un fine-tune de un colectivo con pocas descargas (13) y sin likes, no hay evidencia de mantenimiento activo ni comunidad de usuarios.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita su uso automatizado y su redistribucion.
+- Ausencia de benchmarks: no hay evidencia publica de su calidad frente al base Qwen3-8B ni frente a otros modelos; su rendimiento real es incierto.
+- Riesgo de alucinacion: como todo modelo generativo de 8B, puede producir contenido plausible pero falso, especialmente en dominios especializados.
+- Sesgos conocidos: no documentados; al heredar el base Qwen3, puede arrastrar sesgos de sus datos de entrenamiento, no evaluados en este fine-tune.
+- Idiomas: no se especifican los idiomas soportados; se desconoce si el ajuste ha degradado capacidades multilingues del base.
+- Contexto: no se confirma la longitud de contexto efectiva tras el ajuste; no asumir la del base sin validacion.
+- Uso comercial: la licencia Apache 2.0 lo permite, pero el acceso gated y la falta de documentacion sobre el dataset pal-results introducen incertidumbre sobre la procedencia de los datos de entrenamiento.
+- Produccion: no recomendado para despliegues criticos sin evaluacion previa, dado el escaso historial de uso (6 descargas) y la falta de validacion externa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/prompt-agnostic-language-models/Qwen-8B_single_2
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B-Base
-- Paper Qwen3 (arXiv:2505.09388): https://arxiv.org/abs/2505.09388
-- Paper referenciado (arXiv:2610.37683): https://arxiv.org/abs/2610.37683
 - Dataset de entrenamiento: https://huggingface.co/datasets/prompt-agnostic-language-models/pal-results
+- Paper referenciado (arXiv:2610.37683): https://arxiv.org/abs/2610.37683
+- Paper de Qwen3 (arXiv:2505.09388): https://arxiv.org/abs/2505.09388

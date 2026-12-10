@@ -2,103 +2,96 @@
 
 ## Resumen
 
-`SimpleTuner/moss-image-sft-anyflow-stage1` es un adaptador LoRA de rango 128 en BF16 para el modelo de difusión texto-a-imagen `OpenMOSS-Team/MOSS-Image-SFT`. Lo publica el proyecto SimpleTuner como primera etapa de un entrenamiento AnyFlow (Forward MeanFlow) cuyo objetivo es habilitar la generación de imágenes en muy pocos pasos de muestreo. No es un modelo independiente: necesita el checkpoint base de OpenMOSS para funcionar y se carga con la API de LoRA de diffusers.
+MOSS-Image SFT AnyFlow stage1 es un adaptador LoRA de rango 128 entrenado sobre el modelo de difusion de imagenes OpenMOSS-Team/MOSS-Image-SFT. Lo publica el proyecto SimpleTuner (bghira) como primera etapa de un pipeline de dos fases orientado a destilacion AnyFlow, una variante de Flow Matching con formulacion MeanFlow que busca reducir el numero de pasos de muestreo necesarios para generar una imagen. No es un modelo base autonomo: requiere cargar MOSS-Image-SFT y aplicar el adaptador.
 
-El problema que aborda es el coste de inferencia de los modelos de difusión: en lugar de decenas de pasos con classifier-free guidance, la receta AnyFlow busca un adaptador capaz de producir imágenes en 4 pasos con CFG 1, validando a 512 px y 1024 px con la rejilla de ruido nativa de MOSS sin desplazamiento. El entrenamiento es SFT-only sobre una mezcla 50/50 de CC12M (con leyendas largas estructuradas) y e621 (con sus leyendas originales), con un tope de 65.536 imágenes por fuente, a 512 px de área equivalente.
+El entrenamiento es exclusivamente SFT (sin RLHF ni preferencias) y se ejecuto durante 100.000 actualizaciones sobre ocho GPU H100 con un batch global de 16, usando LoRA en BF16 de rango 128 y cero dropout de LoRA o de caption. La mezcla de datos es 50/50 entre CC12M con captions largas estructuradas y e621 con sus captions originales, cada fuente limitada a 65.536 imagenes. La etapa 2 (no incluida en este repositorio) parte del EMA final de esta etapa 1 y anade 1.500 actualizaciones adicionales con DMD.
 
-La relevancia de este repositorio es sobre todo metodológica: documenta de forma explícita la receta, los hiperparámetros y los ficheros de configuración, pero el estado declarado es **queued** con 0 de 10.000 actualizaciones observadas, sin checkpoints publicados y sin métricas. Además, la propia model card indica que la inferencia debe hacerse con el adaptador de la etapa 2, no con este de la etapa 1.
+Su relevancia es de nicho: sirve como referencia reproducible de recetas de destilacion few-step sobre un modelo de difusion concreto, y como punto de partida para quien quiera experimentar con AnyFlow sobre MOSS-Image. El repositorio ocupa 63,1 GB por la acumulacion de checkpoints intermedios cada 1.000 pasos, no porque el adaptador en si tenga ese tamano.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre un transformer de difusión texto-a-imagen (modelo base `OpenMOSS-Team/MOSS-Image-SFT`); la model card no detalla la arquitectura interna del base |
-| Parametros totales | no disponible (adaptador LoRA de rango 128 en BF16; el tamaño del modelo base no se especifica en la información disponible) |
-| Longitud de contexto | no disponible (no aplica: modelo de generación de imágenes; resolución de entrenamiento de 512 px de área equivalente y validación a 512 px y 1024 px) |
-| Tipos de cuantizacion | no disponible; entrenamiento y adaptador en BF16. No se documentan variantes GGUF, INT8 ni FP8 |
-| Idiomas soportados | no disponible; las leyendas de entrenamiento (CC12M y e621) están en inglés, por lo que el soporte multilingüe de prompts no está documentado |
-| Licencia | apache-2.0 (sujeta además a la licencia del modelo base, no indicada en la información disponible) |
-| Formato de pesos | adaptador LoRA cargable con diffusers mediante `load_lora_weights`; el formato de fichero no se detalla en la model card |
+| Arquitectura | LoRA (rango 128, BF16) sobre modelo de difusion MOSS-Image (Flow Matching / MeanFlow) |
+| Parametros totales | no disponible (adaptador LoRA; el modelo base no reporta cifra en la informacion) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de imagen; condicionado por captions de texto) |
+| Tipos de cuantizacion | BF16 (entrenamiento y pesos del adaptador); cuantizaciones del base no disponibles |
+| Idiomas soportados | no disponible (captions en ingles en el dataset de entrenamiento) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors via diffusers (checkpoints por actualizacion) |
 
 ## Arquitectura y entrenamiento
 
-El objeto publicado es un adaptador LoRA, no un modelo completo. Según la model card, se entrena con la receta de los experimentos AnyFlow de Anima, tomando como referencia los ajustes `stage1-v2` y `dmd-v5`. Ambos stages usan 512 px de área equivalente, LoRA de rango 128 en BF16, dropout de LoRA y de leyendas a cero, ocho GPU H100, microbatch 2, acumulación de gradiente 1 y batch global 16. La mezcla de datos es 50/50 entre CC12M —usando explícitamente el campo `long_caption` y preservando los párrafos de la leyenda, sin sustituirla por leyendas cortas— y e621 con sus leyendas originales; cada fuente se limita a 65.536 imágenes. Los recortes cuadrados aleatorios siguen la receta de Anima. La revisión del modelo SFT empleada es `fc5de0d56fc910cbca6f6625a70f5f582b26deb1` y el entrenamiento usa la rejilla de ruido nativa de MOSS sin desplazamiento.
+El adaptador se aplica sobre MOSS-Image-SFT, un modelo de difusion de imagenes. La receta sigue los experimentos Anima AnyFlow (configuraciones stage1-v2 y dmd-v5) y emplea LoRA de rango 128 en BF16 con dropout cero tanto en LoRA como en captions. El entrenamiento usa la rejilla de ruido nativa sin desplazar de MOSS y snapping nativo de rejilla. La etapa 1 se ejecuta con learning rate 6e-5 durante 100.000 actualizaciones y decaimiento EMA por paso de 0,995; la etapa 2 parte del EMA final con estado de optimizador y scheduler reiniciados, learning rate 2e-6 y 1.500 actualizaciones con EMA de 0,99, escala de fusion de guidance 3 y co-entrenamiento de perdida forward.
 
-La etapa 1 consiste en un preentrenamiento Forward MeanFlow: 10.000 actualizaciones con learning rate 6e-5 y decaimiento EMA por paso de 0,995. La etapa 2 se inicializa desde el adaptador EMA final de la etapa 1, con optimizador y scheduler reiniciados, y ejecuta 1.500 actualizaciones con learning rate 2e-6, decaimiento EMA de 0,99, escala de fusión de guidance 3, guidance de score real 3 y pérdida forward co-entrenada. La validación se hace con 4 pasos de muestreo, CFG 1, semilla 42, a 512 px y 1024 px, con el schedule de MOSS sin desplazamiento y snapping a la rejilla nativa. En inferencia, la carga del adaptador de etapa 2 usa `flowmap_deltatime_type="r"` y `flowmap_gate_value=0.25`, lo que confirma que el mecanismo aprendido es un flow map condicionado por delta de tiempo.
+Los datos combinan CC12M (con captions largas estructuradas, conservando parrafos y sin sustituir por captions cortas) y e621 (con captions originales), con recortes cuadrados aleatorios. La programacion de resoluciones cambia a lo largo del run: las primeras 20.000 actualizaciones usan buckets de 512 px; en la actualizacion 20.000 se anaden buckets de 2048 px con mezcla equitativa 512/2048; en la 25.000 se reanuda el checkpoint completo y se anaden datasets de 1024 px (crop=false, buckets por relacion de aspecto, area minima de 1.048.576 px), quedando 512 y 1024 px al 50 % durante las 75.000 actualizaciones restantes y desactivando 2048 px. Los buckets subdimensionados en 1024 px usan padding automatico por bucket. Se aplico una correccion de schedule (flow-schedule fix, PR 3278 de SimpleTuner) desde la actualizacion 1.000; las previews anteriores a la correccion se conservan en `pre-schedule-fix/validation_images`.
 
 ## Capacidades
 
-- Generación de imágenes a partir de prompts de texto, sobre el checkpoint `MOSS-Image-SFT`.
-- Muestreo en pocos pasos: la validación declarada usa 4 pasos de inferencia con CFG 1.
-- Trabajo a dos resoluciones de referencia: 512 px y 1024 px, con snapping a la rejilla nativa de MOSS.
-- Composición con el modelo base: el adaptador se carga sobre el pipeline `MOSSImagePipeline` de SimpleTuner y puede combinarse con el scheduler `AnyFlowValidationScheduler`.
-- Cobertura de dominio derivada de los datos: CC12M aporta escenas y fotografía web con leyendas largas; e621 aporta ilustración antropomórfica con sus leyendas originales.
-- No soporta tool calling ni function calling: es un modelo de generación de imágenes, no un modelo de lenguaje.
-- No soporta razonamiento multi-paso, agentes, entrada de visión ni audio.
-- No se documentan capacidades de edición de imagen, inpainting, control por pose ni condicionamientos adicionales.
+- Generacion de imagenes condicionada por texto a partir del modelo base MOSS-Image-SFT, con el adaptador AnyFlow aplicado.
+- Muestreo en pocos pasos: la validacion se realiza con 4 pasos de muestreo, CFG 1 y semilla 42, a 512 px y 1024 px.
+- Destilacion few-step mediante formulacion MeanFlow (forward mean flow pretraining) en etapa 1, con etapa 2 DMD prevista.
+- Soporte de resoluciones multiples mediante buckets por relacion de aspecto (512 px y 1024 px en la fase final del entrenamiento).
+- No soporta tool calling, agentes, razonamiento multi-paso ni modalidades de audio o video.
+- Capacidades multilingues: no documentadas; el entrenamiento usa captions en ingles (CC12M y e621).
 
 ## Casos de uso
 
-- Investigación en destilación de difusión: el repositorio sirve como referencia reproducible de una receta AnyFlow de dos etapas, con hiperparámetros, configuraciones de dataloader y prompts de validación publicados, para comparar Forward MeanFlow frente a otros esquemas de pocos pasos.
-- Evaluación de muestreo en 4 pasos: validar con semilla fija 42, CFG 1 y resoluciones 512/1024 px permite medir de forma controlada la degradación de calidad al reducir pasos frente al modelo base sin adaptador.
-- Generación por lotes en pipelines internos: al reducir el número de pasos de muestreo, el coste por imagen baja y el adaptador encaja en tareas de previsualización masiva, siempre que se disponga de GPU con memoria suficiente para el modelo base en BF16 (VRAM no documentada).
-- Creación de ilustración estilizada: la parte e621 del dataset orienta el adaptador hacia ilustración de personajes; es adecuado para prototipado visual con revisión humana y filtrado de contenido, dado el carácter sensible de esa fuente.
-- Punto de partida para fine-tuning posterior: al ser un LoRA de rango 128, puede servir como inicialización para ajustes específicos de dominio con SimpleTuner, reutilizando la configuración de entrenamiento publicada.
-- Docencia y reproducción de experimentos: los ficheros `training_config.json`, `dataloader.json` y `prompts.json` permiten reconstruir el pipeline de entrenamiento en un entorno de ocho H100 para prácticas de ajuste de modelos de difusión.
-- Integración en herramientas de autoría: cargable desde diffusers con `load_lora_weights`, se puede incorporar en interfaces de generación de imágenes que ya usen el pipeline de MOSS, sustituyendo el scheduler por el de AnyFlow.
+- Investigacion en destilacion few-step: usar el adaptador como referencia reproducible para comparar recetas MeanFlow/AnyFlow frente a otros esquemas de destilacion sobre el mismo modelo base.
+- Generacion de imagenes con 4 pasos de muestreo: adecuado para prototipos donde la latencia importa y se acepta una ligera perdida de calidad frente al muestreo completo del base.
+- Fine-tuning posterior sobre dominios especificos: el adaptador de rango 128 sirve como inicializacion para ajustes con SimpleTuner sobre datasets propios, reutilizando la configuracion de buckets y resoluciones.
+- Estudio de mezclas de datos: la receta 50/50 CC12M/e621 con captions largas estructuradas permite analizar el efecto de la composicion del dataset en el estilo y la adherencia al prompt.
+- Evaluacion de correcciones de schedule: los checkpoints por actualizacion y las previews pre y post correccion permiten estudiar el impacto del flow-schedule fix en la inferencia.
+- Base para pipelines de generacion de imagenes en difusion con diffusers: el formato safetensors y la integracion con diffusers facilitan cargar el adaptador en scripts existentes.
+- Reproduccion de experimentos de la coleccion Anima AnyFlow: util para validar las configuraciones stage1-v2 y dmd-v5 en un modelo base distinto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye métricas cuantitativas (FID, CLIP score, preferencia humana) ni comparaciones numéricas con otros adaptadores. Lo único documentado es el protocolo de validación, que se recoge a continuación como configuración y no como resultado de rendimiento:
-
-| Parámetro de validación | Valor |
-|---|---|
-| Pasos de muestreo | 4 |
-| Escala de CFG | 1 |
-| Semilla | 42 |
-| Resoluciones | 512 px y 1024 px |
-| Schedule | MOSS sin desplazamiento, con snapping a la rejilla nativa |
-| Comparaciones publicadas | live frente a EMA, en ambas resoluciones (directorio `validation_images`, sin resultados numéricos) |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas de entrenamiento (100.000 actualizaciones completadas, EMA por paso, escala de guidance) y parametros de validacion (4 pasos, CFG 1, semilla 42, 512 px y 1024 px), sin comparaciones cuantitativas de calidad (FID, CLIP score u otras).
 
 ## Requisitos de hardware
 
-- Entrenamiento: ocho GPU H100, microbatch 2, acumulación de gradiente 1 y batch global 16, según la receta declarada. La memoria por GPU no se especifica.
-- Inferencia: requiere cargar el modelo base `OpenMOSS-Team/MOSS-Image-SFT` en BF16 más el adaptador LoRA. La VRAM necesaria no está documentada en la información disponible.
-- GPU de consumo: no se puede confirmar que quepa en GPU de consumo, porque se desconoce el tamaño del modelo base. La validación a 1024 px exige más memoria que la de 512 px.
-- Despliegue: la vía documentada es diffusers con `MOSSImagePipeline` de SimpleTuner, `load_lora_weights` y `AnyFlowValidationScheduler` instalando los hooks del pipeline. No hay soporte declarado para vLLM, TGI, llama.cpp ni Ollama, que además no aplican a un modelo de difusión de imágenes.
-- Latencia y throughput: no disponibles. Cualitativamente, 4 pasos de muestreo con CFG 1 implican un número de evaluaciones del transformer muy inferior al de una configuración típica de 25-50 pasos con guidance, pero no se publican medidas.
+- Entrenamiento: ocho GPU H100 con microbatch 2, acumulacion de gradiente 1 y batch global 16; el adaptador es BF16 de rango 128.
+- VRAM de inferencia: no disponible de forma explicita; depende del modelo base MOSS-Image-SFT y de la resolucion (512 px o 1024 px) y del numero de pasos.
+- GPU recomendadas: H100 o A100 para entrenamiento; para inferencia se requiere capacidad suficiente para el modelo base completo mas el adaptador, no cuantificada en la informacion.
+- Cabe en GPU de consumo: no disponible; el repositorio de 63,1 GB incluye todos los checkpoints intermedios, no solo el adaptador final.
+- Opciones de despliegue: diffusers (libreria declarada); otras opciones como vLLM, llama.cpp, Ollama o TGI no aplican a un modelo de difusion y no estan documentadas.
+- Latencia y throughput: no disponibles; la validacion con 4 pasos sugiere inferencia rapida, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto / resolución | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `SimpleTuner/moss-image-sft-anyflow-stage1` | LoRA AnyFlow etapa 1 sobre MOSS-Image-SFT | LoRA rango 128 BF16; total no disponible | 512 px (entrenamiento), validación 512/1024 px | Sin métricas publicadas | apache-2.0 | Estado queued, 0/10.000 actualizaciones, sin checkpoints |
-| `SimpleTuner/moss-image-sft-anyflow-stage2` | LoRA AnyFlow etapa 2, inicializado desde la EMA de etapa 1 | LoRA; total no disponible | Validación 512/1024 px | Sin métricas publicadas | no disponible en la información | Referenciado como adaptador de inferencia; publicación de checkpoints no confirmada |
-| `OpenMOSS-Team/MOSS-Image-SFT` | Modelo base texto-a-imagen | no disponible | no disponible | Sin métricas en la información | no disponible en la información | Público en Hugging Face (referenciado) |
-| `bghira/anima-anyflow-e621-stage1-v2` | Receta AnyFlow de referencia sobre otro modelo base | no disponible | 512 px de área equivalente | Sin métricas en la información | no disponible en la información | Público (referenciado como configuración) |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SimpleTuner/moss-image-sft-anyflow-stage1 | LoRA AnyFlow sobre MOSS-Image-SFT | no disponible | no aplica | Apache 2.0 | Hugging Face |
+| OpenMOSS-Team/MOSS-Image-SFT | Modelo base de difusion | no disponible | no aplica | no disponible | Hugging Face |
+| bghira/anima-anyflow-e621-stage1-v2 | Adaptador AnyFlow de referencia (receta origen) | no disponible | no aplica | no disponible | Hugging Face |
+| bghira/anima-anyflow-e621-dmd-v5 | Adaptador AnyFlow etapa 2 (receta origen) | no disponible | no aplica | no disponible | Hugging Face |
+
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Estado del entrenamiento: la model card declara `queued` con 0 de 10.000 actualizaciones observadas, por lo que no hay evidencia de que se haya producido un adaptador utilizable ni checkpoints publicados.
-- No es un artefacto de inferencia: la propia documentación indica usar el adaptador de la etapa 2 para generar imágenes; la etapa 1 es un paso intermedio de preentrenamiento Forward MeanFlow.
-- Ausencia total de métricas: no hay FID, CLIP score ni evaluaciones de preferencia, de modo que no se puede afirmar ninguna ganancia de calidad frente al modelo base.
-- Sesgos de los datos: CC12M es una muestra de imágenes web con los sesgos demográficos y culturales habituales de ese corpus; e621 contiene contenido antropomórfico y material sensible, lo que puede sesgar el estilo y el contenido generado hacia ese dominio.
-- Riesgo de alucinación visual: como todo modelo de difusión, puede generar anatomía incorrecta, texto ilegible en la imagen y escenas incoherentes con el prompt, especialmente a 4 pasos y CFG 1.
-- Idioma: las leyendas de entrenamiento están en inglés, por lo que el comportamiento con prompts en castellano no está documentado ni garantizado.
-- Restricciones de licencia: el adaptador es apache-2.0, pero el uso comercial depende también de la licencia del modelo base `MOSS-Image-SFT`, que no se especifica en la información disponible; conviene verificar ese punto antes de un despliegue en producción.
-- Datos no redistribuidos: la model card indica explícitamente que los ficheros de los datasets no se redistribuyen, así que la reproducibilidad exige descargar CC12M y e621 por separado y asumir sus condiciones de uso.
-- Coste de reproducción: la receta requiere ocho H100 y un volumen de datos de hasta 131.072 imágenes, lo que limita la replicación a entornos con recursos considerables.
+- No es un modelo autonomo: requiere el modelo base OpenMOSS-Team/MOSS-Image-SFT (revision fc5de0d56fc910cbca6f6625a70f5f582b26deb1) para funcionar.
+- Entrenamiento exclusivamente SFT, sin RLHF ni DPO; no se ha optimizado para preferencias humanas.
+- Sesgos conocidos: no documentados, pero la mezcla incluye e621, un dataset de contenido furry/adulto, lo que puede sesgar el estilo y el contenido generado.
+- Riesgo de alucinacion visual: inherente a los modelos de difusion; no se aportan evaluaciones de fidelidad al prompt.
+- Limitaciones de idioma: captions de entrenamiento en ingles; el comportamiento con prompts en castellano no esta documentado.
+- Restricciones de licencia: Apache 2.0 en el adaptador, pero el uso comercial depende tambien de la licencia del modelo base, no indicada en la informacion.
+- Los datasets no se redistribuyen en el repositorio; la reproducibilidad depende de acceder a CC12M, sus captions estructuradas y e621 por separado.
+- El repositorio de 63,1 GB incluye checkpoints intermedios cada 1.000 pasos, lo que infla el tamano de descarga frente al adaptador final.
+- La etapa 2 (DMD) no esta incluida en este repositorio; el adaptador de esta ficha es solo la etapa 1.
+- Solo 4 descargas y 1 like en el momento de la consulta: validacion comunitaria muy limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SimpleTuner/moss-image-sft-anyflow-stage1
+- Repositorio Hugging Face: https://huggingface.co/SimpleTuner/moss-image-sft-anyflow-stage1
 - Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT
-- Adaptador de etapa 2 para inferencia: https://huggingface.co/SimpleTuner/moss-image-sft-anyflow-stage2
-- Colección de experimentos AnyFlow de Anima: https://huggingface.co/collections/bghira/anyflow-anima-v10
-- Configuración de referencia etapa 1: https://huggingface.co/bghira/anima-anyflow-e621-stage1-v2
-- Configuración de referencia DMD: https://huggingface.co/bghira/anima-anyflow-e621-dmd-v5
+- Coleccion Anima AnyFlow: https://huggingface.co/collections/bghira/anyflow-anima-v10
+- Configuracion stage1-v2: https://huggingface.co/bghira/anima-anyflow-e621-stage1-v2
+- Configuracion dmd-v5: https://huggingface.co/bghira/anima-anyflow-e621-dmd-v5
 - Dataset CC12M: https://huggingface.co/datasets/laion/conceptual-captions-12m-webdataset
-- Leyendas largas estructuradas de CC12M: https://huggingface.co/datasets/webshart/cc12m-structured-captions
+- Captions estructuradas de CC12M: https://huggingface.co/datasets/webshart/cc12m-structured-captions
 - Dataset e621: https://huggingface.co/datasets/NebulaeWis/e621-2024-webp-4Mpixel
-- Ficheros de configuración del repositorio: `training_config.json`, `dataloader.json`, `prompts.json` (en la raíz del repositorio de Hugging Face)
-- Previsualizaciones de validación: directorio `validation_images` del repositorio (live frente a EMA a 512 px y 1024 px)
+- Correccion de schedule (PR SimpleTuner): https://github.com/bghira/SimpleTuner/pull/3278
+- Ficheros de configuracion en el repo: training_config.json, dataloader.json, prompts.json

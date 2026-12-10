@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Stanza-ko es el paquete de modelos lingüísticos de Stanza para el idioma coreano, desarrollado por el Stanford NLP Group. Stanza es una colección de herramientas de analisis linguistico que cubre desde la tokenizacion hasta el analisis sintactico y el reconocimiento de entidades nombradas, ofreciendo modelos de ultima generacion para multitud de idiomas. Este repositorio concreto contiene los modelos entrenados especificamente para coreano.
+Stanza-ko es el paquete de modelos linguisticos de Stanza para coreano, desarrollado por el Stanford NLP Group. Stanza es una coleccion de herramientas para el analisis linguistico de mas de 70 idiomas que cubre el pipeline completo desde texto en bruto hasta analisis sintactico y reconocimiento de entidades. Este repositorio concreto contiene los modelos entrenados especificamente para el coreano, empaquetados para su uso con la libreria `stanza`.
 
-El modelo se distribuye bajo la etiqueta `token-classification` y la libreria `stanza`, e incluye los componentes necesarios para el procesamiento de texto en coreano dentro del pipeline de Stanza: segmentacion de oraciones, tokenizacion, etiquetado de partes de la oracion (POS), lematizacion, analisis de dependencias y reconocimiento de entidades nombradas (NER). El repositorio pesa 5,3 GB, lo que refleja el conjunto completo de pesos neuronales que acompanan al pipeline.
+El modelo se publica bajo la tarea `token-classification` en Hugging Face, aunque en la practica agrupa varios componentes del pipeline de Stanza (tokenizacion, etiquetado POS, lematizacion, analisis de dependencias y NER) entrenados sobre treebanks y corpus coreanos. La version empaquetada es la 1.16.0 y el repositorio ocupa aproximadamente 5,3 GB, lo que refleja el conjunto completo de pesos y recursos auxiliares.
 
-Es relevante para desarrolladores e investigadores que necesiten un analisis linguistico profundo del coreano con una licencia permisiva (Apache 2.0) y una integracion sencilla mediante la libreria Stanza. No es un modelo generativo, sino un conjunto de modelos discriminativos de etiquetado y analisis estructural.
+Es relevante para investigadores y desarrolladores que necesitan procesamiento linguistico profundo del coreano (analisis morfosintactico, dependencias, entidades) con una licencia permisiva Apache 2.0 y una integracion sencilla mediante la libreria Stanza. No es un modelo generativo ni un LLM: es un conjunto de modelos discriminativos de PNL clasica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Redes neuronales para tokenizacion, POS, lematizacion, dependencias y NER (pipeline Stanza); arquitectura interna no detallada en la informacion disponible |
+| Arquitectura | Pipeline de modelos neuronales de Stanza (tokenizacion, POS, lematizacion, dependencias y NER); arquitectura interna no detallada en la model card |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
+| Longitud de contexto | no disponible (procesa a nivel de frase/oracion, no ventana de contexto definida) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | coreano (ko) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repositorio de la libreria Stanza, 5,3 GB) |
+| Formato de pesos | pesos de Stanza (formato propio de la libreria; el repo pesa 5,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-Stanza es un pipeline de procesamiento linguistico que encadena varios modelos neuronales especializados. Para cada idioma, el paquete incluye componentes para segmentacion de oraciones, tokenizacion, etiquetado POS, lematizacion, analisis de dependencias y reconocimiento de entidades. La model card no detalla la arquitectura interna concreta de cada componente para coreano, ni el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO (no aplicables en un modelo discriminativo de este tipo).
+Stanza es un toolkit de analisis linguistico que encadena varios modelos neuronales: segmentacion de frases y tokens, etiquetado de partes de la oracion (POS), lematizacion, analisis de dependencias y reconocimiento de entidades nombradas. Cada componente se entrena de forma supervisada sobre treebanks y corpus anotados del idioma correspondiente. La model card no detalla la arquitectura interna concreta (tipo de red, capas, dimensiones) ni el volumen de datos de entrenamiento empleado para el coreano.
 
-El repositorio se genera automaticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, y la model card indica que fue actualizada por ultima vez el 2026-12-06. No se dispone de mas detalles tecnicos sobre el entrenamiento en la informacion proporcionada.
+La version empaquetada es la 1.16.0, etiquetada como `v1.16.0` en el repositorio, y la tarjeta se genera automaticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`. No se documentan en la informacion disponible detalles sobre RLHF, DPO ni innovaciones de decodificacion.
 
 ## Capacidades
 
-- Segmentacion de oraciones en texto coreano.
-- Tokenizacion adaptada a la morfologia del coreano.
-- Etiquetado de partes de la oracion (POS tagging).
+- Tokenizacion y segmentacion de texto coreano en frases y tokens.
+- Etiquetado de partes de la oracion (POS tagging) para coreano.
 - Lematizacion de tokens coreanos.
-- Analisis sintactico de dependencias.
+- Analisis de dependencias sintacticas (dependency parsing).
 - Reconocimiento de entidades nombradas (NER).
-- Procesamiento de texto sin formato como entrada, salida estructurada por anotaciones linguisticas.
-- No es un modelo generativo: no produce texto libre ni mantiene conversaciones.
+- Procesamiento de texto en bruto de extremo a extremo mediante el pipeline de Stanza.
+- Capacidades multilingues: limitadas al coreano en este repositorio (Stanza dispone de paquetes equivalentes para otros idiomas).
+- No incluye generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni modo de razonamiento.
 
 ## Casos de uso
 
-- Analisis morfosintactico de corpus coreanos: el pipeline permite anotar grandes volumenes de texto con POS, lemas y dependencias para investigacion linguistica y construccion de corpus anotados.
-- Extraccion de entidades en documentos: uso del componente NER para identificar personas, organizaciones y lugares en textos coreanos, util en sistemas de gestion documental.
-- Preprocesamiento para busqueda y recuperacion: la tokenizacion y lematizacion mejoran la normalizacion de texto coreano antes de indexar en motores de busqueda.
-- Analisis de opiniones y mineria de texto: el etiquetado POS y las dependencias facilitan la extraccion de relaciones y la construccion de pipelines de analisis de sentimiento basados en reglas.
-- Ensenanza de coreano asistida: generacion de analisis gramaticales detallados (categorias gramaticales, lemas y estructura de dependencias) para herramientas educativas.
-- Investigacion en linguistica computacional comparada: uso del mismo framework Stanza en multiples idiomas permite comparar estructuras sintacticas entre el coreano y otras lenguas con pipelines homogeneos.
-- Anotacion asistida en proyectos de etiquetado: preetiquetado automatico de corpus para revision humana, reduciendo el esfuerzo manual.
+- Analisis morfosintactico de corpus coreanos: extraer etiquetas POS y lemas de grandes volumenes de texto para estudios linguisticos o construccion de corpus anotados.
+- Preprocesamiento para pipelines de PNL en coreano: tokenizar y lematizar antes de alimentar modelos de clasificacion, busqueda o recuperacion de informacion.
+- Extraccion de entidades nombradas: identificar personas, organizaciones y lugares en documentos coreanos para tareas de enriquecimiento de datos o monitorizacion.
+- Analisis de dependencias para extraccion de relaciones: usar el arbol de dependencias para derivar relaciones sujeto-predicado-objeto en textos coreanos.
+- Construccion de bases de conocimiento: combinar NER y analisis sintactico para poblar grafos de conocimiento a partir de noticias o documentacion en coreano.
+- Investigacion en linguistica computacional del coreano: emplear el pipeline como baseline o componente de referencia en experimentos academicos.
+- Normalizacion y anotacion de datos para entrenamiento de otros modelos: generar etiquetas POS y dependencias que sirvan como datos auxiliares.
 
 ## Benchmarks y rendimiento
 
@@ -54,35 +54,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 5,3 GB, por lo que se necesita espacio en disco suficiente para descargar los pesos.
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada.
-- GPU recomendadas: no disponible. Al ser un pipeline de modelos de etiquetado, es probable que funcione en CPU, aunque no se confirma en la documentacion disponible.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue: la libreria Stanza (Python) es el metodo oficial. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI, que estan orientadas a modelos generativos.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la model card; el repositorio pesa 5,3 GB, aunque el consumo en ejecucion depende de los componentes cargados.
+- GPU recomendadas: no especificadas; al tratarse de modelos de PNL clasica de tamano moderado, es habitual ejecutarlos en CPU o en GPU consumer.
+- Cabe en GPU consumer: previsiblemente si, dado el tamano del paquete, aunque no se confirma en la informacion disponible.
+- Opciones de despliegue: libreria Stanza (Python) sobre CPU o GPU; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tipo | Licencia | Contexto | Parametros |
-|---|---|---|---|---|---|
-| stanfordnlp/stanza-ko | Coreano | Pipeline linguistico (token-classification) | Apache 2.0 | no disponible | no disponible |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Idioma | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| stanfordnlp/stanza-ko | Coreano | Pipeline linguistico (POS, dependencias, NER) | Apache 2.0 | Hugging Face, libreria Stanza |
+| Paquetes Stanza de otros idiomas (p. ej. stanza-es, stanza-en) | Otros idiomas | Mismo pipeline | Apache 2.0 | Hugging Face, libreria Stanza |
+| Otros toolkits de PNL para coreano (p. ej. KoNLPy, Kiwi) | Coreano | Tokenizacion y POS | Varía | Repositorios propios |
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en coreano; no soporta otros idiomas.
-- No es un modelo generativo: no puede usarse para generacion de texto, resumen, traduccion ni conversacion.
-- No se detallan sesgos conocidos ni riesgos de alucinacion en la informacion disponible; al ser un modelo discriminativo, el riesgo de alucinacion textual no aplica del mismo modo, pero los errores de etiquetado pueden propagarse en pipelines posteriores.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las dependencias de la libreria Stanza y los datos de entrenamiento originales.
-- La model card se genera automaticamente y no incluye detalles sobre el dataset de entrenamiento ni metricas de evaluacion.
-- El rendimiento en dominios especializados (texto juridico, medico, jerga) puede degradarse respecto al texto general.
-- La fecha de ultima actualizacion indicada (2026-12-06) conviene verificarla en el repositorio oficial.
+- Sesgos conocidos: no documentados en la model card; al entrenarse sobre corpus anotados, puede heredar sesgos de dichas fuentes.
+- Riesgo de alucinacion: no aplica en el sentido generativo, pero los modelos discriminativos pueden producir etiquetas erroneas en dominios alejados del entrenamiento.
+- Limitaciones de contexto o idioma: el paquete esta especializado exclusivamente en coreano; no procesa otros idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion; conviene revisar las condiciones de los corpus de entrenamiento subyacentes.
+- Caveats para produccion: no es un modelo generativo ni un LLM; requiere la libreria Stanza para su uso y no se documentan cuantizaciones ni formatos alternativos de despliegue.
+- La model card se genera automaticamente y carece de detalles sobre arquitectura interna, datos de entrenamiento y metricas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stanfordnlp/stanza-ko
-- Web oficial de Stanza: https://stanfordnlp.github.io/stanza
+- Sitio web de Stanza: https://stanfordnlp.github.io/stanza
 - Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
-- Repositorio de generacion de modelos para Hugging Face: https://github.com/stanfordnlp/huggingface-models
+- Repositorio de modelos para Hugging Face: https://github.com/stanfordnlp/huggingface-models

@@ -2,85 +2,96 @@
 
 ## Resumen
 
-LFM2.5-1.2B-Distilled-SFT es un modelo de lenguaje de 1.200 millones de parametros construido por Reaperdoesntrun / Convergent Intelligence LLC (Research Division) a partir del modelo base liquid/LFM2.5-1.2B-Instruct. El modelo parte de la arquitectura LFM2.5 de Liquid AI, un diseno hibrido que combina capas de espacio de estados (SSM) con atencion clasica, y se ha especializado mediante un pipeline de dos etapas: primero destilacion de conocimiento desde un profesor MoE hibrido de 24B (LFM2-24B-A2B) sobre datos de chain-of-thought de dominios STEM, y despues un ajuste supervisado sobre inferencia logica formal.
+LFM2.5-1.2B-Distilled-SFT es un modelo de lenguaje de 1.200 millones de parámetros desarrollado por Reaperdoesntrun (división de investigación de Convergent Intelligence LLC) a partir del modelo instructivo de Liquid AI `liquid/LFM2.5-1.2B-Instruct`. El modelo se construye en dos fases: primero una destilación de conocimiento desde el profesor MoE híbrido de 24B `liquid/LFM2-24B-A2B` sobre datos de cadena de pensamiento (CoT) de dominios STEM, y después un ajuste supervisado (SFT) sobre inferencia lógica formal. El objetivo es añadir razonamiento estructurado en matemáticas, física y lógica a un sustrato híbrido SSM + atención extremadamente eficiente, pensado para despliegue en dispositivo.
 
-El objetivo del modelo es incorporar razonamiento estructurado en matematicas, fisica y logica a un sustrato de muy baja huella computacional. Segun la model card, la arquitectura LFM2.5 alcanza 239 tokens por segundo en CPU AMD y cabe en menos de 1 GB de RAM, lo que lo orienta a despliegue en dispositivos edge, moviles e IoT. El autor lo presenta como la primera aplicacion de un pipeline de destilacion ponderada por prueba (proof-weighted) mas SFT sobre una arquitectura no transformer pura.
+La relevancia del modelo radica en su arquitectura: no es un transformer puro, sino un modelo híbrido de espacio de estados (SSM) y atención, lo que permite velocidades de 239 tok/s en CPU AMD y un consumo de memoria inferior a 1 GB. El autor lo presenta como la primera canalización de destilación ponderada por demostración más SFT aplicada a una arquitectura no transformer. La ventana de contexto de entrenamiento es de solo 1024 tokens, lo que lo sitúa en el segmento de aplicaciones de razonamiento corto y edge computing, no en el de asistentes de contexto largo.
 
-El modelo se distribuye con licencia Apache 2.0, soporta unicamente ingles y se entreno con una longitud de contexto de 1024 tokens. Es relevante ahora porque demuestra que tecnicas de destilacion desde profesores grandes pueden transferir patrones de razonamiento a arquitecturas hibridas SSM-atencion de tamano reducido, un camino alternativo a escalar modelos densos para tareas de razonamiento acotadas.
+El modelo se distribuye con licencia Apache 2.0, únicamente en inglés, y cuenta con versiones cuantizadas GGUF publicadas en un repositorio separado. Su tamaño de 1,3B parámetros reales (según safetensors) y su repo de 2,6 GB lo hacen manejable en hardware de consumo modesto.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LFM2.5 (hibrida: SSM + atencion) |
-| Parametros totales | 1.304.558.336 (1,2B) |
-| Parametros activos | no aplica (modelo denso) |
+| Arquitectura | LFM2.5 híbrida (SSM + atención) |
+| Parámetros totales | 1.304.558.336 (1,3B) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | 1024 tokens (entrenamiento) |
-| Tipos de cuantizacion | bf16, fp32 (pesos publicados); versiones GGUF disponibles en repo separado |
-| Idiomas soportados | ingles (en) |
+| Tipos de cuantización | GGUF (versiones cuantizadas en repo separado); entrenamiento en bf16, inferencia en fp32/bf16 |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); GGUF en repo adicional |
+| Formato de pesos | safetensors (transformers); GGUF disponible |
+| Modelo base | liquid/LFM2.5-1.2B-Instruct |
+| Modelo profesor | liquid/LFM2-24B-A2B |
+| Desarrollador | Reaperdoesntrun / Convergent Intelligence LLC (Research Division) |
+| Pipeline | text-generation |
+| Librería | transformers |
+| Tamaño del repo | 2,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura LFM2.5 de Liquid AI, que combina capas de espacio de estados (SSM) con capas de atencion en un diseno hibrido. El componente SSM aporta propagacion secuencial de estado, lo que el autor argumenta que encaja con cadenas de inferencia logica donde cada premisa actualiza un estado y la conclusion se deriva del estado final. El modelo base es liquid/LFM2.5-1.2B-Instruct y el profesor de destilacion es liquid/LFM2-24B-A2B, un MoE hibrido de 24B con 2B parametros activos por token; ambos comparten arquitectura, lo que facilita la transferencia por divergencia KL.
+El modelo hereda la arquitectura LFM2.5 de Liquid AI, que combina capas de espacio de estados (SSM) con capas de atención en un diseño híbrido. Esta elección no es casual: el autor argumenta que los componentes SSM destacan en la propagación secuencial de estado, lo que encaja con la inferencia lógica formal, donde cada premisa actualiza un estado lógico y la conclusión se deriva del estado final. El entrenamiento se divide en dos etapas. La primera es una destilación de conocimiento desde el profesor `LFM2-24B-A2B` (24B MoE híbrido con 2B parámetros activos por token), que comparte arquitectura con el estudiante, lo que facilita la transferencia de patrones de razonamiento mediante divergencia KL. Los datos son 2.802 muestras CoT STEM de cinco dominios: álgebra lineal (667), ecuaciones diferenciales (636), electromagnetismo (580), matemáticas (576) y mecánica clásica (343), todas del usuario 0xZee. La función de pérdida combina entropía cruzada ponderada por demostración (55%, con peso 2,5x a 1,5x sobre tokens de derivación) y divergencia KL de destilación (45%, T=2.0, escalada por T²). Hiperparámetros: 1 época, batch efectivo 8, LR 1,5e-5 a 1e-6 con coseno, precisión bf16.
 
-El entrenamiento consta de dos etapas. La etapa 1 (destilacion) usa 2.802 muestras de chain-of-thought STEM de cinco dominios: algebra lineal (667), ecuaciones diferenciales (636), electromagnetismo (580), matematicas (576) y mecanica clasica (343). La funcion de perdida combina cross-entropy ponderada por prueba (55%, con peso 2,5x a 1,5x sobre tokens de derivacion) y divergencia KL de destilacion (45%, T=2.0 escalada por T²). Hiperparametros: 1 epoca, batch efectivo 8, learning rate 1,5e-5 a 1e-6 con decaimiento coseno, precision bf16. La etapa 2 (SFT) usa KK04/LogicInference_OA, una reproduccion del dataset LogicInference de Santiago Ontanon (Google Research) en formato instruccion-respuesta, con 5.491 problemas unicos extendidos a unos 54.607 pares. Hiperparametros: 1 epoca, batch efectivo 8, learning rate 5e-6, gradient checkpointing activado, bf16.
+La segunda etapa es un SFT sobre `KK04/LogicInference_OA`, una reproducción del dataset LogicInference de Santiago Ontañón (Google Research) formateado para instrucciones. Son 5.491 problemas de inferencia únicos extendidos a unos 54.607 pares instrucción-respuesta, con split IID y formato LOGICINFERENCEe (inferencia primero, respuesta al final). Hiperparámetros: 1 época, batch efectivo 8, LR 5e-6 (conservador para preservar el backbone), gradient checkpointing activado, bf16. El formato de entrenamiento de la etapa 1 usa una plantilla con "Solve the following problem carefully and show a rigorous derivation" seguida de Problem/Proof/Final Answer; la etapa 2 usa una plantilla con "### Instruction:" y "### Response:".
 
 ## Capacidades
 
-- Generacion de texto causal con formato conversacional e instrucciones.
-- Razonamiento matematico estructurado con derivaciones paso a paso (algebra lineal, ecuaciones diferenciales, matematicas generales).
-- Razonamiento fisico con chain-of-thought (electromagnetismo, mecanica clasica).
-- Inferencia logica formal: deduccion proposicional a partir de premisas, en formato instruccion-respuesta.
-- Formato dual de prompt: derivacion STEM (bloque "Problem/Proof") e inferencia logica (bloques "Instruction/Response").
-- Capacidades conversacionales heredadas del modelo base Instruct.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso autonomo.
-- Sin capacidades de vision ni audio.
-- Multilingue limitado al ingles.
+- Generación de texto y razonamiento en cadena de pensamiento (CoT) para problemas STEM.
+- Razonamiento matemático estructurado: álgebra lineal, ecuaciones diferenciales, matemáticas generales.
+- Razonamiento físico: electromagnetismo y mecánica clásica.
+- Inferencia lógica formal: cadenas de lógica proposicional, derivación de conclusiones a partir de premisas.
+- Generación de derivaciones rigurosas paso a paso con formato Problem/Proof/Final Answer.
+- Respuesta a instrucciones en formato instrucción-respuesta.
+- Inferencia eficiente en CPU y NPU móvil (239 tok/s en CPU AMD, 82 tok/s en NPU móvil según el autor).
+- Capacidades multilingües: limitadas al inglés.
+- Tool calling / function calling: no disponible (no se documenta).
+- Soporte de agentes o razonamiento multi-paso autónomo: no disponible (no se documenta).
+- Modo thinking explícito con etiquetas think: no documentado en la información disponible.
+- Visión o audio: no soportado.
 
 ## Casos de uso
 
-- Tutoria de matematicas en dispositivos: el modelo puede generar derivaciones paso a paso de problemas de algebra lineal o ecuaciones diferenciales directamente en un movil o dispositivo IoT, gracias a su huella inferior a 1 GB de RAM y su velocidad de 239 tok/s en CPU.
-- Asistente de fisica embebido: en entornos educativos o de laboratorio sin conectividad, el modelo resuelve problemas de mecanica clasica y electromagnetismo con razonamiento explicito, adecuado para su despliegue en hardware de bajo consumo.
-- Verificacion de cadenas logicas: en herramientas de ensenanza de logica proposicional, el modelo puede tomar premisas y producir la inferencia formal en formato Instruction/Response, util para generar ejercicios o validar razonamientos de estudiantes.
-- Preprocesado en pipelines de documentacion tecnica: dado su contexto de 1024 tokens, puede resumir o reescribir fragmentos cortos de enunciados cientificos con estructura de derivacion, integrado en herramientas de edicion.
-- Prototipado rapido en edge con GGUF: mediante las versiones cuantizadas publicadas en el repo GGUF, se puede desplegar en llama.cpp u Ollama para demos de razonamiento STEM en portatiles sin GPU.
-- Filtrado y clasificacion de razonamientos: el modelo puede usarse como generador de cadenas de razonamiento sinteticas para aumentar datasets de entrenamiento de modelos mayores en dominios STEM acotados.
-- Base para experimentacion en destilacion: investigadores pueden partir de estos pesos para estudiar la transferencia de razonamiento desde profesores MoE a estudiantes hibridos SSM-atencion.
+- Tutoría STEM en dispositivo: el modelo puede resolver sistemas de ecuaciones, derivar resultados de mecánica clásica o explicar electromagnetismo paso a paso, y su consumo inferior a 1 GB de RAM permite integrarlo en aplicaciones educativas móviles sin conexión.
+- Verificación de inferencias lógicas en pipelines de datos: dado un conjunto de premisas en formato instrucción, el modelo genera la conclusión formal, útil para validación de reglas en sistemas expertos o motores de decisión.
+- Asistente de razonamiento en IoT y edge: con 239 tok/s en CPU AMD y 82 tok/s en NPU móvil, puede ejecutarse en gateways industriales o dispositivos embebidos para resolver problemas de lógica y cálculo en tiempo real.
+- Generación de explicaciones matemáticas para documentación técnica: el formato Problem/Proof/Final Answer produce derivaciones listas para insertar en manuales o materiales didácticos de asignaturas científicas.
+- Preprocesamiento de problemas STEM en pipelines de datos: el modelo puede generar cadenas de razonamiento sintéticas sobre álgebra, ecuaciones diferenciales o mecánica para aumentar datasets de entrenamiento de modelos mayores.
+- Prototipado rápido de razonamiento lógico en investigación: al ser un modelo pequeño con licencia Apache 2.0, sirve para experimentar con arquitecturas híbridas SSM + atención en tareas de inferencia formal sin requerir GPU de datacenter.
+- Filtrado y clasificación de razonamientos: puede evaluar si una derivación lógica es válida generando la conclusión esperada y comparándola, útil en sistemas de control de calidad de contenido científico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El autor únicamente reporta métricas de eficiencia: 239 tok/s en CPU AMD y 82 tok/s en NPU móvil, con consumo inferior a 1 GB de RAM.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,6 GB en fp32 (pesos completos), alrededor de 1,3 GB en bf16 y por debajo de 1 GB en cuantizaciones GGUF de 4 bits.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM puede ejecutar el modelo en bf16; una RTX 3060, RTX 4060 o superior es suficiente. En A100 o H100 el modelo ocupa una fraccion minima de memoria y el cuello de botella es la latencia, no la capacidad.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU dedicada moderna e incluso en GPUs integradas con suficiente memoria compartida.
-- Despliegue: transformers (referencia oficial), llama.cpp y Ollama mediante los GGUF publicados, y potencialmente vLLM o TGI si el soporte de la arquitectura LFM2.5 esta disponible en esas herramientas (no confirmado en la informacion proporcionada).
-- Latencia y throughput: 239 tok/s en CPU AMD y 82 tok/s en NPU movil, segun la model card; no se proporcionan cifras para GPU.
+- VRAM estimada para inferencia: aproximadamente 2,6 GB en fp32 (tamaño del repo); en bf16 unos 2,6 GB; las versiones GGUF cuantizadas reducen el requisito por debajo de 1 GB de RAM según el autor.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp32; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son suficientes y sobradas para este tamaño.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer con 4 GB o más de VRAM (GTX 1650, RTX 3050, etc.); también en CPU y NPU móvil.
+- Opciones de despliegue: transformers (código de ejemplo en la model card), llama.cpp y Ollama mediante los GGUF publicados en `reaperdoesntknow/LFM2.5-1.2B-Distilled-SFT-GGUF`; vLLM y TGI no están documentados para esta arquitectura híbrida en la información disponible.
+- Latencia y throughput: 239 tok/s en CPU AMD y 82 tok/s en NPU móvil, según el autor; no se reportan cifras para GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM2.5-1.2B-Distilled-SFT | 1,2B | 1024 | Hibrida SSM + atencion | Apache 2.0 | Especializado en STEM y logica via destilacion y SFT |
-| liquid/LFM2.5-1.2B-Instruct (base) | 1,2B | no disponible en la informacion | Hibrida SSM + atencion | Apache 2.0 | Modelo generalista Instruct; el distilled anade razonamiento STEM y logico |
-| liquid/LFM2-24B-A2B (profesor) | 24B totales, 2B activos | no disponible en la informacion | MoE hibrida SSM + atencion | no disponible en la informacion | Profesor de destilacion; mucho mayor coste computacional |
-| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 | Transformer denso | Apache 2.0 | Alternativa generalista de tamano similar con contexto mucho mayor |
+| LFM2.5-1.2B-Distilled-SFT | 1,3B | 1024 | Apache 2.0 | Híbrido SSM + atención, destilado STEM y lógica | Hugging Face (safetensors + GGUF) |
+| liquid/LFM2.5-1.2B-Instruct | 1,2B | no disponible | Apache 2.0 (según modelo base) | Híbrido SSM + atención, instructivo general | Hugging Face |
+| liquid/LFM2-24B-A2B | 24B (2B activos) | no disponible | no disponible | MoE híbrido SSM + atención, profesor | Hugging Face |
+| Modelos transformer pequeños de 1-2B (p. ej. familia Qwen o Llama) | 1-2B | 4K-32K típicamente | varía | Transformer puro, propósito general | Hugging Face |
+
+La comparativa directa con modelos transformer de tamaño similar es limitada porque no hay benchmarks publicados para este modelo. La ventaja diferencial frente a alternativas transformer de 1-2B es la eficiencia en CPU y NPU derivada de la arquitectura SSM, junto con el ajuste específico en razonamiento STEM y lógica formal; la desventaja es la ventana de contexto de 1024 tokens y el soporte exclusivo de inglés.
 
 ## Limitaciones y advertencias
 
-- Ventana de contexto de solo 1024 tokens, insuficiente para conversaciones largas, documentos extensos o razonamientos multi-paso con mucho historial.
-- Entrenado y evaluado unicamente en ingles; el rendimiento en castellano u otros idiomas no esta garantizado y probablemente sea deficiente.
-- Riesgo de alucinacion en derivaciones matematicas y fisicas: el modelo no dispone de verificador simbolico y puede producir pasos plausibles pero incorrectos.
-- El ajuste se realizo sobre datasets acotados (2.802 muestras STEM y unos 54.607 pares de inferencia logica), por lo que la generalizacion fuera de esos dominios es limitada.
-- No se han publicado benchmarks, por lo que no hay evidencia cuantitativa de mejora frente al modelo base ni de calidad en tareas estandar.
-- Los sesgos del corpus de destilacion y del modelo base Instruct se heredan sin mitigacion documentada.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, el autor no ofrece garantias ni soporte; conviene validar el modelo en el dominio concreto antes de produccion.
-- La model card no documenta soporte de tool calling, agentes ni modos de razonamiento extendido; no debe asumirse su disponibilidad.
+- Ventana de contexto muy corta: 1024 tokens de entrenamiento, insuficiente para conversaciones multi-turno largas o documentos extensos.
+- Solo inglés: no se documenta soporte de otros idiomas, incluido el castellano.
+- Riesgo de alucinación: como todo modelo generativo pequeño, puede producir derivaciones matemáticas o lógicas plausibles pero incorrectas; no se reportan evaluaciones de fiabilidad.
+- Sesgos conocidos: no documentados en la información disponible; al entrenarse con datasets específicos de 0xZee y KK04, puede heredar sesgos de esos corpus.
+- Especialización estrecha: el ajuste se centra en STEM y lógica formal; el rendimiento en tareas generales de conversación puede degradarse respecto al modelo base.
+- Sin soporte documentado de tool calling, agentes o modo thinking explícito, lo que limita su uso en pipelines agénticos.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni evaluaciones de seguridad para producción.
+- El modelo es un trabajo de investigación de un autor individual (Reaperdoesntrun) sin el respaldo de un laboratorio grande; la validación independiente es escasa (0 likes, 1709 descargas en el momento de la ficha).
+- La cuantización GGUF está en un repo separado y no se detallan los niveles disponibles ni su impacto en calidad.
 
 ## Enlaces
 
@@ -88,7 +99,7 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 - Versiones GGUF: https://huggingface.co/reaperdoesntknow/LFM2.5-1.2B-Distilled-SFT-GGUF
 - Modelo base: https://huggingface.co/liquid/LFM2.5-1.2B-Instruct
 - Modelo profesor: https://huggingface.co/liquid/LFM2-24B-A2B
-- Dataset de inferencia logica: https://huggingface.co/datasets/KK04/LogicInference_OA
-- Paper de LogicInference (Ontanon, Google Research): https://openreview.net/pdf?id=HAGeIS_Lcg9
-- Perfil del autor de datasets STEM: https://huggingface.co/0xZee
+- Dataset de inferencia lógica: https://huggingface.co/datasets/KK04/LogicInference_OA
+- Paper de LogicInference (Ontañón, Google Research): https://openreview.net/pdf?id=HAGeIS_Lcg9
+- Datasets CoT de 0xZee: https://huggingface.co/0xZee
 - Convergent Intelligence LLC: https://convergentintel.com

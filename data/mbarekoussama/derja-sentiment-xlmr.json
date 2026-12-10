@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "mbarekoussama/derja-sentiment-xlmr",
+  "slug": "mbarekoussama-derja-sentiment-xlmr",
+  "author": "mbarekoussama",
+  "url": "https://huggingface.co/mbarekoussama/derja-sentiment-xlmr",
+  "created_at": "2026-12-10T18:08:12.000Z",
+  "updated_at": "2026-12-10T18:08:45.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "xlm-roberta",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 278045186,
+  "parameters_human": "278.0M",
+  "storage_bytes": 1129308521,
+  "storage_human": "1.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -84,31 +84,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "OK.RU",
-      "url": "https://www.odnoklassniki.ru/cdk/st.cmd/login",
-      "snippet": "Hier sollte eine Beschreibung angezeigt werden, diese Seite lässt dies jedoch nicht zu."
-    },
-    {
-      "title": "Одноклассники",
-      "url": "https://ok.ru/e.htm",
-      "snippet": "Одноклассники - социальная сеть для общения, обмена фото, видео и музыкой, а также для поиска друзей и одноклассников."
-    },
-    {
-      "title": "У вас большие запросы! - Одноклассники",
-      "url": "https://ok.ru/feed",
-      "snippet": "У вас большие запросы!"
-    },
-    {
-      "title": "Одноклассники",
-      "url": "https://m.ok.ru/groups",
-      "snippet": "На странице представлены категории групп в социальной сети Одноклассники для общения и взаимодействия с другими …"
-    },
-    {
-      "title": "У вас большие запросы! - Одноклассники",
-      "url": "https://ok.ru/messages",
-      "snippet": "У вас большие запросы!"
-    }
-  ]
+  "sources": []
 }

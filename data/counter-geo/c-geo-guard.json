@@ -51,31 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "counter-geo/c-geo-guard · Hugging Face",
-      "url": "https://huggingface.co/counter-geo/c-geo-guard",
-      "snippet": "C-GEO Guard is the contrastive chunk-level detector evaluated with Counter-GEO-Bench. This repository contains the one-epoch checkpoint used in the paper, its eight attack-class centroids, the associated calibration metadata, and the original training and evaluation code."
-    },
-    {
-      "title": "Counter-GEO-Bench: Evaluating Defenses Against...",
-      "url": "https://openreview.net/forum?id=CY0YO0sRxs",
-      "snippet": "Safety-taxonomy guardrails target policy violations, while GEO misinformation passes through them as fluent informational content. To this end, a lightweight benchmark baseline, C-GEO Guard, is proposed, reducing ASR by 48&#92;% relative with near-zero utility loss, which proves threat tractable."
-    },
-    {
-      "title": "counter-geo (Counter-GEO) - Hugging Face",
-      "url": "https://huggingface.co/counter-geo/models",
-      "snippet": "Org profile for Counter-GEO on Hugging Face, the AI community building the future."
-    },
-    {
-      "title": "AAA55555/geo-guard-ai - GitHub",
-      "url": "https://github.com/AAA55555/geo-guard-ai",
-      "snippet": "Contribute to AAA55555/geo-guard-ai development by creating an account on GitHub."
-    },
-    {
-      "title": "Counter-GEO-Bench: Evaluating Defenses Against Information-Distorting ...",
-      "url": "https://openreview.net/pdf?id=CY0YO0sRxs",
-      "snippet": "C-GEO Guard catches 36-40% of these per model; the re- maining cases identify where stronger defenses are needed. Cross-source disagreement quantification, external fact verification, and provenance-based filtering could be complementary directions that COUNTER-GEO-BENCH is designed to evaluate."
-    }
-  ]
+  "sources": []
 }

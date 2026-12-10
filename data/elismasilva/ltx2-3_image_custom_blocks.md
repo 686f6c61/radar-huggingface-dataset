@@ -2,90 +2,88 @@
 
 ## Resumen
 
-`elismasilva/ltx2.3_image_custom_blocks` es un conjunto de bloques modulares para Diffusers que extiende el modelo base `elismasilva/ltx2.3-image-base` (LTX 2 Image) añadiendo soporte de image-to-image y unificando text-to-image e image-to-image en un único pipeline modular. Lo desarrolla el usuario `elismasilva` y se publica bajo licencia Apache 2.0.
+LTX 2 Image custom modular blocks es una coleccion de bloques modulares para la libreria Diffusers que extiende el modelo base `elismasilva/ltx2.3-image-base` con capacidad de image-to-image, ademas de un pipeline unificado `AutoBlocks` que combina text-to-image e img2img en una sola interfaz. Lo desarrolla el usuario elismasilva y se publica bajo licencia Apache 2.0. No es un modelo de pesos nuevos, sino una capa de orquestacion: los bloques definen el grafo de inferencia y delegan la carga de los componentes reales (text encoder, transformer, VAE, scheduler) en el modelo base.
 
-El problema que resuelve es la integración simplificada de ambos flujos de trabajo: el usuario puede pasar solo un `prompt` para generar una imagen, o bien `prompt + image` para realizar una edición con `strength` opcional, sin cambiar de API. Los bloques personalizados se implementan sobre el sistema `ModularPipeline` de Diffusers, lo que permite componer el pipeline a partir de seis pasos (`LTX2ImageTextEncoderStep`, `LTX2ImageConnectorStep`, `LTX2ImageVaeEncoderStep`, `LTX2ImagePrepareLatentsStep`, `LTX2ImageDenoiseStep` y `LTX2ImageDecodeStep`).
+El problema que resuelve es la rigidez de los pipelines de difusion tradicionales: en lugar de tener pipelines separados para text-to-image e image-to-image, el autor propone un unico pipeline modular que elige el flujo segun las entradas que recibe (solo prompt, o prompt mas imagen). Esto simplifica el codigo de aplicacion y permite reutilizar los mismos componentes y helpers matematicos del transformer de LTX2 (atencion, modulacion y utilidades rotatorias) sin duplicar logica.
 
-No se proporcionan datos sobre parámetros totales, tamaño de contexto ni detalles del entrenamiento en la información disponible, por lo que la ficha se centra en la funcionalidad y la composición modular.
+Es relevante para desarrolladores que trabajan con Diffusers y quieren una via de integracion limpia para generacion y edicion de imagenes con la familia LTX 2, con control fino sobre sigmas, timesteps, guidance, PAG y parametros de conversion de imagen a latentes. El repositorio tiene 8 descargas y 0 likes en el momento de la consulta, lo que indica un proyecto experimental de nicho.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion basado en LTX 2 Image, implementado como bloques modulares para Diffusers |
+| Arquitectura | Pipeline de difusion modular sobre transformer LTX 2 Image (bloques Diffusers); no se especifica el numero de capas ni dimension del transformer |
 | Parametros totales | no disponible |
-| Parametros activos | no aplicable (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de imagen; la ventana de texto depende del text encoder Gemma del modelo base) |
+| Tipos de cuantizacion | no disponible (la model card solo muestra carga en bfloat16) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (los pesos se cargan desde el modelo base `elismasilva/ltx2.3-image-base`) |
+| Formato de pesos | no disponible para este repositorio (contiene bloques y codigo de pipeline); los pesos se cargan desde `elismasilva/ltx2.3-image-base` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se basa en el modelo de difusion LTX 2 Image, pero el repositorio no contiene los pesos: incluye únicamente bloques personalizados de `Modular Diffusers` que se cargan sobre los componentes del modelo base (`text_encoder`, `tokenizer`, `connectors`, `transformer`, `vae` y `scheduler`). El sistema `AutoBlocks` decide automaticamente si ejecutar text-to-image o image-to-image en funcion de las entradas (`prompt` solo o `prompt + image`).
+El repositorio no entrena un modelo nuevo: define seis bloques modulares que componen el grafo de inferencia. `LTX2ImageTextEncoderStep` codifica los prompts en estados ocultos empaquetados por capa de Gemma; `LTX2ImageConnectorStep` adapta esos estados con los conectores de texto a imagen; `LTX2ImageVaeEncoderStep` codifica opcionalmente una imagen de entrada para img2img; `LTX2ImagePrepareLatentsStep` prepara latentes de un solo fotograma y timesteps FlowMatch; `LTX2ImageDenoiseStep` ejecuta el bucle de denoising de LTX 2 Image; y `LTX2ImageDecodeStep` decodifica latentes a imagen o devuelve la salida latente.
 
-El pipeline incorpora control sobre parametros avanzados como `guidance_scale`, `guidance_rescale`, `sigmas` o `timesteps` personalizados, entradas PAG (`pag_scale`, `pag_applied_layers`) y controles de decodificacion del VAE (`decode_timestep`, `decode_noise_scale`). Para image-to-image se anaden controles de transformacion de latentes: `input_noise_sigma`, `input_sharpen`, `phase_cutoff`, `phase_transition_width` y `phase_pad_factor`.
-
-No se dispone de informacion sobre los datos de entrenamiento, el numero de tokens, la composicion del dataset o si se aplicaron tecnicas como RLHF o DPO.
+La model card indica que el transformer de imagen reutiliza los helpers de atencion, modulacion y rotatorios de LTX2, y que esas implementaciones matematicas compartidas no cambiaron en la fusion revisada del 2026-10-10 (comparando 7d047b180 con be07836d9). No se anaden logicas de keyframes de video ni DFR a esta ruta de un solo fotograma. No se proporcionan datos sobre el entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO) en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto (text-to-image).
-- Edicion de imagenes mediante image-to-image con `strength` ajustable.
-- Seleccion automatica del flujo de trabajo segun las entradas del usuario.
-- Soporte de `prompt embeds` para control avanzado de la codificacion del prompt.
-- Configuracion de `sigmas` o `timesteps` personalizados en el proceso de denoising.
-- Control de `guidance_scale` y `guidance_rescale`.
-- Soporte de PAG (`pag_scale`, `pag_applied_layers`) para atencion perturbada.
-- Controles de decodificacion del VAE (`decode_timestep`, `decode_noise_scale`).
-- Controles especificos para image-to-image: `input_noise_sigma`, `input_sharpen`, `phase_cutoff`, `phase_transition_width`, `phase_pad_factor`.
-- No se especifica soporte de tool calling, function calling, agentes ni capacidades multilingues en la informacion disponible.
+- Generacion de imagenes a partir de texto (text-to-image) con resoluciones configurables, por ejemplo 704x1280 en los ejemplos de la model card.
+- Edicion de imagenes (image-to-image) con control de `strength`, pensado para restauracion de detalle preservando la escena.
+- Pipeline unificado que selecciona automaticamente el flujo segun las entradas: prompt solo activa text2image; prompt mas imagen activa image2image.
+- Soporte de prompt embeds precalculados.
+- Control de muestreo mediante `sigmas` o `timesteps` personalizados.
+- Control de guidance con `guidance_scale` y `guidance_rescale`.
+- Soporte de PAG (Perturbed-Attention Guidance) mediante `pag_scale` y `pag_applied_layers`.
+- Controles de decodificacion VAE: `decode_timestep` y `decode_noise_scale`.
+- Para img2img, control fino de la conversion imagen a latentes con `input_noise_sigma`, `input_sharpen`, `phase_cutoff`, `phase_transition_width` y `phase_pad_factor`.
+- No se documentan capacidades de tool calling, agentes, vision mas alla de la propia imagen de entrada, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- **Edicion de imagenes en produccion**: el modelo permite aplicar restauracion o refinamiento a imagenes existentes pasando `prompt + image` con `strength` bajo, preservando la escena original mientras se mejora el detalle.
-- **Generacion de imagenes para contenido visual**: mediante text-to-image puro, puede usarse en pipelines de generacion de assets graficos, integrándose con el ecosistema Diffusers.
-- **Prototipado de experimentos de difusion**: gracias a la arquitectura modular, los investigadores pueden sustituir o modificar bloques individuales (por ejemplo, el denoising o el VAE) sin reescribir el pipeline completo.
-- **Post-procesado de imagenes generadas**: tras una generacion inicial, se puede pasar el resultado como entrada a un segundo paso de image-to-image para corregir imperfecciones o alinear el resultado con una descripcion mas concreta.
-- **Aplicaciones con control fino de ruido y fase**: los parametros `input_noise_sigma`, `input_sharpen` y `phase_*` permiten ajustar la transformacion de latentes en escenarios donde se necesita controlar cuanto se aleja la salida de la entrada.
-- **Integracion en sistemas con validacion visual**: combinando la salida del pipeline con metricas de calidad de imagen, se puede construir un bucle de refinamiento automatico que compare la imagen editada contra la original.
+- Generacion de imagenes para prototipado rapido: con una sola llamada al pipeline unificado se obtienen imagenes de 704x1280 en 28 pasos con `guidance_scale` 3.0, adecuado para iterar sobre conceptos visuales antes de pasar a produccion.
+- Restauracion y mejora de imagenes existentes: usando img2img con `strength` bajo (0.20 en el ejemplo) y un prompt que pida preservar la escena, el modelo reanade detalle nítido sin alterar la composicion original.
+- Integracion en aplicaciones Diffusers existentes: al ser bloques modulares, se pueden insertar en un `ModularPipeline` y sustituir o ampliar pasos concretos (por ejemplo, cambiar el scheduler o anadir un paso de postproceso) sin reescribir el pipeline completo.
+- Experimentacion con guiado y muestreo: los parametros `sigmas`, `timesteps`, `guidance_rescale` y PAG permiten a investigadores comparar estrategias de guiado sobre el mismo modelo base sin tocar el codigo del transformer.
+- Edicion controlada de imagen a latentes: los parametros `phase_cutoff`, `phase_transition_width`, `input_sharpen` e `input_noise_sigma` permiten ajustar como se convierte la imagen de entrada en latentes, util para tareas donde se necesita un control preciso de la fidelidad frente a la creatividad.
+- Evaluacion y benchmarking de la familia LTX 2: el repositorio enlaza un directorio de benchmarks en GitHub, lo que facilita reproducir y comparar resultados de text-to-image e img2img con la misma configuracion de bloques.
+- Docencia y ejemplos reproducibles: la estructura de seis bloques documentados y los ejemplos de carga con `load_components` sirven como referencia didactica de pipelines modulares en Diffusers.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card enlaza un directorio externo de benchmarks (`https://github.com/DEVAIEXP/ddo-examples/tree/main/docs/benchmarks`) pero no incluye cifras en el propio repositorio.
 
 ## Requisitos de hardware
 
-- No se proporcionan valores estimados de VRAM ni requisitos minimos en la documentacion publicada.
-- El codigo de ejemplo llama a `pipe.to("cuda")`, lo que indica que se espera un entorno con GPU compatible con CUDA y una cantidad de memoria suficiente para el modelo base, pero no se especifican modelos concretos de GPU.
-- El despliegue se realiza a traves de la libreria Diffusers con `ModularPipeline` y `trust_remote_code=True`; no se mencionan opciones como vLLM, llama.cpp u otras alternativas.
-- No se dispone de datos de latencia ni de throughput.
+- VRAM estimada para inferencia: no disponible de forma explicita; la model card solo indica carga en `bfloat16` y `pipe.to("cuda")`.
+- GPU recomendadas: no disponible. Al depender del transformer, VAE y text encoder de `elismasilva/ltx2.3-image-base`, los requisitos reales vienen determinados por ese modelo base, cuyas especificaciones no se detallan en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible.
+- Opciones de despliegue: Diffusers con `ModularPipeline` y `trust_remote_code=True`; se cargan los componentes `text_encoder`, `tokenizer`, `connectors`, `transformer`, `vae` y `scheduler` desde el modelo base. No se documentan opciones de vLLM, llama.cpp, Ollama ni TGI (no aplicables a un pipeline de difusion de este tipo).
+- Latencia y throughput: no disponibles. La model card advierte que las nuevas versiones de dependencias requieren aprobacion separada de CUDA y rendimiento, lo que sugiere que no hay cifras validadas publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de especificaciones comparables entre este modelo y otras alternativas en la informacion proporcionada. Como referencia, el mismo autor publica `elismasilva/ltx2.3-image-comfyui`, una variante orientada a ComfyUI, pero no se conocen sus parametros tecnicos. Ambos parten del mismo modelo base `elismasilva/ltx2.3-image-base`, lo que sugiere que comparten la base de generacion, pero este repositorio se diferencia por su enfoque modular para Diffusers.
-
-| Modelo | Diferencia principal |
-|---|---|
-| `elismasilva/ltx2.3_image_custom_blocks` | Bloques modulares para `ModularPipeline`, con soporte unificado text-to-image e image-to-image |
-| `elismasilva/ltx2.3-image-comfyui` | Disenado para integracion con ComfyUI (no se disponen de mas detalles) |
-| `elismasilva/ltx2.3-image-base` | Modelo base del que se cargan los componentes; no incluye bloques modulares adicionales |
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria con datos de parametros, contexto o rendimiento. Como referencia estructural, el modelo depende de `elismasilva/ltx2.3-image-base`, pero no se ofrecen especificaciones de ese base model para establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El repositorio no incluye los pesos del modelo; es obligatorio cargar los componentes desde `elismasilva/ltx2.3-image-base`, lo que implica una dependencia externa.
-- El uso de `trust_remote_code=True` ejecuta codigo arbitrario del repositorio; se debe revisar el codigo antes de usarlo en entornos de produccion.
-- No se especifican los idiomas soportados, por lo que el comportamiento con prompts en lenguas distintas del ingles no esta garantizado.
-- Al no existir benchmarks publicos, el rendimiento establecido (calidad de imagen, coherencia con el prompt) no esta validado de forma externa.
-- La licencia Apache 2.0 permite uso comercial, pero es necesario verificar tambien la licencia del modelo base y de los componentes cargados.
-- Como modelo de difusion, existe riesgo de alucinacion en la interpretacion de prompts ambiguos y pueden aparecer sesgos no documentados.
-- El parametro `strength` y los controles de fase requieren ajuste empirico; valores inadecuados pueden producir resultados distorsionados o alejados de la imagen de entrada.
+- El repositorio contiene bloques y codigo de pipeline, no pesos completos; sin el modelo base `elismasilva/ltx2.3-image-base` no es funcional.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo remoto del autor; conviene revisar el codigo antes de usarlo en produccion.
+- Proyecto experimental con muy baja adopcion (8 descargas, 0 likes en el momento de la consulta) y sin benchmarks publicados en el repositorio.
+- La model card advierte explicitamente que las prerelases experimentales y las cargas de trabajo seleccionadas no establecen soporte universal.
+- No se documentan sesgos conocidos, tasas de alucinacion visual ni limitaciones de idioma; no disponible.
+- Licencia Apache 2.0 permite uso comercial, pero al reutilizar componentes del modelo base conviene verificar la licencia de `elismasilva/ltx2.3-image-base` y de los componentes subyacentes (Gemma, VAE, transformer).
+- Las nuevas versiones de dependencias requieren aprobacion separada de CUDA y rendimiento, lo que puede afectar a la reproducibilidad en produccion.
+- No se anade logica de video (keyframes/DFR); el alcance es imagen de un solo fotograma.
 
 ## Enlaces
 
-- https://huggingface.co/elismasilva/ltx2.3_image_custom_blocks
-- https://huggingface.co/elismasilva/ltx2.3-image-base
-- https://huggingface.co/collections/elismasilva/ltx-23-image
-- https://huggingface.co/elismasilva/ltx2.3-image-comfyui
-- https://huggingface.co/docs/diffusers/main/en/modular_diffusers/overview
+- Repositorio Hugging Face: https://huggingface.co/elismasilva/ltx2.3_image_custom_blocks
+- Modelo base: https://huggingface.co/elismasilva/ltx2.3-image-base
+- Documentacion de Modular Diffusers: https://huggingface.co/docs/diffusers/main/en/modular_diffusers/overview
+- Indice de documentacion del repositorio: docs/README.md
+- Flujos de usuario: docs/user/workflows.md
+- Contratos para desarrolladores: docs/developer/contracts.md
+- Instrucciones para agentes: AGENTS.md
+- Benchmarks del modelo: https://github.com/DEVAIEXP/ddo-examples/tree/main/docs/benchmarks

@@ -2,106 +2,86 @@
 
 ## Resumen
 
-Andromeda-1.5B-Merge es un modelo de lenguaje de 1.543.714.304 parametros (~1,54 B) creado por el usuario fiel1986 mediante un merge de la familia Qwen2.5 de 1.5 B. No es un modelo entrenado desde cero, sino una fusion de pesos de tres variantes instruct de Qwen2.5: la generalista (Qwen2.5-1.5B-Instruct, 50% del peso), la especializada en codigo (Qwen2.5-Coder-1.5B-Instruct, 30%) y la especializada en matematicas (Qwen2.5-Math-1.5B-Instruct, 20%).
+Andromeda-1.5B-Merge es un modelo de lenguaje de 1.543.714.304 parámetros (aproximadamente 1,5 mil millones) creado por el usuario fiel1986 mediante la fusión de tres modelos de la familia Qwen2.5 de Alibaba: Qwen2.5-1.5B-Instruct, Qwen2.5-Coder-1.5B-Instruct y Qwen2.5-Math-1.5B-Instruct. El objetivo declarado es combinar en un único checkpoint las capacidades de chat general, generación de código y razonamiento matemático que en origen están repartidas entre tres modelos especializados del mismo tamaño.
 
-El modelo busca combinar en un unico checkpoint denso las capacidades de chat, programacion y razonamiento matematico de sus tres modelos base, evitando tener que mantener y enrutar tres modelos separados. Para ello emplea el metodo DARE_TIES, una tecnica de merging que poda y reescala tareas de los deltas de cada modelo antes de combinarlos, reduciendo las interferencias entre capacidades.
+La técnica empleada es DARE_TIES, un método de fusión de pesos que combina la poda aleatoria de deltas (DARE) con la fusión TIES (trim, elect sign, merge), aplicada con una densidad de 0,8 (20 % de dropout) y pesos de 0,5 / 0,3 / 0,2 respectivamente. El resultado es un modelo denso de arquitectura transformer tipo Qwen2 con licencia Apache 2.0, publicado en formato safetensors y con un repositorio de 3,1 GB.
 
-Es relevante ahora por su tamano reducido, que permite ejecucion en hardware de consumo y en el borde, y por heredar la arquitectura Qwen2, ampliamente soportada por herramientas de inferencia (llama.cpp, vLLM, TGI). La licencia Apache 2.0 y la disponibilidad en float16 facilitan su adopcion comercial, aunque el repositorio publica cero descargas y cero likes en el momento de redactar esta ficha, por lo que carece de validacion externa.
+El interés de esta ficha es limitado pero concreto: se trata de un experimento de fusión de bajo perfil (7 descargas y 0 likes en el momento de la consulta) que puede resultar útil como alternativa compacta para entornos con recursos muy limitados, siempre que se validen sus capacidades de forma empírica, ya que no se han publicado evaluaciones. No debe confundirse con modelos de mayor escala ni asumirse que hereda íntegramente el rendimiento de sus tres modelos base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) |
-| Parametros totales | 1.543.714.304 (~1,54 B) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no especificada en la model card; la familia Qwen2.5-1.5B soporta 32.768 tokens nativos, ampliables a 131.072 con YaRN |
-| Tipos de cuantizacion | pesos publicados en float16 (safetensors); no se incluyen GGUF ni cuantizaciones precalculadas en el repositorio |
-| Idiomas soportados | en, es |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (float16) |
+| Arquitectura | Transformer denso (Qwen2), fusión DARE_TIES de tres checkpoints Qwen2.5-1.5B |
+| Parametros totales | 1.543.714.304 |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible (los modelos base Qwen2.5 soportan hasta 32.768 tokens, pero no se confirma en la model card) |
+| Tipos de cuantizacion | no disponible (el autor solo publica pesos en float16/safetensors; no se listan GGUF ni otras variantes) |
+| Idiomas soportados | en, es (según la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (dtype float16) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2: un transformer decoder-only con atencion causal, normalizacion RMSNorm, activacion SwiGLU y sesgos QKV, la misma familia empleada por Qwen2.5. Al tratarse de un merge, no hay un proceso de preentrenamiento propio sobre tokens nuevos, sino una combinacion de los pesos ya entrenados por Alibaba en los tres checkpoints de origen.
+El modelo no se ha entrenado desde cero: es el resultado de una fusión de pesos (weight merging) de tres modelos Qwen2.5-1.5B-Instruct, todos ellos transformers densos de la familia Qwen2 con 1,5 mil millones de parámetros. La fusión utiliza el método DARE_TIES con densidad 0,8, lo que implica descartar aleatoriamente el 20 % de los deltas de cada modelo base antes de aplicar la combinación TIES (recorte de deltas extremos, elección de signo por mayoría y media ponderada). Los pesos asignados son 0,5 para el modelo Instruct, 0,3 para el Coder y 0,2 para el Math.
 
-El metodo declarado es DARE_TIES con densidad 0,8 (es decir, un dropout del 20% de los deltas), pesos [0,5, 0,3, 0,2] y tipo de dato float16. DARE elimina y reescala una fraccion de los parametros delta de cada tarea antes de fusionarlos, y TIES resuelve los conflictos de signo entre modelos mediante una seleccion de magnitud y un promedio de signos coherentes. No se documentan en la model card datos de entrenamiento adicional, uso de RLHF/DPO posterior al merge ni innovaciones tecnicas propias mas alla del propio procedimiento de fusion.
+No se especifican en la model card los datos de entrenamiento originales de los modelos base (número de tokens, composición del dataset, uso de RLHF/DPO), aunque se puede asumir que heredan el pipeline de Qwen2.5, que incluye preentrenamiento masivo y ajuste por instrucciones. Tampoco se documenta ningún proceso de ajuste posterior a la fusión, ni evaluación de regresión para verificar que las capacidades de los tres modelos se preservan tras el merge. La innovación técnica se limita, por tanto, al propio método de fusión.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y espanol, heredada de Qwen2.5-1.5B-Instruct.
-- Generacion de codigo en multiples lenguajes de programacion, procedente del componente Coder.
-- Razonamiento matematico y resolucion de problemas aritmeticos y algebraicos, procedente del componente Math.
-- Seguimiento de instrucciones en formato instruct (chat multi-turno).
-- Soporte de tool calling / function calling: no confirmado de forma explicita en la model card; los modelos base Qwen2.5-Instruct si lo soportan, pero el merge no garantiza que se preserve.
-- Capacidades de agente y razonamiento multi-paso: no documentadas especificamente para este merge.
-- Capacidades multilingues limitadas: la model card declara unicamente en y es.
-- Modo thinking o vision: no disponibles; el modelo es exclusivamente de texto.
+- Generación de texto y conversación multi-turno, heredada del modelo Instruct.
+- Generación y comprensión de código, heredada del modelo Coder.
+- Razonamiento matemático y resolución de problemas aritméticos, heredado del modelo Math.
+- Soporte de tool calling / function calling: no confirmado explícitamente en la model card; los modelos Qwen2.5-Instruct lo soportan, pero no se garantiza que la fusión lo preserve.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas ni evaluadas.
+- Capacidades multilingües: la model card declara inglés y español; el resto de idiomas de Qwen2.5 no se menciona.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Asistente de chat local: el modelo puede desplegarse en un portatil o mini-PC con una GPU modesta para mantener conversaciones multi-turno en ingles y espanol, ya que su tamano de 1,54 B permite inferencia en tiempo real sin conexion.
-
-- Generacion de codigo en entornos con restricciones de privacidad: al ejecutarse en local, puede integrarse en un IDE o en un servidor interno para sugerir funciones, completar bloques y explicar codigo sin enviar el codigo fuente a servicios externos.
-
-- Apoyo a tareas matematicas de nivel educativo: el componente Qwen2.5-Math permite resolver ejercicios de aritmetica, algebra y problemas de enunciado, util como tutor automatizado o para generar conjuntos de ejercicios.
-
-- Extraccion y clasificacion de informacion: puede usarse en pipelines de procesamiento de documentos para resumir, etiquetar o extraer campos, aprovechando su bajo coste de inferencia para procesar volumenes altos de texto.
-
-- Chatbot de atencion al cliente embebido: al poder desplegarse en el borde o en servidores de bajo coste, es adecuado para respuestas frecuentes y enrutado basico en ingles y espanol, con la salvedad de que no hay datos de calidad publicados.
-
-- Base para fine-tuning de dominio: su licencia Apache 2.0 y su tamano permiten ajustarlo con LoRA o QLoRA sobre datos propios en una unica GPU de consumo para especializarlo en un vertical concreto.
-
-- Prototipado rapido y experimentacion: servir como modelo de referencia para comparar estrategias de merging y cuantizacion, dado que publica la receta completa (DARE_TIES, densidad y pesos) de forma reproducible.
+- Asistente de chat ligero en local: el modelo cabe en GPUs de consumo y puede desplegarse para conversaciones multi-turno en entornos con pocos recursos, siempre que se valide la calidad tras la fusión.
+- Autocompletado y generación de código en editores: la componente Coder (30 % del peso) puede aportar sugerencias de código, aunque su peso reducido frente al Instruct hace recomendable probarlo antes de integrarlo en producción.
+- Resolución de problemas matemáticos básicos: útil para prototipos educativos o de cálculo sencillo, con la advertencia de que la componente Math solo representa el 20 % de la fusión.
+- Generación de texto en español: la model card declara soporte de español, lo que permite usarlo para redacción y resumen en este idioma en aplicaciones de bajo coste.
+- Experimentación e investigación sobre técnicas de merge: sirve como caso de estudio reproducible de DARE_TIES con pesos conocidos para comparar con otras estrategias de fusión.
+- Despliegue en dispositivos con poca VRAM: al ser un modelo de 1,5B en float16 (unos 3,1 GB), puede ejecutarse en GPUs de 4-8 GB o incluso en CPU con cuantización externa, para tareas de clasificación o extracción de información.
+- Base para fine-tuning específico: al tener licencia Apache 2.0 y tamaño reducido, puede ajustarse para dominios concretos con costes de cómputo bajos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K, MT-Bench ni ninguna otra metrica, y el repositorio registra cero descargas y cero likes, por lo que tampoco existe evaluacion de la comunidad.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en float16 (formato publicado): aproximadamente 3,1 GB de pesos, mas overhead de activaciones y cache KV; en la practica, alrededor de 4 GB.
-
-- VRAM estimada cuantizado: ~1,6 GB en int8, ~0,9-1,1 GB en GGUF Q4_K_M y ~1,7 GB en Q8_0.
-
-- GPU de consumo: cabe holgadamente en tarjetas con 6-8 GB o mas, como RTX 3060, RTX 4060, RTX 2070 o superiores; tambien en GPUs integradas con memoria compartida suficiente.
-
-- GPU profesionales: A100, H100, L40S o A10 sobradamente dimensionadas; el modelo no las requiere.
-
-- CPU y borde: puede ejecutarse en CPU con llama.cpp gracias al bajo numero de parametros, con velocidades dependientes del hardware.
-
-- Opciones de despliegue: Transformers (Hugging Face), vLLM, llama.cpp, Ollama y TGI, todos ellos con soporte para la arquitectura Qwen2. Para GGUF o cuantizaciones habria que generarlas a partir de los safetensors publicados.
-
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia en float16: aproximadamente 3,1 GB solo para los pesos, más overhead de activaciones y KV cache (estimación práctica de 4-6 GB según longitud de contexto).
+- VRAM estimada en cuantizaciones de 8 bits: alrededor de 1,6 GB de pesos; en 4 bits, alrededor de 0,8-1 GB (requiere convertir los pesos, ya que el autor no publica GGUF).
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para float16 (RTX 3060, RTX 4060, RTX 4090, A100, H100); en GPUs de gama alta el modelo estará limitado por memoria y no por cómputo.
+- Cabe en GPU de consumo: sí, en RTX 3060/4060 y superiores en float16; en GPUs de 4 GB requeriría cuantización.
+- Opciones de despliegue: transformers, vLLM y TGI para safetensors; llama.cpp/Ollama requerirían conversión previa a GGUF, no disponible en el repositorio.
+- Latencia y throughput estimados: no disponibles; al ser un modelo de 1,5B, se espera un throughput alto en GPUs modernas, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Andromeda-1.5B-Merge | ~1,54 B | no especificado (base Qwen2.5: 32.768) | Chat + codigo + matematicas (merge) | apache-2.0 | Hugging Face (0 descargas) |
-| Qwen2.5-1.5B-Instruct | ~1,54 B | 32.768 (131.072 con YaRN) | Chat e instrucciones | apache-2.0 | Hugging Face (oficial) |
-| Qwen2.5-Coder-1.5B-Instruct | ~1,54 B | 32.768 (131.072 con YaRN) | Codigo | apache-2.0 | Hugging Face (oficial) |
-| Qwen2.5-Math-1.5B-Instruct | ~1,54 B | 32.768 (131.072 con YaRN) | Matematicas | apache-2.0 | Hugging Face (oficial) |
+| Andromeda-1.5B-Merge | 1,54B | no disponible | Apache 2.0 | Hugging Face (7 descargas) | Fusión DARE_TIES sin evaluaciones publicadas |
+| Qwen2.5-1.5B-Instruct | 1,54B | 32.768 tokens | Apache 2.0 | Hugging Face, ampliamente usado | Modelo base oficial, con benchmarks publicados |
+| Qwen2.5-Coder-1.5B-Instruct | 1,54B | 32.768 tokens | Apache 2.0 | Hugging Face | Especializado en código, con evaluaciones oficiales |
+| Qwen2.5-Math-1.5B-Instruct | 1,54B | no disponible | Apache 2.0 | Hugging Face | Especializado en matemáticas, con evaluaciones oficiales |
 
-El rendimiento comparativo no esta disponible al no existir benchmarks publicados para el merge; no puede afirmarse que iguale o supere a cada modelo base en su dominio respectivo.
+La comparación directa es con los tres modelos base: Andromeda aspira a combinar sus capacidades, pero al no publicar benchmarks no puede verificarse que iguale o supere a ninguno de ellos en su dominio respectivo. Frente a los modelos oficiales, la ventaja es la integración en un solo checkpoint y la desventaja es la ausencia de garantías de calidad y de soporte de la comunidad.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de validacion: cero descargas y cero likes, sin benchmarks ni evaluaciones externas. No hay evidencia publica de que el merge funcione mejor que los modelos base.
-
-- Riesgo de degradacion por merging: las tecnicas DARE_TIES pueden producir interferencias entre capacidades; es habitual que un merge pierda rendimiento en alguna tarea respecto a su modelo base especializado, especialmente en codigo y matematicas.
-
-- Alucinacion: al ser un modelo de 1,5 B, la tasa de alucinacion y de errores factuales es alta comparada con modelos mayores; no es adecuado para tareas que requieran precision factual sin verificacion.
-
-- Limitaciones de idioma: la model card declara solo en y es, a pesar de que Qwen2.5 soporte mas idiomas; el rendimiento fuera de esos dos idiomas no esta garantizado.
-
-- Contexto no confirmado: la model card no especifica la longitud de contexto efectiva del merge, por lo que no puede asumirse que conserve los 32.768 tokens de la familia base.
-
-- Tool calling no confirmado: el soporte de function calling depende de que el merge haya preservado esa capacidad de los checkpoints instruct; no esta documentado.
-
-- Licencia: Apache 2.0 permite uso comercial, pero al derivar de modelos Qwen2.5 conviene conservar los avisos de licencia y atribucion correspondientes.
-
-- Entorno de produccion: antes de desplegarlo seria necesario generar cuantizaciones (GGUF, AWQ, GPTQ) y medir latencia y calidad en el caso de uso concreto, ya que no hay artefactos precalculados ni datos de rendimiento.
+- No se han publicado evaluaciones: se desconoce si la fusión preserva las capacidades de código y matemáticas de los modelos base o si el Instruct domina en exceso por su peso del 50 %.
+- Riesgo de degradación por fusión: DARE_TIES con densidad 0,8 y pesos desbalanceados puede producir interferencias entre capacidades; es imprescindible validar con casos propios antes de usar en producción.
+- Riesgo de alucinación: inherente a los modelos de 1,5B, especialmente en tareas de razonamiento complejo o contexto largo.
+- Contexto no confirmado: aunque los modelos base soportan 32.768 tokens, la model card no lo declara para este merge; asumir ventanas largas sin verificación puede provocar fallos.
+- Idiomas: solo se declaran inglés y español; el rendimiento en otros idiomas no está garantizado.
+- Tool calling y comportamiento de agente no confirmados: no se documenta su preservación tras la fusión.
+- Licencia Apache 2.0: permite uso comercial, pero el usuario asume la responsabilidad de validar el modelo; no hay garantías del autor.
+- Baja tracción comunitaria (7 descargas, 0 likes): sin issues resueltos ni reportes de terceros que ayuden a calibrar su calidad.
+- Formato limitado: solo safetensors en float16; no hay GGUF ni cuantizaciones listas, lo que añade trabajo para despliegues en CPU o GPUs pequeñas.
 
 ## Enlaces
 
@@ -109,6 +89,6 @@ El rendimiento comparativo no esta disponible al no existir benchmarks publicado
 - Qwen2.5-1.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
 - Qwen2.5-Coder-1.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
 - Qwen2.5-Math-1.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-Math-1.5B-Instruct
-- Paper de DARE (Language Models are Super Mario: Absorbing Abilities from Homologous Models as a Free Lunch): https://arxiv.org/abs/2311.03099
-- Paper de TIES-Merging (Resolving Interference When Merging Models): https://arxiv.org/abs/2306.01708
-- Repositorio mergekit (herramienta habitual para merges con DARE_TIES): https://github.com/arcee-ai/mergekit
+- Repositorio de Qwen2.5: https://github.com/QwenLM/Qwen2.5
+- Paper de DARE: https://arxiv.org/abs/2311.03099
+- Paper de TIES-Merging: https://arxiv.org/abs/2306.01708

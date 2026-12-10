@@ -2,50 +2,53 @@
 
 ## Resumen
 
-AMLNet-Research es un artefacto de investigación publicado en Hugging Face por el usuario AniketAgarwal-aa, orientado a la detección de blanqueo de capitales (anti-money laundering, AML) y fraude financiero mediante redes neuronales sobre grafos. El repositorio se etiqueta con `pytorch-geometric` y `pyg`, lo que indica que el componente principal es un modelo de aprendizaje profundo sobre grafos construido con PyTorch Geometric, complementado con artefactos serializados con `joblib` para la parte de clasificación tabular. El dataset de referencia declarado es `ibm-amlsim`, un simulador sintético de transacciones financieras ampliamente usado en la literatura AML.
+AMLNet-Research es un repositorio de Hugging Face publicado por el usuario AniketAgarwal-aa que contiene un modelo de clasificación tabular orientado a la detección de blanqueo de capitales (anti-money laundering, AML) y fraude financiero. El artefacto se distribuye con la librería PyTorch Geometric (pyg) y joblib, lo que sugiere una combinación de redes neuronales sobre grafos y modelos serializados de scikit-learn para procesar datos tabulares y relacionales de transacciones financieras. El entrenamiento declarado se apoya en el dataset IBM AMLSim, un simulador ampliamente utilizado en la literatura de detección de fraude.
 
-El modelo se presenta como un pipeline de clasificación tabular (`tabular-classification`) que combina representaciones relacionales de grafos de transacciones con características tabulares. Es relevante en el contexto actual de detección de crimen financiero, donde los enfoques GNN permiten capturar patrones de lavado que las reglas estáticas y los modelos tabulares clásicos no detectan, como cadenas de transferencias, cuentas intermediarias y estructuras de estratificación.
+El repositorio es de tipo "research": no se presenta como un modelo de lenguaje ni como un sistema generativo, sino como un artefacto de machine learning especializado en una tarea concreta de clasificación. Su relevancia radica en que aborda un problema de alto impacto regulatorio y económico (detección de flujos de dinero ilícito) mediante grafos de transacciones, una aproximación que captura relaciones entre cuentas que los modelos puramente tabulares no pueden representar. El tamaño del repositorio es de 0,1 GB, coherente con un modelo pequeño o mediano más artefactos auxiliares.
 
-No se dispone de información pública sobre arquitectura detallada, número de parámetros, longitud de contexto ni idiomas soportados, ya que se trata de un repositorio de investigación con acceso restringido (gated) y sin documentación publicada en la información proporcionada. El tamaño del repositorio es de 0,1 GB, coherente con pesos de un modelo pequeño o con artefactos de preprocesado y checkpoints.
+La información pública disponible es muy limitada: no se detallan parámetros, arquitectura exacta, longitud de contexto (concepto no aplicable a este tipo de modelo) ni resultados de benchmarks. El acceso está restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargar los pesos. La licencia declarada es MIT, aunque la restricción de acceso añade una capa adicional de control sobre el uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal sobre grafos (PyTorch Geometric) combinada con clasificación tabular; detalles no disponibles |
+| Arquitectura | Red neuronal sobre grafos (PyTorch Geometric) combinada con clasificación tabular; detalles exactos no disponibles |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo tabular/grafos, no LLM) |
+| Longitud de contexto | no disponible (no aplica a clasificación tabular/grafos) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Idiomas soportados | no disponible (modelo no lingüístico) |
 | Licencia | MIT |
-| Formato de pesos | artefactos PyTorch Geometric y `joblib` (serialización de scikit-learn/joblib); safetensors no disponible |
+| Formato de pesos | joblib y artefactos PyTorch Geometric (pyg); safetensors no confirmado |
+| Tamano del repositorio | 0,1 GB |
+| Dataset de entrenamiento | IBM AMLSim (declarado en tags) |
+| Pipeline | tabular-classification |
+| Acceso | restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica el uso de PyTorch Geometric (`pyg`) como librería principal, lo que sitúa el núcleo del modelo en el paradigma de graph neural networks (GNN) aplicadas a grafos de transacciones financieras. La presencia de `joblib` sugiere que el pipeline incluye etapas de preprocesado, escalado o clasificadores auxiliares serializados, probablemente para combinar características tabulares con embeddings de nodos o aristas obtenidos del GNN. El dataset de referencia es `ibm-amlsim`, un simulador de transacciones con etiquetas de actividad sospechosa que se usa habitualmente para generar grafos sintéticos de cuentas y transferencias.
+La información disponible indica que el modelo emplea PyTorch Geometric, lo que implica el uso de capas de message passing sobre grafos (posiblemente GCN, GAT, GraphSAGE o variantes) para modelar relaciones entre entidades financieras, como cuentas, transacciones o clientes. La presencia de joblib sugiere que parte del pipeline incluye modelos serializados de scikit-learn, probablemente para preprocesamiento, ingeniería de características o un clasificador tabular complementario en un esquema híbrido.
 
-No se dispone de información sobre el número de tokens de entrenamiento (no aplica en sentido estricto), la composición exacta del dataset, ni si se aplicaron técnicas de ajuste como RLHF o DPO (no habituales en este dominio). Tampoco se documentan innovaciones técnicas específicas como decodificación especulativa o atención lineal, dado que no es un modelo generativo de lenguaje. Cualquier detalle adicional sobre capas, funciones de agregación (GCN, GAT, GraphSAGE) o estrategia de muestreo de vecinos debe consultarse en la model card del repositorio, que no está incluida en la información proporcionada.
+El dataset declarado es IBM AMLSim, un simulador sintético de transacciones bancarias diseñado para generar escenarios de blanqueo de capitales con etiquetas ground truth. No se especifican el número de tokens (no aplica), la composición exacta del dataset, ni si hubo etapas de ajuste fino, regularización o validación cruzada. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal, que no tienen sentido en este dominio. La información sobre hiperparámetros, función de pérdida y métricas de entrenamiento no está disponible.
 
 ## Capacidades
 
-- Clasificación de transacciones o entidades financieras como sospechosas o no sospechosas, a partir de representaciones de grafos y características tabulares.
-- Detección de patrones de blanqueo de capitales: estratificación, cuentas intermediarias, transferencias en cadena y estructuras de mulas de dinero.
-- Modelado relacional de grafos de transacciones mediante PyTorch Geometric, lo que permite propagar información entre cuentas conectadas.
-- Pipeline de clasificación tabular (`tabular-classification`) apto para integrarse en flujos de scoring de riesgo.
-- Serialización con `joblib` para reutilizar transformadores y clasificadores en producción.
-- No se documentan capacidades de generación de texto, tool calling, agentes, visión, audio ni razonamiento multi-paso.
-- Capacidades multilingües: no aplica; no es un modelo de lenguaje.
+- Clasificación binaria o multiclase de transacciones o entidades financieras como sospechosas o no sospechosas de blanqueo de capitales.
+- Modelado de relaciones entre cuentas y transacciones mediante grafos, lo que permite propagar señales de riesgo a través de vecindarios.
+- Procesamiento de datos tabulares con posibles características agregadas por entidad (volumen, frecuencia, patrones temporales).
+- Integración con pipelines de PyTorch Geometric para entrenamiento e inferencia sobre grafos heterogéneos o homogéneos.
+- Serialización vía joblib para desplegar componentes del pipeline en entornos Python.
+- No se ha documentado soporte de tool calling, agentes, razonamiento multi-paso, capacidades multilingües ni modos de pensamiento, ya que no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Detección de redes de mulas de dinero: el modelo puede puntuar cuentas dentro de un grafo de transferencias para identificar clústeres con patrones de dispersión y agregación típicos del lavado, aprovechando la propagación de mensajes del GNN.
-- Monitorización de transacciones en tiempo casi real: integrado como etapa de scoring sobre características tabulares y vecindarios de cuentas, permite priorizar alertas para revisión manual en equipos de cumplimiento.
-- Enriquecimiento de sistemas de alertas existentes: combinado con reglas AML tradicionales, el modelo aporta una señal relacional que reduce falsos positivos en estructuras legítimas de alta actividad.
-- Investigación académica en detección de fraude: sirve como baseline reproducible sobre `ibm-amlsim` para comparar arquitecturas GNN frente a modelos tabulares clásicos.
-- Análisis forense post-incidente: dado un grafo de transacciones históricas, el modelo ayuda a identificar cuentas con alta probabilidad de participación en esquemas de blanqueo.
-- Evaluación de riesgo de contraparte en onboarding: aplicable a la clasificación de entidades según su historial relacional en el grafo, como señal complementaria en procesos KYC.
-- Prototipado de pipelines de crimen financiero: el uso de `joblib` y PyTorch Geometric facilita la integración en entornos Python de ciencia de datos sin infraestructura de inferencia LLM.
+- Detección de redes de blanqueo en banca: el modelo puede aplicarse sobre el grafo de transacciones de una entidad financiera para identificar clústeres de cuentas con patrones compatibles con estratificación o integración de fondos, aprovechando la estructura relacional que los modelos tabulares no capturan.
+- Monitorización de cumplimiento normativo (AML/KYC): integrado en un sistema de alertas, permite priorizar revisiones manuales de analistas al puntuar entidades por riesgo, reduciendo el volumen de falsos positivos frente a reglas heurísticas.
+- Análisis de fraude en pagos: aplicable a grafos de transferencias entre comercios y tarjetas para detectar anillos de fraude o cuentas mula, usando las aristas como transacciones y los nodos como entidades.
+- Investigación académica en detección de fraude: sirve como baseline reproducible sobre IBM AMLSim para comparar arquitecturas GNN frente a enfoques tabulares clásicos en experimentos de AML.
+- Prototipado de sistemas de scoring de riesgo: el artefacto joblib permite integrar el modelo en servicios Python existentes para generar puntuaciones de riesgo por lote o en tiempo casi real.
+- Auditoría y explicabilidad regulatoria: al operar sobre grafos, permite trazar qué vecindarios contribuyen a una alerta, facilitando la documentación exigida por reguladores financieros.
+- Evaluación de pipelines híbridos grafo-tabular: útil para equipos que quieran medir la ganancia de incorporar estructura de grafo frente a features tabulares en tareas de clasificación financiera.
 
 ## Benchmarks y rendimiento
 
@@ -53,29 +56,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el tamaño del repositorio (0,1 GB) sugiere un modelo pequeño que probablemente quepa en GPUs consumer, pero no se confirma.
-- GPU recomendadas: no disponibles; por el uso de PyTorch Geometric, una GPU con soporte CUDA (por ejemplo, RTX 3060 o superior) sería suficiente para grafos de tamaño moderado, aunque no hay datos oficiales.
-- Cabe en GPU consumer: probablemente sí, dado el tamaño del repositorio, pero no confirmado.
-- Opciones de despliegue: inferencia nativa con PyTorch y PyTorch Geometric; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- VRAM estimada para inferencia: no disponible; el tamaño del repositorio (0,1 GB) sugiere que el modelo puede ejecutarse en CPU o en GPUs de gama baja, pero no se confirman requisitos.
+- GPU recomendadas: no disponible; por el tamaño, probablemente cualquier GPU con al menos 4-8 GB de VRAM sea suficiente, aunque no está documentado.
+- Compatibilidad con GPU de consumo: probablemente sí (RTX 3060, RTX 4090, etc.) dado el tamaño reducido, pero no confirmado.
+- Opciones de despliegue: PyTorch Geometric para inferencia sobre grafos, joblib para cargar componentes serializados, y potencialmente TorchServe o FastAPI para exponer el modelo como servicio. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (GNN para AML sobre `ibm-amlsim`) con especificaciones públicas verificables.
+| Modelo | Tipo | Dataset | Licencia | Acceso | Notas |
+|---|---|---|---|---|---|
+| AMLNet-Research | GNN + tabular | IBM AMLSim | MIT | Restringido (gated) | Ficha actual |
+| Modelos GNN AML genéricos (p. ej., GraphSAGE, GAT sobre AMLSim) | GNN | IBM AMLSim | Variable | Público | No hay un modelo de referencia único publicado en HF con estas características |
+| Detectores tabulares clásicos (XGBoost, Random Forest sobre features AML) | Tabular | IBM AMLSim | Variable | Público | Ampliamente usados como baseline en literatura AML |
+
+No se dispone de información suficiente para establecer una comparativa cuantitativa con alternativas concretas; los modelos citados son categorías genéricas, no artefactos específicos comparables.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el repositorio, lo que limita la reproducibilidad inmediata.
-- Ausencia de documentación pública: no se detallan arquitectura, hiperparámetros, métricas ni procedimiento de entrenamiento en la información disponible.
-- Entrenamiento sobre datos sintéticos (`ibm-amlsim`): el rendimiento en datos reales de entidades financieras puede degradarse por diferencias de distribución.
-- Riesgo de sesgos: los simuladores pueden infrarepresentar patrones de fraude poco frecuentes o sobrerrepresentar tipologías concretas, sesgando las predicciones.
-- Riesgo de falsos positivos y negativos en producción: sin métricas publicadas no es posible calibrar el umbral de decisión con garantías.
-- Restricciones de licencia: licencia MIT, que permite uso comercial y modificación, pero el acceso gated puede imponer condiciones adicionales del autor que deben revisarse.
-- No es un modelo de lenguaje: no soporta instrucciones en lenguaje natural, tool calling ni generación de texto; su uso está acotado a clasificación sobre grafos y datos tabulares.
-- Fecha de creación futura (2026-11-21) en los metadatos: conviene verificar la integridad y vigencia del repositorio antes de usarlo en producción.
+- El modelo se entrena sobre datos sintéticos (IBM AMLSim), por lo que su generalización a datos reales de instituciones financieras no está validada y puede degradarse significativamente.
+- No se documentan métricas de rendimiento, curvas ROC/PR ni matrices de confusión, lo que impide evaluar su calidad objetiva.
+- El acceso es restringido (gated): es necesario aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad y el uso en entornos automatizados.
+- La licencia MIT permite uso comercial, pero la restricción de acceso y la falta de documentación sobre el origen de los datos pueden plantear dudas en auditorías regulatorias.
+- Riesgo de sesgo: los datos sintéticos pueden no reflejar la distribución real de tipologías de blanqueo ni la diversidad geográfica o sectorial de las entidades financieras.
+- No es un modelo de lenguaje: no soporta generación de texto, tool calling ni razonamiento multi-paso; cualquier expectativa en ese sentido es incorrecta.
+- La información sobre arquitectura exacta, hiperparámetros y composición del dataset es insuficiente para reproducir el entrenamiento.
+- En producción, un modelo AML debe complementarse con revisión humana y controles regulatorios; las alertas automáticas no deben usarse como única base para decisiones de bloqueo o reporte.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AniketAgarwal-aa/AMLNet-Research
-- Dataset de referencia (IBM AMLSim): no se proporciona enlace directo en la información disponible; el tag `dataset:ibm-amlsim` apunta al simulador AMLSim de IBM.
-- Paper, blog, repositorio o demo adicionales: no disponibles en la información proporcionada.
+- Dataset IBM AMLSim (referencia): no se proporciona enlace directo en la información disponible
+- Paper o blog del autor: no disponible
+- Repositorio de código: no disponible

@@ -2,99 +2,97 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Quark-MXFP4-FP8Attn-FP8PLE es una cuantizacion hibrida del modelo multimodal Qwen/Qwen4-35B-A3B, publicada por el proyecto kutup-project. Combina expertos MoE en MXFP4 (OCP microscaling, grupo de 32 con escala e8m0), proyecciones de atencion en FP8 E4M3 por canal con activaciones dinamicas, escalas de KV cache calibradas para las capas QSA y los 128 shards de embeddings n-gram PLE en FP8 E4M3 nativo. El resultado es un checkpoint de 44,4 GB que reduce el peso en disco un 31,6 % frente a la variante BF16-PLE (64,9 GB) y el uso de RAM de host fijada por worker de ~40 GB a ~19 GiB.
+Qwen4-35B-A3B-Quark-MXFP4-FP8Attn-FP8PLE es una cuantización híbrida del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario kutup-project. El modelo combina expertos MoE en MXFP4 (formato de 4 bits del estándar OCP MicroScaling) con proyecciones de atención en FP8 E4M3 por canal, escalas de KV cache calibradas para Qwen Sparse Attention (QSA) y embeddings n-gram por capa (PLE) en FP8, todo ello orientado a servir contexto largo en GPUs AMD RDNA4 (gfx1201, Radeon AI PRO R9700).
 
-El modelo base es un transformer hibrido con 40 capas que alterna 30 capas GatedDeltaNet (atencion lineal) con 10 capas Qwen Sparse Attention (QSA), e incorpora un router MoE con 256 expertos enrutados mas uno compartido por capa, torre de vision, HyperConnection mixers y un modulo de prediccion multi-token (MTP). El checkpoint declara 40.654.219.923 parametros totales en safetensors, aunque el nombre comercial del modelo base es 35B-A3B.
+El resultado es un paquete de ~44,4 GB (frente a los 64,9 GB de la variante BF16-PLE) que cabe en 1 o 2 Radeon AI PRO R9700 y mantiene una calidad muy alta: similitud coseno media de 0,99966 en los embeddings PLE y relL2 medio de 0,0261 en las activaciones FP8 de atención. El modelo base Qwen4-35B-A3B tiene 40.654.219.923 parámetros totales según safetensors (el nombre comercial "35B-A3B" indica ~35B en el modelo y ~3B activos por token, aunque el recuento real de pesos es superior).
 
-La relevancia de esta ficha es doble: por un lado documenta una receta de cuantizacion agresiva pero verificada (coseno medio de fila 0,99966 en PLE, relL2 medio 0,0261 en atencion) y, por otro, esta afinada especificamente para servir contextos largos en GPUs AMD RDNA4 (gfx1201, Radeon AI PRO R9700), un ecosistema con mucha menos cobertura de herramientas que CUDA. El autor reporta 221,5 tok/s de decodificacion en TP=2 y recuperacion exacta tipo needle en 50K, 118K y 208K tokens.
+Es relevante porque demuestra que es viable ejecutar un MoE multimodal de más de 40B parámetros con contexto de hasta 208K tokens en hardware de consumo profesional AMD, con decodificación especulativa (Dflash2, K=7) y throughput de 142-221 tok/s. Es una referencia práctica para quien quiera desplegar Qwen4 en ROCm sin GPUs NVIDIA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido MoE con 30 capas GatedDeltaNet + 10 capas Qwen Sparse Attention, torre de vision y modulo MTP |
-| Parametros totales | 40.654.219.923 (segun safetensors) |
-| Parametros activos | no disponible en la informacion proporcionada (el nombre del modelo base indica A3B) |
-| Longitud de contexto | 262K tokens (8,94x de factor KV a 262K segun la model card); validado hasta 208K |
-| Tipos de cuantizacion | MXFP4 (expertos MoE), FP8 E4M3 por canal (atencion), FP8 E4M3 nativo (PLE), BF16 exacto en gates, indexer, router, vision tower, MTP y lm_head |
+| Arquitectura | Transformer híbrido MoE con GatedDeltaNet (SSM/atención lineal) y Qwen Sparse Attention (QSA), más torre de visión |
+| Parametros totales | 40.654.219.923 (según safetensors) |
+| Parametros activos | ~3B (indicado por el sufijo A3B del nombre; no confirmado en la model card) |
+| Longitud de contexto | Hasta 262K tokens (208K verificados con needle retrieval); pool KV por defecto de 1,44M tokens en TP=2 |
+| Tipos de cuantizacion | MXFP4 (expertos MoE, group_size=32, escala e8m0), FP8 E4M3 per-channel (atención), FP8 E4M3 (PLE), BF16 exacto en gates, indexer, router, visión, MTP y lm_head |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer hibrido que combina mecanismos de atencion lineal y atencion dispersa. Concretamente, 30 de las 40 capas usan GatedDeltaNet con proyecciones `in_proj_qkv`, `in_proj_z` y `out_proj`, mientras que las 10 restantes emplean Qwen Sparse Attention con un indexer dedicado (`self_attn.indexer.index_qk_proj`). Cada capa incluye un bloque MoE con 256 expertos enrutados mas un experto compartido, gestionado por un router y un gate de experto compartido que se mantienen en BF16 exacto. El modelo incorpora ademas HyperConnection mixers, una torre de vision (`model.visual.*`) para entrada image-text-to-text y un modulo de prediccion multi-token.
+El modelo base Qwen4-35B-A3B es un transformer híbrido que alterna 30 capas con GatedDeltaNet (atención lineal con estado recurrente) y 10 capas con Qwen Sparse Attention (QSA). La componente MoE consta de 40 capas con 256 expertos enrutados más 1 experto compartido por capa. Incluye además una torre de visión (model.visual), un módulo MTP (multi-token prediction) y un mecanismo de HyperConnection mixers. Los detalles de entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO) no están disponibles en la información proporcionada.
 
-Esta publicacion es exclusivamente una cuantizacion: no se ha reentrenado ni hecho RLHF/DPO adicional. La receta aplicada por kutup-project es la siguiente: los expertos MoE se cuantizan a MXFP4 con `group_size=32` y escala `e8m0` (pesos estaticos, activaciones dinamicas); las 130 capas lineales de atencion (30 GatedDeltaNet x 3 proyecciones + 10 QSA x 4 proyecciones) pasan a FP8 E4M3 por canal con escala FP32 `[N]` y activaciones dinamicas por token; las escalas de KV cache de las 10 capas QSA se calibran por capa (campo `output_scale` en `k_proj`/`v_proj` con `kv_cache_post_rope=true`), recuperando hasta 64x de rango dinamico FP8 en capas tempranas frente a escala 1,0. Los 128 shards PLE se almacenan en `float8_e4m3fn` nativo con una unica escala global FP32 de 0,00512695 (amax global 2,297, coseno medio 0,99966, underflow 0,0012 %). Se preservan en BF16 exacto los gates de decaimiento/beta de GDN, el indexer QSA, los mixers HyperConnection, el router y gate compartido del MoE, la torre de vision, el modulo MTP y `lm_head`.
+La contribución de esta ficha es la receta de cuantización: los expertos MoE se cuantizan a MXFP4 con escalas estáticas por grupo de 32 y activaciones dinámicas; las 130 proyecciones lineales de atención (30 GatedDeltaNet × 3 + 10 QSA × 4) pasan a FP8 E4M3 con escala estática por canal y activación dinámica por token; las 10 capas QSA incorporan escalas de KV cache FP8 calibradas (output_scale FP32 embebido, kv_cache_post_rope=true) que recuperan hasta 64× de rango dinámico en capas tempranas; y los 128 shards de PLE offloaded a CPU se convierten a float8_e4m3fn con una escala global FP32 de 0,00512695 (amax global 2,297, underflow 0,0012%). Se mantienen en BF16 exacto los gates de decay/beta de GDN, el indexer QSA, los mixers HyperConnection, el router MoE y los gates del experto compartido, la torre de visión, MTP y lm_head. La decodificación especulativa se realiza con un draft model Dflash2-FP8 (K=7, KV cache BF16).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-turno con contexto largo (hasta 262K tokens, validado a 208K).
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`), con torre de vision mantenida en BF16.
-- Tool calling y function calling: la model card indica que `functest.py` pasa con `ALL PASS` en tools, vision, JSON schema, reasoning y thinking off.
-- Soporte de agentes y razonamiento multi-paso mediante el modulo MTP y el modo thinking (etiquetas think), que puede desactivarse.
-- Generacion de codigo y matematicas: no hay benchmarks publicados en la informacion disponible, pero el modelo base es de proposito general.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Decodificacion especulativa compatible con el draft `Qwen4-35B-A3B-Dflash2-FP8` (K=7, KV cache del draft en BF16).
-- Recuperacion exacta tipo needle en contextos de 50K, 118K y 208K tokens (3/3 PASS segun la model card).
+- Generación de texto y razonamiento multi-step, incluyendo modo thinking (desactivable).
+- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante torre de visión.
+- Tool calling y function calling (validado en functest.py).
+- Salida estructurada con JSON schema (validado en functest.py).
+- Razonamiento matemático y generación de código (capacidades heredadas del modelo base Qwen4, no detalladas en la model card).
+- Contexto largo: recuperación exacta de needles a 50K, 118K y 208K tokens.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Decodificación especulativa integrada con draft model Dflash2 para acelerar la generación.
 
 ## Casos de uso
 
-- Servicio de chat multimodal en GPUs AMD RDNA4: el checkpoint esta afinado para `gfx1201` con kernels `radiance_qsa.so` y `radiance_fp8_gemm.so`, lo que permite desplegar un modelo de 40B con vision en una o dos Radeon AI PRO R9700 sin depender de CUDA.
-- Analisis de documentos largos: con 262K tokens de contexto y recuperacion exacta verificada a 208K, es adecuado para resumir contratos, informes o expedientes completos en una sola pasada.
-- Agentes con tool calling en produccion: el modelo pasa las pruebas de tools y JSON schema, por lo que puede integrarse en pipelines que requieran llamadas estructuradas a APIs o funciones.
-- RAG de alta densidad: la combinacion de contexto largo y KV pool de 1,44M tokens por defecto (2,34M con `KV_MEM`) permite mantener muchas conversaciones concurrentes con historial extenso sin recompilar el contexto.
-- Asistencia de codigo en IDE: el modelo base es de proposito general y el checkpoint preserva `lm_head` y router en BF16, lo que mantiene la calidad de generacion de codigo del original con un coste de VRAM mucho menor.
-- Despliegue en una sola GPU de consumo profesional: la configuracion TP=1 (`serve-tp1.sh`) usa ~19 GiB de RAM fijada y una KV pool de 215.578 tokens en 3,1 GiB, lo que permite servir en una unica R9700 con 200K de contexto.
-- Evaluacion de tecnicas de cuantizacion: util como referencia reproducible de una receta MXFP4 + FP8 hibrida con escalas calibradas, para investigadores que estudien el impacto de la cuantizacion en modelos MoE multimodales.
+- Asistente de código en IDE con contexto de repositorio completo: con 208K tokens verificados, el modelo puede ingerir varios ficheros y mantener coherencia entre ellos; el tool calling permite invocar linters, tests y ejecutar comandos en el pipeline.
+- Análisis de documentos largos con imágenes: al ser image-text-to-text, puede procesar informes con gráficos, tablas y capturas y responder preguntas sobre el conjunto; útil para auditoría documental o extracción de datos.
+- Atención al cliente multi-turno: el pool KV de 1,44M tokens en TP=2 permite gestionar muchas conversaciones concurrentes con historial largo sin recompresión agresiva.
+- Agente autónomo con razonamiento multi-step: el modo thinking y el soporte de JSON schema permiten construir agentes que planifican, invocan herramientas y devuelven resultados estructurados.
+- Servicio de inferencia en clúster AMD: con 2× R9700 se obtienen 221,5 tok/s en decodificación y 13,1K tok/s en prefill de 50K, suficiente para servir a varios usuarios en producción sobre ROCm.
+- Búsqueda semántica y RAG con contexto masivo: la recuperación exacta a 208K tokens permite inyectar grandes volúmenes de documentación sin chunking agresivo, reduciendo pérdida de información.
+- Prototipado en una sola GPU de consumo profesional: con 1× R9700 y ~19 GiB de RAM pinned se puede desplegar el modelo completo con 215K tokens de KV pool, adecuado para investigación y demos.
 
 ## Benchmarks y rendimiento
 
-Rendimiento de servicio reportado por el autor en AMD Radeon AI PRO R9700 (`gfx1201`), con kutup-inference y draft Dflash2-FP8 (K=7):
+Rendimiento de servicio medido por el autor en AMD Radeon AI PRO R9700 (gfx1201) con kutup-inference y Dflash2-FP8 (K=7):
 
-| Configuracion | Decode T=0 / T=1 | Prefill en frio (50K) | TTFT cacheado (50K / 208K) | KV pool | RAM de host |
+| Configuración | Decode T=0 / T=1 | Prefill frío 50K | TTFT cacheado 50K / 208K | Pool KV | RAM host |
 |---|---:|---:|---:|---:|---:|
-| 2x R9700 (TP=2) | 221,5 / 192,1 tok/s | 13,1K tok/s (3,80 s) | 0,11 s / 0,14 s | 1,44M por defecto / 2,34M con KV_MEM | ~40 GiB total |
-| 1x R9700 (TP=1) | 142,3 / 128,7 tok/s | no disponible | no disponible | 215.578 tokens (3,1 GiB) | ~19 GiB fijada |
+| 2× R9700 (TP=2) | 221,5 / 192,1 tok/s | 13,1K tok/s (3,80 s) | 0,11 s / 0,14 s | 1,44M por defecto / 2,34M con KV_MEM | ~40 GiB total |
+| 1× R9700 (TP=1) | 142,3 / 128,7 tok/s | no disponible | no disponible | 215.578 tokens (3,1 GiB) | ~19 GiB pinned |
 
-Validacion funcional: `functest.py` ALL PASS (tools, vision, JSON schema, reasoning, thinking off), `cachecorrect.py` 3/3 PASS a 11,8K tokens y 3/3 de recuperacion exacta tipo needle a 50K, 118K y 208K tokens. No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Validación funcional: functest.py ALL PASS (tools, vision, JSON schema, reasoning, thinking off); cachecorrect.py 3/3 PASS a 11,8K tokens; needle retrieval 3/3 exacto a 50K, 118K y 208K tokens. No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint pesa 44,4 GB en disco; en TP=2 cabe en 2x Radeon AI PRO R9700 (32 GB cada una) con margen para KV pool de 1,44M tokens. En TP=1 el autor reporta ~19 GiB de RAM de host fijada y 3,1 GiB de KV pool para 215.578 tokens.
-- GPUs recomendadas: AMD Radeon AI PRO R9700 (gfx1201, RDNA4) en configuracion 1x o 2x. No se documenta soporte en A100, H100 ni RTX 4090 en la informacion disponible.
-- Cabe en GPU de consumo: si, en una Radeon AI PRO R9700 (32 GB) con contexto de 200K. No hay datos para GPUs de consumo de 24 GB o menos.
-- Opciones de despliegue: kutup-inference (`serve.sh` para TP=2, `serve-tp1.sh` para TP=1), con vLLM como backend para cargar el PLE FP8 mediante `Qwen4ExpPLEFp8EmbeddingMethod`. La model card menciona `PYTORCH_ALLOC_CONF=pinned_max_round_threshold_mb:1024` para gestionar la RAM fijada.
-- Latencia y throughput: 221,5 tok/s de decode en TP=2 y 142,3 tok/s en TP=1 (T=0); TTFT cacheado de 0,11 s a 50K y 0,14 s a 208K en TP=2; prefill en frio de 13,1K tok/s a 50K.
-- Nota: los kernels `radiance_qsa.so` y `radiance_fp8_gemm.so` son necesarios para las escalas KV FP8 no unitarias y para decode FP8 de M pequeno (W8A16) en ROCm/gfx1201.
+- VRAM estimada: ~44,4 GB de pesos; en TP=2 se reparten entre dos GPUs de 32 GB (R9700), en TP=1 el modelo no cabe entero en VRAM y parte del PLE se offloadea a RAM del host.
+- GPU recomendadas: AMD Radeon AI PRO R9700 (gfx1201, RDNA4) en configuración 1× o 2×; requiere ROCm y los kernels radiance_qsa.so y radiance_fp8_gemm.so incluidos en kutup-inference.
+- No está pensado para GPUs de consumo tipo RTX 4090 (24 GB) ni para NVIDIA en general: los kernels calibrados FP8 QSA y W8A16 son específicos de gfx1201.
+- RAM del host: ~19 GiB pinned por worker en TP=1, ~40 GiB total en TP=2; se recomienda PYTORCH_ALLOC_CONF=pinned_max_round_threshold_mb:1024.
+- Opciones de despliegue: kutup-inference (serve.sh para TP=2, serve-tp1.sh para TP=1); vLLM soporta la carga nativa del PLE FP8 vía Qwen4ExpPLEFp8EmbeddingMethod, pero la receta completa está verificada con kutup-inference.
+- Latencia y throughput: ver tabla de benchmarks (142-221 tok/s decode, 13,1K tok/s prefill, TTFT cacheado de 0,11-0,14 s a 50K/208K).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Hardware objetivo |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Hardware objetivo |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (BF16) | 40,65B (segun safetensors) | 262K | BF16 | Apache 2.0 | GPUs de datacenter |
-| Qwen4-35B-A3B-Quark-MXFP4-FP8Attn (BF16-PLE) | 40,65B | 262K | MXFP4 + FP8 atencion, PLE en BF16 | Apache 2.0 | RDNA4, 64,9 GB en disco |
-| Este modelo (FP8PLE) | 40,65B | 262K | MXFP4 + FP8 atencion + FP8 PLE | Apache 2.0 | RDNA4, 44,4 GB en disco |
-| Qwen4-35B-A3B-Dflash2-FP8 (draft) | no disponible | no disponible | FP8 | Apache 2.0 | Draft para decodificacion especulativa |
+| Este modelo (Quark MXFP4 + FP8) | 40,65B totales, ~3B activos | 208K verificados, hasta 262K | MXFP4 + FP8 E4M3 | Apache 2.0 | AMD RDNA4 (gfx1201) |
+| Qwen4-35B-A3B (BF16 original) | 40,65B totales, ~3B activos | hasta 262K | BF16 | Apache 2.0 | NVIDIA/AMD con suficiente VRAM |
+| kutup-project Qwen4-35B-A3B-Quark-MXFP4 (BF16-PLE) | 40,65B totales, ~3B activos | hasta 262K | MXFP4 + FP8 atención, PLE en BF16 | Apache 2.0 | AMD RDNA4; 64,9 GB en disco, ~40 GiB RAM pinned |
 
-La comparativa directa con alternativas de otros fabricantes no esta disponible en la informacion proporcionada.
+La comparativa se limita a las variantes del mismo modelo base documentadas en la información disponible; no se dispone de datos de benchmarks frente a otras familias (Llama, Mistral, DeepSeek) para esta ficha.
 
 ## Limitaciones y advertencias
 
-- Es una cuantizacion, no un modelo nuevo: hereda los sesgos y riesgos de alucinacion del Qwen4-35B-A3B original, que no se documentan en la informacion disponible.
-- La cuantizacion introduce perdida numerica medible: coseno medio de fila 0,99966 y minimo 0,99930 en PLE, relL2 medio 0,0261 en atencion y 0,0012 % de underflow en PLE. Aunque pequena, puede acumularse en tareas de alta precision.
-- Dependencia fuerte de hardware AMD RDNA4: los kernels `radiance_qsa.so` y `radiance_fp8_gemm.so` son necesarios para el rendimiento y la correccion de las escalas KV calibradas. En otras GPUs el modelo puede no cargar o degradar su calidad.
-- La model card no documenta el rendimiento en CUDA ni en GPUs de otros fabricantes; no se puede asumir portabilidad.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; el checkpoint tiene 0 descargas y 0 likes en el momento de la ficha, lo que implica poca validacion externa.
-- El contexto maximo validado es 208K, no 262K; el autor reporta factor KV de 8,94x a 262K, pero la verificacion needle solo llega a 208K.
-- Los idiomas soportados no estan documentados, por lo que no se puede garantizar calidad multilingue.
-- El despliegue requiere clonar kutup-inference y usar scripts especificos (`serve.sh`, `serve-tp1.sh`); no es un checkpoint plug-and-play con transformers estandar a pesar de declarar esa libreria.
-- El modelo depende de un draft externo (Dflash2-FP8) para la decodificacion especulativa; sin el, el throughput de decode puede ser menor.
+- Cuantización agresiva: los expertos MoE en MXFP4 (4 bits) pueden degradar tareas de razonamiento matemático fino o generación de código de alta precisión frente al BF16 original; no se han publicado benchmarks académicos que cuantifiquen la pérdida.
+- Dependencia de hardware muy específica: los kernels calibrados FP8 QSA y W8A16 solo están verificados en gfx1201 (RDNA4); en otras GPUs el rendimiento o la corrección pueden no estar garantizados.
+- El modelo requiere offload de PLE a CPU: sin suficiente RAM pinned (~19 GiB por worker) el despliegue falla o degrada.
+- Riesgo de alucinación inherente al modelo base; no se documentan evaluaciones de fidelidad factual en la model card.
+- Idiomas soportados no disponibles: no se puede confirmar cobertura multilingüe más allá de lo que herede del modelo base Qwen4.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre la calidad de la cuantización en dominios sensibles (médico, legal, financiero).
+- Solo 78 descargas y 2 likes en el momento de la ficha: ecosistema pequeño, poca validación comunitaria independiente.
+- El nombre comercial "35B-A3B" no coincide con el recuento real de safetensors (40,65B); conviene dimensionar el hardware según el dato real.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kutup-project/Qwen4-35B-A3B-Quark-MXFP4-FP8Attn-FP8PLE
+- Modelo en Hugging Face: https://huggingface.co/kutup-project/Qwen4-35B-A3B-Quark-MXFP4-FP8Attn-FP8PLE
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Checkpoint intermedio (BF16-PLE): https://huggingface.co/kutup-project/Qwen4-35B-A3B-Quark-MXFP4-FP8Attn
-- Draft para decodificacion especulativa: https://huggingface.co/kutup-project/Qwen4-35B-A3B-Dflash2-FP8
+- Cuantización predecesora (BF16-PLE): https://huggingface.co/kutup-project/Qwen4-35B-A3B-Quark-MXFP4
+- Draft model para decodificación especulativa: https://huggingface.co/kutup-project/Qwen4-35B-A3B-Dflash2-FP8
 - Repositorio de inferencia: https://github.com/kutup-project/kutup-inference

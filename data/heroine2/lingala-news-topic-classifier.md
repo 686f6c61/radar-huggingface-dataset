@@ -2,105 +2,97 @@
 
 ## Resumen
 
-El Lingala News Topic Classifier es un modelo de clasificacion de texto en lingala desarrollado por el usuario Heroine2 (proyecto de la asignatura ALU NLP and Language Technologies) mediante ajuste fino del modelo preentrenado AfroXLMR-base de Davlan. Clasifica articulos periodisticos en cuatro categorias: politica, salud, deportes y economia. Es un encoder tipo XLM-RoBERTa con 278 millones de parametros, entrenado sobre la particion en lingala del corpus MasakhaNEWS.
+El Lingala News Topic Classifier es un modelo de clasificación de texto especializado en noticias en lingala, una lengua bantú hablada principalmente en la República Democrática del Congo y la República del Congo. Lo desarrolla Heroine2 como proyecto académico para la asignatura ALU NLP and Language Technologies, y se construye mediante ajuste fino del modelo base Davlan/afro-xlmr-base (Alabi et al., 2022) sobre la partición en lingala del corpus MasakhaNEWS (Adelani et al., 2023).
 
-El problema que resuelve es concreto: no existian clasificadores de temas competitivos para lingala, una lengua bantú de la Republica Democratica del Congo y la Republica del Congo con recursos NLP muy limitados. El modelo alcanza un macro-F1 de 0,911 y una precision del 93,0 % en el conjunto de test oficial de MasakhaNEWS (175 articulos), superando baselines clasicos como TF-IDF + SVM, BiLSTM con atencion y un transformer entrenado desde cero.
+El modelo resuelve una tarea concreta: asignar un artículo de noticias en lingala a una de cuatro categorías temáticas (política, salud, deportes y economía). Su relevancia radica en que cubre una lengua africana de bajos recursos para la que existen pocos sistemas de procesamiento del lenguaje natural, y lo hace con un rendimiento claramente superior a las líneas base clásicas (TF-IDF con SVM, BiLSTM con atención) y a un transformer entrenado desde cero.
 
-Es relevante porque demuestra que el ajuste fino de un modelo multilingue adaptado a lenguas africanas (AfroXLMR) supera ampliamente a alternativas entrenadas desde cero en escenarios de bajos recursos, con una ventana de contexto de 512 tokens y un tamano de pesos de 1,1 GB. Su licencia Apache 2.0 permite uso comercial sin restricciones.
+Arquitectura transformer encoder tipo XLM-R con 278 millones de parámetros, ventana de contexto de 512 tokens y licencia Apache 2.0. El modelo se distribuye en formato safetensors y ONNX, y está pensado para inferencia ligera en tareas de clasificación, no para generación de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (XLM-RoBERTa base, AfroXLMR) |
+| Arquitectura | Transformer encoder (XLM-R, afro-xlmr-base ajustado) |
 | Parametros totales | 278.046.724 |
-| Parametros activos | no aplicable (no es un modelo MoE) |
-| Longitud de contexto | 512 tokens de subpalabra (entrada truncada a los primeros 512 tokens) |
-| Tipos de cuantizacion | no disponible (el repositorio solo publica pesos en precision completa; no hay versiones GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | lingala (ln); el modelo base es multilingue, pero el ajuste fino se ha realizado exclusivamente en lingala |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens de subpalabra |
+| Tipos de cuantizacion | no disponible (repo con safetensors y ONNX; no se documentan variantes GGUF) |
+| Idiomas soportados | lingala (ln) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer encoder de tipo XLM-RoBERTa base (278 M de parametros, 12 capas, atencion bidireccional, vocabulario SentencePiece compartido). El punto de partida es AfroXLMR-base, un modelo descrito en Alabi et al. (2022) que aplica ajuste fino adaptativo multilingue (MAFT) sobre XLM-R para lenguas africanas, lo que mejora la representacion sublexica y morfologica de idiomas con pocos datos. Sobre esa base se aplica una cabeza de clasificacion de secuencia para cuatro clases.
+El modelo parte de Davlan/afro-xlmr-base, un XLM-R base adaptado a lenguas africanas mediante ajuste fino adaptativo multilingüe (Alabi et al., 2022). Sobre esa base se añade una cabeza de clasificación de cuatro clases y se ajusta sobre la partición de lingala de MasakhaNEWS: 608 artículos de entrenamiento y 87 de validación, procedentes de VOA Lingala. El formato de entrada usado en entrenamiento es el titular concatenado con el cuerpo del artículo (`headline + ". " + article text`), truncado a los primeros 512 tokens de subpalabra.
 
-El ajuste fino se realizo sobre la particion en lingala de MasakhaNEWS (Adelani et al., 2023), un corpus de noticias de VOA Lingala: 608 articulos de entrenamiento y 87 de validacion, con 175 articulos de test. El formato de entrada fue el titular concatenado con el cuerpo del articulo (`headline + ". " + article text`) truncado a 512 tokens. La configuracion de entrenamiento empleo AdamW con learning rate 2e-5, weight decay 0,01, calentamiento lineal del 10 %, tamano de lote 16, hasta 10 epocas con parada temprana (paciencia 3) sobre el macro-F1 de validacion y entropia cruzada con ponderacion de clases (class-weighted cross-entropy). El entrenamiento se ejecuto en fp16 sobre una GPU T4 de Colab. No se aplicaron tecnicas de RLHF ni DPO (no son relevantes para una tarea de clasificacion). Destaca el uso de pesos de clase para compensar el desbalance entre las cuatro categorias, que es el origen de la brecha de rendimiento observada en la clase "business".
+El entrenamiento emplea AdamW con tasa de aprendizaje 2e-5, weight decay 0.01, calentamiento lineal del 10 %, tamaño de lote 16 y hasta 10 épocas con parada temprana (paciencia 3) sobre macro-F1 de validación. Se usa entropía cruzada ponderada por clase y precisión fp16 en una GPU Colab T4. No se documenta uso de RLHF, DPO ni decodificación especulativa; es un ajuste supervisado estándar de clasificación.
 
 ## Capacidades
 
-- Clasificacion de noticias en lingala en cuatro temas: politica, salud, deportes y economia.
-- Salida de etiqueta con puntuacion de probabilidad por clase (clasificacion monoetiqueta).
-- Manejo de entradas de hasta 512 tokens de subpalabra, suficiente para titular mas cuerpo de articulo breve o truncado.
-- Funciona como encoder de texto utilizable para extraccion de representaciones (text embeddings), con compatibilidad declarada con Text Embeddings Inference (TEI) y endpoints compatibles.
-- No dispone de generacion de texto, tool calling, function calling, razonamiento multi-paso ni capacidades de agente.
-- No tiene vision, audio ni modo de razonamiento.
-- Capacidad multilingue limitada: solo se ha evaluado en lingala; no hay garantia de rendimiento en otras lenguas africanas pese a la base multilingue.
+- Clasificación de texto multietiqueta única en cuatro categorías: política, salud, deportes y economía.
+- Procesamiento de artículos de noticias completos (titular más cuerpo) hasta 512 tokens de subpalabra.
+- Especialización monolingüe en lingala, con vocabulario y representaciones adaptadas a lenguas africanas gracias al modelo base afro-xlmr.
+- Salida de probabilidades por clase mediante la pipeline `text-classification` de transformers.
+- Compatibilidad con text-embeddings-inference y endpoints según los tags del repositorio.
+- No soporta generación de texto, tool calling, razonamiento multi-paso, visión ni audio.
 
 ## Casos de uso
 
-- Agregadores y portales de noticias en lingala: clasificar automaticamente cada articulo entrante en una de las cuatro secciones para enrutarlo a la categoria correspondiente, reduciendo la revision manual en redacciones con poco personal.
-- Moderacion y organizacion de archivos periodisticos: etiquetar un corpus historico de VOA Lingala u otras fuentes para hacerlo buscable por tema, aprovechando el rendimiento alto en deportes (F1 0,98) y politica (F1 0,94).
-- Monitorizacion de medios para ONGs y organismos internacionales: detectar de forma automatica piezas sobre salud (por ejemplo brotes epidemicos) o politica (procesos electorales) para generar alertas tempranas en la region de los Grandes Lagos.
-- Sistemas de recomendacion de contenido: usar la etiqueta tematica como feature para personalizar la portada de una aplicacion de noticias en lingala.
-- Preprocesado para pipelines de traduccion o sintesis de voz: clasificar primero el tema para seleccionar glosarios, voces o modelos especificos aguas abajo.
-- Investigacion en NLP de bajos recursos: servir de baseline reproducible para lenguas africanas, ya que el repositorio incluye el codigo y el informe del proyecto, y las metricas por clase permiten comparaciones directas.
-- Analitica editorial: medir la distribucion tematica de la cobertura de un medio a lo largo del tiempo (por ejemplo, proporcion de noticias de salud durante un brote) a partir de la clasificacion por lotes.
+- Agregación de noticias en lingala: clasificar automáticamente los artículos de un medio digital en las cuatro secciones temáticas para alimentar portadas y sistemas de recomendación, aprovechando la ventana de 512 tokens que cubre titular y cuerpo.
+- Monitorización de medios para ONG y organismos internacionales: detectar y agrupar noticias sobre salud pública o política en la República Democrática del Congo y la República del Congo para informes periódicos.
+- Investigación en PLN para lenguas africanas: usar el modelo como línea base fuerte (macro-F1 0.911) en experimentos de clasificación de noticias en lenguas de bajos recursos.
+- Moderación y enrutamiento de contenidos: etiquetar temáticamente grandes volúmenes de texto en lingala antes de pasarlos a revisores humanos o a otros sistemas.
+- Análisis de tendencias temáticas: procesar lotes históricos de noticias para medir la proporción de cobertura sobre salud, economía o deportes a lo largo del tiempo.
+- Docencia y proyectos académicos: servir de ejemplo reproducible de ajuste fino de un modelo multilingüe para una lengua concreta, con código y experimentos publicados en el repositorio del autor.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el conjunto de test en lingala de MasakhaNEWS (175 articulos), segun la model card del autor. Media mas menos desviacion estandar sobre 3 semillas de entrenamiento.
+Resultados sobre el conjunto de test de MasakhaNEWS en lingala (175 artículos), media ± desviación estándar sobre 3 semillas de entrenamiento:
 
 | Modelo | Macro-F1 | Weighted-F1 | Accuracy |
 |---|---|---|---|
-| Clase mayoritaria | 0,182 | 0,416 | 0,571 |
-| TF-IDF (palabra + caracter) + SVM lineal | 0,822 | 0,852 | 0,857 |
-| BiLSTM + atencion (inicializacion Word2Vec) | 0,859 ± 0,026 | 0,888 | 0,893 |
-| Transformer entrenado desde cero | 0,824 ± 0,041 | 0,876 | 0,880 |
-| Este modelo (AfroXLMR ajustado) | 0,911 ± 0,014 | 0,929 | 0,930 |
+| Clase mayoritaria | 0.182 | 0.416 | 0.571 |
+| TF-IDF (palabra + carácter) + SVM lineal | 0.822 | 0.852 | 0.857 |
+| BiLSTM + atención (inicialización Word2Vec) | 0.859 ± 0.026 | 0.888 | 0.893 |
+| Transformer entrenado desde cero | 0.824 ± 0.041 | 0.876 | 0.880 |
+| Este modelo (AfroXLMR ajustado) | 0.911 ± 0.014 | 0.929 | 0.930 |
 
-F1 por clase del modelo: politica 0,94; salud 0,93; deportes 0,98; economia 0,79. No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, y no serian aplicables a una tarea de clasificacion tematica.
+F1 por clase: política 0.94, salud 0.93, deportes 0.98, economía 0.79.
 
 ## Requisitos de hardware
 
-- VRAM estimada (solo pesos): aproximadamente 1,11 GB en fp32, 0,56 GB en fp16 y 0,28 GB en int8. Hay que anadir memoria para activaciones y lote, pero el consumo total es muy bajo.
-- GPU recomendadas: cualquier GPU con al menos 2-3 GB de VRAM; el autor lo entreno en una T4 de Colab. Funciona sin problema en RTX 3060, RTX 4060, RTX 4090, A100 o H100, aunque estas ultimas estan sobredimensionadas para el modelo.
-- Inferencia en CPU: perfectamente viable para clasificacion por lotes o en tiempo real con baja concurrencia; el modelo cabe en cualquier portatil moderno.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer de los ultimos ocho anos, e incluso en dispositivos de borde si se exporta a ONNX o se cuantiza.
-- Opciones de despliegue: `transformers` con `pipeline("text-classification")`, Hugging Face Inference Endpoints, Text Embeddings Inference (TEI), servidores FastAPI/ONNX Runtime y despliegue con Docker. No se recomienda vLLM ni TGI, orientados a modelos generativos.
-- Latencia y throughput estimados: no disponible (no se han publicado mediciones de latencia ni de tokens por segundo en la informacion proporcionada).
+- VRAM estimada para inferencia en fp16: en torno a 0.6 GB para los pesos (278 M de parámetros); en fp32, aproximadamente 1.1 GB. Con overhead de activaciones y lote pequeño, cabe holgadamente en 2-4 GB.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente; también A100 o H100 para despliegues de alto throughput por lotes.
+- Cabe en GPU consumer y en CPU para volúmenes moderados; el modelo es pequeño para los estándares actuales.
+- Opciones de despliegue: pipeline de transformers, ONNX Runtime (hay pesos ONNX en el repo), text-embeddings-inference y endpoints compatibles según los tags. No se documentan pesos GGUF para llama.cpp u Ollama.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-Comparativa arquitectonica y de disponibilidad. Los datos de rendimiento de los modelos alternativos sobre MasakhaNEWS en lingala no se han publicado en la informacion disponible.
+| Modelo | Parámetros | Contexto | Macro-F1 (MasakhaNEWS ln) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este modelo (AfroXLMR ajustado) | 278 M | 512 | 0.911 | Apache 2.0 | Hugging Face |
+| Transformer desde cero (misma tarea) | no disponible | 512 | 0.824 | no disponible | resultados en model card |
+| BiLSTM + atención (misma tarea) | no disponible | no disponible | 0.859 | no disponible | resultados en model card |
+| TF-IDF + SVM lineal (misma tarea) | no aplica | no disponible | 0.822 | no disponible | resultados en model card |
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Heroine2/lingala-news-topic-classifier | 278 M | 512 tokens | Apache 2.0 | Ajustado especificamente para lingala; macro-F1 0,911 en MasakhaNEWS ln |
-| Davlan/afro-xlmr-base | 278 M | 512 tokens | MIT (XLM-R) / Apache 2.0 segun variante, no confirmado | Modelo base multilingue; sin cabeza de clasificacion; no disponible su rendimiento directo en esta tarea |
-| xlm-roberta-base (Facebook AI) | 278 M | 512 tokens | MIT | Multilingue generico; requiere ajuste fino para clasificacion de temas en lingala; rendimiento en MasakhaNEWS ln no disponible |
-| bert-base-multilingual-cased | 178 M | 512 tokens | Apache 2.0 | Alternativa multilingue clasica; cobertura de lingala notablemente inferior a AfroXLMR; rendimiento no disponible |
-
-Relacionado con la misma tarea, los baselines de la model card (TF-IDF + SVM, BiLSTM y transformer desde cero) obtienen macro-F1 de 0,822, 0,859 y 0,824 respectivamente, frente al 0,911 de este modelo.
+No se dispone de comparación con otros modelos publicados específicos para clasificación de noticias en lingala en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Cobertura tematica cerrada: solo cuatro clases (politica, salud, deportes, economia). Los articulos de cultura, religion o tecnologia se fuerzan a una de ellas, generando errores silenciosos.
-- Sesgo de fuente: entrenado unicamente con noticias de VOA Lingala, mayoritariamente del periodo 2018-2023 (Ebola, COVID-19, politica de la RDC). El estilo editorial y la variante ortografica de esa emisora condicionan el modelo; otras variantes, como la ortografia de Brazzaville o el registro de redes sociales, pueden clasificarse de forma menos fiable.
-- Confusiones entre clases: la mayoria de los errores se producen en articulos que mezclan politica con economia o salud (por ejemplo, una votacion parlamentaria sobre una emergencia sanitaria). La clase economia es la mas debil, con F1 0,79.
-- Sobreconfianza: el modelo asigna probabilidades altas incluso a predicciones erroneas, por lo que las puntuaciones de salida no deben interpretarse como medidas fiables de incertidumbre sin calibracion.
-- Tamano de dataset reducido: 608 articulos de entrenamiento, lo que incrementa el riesgo de sobreajuste a la distribucion de la fuente y limita la generalizacion.
-- Alucinacion: al ser un modelo discriminativo no genera texto, por lo que no alucina en sentido estricto, pero si puede producir etiquetas incorrectas con alta confianza.
-- Limite de contexto: 512 tokens de subpalabra; los articulos mas largos se truncan, con la consiguiente perdida de informacion tematica al final del texto.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion, siempre que se conserve el aviso de licencia y se atribuya correctamente. No hay restricciones de uso adicionales declaradas.
-- Advertencia para produccion: sin evaluacion fuera del conjunto de test de MasakhaNEWS, conviene validar el modelo con datos propios antes de desplegarlo en una linea editorial distinta a la de VOA Lingala.
+- Solo cubre cuatro temas: artículos de cultura, religión o tecnología se fuerzan a una de las cuatro clases.
+- Entrenado con una única fuente (VOA Lingala) y noticias mayoritariamente de 2018-2023 (ébola, COVID-19, política de la RDC); estilos de redes sociales o la ortografía de Brazzaville pueden clasificarse con menos fiabilidad.
+- La mayoría de errores se producen en artículos que mezclan política con economía o salud, como un voto parlamentario sobre una emergencia sanitaria.
+- El modelo es sobreconfiado: asigna probabilidades altas incluso a muchos de sus errores, por lo que no conviene usar el umbral de confianza sin calibración previa.
+- Licencia Apache 2.0, que permite uso comercial, pero sin garantías del autor sobre el rendimiento en dominios distintos al de entrenamiento.
+- Es un modelo de clasificación: no genera texto ni admite instrucciones, por lo que no debe emplearse en tareas generativas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Heroine2/lingala-news-topic-classifier
-- Demo en vivo: https://huggingface.co/spaces/Heroine2/lingala-news-topic-classifier
-- Codigo, experimentos e informe: https://github.com/h-mutumwinka/Lingala_News_Classification
-- Modelo base AfroXLMR: https://huggingface.co/Davlan/afro-xlmr-base
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/Heroine2/lingala-news-topic-classifier
+- Código, experimentos e informe: https://github.com/h-mutumwinka/Lingala_News_Classification
+- Modelo base: https://huggingface.co/Davlan/afro-xlmr-base
 - Dataset MasakhaNEWS: https://huggingface.co/datasets/masakhane/masakhanews
-- Paper de AfroXLMR (Alabi et al., 2022, COLING): referencia citada en la model card, enlace no disponible
-- Paper de MasakhaNEWS (Adelani et al., 2023, IJCNLP-AACL): referencia citada en la model card, enlace no disponible
+- Referencia: Adelani, D. I., et al. (2023). MasakhaNEWS: News Topic Classification for African languages. IJCNLP-AACL 2023.
+- Referencia: Alabi, J. O., Adelani, D. I., Mosbach, M., & Klakow, D. (2022). Adapting Pre-trained Language Models to African Languages via Multilingual Adaptive Fine-Tuning. COLING 2022.

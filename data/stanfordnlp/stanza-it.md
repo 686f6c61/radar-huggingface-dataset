@@ -2,51 +2,52 @@
 
 ## Resumen
 
-Stanza-it es el paquete de modelos de análisis lingüístico para italiano del proyecto Stanza, desarrollado por el Stanford NLP Group. No se trata de un modelo generativo ni de un LLM, sino de una colección de modelos especializados (tokenización, lematización, etiquetado POS, análisis de dependencias y reconocimiento de entidades nombradas) que conforman un pipeline completo de procesamiento del lenguaje natural para el italiano.
+Stanza-it es el paquete de modelos linguisticos de Stanza para el idioma italiano, desarrollado por el Stanford NLP Group. Stanza es una coleccion de herramientas para el analisis linguistico de texto en crudo que cubre desde la tokenizacion y el etiquetado morfosintactico hasta el analisis sintactico de dependencias y el reconocimiento de entidades nombradas. Este repositorio concreto empaqueta los modelos entrenados especificamente para italiano dentro del ecosistema Stanza.
 
-El problema que resuelve es el análisis gramatical y morfosintáctico de texto en italiano: dado un texto en bruto, Stanza produce tokenización, lemas, categorías gramaticales, dependencias sintácticas y entidades nombradas. Es relevante para tareas de NLP clásico (NER, parsing, extracción de información) donde no se busca generación de texto sino anotación lingüística precisa y reproducible.
+El modelo se distribuye como un pipeline de token-classification bajo la libreria `stanza` y esta pensado para integrarse en flujos de procesamiento del lenguaje natural que requieran analisis linguistico profundo del italiano: lematizacion, analisis de dependencias, etiquetado POS y NER. No es un modelo generativo, sino un conjunto de clasificadores especializados que se encadenan sobre texto de entrada.
 
-El repositorio ocupa 47 GB e incluye los pesos de todos los componentes del pipeline para italiano. La librería Stanza, escrita en Python sobre PyTorch, es la interfaz de uso; los modelos se cargan automáticamente mediante el identificador de idioma. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
+La relevancia de este paquete radica en que ofrece una solucion lista para produccion para el procesamiento linguistico del italiano con licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales. La version empaquetada es la 1.16.0, etiquetada como `v1.16.0` en el repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Redes neuronales específicas por tarea (BiLSTM y transformers según componente); pipeline Stanza |
+| Arquitectura | Pipeline de modelos neuronales de Stanza (tokenizacion, POS, lematizacion, dependencias y NER) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa documentos por frases) |
-| Tipos de cuantizacion | no disponible (pesos PyTorch en precisión completa) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | italiano (it) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (checkpoints .pt gestionados por la librería Stanza) |
+| Formato de pesos | pesos propios de Stanza (no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-Stanza es un pipeline modular en el que cada tarea lingüística se resuelve con un modelo neuronal independiente: tokenización y segmentación de frases, etiquetado de categorías gramaticales (POS), lematización, análisis de dependencias y reconocimiento de entidades nombradas. Los componentes combinan arquitecturas BiLSTM con embeddings contextuales basados en transformers, siguiendo el diseño descrito en el paper de Qi et al. (2020) sobre Stanza. La información proporcionada no detalla el número de tokens de entrenamiento ni la composición exacta del corpus para italiano.
+Stanza combina una cadena de componentes neuronales entrenados de forma supervisada para cada tarea linguistica: un tokenizador basado en redes neuronales, un etiquetador POS y de rasgos morfologicos, un lematizador, un analizador de dependencias y un reconocedor de entidades. Cada componente se apoya en representaciones contextuales de palabras y se entrena sobre corpus anotados del idioma correspondiente. La version del paquete es la 1.16.0.
 
-El paquete se genera automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, y la model card indica que fue actualizado por última vez el 6 de diciembre de 2026. No se documentan en la información disponible detalles sobre RLHF, DPO ni innovaciones de decodificación específicas.
+No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion exacta de los corpus italianos utilizados ni sobre si se aplicaron tecnicas de RLHF o ajuste fino especifico. La model card indica que el repositorio y la tarjeta se generaron automaticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`.
 
 ## Capacidades
 
-- Tokenización y segmentación de frases en italiano.
-- Etiquetado de categorías gramaticales (POS tagging) con etiquetas del esquema Universal Dependencies.
-- Lematización de formas verbales y nominales.
-- Análisis de dependencias sintácticas (dependency parsing).
-- Reconocimiento de entidades nombradas (NER) mediante la tarea `token-classification`.
-- Procesamiento por lotes de documentos completos a través de la API de Stanza.
-- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso.
-- No dispone de capacidades multimodales (visión, audio) ni modo de pensamiento.
+- Tokenizacion de texto en italiano.
+- Etiquetado morfosintactico (POS) y de rasgos morfologicos.
+- Lematizacion.
+- Analisis sintactico de dependencias.
+- Reconocimiento de entidades nombradas (NER).
+- Procesamiento por lotes de documentos en italiano.
+- Integracion con la libreria Stanza y su API de pipelines.
+- No incluye generacion de texto, razonamiento, codigo ni vision.
+- No se documenta soporte de tool calling ni de agentes.
 
 ## Casos de uso
 
-- Extracción de entidades en corpus italianos: usar el componente NER para identificar personas, organizaciones y lugares en noticias o documentos legales, aprovechando el etiquetado Universal Dependencies para desambiguar.
-- Anotación lingüística para investigación: generar árboles de dependencias y lemas sobre corpus académicos en italiano para estudios de sintaxis o lexicografía computacional.
-- Preprocesado para pipelines de NLP: tokenizar y lematizar texto italiano antes de alimentar modelos de recuperación de información o clasificadores, garantizando consistencia morfológica.
-- Construcción de bases de datos léxicas: extraer pares lema-categoría gramatical de grandes volúmenes de texto para diccionarios o tesauros.
-- Análisis de opiniones con dependencias: combinar el parsing sintáctico con reglas heurísticas para extraer relaciones sujeto-verbo-objeto en reseñas de productos en italiano.
-- Enriquecimiento de motores de búsqueda: indexar documentos italianos con anotaciones POS y NER para mejorar la relevancia y los filtros facetados.
-- Validación de traducciones: comparar estructuras de dependencias entre original y traducción al italiano para detectar errores sintácticos.
+- Analisis linguistico de corpus italianos: extraccion de estructuras sintacticas y lemas para investigacion en linguistica computacional, aprovechando el pipeline completo de Stanza sobre texto en crudo.
+- Construccion de bases de conocimiento: el reconocimiento de entidades permite extraer personas, organizaciones y lugares de documentos italianos para poblar grafos de conocimiento.
+- Preprocesamiento para motores de busqueda: la lematizacion y el etiquetado POS mejoran la indexacion y la recuperacion de informacion en italiano.
+- Moderacion y clasificacion de contenido: el analisis de dependencias y entidades ayuda a identificar menciones y relaciones en textos de usuarios.
+- Enriquecimiento de datos en pipelines ETL: anotacion automatica de registros textuales en italiano con etiquetas morfosintacticas y entidades antes de su almacenamiento.
+- Investigacion en linguistica diacronica o de variedades del italiano: analisis sistematico de corpus para estudiar cambios en el uso del idioma.
+- Sistemas de resumen extractivo: la identificacion de sujetos y predicados mediante dependencias facilita la seleccion de oraciones informativas.
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +55,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; el pipeline completo en precisión completa requiere varios GB de memoria, aunque cada componente se carga por separado y puede ejecutarse en CPU.
-- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM para ejecución por lotes; A100 o H100 no son necesarias pero aceleran el procesamiento masivo.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060 o superiores; también funciona en CPU para volúmenes moderados.
-- Opciones de despliegue: librería Stanza (Python/PyTorch); no está pensado para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
-- Latencia y throughput: no disponibles en la información proporcionada; dependen del hardware y del número de componentes activados.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el tamano del repositorio es de 47,0 GB, lo que incluye todos los componentes y artefactos del paquete.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: libreria Stanza (Python) con soporte de ejecucion en CPU y GPU segun la configuracion de PyTorch subyacente.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Licencia | Contexto | Disponibilidad |
+| Modelo | Idioma | Tareas | Licencia | Contexto | Disponibilidad |
 |---|---|---|---|---|---|
-| stanfordnlp/stanza-it | Pipeline NLP (POS, deps, NER) | Italiano | Apache 2.0 | No aplica | Hugging Face, librería Stanza |
-| spaCy it_core_news_lg | Pipeline NLP (POS, deps, NER) | Italiano | MIT | No aplica | spaCy, pip |
-| TINT (Italian NLP) | Modelos BERT para italiano | Italiano | MIT / variada | 512 tokens | Hugging Face |
-| UDPipe Italian | Pipeline NLP (tokenización, POS, deps) | Italiano | CC BY-NC-SA (modelos) | No aplica | LINDAT, API |
+| stanfordnlp/stanza-it | Italiano | Tokenizacion, POS, lemas, dependencias, NER | Apache 2.0 | no disponible | Hugging Face, libreria Stanza |
+| Otros paquetes de Stanza por idioma | Multiples | Mismas tareas | Apache 2.0 | no disponible | Hugging Face, libreria Stanza |
+| Modelos NER especificos para italiano | Italiano | NER | Variable | no disponible | Hugging Face |
 
-Stanza-it destaca frente a spaCy por su integración con Universal Dependencies y su cobertura de tareas; frente a UDPipe, por su licencia Apache 2.0 permisiva para uso comercial. TINT es una familia de modelos transformer preentrenados, no un pipeline de anotación, por lo que la comparación es solo parcial.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada para establecer una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en análisis lingüístico: no genera texto ni responde preguntas; no debe evaluarse como un LLM.
-- Entrenado exclusivamente para italiano; el rendimiento en otros idiomas o en code-switching no está garantizado.
-- Riesgo de errores en textos muy informales, con ortografía no estándar o dominios muy alejados del corpus de entrenamiento (por ejemplo, jerga o redes sociales).
-- El repositorio de 47 GB incluye todos los componentes; el despliegue requiere gestionar la carga selectiva para no consumir recursos innecesarios.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las licencias de los corpus subyacentes si se redistribuyen los pesos.
-- No se documentan sesgos específicos en la información disponible; como todo modelo entrenado con corpus, puede reflejar sesgos presentes en los datos.
-- Las fechas de creación (2022) y actualización (2026) sugieren posible mantenimiento continuo, pero no se detalla el historial de cambios.
+- El modelo esta especializado exclusivamente en italiano; no procesa otros idiomas.
+- Al ser un pipeline de clasificacion linguistica, no genera texto y no debe emplearse como modelo conversacional.
+- El rendimiento en dominios muy especializados (jerga tecnica, textos historicos) puede degradarse respecto a corpus generales.
+- No se documentan sesgos especificos en la informacion disponible, pero los modelos entrenados con corpus anotados pueden reflejar sesgos presentes en dichos datos.
+- La licencia Apache 2.0 permite uso comercial, aunque conviene verificar las condiciones de los corpus de entrenamiento originales si se redistribuyen los pesos.
+- El tamano del repositorio (47,0 GB) implica necesidades de almacenamiento considerables en despliegues locales.
+- No se proporcionan garantias de exactitud para aplicaciones criticas; se recomienda validacion en el dominio de uso.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/stanfordnlp/stanza-it
-- Web oficial de Stanza: https://stanfordnlp.github.io/stanza
-- Repositorio GitHub: https://github.com/stanfordnlp/stanza
-- Repositorio de generación de modelos: https://github.com/stanfordnlp/huggingface-models
+- Modelo en Hugging Face: https://huggingface.co/stanfordnlp/stanza-it
+- Sitio web de Stanza: https://stanfordnlp.github.io/stanza
+- Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
+- Repositorio de modelos de Hugging Face de Stanza: https://github.com/stanfordnlp/huggingface-models

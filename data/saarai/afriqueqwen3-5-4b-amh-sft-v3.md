@@ -2,87 +2,92 @@
 
 ## Resumen
 
-AfriqueQwen3.5-4B-amh-sft-v3 es un ajuste fino supervisado (SFT) del modelo McGill-NLP/AfriqueQwen3.5-4B-50Langs-Instruct-v1, desarrollado por SaarAI con el objetivo de reforzar las capacidades en amárico (am) manteniendo el inglés (en). El modelo parte de la familia Qwen3.5, una arquitectura transformer multimodal de tipo image-text-to-text, y conserva sus 4.539.265.536 parámetros totales (aproximadamente 4,5 mil millones).
+AfriqueQwen3.5-4B-amh-sft-v3 es un ajuste fino supervisado (SFT) del modelo McGill-NLP/AfriqueQwen3.5-4B-50Langs-Instruct-v1, desarrollado por SaarAI con el objetivo de mejorar el rendimiento en amárico (am), una lengua semítica hablada principalmente en Etiopía. El modelo parte de la familia Qwen3.5, una arquitectura transformer multimodal de tipo image-text-to-text, y conserva el soporte para inglés (en) heredado del modelo base. Con 4.539.265.536 parámetros totales, se posiciona en la gama de 4B, un tamano que permite despliegue en hardware consumer de gama alta.
 
-El ajuste se ha realizado con Llama Factory en modalidad full-finetune, lo que implica actualizar todos los pesos y no solo adaptadores. El resultado es un checkpoint en safetensors de 9,1 GB, orientado a generación de texto conversacional y compatible con endpoints de inferencia estándar. Su relevancia radica en la escasez de modelos abiertos con cobertura específica del amárico y en la posibilidad de desplegarlo en infraestructura moderada por su tamaño.
+El ajuste se realizo mediante full-finetune con la herramienta LLaMA-Factory, un pipeline ampliamente usado para SFT sobre modelos abiertos. El modelo resultante esta orientado a generacion de texto conversacional y tareas de instruccion, y mantiene la capacidad multimodal del modelo base (entrada de imagen y texto). Es relevante ahora por su enfoque en una lengua de bajos recursos como el amárico, donde existen pocos modelos ajustados de este tamano y con licencia permisiva.
 
-La ficha se limita a los datos publicados en la model card y en los metadatos del repositorio; los detalles de composición del dataset de SFT, hiperparámetros y resultados de evaluación no están disponibles en la información proporcionada.
+La licencia CC-BY-4.0 permite uso comercial con atribucion, lo que lo hace atractivo para aplicaciones de traduccion, atencion al cliente y generacion de contenido en amárico. El acceso esta restringido (gated) en Hugging Face y requiere aceptar las condiciones del autor. Su tamano de repo (9,1 GB) sugiere pesos en safetensors en precision completa o bf16, sin cuantizaciones publicadas en el repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5, pipeline image-text-to-text) |
-| Parametros totales | 4.539.265.536 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal (image-text-to-text), familia Qwen3.5 |
+| Parametros totales | 4.539.265.536 (~4,54B) |
+| Parametros activos | no disponible (no es MoE segun la informacion) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se listan GGUF ni otras variantes) |
-| Idiomas soportados | am (amárico), en (inglés) |
-| Licencia | cc-by-4.0 |
+| Tipos de cuantizacion | no disponible (repo solo con safetensors) |
+| Idiomas soportados | am (amárico), en (ingles) |
+| Licencia | CC-BY-4.0 |
 | Formato de pesos | safetensors |
+| Modelo base | McGill-NLP/AfriqueQwen3.5-4B-50Langs-Instruct-v1 |
+| Metodo de ajuste | Full fine-tune (SFT) con LLaMA-Factory |
+| Pipeline | text-generation |
+| Acceso | Restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre McGill-NLP/AfriqueQwen3.5-4B-50Langs-Instruct-v1, un checkpoint derivado de Qwen3.5 con cobertura declarada de 50 idiomas. La arquitectura subyacente es un transformer de la familia Qwen3.5, con pipeline image-text-to-text, lo que indica que el modelo base admite entradas de imagen y texto, aunque la model card del ajuste no detalla qué componentes multimodales se han conservado o modificado durante el SFT.
+El modelo hereda la arquitectura de la familia Qwen3.5, un transformer multimodal disenado para entrada de imagen y texto (image-text-to-text). El modelo base, AfriqueQwen3.5-4B-50Langs-Instruct-v1 de McGill-NLP, es un ajuste de instruccion multilingue que cubre 50 lenguas, sobre el que SaarAI aplico un segundo ajuste supervisado especifico para amárico. El pipeline de entrenamiento uso LLaMA-Factory en modo full-finetune, es decir, se actualizaron todos los parametros del modelo, no solo adaptadores LoRA.
 
-El entrenamiento se realizó mediante full-finetune con Llama Factory sobre datos de SFT en amárico, según los tags del repositorio. No se especifican el número de tokens de entrenamiento, la composición del dataset, la proporción am/en, ni si hubo etapas de RLHF o DPO posteriores. Tampoco se documentan innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.) más allá de las propias del modelo base.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset de SFT ni si se aplicaron etapas de RLHF o DPO en este ajuste concreto. Tampoco se detalla si se congelaron las capas del encoder visual durante el SFT. La innovacion principal es la especializacion en una lengua de bajos recursos (amárico) manteniendo el soporte bilingue am/en, partiendo de un modelo base ya multilingue. No se documentan tecnicas adicionales como decodificacion especulativa o atencion lineal en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional en amárico e inglés, con especialización declarada en amárico tras el SFT.
-- Razonamiento y respuesta multi-turno, heredados de la variante Instruct del modelo base.
-- Procesamiento image-text-to-text según el pipeline declarado, aunque no se detalla el alcance multimodal efectivo tras el ajuste.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües limitadas a los idiomas declarados (am, en); el modelo base cubre 50 idiomas, pero el ajuste se orienta a amárico.
-- Modo thinking, visión o audio especiales: no disponible en la información proporcionada.
+- Generacion de texto conversacional e instruccional en amárico e ingles.
+- Capacidad multimodal heredada del modelo base: entrada de imagen y texto (image-text-to-text).
+- Razonamiento y respuesta a instrucciones en formato chat (conversacional).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues limitadas a am y en segun los tags del modelo.
+- Modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Atención al cliente en amárico: el modelo puede gestionar conversaciones multi-turno en amárico para soporte de primer nivel, aprovechando el ajuste específico sobre ese idioma y su tamaño contenido para despliegue en una sola GPU.
-- Traducción y adaptación amárico-inglés: útil para localización de contenidos, documentación técnica y comunicación interna en organizaciones que operan en Etiopía, con la salvedad de que la calidad debe validarse por hablantes nativos.
-- Generación de contenido editorial en amárico: redacción de borradores de artículos, correos y comunicados, con revisión humana posterior para mitigar alucinaciones.
-- Asistentes conversacionales integrados en aplicaciones: al ser compatible con endpoints y transformers, puede servirse detrás de una API para chatbots de dominio acotado.
-- Procesamiento de documentos con texto e imagen: si se confirma la conservación de las capacidades multimodales del base, podría emplearse para extraer y resumir información de capturas o documentos escaneados en amárico.
-- Investigación en PLN de bajos recursos: punto de partida para experimentos de evaluación y ajuste adicional en amárico, dado su tamaño moderado y licencia permisiva.
-- Prototipado rápido en entornos con recursos limitados: 4,5 mil millones de parámetros permiten iterar en una GPU de gama alta de consumo con cuantización, aunque no se publican pesos cuantizados.
+- Traduccion amárico-ingles: el modelo puede usarse para traduccion bidireccional en entornos de documentacion, prensa o comunicacion institucional, aprovechando su entrenamiento bilingue sobre el modelo base de 50 lenguas.
+- Atencion al cliente en amárico: gestion de conversaciones multi-turno en amárico para empresas que operan en Etiopía, con respuestas en el idioma local y escalado a ingles cuando sea necesario.
+- Generacion de contenido local: redaccion de articulos, resumenes y publicaciones en amárico para medios digitales o redes sociales, con la posibilidad de procesar imagenes adjuntas gracias a la entrada multimodal.
+- Asistentes educativos: tutoria y explicacion de conceptos en amárico para estudiantes, con capacidad de describir imagenes de libros de texto o diagramas.
+- Procesamiento de documentos con imagenes: extraccion y descripcion de contenido visual (formularios, carteles, capturas) combinado con texto en amárico, util en digitalizacion de archivos.
+- Chatbots de soporte interno: despliegue de asistentes para empleados en empresas etiopes que necesiten consultas en amárico sobre politicas o procedimientos, con fallback a ingles.
+- Prototipado de aplicaciones multilingues: base para experimentos de NLP en amárico dado su tamano contenido (4,5B) y licencia permisiva, adecuado para equipos con presupuesto limitado de GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: en torno a 9-10 GB solo para pesos, más overhead de activaciones y KV cache; presupuesto práctico de 12-16 GB.
-- VRAM estimada con cuantización de 8 bits: aproximadamente 5-6 GB para pesos; con 4 bits, en torno a 3 GB, aunque no se distribuyen pesos GGUF oficiales.
-- GPU recomendadas: A100 40 GB, H100, L40S o RTX 4090 para fp16 sin cuantizar; RTX 3090/4080 para cuantización 8 bits.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) en bf16 con margen, y en GPUs de 12-16 GB con cuantización.
-- Opciones de despliegue: transformers (soporte nativo declarado), vLLM y TGI si la arquitectura qwen3_5 está soportada por esas librerías; llama.cpp/Ollama requerirían conversión a GGUF no publicada.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en bf16/fp16: aproximadamente 9-10 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda 16-24 GB para contexto moderado.
+- VRAM estimada en cuantizacion 8 bits: ~5-6 GB de pesos; en 4 bits: ~3 GB de pesos (requiere cuantizacion propia, no publicada en el repo).
+- GPU recomendadas: A100 40GB, H100, L40S para produccion; RTX 4090 (24 GB) y RTX 3090 (24 GB) para inferencia en bf16 con contexto limitado.
+- Cabe en GPU consumer: si, en RTX 4090/3090 en bf16; en GPUs de 12-16 GB (RTX 4070 Ti, RTX 4080) requiere cuantizacion.
+- Opciones de despliegue: transformers (libreria nativa del repo), vLLM y TGI para serving; llama.cpp/Ollama requeririan conversion a GGUF no publicada; LLaMA-Factory para reentrenamiento.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Acceso |
 |---|---|---|---|---|---|
-| SaarAI/AfriqueQwen3.5-4B-amh-sft-v3 | 4,54 B | no disponible | am, en | cc-by-4.0 | Gated en Hugging Face |
-| McGill-NLP/AfriqueQwen3.5-4B-50Langs-Instruct-v1 (base) | ~4,5 B | no disponible | 50 idiomas | no disponible en esta ficha | Hugging Face |
-| Qwen3.5 4B (familia base) | ~4 B | no disponible | multilingüe | no disponible en esta ficha | Hugging Face |
+| SaarAI/AfriqueQwen3.5-4B-amh-sft-v3 | ~4,54B | no disponible | am, en | CC-BY-4.0 | Gated |
+| McGill-NLP/AfriqueQwen3.5-4B-50Langs-Instruct-v1 (base) | ~4,5B | no disponible | 50 lenguas | no disponible en la informacion | no disponible |
+| Qwen3.5-4B (familia base) | ~4B | no disponible | multilingue | no disponible en la informacion | no disponible |
 
-No se dispone de datos de rendimiento comparado ni de especificaciones detalladas de los modelos alternativos en la información proporcionada.
+La comparativa se limita al modelo base y a la familia Qwen3.5 por falta de datos publicados sobre alternativas ajustadas especificamente para amárico en este rango de tamano.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
-- Sesgos: no documentados; al derivar de un modelo multilingüe entrenado con datos web, es probable que herede sesgos culturales y de representación, especialmente en amárico, donde los corpus son menores.
-- Riesgo de alucinación: no evaluado; en idiomas de bajos recursos el riesgo puede ser mayor y requiere validación humana en producción.
-- Cobertura idiomática limitada a am y en; el rendimiento en otros idiomas del modelo base no está garantizado tras el SFT.
-- Longitud de contexto no documentada: no debe asumirse una ventana concreta sin verificar la configuración del modelo base.
-- Licencia cc-by-4.0: permite uso comercial con atribución; conviene revisar también las condiciones del modelo base y de los datos de SFT, no detalladas.
-- Sin pesos cuantizados oficiales ni benchmarks publicados: la evaluación previa a producción corre por cuenta del integrador.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema y soporte comunitario inexistentes.
+- Sesgos conocidos: no documentados en la informacion proporcionada; al derivar de un modelo multilingue, puede heredar sesgos del corpus de entrenamiento del modelo base.
+- Riesgo de alucinacion: presente como en cualquier LLM; mayor en amárico por menor volumen de datos de entrenamiento en lenguas de bajos recursos.
+- Limitaciones de contexto: la longitud de contexto no esta documentada; conviene validarla empiricamente antes de desplegar en produccion.
+- Limitaciones de idioma: solo se declaran am y en; el rendimiento en otras lenguas no esta garantizado aunque el modelo base cubra 50.
+- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribucion; es necesario citar al autor y mantener la licencia en obras derivadas.
+- Acceso gated: requiere aceptar condiciones en Hugging Face, lo que puede complicar la automatizacion de despliegues.
+- Full-finetune sobre 4,5B puede haber provocado olvido catastrofico parcial de capacidades del modelo base; no hay evaluacion publicada que lo confirme o descarte.
+- No hay cuantizaciones oficiales (GGUF, AWQ, GPTQ) publicadas, lo que limita el despliegue en hardware de baja VRAM sin trabajo adicional.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SaarAI/AfriqueQwen3.5-4B-amh-sft-v3
 - Modelo base: https://huggingface.co/McGill-NLP/AfriqueQwen3.5-4B-50Langs-Instruct-v1
-- Llama Factory (framework de entrenamiento): https://github.com/hiyouga/LLaMA-Factory
+- LLaMA-Factory (repositorio): https://github.com/hiyouga/LLaMA-Factory
+- Perfil del autor en Hugging Face: https://huggingface.co/SaarAI

@@ -2,84 +2,91 @@
 
 ## Resumen
 
-ShinrAI PII M v1.3 es un modelo de detección y anonimización de información personal identificable (PII) desarrollado por Innovius como parte de su sistema ShinrAI, una solución de "cifrado semántico" que reemplaza datos sensibles respetando el contexto cultural y lingüístico. El modelo se basa en el encoder multilingüe jhu-clsp/mmBERT-base y está diseñado para tareas de token-classification (NER), con 307 millones de parámetros y soporte para 15 idiomas.
+Shinrai PII-M v1.3 es un modelo de clasificación de tokens (token-classification) especializado en detección de información personal identificable (PII) en texto multilingüe. Lo desarrolla innovius y se construye sobre el modelo base jhu-clsp/mmBERT-base, un transformer encoder multilingüe de la familia ModernBERT. Con 307.632.515 parámetros, está diseñado para integrarse en pipelines de anonimización y pseudonimización de datos, un paso previo habitual en el cumplimiento del RGPD y en la preparación de datasets para entrenamiento de modelos.
 
-La versión v1.3 es la más reciente de la familia ShinrAI, e incorpora 19 cabezas de clasificación para distintos tipos de PII, detección de formato y una calidad mejorada para japonés, que había quedado rezagada en la versión anterior. El modelo se distribuye con pesos en safetensors y ONNX, y está pensado para despliegue on-premise, lo que lo hace relevante para organizaciones con requisitos estrictos de privacidad y soberanía de datos, como hospitales, bufetes de abogados o empresas sujetas al GDPR.
+El modelo cubre catorce idiomas (alemán, inglés, francés, español, italiano, polaco, portugués, ruso, ucraniano, turco, árabe, hebreo, japonés y coreano) y se distribuye en formatos ONNX y safetensors, lo que facilita su despliegue tanto en entornos de servidor como en inferencia optimizada. Su enfoque declarado combina detección de entidades nombradas con lo que el autor denomina "semantic-encryption", orientado a la sustitución controlada de datos sensibles.
 
-Su acceso es restringido (gated) y se rige por la Innovius Open License v1.0, que permite uso gratuito para gobiernos, educación, investigación y empresas con ingresos anuales inferiores a 10 millones de dólares, con conversión automática a Apache 2.0 en septiembre de 2028.
+Es relevante ahora porque la demanda de herramientas de privacidad ejecutables localmente crece con la adopción de LLM en producción: filtrar PII antes de enviar texto a un modelo externo o antes de almacenarlo reduce riesgo legal. La ficha se basa únicamente en los metadatos públicos de Hugging Face; la model card completa no está disponible en la información proporcionada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (BERT) basado en jhu-clsp/mmBERT-base, con cabezas de clasificación de tokens (NER) |
+| Arquitectura | Transformer encoder (ModernBERT, base jhu-clsp/mmBERT-base) |
 | Parametros totales | 307.632.515 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (se distribuye en safetensors y ONNX, sin cuantización declarada) |
-| Idiomas soportados | Alemán, inglés, francés, español, italiano, polaco, portugués, ruso, ucraniano, turco, árabe, hebreo, japonés, coreano (15 locales) |
-| Licencia | Innovius Open License v1.0 (conversión a Apache 2.0 el 1 de septiembre de 2028) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos ONNX y safetensors) |
+| Idiomas soportados | de, en, fr, es, it, pl, pt, ru, uk, tr, ar, he, ja, ko |
+| Licencia | innovius-open-license-1.0 (categorizada como "other" en Hugging Face) |
 | Formato de pesos | safetensors, ONNX |
+| Tarea | token-classification (NER / detección de PII) |
+| Acceso | restringido (gated), requiere aceptar condiciones |
+| Tamano del repositorio | 2,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre jhu-clsp/mmBERT-base, un encoder transformer multilingüe desarrollado por el Laboratorio de Procesamiento de Lenguaje y Cognición de la Universidad Johns Hopkins. Aunque el repositorio incluye la etiqueta "modernbert", no se especifica si se trata de una variante ModernBERT o de una adaptación propia; la base declarada es mmBERT-base. La arquitectura es de tipo encoder denso, con una cabeza de clasificación por token para identificar entidades PII.
+El modelo parte de jhu-clsp/mmBERT-base, un encoder multilingüe de la familia ModernBERT desarrollado por el grupo JHU CLSP. ModernBERT introduce mejoras sobre el BERT clásico: atención con rotatory positional embeddings (RoPE), alternancia de capas con atención local y global, y un preentrenamiento sobre un volumen de datos mayor que el de modelos anteriores de su clase. Sobre esa base, innovius ha realizado un ajuste fino supervisado para etiquetado de tokens orientado a PII.
 
-No se han publicado detalles sobre el proceso de entrenamiento: se desconoce el número de tokens, la composición del dataset, si se aplicaron técnicas de ajuste fino supervisado o aprendizaje por refuerzo. La documentación de Innovius indica que la versión v1.3 incorpora 19 cabezas de clasificación (probablemente 19 tipos de PII) y detección de formato, pero no se ofrecen más detalles técnicos. El sistema ShinrAI se describe como "cifrado semántico", lo que sugiere que el modelo no solo detecta PII, sino que también genera reemplazos contextualmente apropiados, aunque no se detalla el mecanismo exacto.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO (poco habitual en un modelo de clasificación) ni detalles sobre la estrategia de anotación de entidades. Tampoco se documentan innovaciones técnicas específicas más allá de la base ModernBERT y la mención a "semantic-encryption" en las etiquetas del repositorio, cuyo funcionamiento no está descrito en los metadatos disponibles.
 
 ## Capacidades
 
-- Detección de entidades PII mediante token-classification (NER) en 15 idiomas, incluyendo escrituras no latinas (árabe, hebreo, japonés, coreano).
-- 19 cabezas de clasificación para distintos tipos de PII (nombres, direcciones, fechas, números de identificación, etc.), aunque no se publica la lista exacta.
-- Detección de formato, lo que permite identificar patrones como números de teléfono, correos electrónicos o códigos postales.
-- Anonimización y pseudonimización de PII con reemplazo semántico que respeta el contexto cultural y lingüístico, según la propuesta de ShinrAI.
-- Despliegue on-premise mediante el motor shinrai-engine, que expone una API FastAPI con inferencia ONNX en CPU o GPU.
-- Integración con el conector de escritorio de ShinrAI para uso en flujos de trabajo locales.
+- Detección de información personal identificable mediante etiquetado a nivel de token (nombres, direcciones, identificadores y otras categorías, según la taxonomía del modelo, no detallada en la información disponible).
+- Clasificación de entidades nombradas (NER) multilingüe en catorce idiomas.
+- Soporte para anonimización y pseudonimización como paso posterior a la detección.
+- Inferencia en formato ONNX, adecuada para despliegues optimizados y entornos sin GPU.
+- No se documenta soporte de tool calling, razonamiento multi-paso ni modo thinking: es un modelo discriminativo, no generativo.
+- No se documentan capacidades de visión ni audio.
 
 ## Casos de uso
 
-- Anonimización de historiales clínicos: el modelo puede procesar cartas de derivación médica y otros documentos sanitarios para eliminar datos personales antes de su uso en investigación o entrenamiento de modelos, como se demuestra en el corpus Golden ePA de cartas de médicos alemanes.
-- Cumplimiento del GDPR en empresas: organizaciones que manejan datos de clientes en múltiples idiomas pueden desplegar el modelo on-premise para garantizar que los textos no contengan PII antes de ser almacenados o compartidos.
-- Preparación de datasets para entrenamiento de LLMs: antes de usar texto web o corpora internos para fine-tuning, el modelo puede limpiar automáticamente los datos eliminando o reemplazando PII, reduciendo el riesgo de fuga de información en modelos generativos.
-- Protección de datos en chatbots y asistentes virtuales: el modelo puede integrarse en un pipeline de preprocesamiento para enmascarar PII en las conversaciones antes de que lleguen al modelo de lenguaje, evitando que el LLM memorice información sensible.
-- Análisis de texto multilingüe con privacidad: empresas con operaciones en países de habla árabe, hebrea o asiática pueden usar el modelo para anonimizar documentos legales, financieros o de RRHH sin depender de servicios cloud externos.
-- Despliegue en entornos con soberanía de datos: instituciones gubernamentales o de investigación pueden ejecutar el modelo en su propia infraestructura mediante el shinrai-engine (FastAPI + ONNX), cumpliendo requisitos de residencia de datos.
+- Saneamiento de datos antes de entrenamiento: ejecutar el modelo sobre corpus multilingües para localizar y enmascarar PII antes de incorporarlos a pipelines de entrenamiento o a almacenes analíticos, reduciendo exposición legal.
+- Cumplimiento del RGPD en ingesta de datos: integrar el clasificador como etapa de filtrado en un ETL para detectar datos personales en textos de clientes y decidir su tratamiento (borrado, seudonimización o retención justificada).
+- Preprocesado previo a APIs de LLM: colocar el modelo delante de una llamada a un modelo generativo externo para sustituir PII por marcadores antes de enviar el texto, y restaurarla después en la respuesta.
+- Anonimización de registros clínicos o legales: procesar documentación con nombres, direcciones y números de identificación en varios idiomas europeos, aprovechando la cobertura de de, fr, es, it, pl, pt y en.
+- Enmascarado en herramientas de soporte al cliente: filtrar conversaciones multi-idioma antes de almacenarlas o de pasarlas a sistemas de analítica, con cobertura de árabe, hebreo, japonés y coreano además de las lenguas europeas.
+- Despliegue en el borde o en CPU: gracias a los pesos ONNX y a un tamaño de 307 M de parámetros, puede ejecutarse en servidores sin GPU o en entornos con requisitos de latencia moderados para preprocesar flujos de texto.
+- Construcción de datasets públicos: usar el modelo para auditar y limpiar corpus que vayan a publicarse, verificando que no se filtran datos personales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks específicos para la versión v1.3 en la información disponible. Los datos existentes corresponden a versiones anteriores:
-
-| Versión | Benchmark | Resultado |
-|---|---|---|
-| v1.1 "Pathfinder" | Corpus Golden ePA (cartas de doctor alemanas reales, coincidencia estricta de spans) | F1 71.8 |
-| v1.2 | Suites generadas en seis idiomas | Macro F1 89.2 - 94.4 |
-
-Según el documento de Innovius, estos resultados se sitúan al nivel o por encima del rango del 60-85% reportado por servicios cloud de PII y del 85-95% auto-reportado por modelos open de clase RoBERTa en sus propios corpus. No se dispone de datos comparativos para v1.3.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- No se han publicado requisitos oficiales de hardware para este modelo.
-- Con 307 millones de parámetros, el modelo en FP32 ocupa aproximadamente 1,2 GB en memoria, y en FP16 unos 0,6 GB. El repositorio pesa 2,5 GB, lo que sugiere que incluye pesos en FP32 y posiblemente ONNX.
-- Es probable que quepa en GPUs de consumo con 8 GB de VRAM (por ejemplo, RTX 3060, RTX 3070, RTX 4060) para inferencia en FP16, aunque no está confirmado.
-- El motor shinrai-engine soporta inferencia ONNX en CPU y GPU, por lo que también puede ejecutarse en entornos sin GPU, con mayor latencia.
-- Para despliegue en producción, se puede usar el shinrai-engine con FastAPI, o exportar el modelo a otros formatos como ONNX Runtime o TensorRT. No se menciona compatibilidad con vLLM, llama.cpp u Ollama, dado que es un modelo encoder, no generativo.
+- VRAM estimada para inferencia en FP16: aproximadamente 0,6 GB solo para pesos (307 M de parámetros); en FP32, alrededor de 1,2 GB. Con overhead de activaciones y tokenizador, un presupuesto de 1-2 GB es suficiente.
+- Cabe en cualquier GPU consumer con al menos 4 GB de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.).
+- GPU de servidor recomendadas para alto throughput: A100, H100, L4 o T4; también funciona bien en CPU gracias al formato ONNX.
+- Despliegue: ONNX Runtime, Transformers con pipeline de token-classification, y potencialmente servidores de inferencia compatibles con modelos encoder (por ejemplo, Text Embeddings Inference o endpoints personalizados). No se documenta soporte específico para vLLM o llama.cpp, orientados a modelos generativos.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa con otros modelos de detección de PII. Existen alternativas como Microsoft Presidio (basado en spaCy y modelos NER) o modelos de Hugging Face como dslim/bert-base-NER, pero no se han encontrado datos de rendimiento comparables en la documentación de ShinrAI. Se recomienda evaluar el modelo en el corpus propio antes de decidir.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+|---|---|---|---|---|---|
+| Shinrai PII-M v1.3 | 307,6 M | no disponible | 14 | innovius-open-license-1.0 | Acceso restringido; ONNX y safetensors |
+| jhu-clsp/mmBERT-base (base) | no disponible en la información | no disponible | multilingüe | no disponible | Modelo base sin ajuste para PII |
+| Microsoft Presidio (con modelos spaCy/Transformers) | variable | no disponible | variable según modelo | MIT (componentes) | Framework de anonimización, no un modelo único |
+| Modelos NER multilingües tipo XLM-R base | ~278 M | 512 tokens típicamente | ~100 | MIT/Apache-2.0 según variante | Referencia común para NER; requiere ajuste para PII |
+
+La comparación con alternativas concretas de detección de PII no puede completarse con los datos disponibles; las filas de referencia se incluyen solo como contexto de categoría y sus cifras no provienen de la información proporcionada para este modelo.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el modelo es gated en Hugging Face; es necesario aceptar la licencia para descargarlo. El acceso se concede automáticamente a gobiernos, educación, investigación y empresas con ingresos anuales inferiores a 10 millones de dólares. Las empresas más grandes deben contactar con Innovius.
-- Licencia no estándar: la Innovius Open License v1.0 no es una licencia de código abierto convencional; aunque se convierte a Apache 2.0 en 2028, hasta entonces impone restricciones de uso comercial para grandes empresas.
-- Sin datos de sesgos: no se han publicado evaluaciones de sesgo o equidad del modelo en diferentes grupos demográficos o variedades lingüísticas.
-- Riesgo de errores en detección: como todo modelo NER, puede fallar en la identificación de PII en textos con formatos inusuales, errores tipográficos o contextos ambiguos, lo que podría provocar fugas de información si se confía ciegamente en el resultado.
-- Limitaciones de contexto: no se especifica la longitud máxima de secuencia soportada; al ser un modelo BERT, probablemente esté limitado a 512 tokens, lo que puede requerir segmentación de documentos largos.
-- Dependencia del idioma: aunque cubre 15 idiomas, la calidad puede variar significativamente entre ellos; la documentación indica que el japonés fue un punto débil en v1.2 y se mejoró en v1.3, pero no hay métricas publicadas para todos los idiomas.
+- El acceso está restringido: es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos, lo que puede complicar la automatización de despliegues.
+- La licencia innovius-open-license-1.0 no está detallada en la información disponible; es imprescindible revisar sus términos antes de cualquier uso comercial.
+- No se documentan métricas de precisión, recall ni F1, por lo que no es posible evaluar su fiabilidad sin pruebas propias.
+- La taxonomía de entidades PII no está descrita en los metadatos; hay que verificarla contra los requisitos del caso de uso.
+- Riesgo de falsos negativos en categorías poco representadas o en dominios especializados (texto jurídico, médico, jerga), habitual en modelos NER ajustados.
+- La cobertura de catorce idiomas no garantiza el mismo rendimiento en todos ellos; los idiomas con menos datos de entrenamiento suelen degradarse.
+- No se dispone de información sobre sesgos demográficos o culturales del ajuste fino.
+- Al ser un modelo discriminativo, no genera texto: cualquier flujo de anonimización requiere lógica adicional para la sustitución o pseudonimización.
+- No se documenta la longitud máxima de secuencia soportada; conviene validarla empíricamente antes de procesar documentos largos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/innovius/shinrai-pii-m-v1.3
-- Página oficial de ShinrAI: https://innovius.ai/shinrai/
-- Repositorio shinrai-engine (GitHub): https://github.com/Innovius-ai/shinrai-engine
-- Documento de visión general (PDF): https://innovius.ai/shinrai/shinrai-overview.pdf
+- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base
+- Perfil del autor: https://huggingface.co/innovius
+- No se han encontrado en la información proporcionada papers, blogs, repositorios ni demos adicionales.

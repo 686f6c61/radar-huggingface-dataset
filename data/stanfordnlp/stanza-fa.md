@@ -2,52 +2,53 @@
 
 ## Resumen
 
-Stanza-fa es el paquete de modelos lingüísticos de Stanza para el persa (farsi), desarrollado por el Stanford NLP Group. Stanza es una colección de herramientas para el análisis lingüístico de texto en crudo, que cubre desde la tokenización y el etiquetado gramatical hasta el análisis sintáctico de dependencias y el reconocimiento de entidades nombradas (NER). Este repositorio concreto contiene los pesos y recursos necesarios para procesar texto en persa con la librería Stanza.
+Stanza-fa es el paquete de modelos linguisticos de Stanza para el persa (farsi), desarrollado por el Stanford NLP Group. Stanza es una coleccion de herramientas para el analisis linguistico de lenguas humanas que cubre desde la tokenizacion hasta el analisis sintactico y el reconocimiento de entidades nombradas. Este repositorio concreto contiene los pesos del pipeline completo para el persa, empaquetados con la version 1.16.0 de la libreria Stanza.
 
-El modelo se distribuye a través de Hugging Face con la librería `stanza` y el pipeline `token-classification`, e incluye los componentes de segmentación de frases, tokenización, lematización, etiquetado POS, análisis de dependencias y NER para el persa. Está pensado para integrarse en pipelines de procesamiento del lenguaje natural (NLP) que necesiten análisis morfosintáctico y extracción de entidades en textos persas.
+El modelo resuelve el problema del procesamiento del lenguaje natural a nivel linguistico para persa: segmentacion de frases y palabras, lematizacion, etiquetado gramatical (POS), analisis de dependencias y reconocimiento de entidades. No es un modelo generativo, sino una coleccion de clasificadores de tokens y parsers entrenados especificamente para esta lengua. Su relevancia radica en que ofrece un pipeline linguistico completo y listo para usar en una lengua con relativamente pocos recursos NLP de calidad.
 
-La relevancia de este paquete radica en que proporciona una cadena de análisis lingüístico completa y lista para usar en un idioma con recursos limitados como el persa, bajo licencia Apache 2.0, lo que facilita su uso tanto en investigación como en producción. El repositorio ocupa 12,1 GB, lo que refleja que incluye múltiples modelos (tokenizador, tagger, lematizador, parser y NER) junto con sus embeddings.
+El repositorio ocupa 12,1 GB, lo que refleja que agrupa multiples componentes (tokenizador, lematizador, tagger, parser y NER) junto con los embeddings y vocabularios asociados. La licencia Apache 2.0 permite uso comercial sin restricciones significativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (conjunto de modelos de Stanza: tokenizador, etiquetador POS, lematizador, parser de dependencias y NER, basados en redes neuronales) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Persa (fa) |
+| Arquitectura | Pipeline de modelos neuronales de Stanza (BiLSTM con embeddings, segun la implementacion estandar de Stanza) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | persa (fa) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (pesos de la librería Stanza; el repo ocupa 12,1 GB) |
+| Formato de pesos | no disponible (pesos de Stanza, gestionados por la libreria `stanza`) |
 
 ## Arquitectura y entrenamiento
 
-Stanza es un toolkit de análisis lingüístico que, en su versión neuronal, emplea una arquitectura basada en redes neuronales recurrentes (BiLSTM) con representaciones contextuales para las tareas de etiquetado y parsing. El paquete para persa incluye los modelos correspondientes a cada etapa del pipeline: segmentación de frases, tokenización, lematización, etiquetado de partes de la oración (POS), análisis de dependencias y reconocimiento de entidades nombradas.
+Stanza emplea por defecto una arquitectura de redes neuronales recurrentes bidireccionales (BiLSTM) sobre embeddings de palabras y caracteres para las tareas de etiquetado de secuencias (POS, morfologia, lemas y NER), y un parser de dependencias neuronal para el analisis sintactico. Cada componente del pipeline se entrena de forma independiente sobre corpus anotados de la lengua correspondiente.
 
-No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del corpus utilizado para el persa, ni si se aplicaron técnicas de ajuste como RLHF o DPO. La model card indica únicamente que el repositorio se generó automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, sin detallar el proceso de entrenamiento.
+La model card no proporciona detalles sobre el volumen de datos de entrenamiento, la composicion del corpus persa utilizado ni si se aplicaron tecnicas de ajuste fino adicionales. El modelo se distribuye como parte del ecosistema Stanza y se actualiza de forma automatica mediante el script `hugging_stanza.py`. No se documentan innovaciones tecnicas especificas para esta lengua en la informacion disponible.
 
 ## Capacidades
 
-- Segmentación de frases en texto persa.
-- Tokenización y separación de unidades léxicas.
-- Lematización de palabras persas.
-- Etiquetado de partes de la oración (POS tagging).
-- Análisis sintáctico de dependencias (dependency parsing).
-- Reconocimiento de entidades nombradas (NER) mediante token-classification.
-- Procesamiento de texto en crudo sin necesidad de preprocesamiento manual.
-- Integración con la librería Stanza y su API de pipelines.
-- Capacidades multilingües limitadas al persa en este paquete concreto (Stanza ofrece paquetes independientes para otros idiomas).
+- Tokenizacion y segmentacion de frases en texto persa.
+- Segmentacion de palabras (tokenizacion a nivel de palabra).
+- Lematizacion.
+- Etiquetado gramatical (part-of-speech tagging).
+- Etiquetado de rasgos morfologicos.
+- Analisis de dependencias sintacticas (dependency parsing).
+- Reconocimiento de entidades nombradas (NER).
+- Procesamiento de texto persa de forma nativa (escritura arabe-persa).
+- Integracion con la libreria Stanza para pipelines multi-idioma.
+- No soporta generacion de texto, tool calling, agentes ni vision.
 
 ## Casos de uso
 
-- Análisis morfosintáctico de corpus persas: el pipeline permite etiquetar POS, lematizar y obtener árboles de dependencias para investigación lingüística o construcción de corpus anotados.
-- Extracción de entidades nombradas en noticias o documentos persas: el componente NER identifica personas, organizaciones y lugares, útil para sistemas de monitorización de medios o inteligencia de fuentes abiertas.
-- Preprocesamiento para motores de búsqueda en persa: la tokenización y lematización mejoran la normalización de consultas y la indexación de documentos.
-- Sistemas de traducción automática: el análisis de dependencias y el etiquetado POS sirven como características lingüísticas en pipelines de traducción o como paso de preprocesamiento.
-- Atención al cliente en persa: el análisis de texto permite clasificar y enrutar consultas, así como extraer entidades relevantes (nombres, productos, ubicaciones) de los mensajes.
-- Construcción de bases de conocimiento: la extracción de entidades y relaciones a partir de texto persa facilita la creación de grafos de conocimiento y sistemas de pregunta-respuesta.
-- Análisis de redes sociales en persa: el pipeline puede procesar publicaciones y comentarios para tareas de moderación, análisis de sentimiento o detección de temas, aprovechando la tokenización y el NER.
+- Analisis linguistico de corpus persas: extraer estructuras sintacticas y etiquetas gramaticales de grandes colecciones de texto para investigacion en linguistica computacional.
+- Construccion de pipelines de extraccion de informacion: usar el NER y el parser para identificar entidades y relaciones en documentos persas.
+- Preprocesamiento para sistemas de recuperacion de informacion: tokenizar y lematizar consultas y documentos persas antes de indexarlos.
+- Anotacion asistida de corpus: generar anotaciones automaticas de POS y dependencias que luego se revisan manualmente, acelerando la creacion de datasets.
+- Analisis de sentimiento o clasificacion de texto en persa: emplear las representaciones y etiquetas linguisticas como caracteristicas de entrada para modelos posteriores.
+- Traduccion automatica y sistemas multilingues: usar el pipeline como preprocesador linguistico del lado persa en sistemas de traduccion.
+- Investigacion en linguistica del persa: estudiar patrones sintacticos y morfologicos a partir de las anotaciones generadas de forma masiva.
 
 ## Benchmarks y rendimiento
 
@@ -55,34 +56,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El tamaño del repositorio (12,1 GB) incluye todos los componentes y embeddings, pero no se especifica el consumo en inferencia.
-- GPU recomendadas: no disponible. Al ser un conjunto de modelos de tamaño moderado, es probable que funcione en GPUs de consumo, pero no se confirma en la información proporcionada.
-- ¿Cabe en GPU de consumo? No disponible.
-- Opciones de despliegue: la librería Stanza (Python) es la vía principal; no se documentan opciones como vLLM, llama.cpp, Ollama o TGI para este paquete.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible; el pipeline completo requiere cargar varios modelos, por lo que el consumo es moderado pero mayor que un unico clasificador.
+- GPU recomendadas: no especificadas por el autor; el pipeline puede ejecutarse en CPU y en GPU de gama media.
+- Cabe en GPU de consumo: previsiblemente si, dado que Stanza esta disenado para ejecutarse en hardware modesto, aunque el tamano del repositorio (12,1 GB) incluye todos los componentes y no implica que todos se carguen en memoria a la vez.
+- Opciones de despliegue: libreria `stanza` (Python); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que estan orientadas a modelos generativos.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tareas | Licencia | Disponibilidad |
+| Modelo | Lengua | Tareas | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Stanza-fa | Persa | Tokenización, POS, lematización, dependencias, NER | Apache 2.0 | Hugging Face (stanfordnlp/stanza-fa) |
-| spaCy (modelos para persa) | Persa | Tokenización, POS, dependencias, NER | MIT (librería); modelos con licencias variables | No disponible en la información proporcionada |
-| UDPipe (modelos persas) | Persa | Tokenización, POS, lematización, dependencias | Varía según modelo | Universal Dependencies |
+| stanfordnlp/stanza-fa | Persa | Tokenizacion, POS, lemas, dependencias, NER | Apache 2.0 | Hugging Face / Stanza |
+| spaCy (modelos para persa) | Persa | Tokenizacion, POS, dependencias, NER | MIT (libreria); modelos con licencias variables | spaCy |
+| UDPipe (modelos UD para persa) | Persa | Tokenizacion, POS, lemas, dependencias | Modelos UD con licencias variables | LINDAT / UFAL |
 
-No se dispone de datos de rendimiento comparativo en la información proporcionada.
+No se dispone de datos comparativos de rendimiento entre estas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado exclusivamente para persa; no procesa otros idiomas.
-- No se documentan sesgos específicos, pero al ser un modelo entrenado sobre corpus lingüísticos, puede reflejar sesgos presentes en los datos de entrenamiento.
-- Riesgo de alucinación: al ser un modelo de etiquetado y parsing, el riesgo se manifiesta como errores de anotación (entidades mal clasificadas, dependencias incorrectas) en lugar de generación de texto libre.
-- Limitaciones de contexto: no se especifica una longitud máxima de contexto; el rendimiento puede degradarse en documentos muy largos o con estructuras sintácticas complejas.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero se recomienda revisar las condiciones de los recursos subyacentes (embeddings, corpus) que puedan tener licencias independientes.
-- Para producción, conviene validar el rendimiento en el dominio específico, ya que la precisión del NER y del parsing puede variar según el tipo de texto (formal, coloquial, redes sociales).
+- El modelo esta especializado exclusivamente en persa; no procesa otras lenguas.
+- Al ser un pipeline de anotacion linguistica, no genera texto ni mantiene conversaciones.
+- La calidad depende de la variedad de registro y del dominio del texto de entrada; el rendimiento puede degradarse en texto informal, redes sociales o dominios muy especializados.
+- Riesgo de errores en la desambiguacion morfologica y sintactica, inherente a los modelos estadisticos y neuronales.
+- No se documentan sesgos especificos en la informacion disponible, pero los corpus de entrenamiento pueden introducir sesgos de dominio.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las licencias de los corpus subyacentes si se redistribuyen los pesos.
+- El repositorio es grande (12,1 GB) y su descarga y carga pueden ser costosas en entornos con recursos limitados.
+- La version del modelo (1.16.0) debe coincidir con la version de la libreria Stanza para garantizar compatibilidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/stanfordnlp/stanza-fa
-- Sitio web de Stanza: https://stanfordnlp.github.io/stanza
-- Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
-- Repositorio de modelos de Hugging Face de Stanza: https://github.com/stanfordnlp/huggingface-models
+- [Hugging Face: stanfordnlp/stanza-fa](https://huggingface.co/stanfordnlp/stanza-fa)
+- [Sitio web de Stanza](https://stanfordnlp.github.io/stanza)
+- [Repositorio GitHub de Stanza](https://github.com/stanfordnlp/stanza)

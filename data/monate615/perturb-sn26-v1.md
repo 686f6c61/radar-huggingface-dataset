@@ -2,102 +2,85 @@
 
 ## Resumen
 
-`monate615/perturb-sn26-v1` es un clasificador de imágenes publicado por el usuario monate615 en Hugging Face. Se trata de una instancia de EfficientNetV2-L (la implementación `efficientnet_v2_l` de torchvision, con cabeza de 1000 clases de ImageNet-1k) cuyos pesos han sido modificados mediante una perturbación espectral, según los metadatos `build` incluidos en la model card. El modelo está etiquetado como parte del "model track" de la subred Perturb (netuid 26) de Bittensor, un ecosistema descentralizado donde los mineros registran modelos y su hash on-chain.
+monate615/perturb-sn26-v1 es un clasificador de imagenes basado en EfficientNetV2-L (`efficientnet_v2_l` de torchvision) con 1000 clases de ImageNet, publicado como contribucion al track de modelos de la subred Perturb (netuid 26) de Bittensor. No es un modelo de lenguaje: es una red convolucional de vision entrenada con tecnicas de entrenamiento adversarial y un esquema de perturbacion espectral identificado en la model card como `binom3@0.4` en modo `spectral`.
 
-El checkpoint tiene 119.027.848 parámetros (unos 119 M) en formato safetensors y un repositorio de 0,5 GB. No incorpora ningún texto de documentación adicional: la model card se limita a indicar la arquitectura base, la hotkey del minero, el hash sha256 del modelo, el pipeline de preprocesado exacto y el registro de la perturbación aplicada. No se documentan dataset de entrenamiento, procedimiento de ajuste, ni resultados de evaluación.
+El modelo resuelve clasificacion de imagenes a resolucion de entrada de 480x480 pixeles, con el pipeline de preprocesado estandar de torchvision para EfficientNetV2-L (redimensionado bicubico a 480, recorte central a 480 y normalizacion con media y desviacion tipica de 0,5). Su relevancia es acotada: se trata de un checkpoint de minero de una subred descentralizada, con 10 descargas y ningun "like" en el momento de la consulta, orientado a participantes del ecosistema Bittensor mas que a un uso generalista.
 
-Su relevancia es acotada y muy específica: sirve como artefacto reproducible dentro de la subred Perturb (para verificar el hash on-chain y comparar perturbaciones de pesos), y como posible punto de partida para experimentos de robustez adversarial. Con 0 descargas y 0 "likes", no existe validación externa de su comportamiento.
+La publicacion incluye trazabilidad on-chain: la clave publica del minero y un hash SHA-256 calculado sobre la concatenacion de los pesos (`model.safetensors`) y la hotkey, lo que permite verificar la integridad del artefacto frente a lo registrado en la cadena. La licencia es Apache 2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | EfficientNetV2-L (CNN con bloques Fused-MBConv y MBConv + squeeze-and-excitation), implementación `torchvision.models.efficientnet_v2_l` |
-| Parámetros totales | 119.027.848 |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (clasificación de imágenes; entrada fija de 480 × 480 píxeles) |
-| Tipos de cuantización | no disponible (solo se publican pesos en safetensors, presumiblemente FP32) |
-| Idiomas soportados | no aplica (modelo de visión); las etiquetas de clase están en inglés |
+| Arquitectura | EfficientNetV2-L (CNN, torchvision `efficientnet_v2_l`) |
+| Parametros totales | 119.027.848 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, entrada 480x480) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, presumiblemente fp32) |
+| Idiomas soportados | no aplica (clasificacion de imagenes) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model.safetensors`, cargable con `safetensors.torch.load_file`) |
-| Clases de salida | 1000 (ImageNet-1k) |
-| Preprocesado requerido | `EfficientNet_V2_L_Weights.IMAGENET1K_V1.transforms()`: redimensionado bicúbico a 480, center crop 480, media = desviación = 0,5 |
-| Tamaño del repositorio | 0,5 GB |
-| Librería declarada | torchvision |
-| Pipeline declarado | image-classification |
-| Hash on-chain | sha256(model.safetensors \|\| hotkey) = `c9c5cf84d644bbed510523917fb014924f30aa49c5a47eea72ef1ae12e521911` |
-| Hotkey del minero | `5CanHPjeeYhKzNDNbuJSQgpFoDbYu7r1S9haWqxRxv3QoJtC` |
+| Formato de pesos | safetensors (`model.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura base es EfficientNetV2-L, una red convolucional diseñada mediante búsqueda de arquitectura neuronal (NAS) con escalado compuesto. Combina bloques Fused-MBConv en las etapas iniciales (que fusionan convolución y expansión para aprovechar mejor las GPU modernas) con bloques MBConv con módulos de atención squeeze-and-excitation en las etapas profundas. Su preprocesado canónico trabaja a 480 × 480 píxeles, muy por encima de los 224 × 224 habituales en clasificadores tipo ResNet, lo que implica un coste de cómputo notablemente mayor por imagen. El modelo consume imágenes y devuelve un vector de logits sobre 1000 clases; no procesa texto ni secuencias.
+La arquitectura es EfficientNetV2-L, una red convolucional con bloques MBConv y Fused-MBConv, escalado compuesto y entrenamiento con regularizacion progresiva en su version original. En este checkpoint se mantiene la cabeza de 1000 clases de ImageNet. El preprocesado declarado corresponde a `EfficientNet_V2_L_Weights.IMAGENET1K_V1.transforms()`, es decir, redimensionado bicubico a 480 pixeles, recorte central de 480x480 y normalizacion con media y desviacion tipica de 0,5 en los tres canales.
 
-Los metadatos del autor describen una alteración de los pesos, no un entrenamiento: `kernel: binom3@0.2`, `mode: spectral`, `passband_error: 0,0381`, `stopband_gain: 0,8101` y `weight_delta: 0,1479`. Estos valores indican que se aplicó un filtro (kernel binomial de orden 3 con factor 0,2) sobre los pesos en el dominio espectral, con una desviación relativa de pesos de aproximadamente el 14,8 % respecto al punto de partida. La etiqueta `adversarial-training` sugiere que el objetivo perseguido es la robustez frente a perturbaciones, pero el autor no documenta ni el conjunto de datos, ni el número de pasos de optimización, ni si hubo entrenamiento posterior a la perturbación, ni si existe un modelo base declarado. No hay información sobre RLHF/DPO (no aplicable a visión) ni sobre aumentos de datos.
+La model card indica entrenamiento adversarial y un esquema de perturbacion con los parametros `kernel: binom3@0.4`, `mode: spectral`, `passband_error: 0.08653179401180555`, `stopband_gain: 0.6205477971207856` y `weight_delta: 0.29572316277009486`. No se especifican el numero de tokens o imagenes de entrenamiento, la composicion del dataset, ni si hubo etapas de ajuste fino adicionales. Tampoco se documenta el procedimiento exacto de la perturbacion espectral ni su impacto medido en accuracy.
 
 ## Capacidades
 
-- Clasificación de imágenes en 1000 categorías de ImageNet-1k (salida de 1000 logits por imagen).
-- Extracción de características intermedias: al ser una CNN estándar de torchvision, la salida del `avgpool` o de los bloques intermedios puede reutilizarse como embedding para tareas downstream (búsqueda por similitud, clustering, fine-tuning).
-- Inferencia determinista con un pipeline de preprocesado fijado explícitamente por el autor (aspecto relevante para reproducir resultados).
-- Robustez adversarial: el modelo está etiquetado con `adversarial-training` y `perturb`, pero no se aporta ninguna evaluación que cuantifique dicha robustez.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingües (no procesa texto).
-- No soporta generación de texto, código, matemáticas, audio ni vídeo.
-- No incluye detección de objetos, segmentación, OCR ni captioning; solo etiqueta única por imagen.
+- Clasificacion de imagenes en 1000 categorias de ImageNet.
+- Entrada fija de 480x480 pixeles tras el pipeline de preprocesado indicado.
+- Entrenamiento adversarial declarado, orientado a robustez frente a perturbaciones.
+- Integracion directa con torchvision: carga mediante `load_file` y `load_state_dict` sobre `efficientnet_v2_l(weights=None)`.
+- Verificacion de integridad mediante hash SHA-256 sobre pesos y hotkey.
+- No soporta generacion de texto, tool calling, agentes, vision-lenguaje, audio ni capacidades multilingues.
 
 ## Casos de uso
 
-- Investigación en robustez adversarial: usar el checkpoint como baseline perturbado y comparar su tasa de acierto frente al EfficientNetV2-L original bajo ataques FGSM/PGD, midiendo si la perturbación espectral mejora o degrada la robustez. El `weight_delta` de 0,148 permite reproducir exactamente la magnitud de la modificación.
-- Minería y validación en la subred Perturb (netuid 26) de Bittensor: el modelo está pensado para ejecutarse dentro del "model track" de esa subred; el hash sha256 ligado a la hotkey permite verificar on-chain que el artefacto servido es el registrado.
-- Backbone para fine-tuning en dominios concretos: con 119 M de parámetros cabe en una GPU de consumo y puede reentrenarse la cabeza (o las últimas etapas) para clasificación especializada (defectos industriales, especies, productos) cuando no se dispone de un modelo preentrenado específico.
-- Extracción de embeddings para búsqueda visual: congelar el modelo y usar las features previas a la capa lineal para indexar un catálogo de imágenes y recuperar similares por distancia coseno.
-- Componente de filtrado previo en pipelines de datos: clasificar imágenes a escala en un ETL (por ejemplo, descartar o etiquetar automáticamente imágenes según su categoría ImageNet) antes de pasarlas a un modelo mayor.
-- Reproducción y auditoría de artefactos: el repositorio incluye el hash on-chain y el pipeline de preprocesado exacto, lo que permite montar un test de integridad en CI que compruebe que los pesos descargados coinciden con el hash declarado.
-- Pruebas de latencia y despliegue en edge: al ser un modelo de 119 M con entrada 480 × 480, sirve como caso de prueba realista para medir throughput en GPUs de gama baja o en aceleradores de inferencia (TensorRT, OpenVINO) antes de escalar a modelos mayores.
-- Evaluación comparativa de pipelines de preprocesado: dado que el autor fija resize bicúbico a 480, center crop 480 y normalización con media = desviación = 0,5, el modelo es útil para medir cuánto degrada el resultado un preprocesado distinto al canónico.
+- Clasificacion por lotes en pipelines de vision: cargar el checkpoint en PyTorch y procesar imagenes redimensionadas a 480x480 para etiquetar datasets o catalogos con las 1000 clases de ImageNet.
+- Evaluacion de robustez adversarial: usar el modelo como sujeto de pruebas con ataques FGSM o PGD para medir la degradacion de accuracy frente al EfficientNetV2-L original de torchvision.
+- Participacion en la subred Perturb (netuid 26): el checkpoint sirve como referencia de minero, con hotkey y hash on-chain para auditoria de la contribucion.
+- Filtrado previo en pipelines multimodales: emplear las etiquetas ImageNet como senal auxiliar para enrutar imagenes antes de un modelo mayor.
+- Deteccion de regresiones en despliegue: comparar predicciones contra el baseline `IMAGENET1K_V1` para validar que el entrenamiento adversarial no degrada clases mayoritarias.
+- Prototipado de investigacion en vision: base de 119 millones de parametros para experimentos de fine-tuning sobre subconjuntos de ImageNet con requisitos de robustez.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye exactitud en ImageNet-1k, ni resultados de robustez frente a ataques, ni métricas de calibración. Tampoco se dispone de comparación con el EfficientNetV2-L original (pesos `IMAGENET1K_V1` de torchvision) que permita cuantificar el impacto de la perturbación espectral.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye accuracy top-1 ni top-5, ni metricas de robustez adversarial, ni comparaciones con el baseline de torchvision.
 
 ## Requisitos de hardware
 
-- Peso de los pesos: aproximadamente 476 MB en FP32 (119 M × 4 bytes) y 238 MB en FP16/BF16. Estas cifras son aritmética directa sobre el número de parámetros; la cuantización no está publicada por el autor.
-- VRAM estimada para inferencia: por debajo de 2 GB con lote 1 en FP16 incluyendo activaciones a 480 × 480; la resolución de entrada es el factor dominante frente al tamaño del modelo. Estimación orientativa, no medida por el autor.
-- Cabe en cualquier GPU de consumo con 4 GB o más de VRAM: RTX 3050, RTX 3060, RTX 4060, RTX 4070, RTX 4090. También en GPUs de datacenter (T4, A10, L4, A100, H100), donde el cuello de botella será el throughput de imágenes, no la memoria.
-- Opciones de despliegue: PyTorch + torchvision (ruta soportada oficialmente por el autor), exportación a TorchScript, ONNX Runtime, NVIDIA TensorRT, NVIDIA Triton Inference Server, TorchServe y OpenVINO para CPU. No aplican vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles. La entrada a 480 × 480 implica un coste por imagen notablemente superior al de clasificadores que operan a 224 × 224, por lo que conviene medirlo en el hardware objetivo antes de dimensionar un servicio.
+- VRAM estimada para inferencia en fp32: en torno a 0,5 GB solo para pesos (119 M de parametros), mas activaciones; un lote pequeno a 480x480 requiere del orden de 2 a 4 GB en total.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para inferencia por lotes; A100 o H100 para evaluacion a gran escala o ataques adversariales iterativos.
+- Cabe en GPU de consumo: si, en RTX 3060 12 GB, RTX 4070, RTX 4090 y similares.
+- Opciones de despliegue: PyTorch nativo, TorchServe, ONNX Runtime tras exportacion, Triton Inference Server. No hay pesos GGUF ni soporte declarado para llama.cpp u Ollama, al no ser un modelo de lenguaje.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-Los datos de parámetros proceden del conocimiento público de las implementaciones de torchvision; los de rendimiento no están disponibles para este checkpoint perturbado.
+| Modelo | Parametros | Entrada | Clases | Licencia | Notas |
+|---|---|---|---|---|---|
+| monate615/perturb-sn26-v1 | 119,0 M | 480x480 | 1000 | Apache 2.0 | Entrenamiento adversarial declarado, hash on-chain |
+| torchvision efficientnet_v2_l (IMAGENET1K_V1) | 119,0 M | 480x480 | 1000 | BSD-3-Clause | Baseline oficial, accuracy top-1 publicada por torchvision |
+| ConvNeXt-L (ImageNet-1K) | 197,8 M | 224x224 | 1000 | CC BY-NC 4.0 en algunos pesos | Alternativa CNN moderna, mayor coste computacional |
 
-| Modelo | Parámetros | Entrada | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| perturb-sn26-v1 (este modelo) | 119,0 M | 480 × 480 | no aplica | no disponible | Apache 2.0 | Hugging Face (0 descargas) |
-| EfficientNetV2-L (torchvision, sin perturbar) | 118,5 M | 480 × 480 | no aplica | no disponible en esta ficha | Apache 2.0 / BSD-3 (torchvision) | pesos oficiales de torchvision |
-| EfficientNetV2-M | ~54,1 M | 480 × 480 | no aplica | no disponible en esta ficha | Apache 2.0 / BSD-3 | torchvision |
-| EfficientNetV2-S | ~21,5 M | 384 × 384 | no aplica | no disponible en esta ficha | Apache 2.0 / BSD-3 | torchvision |
-| ResNet-50 | ~25,6 M | 224 × 224 | no aplica | no disponible en esta ficha | Apache 2.0 / BSD-3 | torchvision |
-
-No se han encontrado en la búsqueda web modelos comparables publicados por el mismo autor ni alternativas específicas de la subred Perturb con las que establecer una comparación cuantitativa.
+La comparacion de rendimiento con el baseline de torchvision no es posible con los datos disponibles, ya que este checkpoint no publica metricas propias.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de validación: 0 descargas, 0 "likes" y ninguna métrica publicada. No hay evidencia independiente de que el modelo funcione correctamente tras la perturbación.
-- Pesos alterados: la perturbación espectral documentada (`passband_error` 0,0381, `stopband_gain` 0,8101, `weight_delta` 0,1479) modifica los pesos en un 14,8 % relativo. La exactitud puede ser inferior a la del EfficientNetV2-L original, y no se aporta ninguna medida que lo confirme o desmienta.
-- Entrenamiento no documentado: se desconoce el dataset, si hubo ajuste fino tras la perturbación y qué objetivo de robustez se perseguía. La etiqueta `adversarial-training` no va acompañada de resultados de ataques.
-- Sesgos: al derivar de pesos preentrenados en ImageNet-1k, hereda los sesgos de ese conjunto (sobrerrepresentación de determinadas culturas, objetos y contextos occidentales; clases desequilibradas). No hay ningún análisis de sesgo específico para este checkpoint.
-- Riesgo de error en producción: es un clasificador de 1000 clases cerradas. Cualquier imagen fuera de ese vocabulario se forzará a una de las clases existentes, con confianza potencialmente alta. No debe usarse como detector de "desconocido" sin umbral de confianza calibrado.
-- Dependencia estricta del preprocesado: el autor fija redimensionado bicúbico a 480, center crop 480 y media = desviación = 0,5. Cualquier otra normalización (por ejemplo, la media/desviación estándar de ImageNet) alterará las predicciones.
-- Restricciones lingüísticas: no procesa texto; las etiquetas de salida están en inglés.
-- Licencia: el modelo se publica bajo Apache 2.0, lo que permite uso comercial, pero conviene revisar por separado los términos de la subred Perturb (netuid 26) y de los pesos base de torchvision. Además, si el propósito es participar en la subred, el hash está vinculado a una hotkey concreta: modificar los pesos o la hotkey invalida la verificación on-chain.
-- Sin garantías: el autor no ofrece ninguna garantía de exactitud, disponibilidad ni idoneidad para producción.
+- No se publican metricas de accuracy ni de robustez, por lo que no es posible validar que el entrenamiento adversarial mejore al baseline.
+- El pipeline de preprocesado es estricto: usar otra resolucion o normalizacion distinta de media y desviacion tipica de 0,5 degradara las predicciones.
+- Limitado a las 1000 clases de ImageNet; no cubre categorias fuera de ese vocabulario.
+- Sin capacidades de texto, dialogo, tool calling ni agentes.
+- Riesgo de sesgos heredados del dataset ImageNet en la representacion de personas, culturas y objetos.
+- El hash on-chain solo garantiza integridad del artefacto, no calidad del modelo.
+- Uso comercial permitido por Apache 2.0, pero conviene revisar las condiciones del ecosistema Bittensor y de la subred Perturb antes de desplegarlo en produccion.
+- Repositorio con 10 descargas y sin validacion externa: tratar como checkpoint de investigacion, no como modelo listo para produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/monate615/perturb-sn26-v1
-- Perturb: https://perturbai.io
-- Implementación de referencia de EfficientNetV2-L en torchvision (documentación, no procedente de la búsqueda web): https://pytorch.org/vision/stable/models.html
-- Nota sobre la búsqueda web: los resultados devueltos corresponden a catálogos de repuestos de automoción del fabricante Wega (wega.com.ar, wegamotors.com) y no guardan relación alguna con este modelo. No se han encontrado papers, blogs, repositorios ni demos adicionales asociados a `perturb-sn26-v1` o al usuario monate615.
+- Hugging Face: https://huggingface.co/monate615/perturb-sn26-v1
+- Perturb (subred): https://perturbai.io
+- torchvision EfficientNetV2: https://pytorch.org/vision/stable/models/efficientnetv2.html
+- Paper EfficientNetV2: https://arxiv.org/abs/2104.00298

@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "madrisight/madrimed1.5-OWQ-3bit",
+  "slug": "madrisight-madrimed1-5-owq-3bit",
+  "author": "madrisight",
+  "url": "https://huggingface.co/madrisight/madrimed1.5-OWQ-3bit",
+  "created_at": "2026-12-10T18:14:38.000Z",
+  "updated_at": "2026-12-10T18:21:32.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3_vl",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1589948416,
+  "parameters_human": "1.59B",
+  "storage_bytes": 2670435189,
+  "storage_human": "2.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

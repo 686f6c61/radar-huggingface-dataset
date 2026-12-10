@@ -2,99 +2,104 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-W4A16-G128-AutoRound es una cuantizacion INT4 calibrada del modelo multimodal Qwen4-35B-A3B, un transformer MoE (mixture of experts) desarrollado por Alibaba Qwen que procesa texto e imagenes (pipeline image-text-to-text). La cuantizacion la firma el usuario independiente chwar102145 mediante Intel AutoRound, con formato de empaquetado GPTQ y esquema W4A16 simetrico con grupo de 128. Solo se cuantizan los expertos enrutados del MoE a INT4; el resto de componentes (tabla de embeddings N-gram PLE, MTP, vision, atencion, routers y Gated Residual) permanece en BF16 sin tocar.
+Qwen4-35B-A3B es un modelo de lenguaje multimodal con arquitectura Mixture-of-Experts (MoE) desarrollado por el equipo Qwen (Alibaba). Esta ficha describe la versión cuantizada publicada por el usuario chwar102145 en Hugging Face: `Qwen4-35B-A3B-W4A16-G128-AutoRound`, una cuantización selectiva INT4 del backbone MoE construida con Intel AutoRound, que mantiene en BF16 sin tocar la tabla de embeddings PLE (Per-Layer N-gram Embedding) de 20,48 mil millones de parámetros, así como las capas de visión, atención, routers, Gated Residual y MTP.
 
-El modelo base declara 35B de parametros en su denominacion, pero la model card aclara que el total logico asciende a 56,82B: 35B del MoE, 20,48B de la tabla PLE (Per-Layer N-gram Embedding), 0,86B de MTP (multi-token prediction) y 0,45B de vision. El repositorio safetensors reporta 28.920.654.483 elementos almacenados porque el empaquetado int32 de GPTQ/AutoRound guarda 8 pesos INT4 por cada entero de 32 bits. El checkpoint ocupa 66 GB en disco.
+El problema que resuelve esta variante es el coste de servir un modelo MoE multimodal grande: al cuantizar únicamente los expertos enrutados a INT4 simétrico de 4 bits con grupo de 128 (W4A16-G128), el backbone GPU-residente baja a 23,28 GiB, mientras que la tabla PLE puede mantenerse en RAM de host o mmap desde NVMe en motores como vLLM o SGLang. Esto permite servir el modelo en GPUs de 32 GB con offloading de PLE, a costa de un footprint en disco de 61,44 GiB.
 
-Su relevancia practica reside en que permite servir un modelo multimodal MoE de gran tamano en GPUs de 32 GB, siempre que se use un motor con offloading de la tabla PLE a RAM de sistema o NVMe (vLLM o SGLang). Los pesos residentes en GPU suman 23,28 GiB, frente a los 61,44 GiB del checkpoint completo. La licencia es Apache 2.0 y el modelo esta pensado para despliegue en produccion con vLLM, SGLang y Transformers.
+La relevancia actual radica en que conserva la precisión del modelo base BF16 con una degradación marginal (77,94 % frente a 78,07 % de precisión agregada según la auditoría del autor), y ofrece compatibilidad con vLLM (≥ 0.35), SGLang y Transformers (≥ 5.0), incluyendo soporte para Intel XPU y AMD MI300X. La licencia es Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (qwen4_moe) con atencion, MTP, vision y tabla PLE N-gram |
-| Parametros totales | 56,82B logicos (35B MoE + 20,48B PLE + 0,86B MTP + 0,45B vision); 28.920.654.483 elementos almacenados en safetensors por el empaquetado int32 |
-| Parametros activos | no disponible (el nombre indica A3B, 3B activos, pero la model card no lo detalla) |
-| Longitud de contexto | no disponible (la model card menciona capacidad KV de 680K-900K en 32 GiB/card, no la ventana oficial) |
-| Tipos de cuantizacion | INT4 W4A16 simetrico, grupo 128, AutoRound con packing GPTQ; PLE, MTP, vision, atencion, routers y Gated Residual en BF16 |
-| Idiomas soportados | multilingue (sin listado de idiomas en la informacion disponible) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (auto_round / auto_gptq), compatible con transformers, vLLM y SGLang |
+| Arquitectura | MoE con Per-Layer N-gram Embedding (PLE), visión y MTP; transformer multimodal |
+| Parámetros totales | 56,82B lógicos (35B MoE + 20,48B PLE + 0,86B MTP + 0,45B visión); safetensors reporta 28.920.654.483 elementos almacenados por el empaquetado int32 |
+| Parámetros activos | 3B (según el sufijo A3B del nombre del modelo) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | W4A16-G128 (INT4 simétrico 4 bits, grupo 128) solo en expertos MoE enrutados; PLE, MTP, visión, atención, routers y Gated Residual en BF16 |
+| Idiomas soportados | multilingüe (lista concreta no disponible) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (empaquetado GPTQ/AutoRound, `auto_round:auto_gptq`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE multimodal con tres componentes diferenciados: una torre de vision (0,45B en BF16), un cabezal MTP para decodificacion especulativa (0,86B en BF16) y una tabla PLE de embeddings N-gram por capa de 20,48B parametros (38,15 GiB en BF16). Esta tabla PLE no es una capa densa de matmul, sino una tabla de consulta pura, lo que permite a los motores de inferencia mantenerla en RAM de sistema o mapearla desde NVMe sin ocupar VRAM. La cuantizacion AutoRound solo convierte a INT4 los expertos enrutados del MoE (15,59 GiB en INT4), mientras que los pesos densos, de atencion y Gated Residual suman 5,26 GiB en BF16.
+El modelo base Qwen4-35B-A3B combina una arquitectura Mixture-of-Experts con una tabla de embeddings PLE de 20,48 mil millones de parámetros (38,15 GiB en BF16), capas de visión para entrada image-text-to-text, un módulo MTP (Multi-Token Prediction) de 0,86B y 0,45B de parámetros de visión. Los expertos enrutados se cuantizan a INT4 simétrico con tamaño de grupo 128 mediante Intel AutoRound, con calibración, mientras que el resto de componentes permanece en BF16 sin comprimir. Los detalles sobre el número de tokens de entrenamiento, la composición del dataset y las técnicas de alineación (RLHF/DPO) del modelo base no están disponibles en la información proporcionada.
 
-La model card no detalla el numero de tokens de entrenamiento ni la composicion del dataset del modelo base. La cuantizacion se valido contra el modelo BF16 sin cuantizar en la misma pila de servicio, con tres jueces LLM independientes en BF16 y adjudicacion ciega de cadenas crudas sobre 24.480 respuestas registradas (kappa de Cohen 0,931-0,947). La innovacion tecnica destacable es la preservacion del MTP en BF16 para no degradar la decodificacion especulativa, junto con el offloading selectivo de la tabla PLE.
+La innovación clave de esta variante es la cuantización selectiva: solo se cuantiza el backbone MoE (15,59 GiB de expertos INT4 + 5,26 GiB de capas densas/atención/Gated Residual), dejando intacta la tabla PLE, que por ser una operación de lookup puro puede residir en RAM de host o NVMe en lugar de VRAM. Según la auditoría del autor, la precisión agregada en 6.020 tareas es del 77,94 % frente al 78,07 % del BF16 base (diferencia de -0,13 pp, p = 0,7624), con MATH-500 en 98,20 % frente a 97,60 % y TriviaQA con -0,65 pp no significativo.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal: procesa entradas image-text-to-text, con torre de vision intacta en BF16.
-- Razonamiento matematico: la model card reporta 98,20% en MATH-500 frente a 97,60% del BF16 base.
-- Generacion de codigo: evaluado en MBPP+ sin errores de parser.
-- Tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: etiquetado como multilingue; evaluado en Global-MMLU DE e IFEval con prompts no ingleses.
-- Modo thinking: la model card menciona prompts con Thinking OFF, lo que implica soporte de modo de razonamiento con etiquetas think.
-- Decodificacion especulativa: cabezal MTP en BF16 y soporte de drafter externo DFlash2.
+- Generación de texto y razonamiento multilingüe.
+- Comprensión de imágenes y texto (pipeline image-text-to-text).
+- Razonamiento matemático (MATH-500 reportado en 98,20 %).
+- Respuesta a preguntas factuales (TriviaQA, PopQA).
+- Seguimiento de instrucciones (IFEval evaluado en la auditoría del autor).
+- Capacidad de predicción multi-token (MTP) integrada.
+- Soporte de tool calling / function calling: no disponible en la información.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información.
+- Modo thinking (etiquetas think mencionadas en la auditoría con "Thinking OFF"): sí, existe un modo de razonamiento desactivable.
 
 ## Casos de uso
 
-- Servicio de inferencia multimodal en produccion: desplegar el modelo en vLLM (>= 0.35) o SGLang con offloading de la tabla PLE a RAM de sistema, lo que permite servir un MoE de 56,82B logicos en una GPU de 32 GB con 23,28 GiB de pesos residentes.
-- Analisis de documentos con imagen y texto: la torre de vision en BF16 permite procesar capturas, diagramas o formularios junto a instrucciones textuales sin perdida de fidelidad visual por la cuantizacion.
-- Razonamiento matematico de alta precision: el 98,20% en MATH-500 lo hace adecuado para tutoria automatica o validacion de calculos en pipelines educativos.
-- Generacion de codigo en CI/CD: el rendimiento en MBPP+ sin errores de parser permite integrarlo en revisiones automatizadas de codigo, siempre que se validen las herramientas de ejecucion.
-- Evaluacion multilingue: con soporte declarado multilingue y pruebas en Global-MMLU DE, sirve para tareas de comprension en aleman y otros idiomas, con cautela en prompts libres no ingleses.
-- Despliegue en infraestructura Intel XPU: la model card documenta compatibilidad con Intel XPU en vLLM (con `--enforce-eager` y PRs especificos), util para entornos con aceleradores Intel.
-- Prototipado en Transformers: con transformers >= 5.0, auto-round >= 0.18.0 y offload a CPU, permite experimentar en una sola GPU sin infraestructura multi-GPU.
+- Servicio de inferencia multimodal en GPUs de 32 GB: gracias al offloading de la tabla PLE a RAM de host o NVMe, el modelo puede servirse en una sola GPU consumer o profesional de 32 GB con vLLM o SGLang, manteniendo el backbone INT4 en VRAM.
+- Despliegue en clústeres con Intel XPU: la variante incluye soporte específico para Intel XPU (PRs de vLLM y `auto-round-lib>=0.17.0`), adecuada para infraestructuras basadas en aceleradores Intel.
+- Inferencia en AMD MI300X (gfx942): el autor indica esta variante como opción para MI300X con Transformers, aprovechando la PLE en BF16 sin pérdida.
+- Razonamiento matemático y científico: con MATH-500 en 98,20 %, es adecuado para asistentes de resolución de problemas matemáticos y verificación de cálculos.
+- Respuesta a preguntas factuales con contexto largo: el modelo mantiene precisión en TriviaQA y PopQA, útil para sistemas de QA sobre bases de conocimiento.
+- Evaluación y benchmarking de cuantización: sirve como checkpoint de referencia para estudiar el impacto de la cuantización selectiva W4A16 en modelos MoE con tablas de embeddings grandes.
+- Procesamiento de documentos con imágenes: al ser image-text-to-text, puede extraer información de capturas, diagramas o documentos escaneados en pipelines de automatización.
 
 ## Benchmarks y rendimiento
 
+Datos de la auditoría del autor (6.020 tareas, tres jueces LLM con kappa de Cohen 0,931–0,947):
+
 | Benchmark | Este checkpoint (BF16-PLE) | BF16 base | Diferencia |
 |---|---|---|---|
-| Precision global (6.020 tareas) | 77,94% | 78,07% | -0,13 pp (p = 0,7624) |
-| MATH-500 | 98,20% | 97,60% | +0,60 pp |
-| TriviaQA | no disponible (delta -0,65 pp) | referencia | p = 0,275 (no significativo) |
-| Global-MMLU DE | 0 errores de parser | no disponible | no disponible |
-| MBPP+ | 0 errores de parser | no disponible | no disponible |
+| Precisión agregada (6.020 tareas) | 77,94 % | 78,07 % | -0,13 pp (p = 0,7624) |
+| Precisión agregada (mayoría 3 jueces) | 78,21 % | 78,47 % | -0,26 pp |
+| MATH-500 | 98,20 % | 97,60 % | +0,60 pp |
+| TriviaQA | no disponible (solo delta) | no disponible | -0,65 pp (p = 0,275) |
+| PopQA (N=1.000, C=32) | 49,50 % | 48,30 % | +1,20 pp (p = 0,2513) |
+| PopQA Tier-1 (s_pop < 100) | 26,0 % | 24,0 % | +2,0 pp |
 
-Throughput medido en la variante FP8PLE (no en este checkpoint): 883,8 tok/s end-to-end y 1.063,6 tok/s en pico con TP=4 y PLE en VRAM. Para este checkpoint BF16-PLE no se publican cifras de throughput en la informacion disponible.
+Throughput y latencia por topología no están disponibles en el texto proporcionado; el autor remite a su guía externa para benchmarks de hardware (TP=1/2/4) y telemetría energética.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 23,28 GiB de pesos residentes en GPU (15,59 GiB expertos INT4 + 5,26 GiB densos + 1,60 GiB MTP + 0,83 GiB vision); 22,45 GiB solo texto con MTP, 21,68 GiB sin MTP, 20,85 GiB solo texto sin MTP.
-- La tabla PLE (38,15 GiB en BF16) debe residir en RAM de sistema o NVMe: se recomiendan >= 64 GB de RAM en TP=1/2 y >= 96 GB en TP=4, o mmap desde NVMe con 0 GiB de VRAM.
-- GPU recomendadas: una sola GPU de 32 GB basta con offloading de PLE; en multi-GPU, TP=2/4 con >= 32 GiB por tarjeta. Cabe en consumer GPU de 32 GB (por ejemplo, RTX 5090) solo con offloading de PLE; no cabe en GPUs de 24 GB sin ese offloading.
-- Opciones de despliegue: vLLM >= 0.35 (con PR Qwen4 #71659; en Intel XPU tambien PRs #61607 y #64925/#64926, auto-round-lib >= 0.17.0 y `--enforce-eager`), SGLang (PR #55220 y correccion del prefijo VL en `auto_round.py`), y Transformers >= 5.0 con auto-round >= 0.18.0, accelerate y PR #51715 para offload a CPU.
-- Carga ingenua con `device_map="cuda:0"` en Transformers provoca OOM porque intenta meter los 61,44 GiB en VRAM.
-- Latencia y throughput de este checkpoint: no disponibles en la informacion proporcionada.
+- VRAM estimada: 23,28 GiB de pesos GPU-residentes (15,59 GiB expertos INT4 + 5,26 GiB densas/atención/Gated Residual + 1,60 GiB MTP BF16 + 0,83 GiB visión BF16); reducible a 22,45 GiB en modo solo texto con MTP.
+- La tabla PLE (38,15 GiB en BF16) se mantiene en RAM de host (≥ 64 GB en TP=1/2, ≥ 96 GB en TP=4 recomendado) o mmap desde NVMe (0 GiB de VRAM).
+- GPU recomendadas: una GPU de 32 GB con offloading de PLE; AMD MI300X (gfx942) para Transformers; Intel XPU con PRs específicos y `--enforce-eager`.
+- Cabe en GPU consumer de 32 GB (por ejemplo, RTX 5090 o similar) con offloading de PLE en host RAM; no cabe en GPUs de 24 GB sin offloading adicional.
+- Opciones de despliegue: vLLM (≥ 0.35 / nightly con PR #71659), SGLang (PR #55220 más corrección del prefijo VL en `auto_round.py`), Transformers (≥ 5.0 con soporte Qwen4, `auto-round>=0.18.0`, `accelerate` y PR #51715 para offload de CPU en una sola GPU).
+- Latencia y throughput: no disponibles en el texto proporcionado (el autor remite a su guía externa).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | PLE | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Este checkpoint (BF16-PLE) | 56,82B logicos | no disponible | INT4 W4A16 G128 + BF16 PLE | BF16, 38,15 GiB | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B-W4A16-G128-AutoRound-FP8PLE | 56,82B logicos | no disponible | INT4 W4A16 G128 + FP8 PLE | FP8 E4M3, 19,07 GiB | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B-W4A16-G128-AutoRound-INT4PLE-G32 | 56,82B logicos | no disponible | INT4 W4A16 G128 + INT4 PLE G32 | INT4 asim, 11,92 GiB | Apache 2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B (base) | 56,82B logicos | no disponible | BF16 sin cuantizar | BF16 | Apache 2.0 | Hugging Face |
+| Modelo | Parámetros | Cuantización | Footprint | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este checkpoint (W4A16-G128, PLE BF16) | 56,82B lógicos (35B MoE) | INT4 expertos + PLE BF16 | 61,44 GiB disco; 23,28 GiB VRAM | apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B-W4A16-G128-AutoRound-FP8PLE | 56,82B lógicos | INT4 expertos + PLE FP8 | 42,37 GiB disco | apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B-W4A16-G128-AutoRound-INT4PLE-G32 | 56,82B lógicos | INT4 expertos + PLE INT4-G32 | 35,21 GiB disco; 2,98 GiB/card PLE en TP=4 | apache-2.0 | Hugging Face |
+| Qwen/Qwen4-35B-A3B (base BF16) | 56,82B lógicos | BF16 | 105,84 GiB (según el autor) | apache-2.0 | Hugging Face |
 
-Las tres variantes comparten 23,28 GiB de pesos en GPU y difieren en el tamano y fidelidad de la tabla PLE: la version BF16 maximiza fidelidad y permite 680K-900K KV en 32 GiB/card; la FP8PLE reduce el checkpoint a 42,37 GiB y cabe en 32 GB de RAM en TP=1; la INT4PLE-G32 reduce a 35,21 GiB y es 3,20x mas pequena que la BF16. No se dispone de comparativas con modelos de otros fabricantes en la informacion proporcionada.
+Las tres variantes cuantizadas comparten el mismo backbone INT4 y difieren en el tratamiento de la PLE: BF16 (esta), FP8 (42,37 GiB) e INT4-G32 (35,21 GiB, requiere overlay Triton en SGLang). La variante INT4-G32 es la de menor footprint y mayor throughput en 4x B70 (1.467–1.642 tok/s según el autor).
 
 ## Limitaciones y advertencias
 
-- La model card reporta sangrado de idioma/escritura extranjera del 0,23%-0,30% global, concentrado en los 31 prompts IFEval libres no ingleses con Thinking OFF; el fenomeno ya aparece en el BF16 base (13/31 frente a 14/31), por lo que no es atribuible a la cuantizacion.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; la validacion con jueces LLM mitiga pero no elimina el riesgo.
-- La carga ingenua en una sola GPU con Transformers y `device_map="cuda:0"` produce OOM; es obligatorio usar offloading de PLE en vLLM o SGLang.
-- Requiere versiones muy concretas de motores (vLLM >= 0.35 con PR, SGLang con PR #55220 y parche del prefijo VL); sin ellas el modelo no funciona correctamente.
-- El offloading de PLE exige RAM de sistema abundante (>= 64 GB en TP=1/2, >= 96 GB en TP=4) o almacenamiento NVMe rapido; el rendimiento depende del ancho de banda de host.
-- Licencia Apache 2.0 permite uso comercial, pero el autor de la cuantizacion no ofrece garantias sobre el modelo base.
-- El modelo base Qwen4-35B-A3B no detalla en esta informacion sesgos conocidos, composicion del dataset ni contexto maximo oficial.
-- La fecha de creacion del repositorio (2026-12-04) y las referencias a versiones futuras de motores implican que el ecosistema de soporte puede cambiar.
+- La tabla PLE en BF16 exige 38,15 GiB adicionales en RAM de host o NVMe; sin offloading, cargar el modelo completo en una sola GPU provoca OOM.
+- El footprint en disco es de 61,44 GiB, considerablemente mayor que las variantes FP8PLE e INT4PLE-G32.
+- La auditoría del autor detecta sangrado de idioma/escritura extranjera del 0,23 %–0,30 % en prompts IFEval no ingleses con thinking desactivado; el fenómeno ya existe en el BF16 base (13/31 frente a 14/31).
+- Riesgo de alucinación inherente a modelos de lenguaje; no hay datos específicos de tasa de alucinación en la información disponible.
+- Requiere versiones concretas de software (vLLM ≥ 0.35, SGLang con PR #55220, Transformers ≥ 5.0) y parches específicos; la incompatibilidad de versiones puede impedir el despliegue.
+- El soporte en Intel XPU requiere `--enforce-eager` y `auto-round-lib>=0.17.0`, con posibles limitaciones de rendimiento.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B.
+- Longitud de contexto no documentada en la información proporcionada; verificar antes de usos con ventanas largas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/chwar102145/Qwen4-35B-A3B-W4A16-G128-AutoRound
+- Hugging Face (este checkpoint): https://huggingface.co/chwar102145/Qwen4-35B-A3B-W4A16-G128-AutoRound
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Variante FP8PLE: https://huggingface.co/chwar102145/Qwen4-35B-A3B-W4A16-G128-AutoRound-FP8PLE
 - Variante INT4PLE-G32: https://huggingface.co/chwar102145/Qwen4-35B-A3B-W4A16-G128-AutoRound-INT4PLE-G32
-- Guia de benchmarks y estudio: https://xencorenexus.com/guides/qwen4-35b-a3b-int4-ple-g32-study-b70
+- Guía del autor (benchmarks de hardware): https://xencorenexus.com/guides/qwen4-35b-a3b-int4-ple-g32-study-b70
+- Benchmarks del autor: https://xencorenexus.com/benchmarks

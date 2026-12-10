@@ -49,21 +49,5 @@
   "renamed_to": "TULLUS/paligemma2-3b-lerobot-adapter",
   "renamed_at": "2026-11-14T04:28:29.782Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Nimiq Wallet",
-      "url": "https://wallet.nimiq.com/",
-      "snippet": "Nimiq Hub provides a unified interface for all Nimiq accounts, addresses, and contracts."
-    },
-    {
-      "title": "Nimiq Wallet",
-      "url": "https://wallet.nimiq.com/receive",
-      "snippet": "The easy, free and 100% self-custodial crypto-wallet."
-    },
-    {
-      "title": "Nimiq Wallet",
-      "url": "https://wallet.nimiq.com/disclaimer",
-      "snippet": "Nimiq only makes it easy for you, through a browser, to create, save, and access your information and interact with the blockchain. …"
-    }
-  ]
+  "sources": []
 }

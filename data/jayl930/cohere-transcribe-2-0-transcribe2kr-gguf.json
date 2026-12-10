@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Jayl930/cohere-transcribe-2.0-transcribe2kr-GGUF",
+  "slug": "jayl930-cohere-transcribe-2-0-transcribe2kr-gguf",
+  "author": "Jayl930",
+  "url": "https://huggingface.co/Jayl930/cohere-transcribe-2.0-transcribe2kr-GGUF",
+  "created_at": "2026-12-10T16:18:57.000Z",
+  "updated_at": "2026-12-10T16:22:13.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "ko"
+  ],
+  "tags": [
+    "gguf",
+    "ggml",
+    "transcribe2kr.cpp",
+    "korean",
+    "automatic-speech-recognition",
+    "ko",
+    "base_model:CohereLabs/cohere-transcribe-2.0",
+    "base_model:quantized:CohereLabs/cohere-transcribe-2.0",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 455945095,
+  "parameters_human": "455.9M",
+  "storage_bytes": 2789439360,
+  "storage_human": "2.8 GB",
+  "context_length": null,
+  "base_model": "CohereLabs/cohere-transcribe-2.0, CohereLabs/cohere-transcribe-2.0-nano",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,64 +2,55 @@
 
 ## Resumen
 
-DEBATE-kor-large es un modelo de clasificación de texto en coreano desarrollado por el usuario jongrock17, orientado a inferencia de lenguaje natural (NLI) binaria sobre texto político. Se inicializa desde el checkpoint `mlburnham/Political_DEBATE_DeBERTa_large_v1.1` —la variante DeBERTa-large del framework Political DEBATE— y se ajusta posteriormente sobre `jongrock17/PolNLI-kor`, una traducción y adaptación al coreano del corpus PolNLI. La cadena de adaptación declarada por el autor es Political DEBATE DeBERTa-large → PolNLI-kor → DEBATE-kor-large.
+DEBATE-kor-large es un modelo de inferencia de lenguaje natural (NLI) binaria especializado en texto político en coreano. Lo desarrolla jongrock17, investigador del Departamento de Ciencia Política y Relaciones Internacionales de la Universidad de Corea, y se construye inicializando el checkpoint original Political DEBATE DeBERTa-large (de mlburnham) y ajustándolo después sobre el conjunto PolNLI-kor, una traducción y adaptación al coreano de PolNLI.
 
-El modelo emplea una arquitectura DeBERTa-v2 large con 435.063.810 parámetros (aproximadamente 435 millones) y una cabeza de clasificación de dos etiquetas: `not_entailment` (0) y `entailment` (1). La longitud máxima de secuencia utilizada en la evaluación es de 256 tokens. No es un modelo generativo: es un encoder de clasificación, por lo que su salida son logits de dos clases sobre el par premisa-hipótesis.
+El modelo aborda la clasificación de pares premisa-hipótesis en dos clases: `entailment` (implicación) y `not_entailment` (no implicación), agrupando en esta última todos los casos de contradicción y neutralidad. Frente a la familia PolNLI-kor-RoBERTa, que parte de encoders KLUE-RoBERTa preentrenados en coreano, esta variante adapta directamente el checkpoint político original de DeBERTa, lo que permite comparar dos estrategias de adaptación transcultural sobre la misma tarea.
 
-Su relevancia radica en que explora una estrategia de adaptación distinta a la de la familia PolNLI-kor-RoBERTa: en lugar de partir de encoders preentrenados en coreano (KLUE-RoBERTa) y ajustarlos, transfiere directamente un checkpoint entrenado en inglés sobre discurso político y lo adapta al dominio político coreano. Los resultados publicados muestran que esta ruta de transferencia de dominio no supera agregadamente a las alternativas basadas en RoBERTa coreano, lo que constituye en sí mismo un hallazgo metodológico relevante para quien investiga adaptación cross-lingüe de modelos de lenguaje político.
+La relevancia del modelo es metodológica: sirve como pieza de investigación para medir la transferencia de un modelo político entrenado en inglés hacia el coreano y para analizar el rendimiento desagregado por tareas (extracción de eventos, discurso de odio, detección de postura y clasificación temática). Con 435 millones de parámetros y una ventana de evaluación de 256 tokens, es un encoder compacto orientado a clasificación, no a generación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DeBERTa-v2 large (encoder transformer, `DebertaV2ForSequenceClassification`) |
+| Arquitectura | Transformer encoder DeBERTa-v2 (DeBERTa-large) con cabeza de clasificación de secuencias |
 | Parametros totales | 435.063.810 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 256 tokens (longitud maxima usada en evaluacion; no se especifica el limite maximo del encoder) |
-| Tipos de cuantizacion | no disponible |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 256 tokens en evaluación (longitud máxima usada); límite nativo de DeBERTa no especificado en la información disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; sin variantes GGUF/AWQ/GPTQ documentadas) |
 | Idiomas soportados | coreano (ko) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Tarea | clasificacion de secuencias (NLI binaria) |
-| Etiquetas | 0 = `not_entailment`, 1 = `entailment` |
-| Modelo base | mlburnham/Political_DEBATE_DeBERTa_large_v1.1 |
-| Dataset de ajuste | jongrock17/PolNLI-kor |
-| Tamano del repositorio | 10,4 GB |
-| Libreria | transformers |
-| Metricas declaradas | accuracy, f1, matthews_correlation, roc_auc |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer DeBERTa-v2 en configuracion large, con 435 millones de parametros y una cabeza de clasificacion de dos salidas. La arquitectura DeBERTa-v2 introduce atencion desenredada (disentangled attention), en la que las representaciones de contenido y posicion se calculan por separado, y una mascara de decodificacion mejorada para el preentrenamiento. Sobre esta base, el procedimiento seguido por el autor es un ajuste supervisado adicional: se parte del checkpoint Political DEBATE de mlburnham —entrenado sobre discurso politico en ingles— y se ajusta sobre el conjunto PolNLI-kor, una traduccion y adaptacion al coreano de PolNLI.
+La arquitectura es un encoder DeBERTa-v2 de tamaño large con una cabeza de clasificación binaria sobre la representación del token especial. El punto de partida es `mlburnham/Political_DEBATE_DeBERTa_large_v1.1`, el checkpoint Political DEBATE original, entrenado para NLI sobre texto político en inglés. Sobre él se realiza un ajuste supervisado con el dataset `jongrock17/PolNLI-kor`, que contiene pares premisa-hipótesis en coreano derivados de cuatro tareas políticas: extracción de eventos, discurso de odio y toxicidad, detección de postura y clasificación temática.
 
-La tarea de entrenamiento es NLI binaria: dado un par premisa-hipotesis, predecir si la hipotesis se deriva de la premisa (`entailment`) o no (`not_entailment`), agrupando todos los casos de no implicacion en una unica clase. La model card no especifica el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF o DPO (no aplicables, por otra parte, a un encoder de clasificacion). La evaluacion se realiza sobre el conjunto de test completo de PolNLI-kor, con 15.366 pares premisa-hipotesis y una longitud maxima de 256 tokens.
-
-El aspecto metodologico mas destacable es la comparacion explicita entre dos estrategias de adaptacion al coreano: por un lado, la aproximacion con encoders preentrenados en coreano (KLUE-RoBERTa → NLI general coreano → PolNLI-kor) y, por otro, la transferencia directa del dominio politico (Political DEBATE → PolNLI-kor). El autor reporta que la segunda ruta rinde por debajo de la primera en agregado, pero con resultados heterogeneos por tarea.
+La formulación es de clasificación binaria: la etiqueta 1 corresponde a `entailment` y la 0 a `not_entailment`, que fusiona contradicción y neutralidad. No se documentan en la información disponible detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset ni el uso de RLHF o DPO, algo esperable en un encoder de clasificación. La innovación principal es la propia línea de adaptación: en lugar de partir de un encoder preentrenado en coreano, se transfiere directamente el modelo político en inglés, lo que permite aislar el efecto del ajuste supervisado frente al preentrenamiento lingüístico. La evaluación se realizó sobre el conjunto de test completo de PolNLI-kor con 15.366 pares y longitud máxima de 256 tokens.
 
 ## Capacidades
 
-- Clasificacion de inferencia de lenguaje natural (NLI) binaria sobre pares premisa-hipotesis en coreano.
-- Analisis de texto politico coreano: extraccion de eventos, deteccion de discurso de odio y toxicidad, deteccion de postura (stance detection) y clasificacion tematica.
-- Produccion de probabilidades calibradas por clase (`P(entailment)`), con metricas de calibracion reportadas (Brier score 0,1015 y ECE 0,0727).
-- Extraccion de representaciones de texto adecuadas para clasificacion descendente (ficha etiquetada para text-embeddings-inference).
-- No soporta generacion de texto, tool calling, function calling, razonamiento multi-paso, agentes, vision ni audio: es un encoder de clasificacion.
-- Capacidad multilingue limitada al coreano segun la ficha; no se declaran otros idiomas.
-- No dispone de modo de razonamiento explicito (thinking mode) ni de ventana de contexto extendida.
+- Clasificación de inferencia de lenguaje natural binaria en coreano: determina si una hipótesis se deduce de una premisa.
+- Análisis de texto político: extracción de eventos, discurso de odio y toxicidad, detección de postura y clasificación temática.
+- Puntuación de confianza calibrada: el modelo publica Brier Score (0,1015) y ECE (0,0727), lo que permite usar las probabilidades de salida en análisis cuantitativos.
+- Procesamiento de pares premisa-hipótesis con truncado a 256 tokens.
+- Integración con la librería transformers mediante `AutoModelForSequenceClassification` y `AutoTokenizer`.
+- Compatibilidad con text-embeddings-inference y endpoints compatibles, según las etiquetas del repositorio.
+- No soporta generación de texto, tool calling, agentes, visión ni audio: es un encoder de clasificación.
+- Capacidad multilingüe limitada al coreano; no se documenta rendimiento en otros idiomas.
 
 ## Casos de uso
 
-- Analisis de implicacion en discurso parlamentario: dado un fragmento de un debate o una proposicion de ley como premisa y una afirmacion resumida como hipotesis, el modelo determina si la afirmacion se sigue del texto original, util para verificar resumenes de intervenciones politicas.
-- Deteccion de postura en redes sociales coreanas: clasificar si un mensaje apoya o no una posicion politica expresada en una premisa, aprovechando el rendimiento reportado de 0,8477 de weighted F1 en la tarea de stance detection.
-- Moderacion de contenido y deteccion de toxicidad: el modelo alcanza 0,8867 de weighted F1 en la tarea de hate speech & toxicity, por lo que puede integrarse en pipelines de filtrado de comentarios en plataformas coreanas.
-- Clasificacion tematica de documentos politicos: con 0,8998 de weighted F1 en topic classification (su tarea mas fuerte), es adecuado para etiquetar automaticamente articulos de prensa, comunicados o programas electorales por area tematica.
-- Extraccion de eventos en textos informativos: la tarea de event extraction obtiene 0,8707 de weighted F1, lo que permite usar el modelo para validar si un evento descrito en una hipotesis aparece realmente en la noticia o documento fuente.
-- Investigacion en adaptacion cross-lingue: sirve como punto de comparacion controlado frente a adaptaciones basadas en KLUE-RoBERTa para estudiar el efecto de transferir un modelo de dominio politico en ingles a otro idioma.
-- Construccion de datasets etiquetados a gran escala: al proporcionar probabilidades calibradas, puede emplearse para preetiquetar pares premisa-hipotesis que despues se revisen manualmente, reduciendo el coste de anotacion.
-- Analisis de coherencia interna de programas electorales: comprobar si las propuestas concretas (hipotesis) se derivan de los principios generales declarados (premisa) en documentos de partido.
+- Medición de encuadres políticos: dado un par de frases (declaración de un político y afirmación de referencia), el modelo estima la probabilidad de implicación para construir indicadores cuantitativos de posición o encuadre en corpus parlamentarios coreanos.
+- Detección de discurso de odio y toxicidad: con un F1 ponderado de 0,8867 en esta tarea, puede integrarse como clasificador de segunda etapa que valide si una hipótesis tóxica se deduce del texto original, reduciendo falsos positivos de clasificadores simples.
+- Extracción de eventos políticos: con 0,8707 de F1 ponderado, permite verificar si una premisa (noticia o comunicado) implica una hipótesis estructurada del tipo "el gobierno presentó la ley al parlamento".
+- Análisis de postura en debates: aunque es la tarea más difícil para el modelo (0,8477 de F1 ponderado), sirve para clasificar si un fragmento respalda o no una proposición política en estudios de opinión y cobertura mediática.
+- Clasificación temática de documentos: su mejor resultado (0,8998 de F1 ponderado) lo hace adecuado para etiquetar automáticamente textos políticos por área temática mediante hipótesis plantilla.
+- Investigación en adaptación transcultural: como componente de experimentos que comparan la transferencia de modelos políticos en inglés a otros idiomas frente a encoders preentrenados localmente.
+- Filtrado y curación de datasets: usar la probabilidad de implicación para descartar pares inconsistentes en la construcción de corpus NLI políticos en coreano.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre el conjunto de test completo de PolNLI-kor (15.366 pares premisa-hipotesis):
+Evaluación sobre el test completo de PolNLI-kor (15.366 pares):
 
 | Metrica | Valor |
 |---|---:|
@@ -71,11 +62,10 @@ Evaluacion sobre el conjunto de test completo de PolNLI-kor (15.366 pares premis
 | MCC | 0,7440 |
 | AUROC | 0,9344 |
 | AUPRC | 0,9264 |
-| Brier score (menor mejor) | 0,1015 |
-| ECE (menor mejor) | 0,0727 |
-| N de test | 15.366 |
+| Brier Score (menor es mejor) | 0,1015 |
+| ECE (menor es mejor) | 0,0727 |
 
-Comparacion con modelos alternativos evaluados en el mismo conjunto:
+Comparativa publicada por el autor:
 
 | Modelo | Weighted F1 | IC 95% |
 |---|---:|---:|
@@ -84,65 +74,52 @@ Comparacion con modelos alternativos evaluados en el mismo conjunto:
 | PolNLI-kor-RoBERTa-large | 0,8946 | [0,8897; 0,8996] |
 | DEBATE-kor-large | 0,8750 | [0,8697; 0,8803] |
 
-Rendimiento desglosado por tarea:
+Rendimiento por tarea:
 
 | Tarea | N | Weighted F1 | Macro F1 | MCC |
 |---|---:|---:|---:|---:|
-| Event extraction | 2.864 | 0,8707 | 0,8704 | 0,7614 |
-| Hate speech & toxicity | 3.002 | 0,8867 | 0,8284 | 0,6729 |
-| Stance detection | 4.993 | 0,8477 | 0,8426 | 0,6855 |
-| Topic classification | 4.507 | 0,8998 | 0,8971 | 0,7996 |
+| Extracción de eventos | 2.864 | 0,8707 | 0,8704 | 0,7614 |
+| Discurso de odio y toxicidad | 3.002 | 0,8867 | 0,8284 | 0,6729 |
+| Detección de postura | 4.993 | 0,8477 | 0,8426 | 0,6855 |
+| Clasificación temática | 4.507 | 0,8998 | 0,8971 | 0,7996 |
 
-Comparacion pareada con PolNLI-kor-RoBERTa-base mediante test de McNemar con correccion de continuidad sobre los mismos 15.366 ejemplos:
-
-| Resultado pareado | Recuento |
-|---|---:|
-| RoBERTa-base acierta / DEBATE-kor-large falla | 1.276 |
-| DEBATE-kor-large acierta / RoBERTa-base falla | 739 |
-
-| Estadistico | Valor |
-|---|---:|
-| McNemar chi-cuadrado | 142,58 |
-| p-valor | 7,27 x 10^-33 |
+Comparación pareada con PolNLI-kor-RoBERTa-base (test de McNemar con corrección de continuidad, mismos 15.366 ejemplos): 1.276 casos en que RoBERTa-base acierta y DEBATE-kor-large falla, frente a 739 en el sentido inverso; χ² = 142,58, p = 7,27 × 10⁻³³.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (valores orientativos calculados a partir de los 435 millones de parametros; el autor no publica cifras): aproximadamente 1,8 GB en FP32, 0,9 GB en FP16/BF16 y 0,5 GB en INT8.
-- Cabe holgadamente en cualquier GPU de consumo: RTX 3060 (12 GB), RTX 4070, RTX 4090, e incluso en GPUs con 4 GB o menos si se usa FP16.
-- GPU de centro de datos (A100, H100, L40S, A10) sobredimensionadas para un modelo de este tamano; se usarian solo por agregacion de peticiones en lote.
-- Es viable la inferencia en CPU para cargas de baja concurrencia, dado el reducido numero de parametros.
-- Opciones de despliegue: transformers (`AutoModelForSequenceClassification`) de forma nativa; la ficha incluye la etiqueta `text-embeddings-inference` y `endpoints_compatible`, lo que indica compatibilidad con Hugging Face Inference Endpoints y TEI. Tambien es posible exportarlo a ONNX para servir con ONNX Runtime.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Nota sobre el repositorio: el tamano de 10,4 GB es muy superior al peso del modelo en FP32 (unos 1,8 GB), lo que sugiere que el repositorio incluye artefactos adicionales de entrenamiento (por ejemplo, estados de optimizador o checkpoints intermedios).
+- VRAM estimada en fp32: aproximadamente 1,7 GB para los 435 millones de parámetros, más overhead de activaciones y tokenizador; en la práctica, entre 2 y 3 GB.
+- VRAM estimada en fp16/bf16: alrededor de 0,9 GB de pesos, con un total práctico de 1,5 a 2 GB.
+- Cabe holgadamente en cualquier GPU de consumo: RTX 3060, RTX 4060, RTX 4090, así como en GPUs de datacenter (A100, H100) para despliegues de alto throughput.
+- También es viable en CPU para lotes pequeños, dado el tamaño moderado del encoder.
+- Opciones de despliegue: transformers con `AutoModelForSequenceClassification`, text-embeddings-inference (etiqueta del repositorio), endpoints compatibles y servidores de inferencia basados en ONNX o TorchScript previa conversión.
+- No se documentan latencia ni throughput medidos en la información disponible.
+- El repositorio ocupa 10,4 GB, lo que sugiere la presencia de checkpoints de entrenamiento además de los pesos finales; conviene descargar solo los safetensors necesarios.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Weighted F1 (PolNLI-kor) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DEBATE-kor-large | 435 M | 256 tokens (evaluacion) | 0,8750 | no disponible | Hugging Face |
-| PolNLI-kor-RoBERTa-base | no disponible (RoBERTa-base, ~125 M) | no disponible | 0,9109 | no disponible | Hugging Face |
-| DEBATE-kor-base | no disponible (DeBERTa-base, ~140 M) | no disponible | 0,9000 | no disponible | Hugging Face |
-| PolNLI-kor-RoBERTa-large | no disponible (RoBERTa-large, ~355 M) | no disponible | 0,8946 | no disponible | Hugging Face |
+| DEBATE-kor-large | 435 M | 256 tokens en evaluación | 0,8750 | no disponible | Hugging Face |
+| DEBATE-kor-base | no disponible | no disponible | 0,9000 | no disponible | Hugging Face |
+| PolNLI-kor-RoBERTa-base | no disponible | no disponible | 0,9109 | no disponible | Hugging Face |
+| PolNLI-kor-RoBERTa-large | no disponible | no disponible | 0,8946 | no disponible | Hugging Face |
 
-Los tres modelos alternativos son adaptaciones coreanas del mismo corpus PolNLI-kor evaluadas por el propio autor. La diferencia clave es la estrategia de inicializacion: los dos modelos RoBERTa parten de encoders preentrenados en coreano (KLUE-RoBERTa), mientras que DEBATE-kor-base y DEBATE-kor-large parten del checkpoint Political DEBATE en ingles. En agregado, las alternativas basadas en RoBERTa coreano superan al modelo descrito, aunque este destaca en clasificacion tematica.
+Los tres modelos comparables pertenecen al mismo proyecto de adaptación al coreano y comparten tarea y dataset de evaluación. Llama la atención que las variantes base superen a las large en F1 agregado, lo que el autor atribuye a un rendimiento heterogéneo por tarea; DEBATE-kor-large solo destaca en clasificación temática.
 
 ## Limitaciones y advertencias
 
-- Rendimiento agregado inferior al de las alternativas comparadas: weighted F1 de 0,8750 frente a 0,9109 de PolNLI-kor-RoBERTa-base, con una diferencia estadisticamente significativa segun el test de McNemar (p = 7,27 x 10^-33).
-- La licencia no esta declarada en la ficha de Hugging Face ni en la model card. Antes de cualquier uso comercial es imprescindible contactar con el autor y verificar tambien la licencia del modelo base `mlburnham/Political_DEBATE_DeBERTa_large_v1.1` y del dataset PolNLI-kor.
-- Modelo restringido al coreano: no se declaran capacidades en otros idiomas, por lo que su uso fuera del coreano no esta respaldado.
-- Longitud de contexto de 256 tokens en evaluacion: los pares premisa-hipotesis que excedan esa longitud se truncan, con la consiguiente perdida de informacion.
-- Riesgo de alucinacion no aplicable en el sentido generativo (no produce texto libre), pero si existe riesgo de falsos positivos y falsos negativos en la clasificacion, especialmente en deteccion de postura, la tarea con peor rendimiento (0,8477 de weighted F1).
-- La calibracion no es perfecta: ECE de 0,0727 y Brier score de 0,1015 implican que las probabilidades no deben interpretarse como certezas absolutas sin recalibracion en el dominio de destino.
-- Sesgos potenciales heredados del entrenamiento: al derivar de un corpus de discurso politico en ingles y de una traduccion automatica o adaptacion al coreano, pueden propagarse sesgos politicos y de traduccion del material original.
-- Rendimiento heterogeneo por tarea: el autor advierte que el modelo puede ser util como componente en analisis de texto politico, pero su rendimiento debe validarse en nuevos dominios, generos o periodos temporales.
-- El modelo es un encoder de clasificacion, no un generador: no puede emplearse para tareas de generacion, dialogo, agentes ni razonamiento multi-paso.
-- La fecha de creacion registrada (2026-09-27) y el bajo numero de descargas (0) sugieren un modelo muy reciente y con escasa validacion independiente por parte de la comunidad.
+- Rendimiento agregado inferior a DEBATE-kor-base y a ambas variantes RoBERTa en el test de PolNLI-kor, con una diferencia pareada estadísticamente significativa frente a PolNLI-kor-RoBERTa-base.
+- La formulación binaria fusiona contradicción y neutralidad en `not_entailment`, por lo que no distingue entre ambos casos.
+- Entrenado y evaluado solo en coreano y en dominio político; el rendimiento puede degradarse en otros géneros, dominios o periodos temporales, como advierte el propio autor.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de clasificaciones erróneas con alta confianza en textos fuera de distribución; el ECE de 0,0727 indica una calibración razonable pero no perfecta.
+- No se documentan sesgos específicos, aunque al operar sobre texto político y discurso de odio puede heredar sesgos presentes en el corpus de entrenamiento y en el checkpoint original en inglés.
+- Licencia no disponible: debe verificarse antes de cualquier uso comercial, ya que la licencia del modelo base y la del ajuste pueden imponer restricciones.
+- Ventana de 256 tokens: los documentos largos requieren segmentación previa.
+- No es un modelo generativo ni soporta tool calling; no debe emplearse para tareas conversacionales.
+- El tamaño del repositorio (10,4 GB) incluye artefactos de entrenamiento; conviene revisar qué ficheros se descargan.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jongrock17/DEBATE-kor-large
-- Modelo base: https://huggingface.co/mlburnham/Political_DEBATE_DeBERTa_large_v1.1
-- Dataset de adaptacion: https://huggingface.co/datasets/jongrock17/PolNLI-kor
-- Coleccion DEBATE-kor: https://huggingface.co/collections/jongrock17/debate-kor
-- Paper de referencia DEBATE (benchmark de agentes LLM en debate multi-agente, contexto relacionado): https://arxiv.org/html/2510.25110v1
+- Dataset PolNLI-kor: https://huggingface.co/datasets/jongrock17/PolNLI-kor
+- Modelo base Political DEBATE DeBERTa-large: https://huggingface.co/mlburnham/Political_DEBATE_DeBERTa_large_v1.1

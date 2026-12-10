@@ -27,9 +27,9 @@
     "text-generation-inference",
     "region:us"
   ],
-  "likes": 20,
+  "likes": 21,
   "downloads_30d": 5864,
-  "trending_score": 18,
+  "trending_score": 19,
   "parameters": 395158784,
   "parameters_human": "395.2M",
   "storage_bytes": 790613217,

@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Bartu0nder/longcot-qwen2.5-0.5b-lora-d3-t2",
+  "slug": "bartu0nder-longcot-qwen2-5-0-5b-lora-d3-t2",
+  "author": "Bartu0nder",
+  "url": "https://huggingface.co/Bartu0nder/longcot-qwen2.5-0.5b-lora-d3-t2",
+  "created_at": "2026-12-09T09:38:25.000Z",
+  "updated_at": "2026-12-10T17:37:39.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "research",
+    "math",
+    "en",
+    "dataset:open-r1/OpenR1-Math-220k",
+    "arxiv:2412.15115",
+    "base_model:Qwen/Qwen2.5-0.5B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-0.5B-Instruct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 140815952,
+  "storage_human": "141 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,83 +2,95 @@
 
 ## Resumen
 
-LFM2.5-Audio-1.5B es un modelo multimodal de audio y lenguaje desarrollado originalmente por Liquid AI, que combina un backbone de texto híbrido con un encoder de audio y un decodificador TTS en una única pila de inferencia. Esta ficha concreta corresponde a la versión empaquetada por la comunidad litert-community para el runtime LiteRT-LM de Google, con artefactos precompilados en formato `.litertlm` y subgrafos `.tflite` optimizados para ejecución en dispositivos de borde (móviles, NPUs y TPUs integradas).
+LFM2.5-Audio-1.5B es un modelo multimodal de audio y lenguaje desarrollado originalmente por Liquid AI, orientado a tareas de voz a voz (speech-to-speech) y audio a audio. Combina un backbone de texto hibrido LFM2.5-1.2B de 16 capas con un codificador de audio NeMo FastConformer de 17 capas y un decodificador TTS basado en un RQ-Transformer Depthformer de 6 capas y 8 codebooks, seguido de un vocoder neuronal ISTFT a 24 kHz. El resultado es un modelo capaz de transcribir, comprender y generar habla de forma nativa en un unico pipeline.
 
-El modelo resuelve el problema de la conversación de voz a voz (speech-to-speech) y la síntesis de voz en local, sin depender de la nube. Su arquitectura integra un transformer de texto de 16 capas (1.200 millones de parámetros, con convoluciones cortas con compuerta y atención GQA global), un encoder NeMo FastConformer de 17 capas que procesa PCM a 16 kHz, y un decodificador TTS RQ-Transformer de 6 capas con vocoder ISTFT a 24 kHz. Todo ello cabe en un paquete de entre 1,45 GB y 2,57 GB según el backend.
+La ficha que nos ocupa no es el modelo original, sino la version empaquetada por la comunidad litert-community para el runtime LiteRT-LM de Google AI Edge. Se distribuye en formato `.litertlm` y `.tflite`, con variantes compiladas AOT (ahead-of-time) para CPU portable (XNNPACK), TPU Google Tensor G6, NPU Qualcomm Snapdragon SM8850 (Hexagon HTP v81) y CPU Samsung Exynos 2600. El objetivo es el despliegue en dispositivos edge y moviles con aceleracion NPU/TPU completa.
 
-La relevancia de esta versión radica en su offload completo a NPU: cada subgrafo dirigido a NPU compila en una sola partición `DISPATCH_OP` sin operaciones de fallback a CPU, verificado en Qualcomm Snapdragon SM8850 (Hexagon HTP v81), Google Tensor G6 TPU y CPU Samsung Exynos 2600. Esto permite inferencia de audio de baja latencia en hardware móvil de consumo.
+La relevancia actual radica en que demuestra un caso real de offload total a NPU de un modelo multimodal (texto, audio y TTS) en una sola particion `DISPATCH_OP`, sin operaciones de fallback en CPU, con fidelidad numerica verificada en silicio. Esto lo convierte en una referencia practica para quien quiera llevar speech-to-speech a moviles Android de gama alta sin depender de la nube.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Multimodal audio-lenguaje: backbone de texto híbrido LFM2.5-1.2B (16 capas: 10 convoluciones cortas con compuerta + 6 capas GQA globales), encoder NeMo FastConformer (17 capas) + adaptador MLP fp16, decodificador TTS RQ-Transformer Depthformer (6 capas, 8 codebooks) + vocoder ISTFT 24 kHz |
-| Parámetros totales | No disponible de forma agregada; el backbone de texto es de 1.200 millones y el modelo se comercializa como 1.5B |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 2.048 tokens de caché KV; ventana de audio de 20,48 s por procesamiento del encoder |
-| Tipos de cuantización | int8 (pesos externalizados `dynamic_wi8_afp32`), fp16 y bfloat16 según backend |
-| Idiomas soportados | Inglés (en) |
-| Licencia | lfm1.0 (licencia "other" en Hugging Face) |
-| Formato de pesos | `.litertlm` (LiteRT-LM) y `.tflite` (LiteRT) |
+| Arquitectura | Multimodal audio-lenguaje: backbone de texto hibrido LFM2.5-1.2B (10 convoluciones cortas con gating, 6 capas GQA globales) + encoder de audio NeMo FastConformer (17 capas) + adaptador MLP fp16 + TTS RQ-Transformer Depthformer (6 capas, 8 codebooks) + vocoder neuronal ISTFT 24 kHz |
+| Parametros totales | No disponible de forma explicita; el backbone de texto es de 1,2B y el conjunto se distribuye como paquetes de 1,47 GB (CPU), 1,61 GB (SM8850) y 2,57 GB (Tensor G6) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 2.048 tokens de cache KV en los paquetes `.litertlm`; ventana de audio de 20,48 s por 256 tokens de audio |
+| Tipos de cuantizacion | int8 (pesos externalizados `dynamic_wi8_afp32` en CPU), fp16 en encoder de audio y adaptadores, bfloat16 en TPU Tensor G6, int8 directo en embedder de tokens |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | lfm1.0 (marcada como `other` en Hugging Face, con `license_name: lfm1.0`) |
+| Formato de pesos | `.litertlm` (paquete LiteRT-LM) y `.tflite` (subgrafos LiteRT independientes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina tres componentes en una pila única. El backbone de texto es un transformer híbrido de 16 capas con dimensión oculta 2048 y vocabulario de 65.536 tokens: 10 capas usan convoluciones cortas con compuerta y 6 capas usan atención global con GQA (grouped-query attention). El encoder de audio es un NeMo FastConformer de 17 capas que convierte PCM a 16 kHz en 256 tokens de audio por ventana de 20,48 s, con pre-énfasis 2D, matmul de validez triangular superior estática y log-mel de doble ganancia. Un adaptador MLP en fp16 conecta el encoder con el backbone de texto.
+El modelo original es un sistema multimodal de tres componentes encadenados. El backbone de texto es un transformer hibrido LFM2.5-1.2B de 16 capas, con 10 capas de convolucion corta con gating y 6 capas de atencion global con GQA, hidden de 2.048 y vocabulario de 65.536 tokens. El encoder de audio es un NeMo FastConformer de 17 capas que procesa PCM a 16 kHz y produce 256 tokens de audio por ventana de 20,48 s, con pre-enfasis 2D, matmul de validez triangular superior estatica y log-mel de doble ganancia. La salida del encoder pasa por un adaptador MLP en fp16 hacia el backbone. La generacion de voz la realiza un RQ-Transformer Depthformer de 6 capas y 8 codebooks que predice codigos RVQ, que un vocoder neuronal ISTFT a 24 kHz convierte en waveform PCM con overlap-add de medio salto de 8 vias y sin `TRANSPOSE_CONV`.
 
-La parte de síntesis de voz consta de un decodificador RQ-Transformer Depthformer de 6 capas con 8 codebooks que opera en 8 pasos (`step_idx` de 0 a 7) y genera logits de codebook de forma `[1, 1, 2049]`, seguido de un vocoder neuronal ISTFT a 24 kHz que transforma códigos RVQ `[1, 8, 64]` en una forma de onda PCM `[1, 122880]` mediante overlap-add de medio salto en 8 vías, sin operaciones `TRANSPOSE_CONV`.
+El empaquetado de litert-community no reentrena el modelo: cuantiza y compila los subgrafos para LiteRT-LM. Destaca la estrategia de fidelidad numerica: todos los productos punto int8 pre-escala estan acotados a `<= 65.504` (maximo de fp16) mediante reescalados exactos potencia de dos en pesos y activaciones, se usan `PlainRMSNorm` y `PlainLayerNorm`, y se aplican suelos de log-mel de doble ganancia `>= 2^-14` (`6,103515625e-5`) para evitar `NaN` por flush-to-zero de fp16 en Hexagon HTP. El embedder de tokens es int8 directo (`embedder_direct.tflite`) sin `DEQUANTIZE`, y el adaptador de modalidad va en fp16. En SM8850 y Tensor G6, todos los subgrafos objetivo (`tf_lite_prefill_decode`, `tf_lite_audio_encoder_hw` y los tres `speech/*`) compilan a una unica particion `DISPATCH_OP` con cero operaciones en CPU.
 
-La innovación técnica principal de este empaquetado es el offload completo a NPU: cada subgrafo dirigido a NPU compila en una sola partición `DISPATCH_OP` con cero operaciones de fallback a CPU, tanto en Qualcomm SM8850 HTP v81 como en Google Tensor G6 TPU. Para garantizar la fidelidad numérica en int8, todos los productos escalares prescala se acotan a un máximo de 65.504 (máximo de fp16) mediante reescalados de pesos y activaciones en potencias de dos exactas, se emplean `PlainRMSNorm` y `PlainLayerNorm`, y se aplican suelos de log-mel de doble ganancia de al menos 2^-14 (6,103515625e-5) para evitar `NaN` por flush-to-zero de fp16 en Hexagon HTP. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Conversión de voz a voz (speech-to-speech) en inglés, con entrada PCM a 16 kHz y salida de audio a 24 kHz.
-- Reconocimiento y comprensión de audio mediante el encoder FastConformer.
-- Generación de voz (TTS) con vocoder neuronal integrado.
-- Procesamiento multimodal audio-lenguaje en una sola pila de inferencia.
-- Ejecución en dispositivo (on-device) con offload a NPU y TPU.
-- Soporte de cuantización int8 con fidelidad numérica verificada en silicio.
-- No se ha documentado soporte de tool calling, function calling ni razonamiento multi-paso en la información disponible.
-- Capacidades multilingües limitadas al inglés.
+- Reconocimiento de voz (ASR) y comprension de audio: el encoder FastConformer procesa PCM a 16 kHz en ventanas de 20,48 s.
+- Generacion de voz (TTS): sintesis a 24 kHz mediante Depthformer y vocoder neuronal ISTFT.
+- Conversacion speech-to-speech: pipeline completo de audio de entrada a audio de salida.
+- Generacion de texto y razonamiento: heredados del backbone LFM2.5-1.2B.
+- Procesamiento multimodal audio-lenguaje: el adaptador MLP alinea embeddings de audio con el espacio del backbone de texto.
+- Ejecucion on-device con aceleracion NPU/TPU: offload del 100% en Qualcomm SM8850 HTP v81 y Google Tensor G6 TPU.
+- Soporte de CPU portable via XNNPACK en arm64 (Android, Linux, macOS).
+- No se documenta soporte de tool calling, function calling ni modo thinking en la informacion disponible.
+- Capacidad multilingue limitada al ingles segun la model card.
 
 ## Casos de uso
 
-- Asistentes de voz en móvil sin conexión: el paquete `.litertlm` para Qualcomm SM8850 o Tensor G6 permite conversación de voz a voz local con offload completo a NPU, eliminando la latencia de red y la dependencia de la nube.
-- Lectura de textos en voz alta en aplicaciones de accesibilidad: el decodificador TTS y el vocoder ISTFT a 24 kHz generan audio de forma local en el dispositivo, adecuado para lectores de pantalla y aplicaciones para personas con discapacidad visual.
-- Transcripción y respuesta hablada en asistentes de conducción: la ventana de audio de 20,48 s y el procesamiento en NPU permiten interacciones de voz manos libres con baja latencia en el vehículo.
-- Traducción y doblaje de voz en tiempo real en inglés: el pipeline audio-a-audio puede recibir voz y devolver voz sintetizada, útil en aplicaciones de comunicación.
-- Pruebas de concepto de investigación en modelos de audio de borde: los subgrafos `.tflite` independientes (projector, decoder, vocoder) permiten experimentar con cada etapa del pipeline TTS por separado en CPU o NPU.
-- Integración en dispositivos IoT y wearables: el paquete CPU/XNNPACK de 1,45 GB y los subgrafos de 50-100 MB permiten desplegar componentes de audio en hardware con recursos limitados.
-- Evaluación de fidelidad numérica en cuantización int8: los artefactos incluyen reescalados y suelos documentados, útiles para estudiar el comportamiento de NPUs Hexagon y TPUs Tensor en modelos de audio.
+- Asistentes de voz on-device en Android de gama alta: el paquete `LFM2.5-Audio-1.5B_Qualcomm_SM8850.litertlm` permite conversacion speech-to-speech completamente en NPU, sin enviar audio a la nube, adecuado para asistentes personales con requisitos de privacidad.
+- Subtitulado y transcripcion en tiempo casi real: el encoder FastConformer procesa ventanas de 20,48 s y genera 256 tokens de audio, lo que permite transcribir fragmentos de audio en streaming sobre el dispositivo.
+- Lectura de texto a voz para accesibilidad: el subgrafo TTS (Depthformer + vocoder a 24 kHz) puede integrarse en aplicaciones de lectura de pantalla o audiolibros con baja latencia y sin conexion.
+- Interfaces conversacionales en automocion o wearables: el empaquetado para Tensor G6 TPU (2,57 GB) encaja en dispositivos con ese SoC, habilitando dialogos por voz con contexto de 2.048 tokens.
+- Prototipado de pipelines de voz en edge: los subgrafos `.tflite` independientes (`tts_projector`, `tts_decoder`, `audio_vocoder`) permiten reutilizar solo la parte TTS o solo el encoder en aplicaciones que no necesiten el pipeline completo.
+- Investigacion en despliegue NPU: sirve como referencia reproducible de offload total a Hexagon HTP v81 y Tensor G6 TPU con fidelidad numerica verificada, util para estudiar tecnicas de cuantizacion int8/fp16 en silicio movil.
+- Traduccion o dictado por voz en ingles: al estar limitado al ingles, encaja en herramientas de dictado y comandos de voz para ese idioma en entornos sin conectividad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta verificacion de compilacion (offload del 100% en una particion `DISPATCH_OP` con cero operaciones en CPU en SM8850 y Tensor G6) y cotas de fidelidad numerica (productos punto int8 `<= 65.504`, suelos log-mel `>= 2^-14`), pero no cifras de calidad como WER, MMLU o MOS.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: el paquete CPU/XNNPACK ocupa 1,45 GB; el paquete Qualcomm SM8850, 1,60 GB; el paquete Google Tensor G6, 2,57 GB. Los subgrafos TTS individuales van de 49,3 MB a 269,3 MB.
-- GPUs y aceleradores recomendados: Qualcomm Snapdragon SM8850 (Hexagon HTP v81), Google Tensor G6 TPU, Samsung Exynos 2600 (CPU), y CPU arm64 en Android, Linux y macOS mediante XNNPACK.
-- Cabe en hardware de consumo: sí, está diseñado para dispositivos móviles y de borde; no se especifican requisitos para GPUs de escritorio.
-- Opciones de despliegue: runtime LiteRT-LM (`.litertlm`) y LiteRT (`.tflite`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/almacenamiento: los paquetes ocupan 1,47 GB (CPU int8), 1,61 GB (Qualcomm SM8850) y 2,57 GB (Google Tensor G6). El repo completo pesa 12,2 GB.
+- CPU portable: arm64 en Android, Linux y macOS con XNNPACK y pesos int8 externalizados `dynamic_wi8_afp32`; cache KV de 2.048.
+- NPU Qualcomm: Snapdragon SM8850 con Hexagon HTP v81, `vtcm_size=4`, encoder de audio nativo en fp16.
+- TPU Google: Tensor G6 (`SocModel.TENSOR_G6`), texto y audio en `half`/`bfloat16`.
+- CPU Samsung: Exynos 2600 (`s5e9965`) verificado con el paquete CPU.
+- No se documenta soporte para GPU de escritorio (A100, H100, RTX 4090) ni para CUDA; el objetivo es edge/movil.
+- Despliegue: runtime LiteRT-LM (`.litertlm`) y LiteRT (`.tflite`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento ni comparativas con otros modelos de audio de la misma categoría.
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Despliegue edge |
+|---|---|---|---|---|---|
+| LFM2.5-Audio-1.5B (litert-community) | Backbone 1,2B + encoder 17 capas + TTS | 2.048 tokens KV; ventana audio 20,48 s | Audio a audio, speech-to-speech, texto | lfm1.0 | LiteRT-LM, NPU/TPU movil |
+| LiquidAI/LFM2.5-Audio-1.5B (original) | Mismo modelo base | No disponible | Audio a audio | lfm1.0 | Formatos originales del autor |
+| Otros modelos speech-to-speech on-device | No disponible | No disponible | Audio | No disponible | No disponible |
+
+La informacion proporcionada no incluye datos de rendimiento de alternativas que permitan una comparacion cuantitativa; la comparativa se limita al empaquetado y la plataforma de despliegue.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta inglés; no se ha documentado cobertura multilingüe.
-- La ventana de audio está limitada a 20,48 s por procesamiento del encoder y la caché KV a 2.048 tokens.
-- No se han publicado datos de sesgos, alucinación ni evaluación de calidad del audio generado.
-- La licencia lfm1.0 ("other") puede imponer restricciones para uso comercial; es necesario revisar el archivo LICENSE antes de desplegar en producción.
-- Los artefactos están optimizados para silicios concretos (SM8850, Tensor G6, Exynos 2600); su uso en otros hardware requerirá recompilación o el paquete CPU genérico.
-- El offload completo a NPU depende de la versión del runtime LiteRT-LM y del firmware del dispositivo; no se garantiza en todas las configuraciones.
-- No se documenta soporte de tool calling ni de razonamiento multi-paso, lo que limita su uso como agente conversacional complejo.
+- Idioma: solo ingles (`en`); no se garantiza calidad en castellano ni en otros idiomas.
+- Licencia lfm1.0: es necesario revisar el archivo `LICENSE` para confirmar las condiciones de uso comercial, ya que la licencia se marca como `other`.
+- Contexto limitado: cache KV de 2.048 tokens y ventanas de audio de 20,48 s; conversaciones o audios mas largos requieren troceado y gestion externa.
+- Riesgo de alucinacion: como modelo generativo de lenguaje y audio, puede producir transcripciones o respuestas incorrectas, especialmente con audio ruidoso o acentos no vistos en entrenamiento.
+- Dependencia de hardware especifico: los paquetes AOT estan compilados para SM8850 y Tensor G6; en otros SoC hay que usar la variante CPU o recompilar.
+- Sesgos: no se documentan evaluaciones de sesgo en la informacion disponible.
+- Produccion: la verificacion reportada es de compilacion y fidelidad numerica, no de calidad de transcripcion o sintesis; faltan metricas como WER y MOS.
+- El repositorio tiene pocas descargas (222) y 0 likes en el momento de la consulta, lo que sugiere adopcion temprana.
 
 ## Enlaces
 
-- [Hugging Face: litert-community/LFM2.5-Audio-1.5B](https://huggingface.co/litert-community/LFM2.5-Audio-1.5B)
-- [Modelo base: LiquidAI/LFM2.5-Audio-1.5B](https://huggingface.co/LiquidAI/LFM2.5-Audio-1.5B)
-- [Repositorio LiteRT-LM (Google AI Edge)](https://github.com/google-ai-edge/LiteRT-LM)
-- [Repositorio LiteRT (Google AI Edge)](https://github.com/google-ai-edge/LiteRT)
+- Hugging Face (este empaquetado): https://huggingface.co/litert-community/LFM2.5-Audio-1.5B
+- Modelo base original: https://huggingface.co/LiquidAI/LFM2.5-Audio-1.5B
+- LiteRT-LM (runtime): https://github.com/google-ai-edge/LiteRT-LM
+- LiteRT (runtime): https://github.com/google-ai-edge/LiteRT
+- Licencia: archivo `LICENSE` dentro del repositorio de Hugging Face

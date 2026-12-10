@@ -2,50 +2,50 @@
 
 ## Resumen
 
-SpoomplesMaxx Catbird 26B-A4B es un ajuste fino (fine-tune) del modelo base google/gemma-4-26B-A4B, desarrollado por el usuario aimeri y publicado en Hugging Face. Se trata de un modelo de arquitectura MoE (Mixture of Experts) orientado especificamente a roleplay y escritura creativa, segun declara el autor en las etiquetas de la model card. El modelo cuenta con 25.805.936.206 parametros totales segun los pesos en safetensors, y su nombre sugiere unos 4B de parametros activos por token (A4B), aunque este dato no se confirma de forma explicita en la informacion disponible.
+SpoomplesMaxx Catbird 26B-A4B es un ajuste fino (finetune) del modelo google/gemma-4-26B-A4B, desarrollado por el usuario aimeri y publicado en Hugging Face. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con aproximadamente 25.806 millones de parámetros totales, orientado a generación de texto conversacional, roleplay y escritura creativa. El modelo se distribuye bajo licencia Apache 2.0 y está etiquetado como "heretic" y "abliterated", lo que indica que ha sido sometido a un proceso de eliminación de mecanismos de rechazo (refusal) para ampliar el rango de respuestas generadas.
 
-El modelo se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales, y esta pensado para generacion de texto conversacional en ingles. Su formato de prompt declarado es ChatML. La relevancia de esta ficha es limitada por la escasez de documentacion tecnica: la model card publicada no contiene especificaciones detalladas de entrenamiento, benchmarks ni instrucciones de uso mas alla de metadatos y una presentacion en HTML.
+El modelo hereda la base de Gemma 4, la familia de modelos abiertos de Google, y se presenta como un ajuste especializado en conversación y narrativa. Su formato de prompt es ChatML y su único idioma declarado es el inglés. El repositorio ocupa 83,3 GB en formato safetensors y cuenta con un volumen de descargas muy reducido (98 descargas y 1 like en el momento de la consulta), lo que sugiere un modelo de nicho, probablemente experimental o de uso personal.
 
-Es importante senalar que el modelo tiene 0 descargas y 0 likes en el momento de la consulta, fue creado y actualizado el 7 de diciembre de 2026, y no se han publicado resultados de evaluacion. Esta ficha se limita a reflejar los datos disponibles sin inferir informacion no confirmada.
+La relevancia de este modelo radica en su doble naturaleza: por un lado, es un ejemplo de ajuste fino sobre una arquitectura MoE moderna con un objetivo creativo muy concreto; por otro, su carácter "abliterated" lo convierte en un caso de estudio sobre los límites de la alineación y los riesgos asociados a la eliminación de salvaguardas. No se dispone de información pública sobre benchmarks ni sobre el proceso de entrenamiento más allá de lo declarado en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Mixture of Experts), basado en google/gemma-4-26B-A4B |
-| Parametros totales | 25.805.936.206 (segun safetensors) |
-| Parametros activos | no disponible (el nombre sugiere ~4B, sin confirmar) |
+| Arquitectura | Mixture of Experts (MoE), basada en google/gemma-4-26B-A4B |
+| Parametros totales | 25.805.936.206 (~25,8 mil millones) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo contiene safetensors; no se documentan GGUF ni otras) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en google/gemma-4-26B-A4B, un modelo de arquitectura Mixture of Experts de la familia Gemma 4. La nomenclatura "26B-A4B" indica aproximadamente 26 mil millones de parametros totales con unos 4 mil millones activos por token, si bien la model card no detalla la configuracion exacta de expertos ni el numero de capas. El ajuste fino realizado por aimeri esta orientado a roleplay y escritura creativa, segun las etiquetas declaradas.
+El modelo se basa en google/gemma-4-26B-A4B, un transformer con arquitectura Mixture of Experts. El sufijo "A4B" sugiere que, aunque el modelo contiene alrededor de 25,8 mil millones de parámetros totales, solo una fracción de ellos (presumiblemente unos 4 mil millones) se activa por token durante la inferencia, lo que reduce el coste computacional en comparación con un modelo denso del mismo tamaño. No obstante, la model card no detalla el número exacto de parámetros activos ni la configuración de los expertos (número de expertos, top-k de enrutamiento, etc.).
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens utilizados, la composicion de los datos ni si se aplicaron tecnicas de RLHF, DPO o similar. La model card no documenta innovaciones tecnicas adicionales ni cambios arquitectonicos respecto al modelo base. Toda la informacion de entrenamiento debe considerarse no disponible.
+El ajuste fino se ha realizado sobre la base de Gemma 4 con un enfoque orientado a roleplay y escritura creativa, empleando el formato de chat ChatML. Las etiquetas "heretic" y "abliterated" indican que el modelo ha sido modificado para eliminar o reducir los mecanismos de rechazo aprendidos durante el alineamiento original, probablemente mediante técnicas de abliteración (intervención en las direcciones de activación asociadas al rechazo). No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO en el ajuste. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con enfasis declarado en roleplay y escritura creativa.
-- Formato de prompt ChatML, segun la etiqueta de la model card.
-- Arquitectura MoE, que en teoria permite un equilibrio entre capacidad total y coste de inferencia por token.
-- Capacidades multilingues: limitadas al ingles segun el campo `language`.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Generación de texto conversacional y narrativo, con especial énfasis en roleplay y escritura creativa.
+- Soporte de conversaciones multi-turno mediante el formato de chat ChatML.
+- Capacidad de generar respuestas sin los filtros de rechazo habituales gracias al proceso de abliteración (con los riesgos que ello conlleva).
+- Generación de texto en inglés; no se declara soporte multilingüe.
+- No se documenta soporte de tool calling, function calling ni capacidades de agente.
+- No se documenta soporte de visión, audio ni modo de razonamiento explícito (thinking mode), a pesar de que la etiqueta "image-text-to-text" aparece en los tags de Hugging Face, lo que podría indicar capacidades multimodales heredadas de la base; sin embargo, la model card no las describe.
+- No se documentan capacidades de código, matemáticas o razonamiento formal más allá de lo que pueda heredar de Gemma 4.
 
 ## Casos de uso
 
-- Roleplay conversacional: el modelo esta ajustado especificamente para mantener personajes y conversaciones multi-turno, lo que lo hace adecuado para aplicaciones de entretenimiento y ficcion interactiva.
-- Escritura creativa asistida: generacion de relatos, dialogos y narrativa en ingles, aprovechando el ajuste fino orientado a este dominio.
-- Generacion de contenido para juegos de rol de mesa: el modelo puede interpretar personajes no jugadores y responder a las acciones del jugador en ingles.
-- Prototipado de chatbots de ficcion: util para desarrolladores que quieran experimentar con un modelo afinado para estilo narrativo antes de invertir en soluciones comerciales.
-- Investigacion sobre ajuste fino de modelos MoE: al ser un fine-tune de Gemma 4, sirve como caso de estudio de adaptacion de dominio sobre una arquitectura MoE.
-- Generacion de dialogos para guiones o podcasts de ficcion: el enfoque en escritura creativa permite producir intercambios conversacionales con tono consistente.
-- Experimentacion con prompts ChatML: util para probar formatos de conversacion estructurados en un modelo que declara ese formato.
+- Roleplay conversacional: el modelo está ajustado específicamente para mantener personajes y narrativas coherentes en conversaciones multi-turno, usando el formato ChatML para estructurar los turnos.
+- Escritura creativa asistida: generación de relatos, diálogos y ficción con un estilo menos restrictivo que el modelo base, adecuado para autores que buscan explorar temas sensibles sin filtros de rechazo.
+- Prototipado de chatbots de entretenimiento: su naturaleza abliterated permite simular conversaciones sin las respuestas evasivas típicas de modelos alineados, útil en entornos controlados de investigación sobre interacción.
+- Investigación sobre alineación y seguridad: sirve como caso de estudio para analizar cómo la abliteración afecta al comportamiento del modelo y qué riesgos introduce en comparación con la base Gemma 4.
+- Generación de contenido narrativo para juegos de rol de mesa: el modelo puede encarnar personajes no jugadores (NPC) con personalidad definida y responder de forma consistente a las acciones de los jugadores.
+- Experimentación con arquitecturas MoE en entornos de investigación: al ser un finetune de un MoE de ~26B, permite estudiar el comportamiento de modelos dispersos en tareas creativas con un coste de inferencia menor que un denso equivalente.
+- Generación de diálogos para guiones o borradores literarios: útil para producir variantes de escenas y explorar tonos narrativos diversos en inglés.
 
 ## Benchmarks y rendimiento
 
@@ -53,35 +53,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 51,6 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se requiere un nodo multi-GPU.
-- Cuantizacion: no se documentan versiones GGUF ni cuantizadas en el repo; el despliegue con cuantizacion requeriria convertir los safetensors manualmente.
-- GPU recomendadas: para precision completa, multiples A100 80GB o H100 80GB; no cabe en una unica GPU consumer en fp16.
-- Cabe en GPU consumer: no en precision completa; con cuantizacion agresiva (4 bits) podria aproximarse a los 13-15 GB, lo que permitiria su uso en RTX 4090 (24 GB) o similares, aunque no hay artefactos publicados que lo confirmen.
-- Opciones de despliegue: transformers (libreria declarada); vLLM, llama.cpp, Ollama o TGI no estan confirmados ni documentados para este modelo.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: con 25,8 mil millones de parámetros en precisión completa (FP16/BF16), se requieren aproximadamente 52 GB de VRAM solo para los pesos, más overhead de activaciones y caché KV. En cuantización de 8 bits, alrededor de 26 GB; en 4 bits, alrededor de 13-14 GB (estimaciones teóricas, no confirmadas por el autor).
+- GPU recomendadas: para FP16 se necesitan GPUs de clase数据中心 como A100 80GB, H100 80GB o múltiples RTX 4090/A6000. Para cuantización 4 bits, una RTX 4090 (24 GB) o RTX 3090 (24 GB) podría ser suficiente para los pesos, aunque el contexto disponible es desconocido.
+- Cabe en GPU de consumo: probablemente sí en cuantización 4 bits en GPUs con 24 GB o más, pero no se han publicado pesos cuantizados ni instrucciones de despliegue.
+- Opciones de despliegue: al estar en formato safetensors y usar la librería transformers, se puede desplegar con vLLM, TGI o transformers directamente. No se documentan integraciones con llama.cpp u Ollama, y al no haber pesos GGUF, su uso en esas herramientas requeriría conversión manual.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| aimeri/spoomplesmaxx-catbird-26B-A4B | 25,8B totales (MoE) | no disponible | apache-2.0 | Hugging Face, 0 descargas |
-| google/gemma-4-26B-A4B (base) | ~26B totales (MoE) | no disponible | no disponible en esta ficha | Hugging Face |
-| Alternativas de roleplay de tamano similar | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros totales | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| aimeri/spoomplesmaxx-catbird-26B-A4B | ~25,8B (MoE) | no disponible | Apache 2.0 | Hugging Face | Finetune abliterated para roleplay |
+| google/gemma-4-26B-A4B | ~25,8B (MoE) | no disponible | Apache 2.0 (presumible) | Hugging Face | Modelo base, alineado |
+| Modelos densos de ~7-8B para roleplay | ~7-8B | variable | variable | Hugging Face | Menor coste de inferencia, menor capacidad |
 
-No se dispone de datos de rendimiento comparativo ni de modelos de roleplay equivalentes verificables en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada. La comparativa se limita a parámetros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Documentacion muy escasa: la model card no incluye especificaciones de entrenamiento, contexto, benchmarks ni instrucciones de uso detalladas.
-- Idioma limitado al ingles; no se garantiza un comportamiento correcto en castellano u otros idiomas.
-- Riesgo de alucinacion inherente a los modelos generativos, agravado por la falta de evaluacion publicada.
-- Sesgos desconocidos: al no documentarse el dataset de ajuste fino, no es posible evaluar sesgos de genero, raza u otros.
-- Sin descargas ni validacion de la comunidad: 0 descargas y 0 likes en el momento de la consulta, lo que impide contrastar su calidad real.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Gemma puede tener terminos adicionales que conviene revisar antes de produccion.
-- No hay artefactos cuantizados publicados, lo que complica el despliegue en hardware modesto.
-- El nombre del modelo y la presentacion en HTML de la model card sugieren un proyecto experimental mas que un modelo listo para produccion.
+- El modelo ha sido sometido a abliteración, lo que elimina o reduce los mecanismos de rechazo; esto puede provocar la generación de contenido inapropiado, ofensivo o peligroso sin advertencia.
+- Riesgo elevado de alucinación, especialmente en tareas factuales, al estar optimizado para creatividad y no para precisión.
+- Solo soporta inglés; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
+- No se documentan la longitud de contexto ni el número de parámetros activos, lo que dificulta planificar el despliegue.
+- La licencia Apache 2.0 permite uso comercial, pero el carácter abliterated puede entrañar riesgos legales y reputacionales si se despliega en producción sin moderación adicional.
+- El volumen de descargas y likes es muy bajo (98 y 1 respectivamente), lo que sugiere que el modelo no ha sido ampliamente validado por la comunidad.
+- No se han publicado benchmarks ni evaluaciones de sesgos, por lo que se desconoce su comportamiento en dominios sensibles.
+- El repositorio es grande (83,3 GB), lo que puede dificultar su descarga y almacenamiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/aimeri/spoomplesmaxx-catbird-26B-A4B
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

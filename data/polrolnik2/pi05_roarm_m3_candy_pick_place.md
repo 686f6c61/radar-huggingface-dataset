@@ -2,87 +2,95 @@
 
 ## Resumen
 
-`polrolnik2/pi05_roarm_m3_candy_pick_place` es un modelo de visión-lenguaje-acción (VLA) desarrollado por polrolnik2, obtenido mediante fine-tuning del modelo base `lerobot/smolvla_base` con el framework LeRobot 0.6.2. El modelo está especializado en la tarea de recogida y colocación de caramelos (candy pick and place) con el brazo robótico RoArm-M3 de Waveshare, un manipulador de 5+1 grados de libertad basado en ESP32.
+pi05_roarm_m3_candy_pick_place es un modelo de visión-lenguaje-acción (VLA) obtenido por ajuste fino del checkpoint base `lerobot/pi05_base` sobre el conjunto de datos `rtrtwrw/roarm_m3_candy_pick_place`. Lo publica el usuario polrolnik2 y está pensado para controlar un brazo robótico RoArm M3 en una tarea concreta de recogida y colocación de caramelos. No es un modelo de propósito general: es una política robótica entrenada de extremo a extremo que mapea observaciones multimodales (tres cámaras RGB y un vector de estado) a un vector de acción de 6 dimensiones.
 
-El modelo integra percepción visual (dos cámaras: frontal y de muñeca), comprensión de instrucciones en lenguaje natural y generación de acciones motoras en un único pipeline. Con aproximadamente 4.140 millones de parámetros, se posiciona en la gama media de los modelos VLA, ofreciendo un equilibrio entre capacidad de razonamiento y requisitos de hardware accesibles. Su licencia Apache 2.0 permite uso comercial sin restricciones significativas.
+El modelo se ha entrenado con LeRobot 0.6.2 durante 30 000 pasos, con un tamaño de lote efectivo de 64 (4 por GPU, 4 GPU y 4 pasos de acumulación), precisión bfloat16 y semilla 1000. El repositorio ocupa 9,4 GB y contiene 4 143 404 816 parámetros en formato safetensors. La licencia es Apache 2.0, lo que facilita su reutilización y modificación.
 
-La relevancia de este modelo radica en su naturaleza de fine-tuning sobre un dataset específico de robótica, lo que demuestra el flujo de trabajo de adaptación de modelos VLA generalistas a tareas de manipulación concretas con hardware de bajo coste, un patrón cada vez más habitual en la comunidad de robótica open source.
+Su relevancia es acotada pero práctica: demuestra el flujo completo de ajuste fino de un VLA base sobre un hardware de bajo coste (RoArm M3) y un dataset pequeño y específico, sirviendo como plantilla reproducible para quien quiera adaptar pi0.5 a su propia celda robotizada. Al estar integrado en la librería LeRobot, la inferencia se resuelve con una única llamada a `from_pretrained`.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | SmolVLA (vision-language-action, basada en SmolVLM) |
-| Parametros totales | 4.143.404.816 (~4,14 B) |
-| Parametros activos | no disponible |
+| Arquitectura | Vision-language-action (VLA) pi0.5, política LeRobot |
+| Parámetros totales | 4 143 404 816 |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
+| Tipos de cuantización | no disponible (pesos entrenados en bfloat16) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Entrada visual | 3 cámaras RGB a 224x224 (`base_0_rgb`, `left_wrist_0_rgb`, `right_wrist_0_rgb`) |
+| Entrada de estado | vector de 32 dimensiones (`observation.state`) |
+| Salida de acción | vector de 6 dimensiones (`action`) |
+| Pasos de entrenamiento | 30 000 |
+| Lote efectivo | 64 (4 por GPU x 4 GPU x 4 acumulación) |
+| Precisión de política | bfloat16 |
+| Semilla | 1000 |
+| Checkpoint | `last` |
+| Framework | LeRobot 0.6.2 |
+| Tamaño del repositorio | 9,4 GB |
 
 ## Arquitectura y entrenamiento
 
-SmolVLA es una arquitectura de visión-lenguaje-acción que combina un codificador visual, un modelo de lenguaje y una cabeza de acción. El modelo base `lerobot/smolvla_base` fue fine-tuneado sobre el dataset `rtrtwrw/roarm_m3_candy_pick_place`, que contiene demostraciones humanas de tareas de recogida y colocación de caramelos con el brazo RoArm-M3. El entrenamiento se realizó con 30.000 pasos, batch size de 4, precisión bf16 y semilla 1000, guardando el checkpoint `last`.
+El modelo sigue la arquitectura pi0.5, un transformer de visión-lenguaje-acción que combina un codificador visual para las imágenes de cámara con un tronco lingüístico y una cabeza de acción que emite directamente comandos motores. En este ajuste fino se mantiene la estructura del checkpoint base `lerobot/pi05_base` y se especializa la cabeza de acción para un espacio de 6 grados de libertad, correspondiente al brazo RoArm M3. La entrada consta de tres flujos visuales (cámara base y dos cámaras de muñeca) más un vector de estado de 32 componentes; la salida es un vector de acción de 6 componentes.
 
-Un aspecto técnico relevante es el mapeo de claves de cámara: el dataset nombra sus cámaras como `front` y `wrist`, mientras que SmolVLA espera `camera1` y `camera2`. El entrenamiento utilizó un mapa de renombrado que debe replicarse en inferencia: `observation.images.front` se mapea a `observation.images.base_0_rgb` y `observation.images.wrist` a `observation.images.left_wrist_0_rgb`. No se dispone de información sobre el uso de RLHF, DPO u otras técnicas de alineación posteriores al fine-tuning supervisado.
+El entrenamiento se realizó sobre el dataset `rtrtwrw/roarm_m3_candy_pick_place` con 30 000 pasos, lote efectivo de 64 y precisión bfloat16, usando LeRobot 0.6.2. La model card no detalla el número de tokens, la composición del dataset ni si hubo etapas de RLHF o DPO; en el contexto de políticas robóticas tipo pi0.5, el ajuste suele ser supervisado sobre demostraciones teleoperadas, pero ese dato no se explicita. Un detalle técnico relevante es el mapa de renombrado de cámaras: el dataset original usa `observation.images.front` y `observation.images.wrist`, que se remapean a `observation.images.base_0_rgb` y `observation.images.left_wrist_0_rgb` respectivamente. Ese mismo mapa debe aplicarse en inferencia, o las observaciones no coincidirán con las que vio el modelo durante el entrenamiento.
 
 ## Capacidades
 
-- Control de brazo robótico: genera acciones de articulación para el RoArm-M3 a partir de observaciones visuales y comandos de lenguaje.
-- Percepción visual multi-cámara: procesa simultáneamente imágenes de cámara frontal y de muñeca para guiar la manipulación.
-- Tarea de pick and place: especializado en recoger objetos (caramelos) y colocarlos en posiciones objetivo.
-- Integración con LeRobot: compatible con la API de políticas de LeRobot (`SmolVLAPolicy.from_pretrained`), lo que facilita su despliegue en pipelines existentes.
-- Fine-tuning específico de dominio: adaptado a un dataset concreto de robótica, lo que mejora el rendimiento en esa tarea frente al modelo base generalista.
-- Capacidades de visión-lenguaje-acción: combina comprensión de instrucciones textuales con razonamiento visual para producir acciones motoras.
+- Control robótico de extremo a extremo para tareas de pick-and-place sobre un brazo RoArm M3.
+- Fusión de tres vistas RGB (cámara base y dos cámaras de muñeca) con un vector de estado propioceptivo de 32 dimensiones.
+- Generación de acciones continuas de 6 dimensiones a partir de observaciones multimodales.
+- Ejecución de la política entrenada específicamente para la tarea de recogida y colocación de caramelos del dataset `roarm_m3_candy_pick_place`.
+- Integración nativa con LeRobot mediante `get_policy_class("pi05")`.
+- No se documentan capacidades de tool calling, razonamiento multi-paso explícito, diálogo multilingüe ni modos de pensamiento; es una política motora, no un asistente conversacional.
 
 ## Casos de uso
 
-- Automatización de líneas de picking en entornos de laboratorio: el modelo puede controlar un brazo RoArm-M3 para clasificar pequeños objetos (caramelos) en contenedores, sustituyendo la programación manual de trayectorias por instrucciones en lenguaje natural.
-- Investigación en aprendizaje por imitación: sirve como punto de partida para estudiar la transferencia de políticas VLA entre distintos brazos robóticos o para experimentar con nuevos datasets de demostración.
-- Prototipado rápido de celdas robóticas: al integrarse con LeRobot, permite montar un sistema de manipulación funcional en horas, sin necesidad de escribir controladores de bajo nivel.
-- Educación en robótica y VLA: el RoArm-M3 es un hardware de bajo coste y el modelo está publicado con licencia abierta, lo que lo hace adecuado para cursos universitarios de robótica y aprendizaje automático.
-- Benchmarking de modelos VLA en hardware real: permite comparar el rendimiento de SmolVLA fine-tuneado frente al modelo base o frente a otras arquitecturas en una tarea física estandarizada.
-- Desarrollo de asistentes robóticos domésticos: la tarea de pick and place de objetos pequeños es un bloque funcional reutilizable en aplicaciones de robótica asistencial o de automatización del hogar.
+- Automatización de una celda de pick-and-place de laboratorio: el modelo recibe las tres vistas de cámara y el estado del brazo y emite las 6 acciones articulares para recoger un caramelo y depositarlo en la posición objetivo, sustituyendo la programación manual de trayectorias.
+- Reproducción de experimentos de investigación en VLA: sirve como referencia de ajuste fino de pi0.5 sobre un robot de bajo coste, permitiendo comparar hiperparámetros (30 000 pasos, lote efectivo 64, bfloat16) con otras variantes.
+- Base para transferencia a nuevas tareas: al estar bajo Apache 2.0 y en formato LeRobot, se puede reajustar con un dataset propio del mismo robot y un mapa de cámaras equivalente.
+- Validación de pipelines de datos robóticos: útil para comprobar que el remapeo de claves de cámara (`front` a `base_0_rgb`, `wrist` a `left_wrist_0_rgb`) y las formas de entrada (3x224x224, estado 32, acción 6) se respetan en la inferencia.
+- Docencia y demostraciones: el reducido número de descargas y la naturaleza acotada de la tarea lo hacen adecuado para prácticas de robótica con hardware asequible, mostrando el ciclo completo dataset-entrenamiento-despliegue.
+- Evaluación comparativa de políticas VLA: permite medir la tasa de éxito en una tarea concreta frente a políticas entrenadas desde cero o frente a otros ajustes de pi0.5 sobre el mismo dataset.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El modelo card no incluye métricas de evaluación como tasa de éxito en la tarea, precisión de agarre o tiempo de ejecución. Se recomienda a los usuarios realizar su propia evaluación sobre el dataset `rtrtwrw/roarm_m3_candy_pick_place` o en el hardware real.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye tasas de éxito, métricas de error de posición ni comparaciones cuantitativas con otras políticas sobre el dataset `roarm_m3_candy_pick_place`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 4,14 B parámetros en bf16, el peso del modelo ocupa aproximadamente 8,3 GB. Se recomienda un mínimo de 12 GB de VRAM para inferencia con margen para las activaciones y las imágenes de entrada.
-- GPU recomendadas: RTX 4070 Ti / 4080 / 4090 (16-24 GB), o GPUs de datacenter como A10G, L4 o A100. En cuantización de 8 bits podría ejecutarse en GPUs con 8-10 GB de VRAM, aunque no se han publicado pesos cuantizados.
-- Compatibilidad con GPU de consumo: sí, una RTX 4090 con 24 GB puede ejecutar el modelo en bf16 sin problemas. GPUs con 12 GB (RTX 4070, RTX 3060) podrían funcionar con cuantización o con batch size reducido.
-- Opciones de despliegue: LeRobot (vía `SmolVLAPolicy.from_pretrained`), que es el framework oficial de inferencia. No se ha confirmado compatibilidad con vLLM, llama.cpp u Ollama, dado que es un modelo de robótica con una interfaz de acciones específica.
-- Latencia y throughput: no disponible. La latencia dependerá del hardware, del tamaño de las imágenes de entrada y de la frecuencia de control requerida por el brazo robótico.
+- VRAM estimada para inferencia: con 4 143 404 816 parámetros en bfloat16, los pesos ocupan aproximadamente 8,3 GB; el repositorio completo son 9,4 GB, por lo que se necesita margen adicional para activaciones y buffers de las tres cámaras a 224x224.
+- GPU recomendadas: A100 o H100 para entrenamiento y evaluación por lotes; para inferencia en tiempo real de un único brazo, una RTX 4090 (24 GB) o RTX A6000 ofrecen holgura suficiente.
+- GPU de consumo: una RTX 3090 o RTX 4090 con 24 GB puede alojar los pesos en bfloat16; en tarjetas de 16 GB sería necesario recurrir a cuantización, que no está documentada para este checkpoint.
+- Opciones de despliegue: la vía prevista es LeRobot con `get_policy_class("pi05").from_pretrained(...)`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no están orientados a políticas de acción.
+- Latencia y throughput: no disponibles. Al tratarse de control robótico, la latencia de inferencia condiciona la frecuencia de control del brazo y debe medirse en el hardware final.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | Framework | Licencia |
-|---|---|---|---|---|
-| `polrolnik2/pi05_roarm_m3_candy_pick_place` | 4,14 B | Pick and place (RoArm-M3) | LeRobot | Apache 2.0 |
-| `lerobot/smolvla_base` | no disponible | VLA generalista | LeRobot | Apache 2.0 |
-| `makermods/pi05_metal_pick_place_lora` | no disponible | Pick and place de metal (LoRA) | LeRobot | no disponible |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| pi05_roarm_m3_candy_pick_place | 4 143 404 816 | no disponible | Pick-and-place RoArm M3 | Apache 2.0 | Hugging Face, 10 descargas |
+| `lerobot/pi05_base` | no disponible en la información proporcionada | no disponible | VLA base, propósito general | no disponible en la información proporcionada | Hugging Face (checkpoint base citado) |
+| Otras políticas LeRobot (ACT, Diffusion Policy) | no disponible | no disponible | Manipulación robótica | no disponible | Librería LeRobot |
 
-La comparativa directa con otros modelos VLA de la misma categoría no está disponible en la información proporcionada. El modelo base `lerobot/smolvla_base` es el punto de referencia natural para medir la mejora aportada por el fine-tuning. Existen otros fine-tunes de SmolVLA para tareas de pick and place (como el de makermods), pero no se dispone de datos de rendimiento comparativos.
+La comparación cuantitativa con alternativas no es posible con los datos disponibles: no se han publicado métricas de rendimiento para este checkpoint ni se dispone de especificaciones detalladas de los modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especialización limitada: el modelo está fine-tuneado exclusivamente para la tarea de candy pick and place con el RoArm-M3. Su rendimiento en otras tareas o con otros brazos robóticos no está garantizado.
-- Dependencia del mapeo de cámaras: es imprescindible replicar el mapeo de claves de cámara (`front` → `base_0_rgb`, `wrist` → `left_wrist_0_rgb`) en inferencia; un error en este paso produce fallos de ejecución.
-- Sin métricas de evaluación publicadas: no hay datos de tasa de éxito ni de robustez ante variaciones de iluminación, posición de objetos o ruido visual.
-- Riesgo de sobreajuste al dataset: con 30.000 pasos sobre un dataset específico, existe riesgo de que el modelo memorice las demostraciones en lugar de generalizar a configuraciones nuevas.
-- Sin soporte multilingüe documentado: no se especifican los idiomas soportados para las instrucciones en lenguaje natural.
-- Sin cuantizaciones publicadas: los pesos solo están disponibles en bf16, lo que limita el despliegue en hardware con poca VRAM.
-- Modelo sin mantenimiento activo: creado en agosto de 2026, con cero descargas y cero likes en el momento de la consulta, lo que sugiere que no ha sido validado por la comunidad.
+- Especialización extrema: la política está entrenada únicamente para la tarea de recogida y colocación de caramelos con un RoArm M3; no generaliza a otros objetos, posiciones o robots sin reajuste.
+- Dependencia del mapa de renombrado de cámaras: si en inferencia no se aplica el mapa `front` a `base_0_rgb` y `wrist` a `left_wrist_0_rgb`, las entradas no coincidirán con las del entrenamiento y el comportamiento será incorrecto.
+- Riesgo de sobreajuste al dataset: con un solo dataset y 30 000 pasos sobre un modelo de más de 4 000 millones de parámetros, es probable que el rendimiento caiga fuera de la distribución de posiciones, iluminación y fondos vistos en entrenamiento.
+- Sin métricas publicadas: no hay tasas de éxito ni curvas de evaluación, por lo que no se puede estimar la fiabilidad en producción sin una validación propia.
+- Idiomas y contexto: no disponibles; al ser una política motora, no debe evaluarse como modelo de lenguaje.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero el autor no ofrece garantías; conviene conservar los avisos de atribución y verificar las licencias del dataset y del checkpoint base.
+- Huella de memoria elevada: 9,4 GB de repositorio y pesos en bfloat16 limitan el despliegue en hardware de gama baja y complican la ejecución en el propio robot si este no dispone de GPU dedicada.
+- Adopción muy baja: 10 descargas y 0 likes en el momento de la consulta, sin evidencia de validación por terceros.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/polrolnik2/pi05_roarm_m3_candy_pick_place
 - Dataset de entrenamiento: https://huggingface.co/datasets/rtrtwrw/roarm_m3_candy_pick_place
-- Wiki del RoArm-M3 (Waveshare): https://www.waveshare.com/wiki/RoArm-M3
-- Página del producto RoArm-M3: https://www.waveshare.com/roarm-m3.htm
-- Repositorio GitHub de RoArm-M3: https://github.com/EffectsMachine/roarm-m3
-- Perfil del autor en Hugging Face: https://huggingface.co/polrolnik2/datasets
-- Modelo comparativo (makermods): https://huggingface.co/makermods/pi05_metal_pick_place_lora
+- Checkpoint base: https://huggingface.co/lerobot/pi05_base
+- Librería LeRobot: https://github.com/huggingface/lerobot

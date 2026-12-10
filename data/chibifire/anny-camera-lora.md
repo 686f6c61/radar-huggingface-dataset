@@ -2,88 +2,87 @@
 
 ## Resumen
 
-anny-camera-lora es un adaptador de bajo rango (LoRA) desarrollado por chibifire para el modelo de generación de imágenes OmniGen2. Su propósito es añadir control de cámara, específicamente el ángulo de azimuth, a las imágenes generadas por el modelo base. El adaptador se entrenó sobre el dataset propio `chibifire/anny-render-corpus`, compuesto por 95 imágenes de un único cuerpo, y se distribuye bajo licencia Apache-2.0.
+anny-camera-lora es un adaptador LoRA de control de cámara para el modelo generativo multimodal OmniGen2, desarrollado por el usuario chibifire. Su objetivo concreto es que la azimut de cámara especificada en el prompt condicione la vista generada en las imágenes de salida. Para ello se entrenó sobre renders del cuerpo humano sintético ANNY, un modelo de anatomía procedimental, de modo que el adaptador aprende a asociar instrucciones textuales de orientación con la perspectiva correspondiente.
 
-El autor es transparente sobre las limitaciones del adaptador: está claramente subentrenado. Las mediciones muestran que solo mejora la precisión del azimuth en las direcciones cardinales (0°, 90° y parcialmente 180°), mientras que en ángulos intermedios (45°, 135°) no detecta persona alguna y en 225°, 270° y 315° sigue fallando. La pendiente de recuperación frente a lo solicitado es de 0.04 a 0.10, lo que indica una correlación muy baja. No obstante, el adaptador sirve como prueba de concepto para el control geométrico mediante LoRA y como base para futuros entrenamientos con más datos.
+El adaptador no es un modelo autónomo: contiene únicamente los tensores de atención entrenados y requiere cargarse sobre el transformer de OmniGen2 mediante PEFT. El repositorio no incluye los pesos del modelo base, que debe descargarse por separado en la revisión concreta `df5dca8a981d74e6c3af214c145f5c735fe72367`.
 
-El adaptador pesa 19.52 MiB (304 tensores) y debe cargarse sobre una revisión específica de OmniGen2 (`df5dca8a981d74e6c3af214c145f5c735fe72367`), que también está espejada en un repositorio alternativo para garantizar su disponibilidad. Su utilidad práctica actual es limitada, pero documenta una metodología de evaluación basada en el ajuste del cuerpo ANNY a keypoints detectados.
+Es relevante como ejemplo de adaptación ligera y de bajo coste para dotar de control geométrico explícito a un modelo de difusión multimodal, aunque su propio autor advierte que está infraentrenado: ha aprendido las tres direcciones cardinales y presenta sobreajuste en el resto de ángulos, por lo que no ofrece control general de cámara. La licencia es Apache 2.0 y el repositorio ocupa 0.0 GB, lo que confirma que solo contiene el adaptador y su configuración.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (Low-Rank Adaptation) sobre OmniGen2, modelo de difusion |
-| Parametros totales | Adaptador: 304 tensores, 19.52 MiB; modelo base OmniGen2: no especificado |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (generacion de imagenes) |
-| Tipos de cuantizacion | bf16 (entrenamiento); no se indican cuantizaciones para inferencia |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adapter_model.safetensors); checkpoint FSDP de 14.8 GiB (no recomendado) |
+| Arquitectura | LoRA (PEFT) sobre el transformer de OmniGen2; adaptador de atención |
+| Parametros totales | no disponible (solo tensores de atención entrenados; el recuento no se publica) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base OmniGen2) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (los prompts de entrenamiento se basan en instrucciones de cámara; el idioma no se especifica) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 8 y alpha 8, aplicado únicamente a las capas de atención del modelo base (`to_k`, `to_q`, `to_v`, `to_out.0`). Se entrenó durante 200 pasos en una RTX 3090, con un tiempo total de 22 minutos. La configuración incluye batch de 1 con 8 pasos de acumulación, resolución de 256x256 píxeles, bf16, gradient checkpointing y optimizador AdamW de 8 bits. La pérdida descendió de 0.196 a 0.111.
+El adaptador es un LoRA PEFT que se inyecta en las capas de atención del transformer de OmniGen2, un modelo generativo multimodal de imagen. No modifica la arquitectura del modelo base ni añade módulos nuevos: solo ajusta matrices de bajo rango sobre las proyecciones de atención, lo que explica el tamaño prácticamente nulo del repositorio.
 
-El dataset de entrenamiento, `chibifire/anny-render-corpus`, contiene 95 imágenes de un único cuerpo, lo que explica el sobreajuste observado en las direcciones cardinales. No se proporcionan detalles adicionales sobre la composición del dataset ni sobre técnicas de alineación como RLHF o DPO. La innovación principal no está en la arquitectura, sino en la metodología de evaluación: el azimuth se mide ajustando el cuerpo ANNY a los keypoints detectados en la imagen generada, lo que permite cuantificar el error de orientación de forma objetiva.
+El entrenamiento se realizó sobre el dataset chibifire/anny-render-corpus, compuesto por renders del cuerpo ANNY con la azimut de cámara variada y descrita en el prompt. El código de entrenamiento está publicado en el repositorio de GitHub weftspun/anny-render-corpus y la metadata de citación en el fichero CITATION.cff. La evaluación descrita en la model card ajusta el cuerpo ANNY a keypoints detectados en la imagen generada y compara la azimut recuperada con la solicitada. No se documentan número de tokens, composición detallada del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Control de azimuth de cámara en generación de imágenes con OmniGen2, limitado a las direcciones cardinales 0°, 90° y parcialmente 180°.
-- Mejora la precisión en 0° (error de 10.4° a 6.2°) y en 90° (de 97.6° a 13.3°), según las mediciones del autor.
-- En 180° el error aumenta ligeramente (de 11.9° a 18.6°), lo que indica un comportamiento inconsistente.
-- No detecta personas en ángulos de 45° y 135°.
-- No ofrece control general de cámara; los ángulos 225°, 270° y 315° siguen fallando.
-- No soporta tool calling, agentes, razonamiento multi-paso ni otras capacidades propias de modelos de lenguaje; es un adaptador específico para generación de imágenes.
+- Control de azimut de cámara en la generación de imágenes mediante instrucciones en el prompt, limitado a las tres direcciones cardinales según el autor.
+- Generación de imágenes condicionada por texto, heredada del modelo base OmniGen2.
+- Integración como adaptador PEFT sobre el transformer de OmniGen2, cargable y descargable de forma independiente.
+- Evaluación geométrica mediante ajuste de keypoints y comparación de azimut recuperada frente a la solicitada.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión de entrada ni modo thinking.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Generación de imágenes con orientación fija en direcciones cardinales: el adaptador puede utilizarse para producir imágenes de un sujeto con la cámara orientada a 0°, 90° o 180° con mayor precisión que el modelo base, útil en entornos controlados donde solo se necesitan esos ángulos.
-- Prototipado de control geométrico en modelos de difusión: sirve como ejemplo de cómo un LoRA puede modificar propiedades espaciales de la generación, y como punto de partida para investigar métodos más robustos.
-- Evaluación de métricas de orientación: la metodología de ajuste del cuerpo ANNY a keypoints puede reutilizarse para medir el error de azimuth en otros adaptadores o modelos.
-- Base para entrenamientos futuros: el adaptador y su dataset pueden servir como semilla para entrenar un LoRA más completo con más datos y más ángulos.
-- Integración en pipelines de generación de contenido donde se requiera una orientación fija y conocida, como avatares o vistas de producto, siempre que se acepten las limitaciones actuales.
-- Investigación sobre adaptación de bajo rango: el repositorio documenta el proceso de entrenamiento y las limitaciones, lo que lo convierte en un caso de estudio para quienes trabajan en fine-tuning eficiente de modelos de difusión.
+- Prototipado de control de cámara en pipelines de generación de personajes: el adaptador permite solicitar vistas frontales, laterales o traseras de un cuerpo humano en el prompt, útil para explorar la viabilidad del control geométrico antes de invertir en un entrenamiento completo.
+- Generación de hojas de referencia de personajes: para las tres direcciones cardinales que el adaptador sí ha aprendido, se pueden producir vistas consistentes de un mismo cuerpo ANNY y usarlas como referencia en flujos de diseño de personajes.
+- Investigación en adaptadores de control geométrico: sirve como caso de estudio reproducible, con dataset y código de entrenamiento publicados, para analizar por qué un LoRA de bajo rango sobreajusta a ángulos concretos.
+- Evaluación de metodologías de medida de azimut: el pipeline de ajuste de keypoints y comparación de ángulos descrito puede reutilizarse para validar otros adaptadores de control de cámara.
+- Fines educativos y demostraciones: el tamaño mínimo del adaptador y su licencia Apache 2.0 permiten incluirlo en materiales docentes sobre PEFT y modelos de difusión sin coste de distribución.
+- Base para fine-tuning posterior: al estar publicado con código y dataset, puede servir como punto de partida para un entrenamiento más amplio con cobertura angular completa, corrigiendo el sobreajuste documentado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, etc.) porque no es un modelo de lenguaje. El autor proporciona una medición propia del error de azimuth, que se reproduce a continuación:
-
-| Azimuth solicitado | Error del modelo base | Error con el adaptador |
-| ---: | ---: | ---: |
-| 0 | 10.4° | 6.2° |
-| 90 | 97.6° | 13.3° |
-| 180 | 11.9° | 18.6° |
-| 45, 135 | incorrecto | no se detecta persona |
-| 225, 270, 315 | incorrecto | sigue incorrecto |
-
-La pendiente de recuperación frente a lo solicitado es de 0.04 a 0.10, lo que indica una correlación muy baja entre el ángulo pedido y el obtenido. Estos datos provienen de la model card del autor y no han sido verificados de forma independiente.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo describe cualitativamente el resultado de la evaluación propia: el adaptador aprende las tres direcciones cardinales y sobreajusta en el resto de ángulos, sin ofrecer cifras de error angular ni comparaciones numéricas.
 
 ## Requisitos de hardware
 
-- Entrenamiento: se realizó en una RTX 3090 (24 GB VRAM) en 22 minutos para 200 pasos, con resolución 256x256. No se requieren GPUs de gama alta para el entrenamiento de este adaptador.
-- Inferencia: el adaptador en sí es muy ligero (19.52 MiB), pero requiere cargar el modelo base OmniGen2, cuyo tamaño no se especifica. Se estima que OmniGen2 necesita al menos 8-16 GB de VRAM para inferencia, aunque este dato no está confirmado.
-- El adaptador se puede cargar con la librería PEFT de Hugging Face sobre el modelo base. No se mencionan opciones de despliegue como vLLM, llama.cpp u Ollama, ya que no es un modelo de texto.
-- No se dispone de datos de latencia o throughput.
+- VRAM estimada para inferencia: no disponible para el adaptador; depende enteramente del modelo base OmniGen2, cuyos requisitos no se detallan en la información proporcionada.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: carga mediante PEFT sobre el transformer de OmniGen2; descarga con `hf download` indicando la revisión del modelo base. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre otros adaptadores de control de cámara para OmniGen2 ni para modelos de difusión comparables. La única comparación posible es contra el modelo base sin el adaptador, que es la que se muestra en la tabla de benchmarks. Por tanto, la comparativa con alternativas de la misma categoría no está disponible.
+| Modelo | Tipo | Control de cámara | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| anny-camera-lora | LoRA sobre OmniGen2 | Parcial (3 direcciones cardinales) | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| OmniGen2 (base) | Modelo generativo multimodal | No nativo | no disponible | no disponible | no disponible en la informacion | Hugging Face |
+| Otros LoRA de control de cámara | Adaptadores PEFT | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de rendimiento ni de especificaciones de alternativas comparables en la información proporcionada, por lo que la comparación cuantitativa no está disponible.
 
 ## Limitaciones y advertencias
 
-- El adaptador está subentrenado: solo ha aprendido las direcciones cardinales 0°, 90° y parcialmente 180°, con sobreajuste en el resto de ángulos.
-- No ofrece control general de cámara; en ángulos intermedios (45°, 135°) no se detecta persona, y en 225°, 270° y 315° el error persiste.
-- La pendiente de recuperación (0.04-0.10) indica que la relación entre el ángulo solicitado y el obtenido es muy débil, por lo que no es fiable para uso en producción.
-- Depende de una revisión específica del modelo base OmniGen2 (`df5dca8a981d74e6c3af214c145f5c735fe72367`); si esa revisión desaparece, el adaptador no funcionará. Existe un espejo en `chibifire/omnigen2-base-df5dca8a` como respaldo.
-- El adaptador es inútil sin el modelo base; ambos deben cargarse juntos.
-- No se han documentado sesgos específicos, pero el entrenamiento con un único cuerpo y 95 imágenes limita la generalización a otras anatomías o estilos.
-- La licencia Apache-2.0 permite uso comercial, pero el autor advierte explícitamente de que el adaptador no está listo para producción.
+- Adaptador infraentrenado según su propio autor: solo generaliza a las tres direcciones cardinales y sobreajusta en ángulos intermedios; no constituye una solución de control general de cámara.
+- No funciona de forma autónoma: requiere el modelo base OmniGen2 en la revisión exacta `df5dca8a981d74e6c3af214c145f5c735fe72367`; otras revisiones pueden romper la compatibilidad.
+- Entrenado exclusivamente sobre renders del cuerpo ANNY: es previsible un mal rendimiento fuera de ese dominio de cuerpos sintéticos, aunque la model card no documenta pruebas al respecto.
+- Riesgo de alucinación y de inconsistencia geométrica inherente al modelo base, no cuantificado en la información disponible.
+- Sesgos conocidos: no documentados; al entrenarse sobre un único corpus sintético, pueden aparecer sesgos de dominio no evaluados.
+- Licencia Apache 2.0 permite uso comercial del adaptador, pero el uso del modelo base queda sujeto a los términos de OmniGen2, que no se detallan en la información proporcionada.
+- Idiomas soportados no especificados: no hay garantía de que las instrucciones de cámara funcionen en castellano u otros idiomas distintos del usado en el entrenamiento.
+- Sin métricas publicadas de error angular ni de fidelidad de generación: no es recomendable para producción sin una evaluación propia previa.
 
 ## Enlaces
 
 - Repositorio del adaptador: https://huggingface.co/chibifire/anny-camera-lora
-- Dataset de entrenamiento: https://huggingface.co/datasets/chibifire/anny-render-corpus
-- Código fuente: https://github.com/weftspun/anny-render-corpus
 - Modelo base OmniGen2: https://huggingface.co/OmniGen2/OmniGen2
-- Espejo del modelo base (revisión fijada): https://huggingface.co/chibifire/omnigen2-base-df5dca8a
+- Espejo del modelo base: https://huggingface.co/chibifire/omnigen2-base-df5dca8a
+- Dataset de entrenamiento: https://huggingface.co/datasets/chibifire/anny-render-corpus
+- Código de entrenamiento: https://github.com/weftspun/anny-render-corpus
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

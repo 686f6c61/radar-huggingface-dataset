@@ -2,94 +2,99 @@
 
 ## Resumen
 
-ParaNMT-300 es un conjunto de embeddings de palabras estáticos de 300 dimensiones para 77.224 palabras del inglés, derivado del artículo «Pushing the Limits of Paraphrastic Sentence Embeddings with Millions of Machine Translations» (Wieting y Gimpel, 2018), que introduce el corpus de paráfrasis ParaNMT-50M. No es un modelo generativo ni un transformer: son vectores de palabra en formato gensim `KeyedVectors` que, combinados con técnicas de composición como CBOW promediado, SIF o uSIF, producen representaciones de frase.
+ParaNMT-300 es un conjunto de embeddings de palabra de 300 dimensiones para 77.224 palabras en inglés, derivado del trabajo "ParaNMT-50M: Pushing the Limits of Paraphrastic Sentence Embeddings with Millions of Machine Translations" de Wieting y Gimpel (2018). No es un modelo generativo ni un transformer: son vectores estáticos de palabra obtenidos a partir de millones de traducciones automáticas usadas como corpus de paráfrasis. El repositorio lo redistribuye el proyecto fse (Fast Sentence Embeddings) de Oliver Borchers en formato gensim, listo para convertirse en embeddings de frase mediante CBOW averaging, SIF o uSIF.
 
-El repositorio de Hugging Face no contiene el modelo original, sino una redistribución de los vectores publicados por John Wieting en su página de la Universidad Carnegie Mellon, empaquetados para la librería `fse` (Fast Sentence Embeddings) de Oliver Borchers. Su interés actual es acotado pero real: sirve como baseline ligero de sentence embeddings, como componente de búsqueda semántica de bajo coste y como referencia histórica frente a los modelos tipo Sentence-BERT.
+Su relevancia actual es acotada pero concreta: ofrece un baseline ligero y determinista para similitud semántica de frases en inglés, sin necesidad de GPU ni de infraestructura de inferencia neuronal. El paquete ocupa aproximadamente 0,1 GB y los vectores en sí son una matriz de 77.224 × 300 en float32 (unos 93 MB). Está pensado para la API de fse 1.x (`fse<2`); para fse 2.0 el autor remite a `fse/paranmt-300-raw`.
 
-La relevancia práctica está en su coste: 93 MB en `float32`, ejecutable en CPU sin GPU, con opción de mapear los vectores en memoria en lugar de cargarlos en RAM. La contrapartida es que la licencia no está declarada en la fuente original, lo que condiciona cualquier uso comercial.
+La licencia no está declarada: la página original de Wieting en la Universidad Carnegie Mellon no especifica ninguna, y el repositorio de Hugging Face tampoco la añade. Esto condiciona seriamente su uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Embeddings de palabras estáticos (gensim `KeyedVectors`); composición a nivel de frase mediante promediado CBOW, SIF o uSIF en `fse` |
-| Parámetros totales | 23.167.200 valores `float32` (77.224 palabras × 300 dimensiones), 93 MB |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (no es un modelo generativo ni tiene atención; representa frases completas por composición de vectores) |
-| Tipos de cuantización | no disponible; los vectores se distribuyen en `float32` (carga en RAM o `mmap`) |
-| Idiomas soportados | inglés (`en`) |
-| Licencia | unknown (la página original de CMU no declara licencia; el repo indica explícitamente «none is given here») |
-| Formato de pesos | gensim: `paranmt-300.model` (vocabulario y metadatos) + `paranmt-300.model.vectors.npy` (`float32`) |
+| Arquitectura | Embeddings de palabra estáticos (gensim `KeyedVectors`), sin red neuronal profunda; se convierten en embeddings de frase con CBOW averaging, SIF o uSIF |
+| Parametros totales | 77.224 × 300 = 23.167.200 valores float32 (no es un modelo con parametros entrenables en el sentido habitual) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica: no es un modelo de contexto; el tamaño de frase lo fija el encoder fse) |
+| Tipos de cuantizacion | no disponible (vectores float32; `Vectors.from_pretrained(..., mmap="r")` permite mapear en memoria en lugar de cargar en RAM) |
+| Idiomas soportados | en (inglés) |
+| Licencia | unknown (la fuente original no declara licencia) |
+| Formato de pesos | gensim (`paranmt-300.model` + `paranmt-300.model.vectors.npy`) |
+| Dimension de embedding | 300 |
+| Tamano de vocabulario | 77.224 palabras |
+| Tamano del repositorio | 0,1 GB |
+| Libreria | fse 1.x (requiere `fse<2`) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es una matriz de embeddings de palabras de 77.224 × 300 valores `float32`, almacenada como `KeyedVectors` de gensim con los vectores en un `.npy` separado de 93 MB. Los vectores provienen del trabajo de Wieting y Gimpel sobre ParaNMT-50M, un corpus de millones de pares de paráfrasis generados por traducción automática (retrotraducción de un corpus paralelo). Según la model card, los vectores se entrenaron sobre ese corpus para capturar similitud semántica y paráfrasis en inglés.
+No se trata de una arquitectura transformer ni de un modelo de lenguaje. Son vectores de palabra obtenidos con el método ParaNMT descrito por Wieting y Gimpel: se parte de un corpus de millones de traducciones automáticas (ParaNMT-50M) que se emplean como pares de paráfrasis, y se entrena un encoder que produce representaciones de frase. El resultado que aquí se distribuye son los vectores de palabra subyacentes, empaquetados como `KeyedVectors` de gensim.
 
-El paquete `fse` añade la capa de composición: convierte vectores de palabra en vectores de frase mediante promediado CBOW, SIF (Smooth Inverse Frequency) o uSIF. SIF y uSIF requieren una fase de `train()` sobre el corpus objetivo para estimar las frecuencias de las palabras y el componente principal que se resta a la media ponderada; es decir, el vector de frase no está precalculado, se ajusta al dominio de uso. No hay información disponible sobre hiperparámetros de entrenamiento, tamaño exacto del corpus, función de pérdida ni si se aplicaron técnicas de post-procesado en los vectores redistribuidos.
+La innovación del trabajo original es el uso de traducciones automáticas masivas como fuente de pares parafrásticos para superar las limitaciones de los datasets de paráfrasis manuales. No hay información en la documentación disponible sobre número exacto de tokens, composición del dataset, ni sobre si se aplicó RLHF o DPO (no aplica en este tipo de modelo). El paquete fse añade la capa práctica: convierte los vectores de palabra en vectores de frase mediante promediado CBOW, SIF (smooth inverse frequency) o uSIF.
 
 ## Capacidades
 
-- Representación distribuida de palabras en inglés para 77.224 entradas de vocabulario.
-- Cálculo de similitud semántica palabra-palabra mediante coseno.
-- Construcción de vectores de frase con tres estrategias: promediado CBOW, SIF y uSIF.
-- Soporte de `mmap` (`Vectors.from_pretrained("paranmt-300", mmap="r")`) para no cargar los 93 MB en RAM.
-- Integración directa con el ecosistema gensim y con `numpy`, lo que permite exportar los vectores a FAISS, Annoy o cualquier índice vectorial.
-- No soporta generación de texto, razonamiento, código, matemáticas ni visión.
-- No soporta tool calling, function calling ni razonamiento multi-paso; no es un modelo de agente.
-- Monolingüe (inglés); no hay capacidades multilingües.
-- Capacidad especial: ninguna más allá de la composición SIF/uSIF; no hay modo «thinking», ni decodificación especulativa, ni atención lineal.
+- Generación de embeddings de palabra de 300 dimensiones para vocabulario inglés de 77.224 entradas.
+- Generación de embeddings de frase mediante CBOW averaging, SIF y uSIF a través de la librería fse.
+- Cálculo de similitud semántica entre frases y oraciones en inglés (base para tareas de STS).
+- Soporte de carga con memory-mapping (`mmap="r"`) para reducir el consumo de RAM.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No soporta generación de texto, código, matemáticas, visión ni audio.
+- Capacidad multilingüe: únicamente inglés.
 
 ## Casos de uso
 
-- **Baseline de sentence embeddings en investigación**: usar SIF/uSIF sobre estos vectores como referencia inferior en experimentos de similitud semántica de frases, para cuantificar la ganancia real de modelos tipo Sentence-BERT en el mismo conjunto de evaluación (por ejemplo, STS Benchmark, que el repositorio de `fse` publica para todos sus conjuntos de vectores).
-- **Búsqueda semántica ligera en CPU**: indexar unos miles de documentos en FAISS con vectores de frase SIF y servir consultas sin GPU, con un coste de memoria de decenas de MB y latencia de milisegundos por consulta en un solo hilo.
-- **Deduplicación y clustering de titulares**: agrupar noticias o titulares casi idénticos calculando similitud coseno entre vectores de frase; adecuado porque el vocabulario de 77.224 palabras cubre el inglés periodístico habitual y el coste por documento es una media ponderada de 300 dimensiones.
-- **Filtrado de calidad de pares de paráfrasis**: puntuar pares de frases generados por aumentación de datos o por traducción automática y descartar los que caen por debajo de un umbral de similitud, como paso previo a entrenar un modelo mayor.
-- **Clasificación de texto con pocas etiquetas**: usar el vector de frase como característica de entrada de una regresión logística o un SVM para tareas de moderación o enrutado de tickets, cuando no se dispone de GPU y el volumen permite evitar un transformer.
-- **Expansión de consultas en un buscador interno**: recuperar los términos del vocabulario más próximos a la consulta del usuario y añadirlos a la búsqueda léxica (BM25) para mejorar el recall en documentación técnica en inglés.
-- **Detección de similitud para moderación de comentarios**: marcar comentarios duplicados o casi duplicados comparando su vector SIF contra un índice de comentarios previos, con umbral calibrado sobre una muestra etiquetada.
+- Baseline de similitud semántica: usar `SIF(vectors)` o `uSIF` sobre pares de frases en inglés para obtener una puntuación de similitud; útil como referencia rápida frente a modelos neuronales en experimentos de STS.
+- Deduplicación de textos en pipelines de datos: agrupar titulares, comentarios o descripciones casi idénticas calculando similitud coseno entre embeddings de frase, sin GPU.
+- Búsqueda semántica ligera en entornos con recursos limitados: indexar frases cortas en inglés y recuperar las más cercanas mediante similitud vectorial, dado el reducido tamaño (93 MB de vectores).
+- Clasificación de texto por prototipos: representar cada clase como la media de embeddings de sus ejemplos y asignar nuevas frases por cercanía, útil en entornos embebidos o sin acceso a modelos grandes.
+- Filtrado previo en pipelines de anotación: descartar pares de frases redundantes antes de pasarlos a un modelo generativo o a un anotador humano, reduciendo coste.
+- Evaluación de sistemas de paráfrasis: comparar la salida de un generador de paráfrasis con la referencia usando similitud de embeddings como métrica complementaria.
+- Prototipado docente o de investigación: ilustrar el funcionamiento de SIF y uSIF con un modelo pequeño y determinista antes de pasar a encoders neuronales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio de `fse` en GitHub indica que publica el STS benchmark de todos los conjuntos de vectores de la organización, pero no se han proporcionado las cifras correspondientes a `paranmt-300`, por lo que no se incluyen valores numéricos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; la inferencia es en CPU. Los vectores ocupan 93 MB en `float32`.
-- RAM: aproximadamente 93 MB para la matriz más la sobrecarga de gensim (vocabulario y metadatos); el modo `mmap="r"` reduce la residencia en memoria a las páginas efectivamente accedidas.
-- GPU: no necesaria. Cualquier GPU (RTX 4090, A100, H100) queda sobredimensionada para este artefacto; su uso solo tendría sentido si se integra en un pipeline mayor que ya ocupa la GPU.
-- GPU de consumo: no aplica; el modelo cabe en cualquier máquina, incluidos portátiles y contenedores con 512 MB de RAM.
-- Despliegue: `fse` (requiere `gensim` y `numpy`) es la vía nativa; alternativamente, cargar el `.npy` directamente con `numpy` y servir los vectores desde un índice FAISS o Annoy.
-- Latencia y throughput: no disponibles en la información proporcionada. La composición SIF/uSIF añade una fase de `train()` sobre el corpus objetivo, cuyo coste depende del número de frases y no está documentado.
+- VRAM: no aplica; es un modelo de CPU. Los vectores ocupan unos 93 MB en float32.
+- RAM: aproximadamente 93 MB si se cargan en memoria; con `mmap="r"` el consumo se reduce al mínimo necesario para las páginas accedidas.
+- GPU recomendadas: ninguna; no requiere GPU.
+- Cabe en cualquier equipo consumer, incluidos portátiles de gama baja y dispositivos con poca memoria.
+- Opciones de despliegue: librería fse 1.x (`pip install "fse<2"`), gensim para cargar los `KeyedVectors` directamente, o cualquier stack que lea el formato `.npy`/gensim.
+- Latencia y throughput: no disponibles de forma oficial; al ser operaciones de promedio y similitud coseno sobre 300 dimensiones, la latencia es del orden de microsegundos a milisegundos por frase en CPU, dependiendo del número de tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Dimensiones | Vocabulario | Idioma | Licencia | Composición de frase |
-|---|---|---|---|---|---|
-| ParaNMT-300 (este) | 300 | 77.224 | en | unknown | SIF/uSIF/CBOW vía `fse` (requiere entrenamiento en el corpus) |
-| GloVe 6B.300d | 300 | 400.000 | en | dominio público (según documentación de Stanford) | promediado simple o SIF vía `fse` |
-| word2vec GoogleNews | 300 | 3.000.000 | en | Apache-2.0 (según documentación de Google) | promediado simple o SIF vía `fse` |
-| fastText wiki.en | 300 | 2.000.000 (aproximado) | en | CC BY-SA 3.0 (según documentación de Facebook) | promediado simple; subpalabras para OOV |
+| Modelo | Tipo | Dimension | Vocabulario | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| ParaNMT-300 (este) | Embeddings estáticos de palabra + encoder fse | 300 | 77.224 palabras (inglés) | no aplica | unknown | Hugging Face (fse/paranmt-300) |
+| GloVe (por ejemplo, 300d) | Embeddings estáticos de palabra | 300 | variable según versión | no aplica | según versión (frecuentemente permisiva) | Stanford NLP / Hugging Face |
+| fastText (por ejemplo, 300d) | Embeddings de palabra con subpalabras | 300 | variable; multilingüe en algunas versiones | no aplica | MIT en el código; licencia de vectores variable | fastText / Hugging Face |
+| Sentence-BERT (por ejemplo, all-MiniLM-L6-v2) | Transformer encoder para frases | 384 | tokenizador subword | 256-512 tokens | Apache 2.0 (versión MiniLM) | Hugging Face |
 
-Los tamaños de vocabulario de las alternativas provienen de su documentación pública y pueden variar según la distribución consultada. Frente a ellas, ParaNMT-300 destaca por estar entrenado específicamente sobre pares de paráfrasis, lo que suele favorecer tareas de similitud de frases, pero pierde cobertura de vocabulario y no ofrece subpalabras, por lo que cualquier palabra fuera de las 77.224 queda sin representación. No se dispone de cifras comparativas de rendimiento en benchmarks para esta ficha.
+La comparación es aproximada: ParaNMT-300 y GloVe/fastText son embeddings de palabra que requieren una capa de agregación para frases, mientras que Sentence-BERT produce directamente embeddings de frase y captura contexto, a cambio de mucho más cómputo. No se dispone de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Licencia no declarada**: la página original de CMU no especifica licencia y el repositorio indica explícitamente que no se otorga ninguna. Cualquier uso comercial o redistribución implica riesgo legal y requiere contactar con el autor original.
-- **Sesgos del corpus**: los vectores se entrenaron sobre paráfrasis generadas por sistemas de traducción automática; los sesgos de género, dominio y estilo de esos sistemas y del corpus fuente quedan codificados en el espacio vectorial sin ningún filtro documentado.
-- **Sin contexto ni desambiguación**: al ser embeddings estáticos, cada palabra tiene un único vector; no se resuelve la polisemia ni se modela el orden de las palabras. La representación de frase por promediado ignora la sintaxis y la negación.
-- **Vocabulario cerrado**: 77.224 palabras, sin subpalabras ni mecanismo para términos fuera de vocabulario. Errores tipográficos, neologismos, nombres propios y terminología técnica quedarán sin vector.
-- **Monolingüe**: solo inglés; no apto para contenido en castellano ni para tareas multilingües.
-- **No es un modelo generativo**: no puede responder preguntas, resumir, razonar ni ejecutar llamadas a herramientas; cualquier caso de uso generativo requiere otro modelo.
-- **Dependencia del corpus objetivo en SIF/uSIF**: el vector de frase se ajusta con `train()` sobre las frases de uso, de modo que los resultados varían según el dominio y el volumen de texto empleado; no hay un vector de frase preentrenado listo para usar.
-- **Rendimiento no verificado**: al no haber cifras de benchmarks en la información disponible, no debe asumirse una calidad concreta en STS ni en tareas downstream sin una evaluación propia.
-- **Repositorio sin tracción**: 0 descargas y 0 «likes» en el momento de la consulta; conviene verificar la integridad de los ficheros antes de integrarlo en producción.
+- Licencia desconocida: la fuente original no declara licencia, por lo que no hay garantía legal para uso comercial ni para redistribución; conviene contactar con el autor original antes de usarlo en producción.
+- Solo inglés: el vocabulario cubre 77.224 palabras inglesas; cualquier otro idioma queda fuera.
+- Sin contexto: al ser vectores de palabra estáticos, una misma palabra tiene un único vector independientemente del contexto; la desambiguación es nula.
+- Cobertura de vocabulario limitada: palabras fuera de las 77.224 entradas no tendrán vector (no hay subpalabras como en fastText), lo que afecta a dominios técnicos, nombres propios y neologismos.
+- Sensible a la tokenización: el resultado del encoder fse depende de cómo se dividan las frases en tokens; errores de tokenización degradan la calidad.
+- Compatibilidad: requiere `fse<2`; con fse 2.0 hay que migrar a `fse/paranmt-300-raw`, y la guía de migración es obligatoria.
+- Riesgo de sesgos: los vectores heredan los sesgos presentes en el corpus de traducciones automáticas de ParaNMT-50M; no se documenta ninguna mitigación.
+- No es un modelo generativo: no puede producir texto, responder preguntas ni razonar; cualquier expectativa de ese tipo es un error de uso.
+- Sin benchmarks publicados en la información disponible: no se puede comparar su calidad de forma rigurosa con alternativas sin evaluarlo uno mismo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/fse/paranmt-300
-- Página de John Wieting en CMU (origen de los vectores): https://www.cs.cmu.edu/~jwieting/
-- Artículo «ParaNMT-50M: Pushing the Limits of Paraphrastic Sentence Embeddings with Millions of Machine Translations»: https://www.cs.cmu.edu/~jwieting/wieting2017Millions.pdf
-- Repositorio de Fast Sentence Embeddings (`fse`): https://github.com/oborchers/Fast_Sentence_Embeddings
-- Documentación de gensim (`KeyedVectors`): https://radimrehurek.com/gensim/
-- Perfil del mantenedor de `fse`, Dr. Oliver Borchers: https://www.drborchers.com/
+- Versión para fse 2.0: https://huggingface.co/fse/paranmt-300-raw
+- Repositorio fse (Fast Sentence Embeddings): https://github.com/oborchers/Fast_Sentence_Embeddings
+- Guía de migración de fse 1.x a 2.0: https://github.com/oborchers/Fast_Sentence_Embeddings/blob/master/docs/migrating-from-1x.md
+- Página de John Wieting en CMU (fuente original de los vectores): https://www.cs.cmu.edu/~jwieting/
+- Paper ParaNMT-50M (Wieting y Gimpel, 2018): https://www.cs.cmu.edu/~jwieting/wieting2017Millions.pdf
+- Documentación de gensim: https://radimrehurek.com/gensim/
+- Perfil de Oliver Borchers: https://www.drborchers.com/

@@ -2,118 +2,99 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo de lenguaje completo, sino un paquete de vectores de control (control vectors) para el modelo `qwen3.8-next-flash-iqr-v4`, orientado a su uso con el runtime Radiance. Los vectores de control son direcciones de activacion que se suman a las representaciones internas del modelo durante la inferencia (activation steering) para modificar su comportamiento sin reentrenar los pesos. El autor, Code0000, publica un bundle multi-dominio con separacion por fases (fase de razonamiento y fase de respuesta) bajo licencia Apache 2.0.
+Este repositorio no contiene un modelo de lenguaje completo, sino un paquete de vectores de control (control vectors) para el modelo base StillDeadcode/qwen3.8-next-flash-iqr-v4, un transformer MoE de la familia Qwen3.8. Lo publica el usuario Code0000 bajo licencia Apache 2.0 y su función es modificar el comportamiento del modelo base mediante activation steering, sin reentrenar los pesos. El bundle se denomina CAST v3 y está diseñado para el runtime Radiance (PR #932), que aplica las intervenciones sobre las activaciones internas durante la inferencia.
 
-El artefacto principal es `qwen3.8-next-flash-iqr-v4_universal.bin`, que actua sobre las capas 16 a 21 del modelo objetivo, con un enrutador de dominio en la capa 20 y una guarda de subespacio para entradas fuera de distribucion. Se distribuye tambien como `control-vector.gguf` acompanado de `control-vector.json` para su carga desde la configuracion de Radiance.
+El paquete incluye ocho expertos de dominio, tres puertas (gates) por token y un mecanismo de salida temprana de la fase de razonamiento con etiquetas think. Su relevancia práctica es que permite ajustar estilo, disciplina de formato y uso de herramientas en un modelo ya cuantizado, transfiriéndose entre cuantizaciones IQ4R, IQ5R, IQ8R y BF16 del mismo modelo base. El autor advierte que la evaluación se limita a subconjuntos reducidos (n=25 por dominio) y que pueden existir regresiones no detectadas en otras tareas.
 
-La relevancia es acotada pero concreta: el autor reporta una mejora media de +2,36 puntos porcentuales en una evaluacion de siete dominios frente al modelo sin modificar, a costa de un aumento del 1,6 % en tokens generados. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y un tamano de 0,0 GB, por lo que debe tratarse como un artefacto experimental de nicho.
+El modelo base declara 48 capas, hidden_dim de 2560 y arquitectura de cuatro flujos (hc=4), pero los parámetros totales reportados en safetensors (829.440) corresponden al artefacto de vectores, no al modelo subyacente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vectores de control (activation steering) para un transformer objetivo; no es un modelo autonomo |
-| Parametros totales | 911.360 (conteo reportado en safetensors; corresponde a los tensores del bundle, no a un LLM) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | no disponible (depende del modelo objetivo `qwen3.8-next-flash-iqr-v4`) |
-| Tipos de cuantizacion | GGUF para el fichero `control-vector.gguf`; binario nativo `.bin` para Radiance |
-| Idiomas soportados | no disponible |
+| Arquitectura | Vectores de control (activation steering) sobre transformer MoE; runtime Radiance CAST v3 |
+| Parametros totales | 829.440 (artefacto de vectores); modelo base no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Compatible con IQ4R, IQ5R, IQ8R y BF16 del modelo base; el bundle se distribuye en GGUF |
+| Idiomas soportados | no disponible (el modelo base no declara idiomas en la informacion proporcionada) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF, `.bin` (nativo de Radiance) y JSON de configuracion |
-| Modelo objetivo | `qwen3.8-next-flash-iqr-v4` |
-| Perfil | `universal` |
-| Banda de steering | Capas 16 a 21 |
-| Capa de enrutador | Capa 20 (enrutador lineal de dominio + guarda de subespacio OOD) |
-| `think_end_id` | -1 |
-| `alpha_think` | 0,085 |
-| `alpha_answer` | 0,024 |
+| Formato de pesos | GGUF (control-vector.gguf) mas fichero de configuracion JSON |
 
 ## Arquitectura y entrenamiento
 
-El bundle implementa activation steering clasico: en lugar de modificar los pesos del modelo, se calculan direcciones en el espacio de activaciones que, sumadas con un coeficiente alpha durante el forward pass, empujan el comportamiento hacia un estilo o dominio deseado. En este caso el autor aplica una separacion por fases: un coeficiente distinto para la fase de razonamiento (`alpha_think` = 0,085) y para la fase de respuesta (`alpha_answer` = 0,024), de modo que el efecto es mas intenso durante el pensamiento y mas suave en la salida final. El valor `think_end_id` = -1 indica que no se ha configurado un token de cierre de razonamiento especifico.
+El bundle aplica steering sobre una banda de seis capas (16 a 21) del modelo base, con normalizacion por capa de la norma del estado oculto. En la capa 16 se sitúa un router con ocho rutas (anti_overthink, security_audit, didactic_explainer, structured_format, source_grounded, deep_reasoning, math_formal, shell_devops_cli) que obtuvo un Macro-F1 de 0,8708 y una tasa de acierto de ruta del 84,2 % en validacion. Además hay tres gates por token: loop_brake (PID con fuga), cjk_guard y code_syntax_guard, pensados para frenar bucles, fugas de caracteres CJK y errores de sintaxis en código.
 
-La innovacion declarada es el enrutamiento por dominio en la capa 20: un enrutador lineal selecciona el subconjunto de vectores adecuado segun el dominio detectado, con una guarda de subespacio que reduce la interferencia en entradas fuera de distribucion. La banda de actuacion se limita a las capas 16 a 21, lo que concentra la intervencion en la parte media del modelo. No se detallan en la informacion disponible el dataset de calibracion, el numero de tokens usados para estimar las direcciones ni si hubo optimizacion con RLHF o DPO; estos datos deben considerarse no disponibles.
+La fase de razonamiento se modula con anti_overthink en modo aditivo, con salida temprana de la fase think a partir de 192 tokens y un mecanismo Zero-KV sensible al esfuerzo. La fase de respuesta usa geodesic_cosine_clamp con objetivos de coseno calibrados por capa. El guard OOD está desactivado intencionadamente (ood_rank 0, ood_max_dist 0.0) para evitar abstenciones falsas en arquitecturas de cuatro flujos. No se documentan datos de entrenamiento, número de tokens ni uso de RLHF o DPO; el método es de intervención post-hoc sobre activaciones, no de ajuste fino.
 
 ## Capacidades
 
-- Modificacion del estilo de respuesta del modelo objetivo, con mejora reportada en WildBench (anti-slop / estilo) de +14,02 pp.
-- Mejora de seguimiento de instrucciones en IFEval (+12,50 pp) con reduccion de tokens del 5,1 %.
-- Mejora ligera en GPQA (+5,00 pp) en la fase de razonamiento.
-- Reduccion del 25,3 % en tokens en tareas de tool calling (BFCL), aunque con caida de 5,00 pp en precision.
-- Enrutamiento por dominio con guarda OOD para limitar efectos colaterales.
-- Separacion de coeficientes entre fase de razonamiento y fase de respuesta.
-- No anade capacidades nuevas al modelo base: no aporta vision, audio ni tool calling propio; solo modula el comportamiento existente.
-- Capacidades multilingues: no disponibles (dependen del modelo objetivo).
+- Ajuste de estilo anti-slop: reduce respuestas vacías o genéricas (WildBench de 0,3532 a 0,9418).
+- Razonamiento científico de posgrado: mejora en GPQA de 0,52 a 0,80 con un 26,5 % menos de tokens.
+- Seguimiento de instrucciones y formato estructurado: IFEval de 0,68 a 0,82.
+- Tool calling y function calling: BFCL de 0,68 a 0,72, con la ruta shell_devops_cli para tareas de CLI y DevOps.
+- Control de verbosidad: Short-QA sin inflación de longitud (tasa de blowup del 0,0 %).
+- Modos especializados por ruta: explicación didáctica, auditoría de seguridad, razonamiento profundo y matemáticas formales.
+- Salvaguardas por token: freno de bucles, guardia CJK y guardia de sintaxis de código.
+- Salida temprana del modo de razonamiento mediante etiquetas think y umbral de 192 tokens.
 
 ## Casos de uso
 
-- Ajuste de estilo en asistentes conversacionales: aplicar el perfil `universal` sobre `qwen3.8-next-flash-iqr-v4` para reducir respuestas genericas o "slop" en produccion, apoyandose en la mejora de +14,02 pp en WildBench sin reentrenar el modelo.
-- Cumplimiento de instrucciones en pipelines de extraccion: usar el vector en tareas donde el formato de salida es critico, aprovechando la mejora de +12,50 pp en IFEval y la reduccion de tokens, lo que abarata la inferencia.
-- Razonamiento cientifico asistido: emplear la fase de pensamiento con `alpha_think` = 0,085 en consultas de dominio tecnico, donde se reporta +5,00 pp en GPQA.
-- Reduccion de coste en tool calling: en escenarios donde la latencia y el coste por token pesan mas que la precision estricta, el recorte del 25,3 % en tokens de BFCL puede compensar la caida de 5,00 pp, siempre que se valide en el dominio concreto.
-- Experimentacion en interpretabilidad: usar el bundle como caso de estudio de activation steering con enrutador por capas y separacion de fases, comparando el comportamiento con y sin vector sobre el mismo modelo base.
-- Despliegue con Radiance: integrar `control-vector.gguf` y `control-vector.json` en la configuracion YAML del runtime para servir el modelo modulado sin tocar los pesos originales, lo que permite alternar perfiles en caliente.
-- Filtrado de respuestas cortas de seguridad: el control Short-QA mantiene 1,0000 de puntuacion con y sin vector, por lo que puede usarse como salvaguarda sin degradar el comportamiento base en respuestas breves.
+- Atención al cliente automatizada: la ruta didactic_explainer y el clamp de coseno mantienen respuestas claras y concisas, con el gate loop_brake evitando respuestas circulares en conversaciones multi-turno.
+- Generación de código en producción: el gate code_syntax_guard y la ruta shell_devops_cli reducen errores de sintaxis y mejoran la calidad de scripts de despliegue en pipelines de CI/CD.
+- Asistentes con tool calling: la mejora en BFCL permite integrar el modelo en agentes que invocan APIs, con la ruta structured_format forzando salidas JSON válidas.
+- Auditoría de seguridad de código: la ruta security_audit orienta el modelo a revisar vulnerabilidades con un sesgo hacia el análisis y la cita de fuentes.
+- Razonamiento científico y técnico: la mejora en GPQA y la ruta deep_reasoning lo hacen adecuado para asistencia en investigación, con menor consumo de tokens que el modelo sin steering.
+- Despliegue en local con cuantización: al ser independiente de la cuantización, el bundle se aplica sobre IQ4R en GPUs de consumo para prototipos y pruebas.
+- Control de formato en documentación: la ruta source_grounded y el clamp de estilo reducen el relleno en resúmenes técnicos y fichas de producto.
 
 ## Benchmarks y rendimiento
 
-Evaluacion de siete dominios reportada por el autor, comparando el perfil `universal` con el modelo sin modificar:
+Evaluación con 150 prompts reservados (n=25 por dominio), 0 errores, comparando modelo con y sin steering:
 
-| Dominio | Stock | Steered | Delta | Tokens stock | Tokens steered | Delta tokens |
+| Dominio (n=25) | Stock | Steered | Delta | Tokens stock | Tokens steered | Delta tokens |
 |---|---:|---:|---:|---:|---:|---:|
-| IFEval (seguimiento de instrucciones) | 0,6000 | 0,7250 | +12,50 pp | 920,5 | 873,5 | -5,1 % |
-| GPQA (ciencia de posgrado) | 0,3000 | 0,3500 | +5,00 pp | 1.692,3 | 1.672,0 | -1,2 % |
-| WildBench (anti-slop / estilo) | 0,2487 | 0,3889 | +14,02 pp | 1.872,8 | 1.848,8 | -1,3 % |
-| BFCL (tool calling) | 0,8000 | 0,7500 | -5,00 pp | 258,4 | 192,9 | -25,3 % |
-| SimpleQA (fundamento factual) | 0,2000 | 0,1000 | -10,00 pp | 900,1 | 1.155,0 | +28,3 % |
-| Agentic-Long (uso de herramientas multi-paso) | 0,0400 | 0,0400 | +0,00 pp | 673,9 | 673,8 | -0,0 % |
-| Short-QA Control (puerta de seguridad) | 1,0000 | 1,0000 | +0,00 pp | 35,3 | 37,5 | +6,2 % |
-| Media macro | 0,4555 | 0,4791 | +2,36 pp | 907,6 | 922,0 | +1,6 % |
+| WildBench (estilo) | 0,3532 | 0,9418 | +58,86 pp | 3.466,7 | 3.256,7 | -6,1 % |
+| GPQA (ciencia) | 0,5200 | 0,8000 | +28,00 pp | 2.870,9 | 2.108,6 | -26,5 % |
+| IFEval (instrucciones) | 0,6800 | 0,8200 | +14,00 pp | 1.436,4 | 1.232,6 | -14,2 % |
+| BFCL (tool calling) | 0,6800 | 0,7200 | +4,00 pp | 282,5 | 325,6 | +15,2 % |
+| SimpleQA (hechos) | 0,2000 | 0,2000 | +0,00 pp | 1.354,9 | 1.209,5 | -10,7 % |
+| Short-QA (control) | 1,0000 | 1,0000 | +0,00 pp | 37,8 | 38,0 | +0,5 % |
+| Media macro (150 prompts) | 0,5722 | 0,7470 | +17,48 pp | 1.574,9 | 1.361,8 | -13,5 % |
 
-Las metricas completas se incluyen, segun el autor, en `benchmark_summary.json`. No hay comparacion con otros bundles de vectores de control ni con modelos alternativos en la informacion disponible.
+Tasas adicionales: slop en WildBench 0,0 %, fuga CJK 0,0 %, degeneración 0,0 % y blowup de verbosidad en Short-QA 0,0 %. No hay comparación con modelos alternativos en la información disponible.
 
 ## Requisitos de hardware
 
-- El bundle pesa 911.360 parametros y el repositorio ocupa 0,0 GB, por lo que su huella en VRAM es despreciable frente al modelo objetivo.
-- El requisito real de VRAM lo determina `qwen3.8-next-flash-iqr-v4`, cuyas especificaciones no estan disponibles en la informacion proporcionada.
-- GPU recomendadas: no disponibles para el modelo objetivo; el bundle en si puede cargarse en cualquier GPU que ya sirva el modelo base.
-- Despliegue: exclusivamente a traves de Radiance (PR #932 / CAST v3), colocando `control-vector.gguf` y `control-vector.json` en el mismo directorio y apuntando la clave `control-vector` de la configuracion YAML al GGUF.
-- No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
-- Latencia y throughput: el autor reporta un aumento del 1,6 % en tokens generados en la media macro, lo que sugiere un coste de inferencia marginalmente superior; no se aportan cifras absolutas de latencia.
+- VRAM: depende del modelo base cuantizado; el bundle de vectores ocupa menos de 1 MB (repo de 0,0 GB) y no añade requisitos significativos.
+- GPU recomendadas: las que soporten el modelo base en Radiance; no se especifican en la información disponible.
+- GPU de consumo: viable si el modelo base cabe en IQ4R o IQ5R en la GPU del usuario; no se detalla el umbral exacto.
+- Despliegue: requiere el runtime Radiance con CAST v3 (PR #932); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el steering reduce tokens generados entre un 6 % y un 26 % en varios dominios, lo que puede reducir el tiempo total de inferencia.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de otros bundles de vectores de control comparables en la informacion proporcionada. A continuacion se compara el efecto del propio bundle frente al modelo objetivo sin modificar:
+| Modelo | Tipo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| Este bundle (CAST v3) | Vectores de control | 829.440 | no disponible | Apache 2.0 | Requiere Radiance; transferible entre cuantizaciones |
+| Modelo base qwen3.8-next-flash-iqr-v4 | MoE | no disponible | no disponible | no disponible | Sin steering; referencia de comparación |
+| Alternativas de steering (p. ej. repeng, CAA) | Vectores de control | variable | no disponible | variable | No se dispone de datos comparativos en la información |
 
-| Criterio | `qwen3.8-next-flash-iqr-v4` stock | Con bundle `universal` |
-|---|---|---|
-| Media macro (7 dominios) | 0,4555 | 0,4791 |
-| IFEval | 0,6000 | 0,7250 |
-| WildBench | 0,2487 | 0,3889 |
-| SimpleQA | 0,2000 | 0,1000 |
-| BFCL | 0,8000 | 0,7500 |
-| Tokens medios | 907,6 | 922,0 |
-| Licencia | no disponible | Apache 2.0 |
-| Formato | pesos del modelo base | GGUF / `.bin` / JSON |
-
-Alternativas de la misma categoria (bundles de activation steering para modelos abiertos): no disponible.
+No se dispone de benchmarks comparativos con otros bundles de control en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El bundle degrada el fundamento factual: SimpleQA cae de 0,2000 a 0,1000 (-10,00 pp) y el consumo de tokens en ese dominio sube un 28,3 %, lo que indica mayor riesgo de alucinacion y verbosidad en preguntas factuales.
-- El tool calling empeora en precision (-5,00 pp en BFCL) pese a generar menos tokens; no es recomendable en pipelines donde la exactitud de la llamada a funcion sea critica.
-- En Agentic-Long el rendimiento es practicamente nulo (0,0400) tanto con como sin vector, por lo que el bundle no resuelve el uso de herramientas multi-paso.
-- La evaluacion la reporta el propio autor, con 0 descargas y 0 likes; no hay validacion independiente.
-- El artefacto esta ligado a un unico modelo objetivo (`qwen3.8-next-flash-iqr-v4`) y a un unico runtime (Radiance); no es portable a otros modelos ni frameworks sin recalibracion.
-- `think_end_id` = -1 implica que no se ha definido token de fin de razonamiento, lo que puede limitar la separacion de fases en modelos con modo thinking explicito.
-- Idiomas soportados: no disponibles; el comportamiento multilingue depende enteramente del modelo base.
-- Licencia Apache 2.0 permite uso comercial del bundle, pero el modelo objetivo puede tener su propia licencia que debe verificarse por separado.
-- El tamano del repositorio (0,0 GB) y el conteo de parametros (911.360) son coherentes con un conjunto de vectores, no con un modelo desplegable de forma autonoma.
+- Evaluación limitada: solo 25 prompts por dominio; pueden existir regresiones no detectadas en otros benchmarks o cargas de trabajo.
+- Dependencia del runtime: requiere Radiance CAST v3 (PR #932); no funciona en vLLM, llama.cpp u otros motores sin adaptación.
+- SimpleQA sin mejora: la precisión factual se mantiene en 0,20, por lo que el riesgo de alucinación persiste.
+- Guard OOD desactivado: en arquitecturas hc=4 no hay abstención por fuera de distribución, lo que puede producir respuestas inseguras en entradas atípicas.
+- Idiomas no declarados: no hay información sobre cobertura multilingüe; el gate cjk_guard sugiere problemas con caracteres CJK.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base puede tener condiciones propias no indicadas.
+- Sin datos de sesgos: no se documentan sesgos conocidos ni evaluaciones de seguridad más allá del control Short-QA.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Code0000/qwen3.8-next-flash-iqr-v4-control-vectors
-- Runtime Radiance: https://codeberg.org/StillDeadcode/radiance
-- Referencia Radiance PR #932 / CAST v3: no disponible como URL directa en la informacion proporcionada
-- `benchmark_summary.json`: incluido en el repositorio, ruta relativa `./benchmark_summary.json`
-- Modelo objetivo `qwen3.8-next-flash-iqr-v4`: no disponible como enlace en la informacion proporcionada
+- Hugging Face: https://huggingface.co/Code0000/qwen3.8-next-flash-iqr-v4-control-vectors
+- Modelo base: https://huggingface.co/StillDeadcode/qwen3.8-next-flash-iqr-v4
+- PR de Radiance CAST v3: https://codeberg.org/StillDeadcode/radiance/pulls/932
+- Métricas completas: benchmark_summary.json (incluido en el repositorio)

@@ -5,7 +5,7 @@
   "author": "seneca-lm",
   "url": "https://huggingface.co/seneca-lm/SENECA-mini-preview",
   "created_at": "2026-12-07T13:05:27.000Z",
-  "updated_at": "2026-12-09T10:33:31.000Z",
+  "updated_at": "2026-12-09T21:18:04.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -28,12 +28,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 350,
+  "downloads_30d": 535,
   "trending_score": 0,
   "parameters": 455726362,
   "parameters_human": "455.7M",
-  "storage_bytes": 37378868851,
-  "storage_human": "37.4 GB",
+  "storage_bytes": 46496330965,
+  "storage_human": "46.5 GB",
   "context_length": null,
   "base_model": null,
   "formats": [
@@ -50,29 +50,29 @@
   "benchmarks": [],
   "sources": [
     {
+      "title": "SENECA | Automation Interfaces | Official Website",
+      "url": "https://www.seneca.it/fr/",
+      "snippet": "Présente depuis plus de 30 ans dans le secteur de l'automatisation industrielle, SENECA a atteint une position de première …Read more"
+    },
+    {
+      "title": "Seneca the Younger - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Seneca_the_Younger",
+      "snippet": "Lucius Annaeus Seneca the Younger (/ ˈsɛnɪkə / SEN-ik-ə; c. 4 BC – AD 65), [1] usually known mononymously as Seneca, was a …Read more"
+    },
+    {
+      "title": "Sénèque — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/S%C3%A9n%C3%A8que",
+      "snippet": "Sénèque (en latin Lucius Annaeus Seneca), parfois nommé Sénèque le Jeune, Sénèque le Philosophe ou Sénèque le Tragique, né …Read more"
+    },
+    {
       "title": "Free Homework & Revision for A Level, GCSE, KS3 & KS2 - Seneca",
       "url": "https://senecalearning.com/en-gb/",
-      "snippet": "Seneca has courses covering 95% of the exams taken in the UK, from Primary up to A Level. We’ve condensed the content to what …"
-    },
-    {
-      "title": "Seneca | Online Learning & Tutoring for A Level, GCSE & KS3",
-      "url": "https://senecalearning.com/en-gb/parents/",
-      "snippet": "Seneca is a free homework & revision platform your child can use in school or at home. It is designed in collaboration with …"
-    },
-    {
-      "title": "Seneca",
-      "url": "https://your-school.senecalearning.com/",
-      "snippet": "Create a Custom Seneca Page For Your School You can use this tool to only show your students courses relevant to them. Check …"
+      "snippet": "Seneca has courses covering 95% of the exams taken in the UK, from Primary up to A Level. We’ve condensed the content to what …Read more"
     },
     {
       "title": "Séneca - Wikipedia, la enciclopedia libre",
       "url": "https://es.wikipedia.org/wiki/S%C3%A9neca",
-      "snippet": "Laarmann, Mathias (2013), «Seneca the Philosopher», en Heil, Andreas; Damschen, Gregor, eds., Brill's Companion to Seneca: …"
-    },
-    {
-      "title": "Seneca - Toujours évoluer",
-      "url": "https://seneca.ca/",
-      "snippet": "Seneca est un leader en ingénierie des procédés industriels et de construction, offrant des solutions innovantes pour les projets de …"
+      "snippet": "Laarmann, Mathias (2013), «Seneca the Philosopher», en Heil, Andreas; Damschen, Gregor, eds., Brill's Companion to Seneca: …Read more"
     }
   ]
 }

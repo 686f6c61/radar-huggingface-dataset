@@ -2,48 +2,51 @@
 
 ## Resumen
 
-blackbear-flash-asr es un modelo de reconocimiento automatico del habla (ASR) desarrollado por OpenFormosa, un proyecto centrado en tecnologia del lenguaje para el mandarin taiwanes y el taiwanes (hokkien/minnan). Se trata de un ajuste fino (finetune) del modelo base OpenFormosa/blackbear-asr, orientado a decodificacion CTC y a inferencia en streaming sobre dispositivos, con un tamano de aproximadamente 47,7 millones de parametros.
+Blackbear-flash-asr es un modelo de reconocimiento automatico del habla (ASR) desarrollado por OpenFormosa, un proyecto centrado en tecnologia abierta para el ecosistema linguistico de Taiwan. Se trata de un ajuste fino (finetune) del modelo base OpenFormosa/blackbear-asr, orientado a transcripcion en tiempo real y despliegue en dispositivos con recursos limitados. El modelo emplea una arquitectura CTC (Connectionist Temporal Classification) y esta especializado en mandarin taiwanes y en la lengua nan (minnan taiwanes), dos variedades poco cubiertas por los sistemas ASR comerciales dominantes.
 
-El modelo aborda un nicho poco cubierto por los grandes sistemas ASR multilingues: el reconocimiento de habla en mandarin con acento taiwanes y en taiwanes, idiomas con escasa representacion en los corpus de entrenamiento convencionales. Su diseno ligero y su soporte de CTC en streaming lo hacen adecuado para despliegues en el borde (on-device) donde no es viable enviar audio a un servidor.
+Con aproximadamente 47,7 millones de parametros y un repositorio de solo 0,3 GB, el modelo esta disenado explicitamente para inferencia en dispositivo (on-device) y para flujos de streaming, lo que lo hace adecuado para aplicaciones donde la latencia baja y la privacidad importan mas que la precision bruta de los grandes modelos en la nube. Su licencia Apache 2.0 facilita la integracion comercial, aunque el acceso al repositorio esta restringido y requiere aceptar las condiciones en Hugging Face.
 
-Es relevante ahora porque la mayoria de los modelos ASR open source de referencia estan optimizados para ingles o mandarin estandar, y las variantes regionales de Taiwan quedan mal cubiertas. Un modelo de 47,7 M de parametros con licencia Apache 2.0 y capacidad de streaming ofrece una alternativa practica para integrar transcripcion en aplicaciones locales. El acceso esta restringido en Hugging Face y requiere aceptar las condiciones del repositorio.
+El modelo resulta relevante ahora porque cubre una combinacion poco frecuente: ASR de bajo coste computacional, soporte de streaming y cobertura de variedades linguisticas minorizadas del chino hablado en Taiwan, un nicho practicamente desatendido por los modelos multilingues generalistas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo ASR con cabecera CTC; arquitectura concreta no especificada en la informacion) |
+| Arquitectura | CTC (Connectionist Temporal Classification) sobre red neuronal; detalles internos no disponibles |
 | Parametros totales | 47.746.988 |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | chino (zh), taiwanes/minnan (nan) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria pytorch) |
+| Idiomas soportados | zh (mandarin taiwanes), nan (minnan taiwanes) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, PyTorch |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que el modelo emplea decodificacion CTC (Connectionist Temporal Classification) y soporta inferencia en streaming, lo que es coherente con arquitecturas ASR de tipo encoder acustico seguido de una cabecera CTC que permite emitir transcripciones de forma incremental sin depender de un decodificador autorregresivo. El modelo es un ajuste fino de OpenFormosa/blackbear-asr, por lo que hereda la arquitectura del modelo base, aunque la informacion proporcionada no detalla la topologia concreta (transformer, conformer, etc.) ni el numero de capas o dimensiones ocultas.
+El modelo es un finetune de OpenFormosa/blackbear-asr y emplea una arquitectura de tipo CTC, habitual en ASR por su capacidad de alinear secuencias audio-texto sin necesidad de un decodificador autoregresivo, lo que reduce la latencia y simplifica el despliegue en streaming. La informacion disponible no detalla la composicion exacta de la red (capas, dimension oculta, tipo de encoder), el numero de tokens de audio utilizados en el entrenamiento ni si se aplicaron tecnicas de aumento de datos o regularizacion especificas.
 
-No se dispone de datos sobre el volumen de tokens de audio, la composicion del dataset de entrenamiento, el uso de tecnicas de aumento de datos, ni si se aplicaron etapas de ajuste adicionales como RLHF o DPO (poco habituales en ASR). El tag base_model:finetune sugiere un refinamiento sobre el modelo base, presumiblemente orientado a mejorar latencia o eficiencia (el sufijo "flash" apunta a un enfoque optimizado para streaming), pero los detalles de ese proceso no estan documentados en la informacion disponible.
+Tampoco se especifica la composicion del dataset de entrenamiento, el proceso de finetune respecto al modelo base ni si hubo etapas de destilacion o ajuste con datos de nan y mandarin taiwanes de forma diferenciada. La orientacion declarada hacia streaming y on-device sugiere decisiones de diseno encaminadas a minimizar el coste computacional, pero los detalles tecnicos concretos no estan publicados en la informacion disponible.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (transcripcion de audio a texto) en mandarin taiwanes y taiwanes (minnan).
-- Decodificacion CTC, que permite alineamientos monotonos y transcripcion incremental.
-- Inferencia en streaming, adecuada para transcripcion en tiempo real o cuasi real.
-- Orientado a despliegue on-device por su tamano reducido (47,7 M de parametros).
-- Soporte de dos idiomas: chino (zh) y taiwanes (nan).
-- No se documenta soporte de tool calling, function calling, razonamiento multi-paso, vision ni audio mas alla del propio ASR.
+- Reconocimiento automatico del habla (transcripcion audio a texto) en mandarin taiwanes y nan.
+- Inferencia en streaming, adecuada para transcripcion en tiempo real.
+- Ejecucion on-device gracias a su tamano reducido (47,7 M de parametros).
+- Salida CTC, que permite decodificacion greedy o con beam search segun la implementacion.
+- Soporte de audio como modalidad de entrada (pipeline automatic-speech-recognition).
+- No se ha documentado soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
+- No se ha documentado soporte de vision, audio generativo ni modo thinking.
+- Capacidades multilingues limitadas a las dos variedades declaradas (zh, nan).
 
 ## Casos de uso
 
-- Transcripcion en tiempo real en aplicaciones moviles: con 47,7 M de parametros y decodificacion CTC en streaming, el modelo puede ejecutarse en el propio dispositivo para subtitular conversaciones sin enviar audio a la nube, reduciendo latencia y preservando la privacidad.
-- Subtitulado de contenido en mandarin taiwanes: util para generar subtitulos automaticos de videos, podcasts o retransmisiones dirigidas a audiencias de Taiwan, donde los modelos genericos de mandarin estandar rinden peor.
-- Asistentes de voz locales para taiwanes: integracion en interfaces de voz que necesiten comprender hokkien/minnan sin depender de servicios externos, gracias a su licencia Apache 2.0 y su tamano ligero.
-- Herramientas de accesibilidad: transcripcion en vivo para personas con dificultades auditivas en entornos donde se habla mandarin con acento taiwanes o taiwanes.
-- Procesamiento por lotes de archivos de audio: transcripcion offline de grabaciones (reuniones, entrevistas, archivos historicos) en un servidor modesto, dado el bajo coste computacional del modelo.
-- Investigacion en ASR de lenguas de Taiwan: el modelo sirve como punto de partida para experimentos academicos sobre reconocimiento de minnan y mandarin regional, con posibilidad de ajuste fino adicional sobre el modelo base.
+- Transcripcion en tiempo real de reuniones o clases en mandarin taiwanes: el modelo puede procesar audio en streaming y generar subtitulos con baja latencia, gracias a su arquitectura CTC y su tamano reducido.
+- Subtitulado de contenido audiovisual en nan: util para preservar y difundir contenido en minnan taiwanes, una variedad con escasa cobertura en herramientas comerciales.
+- Asistentes de voz embebidos en dispositivos: al caber en hardware modesto, puede integrarse en aplicaciones moviles o de escritorio que requieran transcripcion local sin enviar audio a la nube.
+- Herramientas de accesibilidad para personas con dificultades auditivas: transcripcion continua de conversaciones presenciales en tiempo real en dispositivos de bajo consumo.
+- Investigacion linguistica y corpus orales: generacion de transcripciones preliminares de grabaciones en mandarin taiwanes y nan para su posterior anotacion manual, acelerando la creacion de corpus.
+- Atencion al cliente en telefonia o VoIP: transcripcion de llamadas en variedades taiwanesas para analisis de calidad y generacion de actas, con procesamiento local que reduce costes de infraestructura.
+- Documentacion de patrimonio oral: digitalizacion y transcripcion de entrevistas o relatos en nan para archivos culturales, donde la privacidad y el coste del almacenamiento en la nube son factores criticos.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +54,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de 47,7 M de parametros, los pesos en precision completa ocupan aproximadamente 190 MB (fp32) o unos 95 MB en fp16; la memoria adicional depende del tamano del buffer de audio y del estado del encoder.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo esta pensado para ejecutarse incluso en CPU. Para streaming de baja latencia, una GPU integrada o una RTX de gama baja basta.
-- Cabe en GPU consumer: si, practicamente cualquier GPU consumer e incluso en dispositivos moviles o sistemas embebidos.
-- Opciones de despliegue: al ser un modelo PyTorch con pesos safetensors, puede servirse con frameworks de inferencia compatibles; no se especifican integraciones concretas (vLLM, llama.cpp, Ollama, TGI) en la informacion disponible, y estas herramientas estan orientadas a modelos de lenguaje, no a ASR.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en precision FP32 dado el tamano del modelo (47,7 M de parametros); en FP16 o cuantizacion INT8 el consumo seria aun menor.
+- GPU recomendadas: cualquier GPU consumer moderna (GTX 1060 o superior, RTX 3060, RTX 4090) es sobradamente suficiente; tambien puede ejecutarse en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer e incluso en dispositivos embebidos.
+- Opciones de despliegue: PyTorch nativo; no se ha confirmado soporte oficial en vLLM, llama.cpp, Ollama o TGI, dado que es un modelo ASR y no un LLM.
+- Latencia y throughput estimados: no disponibles; la orientacion a streaming sugiere latencias bajas, pero no se han publicado cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Licencia | Acceso |
-|---|---|---|---|---|
-| blackbear-flash-asr | 47,7 M | zh, nan | apache-2.0 | Restringido (gated) |
-| OpenFormosa/blackbear-asr (modelo base) | no disponible | zh, nan | no disponible | no disponible |
-| Whisper (variantes pequenas de OpenAI) | 39 M - 244 M | multilingue (incluye zh) | MIT | Abierto |
+| Modelo | Parametros | Idiomas | Arquitectura | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| OpenFormosa/blackbear-flash-asr | 47,7 M | zh, nan | CTC | Apache 2.0 | Restringida (gated) |
+| Whisper (OpenAI) | 39 M - 1,55 B | multilingue (99 idiomas) | Encoder-decoder transformer | MIT | Abierta |
+| Wav2Vec2 (Meta) | 95 M - 317 M | multilingue (finetunes) | CNN + transformer | MIT / Apache 2.0 | Abierta |
 
-La comparacion con Whisper es orientativa: Whisper cubre mandarin pero no esta especializado en taiwanes ni en acentos regionales de Taiwan, y sus variantes pequenas no incorporan streaming nativo con CTC. No se dispone de datos de rendimiento comparado en la informacion proporcionada.
+La comparativa con Whisper y Wav2Vec2 es orientativa: ninguno de los dos cubre especificamente el nan ni el mandarin taiwanes con la misma especializacion, y sus tamanos y arquitecturas difieren. No se dispone de datos de rendimiento comparativo para blackbear-flash-asr.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Cobertura limitada a dos idiomas (zh y nan); no es un modelo multilingue general.
-- No hay informacion publicada sobre sesgos, tasas de error por dominio (ruido, acentos, edades) ni robustez en condiciones acusticas adversas.
-- Riesgo de alucinacion y de transcripciones incorrectas inherente a los modelos CTC, especialmente en audio ruidoso o con solapamiento de hablantes.
-- No se documentan la longitud de contexto ni el tamano maximo de audio procesable, lo que limita la planificacion de despliegues de audio largo.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones adicionales del acceso restringido antes de un uso comercial.
-- No se especifican requisitos de atribucion ni restricciones de uso derivadas del modelo base.
+- Acceso restringido: el repositorio requiere aceptar condiciones en Hugging Face antes de la descarga, lo que puede limitar la reproducibilidad y la integracion automatizada.
+- Cobertura linguistica limitada a zh y nan; no es un modelo multilingue generalista.
+- Riesgo de alucinacion y errores de transcripcion en audio con ruido, acentos no taiwaneses o vocabulario especializado, dado el tamano reducido del modelo.
+- Posibles sesgos derivados de la composicion del dataset de entrenamiento, no documentada.
+- No se han publicado detalles sobre el proceso de entrenamiento, lo que dificulta evaluar su robustez en dominios concretos.
+- Aunque la licencia Apache 2.0 permite uso comercial, conviene verificar las condiciones adicionales del acceso restringido en Hugging Face.
+- No apto para tareas de comprension semantica, razonamiento o generacion de texto: es exclusivamente un modelo ASR.
+- Sin benchmarks publicados, la evaluacion en produccion requiere pruebas propias con datos representativos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/OpenFormosa/blackbear-flash-asr
 - Modelo base: https://huggingface.co/OpenFormosa/blackbear-asr
-- Organizacion OpenFormosa: https://huggingface.co/OpenFormosa
+- Organizacion OpenFormosa en Hugging Face: https://huggingface.co/OpenFormosa

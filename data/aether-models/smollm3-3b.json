@@ -43,26 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "TD Login - EasyWeb",
-      "url": "https://easyweb.td.com/waw/ezw/servlet/ca.tdbank.banking.servlet.DefaultServlet?start",
-      "snippet": "TD Login - EasyWeb ... TD LoginRead more"
-    },
-    {
-      "title": "EasyWeb Login",
-      "url": "https://easyweb.td.com/waw/ezw/index.jsp?channelCode=IOL",
-      "snippet": "EasyWeb Login ... EasyWeb LoginRead more"
-    },
-    {
-      "title": "EasyWeb",
-      "url": "https://easyweb.td.com/ui/ew/fs",
-      "snippet": "EasyWeb ... EasyWebRead more"
-    },
-    {
-      "title": "EasyWeb",
-      "url": "https://easyweb.td.com/ui/assets/ushell/",
-      "snippet": "Manage your EasyWeb preferences securely with TD Canada Trust.Read more"
-    }
-  ]
+  "sources": []
 }

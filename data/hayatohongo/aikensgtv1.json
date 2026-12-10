@@ -37,31 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "HayatoHongo (Hayato Hongo) - Hugging Face",
-      "url": "https://huggingface.co/HayatoHongo/datasets",
-      "snippet": "AI & ML interests ... Recent Activity updated a model about 10 hours ago ... updated a dataset about 12 hours ago ... liked a model 1 day ago"
-    },
-    {
-      "title": "GitHub - HayatoHongo/EveryonesLLM",
-      "url": "https://github.com/HayatoHongo/EveryonesLLM",
-      "snippet": "Contribute to HayatoHongo/EveryonesLLM development by creating an account on GitHub."
-    },
-    {
-      "title": "HayatoHongo/AI-Bicycle-LFM2-VL-450M · Datasets at Hugging Face",
-      "url": "https://huggingface.co/datasets/HayatoHongo/AI-Bicycle-LFM2-VL-450M",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "HayatoHongo (Hayato Hongo) · GitHub",
-      "url": "https://github.com/HayatoHongo",
-      "snippet": "A minimal Vision-Language Model trained from scratch, inspired by nanoGPT / karpathy. Python 10 2"
-    },
-    {
-      "title": "AIBooru: AI Art Imageboard",
-      "url": "https://aibooru.online/",
-      "snippet": "AIBooru is the first booru for AI-generated images. Search for AI-generated anime pictures categorized by thousands of tags."
-    }
-  ]
+  "sources": []
 }

@@ -2,49 +2,48 @@
 
 ## Resumen
 
-qwen-2.5-7b-mai-friend-lora es un adaptador LoRA (no un modelo completo) publicado por el usuario zadaniamm sobre el modelo base Qwen/Qwen2.5-7B-Instruct. Se ha entrenado mediante QLoRA, es decir, fine-tuning supervisado (SFT) con cuantizacion de 4 bits y adaptadores de bajo rango sobre un transformer decoder-only de aproximadamente 7.000 millones de parametros. Su objetivo declarado es mejorar la calidez, la naturalidad y la capacidad de respuesta conversacional del asistente en idioma indonesio.
+qwen-2.5-7b-mai-friend-lora es un adaptador LoRA desarrollado por el usuario zadaniamm sobre el modelo base Qwen/Qwen2.5-7B-Instruct. Su objetivo es ajustar el comportamiento conversacional del modelo para que responda de forma mas cercana y amable en indonesio, idioma en el que el modelo base no esta especialmente optimizado. El adaptador se entrena mediante SFT con QLoRA sobre un dataset sintetico generado con ayuda de Google Gemini.
 
-El adaptador se ha entrenado con un dataset sintetico generado con ayuda de Google Gemini, centrado en dialogos naturales en indonesio, y el entrenamiento se ejecuto en un notebook de Kaggle con dos GPU Nvidia T4. El repositorio ocupa aproximadamente 0,1 GB, coherente con un conjunto de pesos LoRA y no con un modelo completo. La licencia es MIT, lo que facilita su reutilizacion, incluido el uso comercial.
+El modelo hereda la arquitectura transformer decoder-only de Qwen2.5-7B-Instruct, con 7.600 millones de parametros aproximadamente y una ventana de contexto de 32.768 tokens en el modelo base. El adaptador en si ocupa solo 0,1 GB, lo que lo hace muy ligero y facil de distribuir, aunque requiere cargar el modelo base completo para su uso.
 
-Su relevancia es la de un ejemplo tipico de personalizacion ligera y de bajo coste: permite adaptar un modelo instructivo multilingue ya existente a un registro conversacional concreto y a un idioma especifico sin necesidad de reentrenar la totalidad del modelo. El autor publica ademas variantes derivadas (pesos fusionados en bf16 y cuantizaciones GGUF) para quien quiera usarlo sin aplicar el adaptador manualmente.
+Es relevante para quienes necesitan un asistente conversacional en indonesio con un tono mas natural y cercano que el del modelo base, y como ejemplo de pipeline de fine-tuning ligero con QLoRA en hardware consumer (dos T4 en Kaggle). No obstante, su alcance es limitado: un unico idioma, licencia no comercial y ausencia de benchmarks publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada del modelo base Qwen2.5-7B-Instruct); adaptador LoRA insertado sobre capas lineales |
-| Parametros totales | ~7.000 millones en el modelo base (adaptador LoRA aparte, rango y numero de parametros entrenables no disponibles) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | heredada del modelo base Qwen2.5-7B-Instruct: 32.768 tokens nativos, ampliable a 131.072 con YaRN (valor no confirmado de forma explicita en la informacion del repositorio) |
-| Tipos de cuantizacion | adaptador en precision completa (safetensors); variantes GGUF publicadas por el autor: Q4_K_M e IQ4_NL |
-| Idiomas soportados | entrenamiento declarado en indonesio (id); el modelo base Qwen2.5-7B-Instruct soporta multiples idiomas |
-| Licencia | MIT |
-| Formato de pesos | safetensors (adaptador PEFT); existen variantes fusionadas bf16 y GGUF publicadas aparte |
+| Arquitectura | Transformer decoder-only (Qwen2.5), adaptador LoRA sobre modelo base |
+| Parametros totales | Aproximadamente 7.600 millones (modelo base Qwen2.5-7B-Instruct); adaptador LoRA de 0,1 GB |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 32.768 tokens (heredada del modelo base Qwen2.5-7B-Instruct) |
+| Tipos de cuantizacion | QLoRA en entrenamiento; versiones GGUF Q4_K_M e IQ4_NL publicadas por el autor |
+| Idiomas soportados | Indonesio (id); el modelo base soporta multiples idiomas pero el adaptador esta especializado en indonesio |
+| Licencia | CC-BY-NC-4.0 (no comercial) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); GGUF disponible en repos separados |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se apoya en la arquitectura del modelo base Qwen2.5-7B-Instruct, un transformer decoder-only con atencion por consulta agrupada (GQA) y aproximadamente 7.000 millones de parametros. Sobre esa base se aplica una adaptacion de bajo rango (LoRA), entrenada con el metodo QLoRA: el modelo base se congela en cuantizacion de 4 bits y unicamente se optimizan las matrices de bajo rango anadidas, lo que reduce drasticamente el consumo de memoria frente a un ajuste completo. No se especifican en la informacion disponible el rango de LoRA, el factor alpha, la tasa de aprendizaje ni el numero de pasos de entrenamiento.
+El adaptador se construye sobre Qwen2.5-7B-Instruct, un transformer decoder-only con atencion por ventanas deslizantes y RoPE, que en su version Instruct ha pasado por SFT y RLHF. El adaptador en si es un conjunto de pesos LoRA entrenados con QLoRA, tecnica que cuantiza el modelo base a 4 bits durante el entrenamiento y entrena solo las matrices de bajo rango, reduciendo drasticamente los requisitos de memoria.
 
-El entrenamiento es un SFT (supervised fine-tuning) con un dataset sintetico generado con ayuda de Google Gemini, orientado a conversaciones naturales en indonesio. La infraestructura empleada fue un notebook de Kaggle con dos GPU Nvidia T4. No se documentan tecnicas como RLHF, DPO, decodificacion especulativa ni variantes de atencion lineal; tampoco se detalla la composicion ni el volumen del dataset sintetico, ni si hubo una fase de evaluacion posterior al ajuste.
+El entrenamiento consistio en SFT sobre un dataset sintetico generado con Google Gemini, centrado en conversaciones naturales en indonesio. Se realizo en un notebook de Kaggle con dos GPU Nvidia T4. No se especifican el numero de tokens de entrenamiento, la composicion exacta del dataset, el rango de LoRA ni los hiperparametros. Tampoco se indica si hubo etapas adicionales de alineacion mas alla del SFT.
 
 ## Capacidades
 
-- Generacion de texto conversacional en indonesio, con enfasis declarado en respuestas calidas y amables.
-- Dialogo multi-turno heredado de la naturaleza instructiva del modelo base Qwen2.5-7B-Instruct.
-- Capacidades generales del modelo base en razonamiento, codigo y matematicas, aunque el adaptador no las refuerza de forma especifica.
-- Capacidad multilingue heredada del modelo base, si bien el ajuste se ha centrado en indonesio.
-- Soporte de tool calling y function calling: probable por herencia del modelo base, pero no confirmado para este adaptador en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion del repositorio.
-- Capacidades de vision o audio: no disponibles (el modelo base es exclusivamente de texto).
+- Generacion de texto conversacional en indonesio con un tono mas amable y cercano que el modelo base.
+- Razonamiento y respuesta a preguntas generales heredados de Qwen2.5-7B-Instruct.
+- Generacion de codigo y matematicas basicas, aunque no es el foco del adaptador.
+- Soporte de tool calling y function calling heredado del modelo base (no verificado en el adaptador).
+- Capacidad multilingue limitada por el ajuste: el adaptador esta entrenado solo en indonesio, por lo que su comportamiento en otros idiomas puede degradarse.
+- No se documentan capacidades de vision, audio ni modo thinking.
 
 ## Casos de uso
 
-- Asistente conversacional en indonesio: el adaptador esta disenado especificamente para mantener dialogos naturales y cercanos en este idioma, por lo que encaja en productos de chat orientados al publico indonesio.
-- Atencion al cliente automatizada en indonesio: puede gestionar conversaciones multi-turno apoyandose en la ventana de contexto del modelo base (32.768 tokens nativos) para conservar el historial de la sesion.
-- Aplicaciones de acompanamiento o compania conversacional: el ajuste prioriza un tono amable, adecuado para bots de bienestar o de acompanamiento, siempre con las advertencias eticas correspondientes.
-- Base para nuevas iteraciones de fine-tuning: al ser un adaptador LoRA ligero y con licencia MIT, sirve como punto de partida para otros ajustes especificos de dominio sin reentrenar el modelo completo.
-- Prototipado rapido en local: gracias a las variantes GGUF (Q4_K_M e IQ4_NL), puede desplegarse en equipos de gama de consumo para pruebas y demos.
-- Investigacion sobre personalizacion eficiente: es un ejemplo reproducible de QLoRA sobre un modelo instructivo multilingue para estudiar el efecto del ajuste sintetico en el estilo conversacional.
+- Asistencia conversacional en indonesio: el adaptador mejora la naturalidad y cercania del trato, adecuado para chatbots de atencion al cliente en ese idioma.
+- Prototipado rapido de asistentes personales: al ser un adaptador ligero de 0,1 GB, se puede cargar junto al modelo base en entornos de desarrollo sin apenas coste de almacenamiento.
+- Investigacion sobre fine-tuning con QLoRA: sirve como ejemplo reproducible de pipeline SFT con dataset sintetico en hardware consumer (dos T4).
+- Generacion de respuestas empaticas en indonesio: util para aplicaciones de acompanamiento o educacion que requieran un tono calido.
+- Evaluacion de adaptadores de bajo rango: permite comparar el efecto de un LoRA pequeno frente al modelo base en tareas conversacionales.
+- Despliegue local con GGUF: gracias a las versiones Q4_K_M e IQ4_NL, se puede ejecutar en portatiles con llama.cpp u Ollama para pruebas en indonesio.
 
 ## Benchmarks y rendimiento
 
@@ -52,44 +51,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia con el adaptador sin fusionar: requiere cargar el modelo base Qwen2.5-7B-Instruct junto con el adaptador mediante PEFT, con un consumo aproximado de 15-16 GB en bf16/fp16.
-- Fusionado en bf16: aproximadamente 15 GB de VRAM para los pesos, mas la memoria de la cache KV, lo que en la practica exige unos 16-18 GB.
-- Cuantizacion GGUF Q4_K_M: alrededor de 4,7 GB, apta para GPU de gama de consumo.
-- Cuantizacion GGUF IQ4_NL: alrededor de 4,5 GB, tambien orientada a equipos de gama de consumo.
-- GPU recomendadas: A100 40 GB o H100 para despliegue en bf16 a escala; RTX 4090 (24 GB) para bf16 en una sola tarjeta; RTX 3060 12 GB o RTX 4060 Ti 16 GB con cuantizacion de 4 bits.
-- Cabe en GPU de consumo: si, con cuantizacion de 4 bits (Q4_K_M o IQ4_NL) en tarjetas de 8-12 GB o superiores.
-- Opciones de despliegue: transformers + PEFT para el adaptador, vLLM y TGI para servicio en bf16, llama.cpp y Ollama para las variantes GGUF.
-- Latencia y throughput estimados: no disponibles.
-- Entrenamiento del adaptador: el autor lo realizo con dos Nvidia T4, lo que confirma que el proceso de QLoRA cabe en hardware de gama media.
+- VRAM estimada para inferencia del modelo base en BF16: aproximadamente 15-16 GB; en cuantizacion 4 bits (GGUF Q4_K_M o IQ4_NL): aproximadamente 4,5-5,5 GB.
+- GPU recomendadas: A100 40 GB o H100 para BF16 con contexto largo; RTX 4090 (24 GB) para BF16 sin contexto maximo; RTX 3090/4080 para cuantizacion 8 bits.
+- Cabe en GPU consumer: si, en RTX 3060 12 GB o superior con cuantizacion 4 bits; en RTX 4090 con BF16.
+- Opciones de despliegue: llama.cpp y Ollama para las versiones GGUF; vLLM o TGI para el modelo merged en BF16; transformers + PEFT para cargar el adaptador sobre el modelo base.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| zadaniamm/qwen-2.5-7b-mai-friend-lora | ~7B (adaptador LoRA) | 32.768 tokens (base) | Adaptador LoRA conversacional en indonesio | MIT | Hugging Face (repositorio propio) |
-| Qwen/Qwen2.5-7B-Instruct | ~7B | 32.768 tokens (131.072 con YaRN) | Modelo instructivo completo | Apache 2.0 (segun el modelo base) | Hugging Face |
-| cgxjdzz/Qwen-2.5-7B-Instruct-novel-lora | ~7B (adaptador LoRA) | 32.768 tokens (base) | Adaptador LoRA orientado a novelas | no disponible | Hugging Face |
-| zadaniamm/qwen-2.5-7b-mai-friend-merged-bf16 | ~7B | 32.768 tokens (base) | Adaptador fusionado en bf16 | MIT | Hugging Face |
+| qwen-2.5-7b-mai-friend-lora | 7,6B (base) + LoRA | 32.768 | Indonesio | CC-BY-NC-4.0 | safetensors (PEFT), GGUF |
+| Qwen/Qwen2.5-7B-Instruct | 7,6B | 32.768 | Multiples | Apache 2.0 | safetensors, GGUF |
+| SeaLLM-7B-v2 | 7B | 4.096-32.768 | Sudeste asiatico | Apache 2.0 (verificar) | safetensors |
+| Meraj-7B (indonesio) | 7B | 4.096-8.192 | Indonesio | Verificar | safetensors |
+
+La ventaja principal del adaptador frente a Qwen2.5-7B-Instruct es el tono conversacional en indonesio; su desventaja es la licencia no comercial y la falta de benchmarks. Frente a modelos especializados en indonesio como Meraj, ofrece la base solida de Qwen2.5 pero con menor validacion publica.
 
 ## Limitaciones y advertencias
 
-- Es un adaptador, no un modelo autonomo: necesita el modelo base Qwen/Qwen2.5-7B-Instruct para funcionar; no puede ejecutarse por si solo.
-- Esta especializado en indonesio; su comportamiento en castellano u otros idiomas depende enteramente del modelo base y no esta validado tras el ajuste.
-- Dataset de entrenamiento sintetico y de composicion no documentada: puede introducir sesgos, estilos artificiales o lagunas propias de los datos generados con Google Gemini.
-- Riesgo de alucinacion: es el comportamiento habitual de los modelos de este tamano y no se ha evaluado ni mitigado de forma especifica en este adaptador.
-- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de mejora frente al modelo base ni de su comportamiento en tareas estandar.
-- Advertencia sobre datos sensibles y cumplimiento: al tratarse de un asistente conversacional orientado a un tono cercano, conviene revisar politicas de contenido y privacidad si se despliega en produccion.
-- Licencia MIT: permite uso comercial, pero no exime de cumplir las condiciones del modelo base sobre el que se apoya.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta, y fechas de creacion y actualizacion de 2026-10-01: se trata de una publicacion sin adopcion documentada ni validacion por parte de la comunidad.
+- Licencia CC-BY-NC-4.0: prohibido el uso comercial sin autorizacion expresa del autor.
+- Entrenado exclusivamente en indonesio: el rendimiento en castellano u otros idiomas puede degradarse respecto al modelo base.
+- Dataset sintetico generado con Gemini: riesgo de sesgos y errores heredados del generador, sin validacion humana documentada.
+- Riesgo de alucinacion inherente a modelos de 7B, no mitigado por el adaptador.
+- Ausencia de benchmarks: no hay evidencia cuantitativa de mejora frente al modelo base.
+- El adaptador requiere cargar el modelo base completo; no es un modelo autonomo.
+- No se documentan hiperparametros de entrenamiento ni composicion del dataset, lo que dificulta la reproducibilidad.
+- Fecha de creacion futura (2026) en los metadatos: verificar la integridad del repositorio antes de usarlo en produccion.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/zadaniamm/qwen-2.5-7b-mai-friend-lora
-- Version fusionada en bf16: https://huggingface.co/zadaniamm/qwen-2.5-7b-mai-friend-merged-bf16
+- Hugging Face del adaptador: https://huggingface.co/zadaniamm/qwen-2.5-7b-mai-friend-lora
+- Version merged BF16: https://huggingface.co/zadaniamm/qwen-2.5-7b-mai-friend-merged-bf16
 - Version GGUF Q4_K_M: https://huggingface.co/zadaniamm/qwen-2.5-7b-mai-friend-Q4_K_M-GGUF
 - Version GGUF IQ4_NL: https://huggingface.co/zadaniamm/qwen-2.5-7b-mai-friend-IQ4_NL-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Adaptador LoRA comparable (novelas): https://huggingface.co/cgxjdzz/Qwen-2.5-7B-Instruct-novel-lora
-- Guia de fine-tuning QLoRA de Qwen2.5-7B: https://github.com/RkanGen/finetune_qwen_using_qlora
-- Guia de despliegue y ajuste de Qwen2.5 (Alibaba Cloud PAI): https://www.alibabacloud.com/help/en/pai/use-cases/deploy-fine-tune-and-evaluate-a-qwen2-5-model
-- Endpoint de inferencia Qwen2.5-7B (FriendliAI): https://friendli.ai/models/ArchiveStudio/Qwen2.5-7B

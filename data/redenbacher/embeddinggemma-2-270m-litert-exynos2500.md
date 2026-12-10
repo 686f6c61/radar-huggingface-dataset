@@ -2,103 +2,108 @@
 
 ## Resumen
 
-EmbeddingGemma 2 (270M, text) para la NPU del Exynos 2500 es una conversión del modelo de embeddings de Google `google/embeddinggemma-2`, empaquetado en formato LiteRT-LM y compilado *ahead of time* para la unidad de procesamiento neuronal (NPU) del SoC Samsung Exynos 2500 (identificador E9955). Lo publica el usuario redenbacher a partir del artefacto intermedio de litert-community, y su función es la extracción de características: convertir texto en vectores densos de 768 dimensiones utilizables para búsqueda semántica, clustering o recuperación aumentada.
+EmbeddingGemma 2 (270M, text) para la NPU Exynos 2500 es una conversión y compilación del modelo de embeddings de texto EmbeddingGemma 2 de Google, adaptada por el usuario redenbacher para ejecutarse de forma nativa sobre la unidad de procesamiento neuronal (NPU) del SoC Samsung Exynos 2500 (E9955). El modelo original es un encoder de 270 millones de parámetros que produce vectores de 768 dimensiones, pensado para tareas de búsqueda semántica, recuperación de información y similitud entre textos.
 
-El modelo resuelve un problema muy concreto: ejecutar un encoder de embeddings de calidad en el propio dispositivo móvil, sin depender de la nube, aprovechando la NPU en lugar de la CPU o la GPU. Para ello se modificó el grafo del encoder original (máscara de padding, posiciones rotatorias, operadores `UNPACK`) de modo que el compilador de Samsung pudiera ejecutarlo de forma determinista y numéricamente fiel. Según el autor, la similitud coseno entre los vectores del modelo modificado en PC y los del original es de al menos 0,9993 en tres textos de prueba.
+La relevancia de esta ficha no reside en el modelo base, sino en el proceso de conversión: el autor modificó el grafo del encoder para que la NPU de Samsung lo ejecutara correctamente, sustituyendo operaciones problemáticas (máscaras de padding calculadas con operadores lógicos, máscaras de atención construidas por concatenación, rotaciones posicionales con multiplicaciones duplicadas) por equivalentes numéricamente estables. El resultado es un artefacto `.litertlm` de 386 MB que corre con LiteRT-LM 0.20.1 en un Galaxy Z Flip7.
 
-La relevancia actual es la de un ejemplo de despliegue de IA generativa en silicio móvil: un encoder pequeño (270M parámetros, contexto de 512 tokens) compilado para una NPU comercial, con métricas de latencia reales medidas en un Galaxy Z Flip7. No es un modelo de propósito general ni un LLM conversacional, sino un componente de infraestructura para pipelines de recuperación en el dispositivo.
+El modelo acepta entradas de hasta 512 tokens (las más largas se rechazan) y está pensado exclusivamente para extracción de características, no para generación de texto. Es un ejemplo práctico de despliegue de embeddings en el dispositivo (on-device) sobre aceleradores móviles especializados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer (EmbeddingGemma 2), compilado como bloque LiteRT-LM para NPU |
-| Parametros totales | 270M (según denominación del modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens de entrada; las secuencias más largas se rechazan |
-| Tipos de cuantizacion | no disponible (el artefacto es un binario compilado, no pesos cuantizables por el usuario) |
-| Idiomas soportados | no disponible en la información proporcionada (las pruebas del autor usan textos en inglés) |
+| Arquitectura | Transformer encoder (EmbeddingGemma 2), compilado para NPU Exynos 2500 vía LiteRT-LM |
+| Parámetros totales | 270M (modelo base) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens (entradas mayores se rechazan) |
+| Tipos de cuantización | no disponible (artefacto compilado, no cuantización estándar) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM compilado para NPU Exynos 2500; no safetensors ni GGUF) |
-| Dimension de los embeddings | 768 |
-| Tamano del repositorio | 0,4 GB (archivo compilado de 386 MB frente a 165 MB del original; el encoder compilado ocupa 311 MB) |
-| Hardware objetivo | NPU Samsung Exynos 2500 (E9955) |
-| Toolchain | LiteRT 2.4.1 con plugin del compilador de Samsung (modificado) y Samsung Exynos AI LiteCore 1.3.0 |
-| Runtime | LiteRT-LM 0.20.1, `EmbeddingEngine`, `Backend.NPU`, `maxInputLength = 512` |
+| Formato de pesos | `.litertlm` (LiteRT-LM, compilado ahead-of-time para NPU) |
+| Dimensión de embedding | 768 |
+| Tamaño del repositorio | 0.8 GB (archivo compilado de 386 MB; encoder compilado 311 MB) |
+| Pipeline | feature-extraction |
+| Hardware objetivo | Samsung Exynos 2500 (E9955), NPU |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un encoder transformer de 270M parámetros orientado a generar embeddings de texto, del que se conserva únicamente la variante de 512 tokens, con los pesos en la misma sección del archivo. La conversión no reentrena el modelo: modifica el grafo para que sea compatible con la NPU y numéricamente estable. Los cambios documentados son cuatro: la máscara de padding se calcula con multiplicación y suma en lugar de `NOT_EQUAL` y `LOGICAL_NOT`, y su producto externo con `BATCH_MATMUL` (como `MUL` estirado provocaba resultados no deterministas entre ejecuciones); las posiciones rotatorias usan tablas constantes con la forma `x * [cos, cos] + [x2, x1] * [-sin, sin]` para evitar que el compilador devolviera el mismo producto para ambas mitades; y `UNPACK` se sustituye por `SLICE` y `RESHAPE`, almacenando la escala de cada capa a tamaño completo.
+El modelo base, EmbeddingGemma 2 de Google, es un encoder transformer de 270M de parámetros que genera embeddings de 768 dimensiones. Esta revisión no reentrena el modelo: parte de la conversión a LiteRT-LM publicada por litert-community (revisión `9be6e8b9...`) y aplica cinco cambios estructurales para que el compilador de Samsung (LiteRT 2.4.1 con plugin de Samsung y Exynos AI LiteCore 1.3.0) genere código NPU correcto.
 
-La compilación se realizó con LiteRT 2.4.1 y su plugin de Samsung, junto con Exynos AI LiteCore 1.3.0, generando un único bloque con la parte de NPU al principio del archivo (la librería de Samsung maneja los offsets en 32 bits). Las búsquedas de vocabulario se ejecutan fuera de la NPU. No se dispone de información sobre el dataset de entrenamiento original, el número de tokens, la composición de datos ni si hubo RLHF o DPO; esos detalles corresponden a la model card de `google/embeddinggemma-2`, no incluida en la información disponible.
+Los cambios documentados son: (1) conservar solo el encoder de 512 tokens con los pesos en la misma sección del archivo; (2) calcular la máscara de padding con multiplicación y suma en lugar de `NOT_EQUAL` y `LOGICAL_NOT`, y su producto exterior con `BATCH_MATMUL`; (3) construir la máscara de atención a tamaño completo con un único `BATCH_MATMUL` en lugar de concatenaciones que arrastraban valores residuales de ejecuciones previas; (4) usar tablas constantes para las posiciones rotatorias; y (5) sustituir `UNPACK` por `SLICE` y `RESHAPE`, almacenando la escala de cada capa a tamaño completo. La revisión inicial (`0060fb8c...`) tenía un fallo que producía vectores `NaN` tras ejecutar otro modelo en la misma NPU; esta revisión lo corrige.
+
+La validación numérica en PC reporta una similitud coseno mínima de 0.9994 frente a los vectores del original para tres textos reales. No se dispone de información sobre el dataset de entrenamiento del modelo base en la documentación proporcionada.
 
 ## Capacidades
 
-- Generación de embeddings de texto de 768 dimensiones para búsqueda semántica y recuperación de información.
-- Procesamiento de entradas de hasta 512 tokens; las secuencias más largas son rechazadas de forma explícita.
-- Ejecución en la NPU del Exynos 2500 mediante LiteRT-LM, con las búsquedas de vocabulario en CPU.
-- Similitud coseno respecto al modelo original en PC de al menos 0,9993 en las pruebas del autor, y mediana de 0,999 sobre 3.456 textos en inglés.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni modo thinking: es un encoder, no un modelo generativo.
-- No dispone de capacidades de visión ni audio.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de embeddings de texto de 768 dimensiones para similitud semántica y recuperación.
+- Búsqueda semántica sobre corpus de pasajes (evaluada con 3.273 pasajes y 183 preguntas).
+- Extracción de características (pipeline `feature-extraction`).
+- Ejecución en la NPU del Exynos 2500 mediante `EmbeddingEngine` de LiteRT-LM con `Backend.NPU`.
+- Convivencia con otros modelos en la misma NPU (probado junto a Gemma 4 E2B con escritura simultánea).
+- No soporta generación de texto, tool calling ni razonamiento multi-paso: es exclusivamente un encoder.
 
 ## Casos de uso
 
-- Búsqueda semántica local en aplicaciones móviles: indexar notas, correos o mensajes del usuario en el dispositivo y recuperar por significado sin enviar datos a la nube, aprovechando la NPU para no consumir batería en CPU.
-- Recuperación aumentada (RAG) en el dispositivo: generar embeddings de fragmentos de documentos y de la consulta del usuario para alimentar un pequeño LLM local, con la ventaja de privacidad y de latencia de 0,24 s por texto medida en el Galaxy Z Flip7.
-- Asistentes de reuniones y transcripciones: el autor validó el modelo con pasajes de transcripciones de reuniones y preguntas sobre ellas, un escenario realista para resumir o consultar actas sin salir del teléfono.
-- Deduplicación y clustering de contenido: agrupar noticias, tickets de soporte o reseñas por similitud vectorial en el propio dispositivo antes de sincronizar con un servidor.
-- Filtrado y clasificación previa en pipelines de moderación: calcular embeddings de mensajes entrantes y compararlos con prototipos de categorías para un triaje rápido en el borde.
-- Sistemas de recomendación ligeros: representar ítems y preferencias del usuario como vectores y calcular similitudes en local para recomendaciones sensibles a la privacidad.
-- Prototipado de despliegue en NPU: servir como referencia técnica para equipos que quieran compilar sus propios encoders con LiteRT-LM y el compilador de Samsung para el Exynos 2500.
+- Búsqueda semántica on-device: indexar pasajes de documentos (transcripciones, notas, correos) y recuperar los más relevantes para una consulta sin enviar datos a la nube, aprovechando los 512 tokens de entrada y la NPU del teléfono.
+- Recuperación aumentada en el dispositivo (RAG móvil): generar embeddings de fragmentos de documentos locales para alimentar un modelo generativo que también corra en el mismo SoC, como Gemma 4 E2B, tal como se documenta en las pruebas de convivencia.
+- Clasificación y deduplicación de textos: calcular similitud coseno entre pares de textos para agrupar mensajes, detectar duplicados o etiquetar contenido en aplicaciones de mensajería.
+- Asistentes de notas y actas: indexar pasajes de transcripciones de reuniones (el caso evaluado) para responder preguntas sobre lo tratado, con latencia de ~0.21 s por texto.
+- Filtrado y moderación local: comparar entradas de usuario contra un conjunto de referencia de textos problemáticos sin salir del dispositivo.
+- Búsqueda en aplicaciones de lectura o bases de conocimiento personales: embeber capítulos, artículos o fichas y ofrecer búsqueda por significado en lugar de por palabra clave.
+- Prototipado de pipelines de embeddings en móvil: banco de pruebas para medir latencia y calidad en NPU antes de decidir un despliegue mayor.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| Latencia por texto (Galaxy Z Flip7, Exynos 2500, 3.456 textos en inglés) | 0,24 s por texto |
-| Similitud coseno mediana frente al original en PC | 0,999 |
-| Similitud coseno en PC frente al original (3 textos de prueba) | ≥ 0,9993 |
-| Recall@5 en búsqueda de respuestas (183 preguntas) | 57 % (modelo original en PC: 58 %) |
+Los datos disponibles son mediciones del autor en un Galaxy Z Flip7 (Exynos 2500), no benchmarks estándar de la literatura.
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, MTEB) en la información disponible; el modelo es un encoder y esas métricas no aplican directamente.
+| Métrica | Esta revisión | Revisión inicial | Original en PC |
+|---|---|---|---|
+| Coseno mediano vs. original (3.456 textos) | 0.9996 | 0.9987 | — |
+| Peor coseno | 0.9973 | 0.9937 | — |
+| Textos con coseno < 0.998 | 3 | 349 | — |
+| Aciertos top-5, vectores, una grabación (183 preguntas) | 151 | 152 | 150 |
+| Aciertos top-5, vectores, todas las grabaciones | 106 | 105 | 106 |
+| Aciertos top-5, con búsqueda por palabra, una grabación | 151 | 153 | 153 |
+| Aciertos top-5, con búsqueda por palabra, todas | 117 | 117 | 118 |
+
+Rendimiento medido: aproximadamente 0.21 s por texto durante 12 minutos continuos, con el teléfono calentando (estado térmico 3 al final). Estabilidad: 1.617 vectores en 80 ejecuciones de cinco respuestas cada una, con coseno mínimo de 0.999998 respecto al vector sin el asistente cargado.
+
+No se han publicado resultados de benchmarks estándar (MMLU, MTEB, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: NPU del Samsung Exynos 2500 (E9955); no funciona en otras NPU ni en GPU/CPU genéricas con este artefacto.
-- Espacio en disco: 386 MB para el archivo compilado (311 MB corresponden al encoder compilado).
-- Memoria: no disponible; el modelo está pensado para ejecutarse en un teléfono con el runtime de Samsung (`libenn_public_api_cpp.so`).
-- No cabe ni está pensado para GPU de consumo (RTX 4090, etc.); para inferencia en PC debe usarse el modelo original `google/embeddinggemma-2` o el artefacto LiteRT-LM sin compilar de litert-community.
-- Despliegue: LiteRT-LM 0.20.1 con `EmbeddingEngine`, `Backend.NPU` y `maxInputLength = 512`, a través de la librería de dispatch de Samsung.
-- Throughput estimado: aproximadamente 4 textos por segundo en el dispositivo de prueba (0,24 s por texto), con las búsquedas de vocabulario fuera de la NPU.
+- Hardware objetivo: NPU del Samsung Exynos 2500 (E9955); no está pensado para GPU ni CPU de escritorio.
+- Memoria: el archivo compilado ocupa 386 MB; el encoder compilado, 311 MB. Se requiere espacio y memoria NPU suficiente para cargarlo junto a otros modelos.
+- Compatibilidad: requiere LiteRT-LM 0.20.1 con `EmbeddingEngine`, `Backend.NPU` y `maxInputLength = 512`, la librería de despacho de Samsung y el runtime NPU del teléfono (`libenn_public_api_cpp.so`).
+- No cabe en GPU de consumo convencionales porque el artefacto está compilado para una NPU concreta; no es un modelo portable a CUDA.
+- Despliegue: exclusivamente LiteRT-LM en dispositivos con Exynos 2500; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: ~0.21 s por texto en el dispositivo de prueba; el throughput sostenido depende del estado térmico.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Dimensión | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| redenbacher/embeddinggemma-2-270m-litert-exynos2500 | 270M | 512 tokens | `.litertlm` para NPU Exynos 2500 | Apache 2.0 | Hugging Face, 0 descargas |
-| google/embeddinggemma-2 | 270M | no disponible en la información | safetensors (presumiblemente) | Apache 2.0 | Hugging Face (modelo base) |
-| litert-community/embeddinggemma-2-text-270m-litert-lm | 270M | 512 tokens | `.litertlm` sin compilar | Apache 2.0 | Hugging Face |
+| Este artefacto (EmbeddingGemma 2 270M, NPU Exynos 2500) | 270M | 512 tokens | 768 | Apache 2.0 | Hugging Face, solo Exynos 2500 |
+| google/embeddinggemma-2 (base) | 270M | no disponible | 768 | Apache 2.0 | Hugging Face |
+| litert-community/embeddinggemma-2-text-270m-litert-lm | 270M | 512 tokens | 768 | Apache 2.0 | Hugging Face, LiteRT-LM genérico |
 
-La comparación con otros encoders de tamaño similar (por ejemplo, familias de embeddings de 300M o menos) no está disponible en la información proporcionada. La diferencia clave frente a los dos artefactos anteriores es la compilación específica para la NPU del Exynos 2500 y las modificaciones de grafo que la hacen viable.
+La comparativa con otros modelos de embeddings de tamaño similar (por ejemplo, familias de encoders de 100-300M) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia total del hardware: el artefacto solo se ejecuta en la NPU del Exynos 2500; no es portable a otros SoC, GPU o CPU.
-- Ventana de contexto fija de 512 tokens; las entradas más largas se rechazan sin truncado automático, lo que exige segmentar los documentos en el pipeline.
-- El autor solo documenta evaluaciones con textos en inglés; el comportamiento en castellano u otros idiomas no está verificado.
-- El archivo compilado es más del doble de grande que el original (386 MB frente a 165 MB), lo que afecta al tamaño de la aplicación.
-- La fidelidad numérica se midió con tres textos en PC y con la mediana sobre 3.456 textos en el dispositivo; no hay una evaluación exhaustiva de sesgos ni de robustez.
-- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de recuperaciones incorrectas: el recall@5 del 57 % implica que en el 43 % de las consultas la respuesta correcta no está entre los cinco primeros resultados.
-- La licencia Apache 2.0 permite uso comercial, pero la compilación depende de componentes de Samsung (LiteCore, runtime NPU) cuyos términos de uso deben revisarse por separado.
-- Repositorio con 0 descargas y 0 likes: no hay validación comunitaria ni soporte más allá de la model card del autor.
-- El modelo base es `google/embeddinggemma-2`; cualquier limitación de sesgo o cobertura lingüística de ese modelo se hereda aquí.
+- Específico de hardware: solo funciona en la NPU del Exynos 2500; no es portable a otros SoC, GPU o CPU sin recompilar.
+- Límite estricto de 512 tokens: las entradas más largas se rechazan, no se truncan automáticamente.
+- Solo embeddings: no genera texto ni admite tool calling, agentes o razonamiento multi-paso.
+- El autor advierte de que la revisión inicial tenía un fallo que producía vectores `NaN` tras ejecutar otro modelo en la misma NPU; debe usarse esta revisión.
+- Puede fallar la carga si otro modelo (Gemma 4 E2B, revisión inicial) deja poca memoria NPU libre; se recomienda la revisión empaquetada del otro modelo.
+- No se documentan sesgos, cobertura idiomática ni tasas de alucinación del modelo base en la información disponible.
+- Licencia Apache 2.0 permite uso comercial, pero el artefacto compilado depende de librerías de Samsung cuyo uso puede estar sujeto a sus propios términos.
+- El rendimiento decae con el calentamiento térmico del dispositivo (estado térmico 3 en pruebas prolongadas).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/redenbacher/embeddinggemma-2-270m-litert-exynos2500
 - Modelo base: https://huggingface.co/google/embeddinggemma-2
-- Artefacto LiteRT-LM de origen: https://huggingface.co/litert-community/embeddinggemma-2-text-270m-litert-lm
+- Conversión LiteRT-LM de referencia: https://huggingface.co/litert-community/embeddinggemma-2-text-270m-litert-lm
+- Gemma 4 E2B del mismo autor: https://huggingface.co/redenbacher/gemma-4-e2b-it-litert-exynos2500
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- LiteRT-LM: no disponible en la información proporcionada
-- Paper, blog o demo adicionales: no disponibles en la información proporcionada

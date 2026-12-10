@@ -2,108 +2,105 @@
 
 ## Resumen
 
-Qwen3.5-9B-RKLLM es una conversión del modelo multimodal Qwen/Qwen3.5-9B de Alibaba Qwen al formato RKLLM propietario de Rockchip, realizada por el usuario HanzoHuang. El objetivo no es otro que permitir la inferencia local del modelo sobre la NPU integrada en las placas Rockchip RK3588, un SoC de bajo consumo habitual en dispositivos de borde, cajas industriales y mini-PC. El repositorio incluye dos artefactos separados: el modelo de lenguaje cuantizado y un codificador visual en formato RKNN para entrada de imágenes.
+Qwen3.5-9B-RKLLM es una conversión del modelo multimodal Qwen3.5-9B de Alibaba Qwen para su ejecución en las NPU de los SoC Rockchip RK3588 mediante el runtime RKLLM. El autor de la conversión es HanzoHuang, que publica los artefactos ya cuantizados y listos para desplegar en placas como las de la familia reComputer AI Lab. El modelo original acepta entradas de texto e imagen y produce texto, y esta conversión preserva esa capacidad multimodal separando el modelo de lenguaje y el codificador visual en dos ficheros desplegables independientes.
 
-La conversión se ha realizado con RKLLM Toolkit 1.3.1 y emplea cuantización W8A8 agrupada en bloques de 512 pesos (G512), con una exportación de contexto de 16.384 tokens. El modelo base Qwen3.5-9B es un transformer multimodal de aproximadamente 9.000 millones de parámetros que acepta texto e imagen y produce texto; aquí hereda la licencia Apache-2.0 del original.
+El interés de esta ficha no está en el modelo base, sino en el artefacto de despliegue en el borde: demuestra que un modelo de 9B parámetros con contexto de 16K puede ejecutarse en hardware de bajo consumo (RK3588 con tres núcleos NPU) a costa de una cuantización agresiva W8A8 con grupos de 512 pesos. El rendimiento medido es de 2,31 tokens/s en un contexto de 2.048 tokens, con un consumo de unos 10,2 GB de RAM por encima del estado inactivo.
 
-La relevancia de esta ficha es acotada pero concreta: no se trata de un modelo nuevo ni de un fine-tune, sino de un artefacto de despliegue para hardware específico. Su interés radica en demostrar que un modelo multimodal de 9B puede ejecutarse en una NPU de 6 TOPS como la del RK3588, a costa de un throughput muy bajo (2,31 tokens/s medidos) y de un runtime que aún no está integrado en el catálogo público de despliegue de Rockchip.
+La relevancia actual es doble: por un lado, valida el pipeline RKLLM Toolkit 1.3.1 para modelos Qwen3.5 multimodales; por otro, expone las limitaciones reales de este tipo de despliegue (latencia alta, ventana completa no verificada, necesidad de un servidor con manejo específico del formato ChatML de Qwen3.5). Es un artefacto para integradores de sistemas embebidos, no para uso general en servidores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (hereda la del Qwen3.5-9B base); artefacto convertido a RKLLM |
-| Parametros totales | ~9.000 millones (modelo base Qwen3.5-9B) |
-| Parametros activos | no disponible (no consta que el base sea MoE) |
-| Longitud de contexto | 16.384 tokens (exportación); benchmark realizado con contexto de 2.048 tokens |
-| Tipos de cuantizacion | W8A8_G512 (pesos y activaciones a 8 bits, grupos de 512 pesos) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal (modelo de lenguaje + codificador visual), convertido a RKLLM |
+| Parametros totales | 9B (heredados de Qwen/Qwen3.5-9B; no se detalla desglose) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 16.384 tokens (export); benchmark realizado a 2.048 tokens |
+| Tipos de cuantizacion | W8A8 con grupos de 512 pesos (G512); codificador visual en RKNN |
+| Idiomas soportados | no disponible (la model card no enumera idiomas; pruebas puntuales en inglés y chino) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | .rkllm (modelo de lenguaje) y .rknn (codificador visual) |
-| Tamano del modelo de lenguaje | 10.234.453.748 bytes (9,53 GiB) |
-| Tamano del codificador visual | 955.398.641 bytes (0,89 GiB), entrada 448 × 448 |
-| Hardware objetivo | Rockchip RK3588 (3 núcleos NPU) |
-| Runtime requerido | RKLLM Runtime 1.3.1, RKNPU driver 0.9.8 |
+| Formato de pesos | `.rkllm` (modelo de lenguaje) y `.rknn` (codificador visual) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-9B es un transformer multimodal desarrollado por Alibaba Qwen que procesa entradas de texto e imagen y genera texto. Esta ficha no dispone de los detalles de entrenamiento del modelo original (número de tokens, composición del dataset, uso de RLHF o DPO), por lo que no se pueden aportar cifras al respecto. La conversión aquí publicada no modifica los pesos de forma sustancial: aplica cuantización W8A8 agrupada en bloques de 512 pesos sobre el modelo de lenguaje y exporta el codificador visual a formato RKNN con resolución de entrada de 448 × 448.
+El modelo base Qwen3.5-9B es un transformer multimodal que procesa texto e imágenes. Esta conversión no reentrena el modelo: aplica el toolkit RKLLM 1.3.1 para generar un artefacto cuantizado W8A8 con escala por grupo de 512 pesos, más un codificador visual RKNN a resolución 448 × 448. La cuantización por grupos (G512) se eligió porque los exports W8A8 planos del checkpoint original, aunque cargaban y generaban en la placa, producían texto no relacionado, repeticiones y deriva de idioma en prompts cortos en inglés; el export G512 de 16K superó las pruebas cortas de texto e imagen.
 
-La innovación técnica del artefacto es de despliegue, no de modelado: se separa el modelo de lenguaje y el codificador visual en dos ficheros independientes que se combinan solo cuando hay entrada de imagen, y se activa `embed_flash=1` para reducir el consumo de memoria en la NPU. La exportación se ha validado con tres núcleos NPU del RK3588 y un contexto de ejecución de 16.384 tokens, aunque el propio autor advierte que la calidad y la latencia con la ventana completa no están verificadas: una petición cercana al límite de ventana (unas 14.500 palabras) agotó el tiempo de espera de 300 segundos.
+No se registró la revisión exacta del snapshot del checkpoint original durante la conversión, y la model card no documenta el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La calibración se realizó con muestras inglesas de imagen y texto; el autor advierte que conviene calibrar con entradas representativas de los idiomas y modalidades de uso. Se documenta también un problema conocido de EOS prematuro en builds comunitarios separados, que debe comprobarse antes de ajustar la cuantización.
 
 ## Capacidades
 
-- Generación de texto a partir de prompts de texto, con el modelo de lenguaje en formato RKLLM.
-- Entrada de imagen y salida de texto (image-text-to-text), siempre que se cargue también el codificador visual RKNN de 448 × 448.
-- Razonamiento básico y respuesta a preguntas factuales: en las pruebas del autor, con el modo de razonamiento desactivado, el modelo devolvió `4` en una comprobación aritmética y `Paris` en una comprobación factual.
-- Descripción de imágenes: una petición con una imagen de 448 × 448 devolvió una descripción relevante de un astronauta y la Tierra.
-- Modo de razonamiento (thinking) desactivable; el autor menciona explícitamente pruebas "with thinking disabled", lo que implica que el modelo base soporta etiquetas think.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente multi-paso: no disponibles en la información proporcionada.
-- Cobertura multilingüe: no disponible.
+- Generación de texto a partir de prompts de texto.
+- Comprensión de imágenes y descripción de su contenido (requiere cargar también el codificador visual RKNN).
+- Conversación multi-turno con formato ChatML de Qwen3.5 (siempre que el servidor lo soporte).
+- Razonamiento básico y comprobaciones factuales y aritméticas simples (en pruebas: respondió `4` a una operación aritmética y `Paris` a una pregunta factual con el modo thinking desactivado).
+- Respuestas multimodales: una petición con imagen de 448 × 448 devolvió una descripción relevante de un astronauta y la Tierra.
+- No se documenta soporte de tool calling, function calling, agentes ni modos de razonamiento extendido en esta conversión.
 
 ## Casos de uso
 
-- Inferencia multimodal en dispositivos de borde: el par de ficheros RKLLM + RKNN permite ejecutar un modelo de 9B con entrada de imagen en una placa RK3588 sin GPU dedicada, útil en kioscos, cámaras inteligentes o terminales industriales con requisitos de privacidad estrictos.
-- Descripción de imágenes en local: con el codificador visual de 448 × 448 se pueden generar descripciones de fotografías o capturas para sistemas de accesibilidad o catalogación, sin enviar datos a la nube.
-- Asistente de texto en caja industrial: el modelo de lenguaje por sí solo (sin el codificador visual) sirve para responder consultas textuales con un contexto de hasta 16.384 tokens, adecuado para manuales técnicos o documentación de producto embebida.
-- Prototipado de asistentes conversacionales en hardware Rockchip: el artefacto permite validar flujos de conversación multi-turno en placas RK3588 antes de decidir si se migra a un servidor con GPU, gracias a que reproduce el comportamiento del Qwen3.5-9B original.
-- Verificación de pipelines de conversión: sirve como referencia para equipos que quieran convertir otros modelos Qwen al formato RKLLM, ya que documenta la cuantización W8A8_G512, el contexto de 16K y los parámetros de runtime (`embed_flash=1`, driver 0.9.8).
-- Procesamiento de documentos con imagen y texto: combinando ambos ficheros se pueden extraer respuestas a partir de capturas o escaneos de baja resolución (448 × 448), útil en digitalización de formularios o tickets en dispositivos sin conectividad.
-- Evaluación de latencia en NPU: el benchmark publicado (2,31 tokens/s con contexto de 2.048) permite dimensionar si este hardware cumple los requisitos de un caso de uso concreto antes de invertir en él.
+- Asistente visual en el borde: desplegar el par de ficheros en una placa RK3588 para describir imágenes capturadas por una cámara local, sin enviar datos a la nube, gracias al codificador visual RKNN a 448 × 448.
+- Kiosco o panel interactivo offline: un terminal con RK3588 que responde preguntas de texto con contexto de hasta 16K tokens, adecuado para entornos sin conectividad.
+- Procesamiento de documentos escaneados: enviar una imagen de página y obtener un resumen o extracción de texto, usando ambos ficheros en el mismo dispositivo.
+- Automatización industrial con inspección visual: combinar la NPU con una cámara para generar descripciones o clasificaciones textuales de lo observado en la línea de producción.
+- Prototipado de productos IoT multimodales: validar la viabilidad de un asistente texto-imagen en hardware de bajo consumo antes de invertir en un despliegue mayor.
+- Evaluación de la cadena RKLLM: usar este artefacto como referencia para medir latencia, consumo de RAM y calidad de cuantización en RK3588 antes de convertir otros modelos.
+- Docencia y experimentación: estudiar el efecto de la cuantización W8A8 G512 frente a W8A8 plano en la calidad de generación sobre hardware embebido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor solo reporta métricas de despliegue en placa RK3588:
+Los únicos datos publicados son mediciones del autor en placa RK3588 (RKLLM Runtime 1.3.1, driver RKNPU 0.9.8, tres núcleos NPU, `embed_flash=1`):
 
-| Metrica | Valor | Condiciones |
-|---|---|---|
-| Throughput | 2,31 tokens/s | Contexto de ejecución de 2.048 tokens; mediana de tres generaciones nativas de 128 tokens tras un calentamiento de 32 tokens; codificador visual cargado |
-| RAM de arranque | 10,23 GB | Por encima del estado inactivo |
-| RAM estable | 10,26 GB | Por encima del estado inactivo |
-| Tiempo de espera agotado | 300 s | Prompt cercano al límite de ventana (~14.500 palabras) |
-| Prueba aritmética | `4` | Modo thinking desactivado |
-| Prueba factual | `Paris` | Modo thinking desactivado |
-| Descripción de imagen | relevante (astronauta y Tierra) | Imagen 448 × 448 |
+| Metrica | Valor |
+|---|---|
+| Throughput (contexto de 2.048 tokens) | 2,31 tokens/s (mediana de tres generaciones de 128 tokens tras calentamiento de 32) |
+| RAM al arranque (sobre inactivo) | 10,23 GB |
+| RAM estable (sobre inactivo) | 10,26 GB |
+| Codificador visual cargado durante el benchmark | Sí |
+| Prompt cercano a la ventana completa (~14.500 palabras) | Timeout a los 300 s; calidad y latencia de ventana completa no verificadas |
+| Prueba aritmética (thinking desactivado) | Respuesta correcta (`4`) |
+| Prueba factual (thinking desactivado) | Respuesta correcta (`Paris`) |
+| Prueba de imagen 448 × 448 | Descripción relevante |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: el modelo de lenguaje ocupa 9,53 GiB en disco y el codificador visual 0,89 GiB; el consumo medido en placa es de 10,23 GB al arrancar y 10,26 GB en estado estable por encima del inactivo, por lo que se necesita al menos 12 GB de RAM disponible en el sistema.
-- GPU: no aplica; el artefacto está diseñado para la NPU del Rockchip RK3588 (3 núcleos). No es ejecutable en A100, H100 ni RTX 4090 con el runtime RKLLM.
-- Consumer GPU: no. El formato .rkllm/.rknn es específico de Rockchip y no se puede cargar en CUDA.
-- Placas compatibles: RK3588 (validado). El autor menciona RK3576 en el contexto de reComputer AI Lab, pero la validación de este artefacto es solo para RK3588.
-- Opciones de despliegue: servidor RKLLM 1.3.1 con manejo de ChatML de Qwen3.5 (código no incluido en el repositorio); RKNPU driver 0.9.8; `embed_flash=1`. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 2,31 tokens/s medidos con contexto de 2.048 tokens; con la ventana completa de 16K la latencia no está verificada y una petición cercana al límite agotó 300 segundos de espera.
-- Estado de despliegue: el autor indica que esta release no está registrada en el catálogo público de `rkllm-docker` y que el runtime público actual no incluye el manejo de ChatML de Qwen3.5, por lo que no hay comando Docker específico disponible.
+- SoC objetivo: Rockchip RK3588 (también se menciona RK3576 en el ecosistema reComputer AI Lab, pero los ficheros publicados son solo para RK3588).
+- RAM: unos 10,2 GB por encima del estado inactivo con el codificador visual cargado; el tamaño de fichero (9,53 GiB el modelo de lenguaje, 0,89 GiB el codificador) no equivale a la RAM total en ejecución.
+- Runtime: RKLLM Runtime 1.3.1 y driver RKNPU 0.9.8; tres núcleos NPU; `embed_flash=1`.
+- Servidor: se requiere un servidor RKLLM 1.3.1 con manejo del formato ChatML de Qwen3.5; el código del servidor no se incluye en el repositorio.
+- No cabe en GPU de consumo convencional: los artefactos `.rkllm` y `.rknn` están compilados para NPU Rockchip, no para CUDA ni ROCm.
+- Opciones de despliegue: RKLLM Toolkit 1.3.1 y el runtime RKLLM; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 2,31 tokens/s en contexto de 2.048 tokens; los prompts cercanos a la ventana completa pueden superar los 300 s de timeout.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / plataforma | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3.5-9B-RKLLM (este) | ~9B | 16.384 | .rkllm + .rknn / NPU RK3588 | Apache-2.0 | Hugging Face (0 descargas) |
-| Qwen/Qwen3.5-9B (base) | ~9B | no disponible | safetensors / GPU | Apache-2.0 | Hugging Face (oficial) |
-| Otras conversiones RKLLM de Qwen | no disponible | no disponible | .rkllm / NPU RK3588 | según base | catálogo rkllm-docker |
+| Qwen3.5-9B-RKLLM (esta ficha) | 9B | 16.384 | `.rkllm` + `.rknn`, NPU RK3588 | Apache-2.0 | 2,31 tokens/s en RK3588; multimodal texto-imagen |
+| Qwen/Qwen3.5-9B (base) | 9B | no disponible | safetensors, GPU | Apache-2.0 | Modelo de referencia sin cuantizar; requiere GPU |
+| Mojo24x7/Qwen3.5-9B-HighIQ-rkllm-rk3588 | 9B | no disponible | `.rkllm`, RK3588 | no disponible | Build comunitario citado como referencia; reportó EOS prematuro en su variante |
 
-La comparación directa con el modelo base es la más informativa: el original conserva toda la precisión y puede ejecutarse en GPU con frameworks estándar, mientras que esta conversión pierde precisión por la cuantización W8A8 y queda atada al hardware Rockchip, a cambio de un consumo energético muy inferior y de la posibilidad de funcionar sin GPU. No se dispone de datos de benchmarks del base en esta información, por lo que no se puede cuantificar la pérdida de calidad.
+No se dispone de datos de benchmarks comparativos entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Rendimiento muy bajo: 2,31 tokens/s con contexto de 2.048 tokens hace inviable el uso interactivo en tiempo real para generaciones largas.
-- Ventana completa no verificada: el autor reconoce que la calidad y la latencia con 16.384 tokens no están comprobadas y que una petición cercana al límite agotó el tiempo de espera de 300 segundos.
-- Dependencia de un servidor no publicado: se requiere un servidor RKLLM 1.3.1 con manejo de ChatML de Qwen3.5 cuyo código no está incluido en el repositorio; el runtime público actual no lo incorpora.
-- Sin comando de despliegue listo: la release no está registrada en el catálogo de `rkllm-docker`, por lo que la puesta en marcha exige trabajo adicional.
-- Cuantización W8A8: la pérdida de precisión respecto al modelo original no está cuantificada; no hay benchmarks que la midan.
-- Revisión del checkpoint base no registrada: el autor no anotó la revisión del snapshot de Qwen/Qwen3.5-9B usada en la conversión, lo que dificulta la reproducibilidad.
-- Idiomas no declarados: la model card no especifica cobertura lingüística; el comportamiento multilingüe del base no está garantizado en esta conversión.
-- Sesgos y alucinaciones: no hay información específica en la model card; al heredar el comportamiento del modelo base, cabe esperar los sesgos y alucinaciones propios de un LLM de su familia, no evaluados aquí.
-- Licencia Apache-2.0: permite uso comercial, pero conviene revisar los términos del modelo base y de las herramientas RKLLM de Rockchip, que pueden tener condiciones adicionales.
-- Artefacto con 0 descargas y 0 likes: no hay evidencia de uso en producción ni validación independiente por parte de la comunidad.
+- Rendimiento muy bajo: 2,31 tokens/s limita su uso a tareas interactivas ligeras o por lotes, no a chat en tiempo real.
+- Ventana completa no verificada: un prompt de ~14.500 palabras agotó el timeout de 300 s; no hay garantías de calidad ni latencia cerca del límite de 16K.
+- Calibración solo en inglés: la cuantización se calibró con muestras inglesas de imagen y texto; el rendimiento en otros idiomas puede degradarse.
+- Riesgo de deriva de idioma y repeticiones con cuantizaciones W8A8 planas; el export G512 es el único validado en placa para este checkpoint.
+- Posible EOS prematuro: comprobar el token EOS emitido y el límite de tokens solicitado antes de modificar la cuantización o usar `ignore_eos_token`.
+- Dependencia de un servidor específico: se necesita un servidor RKLLM 1.3.1 con manejo de ChatML de Qwen3.5; el código no se incluye y el modelo no está registrado en el catálogo público de `rkllm-docker`.
+- Revisión del checkpoint base no registrada: no se puede garantizar la correspondencia exacta con una revisión concreta de Qwen/Qwen3.5-9B.
+- Licencia Apache-2.0 permite uso comercial, pero deben revisarse los términos de la licencia del modelo base y de las herramientas RKLLM de Rockchip.
+- No se documentan capacidades de tool calling, agentes ni modos de razonamiento extendido en esta conversión.
+- Sesgos del modelo base no documentados en esta ficha; al ser una conversión, hereda los del checkpoint original.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/HanzoHuang/Qwen3.5-9B-RKLLM
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Organización Qwen en Hugging Face: https://huggingface.co/Qwen
 - Toolkit RKLLM de Rockchip: https://github.com/airockchip/rknn-llm
+- Notas comunitarias de conversión (Mojo24x7): https://huggingface.co/Mojo24x7/Qwen3.5-9B-HighIQ-rkllm-rk3588
 - reComputer AI Lab (modelos y guías para RK3588): https://sensecraft.seeed.cc/ai-lab/en/models?device=rk3588
 - Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

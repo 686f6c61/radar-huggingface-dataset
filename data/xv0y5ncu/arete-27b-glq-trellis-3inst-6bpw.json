@@ -5,7 +5,7 @@
   "author": "xv0y5ncu",
   "url": "https://huggingface.co/xv0y5ncu/Arete-27B-GLQ-trellis-3inst-6bpw",
   "created_at": "2026-11-07T19:45:09.000Z",
-  "updated_at": "2026-11-20T22:19:43.000Z",
+  "updated_at": "2026-12-09T22:04:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 118,
+  "downloads_30d": 145,
   "trending_score": 0,
   "parameters": 12159175920,
   "parameters_human": "12.16B",

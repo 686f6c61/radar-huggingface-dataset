@@ -2,102 +2,95 @@
 
 ## Resumen
 
-`scdivad/hw1-hc3-detector` es un modelo de clasificación de texto publicado en Hugging Face por el usuario `scdivad` el 29 de septiembre de 2026. Se distribuye bajo la librería `transformers` con pesos en formato `safetensors` y tiene 22.713.986 parámetros totales, según los metadatos del repositorio. El etiquetado del Hub lo identifica como un modelo basado en BERT y orientado a `text-classification`, además de declararlo compatible con `text-embeddings-inference` y con los endpoints gestionados de Hugging Face.
+El modelo `scdivad/hw1-hc3-detector` es un clasificador binario de texto disenado para distinguir entre respuestas generadas por humanos y respuestas generadas por inteligencias artificiales. Lo desarrolla el usuario scdivad como parte de un trabajo academico (el prefijo "hw1" sugiere una primera tarea de un curso) y se publica en Hugging Face bajo la libreria transformers. Se trata de un fine-tuning del encoder `sentence-transformers/all-MiniLM-L6-v2`, un transformer BERT-like de 22,7 millones de parametros, adaptado a la tarea de clasificacion de secuencias.
 
-La model card publicada es la plantilla automática de Hugging Face sin rellenar: no incluye autoría real, descripción, datos de entrenamiento, licencia, idiomas, hiperparámetros ni resultados de evaluación. Toda la información sustantiva sobre el modelo está, por tanto, ausente. El nombre del repositorio sugiere un ejercicio académico (`hw1`) construido sobre el corpus HC3 (Human ChatGPT Comparison Corpus), un conjunto de datos habitual para tareas de detección de texto generado por IA, pero esto es una inferencia a partir de la nomenclatura y no un dato confirmado por el autor.
+El problema que aborda es la deteccion de texto sintetico, un area de creciente interes tanto para la moderacion de contenido como para la integridad academica y la verificacion editorial. El modelo se entrena sobre el dataset HC3 (Hello-SimpleAI/HC3), un corpus que empareja respuestas humanas y respuestas de ChatGPT sobre las mismas preguntas, lo que permite un aprendizaje supervisado directo de las diferencias estilisticas entre ambas fuentes.
 
-El interés de esta ficha es fundamentalmente documental: se trata de un modelo pequeño (aproximadamente 23 millones de parámetros), de huella mínima y ejecutable en CPU, cuyo uso en producción no está respaldado por ninguna documentación técnica publicada. Cualquier evaluación seria requiere inspeccionar los pesos, los `id2label` del `config.json` y el dataset de entrenamiento, que no se han hecho públicos.
+La relevancia actual del modelo es limitada: cuenta con 8 descargas y 0 likes en el momento de la consulta, no declara licencia ni idiomas soportados, y su model card es extremadamente escueta. Su interes es principalmente como referencia de un fine-tuning eficiente sobre un encoder pequeno, con una mejora sustancial de accuracy reportada (de 0,8449 en la linea base a 0,9876 tras el ajuste fino).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (según el tag del repositorio); encoder transformer bidireccional, detalle de capas y dimensiones no disponible |
-| Parametros totales | 22.713.986 (dato de los pesos safetensors) |
-| Parametros activos | No aplica, no es un modelo MoE |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; pesos publicados presumiblemente en fp32. No hay variantes GGUF ni cuantizaciones declaradas |
+| Arquitectura | Transformer encoder BERT-like (MiniLM), fine-tuning para clasificacion de secuencias |
+| Parametros totales | 22.713.986 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (el modelo base MiniLM soporta 256 tokens, pero no se confirma en la model card) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Pipeline declarado | text-classification |
-| Compatibilidad declarada | text-embeddings-inference, endpoints_compatible |
+| Modelo base | sentence-transformers/all-MiniLM-L6-v2 |
+| Dataset de entrenamiento | Hello-SimpleAI/HC3 |
 | Tamano del repositorio | 0,1 GB |
-| Fecha de creacion | 2026-09-29 |
-| Ultima actualizacion | 2026-09-29 |
+| Tarea | text-classification (deteccion binaria humano/IA) |
 
 ## Arquitectura y entrenamiento
 
-El único indicio arquitectónico es el tag `bert`, que apunta a un encoder transformer bidireccional con cabeza de clasificación de secuencia. Con 22.713.986 parámetros, el modelo queda muy por debajo de BERT-base (110 millones) y en el rango de variantes compactas tipo BERT-small o de encoders destilados, aunque no se dispone de la configuración exacta (número de capas, dimensión oculta, número de cabezas de atención, vocabulario). Tampoco se conoce si parte de un checkpoint preentrenado —por ejemplo `bert-base-uncased` o `distilbert-base-uncased`— ni si se ha aplicado poda o destilación.
+La arquitectura subyacente es un transformer encoder de tipo BERT, concretamente el MiniLM de sentence-transformers, que cuenta con 22,7 millones de parametros y esta optimizado para eficiencia en inferencia. Sobre esta base se anade una cabeza de clasificacion de secuencias y se realiza un fine-tuning supervisado sobre el dataset HC3, que contiene pares de respuestas humanas y generadas por ChatGPT a preguntas de diversos dominios (preguntas abiertas, QA, etc.).
 
-No hay información sobre el procedimiento de entrenamiento: ni número de tokens, ni composición del dataset, ni si hubo ajuste fino supervisado, RLHF o DPO. El nombre `hw1-hc3-detector` y la existencia de repositorios homónimos en otras cuentas (`vivian-ch/hw1-hc3-detector`, `Chengwei-Shen/hw1-hc3-detector`, `Yihangsun/hw1-hc3-detector`) apuntan a una tarea de curso replicada por varios alumnos sobre el corpus HC3, orientada a distinguir texto humano de texto generado por ChatGPT. Esta hipótesis no está confirmada por ninguna fuente y debe tratarse como tal.
+La model card unicamente reporta resultados de evaluacion: una linea base con embeddings congelados y regresion logistica alcanza 0,8449 de accuracy en test, mientras que el modelo fine-tuneado llega a 0,9876. No se especifican detalles sobre el numero de tokens de entrenamiento, la composicion exacta del split, el uso de RLHF/DPO (poco probable en un encoder de clasificacion) ni innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. Tampoco se documenta el proceso de preprocesado, la longitud maxima de secuencia empleada ni la estrategia de congelacion de capas.
 
 ## Capacidades
 
-- Clasificación de secuencias de texto: el pipeline declarado es `text-classification`, con un número de etiquetas y un mapeo `id2label` no publicados.
-- Compatibilidad con `text-embeddings-inference`: el modelo puede servirse a través de ese motor, lo que sugiere que expone representaciones utilizables como embeddings además de la cabeza de clasificación.
-- Despliegue en Hugging Face Inference Endpoints: el tag `endpoints_compatible` indica que el repositorio cumple los requisitos del servicio gestionado.
-- Capacidad multilingüe: no disponible; no se declara ningún idioma.
-- Tool calling, function calling, razonamiento multi-paso, agentes: no aplica, no es un modelo generativo.
-- Modo de razonamiento explícito (thinking), visión o audio: no disponible, no se declaran capacidades multimodales.
-- Generación de texto: no soportada. Es un modelo discriminativo, no autoregresivo.
+- Clasificacion binaria de texto: distingue entre texto generado por humanos y texto generado por IA.
+- Deteccion de texto sintetico en respuestas a preguntas, segun el dominio cubierto por HC3.
+- Inferencia eficiente gracias al reducido tamano del encoder (22,7 M de parametros).
+- Compatible con pipelines de `transformers` para `text-classification`.
+- Compatible con Text Embeddings Inference (TEI) y endpoints, segun los tags del repositorio.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo thinking.
+- Capacidades multilingues: no disponibles (no se declaran idiomas).
 
 ## Casos de uso
 
-Los siguientes escenarios asumen que el modelo cumple la función sugerida por su nombre, es decir, clasificación binaria de texto humano frente a texto generado por IA. Dado que no hay documentación, deben validarse empíricamente antes de cualquier despliegue.
-
-- Filtrado de datos para entrenamiento: dado su tamaño (23 millones de parámetros) y su coste de inferencia mínimo, puede usarse como clasificador de primera pasada para descartar texto sintético en pipelines de curación de corpus, dejando una segunda pasada a un modelo mayor.
-- Detección de contenido generado por IA en plataformas editoriales: integrado como señal auxiliar en el flujo de revisión, marcando envíos sospechosos para revisión humana, nunca como decisión automática.
-- Moderación de contenido en foros y secciones de comentarios: clasificación por lotes de alta frecuencia, viable en CPU, para priorizar la revisión de textos potencialmente generados de forma masiva.
-- Investigación académica sobre detección de texto sintético: punto de partida reproducible y barato para comparar contra RoBERTa, Electra o enfoques basados en Mamba sobre HC3, si se confirma que el entrenamiento usó ese corpus.
-- Verificación periodística asistida: señal adicional para el redactor que quiera contrastar si un comunicado o una nota de prensa presenta patrones compatibles con generación automática, siempre acompañada de verificación factual independiente.
-- Análisis de integridad en evaluación educativa: cribado de respuestas para detectar posible uso de asistentes generativos, con las cautelas legales y éticas que exige cualquier sistema de este tipo y sin valor probatorio.
-- Preetiquetado en anotación de datasets: uso como etiquetador débil para acelerar la construcción de corpus etiquetados, con corrección humana posterior.
+- Moderacion de contenido en foros y plataformas: el clasificador puede filtrar respuestas sospechosas de ser generadas por IA antes de su publicacion, usando la salida binaria del modelo como senal de revision.
+- Integridad academica: analisis de respuestas de alumnos en entornos de evaluacion remota para detectar posibles respuestas generadas por asistentes conversacionales, siempre como indicio y no como prueba definitiva.
+- Verificacion editorial: triaje de comentarios o articulos enviados por colaboradores para senalar contenido potencialmente sintetico antes de la revision humana.
+- Investigacion sobre deteccion de IA: uso como linea base reproducible sobre HC3 para comparar con detectores mas grandes o con enfoques zero-shot.
+- Filtrado de datasets: limpieza de corpus recolectados de la web para separar texto humano de texto generado por modelos, reduciendo contaminacion en datos de entrenamiento.
+- Clasificacion por lotes en pipelines de datos: al ser un encoder pequeno, puede procesar grandes volumenes de texto en CPU o GPU modestas dentro de un pipeline de preprocesado.
+- Prototipado rapido: punto de partida para experimentos de deteccion en dominios especificos mediante reentrenamiento sobre datos propios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye sección de evaluación, no hay cifras de exactitud, F1, precisión o recall, ni comparaciones con líneas base. Tampoco se documentan los datos de test empleados.
+| Modelo | Test accuracy |
+|---|---|
+| Baseline (embeddings congelados + regresion logistica) | 0,8449 |
+| Fine-tuned (este modelo) | 0,9876 |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 91 MB en fp32, 45 MB en fp16 y 23 MB en int8, calculando sobre 22.713.986 parámetros y sin contar el overhead del runtime.
-- GPU recomendadas: cualquier GPU moderna sirve; el modelo es viable incluso en tarjetas integradas o en GPUs de gama de entrada como GTX 1650, RTX 3050 o inferiores. No necesita A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: sí, en la práctica totalidad de ellas, y también en CPU sin dificultad.
-- Opciones de despliegue: pipeline de `transformers`, `text-embeddings-inference` (declarado compatible), Hugging Face Inference Endpoints (declarado compatible), exportación a ONNX o uso desde `optimum` si se genera la conversión. No hay pesos GGUF publicados, por lo que llama.cpp y Ollama no son aplicables directamente en su estado actual.
-- Latencia y throughput: no disponibles. Como referencia de orden de magnitud para un encoder de este tamaño, una CPU moderna procesa lotes de secuencias cortas en decenas de milisegundos por lote y una GPU de consumo en pocos milisegundos, pero no hay mediciones publicadas para este modelo concreto.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (22,7 M de parametros, aproximadamente 91 MB de pesos), por lo que cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; tambien funciona en CPU.
+- Cabe en GPU consumer: si, incluidas GTX 1050, RTX 2060, RTX 3060, RTX 4090 y similares; incluso en Raspberry Pi o entornos sin GPU.
+- Opciones de despliegue: `transformers` (pipeline de text-classification), Text Embeddings Inference (TEI), endpoints de Hugging Face; llama.cpp y Ollama no aplican directamente al ser un encoder de clasificacion, aunque podrian convertirse a GGUF con herramientas de conversion.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo, se espera latencia de milisegundos por muestra en GPU y decenas de milisegundos en CPU.
 
 ## Comparativa con modelos similares
 
-No hay datos de rendimiento publicados para este modelo, por lo que la comparación se limita a parámetros, contexto, licencia y disponibilidad.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento en deteccion de texto IA |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| scdivad/hw1-hc3-detector | 22,7 M | no disponible | no disponible | Hugging Face, safetensors | no disponible |
-| bert-base-uncased | 110 M | 512 tokens | Apache 2.0 | Hugging Face, safetensors | no disponible para esta tarea sin ajuste fino |
-| distilbert-base-uncased | 66 M | 512 tokens | Apache 2.0 | Hugging Face, safetensors | no disponible para esta tarea sin ajuste fino |
-| roberta-base | 125 M | 512 tokens | MIT | Hugging Face, safetensors | no disponible para esta tarea sin ajuste fino |
+| scdivad/hw1-hc3-detector | 22,7 M | no disponible | no disponible | Hugging Face (8 descargas) | Fine-tuning sobre MiniLM, accuracy 0,9876 en HC3 |
+| Hello-SimpleAI/chatgpt-detector-roberta | no disponible | no disponible | no disponible | Hugging Face | Detector basado en RoBERTa sobre el mismo dataset HC3 |
+| OpenAI RoBERTa-based detector (GPT-2 output detector) | 125 M (RoBERTa base) | 512 tokens | MIT (segun repositorio original) | GitHub / Hugging Face | Detector clasico entrenado sobre salidas de GPT-2 |
 
-El modelo es entre tres y cinco veces más pequeño que las alternativas habituales de la familia BERT, lo que reduce coste de inferencia y memoria, pero no hay ninguna evidencia publicada que permita afirmar que mantiene una calidad comparable.
+La comparativa se limita a detectores publicos de la misma categoria; no se dispone de datos de rendimiento comparables en la informacion proporcionada para los modelos alternativos.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card es la plantilla automática de Hugging Face sin ninguna sección completada. No se puede conocer el uso previsto, los datos de entrenamiento ni el significado de las etiquetas sin inspeccionar los pesos y el `config.json`.
-- Licencia no declarada: sin licencia explícita, no hay autorización clara para uso comercial ni para redistribución. En la práctica equivale a "todos los derechos reservados" hasta que el autor se pronuncie.
-- Sesgos desconocidos: al no documentarse la composición del dataset, no es posible evaluar sesgos de género, raza, idioma o dominio. Si el corpus es HC3, hereda los sesgos de las respuestas de ChatGPT y de los textos humanos recopilados.
-- Riesgo de alucinación: no aplica en sentido generativo, pero sí existe riesgo de falsos positivos y falsos negativos que pueden perjudicar a personas reales si el modelo se usa para acusar de uso de IA.
-- Idiomas: no declarados. Un detector entrenado sobre un corpus mayoritariamente en inglés degrada su rendimiento en castellano u otras lenguas.
-- Longitud de contexto: desconocida. Si sigue el patrón BERT, estará limitada a 512 tokens, insuficiente para documentos largos sin troceado previo.
-- Uso en producción desaconsejado sin validación previa: cero descargas y cero valoraciones en el momento de redactar esta ficha, sin métricas publicadas y sin autor identificable más allá del nombre de usuario.
-- Consideraciones legales y éticas: los detectores de texto generado por IA tienen tasas de error documentadas y su uso como prueba en contextos académicos, laborales o judiciales es problemático. Cualquier despliegue debería ser siempre como señal auxiliar sujeta a revisión humana.
-- Riesgo de caducidad: un clasificador entrenado contra las salidas de una versión concreta de un modelo generativo pierde eficacia a medida que los generadores evolucionan.
+- La model card no declara licencia, lo que impide confirmar si el uso comercial esta permitido; debe contactarse con el autor antes de usarlo en produccion.
+- No se declaran idiomas soportados; el entrenamiento sobre HC3 (mayoritariamente en ingles) sugiere un rendimiento limitado en castellano u otros idiomas.
+- Riesgo de alucinacion y falsos positivos: como todo detector de texto IA, puede clasificar erróneamente texto humano como sintetico, especialmente en estilos formales o muy estructurados.
+- Sesgo de dominio: el modelo se entrena sobre respuestas de ChatGPT en HC3; su rendimiento puede degradarse frente a texto generado por otros modelos (Claude, Llama, Gemini) o en dominios no representados.
+- Longitud de contexto limitada por el modelo base MiniLM (habitualmente 256 tokens); textos mas largos requeriran truncamiento o segmentacion.
+- El modelo tiene un uso muy reducido (8 descargas) y no ha sido validado de forma independiente; no debe usarse como unica evidencia en decisiones de integridad academica o moderacion.
+- No se documentan sesgos demograficos ni linguisticos especificos, pero al ser un fine-tuning sobre un corpus concreto, hereda los sesgos de dicho corpus.
+- La fecha de creacion indicada (2026-09-29) es posterior a la fecha actual de consulta, lo que sugiere un posible error en los metadatos del repositorio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/scdivad/hw1-hc3-detector
-- Repositorio homónimo de otro usuario: https://huggingface.co/vivian-ch/hw1-hc3-detector
-- Repositorio homónimo de otro usuario: https://huggingface.co/Chengwei-Shen/hw1-hc3-detector
-- Ficha de terceros sobre el modelo: https://savrn.com/models/hw1-hc3-detector
-- Ficha de terceros sobre el modelo: https://free2aitools.com/model/chengwei-shen/hw1-hc3-detector
-- Repositorio de experimentos de detección sobre HC3: https://github.com/saugatabose28/LLM-Detector-Experiments-HC3-Dataset
-- Artículo referenciado en el tag `arxiv:1910.09700` (procede de la plantilla automática de la model card, no de una publicación del autor): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto de machine learning citada en la plantilla: https://mlco2.github.io/impact#compute
+- Hugging Face: https://huggingface.co/scdivad/hw1-hc3-detector
+- Modelo base: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
+- Dataset HC3: https://huggingface.co/datasets/Hello-SimpleAI/HC3

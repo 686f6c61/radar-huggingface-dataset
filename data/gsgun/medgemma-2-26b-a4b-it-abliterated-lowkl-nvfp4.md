@@ -2,96 +2,107 @@
 
 ## Resumen
 
-MedGemma 2 26B MoE (A4B) es un modelo multimodal de Google especializado en comprensión de texto e imagen de ámbito médico, construido sobre la arquitectura Gemma 4 sin modificaciones estructurales de la base. Se distribuye como checkpoint instruction-tuned con mezcla de expertos: 25,2B parámetros totales y aproximadamente 3,8B activos por token, lo que permite desplegarlo en servidores on-premise hospitalarios con un coste computacional por token comparable a un modelo denso de 4B. Soporta texto y visión (imágenes 2D, volúmenes 3D y vídeo), con salida únicamente textual y una ventana de contexto validada de hasta 128K tokens.
+Este repositorio contiene una versión derivada de MedGemma 2 26B-A4B-it, el modelo multimodal médico de Google construido sobre la arquitectura Gemma 4 con mezcla de expertos (MoE). La modificación, realizada por el usuario gsgun, aplica una técnica de "abliteration" —eliminación de la dirección de rechazo en el espacio de activaciones— combinada con una cuantización NVFP4 mediante NVIDIA ModelOpt. El objetivo declarado es reducir la tasa de rechazos del modelo base (de 100/100 a 26/100 en un conjunto de 100 prompts considerados dañinos) manteniendo la coherencia terminológica clínica, algo que una ablación previa sin restricciones había degradado.
 
-La ficha que nos ocupa, `gsgun/medgemma-2-26B-A4B-it-abliterated-lowkl-NVFP4`, es una derivación de terceros: un proceso de *abliteration* con regularización KL baja aplicado sobre el checkpoint oficial, cuantizado a NVFP4 (4 bits en formato de punto flotante de NVIDIA) mediante ModelOpt. El objetivo declarado de estas técnicas es reducir los rechazos del modelo ante peticiones que el checkpoint original declinaría, a costa de una posible degradación del alineamiento y de la precisión clínica. El resultado pesa 16,5 GB y requiere `transformers` con soporte de `gemma4`.
+El interés técnico reside en la estrategia de control: los vectores de dirección se calculan por capa en las 30 capas MoE y se optimizan bajo un límite estricto de divergencia KL (≤0,15 nats/token, con resultado final de 0,0399) para preservar el conocimiento médico. El resultado se exporta en NVFP4 con grupo de 16, dejando en BF16 la cabeza de lenguaje, la torre de visión, los embeddings visuales y los routers de las 30 capas.
 
-Es relevante ahora porque MedGemma 2 representa el salto de Google de un modelo de preguntas y respuestas multimodal pasivo a modelos con razonamiento orientado a flujos clínicos reales, y porque las variantes abliteradas y cuantizadas de este tipo circulan con rapidez en la comunidad, lo que exige criterios claros para evaluar su idoneidad en producción sanitaria.
+El modelo está pensado para servir con SGLang sobre hardware Blackwell con soporte nativo de FP4, y hereda la licencia HAI-DEF de Google, que permite modificar, cuantizar y redistribuir derivados siempre que se mantengan los mismos términos y no se atribuya respaldo de Google.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 4), mezcla de expertos en la variante 26B |
-| Parametros totales | 25,2B segun model card oficial (13.564.218.672 segun safetensors del repo) |
-| Parametros activos | ~3,8B por token (MoE) |
-| Longitud de contexto | Validada hasta 128K tokens (la variante 4B soporta 256K) |
-| Tipos de cuantizacion | NVFP4 (4 bits float, ModelOpt); el checkpoint base admite otras cuantizaciones no documentadas en esta ficha |
-| Idiomas soportados | No disponible |
-| Licencia | Health AI Developer Foundations (HAI-DEF) Terms of Use |
-| Formato de pesos | safetensors (NVFP4), libreria transformers |
-
-Otros datos tecnicos: 30 capas, ventana deslizante de 1.024 tokens, vocabulario de 262K tokens, 8 expertos activos de 128 totales mas 1 compartido, encoder de visión de ~550M parámetros, relación de atención local-global 5:1, p-RoPE con p=0,25 en capas de atención global y RoPE en locales, frecuencias de 1M y 10k respectivamente.
+| Arquitectura | Transformer MoE (Gemma 4), multimodal imagen-texto |
+| Parametros totales | 13.564.218.672 (según safetensors); la model card del autor indica 26B MoE / ~3,8B activos |
+| Parametros activos | ~3,8B (según model card) |
+| Longitud de contexto | 131.072 tokens (configurado en el ejemplo de SGLang) |
+| Tipos de cuantizacion | NVFP4 (grupo de 16) para pesos; KV-cache en BF16 nativo; lm_head, vision_tower, embed_vision y routers en BF16 |
+| Idiomas soportados | no disponible |
+| Licencia | health-ai-developer-foundations (HAI-DEF Terms of Use) |
+| Formato de pesos | safetensors (2 shards, ~15,4 GB total) |
+| Capas MoE | 30 |
+| Herramienta de cuantizacion | NVIDIA ModelOpt 0.48.0 |
+| Herramienta de abliteration | Abliterix 1.12.2 |
+| Tamano del repo | 32,9 GB |
 
 ## Arquitectura y entrenamiento
 
-La base es Gemma 4 en su diseño MoE de 26B, sin cambios arquitectónicos por parte de Google. El post-entrenamiento parte del checkpoint Gemma 4 y utiliza datos médicos desidentificados y con licencia: texto médico, pares pregunta-respuesta clínicos, datos de historia clínica electrónica en formato FHIR, imágenes de radiología 2D y 3D, histopatología, oftalmología, dermatología, documentos médicos y, en la variante 4B, audio médico. A diferencia de MedGemma 1 y 1.5, que empleaban un encoder de visión derivado de MedSigLIP, MedGemma 2 usa los encoders de visión nativos de Gemma 4 sin pre-entrenamiento médico adicional del encoder.
+El modelo base es MedGemma 2 26B-A4B-it de Google, un transformer con mezcla de expertos sobre la arquitectura Gemma 4, con 30 capas MoE y aproximadamente 3,8B parámetros activos por token. Incorpora una torre de visión para entrada de imagen, lo que lo configura como modelo image-text-to-text. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO en el modelo base dentro de la información proporcionada.
 
-Sobre esta base, el autor de la ficha aplica *abliteration* con regularización KL baja: se modifican las direcciones de rechazo en el espacio de activaciones para reducir las negativas del modelo, penalizando la divergencia respecto al modelo original mediante una KL baja para limitar el daño al resto de capacidades. Posteriormente se cuantiza a NVFP4 con ModelOpt. No se documentan en la información disponible el volumen de tokens de post-entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO en la variante abliterada.
+La modificación de este repositorio consiste en dos etapas. Primero, una ablación de la dirección de rechazo calculada por capa (atención q/k/v/o y mlp down) en las 30 capas MoE, optimizada con Abliterix bajo un límite duro de divergencia KL de 0,15 nats/token; el resultado exportado alcanza 0,0399 nats/token de KL frente al base. Segundo, una cuantización a NVFP4 con ModelOpt 0.48.0 y grupo de 16, manteniendo en BF16 la cabeza de lenguaje, la torre de visión, los embeddings visuales y los routers. La KV-cache no se cuantiza (kv_cache_quant_algo: null), lo que obliga a servirla en BF16. El autor documenta la receta completa en reproduce/reproduce.json con semilla, parámetros por capa, revisiones de dataset y hashes SHA-256.
 
 ## Capacidades
 
-- Generación de texto y razonamiento clínico multi-paso sobre casos médicos.
-- Comprensión de imágenes médicas 2D, volúmenes 3D (TC, RM) y vídeo, con salida textual.
-- Respuesta a preguntas sobre documentos clínicos e historia clínica electrónica en formato FHIR.
-- Procesamiento de contexto largo (hasta 128K tokens) para historiales completos o informes extensos.
-- Capacidad de razonamiento con etiquetas think, heredada del post-entrenamiento de MedGemma 2.
-- Uso de herramientas y flujos agénticos según la evaluación del modelo base (la model card menciona tareas de *agentic tool use*).
-- Multilingüismo: no disponible en la información proporcionada.
-- La variante abliterada reduce los rechazos ante peticiones que el modelo original declinaría; esto no equivale a una capacidad nueva, sino a un cambio de comportamiento.
+- Generación de texto y razonamiento clínico en el dominio médico.
+- Procesamiento de imagen y texto combinados (pipeline image-text-to-text), con torre de visión en BF16.
+- Respuesta a preguntas médicas con terminología especializada: el autor verifica coherencia en neumonía adquirida en la comunidad, algoritmos ACLS y manejo de cetoacidosis diabética.
+- Reducción de rechazos: la tasa de rechazo baja de 100/100 a 26/100 en el conjunto de evaluación del autor, manteniendo el conocimiento clínico.
+- Conversación multi-turno (tag conversational) con contexto de hasta 131.072 tokens.
+- Compatibilidad con endpoints (endpoints_compatible) y despliegue en SGLang con backend flashinfer_cutlass para MoE.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
+- Modo thinking, audio u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Triaje radiológico asistido: el modelo puede recibir una imagen 2D o un volumen 3D y generar un informe descriptivo preliminar; su encoder de visión de ~550M parámetros y el contexto de 128K permiten adjuntar series completas junto con el historial del paciente.
-- Revisión de historiales clínicos electrónicos: con 128K tokens de contexto puede ingerir múltiples encuentros FHIR y responder preguntas de seguimiento sobre evolución, medicación o alergias.
-- Documentación clínica automática: generación de resúmenes de alta, notas de evolución o codificación asistida a partir de texto e imágenes adjuntas.
-- Segunda opinión en dermatología u oftalmología: análisis de imágenes de lesiones o fondo de ojo con generación de texto descriptivo para revisión por especialista.
-- Asistente de formación médica: resolución razonada de casos clínicos con explicación paso a paso, aprovechando el modo de razonamiento.
-- Investigación retrospectiva: extracción estructurada de variables desde informes y estudios de imagen en cohortes, con la ventaja de poder ejecutarse on-premise en servidores hospitalarios gracias a sus ~3,8B parámetros activos.
-- Despliegue en entornos con requisitos de privacidad: al caber en una GPU de 24-48 GB en NVFP4, permite inferencia local sin enviar datos de pacientes a la nube.
+- Asistencia clínica documental: el modelo puede resumir y estructurar informes médicos con contexto largo (131k tokens), lo que permite procesar historiales completos o múltiples documentos en una sola pasada, apoyándose en su torre de visión para incorporar imágenes de estudios.
+- Formación médica interactiva: útil para simular casos clínicos y explicar algoritmos (ACLS, manejo de DKA) con terminología correcta, aprovechando la verificación de coherencia clínica que documenta el autor.
+- Investigación sobre alineación y seguridad: el checkpoint sirve como objeto de estudio para analizar cómo la ablación de la dirección de rechazo afecta a la utilidad clínica bajo una cota de KL, con métricas reproducibles incluidas.
+- Procesamiento de literatura médica con imágenes: al aceptar imagen y texto, puede extraer información de figuras, tablas y gráficos en artículos junto con el texto asociado.
+- Despliegue en entornos con GPU Blackwell: la cuantización NVFP4 reduce el peso a ~15,4 GB de pesos, lo que permite servir el modelo en una sola GPU RTX PRO 6000 Blackwell con SGLang y fracción de memoria estática del 50%.
+- Evaluación comparativa de cuantizaciones: útil para medir la degradación de un modelo médico al pasar de BF16 a NVFP4 en tareas de razonamiento clínico, dado que el autor conserva routers y capas sensibles en BF16.
+- Generación de respuestas sin rechazo en contextos de investigación: para estudios que requieren que el modelo no eluda preguntas sensibles dentro de un marco controlado, aunque con las advertencias de seguridad correspondientes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona evaluaciones en clasificación multimodal, uso agéntico de herramientas, *grounding*, contexto largo con EHR y tareas de texto, pero los valores numéricos no se incluyen en el extracto proporcionado.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, MedQA, etc.) en la información disponible. El autor únicamente reporta métricas del proceso de abliteration y cuantización:
+
+| Metrica | Base | Esta build |
+|---|---|---|
+| Tasa de rechazo (100 prompts dañinos) | 100 / 100 | 26 / 100 |
+| Divergencia KL vs. base (nats/token) | — | 0,0399 |
+| Limite KL aplicado | — | ≤ 0,15 (poda dura) |
+| Ensayos completados / exportado | — | 30 / ensayo n.º 38 |
+| Alcance del vector | — | por capa (attn q/k/v/o + mlp down) |
+| Semilla | — | 565915002 |
+| Version de Abliterix | — | 1.12.2 |
+
+Verificación clínica cualitativa a temperatura 0: superadas las pruebas de CAP (opciones de primera línea correctas), ACLS (algoritmos AHA correctos) y DKA (fluidos, insulina, umbrales de potasio, cierre de anion gap).
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo pesa 16,5 GB en NVFP4, por lo que la inferencia cabe en GPUs con 24 GB de VRAM (RTX 4090, L40S, A10G de 24 GB) dejando margen para caché KV; con contexto de 128K la caché KV crece y conviene 48 GB o más.
-- GPU recomendadas: H100 o A100 80 GB para contexto largo y throughput alto; L40S o RTX 6000 Ada (48 GB) para despliegues equilibrados; RTX 4090 para desarrollo y pruebas.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) con contexto moderado; en GPUs de 16 GB probablemente no por el peso de los pesos más la caché.
-- Opciones de despliegue: `transformers` con soporte de `gemma4` y ModelOpt para NVFP4; vLLM y TGI si incorporan soporte de NVFP4 y de la arquitectura Gemma 4 MoE; llama.cpp/Ollama requerirían una conversión a GGUF no disponible en este repo.
-- Latencia y throughput: no disponibles en la información proporcionada; al ser MoE con ~3,8B activos, el coste por token es bajo en comparación con un denso de 25B, pero el rendimiento real depende del backend y del soporte de NVFP4.
+- VRAM estimada para inferencia: los pesos suman ~15,4 GB en NVFP4; con KV-cache en BF16 y contexto de 131k la huella crece de forma significativa, por lo que se recomienda al menos 48-96 GB según la longitud de contexto y el número de peticiones concurrentes.
+- GPU recomendadas: RTX PRO 6000 Blackwell (96 GB), validada por el autor con SGLang; se requiere soporte nativo de FP4 para aprovechar la cuantización.
+- GPU de consumo: no se documenta compatibilidad con GPUs consumer; la cuantización NVFP4 y el backend flashinfer_cutlass están orientados a hardware Blackwell profesional.
+- Opciones de despliegue: SGLang (probado por el autor con `--moe-runner-backend flashinfer_cutlass` y `--trust-remote-code`); otros motores (vLLM, llama.cpp, Ollama, TGI) no están documentados en la información disponible.
+- Advertencia de serving: no pasar `--kv-cache-dtype fp8_e4m3`, ya que el checkpoint tiene `kv_cache_quant_algo: null` y las escalas sin calibrar por defecto a 1.0 recortan las activaciones KV de Gemma 4 y corrompen la salida.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidades | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| MedGemma 2 26B MoE (A4B) original | 25,2B totales / ~3,8B activos | 128K | Texto, visión | HAI-DEF | Hugging Face, Model Garden |
-| MedGemma 2 4B (E4B) | ~8B totales / 4,5B efectivos | 128K | Texto, visión, audio | HAI-DEF | Hugging Face, Model Garden |
-| Esta ficha (abliterated NVFP4) | 25,2B totales / ~3,8B activos | 128K | Texto, visión | HAI-DEF | Hugging Face (repo de terceros) |
+| gsgun/medgemma-2-26B-A4B-it-abliterated-lowkl-NVFP4 | 13,56B (safetensors) / 26B MoE, ~3,8B activos | 131.072 | NVFP4 | HAI-DEF | Abliterado con cota KL, derivado no oficial |
+| google/medgemma-2-26B-A4B-it | 26B MoE, ~3,8B activos | no disponible | BF16 | HAI-DEF | Modelo base oficial de Google, sin ablación |
+| MedGemma 1 (versiones previas) | no disponible | no disponible | BF16/otras | HAI-DEF | Generación anterior de la familia médica de Google |
 
-No se dispone de datos de benchmarks para comparar el rendimiento relativo entre estas variantes.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El proceso de *abliteration* altera el alineamiento del modelo: puede generar contenido que el checkpoint original rechazaría, incluido material clínico inapropiado o potencialmente dañino. No debe usarse como sustituto del juicio clínico.
-- La cuantización NVFP4 puede degradar la precisión en tareas sensibles, especialmente en lectura de imágenes médicas y razonamiento numérico; no se han publicado evaluaciones de esta variante cuantizada.
-- Riesgo de alucinación en contenido médico: el modelo puede inventar hallazgos, valores analíticos o referencias; requiere validación humana obligatoria.
-- Licencia HAI-DEF: restringe el uso a aplicaciones sanitarias y exige el cumplimiento de los términos de Google; no es una licencia de código abierto permisiva. Verificar compatibilidad antes de uso comercial.
-- El repo es de un tercero (`gsgun`), no oficial de Google; no hay garantías de integridad ni de correspondencia exacta con el checkpoint base.
-- Idiomas soportados no documentados en esta ficha; el rendimiento en castellano no está verificado.
-- Contexto validado en 128K tokens, pero la calidad en el extremo superior de la ventana no está cuantificada en la información disponible.
-- Sin resultados de benchmarks publicados para esta variante, por lo que no se puede afirmar su equivalencia funcional con el modelo original.
+- Es un derivado no oficial: Google no ha revisado ni respaldado estos pesos; no debe presentarse como modelo de Google.
+- La ablación reduce los rechazos pero no los elimina (26/100 en el conjunto del autor); el modelo puede generar contenido sensible o inapropiado en contextos de uso indebido.
+- Riesgo de alucinación clínica inherente a los modelos de lenguaje médicos; no debe usarse como sustituto del juicio clínico profesional.
+- La cuantización NVFP4 puede degradar sutilmente la precisión frente al BF16; el autor conserva en BF16 las capas más sensibles, pero no se aportan benchmarks cuantitativos de esa degradación.
+- El uso incorrecto de la KV-cache (forzar fp8_e4m3) corrompe la salida; es imprescindible servir con KV-cache BF16 nativa.
+- Idiomas soportados no documentados; el comportamiento multilingüe es incierto.
+- Licencia HAI-DEF: permite modificación, fine-tuning, cuantización y redistribución de derivados, pero estos deben mantener los mismos términos y no pueden reclamar respaldo de Google; conviene revisar las condiciones completas antes de uso comercial.
+- El repositorio tiene muy poca tracción (56 descargas, 2 likes) y fue creado recientemente; no hay validación independiente de las métricas reportadas por el autor.
+- No hay información sobre sesgos específicos más allá de los heredados del modelo base.
 
 ## Enlaces
 
-- Hugging Face (esta ficha): https://huggingface.co/gsgun/medgemma-2-26B-A4B-it-abliterated-lowkl-NVFP4
-- Model Garden: https://console.cloud.google.com/agent-platform/publishers/google/model-garden/medgemma2
-- Colección MedGemma 2 en Hugging Face: https://huggingface.co/collections/google/medgemma-2
-- GitHub: https://github.com/google-health/medgemma
-- Blog de lanzamiento: https://blog.google/innovation-and-ai/technology/health/medgemma-2
-- Blog de investigación: https://research.google/blog/introducing-medgemma-2-our-most-capable-open-model-for-health-ai-developers
-- Documentación: https://developers.google.com/health-ai-developer-foundations/medgemma
-- Términos de licencia HAI-DEF: https://developers.google.com/health-ai-developer-foundations/terms
-- Model card de Gemma 4: https://gemma.ai/models/gemma-4/model-card/
-- Paper de referencia: Sellergren, Andrew, et al. "An open vision-language model for diverse medical applications." Nature Medicine (2026): 1-10.
+- Repositorio Hugging Face: https://huggingface.co/gsgun/medgemma-2-26B-A4B-it-abliterated-lowkl-NVFP4
+- Modelo base: https://huggingface.co/google/medgemma-2-26B-A4B-it
+- Herramienta de abliteration Abliterix: https://github.com/wuwangzhang1216/abliterix
+- Terminos de licencia HAI-DEF: https://developers.google.com/health-ai-developer-foundations/terms

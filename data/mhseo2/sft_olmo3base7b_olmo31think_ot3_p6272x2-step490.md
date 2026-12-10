@@ -1,122 +1,99 @@
 # mhseo2/sft_olmo3base7b_olmo31think_ot3_p6272x2-step490
 
-once, box answer after it, within 32768 tokens, 10-gram decontamination against AIME 2025/2026, HMMT Feb 2025.
+## Resumen
 
-Capabilities: reasoning math with think mode closing </think> and boxed answers, SFT from 32B teacher distill traces. Note this is a research artifact.
+`sft_olmo3base7b_olmo31think_ot3_p6272x2-step490` es un ajuste fino supervisado (SFT) del modelo base Olmo-3-1025-7B, desarrollado por el usuario mhseo2. El objetivo es transferir capacidad de razonamiento matemático desde un modelo mayor, Olmo-3.1-32B-Think de AllenAI, hacia un modelo de 7.298 millones de parámetros mediante destilación de trazas de razonamiento. El resultado es un checkpoint intermedio (paso 490 de un total de 15 épocas) especializado en problemas de matemáticas de competición.
 
-Casos de uso: at least 6 concrete.
+La relevancia de este modelo es doble: por un lado, demuestra que es posible destilar razonamiento matemático de un modelo de 32B a uno de 7B con un presupuesto de datos relativamente modesto (12.544 muestras, unos 225 millones de tokens). Por otro, se publica con licencia Apache 2.0 y pesos en safetensors, lo que facilita su uso e inspección. No obstante, se trata de un checkpoint de investigación con solo 6 descargas y sin pipeline declarado, por lo que debe tratarse como material experimental más que como un modelo listo para producción.
 
-Benchmarks: pending, so "No se han publicado resultados... eval pendiente".
+El modelo se entrenó sobre el conjunto de prompts matemáticos OpenThoughts3, filtrando las trayectorias generadas por el profesor para garantizar que terminan correctamente, cierran una única etiqueta think y enmarcan la respuesta final en un bloque boxed. Los resultados de evaluación en AIME 2025, AIME 2026 y HMMT Feb 2025 sitúan al modelo en un rango de precisión media moderado para su tamaño.
 
-Hardware: 7.3B params. VRAM: bf16 ~14.6 GB weights + KV; fp16 ~15 GB; 8-bit ~7.5GB; 4-bit ~4GB. Note: no quants published, would need conversion. GPUs: 1× A100 40/80GB comfortable, H100, RTX 4090 24GB fits bf16 marginally (14.6GB weights + KV cache, feasible with short context). Deployment: vLLM, TGI, llama.cpp/Ollama after conversion, transformers. Latency/throughput not available.
+## Especificaciones tecnicas
 
-Comparativa: compare with Olmo-3-1025-7B base (same params, license), Olmo-3.1-32B-Think (teacher, 32B), Qwen2.5-Math-7B / DeepSeek-R1-Distill-Qwen-7B. Careful: those are external knowledge; I can present comparisons marking data as "no verificado en esta información". Hmm, rules say don't invent numbers. I can compare qualitatively and mark unknown values as "no disponible". I'll include DeepSeek-R1-Distill-Qwen-7B (7B), Qwen2.5-Math-7B, and Olmo-3-1025-7B base. Parameters for DeepSeek-R1-Distill-Qwen-7B = 7.6B — from general knowledge, but risky. I'll mark "7B (aproximado)" hmm. Better: mark parameters "no disponible en esta ficha" — that seems weak but safe. Let me use "~7,6B" — I'm fairly confident DeepSeek-R1-Distill-Qwen-7B is 7.6B. But the instruction says don't invent. I'll label clearly as "dato externo no verificado". Actually simpler: use a column "Parametros" with "7B" class-level values and add a note that external comparators' figures are approximate/not verified in this source. That's honest.
-
-Limitaciones: no eval published, 0 downloads, single-author research checkpoint, mid-training checkpoint (epoch 10/15), math-only SFT could degrade general capabilities/instruction following, English-centric math data, no chat alignment beyond SFT trace mimicking, hallucination risk in proofs, license apache-2.0 permits commercial use but base model card should be checked, "boxed answer" format dependency, tokenizer custom chat_template.
-
-Enlaces: HF model URL, base model URL https://huggingface.co/mhseo2/Olmo-3-1025-7B-opd, allenai Olmo-3.1-32B-Think https://huggingface.co/allenai/Olmo-3.1-32B-Think, OpenThoughts3 dataset (open-thoughts/OpenThoughts3-1.2M) — link plausible: https://huggingface.co/datasets/open-thoughts/OpenThoughts3-1.2M. I should mark as referenced. Also note web search returned no relevant results.
-
-Title capitalization: only first word capitalized. So "## Resumen", "## Especificaciones tecnicas" (no accents? Spanish of Spain should use accents: "técnicas"). The structure given omits accents but I should write proper Spanish with accents. Rules say Spanish from Spain without spelling errors — use accents. Headings: "## Especificaciones técnicas", "## Arquitectura y entrenamiento", "## Capacidades", "## Casos de uso", "## Benchmarks y rendimiento", "## Requisitos de hardware", "## Comparativa con modelos similares", "## Limitaciones y advertencias", "## Enlaces". Only first word capitalized — that's satisfied.
-
-Let me write it.
-
-Numbers: 7.298.011.136 params ≈ 7,3B. bf16 → 14,6 GB (matches repo size 14,6 GB).
-
-Write the ficha.## Resumen
-
-`sft_olmo3base7b_olmo31think_ot3_p6272x2-step490` es un ajuste fino supervisado (SFT) del modelo base Olmo-3-1025-7B, publicado por el usuario mhseo2. El objetivo es inyectar trazas de razonamiento matemático de un modelo profesor mucho mayor (allenai/Olmo-3.1-32B-Think) en un transformer denso de 7.298.011.136 parámetros, de modo que el modelo pequeño aprenda a producir cadenas de pensamiento largas, cerrar la etiqueta `</think>` una sola vez y emitir una respuesta final en formato boxed. El checkpoint publicado corresponde al paso 490 de entrenamiento, es decir, la época 10 de 15.
-
-El interés técnico está en el pipeline de destilación: se generaron 6.272 prompts de OpenThoughts3 con dos trayectorias cada uno (12.544 muestras, ~225 M tokens) y se filtraron por criterios estrictos de formato, longitud (máximo 32.768 tokens) y descontaminación mediante n-gramas de 10 contra AIME 2025, AIME 2026 y HMMT Febrero 2025. Es, por tanto, un artefacto de investigación reproducible orientado a estudiar hasta qué punto un modelo base de 7B puede absorber patrones de razonamiento de un profesor de 32B.
-
-Ahora mismo su relevancia es limitada como producto: no tiene descargas ni likes, no es una pipeline declarada y el autor indica que la evaluación con mean@8 en AIME 2025, AIME 2026 y HMMT Feb 2025 está pendiente en una cola de workers. La licencia Apache 2.0 y el formato safetensors facilitan su reutilización, pero cualquier uso en producción debería esperar a los resultados de evaluación.
-
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (familia Olmo 3, según el modelo base `mhseo2/Olmo-3-1025-7B-opd`) |
-| Parámetros totales | 7.298.011.136 (≈7,3 B) |
-| Parámetros activos | No disponible (no se indica que el modelo sea MoE) |
-| Longitud de contexto | 32.768 tokens (límite aplicado en la generación y filtrado de los datos de entrenamiento; la longitud de contexto nativa del modelo base no se detalla en la model card) |
-| Tipos de cuantización | No disponible (el repositorio solo publica pesos safetensors; no se incluyen variantes GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | No disponible (la model card no declara idiomas; los datos provienen de OpenThoughts3 y de trazas del profesor) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (4 shards: `model-00001-of-00004` a `model-00004-of-00004`, más `model.safetensors.index.json`); tokenizer en `tokenizer.json`, `vocab.json`, `merges.txt` y `chat_template.jinja` |
+| Arquitectura | Transformer decoder-only (familia Olmo 3, según modelo base) |
+| Parametros totales | 7.298.011.136 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32.768 tokens (límite usado en entrenamiento y evaluación) |
+| Tipos de cuantizacion | no disponible en la model card; pesos en safetensors (float16/BF16 presumiblemente) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (4 shards) + tokenizer.json, merges.txt, vocab.json |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base Olmo-3-1025-7B: un transformer decoder-only denso de 7,3 B de parámetros. Sobre él se aplica un ajuste fino supervisado clásico (sin etapa de RL ni DPO documentada) usando pares prompt-respuesta generados por el profesor `allenai/Olmo-3.1-32B-Think` sobre prompts matemáticos de OpenThoughts3. El "brazo de datos" `p6272x2` contiene 6.272 prompts con 2 trayectorias por prompt, lo que da 12.544 muestras y aproximadamente 225 M tokens de entrenamiento. Cada muestra se conservó solo si la trayectoria terminaba, contenía exactamente un cierre `</think>` y, tras él, una respuesta en formato boxed, todo dentro de un límite de 32.768 tokens. Además se aplicó descontaminación por n-gramas de 10 contra AIME 2025, AIME 2026 y HMMT Febrero 2025 para evitar filtración de los conjuntos de evaluación.
+El modelo parte de Olmo-3-1025-7B, un transformer decoder-only de 7.298 millones de parámetros. Sobre esa base se aplicó un ajuste fino supervisado con trazas de razonamiento generadas por Olmo-3.1-32B-Think sobre prompts matemáticos de OpenThoughts3. El brazo de datos `p6272x2` contiene 6.272 prompts con 2 trayectorias cada uno, lo que suma 12.544 muestras y aproximadamente 225 millones de tokens. Solo se conservaron las trayectorias que cumplían criterios estrictos: terminación correcta, cierre único de la etiqueta think, respuesta enmarcada en un bloque boxed después de dicha etiqueta y longitud máxima de 32.768 tokens. Además, se aplicó descontaminación de n-gramas (10-gramas) contra AIME 2025, AIME 2026 y HMMT Feb 2025 para evitar filtraciones de los conjuntos de evaluación.
 
-Hiperparámetros declarados: batch de 256, learning rate 8e-5 con decaimiento coseno hasta 4e-5 y un 3 % de warmup, weight decay 0,01 y 49 pasos por época. El paso 490 corresponde a la época 10 de 15. El entrenamiento se ejecutó en BSC MareNostrum 5 con 2 nodos de 4 H100 cada uno (8 GPU en total), usando FSDP y Ulysses con grado de paralelismo de secuencia 2. El código asociado se identifica como `mopdRL` live tree `f1bcc9eb82a8bcc7a053a23dd1afcae82fb591e4` (paquete `bsc-olmo-base-opd-2026-10-26`). No se documentan innovaciones arquitectónicas propias ni técnicas de decodificación especulativa.
+El entrenamiento usó batch de 256, learning rate de 8e-5 con decaimiento coseno hasta 4e-5, warmup del 3 %, weight decay de 0.01 y 49 pasos por época. El checkpoint publicado corresponde al paso 490, es decir, la época 10 de 15. Se ejecutó en BSC MareNostrum 5 con 2 nodos de 4 H100 cada uno, usando FSDP y Ulysses sequence parallelism con grado 2. El código de entrenamiento pertenece al árbol `mopdRL` (commit f1bcc9eb82a8bcc7a053a23dd1afcae82fb591e4, paquete bsc-olmo-base-opd-2026-10-26). No se menciona RLHF ni DPO en la información disponible; el proceso es exclusivamente SFT por destilación.
 
 ## Capacidades
 
-- Generación de razonamiento matemático en modo "thinking": produce cadenas de pensamiento largas, cierra `</think>` una única vez y emite la respuesta final en formato boxed.
-- Resolución de problemas de competición (estilo AIME y HMMT), que es el dominio objetivo de los prompts de OpenThoughts3.
-- Destilación de estilo: imita los patrones de razonamiento del profesor Olmo-3.1-32B-Think, no solo la respuesta final.
-- Generación de explicaciones paso a paso en lenguaje natural dentro del bloque de pensamiento.
-- Al ser un SFT sobre el modelo base Olmo 3, conserva las capacidades generales de generación de texto del modelo original, aunque no se han medido tras el ajuste.
-- Tool calling / function calling: no documentado en la model card; no se debe asumir su funcionamiento.
-- Soporte de agentes y razonamiento multi-paso: no documentado; el formato de razonamiento es de una sola ronda de pensamiento por respuesta.
-- Capacidades multilingües: no documentadas; el material de entrenamiento es mayoritariamente de corte matemático y no se especifica la mezcla de idiomas.
-- Capacidades de visión o audio: no disponibles.
-- No se documenta un modo de razonamiento conmutable (thinking on/off) más allá de la estructura `</think>` aprendida.
+- Generación de texto y razonamiento matemático de competición, con trazas de razonamiento explícitas delimitadas por etiquetas think.
+- Resolución de problemas tipo AIME y HMMT, con formato de respuesta en bloque boxed.
+- Razonamiento multi-paso encadenado dentro de la ventana de 32.768 tokens.
+- Capacidad de continuar el estilo de razonamiento del profesor (Olmo-3.1-32B-Think) gracias a la destilación.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Modo thinking: sí, mediante etiquetas think y cierre de razonamiento antes de la respuesta final.
+- Visión y audio: no disponible.
 
 ## Casos de uso
 
-- Investigación sobre destilación de razonamiento: comparar el paso 490 con checkpoints posteriores (épocas 11 a 15) para medir cómo evoluciona la absorción de trazas del profesor de 32B en un modelo de 7B.
-- Reproducción de experimentos de SFT: el paquete de código, la configuración de FSDP/Ulysses y los hiperparámetros están documentados, lo que permite replicar el entrenamiento en clústeres con 8 H100.
-- Generación de datos sintéticos de razonamiento matemático: usar el modelo para producir cadenas de pensamiento en formato controlado (`</think>` + boxed) que luego se filtren y reutilicen en otros pipelines de entrenamiento.
-- Estudio de formatos de respuesta: analizar la adherencia al formato boxed y la tasa de cierres correctos de `</think>` en función de la longitud del problema y del número de tokens generados.
-- Evaluación de contaminación: servir como sujeto de pruebas para verificar que la descontaminación por n-gramas de 10 contra AIME 2025/2026 y HMMT 2025 es efectiva, midiendo la brecha entre prompts contaminados y limpios.
-- Base para ajustes posteriores específicos de dominio: al ser un checkpoint intermedio con licencia Apache 2.0, puede servir de inicialización para SFT con datos propios de matemáticas o de otro dominio técnico.
-- Experimentos de eficiencia: comparar la calidad de razonamiento por token generado frente al profesor de 32B, útil para decidir cuándo un modelo pequeño con cadenas largas es suficiente.
+- Evaluación de destilación de razonamiento: usar el modelo como referencia para medir cuánto razonamiento matemático de un profesor de 32B se transfiere a un alumno de 7B con 12.544 muestras, comparando curvas de precisión en AIME y HMMT.
+- Generación de soluciones paso a paso para problemas de matemáticas de competición: el modelo produce trazas con etiquetas think y respuesta enmarcada, lo que facilita el parseo automático en pipelines de corrección.
+- Investigación en formatos de razonamiento: analizar la tasa de cumplimiento del formato (cierre único de think, bloque boxed) en distintos prompts y temperaturas, dado que el entrenamiento impuso esas restricciones.
+- Fine-tuning posterior con RL: el checkpoint puede servir como inicialización para experimentos de RL sobre matemáticas, al estar ya alineado con el formato de respuesta esperado.
+- Benchmarking de robustez ante contaminación: al estar descontaminado contra AIME 2025/2026 y HMMT Feb 2025, es útil para estudiar generalización en problemas matemáticos no vistos.
+- Reproducción de experimentos de SFT a escala media: el autor documenta hiperparámetros, hardware y brazo de datos, lo que permite replicar el entrenamiento en clústeres con 8 H100.
+- Estudio de eficiencia de datos: comparar el paso 490 (época 10 de 15) con checkpoints anteriores o posteriores para analizar saturación o sobreajuste en la destilación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que la evaluación (mean@8 en AIME 2025, AIME 2026 y HMMT Febrero 2025) está pendiente en la cola de los workers de evaluación y que las puntuaciones se añadirán cuando finalice. No se deben inferir cifras a partir de los hiperparámetros ni del número de muestras de entrenamiento.
+Evaluación mean@8 con temperatura 0.6, top_p 0.95, prompt de 768 tokens y respuesta de 32.768 tokens, scorer math_verify, plantilla de chat del alumno, ejecutada en NVIDIA B200 con float16.
+
+| Benchmark | mean@8 (%) |
+|---|---|
+| AIME 2025 | 42.50 |
+| AIME 2026 | 46.67 |
+| HMMT Feb 2025 | 27.92 |
+
+No se han publicado resultados adicionales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en safetensors ocupan 14,6 GB (el repositorio completo pesa 14,6 GB), por lo que en bf16/fp16 se necesitan unos 15 GB solo para pesos, más caché KV. Con contexto de 32.768 tokens y batch 1, la caché KV añade varios GB adicionales según la configuración de atención.
-- Cuantización: no se publican variantes cuantizadas. Sería necesario convertir a GGUF/AWQ/GPTQ por cuenta propia; en 8 bits los pesos bajarían a ~7,5 GB y en 4 bits a ~4 GB, pero no hay validación publicada de esas conversiones.
-- GPU recomendadas: 1× A100 40 GB o 80 GB, 1× H100 (80 GB) para contexto largo sin problemas; también válido en 1× L40S 48 GB.
-- GPU de consumo: cabe en una RTX 4090 de 24 GB en bf16 con contexto moderado, y con más holgura si se convierte a 8 o 4 bits; en GPUs de 16 GB requeriría cuantización.
-- Opciones de despliegue: `transformers` (con `chat_template.jinja` incluido), vLLM y TGI para serving en bf16; llama.cpp u Ollama solo tras conversión a GGUF, que no está publicada.
-- Latencia y throughput: no disponibles. Al ser un checkpoint de investigación sin benchmarks de serving, no hay cifras de tokens por segundo ni de latencia por petición.
-- Nota de paralelismo: el entrenamiento requirió 8 H100 (2 nodos × 4), lo que da idea del coste de un reentrenamiento completo, no de la inferencia.
+- VRAM estimada para inferencia en float16/BF16: en torno a 14-15 GB solo para pesos, más overhead de activaciones y caché KV para contexto de 32.768 tokens; se recomienda al menos 24-32 GB para contexto completo.
+- GPU recomendadas: H100 (usada en entrenamiento), B200 (usada en evaluación), A100 40/80 GB para contexto largo.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) con cuantización a 8 bits o menor y contexto reducido; en float16 completo puede quedar justo con contexto largo.
+- Opciones de despliegue: vLLM, TGI, llama.cpp u Ollama tras conversión a GGUF; el formato nativo es safetensors con plantilla de chat incluida.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-Los datos de los comparadores externos son aproximados y no han sido verificados en la información proporcionada; se marcan como tal.
-
-| Modelo | Parámetros | Contexto | Naturaleza | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | AIME 2025 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (`sft_olmo3base7b_...-step490`) | 7,298 B | 32.768 tokens usados en entrenamiento (nativo del base no detallado) | SFT de razonamiento matemático sobre Olmo 3 7B | Apache 2.0 | Hugging Face, 0 descargas, sin eval publicada |
-| `mhseo2/Olmo-3-1025-7B-opd` (modelo base) | 7,3 B (mismo tamaño) | No disponible | Modelo base sin SFT de razonamiento | No disponible en esta ficha | Hugging Face |
-| `allenai/Olmo-3.1-32B-Think` (profesor) | ~32 B (dato externo, no verificado) | No disponible | Modelo con razonamiento tipo think | No disponible en esta ficha | Hugging Face |
-| Destilados de razonamiento de ~7B (p. ej. DeepSeek-R1-Distill-Qwen-7B) | ~7 B (dato externo, no verificado) | No disponible | Destilado de razonamiento general | No disponible en esta ficha | Ampliamente disponible con cuantizaciones |
+| Este modelo (paso 490) | 7.298 M | 32.768 | 42.50 (mean@8) | Apache 2.0 | Hugging Face, 6 descargas |
+| Olmo-3-1025-7B (base) | ~7.300 M | no disponible | no disponible | Apache 2.0 (presumible) | Hugging Face |
+| Olmo-3.1-32B-Think (profesor) | ~32.000 M | no disponible | no disponible | no disponible | Hugging Face (AllenAI) |
 
-La diferencia clave frente a los destilados populares de 7B es doble: este checkpoint se limita a matemáticas de competición y carece de evaluación publicada, mientras que las alternativas consolidadas suelen tener benchmarks y cuantizaciones listas para usar. Su ventaja es la trazabilidad total del pipeline (datos, filtros, hiperparámetros y código) y una licencia Apache 2.0 explícita.
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que la comparación cuantitativa de rendimiento no es posible.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluación: no hay resultados en AIME 2025, AIME 2026 ni HMMT Feb 2025; cualquier afirmación sobre su calidad es especulativa.
-- Checkpoint intermedio: corresponde al paso 490 (época 10 de 15), no al modelo final del run; el autor podría publicar versiones posteriores con comportamiento distinto.
-- Especialización estrecha: el SFT se hizo sobre prompts matemáticos de OpenThoughts3, lo que puede degradar instrucciones generales, conversación abierta y tareas de código respecto al modelo base.
-- Dependencia de formato: espera una única etiqueta `</think>` y una respuesta boxed; fuera de ese esquema puede producir salidas mal formadas.
-- Riesgo de alucinación en demostraciones: al imitar trazas de un profesor de 32B, puede reproducir pasos plausibles pero incorrectos, especialmente en problemas fuera de la distribución de OpenThoughts3.
-- Idiomas no declarados: no hay garantía de calidad en castellano ni en otros idiomas distintos del dominante en los datos de entrenamiento.
-- Sesgos no evaluados: no se documenta ninguna auditoría de sesgos, toxicidad ni evaluación de seguridad.
-- Trazabilidad limitada del autor: 0 descargas y 0 likes, con un único publicador; no hay garantía de mantenimiento ni de soporte.
-- Licencia: el repositorio declara Apache 2.0, lo que en principio permite uso comercial, pero conviene verificar la licencia y las condiciones del modelo base `mhseo2/Olmo-3-1025-7B-opd` y de los datos de OpenThoughts3 antes de un despliegue productivo.
-- Coste de inferencia: las cadenas de razonamiento largas (hasta 32.768 tokens) implican un consumo de tokens muy superior al de una respuesta directa, con el coste asociado en producción.
-- No apto como modelo de chat por defecto sin una evaluación previa de seguimiento de instrucciones.
+- Checkpoint intermedio (paso 490 de 15 épocas): no es el modelo final del entrenamiento y puede presentar un rendimiento inferior al de checkpoints posteriores.
+- Especializado en matemáticas: el ajuste SFT sobre OpenThoughts3 puede degradar capacidades generales del modelo base en otras tareas.
+- Riesgo de alucinación en razonamientos matemáticos: aunque el formato está forzado, las trazas pueden contener pasos incorrectos que conduzcan a respuestas erróneas.
+- Idiomas soportados no documentados: no hay garantía de comportamiento multilingüe; el entrenamiento se centró en prompts matemáticos.
+- Sin datos de sesgos: no se han publicado evaluaciones de sesgo, toxicidad o seguridad.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y los datos de destilación pueden tener condiciones adicionales no detalladas en la model card.
+- Sin pipeline declarado ni métricas de latencia/throughput: requiere validación propia antes de usarlo en producción.
+- Muy pocas descargas (6) y sin likes: escasa validación comunitaria; conviene verificar los hashes SHA256 publicados antes de usarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mhseo2/sft_olmo3base7b_olmo31think_ot3_p6272x2-step490
 - Modelo base: https://huggingface.co/mhseo2/Olmo-3-1025-7B-opd
-- Modelo profesor (referenciado en la model card): https://huggingface.co/allenai/Olmo-3.1-32B-Think
-- Dataset de prompts (referenciado como OpenThoughts3): https://huggingface.co/datasets/open-thoughts/OpenThoughts3-1.2M
-- Resultados de la búsqueda web: no se ha encontrado ningún enlace técnico relevante sobre este modelo; las entradas devueltas por el buscador no guardan relación con el modelo ni con IA open source y se descartan.
+- Modelo profesor (referencia en la model card): https://huggingface.co/allenai/Olmo-3.1-32B-Think
+- Conjunto de prompts (referencia en la model card): https://huggingface.co/datasets/allenai/OpenThoughts3
+- Código de entrenamiento: árbol `mopdRL`, commit f1bcc9eb82a8bcc7a053a23dd1afcae82fb591e4 (no se proporciona URL directa en la información disponible).

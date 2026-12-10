@@ -2,102 +2,105 @@
 
 ## Resumen
 
-spoomplesmaxx-catbird-26B-A4B-i1-GGUF es la colección de cuantizaciones GGUF con imatrix del modelo spoomplesmaxx-catbird-26B-A4B, publicado por el usuario aimeri en Hugging Face. Se trata de un modelo de mezcla de expertos (MoE) basado en Gemma 4, con 128 expertos y unos 25.230 millones de parámetros totales, de los que aproximadamente 4.000 millones están activos por token. Está afinado para roleplay y escritura creativa, con plantilla ChatML embebida y soporte exclusivo de texto en inglés.
+spoomplesmaxx-catbird-26B-A4B-i1-GGUF es la versión cuantizada con imatrix del modelo spoomplesmaxx-catbird-26B-A4B, un modelo de lenguaje de tipo Mixture of Experts (MoE) construido sobre la arquitectura Gemma 4. Lo desarrolla el usuario aimeri y está orientado a roleplay, escritura creativa y conversación. El modelo base cuenta con 128 expertos y aproximadamente 4.000 millones de parámetros activos por token, sobre un total real de 25.233.142.046 parámetros según los pesos en safetensors.
 
-El modelo resuelve el problema de desplegar un MoE de 26B en hardware de consumo: los cuantizados i1 con imatrix, calibrados sobre el propio corpus de entrenamiento del modelo, ofrecen una divergencia KL mucho menor que los cuantizados estáticos a 3 y 4 bits. En concreto, el i1-Q4_K_M de 16,80 GB tiene una KLD de 0,0189 frente a la 0,0531 del Q4_K_M estático, lo que lo hace adecuado para tarjetas de 24 GB de VRAM.
+La particularidad de esta versión es doble: por un lado, se trata de cuantizaciones GGUF ponderadas con imatrix (calibradas sobre el propio corpus de entrenamiento del modelo); por otro, el modelo ha recibido una pasada de la herramienta Heretic, que reduce los rechazos ante prompts dañinos de 49 a 1 sobre el conjunto de 100 prompts de Heretic. Esto lo convierte en una variante "abliterated" del modelo original, pensada para minimizar las negativas del modelo en contextos creativos y de rol.
 
-Es relevante ahora porque demuestra una práctica de cuantización madura (imatrix con conteo por experto, validación de comportamiento sobre llama-server, sampler embebido en los metadatos) aplicada a un modelo de rol con licencia Apache 2.0. El repositorio ocupa 55,4 GB y contiene cinco archivos: cuatro cuantizados más el imatrix de calibración.
+Es relevante ahora porque ofrece cuantizaciones de alta calidad (KLD de 0,0188 en Q4_K_M) que caben en tarjetas gráficas de 24 GB, manteniendo un rendimiento cercano al bf16. La licencia Apache 2.0 y el formato GGUF lo hacen directamente desplegable con llama.cpp, llama-server y frontends compatibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Gemma 4), 128 expertos |
-| Parametros totales | 25.233.142.046 (~25,2B) |
+| Arquitectura | Transformer Mixture of Experts (Gemma 4), 128 expertos |
+| Parametros totales | 25.233.142.046 (25,2B) |
 | Parametros activos | ~4B por token |
-| Longitud de contexto | 16.384 tokens (recomendado en el ejemplo de llama-server); calibración a 4.096 |
-| Tipos de cuantizacion | i1-IQ3_XXS, i1-Q3_K_M, i1-IQ4_XS, i1-Q4_K_M (imatrix); existen cuantizados estáticos en el repo hermano |
-| Idiomas soportados | en (solo inglés) |
+| Longitud de contexto | 16.384 tokens recomendados en llama-server (`-c 16384`); contexto de entrenamiento no especificado |
+| Tipos de cuantizacion | i1-IQ3_XXS, i1-Q3_K_M, i1-IQ4_XS, i1-Q4_K_M (imatrix); existen cuantizaciones estáticas en el repo hermano |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), con imatrix.gguf aparte |
+| Formato de pesos | GGUF (incluye `imatrix.gguf` para calibración) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de tipo Gemma 4 con 128 expertos y enrutamiento disperso, con unos 4B de parámetros activos por token sobre un total de 25,2B. La model card no detalla la composición del dataset de entrenamiento ni si hubo fases de RLHF o DPO; solo indica que los cuantizados se calibraron sobre el propio corpus de entrenamiento del modelo (1.038 conversaciones de la partición de entrenamiento, ~4,0 millones de caracteres, renderizadas con la plantilla ChatML del modelo). El modelo es exclusivamente de texto y está especializado en roleplay y escritura creativa.
+El modelo base es un Mixture of Experts de arquitectura Gemma 4 con 128 expertos, de los cuales se activan aproximadamente 4.000 millones de parámetros por token. Fue entrenado con la "thrasher recipe" y posteriormente sometido a una pasada de Heretic para reducir rechazos. El modelo es solo texto y usa una plantilla ChatML embebida; llama.cpp añade el token `<bos>` automáticamente.
 
-La innovación técnica principal de esta publicación es la cuantización i1 con imatrix: 950.272 tokens de calibración a contexto 4.096, con un imatrix en formato GGUF de llama.cpp que conserva conteos de tokens por experto, lo que permite recortar tamaños propios. Cuatro de las 3.840 rebanadas de experto (capas 0 a 2) no recibieron tokens de calibración y reciben pesos uniformes, es decir, el tratamiento estático. Las proyecciones down (704 y 2.112 columnas, no múltiplos de 256) no pueden usar k-quants y se almacenan como q5_0, q8_0 o iq4_nl, por lo que los archivos pesan más de lo que sugiere su nombre de tipo. Los archivos incluyen el sampler en los metadatos (`general.sampling.*`): temperatura 1.0, top_k 64, top_p 0.95, min_p 0, sin penalización de repetición.
+Las cuantizaciones i1 se calibraron con un imatrix generado a partir de 1.038 conversaciones (unos 4 millones de caracteres) muestreadas del split de entrenamiento del propio modelo, renderizadas con la plantilla ChatML de catbird. El proceso usó 950.272 tokens a contexto de 4.096 sobre los propios pesos, generando un imatrix nuevo (no el de la revisión v1). El imatrix conserva conteos de tokens por experto. Cinco de las 3.840 rebanadas de expertos (capas 0, 1, 2 y 10) no recibieron tokens de calibración y reciben pesos uniformes. Las proyecciones down (704 y 2.112 columnas, no múltiplos de 256) no pueden usar k-quants y se almacenan como q5_0, q8_0 o iq4_nl, lo que hace que los archivos sean mayores de lo que sugiere el nombre del tipo.
 
 ## Capacidades
 
-- Generación de texto conversacional y creativo, con orientación explícita a roleplay y escritura creativa.
-- Mantenimiento de personaje ("stays in character by design") en conversaciones multi-turno.
-- Plantilla ChatML embebida; llama.cpp añade el token bos por su cuenta.
-- Solo texto: no hay visión, audio ni otras modalidades.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidad multilingüe limitada al inglés.
-- Sin modo thinking ni etiquetas think documentadas.
+- Generación de texto conversacional y creativo, con énfasis en roleplay y escritura creativa.
+- Conversación multi-turno con plantilla ChatML.
+- Razonamiento y respuesta a prompts técnicos (el autor verifica respuestas a preguntas como la diferencia entre mutex y semáforo).
+- Modo de personaje persistente ("stays in character by design").
+- Sin capacidades de visión ni audio: el modelo es solo texto.
+- Sin soporte documentado de tool calling ni function calling.
+- Sin soporte documentado de agentes o razonamiento multi-paso estructurado.
+- Multilingüe limitado: solo inglés declarado.
 
 ## Casos de uso
 
-- Roleplay conversacional: el modelo está afinado para mantener personajes coherentes en diálogos multi-turno, con una ventana de 16.384 tokens que permite conservar el historial de una sesión larga sin truncar el contexto del personaje.
-- Escritura creativa asistida: generación de relatos y ficción con el sampler recomendado (temperatura 1.0, top_k 64, top_p 0.95, min_p 0), que favorece variedad léxica sin bucles; la model card advierte de que min_p distinto de 0 provoca repeticiones.
-- Despliegue en estación de trabajo con GPU de 24 GB: el i1-Q4_K_M (16,80 GB) cabe en una RTX 4090 o similar y deja margen para el contexto; es la opción marcada por el autor como "the 24GB-card pick".
-- Servicio local con llama-server: el ejemplo de la model card (`llama-server -m ... --jinja -c 16384`) permite levantar una API compatible con endpoints conversacionales en una sola máquina.
-- Prototipado de narrativa interactiva: el modelo puede integrarse en motores de ficción interactiva o videojuegos narrativos donde el diálogo con personajes es el núcleo de la experiencia.
-- Investigación sobre cuantización: el imatrix.gguf y las métricas KLD publicadas permiten reproducir y comparar estrategias de cuantización por experto en modelos MoE, útil para estudiar el impacto de la calibración en la calidad.
-- Equipos con VRAM ajustada: la opción `--n-cpu-moe N` mantiene los expertos de las primeras N capas en RAM del sistema; al tener solo ~4B activos por token, el coste es mucho menor que descargar un modelo denso equivalente.
+- Roleplay y ficción interactiva: el modelo mantiene personajes y contexto conversacional gracias a la ventana de 16.384 tokens y a su entrenamiento específico en roleplay, con la pasada Heretic reduciendo negativas que romperían la inmersión.
+- Escritura creativa asistida: generación de narrativa, diálogos y descripciones con temperatura 1.0 y top_k 64, sampler con el que el autor valida el comportamiento.
+- Chat de personajes en aplicaciones de entretenimiento para adultos: la licencia Apache 2.0 permite uso comercial, aunque el autor advierte que hay que aportar moderación propia.
+- Prototipado local de asistentes conversacionales: con i1-Q4_K_M (16,80 GB) cabe en una GPU de 24 GB y arranca con `llama-server --jinja -c 16384`.
+- Despliegue en hardware limitado: usando `--n-cpu-moe N` se mantienen los expertos de las primeras N capas en RAM del sistema, con un coste bajo gracias a los ~4B parámetros activos.
+- Investigación sobre alineación y abliteration: la comparación entre la revisión v1 (sin Heretic) y la actual permite estudiar el efecto de la pasada Heretic (KLD 0,0117 frente al bf16).
+- Generación de diálogo en pipelines de contenido: la cuantización IQ4_XS (13,92 GB, KLD 0,0306) ofrece la mejor relación calidad/GB para servidores con VRAM ajustada.
 
 ## Benchmarks y rendimiento
 
-La model card no publica benchmarks de tareas (MMLU, HumanEval, GSM8K). Sí publica métricas de calidad de cuantización: divergencia KL frente al GGUF bf16 y porcentaje de mismo token top.
+El autor publica métricas de divergencia KL (KLD) frente al bf16 de estos mismos pesos, medidas con `llama-perplexity --kl-divergence` sobre 29 fragmentos de 4.096 tokens del split de validación de la mezcla de entrenamiento (unos 500.000 caracteres, sin marcadores ChatML).
 
-| Archivo | Tamano (GB) | KLD | Mismo token top |
+| Cuantizacion | Tamano (GB) | KLD | Mismo token top |
 |---|---|---|---|
-| i1-IQ3_XXS | 11,33 | 0,1524 | 87,1% |
-| i1-Q3_K_M | 13,29 | 0,0811 | 90,9% |
-| i1-IQ4_XS | 13,92 | 0,0307 | 93,8% |
-| i1-Q4_K_M | 16,80 | 0,0189 | 95,2% |
-| Q4_K_M estático (referencia) | 16,80 | 0,0531 | no disponible |
-| Q5_K_M estático (referencia) | 19,13 | 0,0165 | no disponible |
+| i1-IQ3_XXS | 11,33 | 0,1515 | 87,2% |
+| i1-Q3_K_M | 13,29 | 0,0803 | 90,9% |
+| i1-IQ4_XS | 13,92 | 0,0306 | 93,9% |
+| i1-Q4_K_M | 16,80 | 0,0188 | 95,2% |
 
-La KLD se midió con `llama-perplexity --kl-divergence` sobre 29 fragmentos de 4.096 tokens de la partición de validación del mix de entrenamiento, con los marcadores ChatML eliminados. El autor advierte de que esa distribución favorece por diseño al imatrix. No se han publicado resultados de benchmarks de tareas en la información disponible.
+Comparación con las cuantizaciones estáticas del repo hermano: a 16,80 GB, i1-Q4_K_M tiene menos de la mitad de KLD que la estática Q4_K_M (0,0188 frente a 0,0509) y aproximadamente la misma que la estática Q5_K_M (0,0166, 19,13 GB). La pasada Heretic por sí sola introduce un KLD de 0,0117 frente al bf16 de catbird v1 (mismo token top 96,4%), y el i1-Q4_K_M acumula 0,0270 frente a ese bf16.
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 11,33 GB (IQ3_XXS), 13,29 GB (Q3_K_M), 13,92 GB (IQ4_XS) y 16,80 GB (Q4_K_M), sin contar el contexto ni el overhead de llama.cpp.
-- GPU recomendadas: RTX 4090 o cualquier GPU de 24 GB para el Q4_K_M; GPUs de 16 GB para IQ4_XS o Q3_K_M; A100 y H100 sobran para cualquier cuantizado, aunque el modelo no está pensado para despliegue a gran escala.
-- Cabe en GPU de consumo: sí, el Q4_K_M en 24 GB y el IQ3_XXS en 12 GB.
-- Opciones de despliegue: llama.cpp (llama-server, llama-cli) con una build que soporte Gemma 4 (construido con `309dc34`); no se documenta soporte en vLLM, TGI u Ollama.
-- Descarga parcial a CPU: `--n-cpu-moe N` mantiene los expertos de las primeras N capas en RAM del sistema, con coste reducido gracias a los ~4B activos por token.
+- VRAM estimada: 11,33 GB (IQ3_XXS), 13,29 GB (Q3_K_M), 13,92 GB (IQ4_XS), 16,80 GB (Q4_K_M), más overhead de contexto.
+- GPU recomendadas: cualquier GPU con 24 GB o más para Q4_K_M (RTX 3090, RTX 4090, A100, H100); IQ4_XS e IQ3_XXS caben en tarjetas de 16 GB.
+- Cabe en GPU de consumo: sí, Q4_K_M en una RTX 4090 o 3090 de 24 GB; IQ4_XS en tarjetas de 16 GB.
+- Opción para VRAM insuficiente: `--n-cpu-moe N` mantiene los expertos de las primeras N capas en RAM del sistema, con coste bajo por los ~4B parámetros activos.
+- Despliegue: llama.cpp (build con soporte de Gemma 4; el autor usó `309dc34`), llama-server y llama-cli. Los archivos incluyen `general.sampling.*` para arrancar con el sampler correcto.
+- Sampler recomendado: temperatura 1.0, top_k 64, top_p 0.95, min_p 0, sin penalización de repetición. En otros frontends hay que poner min_p a 0 manualmente, porque catbird entra en bucle con min_p (incluido el 0.05 por defecto de llama.cpp).
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| spoomplesmaxx-catbird-26B-A4B-i1 | 25,2B | ~4B | 16.384 | Apache 2.0 | GGUF | Especializado en roleplay y escritura creativa, solo inglés |
-| spoomplesmaxx-catbird-26B-A4B (bf16) | 25,2B | ~4B | no disponible | Apache 2.0 | safetensors/bf16 | Modelo base sin cuantizar; referencia de calidad |
-| spoomplesmaxx-catbird-26B-A4B-GGUF (estático) | 25,2B | ~4B | no disponible | Apache 2.0 | GGUF | Cuantizados estáticos; peor KLD a 3-4 bits, comparable a partir de 5 bits |
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|
+| spoomplesmaxx-catbird-26B-A4B-i1-GGUF | 25,2B | ~4B | 16.384 (recomendado) | Apache 2.0 | GGUF |
+| spoomplesmaxx-catbird-26B-A4B-GGUF (estático) | 25,2B | ~4B | 16.384 (recomendado) | Apache 2.0 | GGUF |
+| spoomplesmaxx-catbird-26B-A4B (bf16) | 25,2B | ~4B | no disponible | Apache 2.0 | safetensors |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
+La comparación con modelos de otras familias no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Contenido para adultos: la model card indica explícitamente que es "for adults" y que el usuario debe aportar su propia moderación.
-- Sesgos: no documentados en la información disponible; al ser un modelo entrenado principalmente para roleplay y ficción, cabe esperar sesgos narrativos y de personaje no evaluados.
-- Alucinación: riesgo inherente a un modelo generativo de 25B; no se han publicado evaluaciones de fidelidad factual.
-- Idioma: solo inglés; no se garantiza calidad en castellano ni en otros idiomas.
-- Sampler sensible: con min_p distinto de 0 el modelo entra en bucles de repetición, incluido el 0,05 que usan por defecto llama.cpp y muchas aplicaciones; hay que fijar min_p a 0 manualmente en frontends que no lean los metadatos.
-- Final de turno: aproximadamente 1 de cada 20 respuestas termina en el token nativo `<turn|>` en lugar de `<|im_end|>` (23 de 456 en todas las pruebas); son respuestas completas y llama.cpp las trata como fin de generación.
-- Cuatro rebanadas de experto (capas 0-2) sin calibración, con pesos uniformes; impacto no cuantificado.
-- Tamaños de archivo mayores de lo que sugiere el tipo por las proyecciones down no divisibles entre 256.
-- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el contenido generado y su moderación recae en el desplegador.
-- Requiere una build de llama.cpp con soporte de Gemma 4; versiones anteriores no cargarán el modelo.
+- Solo inglés declarado; el rendimiento en castellano u otros idiomas no está garantizado.
+- Modelo "abliterated" mediante Heretic: reduce rechazos ante prompts dañinos (de 49 a 1 sobre 100 prompts), lo que implica menor alineación de seguridad y mayor riesgo de generar contenido inapropiado. El autor indica explícitamente "bring your own moderation".
+- Contenido para adultos: orientado a roleplay y escritura creativa sin filtros de contenido; requiere moderación externa en producción.
+- Riesgo de alucinación no cuantificado en la información disponible.
+- El sampler es crítico: con min_p distinto de 0 (incluido el 0.05 por defecto de llama.cpp) el modelo entra en bucle.
+- Aproximadamente 1 de cada 30 respuestas termina en el token nativo `<turn|>` de Gemma en lugar de `<|im_end|>`; llama.cpp lo trata como fin de generación, pero otros frontends podrían no hacerlo.
+- En i1-Q4_K_M, 3 de 64 respuestas (6 de 256 con semillas nuevas) alcanzaron el tope de 700 tokens en un prompt concreto; son respuestas largas, no bucles.
+- Las proyecciones down no usan k-quants, por lo que los archivos son mayores de lo que sugiere el tipo de cuantización.
+- Cinco rebanadas de expertos sin calibración reciben tratamiento uniforme, lo que puede degradar ligeramente esas capas.
+- El KLD se mide sobre la misma distribución que la calibración, lo que favorece por diseño al imatrix frente a las cuantizaciones estáticas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el contenido generado y la falta de alineación son responsabilidad del desplegador.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/aimeri/spoomplesmaxx-catbird-26B-A4B-i1-GGUF
 - Modelo base: https://huggingface.co/aimeri/spoomplesmaxx-catbird-26B-A4B
-- Cuantizados estáticos: https://huggingface.co/aimeri/spoomplesmaxx-catbird-26B-A4B-GGUF
-- llama.cpp (build con soporte Gemma 4, commit `309dc34`): no disponible como enlace directo en la información proporcionada
+- Cuantizaciones estáticas: https://huggingface.co/aimeri/spoomplesmaxx-catbird-26B-A4B-GGUF
+- Revisión v1 (sin pasada Heretic): https://huggingface.co/aimeri/spoomplesmaxx-catbird-26B-A4B-i1-GGUF/tree/v1
+- Heretic: https://github.com/p-e-w/heretic

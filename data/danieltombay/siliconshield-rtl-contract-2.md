@@ -2,55 +2,61 @@
 
 ## Resumen
 
-SiliconShield-RTL Contract-2 es un modelo de clasificación de texto especializado en verificar requisitos de seguridad sobre fragmentos de RTL (Verilog y SystemVerilog), concretamente en el dominio temporal: comportamiento de FIFOs, contadores y árbitros (ocupación, backpressure, saturación, handshakes de concesión y retención). Lo desarrolla el usuario danieltombay y se presenta como un "especialista temporal" que complementa a su modelo hermano Contract-1, encargado de guardas locales, escrituras de registros y control de acceso. No es un modelo generativo de propósito general: es un cabezal de decisión que devuelve, para cada requisito evaluado, una de tres etiquetas (`satisfies_requirement`, `violates_requirement`, `insufficient_context`) junto con las tres probabilidades asociadas.
+SiliconShield-RTL Contract-2 es un modelo de clasificación de texto especializado en la verificación de seguridad de código RTL (Register Transfer Level), es decir, descripciones de hardware en Verilog y SystemVerilog. Lo desarrolla el autor danieltombay como parte del ecosistema SiliconShield, y se construye por ajuste fino supervisado sobre el modelo base convaiinnovations/laya. Su función es juzgar si una región de RTL autocontenida satisface un requisito de seguridad explícito bajo unas asunciones de ejecución declaradas, devolviendo un veredicto de tres vías: `satisfies_requirement`, `violates_requirement` o `insufficient_context`.
 
-Técnicamente es un fine-tune del checkpoint inglés LAYA (`convaiinnovations/laya`), con encoder congelado, adaptadores residuales y un cabezal de decisión, entrenado sobre contrastes de FIFO, contador y árbitro verificados por solver. El checkpoint publicado corresponde al paso 70 de un sprint de tripletas (F2) y fue seleccionado manualmente por el autor: según su propia model card, no superó el umbral de promoción congelado del entrenador (recall de violaciones, falsos seguros y NLL), por lo que debe tratarse como un checkpoint de investigación.
+El modelo es un especialista temporal acotado a tres tipos de mecanismos: control de ocupación de FIFO, comportamiento de contadores y arbitraje. No pretende cubrir toda la superficie de seguridad de un diseño de hardware, sino operar como uno de los componentes de un enrutador que reparte la evaluación entre varios especialistas según su ámbito cualificado. Con 436 millones de parámetros y un tamaño de repositorio de 1,7 GB, está pensado para inferencia local, de modo que las entradas de diseño nunca salen del hardware del usuario.
 
-Su relevancia es acotada pero concreta: cubre un nicho del análisis de seguridad de hardware donde los LLM generalistas rinden mal, y lo hace con un modelo pequeño (436 millones de parámetros) ejecutable en local. La contrapartida es su estrechez de alcance y una tasa de falsos seguros del orden del 22 % en su propio conjunto de dominio.
+Su relevancia radica en la verificacion de seguridad de hardware asistida por modelos: permite triar regiones RTL contra requisitos concretos antes de recurrir a simulación o verificación formal. Es importante señalar que el propio autor lo describe como un checkpoint de investigación seleccionado manualmente que no superó el umbral de promoción congelado, por lo que debe tratarse como evidencia de desarrollo y no como un aprobador automático de parches.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (base LAYA) con encoder congelado, adaptadores residuales y cabezal de decisión de clasificación |
-| Parámetros totales | 436.031.238 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible como ventana nominal; la inferencia usa `max_len=1536` y `head_max_len=256` |
-| Tipos de cuantización | no disponible (repo en safetensors, 1,7 GB) |
-| Idiomas soportados | inglés (checkpoint LAYA inglés de origen); otros idiomas no disponibles |
-| Licencia | Apache-2.0 (los pesos base LAYA conservan sus términos upstream) |
+| Arquitectura | Transformer con adaptadores residuales existentes y cabeza de decisión; encoder congelado durante el ajuste (librería laya) |
+| Parametros totales | 436.031.238 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (la configuración de inferencia usa max_len=1536 y head_max_len=256) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
+| Pipeline | text-classification |
+| Modelo base | convaiinnovations/laya |
+| Tamaño del repositorio | 1,7 GB |
+| Etiquetas de salida | satisfies_requirement, violates_requirement, insufficient_context |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del checkpoint inglés LAYA y se ajusta mediante la tarea de seguridad de SiliconShield: se congela el encoder y se entrenan adaptadores residuales más un cabezal de decisión que produce una distribución de tres clases por requisito. La formulación es de clasificación con contrato de pregunta (`siliconshield-requirement-context-v1`): el texto de entrada combina el RTL, el requisito y las asunciones en el formato de fila del benchmark, con longitud máxima de 1536 tokens y 256 para el cabezal.
+El modelo parte de un export del padre temporal-pilot y continúa el entrenamiento sobre la tarea de seguridad de SiliconShield manteniendo el encoder congelado y reutilizando los adaptadores residuales y la cabeza de decisión ya existentes. La librería laya expone una interfaz de agente con `predict_batch` que recibe el texto de estado (RTL más requisito y asunciones en el formato de fila del benchmark) junto con un contrato de preguntas en JSON, y devuelve probabilidades por etiqueta redondeadas a cuatro decimales.
 
-El entrenamiento se realizó sobre contrastes de FIFO, contador y árbitro verificados por solver, con objetivos que tienen en cuenta tripletas (satisfies/violates/insufficient_context) y preservación de replay para no degradar el comportamiento previo del modelo base. El checkpoint publicado es el paso 70 del sprint de tripletas F2 (hash de pesos `f916444f…`), elegido por el propietario por su recuperación de satisfies/context a coste mínimo de violaciones, no por superar el umbral automático de promoción. No se documentan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO.
+El entrenamiento se realizó con 2.700 filas verificadas por solver de FIFO, contadores y arbitraje en tripletas completas. Se ejecutaron dos brazos en una sola GPU y el brazo de tripletas produjo este checkpoint. Los hiperparámetros fueron: tasa de aprendizaje 1e-7 con calentamiento de 5 actualizaciones y decaimiento hold-decay a 0,2, tamaño de lote 48, semilla 7502 y horizonte de 300 actualizaciones con evaluación cada 10. La función de pérdida combina entropía cruzada por fila con una pérdida de tripleta sobre el peor miembro. El propietario seleccionó este checkpoint por su recuperación en las clases `satisfies` y de contexto, no por superar las puertas de promoción.
 
 ## Capacidades
 
-- Clasificación de requisitos de seguridad sobre fragmentos RTL acotados, con veredicto de tres vías y probabilidades por clase.
-- Juicio de contexto insuficiente: en el conjunto de dominio logra 78/78 aciertos de "missing-context", es decir, detecta cuándo el fragmento no permite decidir.
-- Evaluación de comportamiento temporal: ocupación de FIFO, backpressure, saturación de contadores, commit/hold y handshakes de concesión en árbitros.
-- Inferencia por lotes (`predict_batch`) con ordenación por longitud opcional, pensada para barrer conjuntos de requisitos.
-- Integración en un router (SiliconShield) que consulta Contract-2 y Contract-1 según sus ámbitos cualificados y marca el resto como evidencia débil.
-- No soporta tool calling, agentes multi-paso, visión, audio ni generación de texto libre: es un modelo de decisión, no un asistente.
+- Clasificación de regiones RTL acotadas contra un requisito de seguridad explícito, con veredicto de tres vías y las tres puntuaciones asociadas.
+- Juicio de contexto faltante: en el dominio propio alcanza 78/78 en detección de contexto insuficiente.
+- Evaluación de control de ocupación de FIFO (97/108 en el área de benchmark correspondiente).
+- Evaluación de comportamiento de contadores bajo requisitos explícitos (92/108).
+- Soporte limitado de arbitraje y handshakes de concesión (14/18).
+- Inferencia local que mantiene los diseños en el hardware del usuario.
+- Integración en el flujo SiliconShield junto con Contract-1 y el enrutador, que reparte la evaluación por ámbitos cualificados.
+- No soporta tool calling, agentes multi-paso, visión ni audio según la información disponible.
 
 ## Casos de uso
 
-- Revisión automatizada de IP de FIFOs: dado un fragmento de RTL de una FIFO y un requisito de no desbordamiento, el modelo devuelve si lo cumple, lo viola o falta contexto; útil como primer filtro antes de simulación formal.
-- Triaje de contadores en bloques de control: se evalúan requisitos de saturación y wrap-around sobre contadores acotados y se priorizan los casos marcados como violación para revisión humana.
-- Auditoría de árbitros y handshakes: comprobación de que las concesiones (grant) respetan los requisitos de exclusividad y progreso en fragmentos de lógica de arbitraje.
-- Puerta de calidad en pipelines de integración de RTL: el modelo se ejecuta por lotes sobre los fragmentos modificados en un pull request y bloquea o señala los que violan requisitos temporales definidos por el equipo.
-- Enrutado dentro de SiliconShield: el router consulta Contract-2 solo en los ámbitos fifo/counter/arbitration y delega el resto a Contract-1, evitando falsos veredictos fuera de dominio.
-- Investigación en verificación asistida por ML: sirve como línea base reproducible (benchmark público de 5.589 filas y 11 áreas) para estudiar clasificadores de seguridad de hardware de tamaño reducido.
-- Despliegue local en estaciones de trabajo: con 436 M de parámetros y 1,7 GB de pesos, se puede ejecutar sin GPU de datacenter para experimentación con RTL no publicable.
+- Triaje de seguridad en bloques FIFO: el modelo evalúa regiones RTL de control de ocupación contra requisitos de backpressure y saturación, con 97/108 en el benchmark, lo que permite priorizar qué bloques requieren simulación o verificación formal.
+- Revisión de contadores en pipelines de integración: dado un contador y un requisito de commit/hold, el modelo señala posibles inconsistencias (92/108) antes de la síntesis, reduciendo el coste de detectar fallos en etapas tardías.
+- Prefiltro en flujos de verificación formal: al devolver `insufficient_context` con alta fiabilidad en dominio (78/78), el modelo identifica qué regiones necesitan más información de implementación antes de lanzar pruebas formales costosas.
+- Análisis local de propiedad intelectual sensible: al ejecutarse en hardware del usuario, permite evaluar RTL propietario contra políticas internas sin enviar el diseño a servicios externos.
+- Componente de un enrutador multi-especialista: el modelo se consulta únicamente en los ámbitos de FIFO, contadores y arbitraje, y el resto se deriva a Contract-1 (guards locales, escrituras de registro, control de acceso) o se marca como evidencia escasa.
+- Generación de informes de triaje en CI de hardware: integrado mediante la librería laya, produce probabilidades por etiqueta que pueden alimentar paneles de revisión, siempre con confirmación posterior por simulación.
+- Detección de requisitos ambiguos: la clase `insufficient_context` permite marcar requisitos mal especificados antes de invertir esfuerzo en verificación.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre el SiliconShield RTL benchmark (5.589 filas, 11 áreas; evidencia de desarrollo, sin abrir los conjuntos sellados de cualificación y test):
+Resultados sobre el benchmark público SiliconShield RTL (5.589 filas, 11 áreas), con el prompt fijado y comparación con Contract-1:
 
-| Área | Contract-2 | Contract-1 |
+| Area | Contract-2 | Contract-1 |
 |---|---|---|
 | fifo | 97/108 | 36/108 |
 | counter | 92/108 | 41/108 |
@@ -63,45 +69,44 @@ Resultados publicados en la model card sobre el SiliconShield RTL benchmark (5.5
 | write-paths | 244/432 | 179/432 |
 | guard-semantics | 268/432 | 171/432 |
 | requirement-clarity | 271/756 | 346/756 |
-| **Total** | **2.510/5.589** | no disponible en la información |
+| **Total** | **2.510/5.589** | no disponible en el total |
 
-En dominio (fifo, counter, arbitration): 203/234, con 78/78 en juicio de contexto ausente y 51/78 tripletas completas correctas; 8 de 20 mecanismos con puntuación perfecta. El recall de violaciones en dominio es 61/78, con 17 falsos seguros. El detalle por área y mecanismo (clases, falsos seguros, falsas violaciones, abstenciones, tripletas, NLL y ajustes de inferencia) está en `benchmark-results.json` del repositorio.
+En dominio (fifo, counter, arbitration): 203/234, con 78/78 en juicio de contexto faltante, 51/78 tripletas completas correctas y 8 de 20 mecanismos perfectos. La recall de violación en dominio es 61/78, con 17 falsos seguros. El detalle por área y mecanismo (clases, falsos seguros, falsas violaciones, abstenciones, tripletas, NLL y ajustes de inferencia) está en `benchmark-results.json` del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 436 M de parámetros en FP16 el peso ronda 0,9 GB y en FP32 unos 1,7 GB, más overhead de activaciones para lotes de hasta 16 y 1536 tokens.
-- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM debería bastar para lotes moderados; no se documentan requisitos oficiales.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060/4060 y superiores, dado el tamaño del modelo.
-- Opciones de despliegue: la librería `laya` (`laya.agent.load`) con `predict_batch`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 436 millones de parámetros en safetensors y un repositorio de 1,7 GB, la inferencia en fp32 requeriría del orden de 1,7 GB de pesos más overhead, y en fp16 aproximadamente la mitad, aunque estas cifras son estimaciones y no datos publicados.
+- GPU recomendadas: no disponible; el entrenamiento se realizó en una sola GPU sin especificar modelo.
+- Cabe en GPU de consumo: probable por tamaño, pero no confirmado en la información disponible.
+- Opciones de despliegue: la vía documentada es la librería laya mediante `laya.agent.load` y `predict_batch`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles; la configuración de referencia usa batch_size=16, max_len=1536 y head_max_len=256.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SiliconShield-RTL Contract-2 | 436 M | 1536 tokens en inferencia | Clasificación de requisitos RTL temporales | Apache-2.0 | Hugging Face |
-| SiliconShield-RTL Contract-1 | no disponible | no disponible | Clasificación de requisitos RTL de guardas, escrituras y control de acceso | Apache-2.0 (según model card del autor) | Hugging Face |
-| LAYA (`convaiinnovations/laya`) | no disponible | no disponible | Modelo base de propósito general | términos upstream | Hugging Face |
+| SiliconShield-RTL Contract-2 | 436 M | no disponible | FIFO, contadores, arbitraje | apache-2.0 | Hugging Face |
+| SiliconShield-RTL Contract-1 | no disponible | no disponible | Guards locales, escrituras de registro, control de acceso | no disponible | Hugging Face |
+| convaiinnovations/laya (base) | no disponible | no disponible | Modelo base de la familia laya | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks de modelos de terceros comparables en la misma tarea de verificación de seguridad sobre RTL en la información proporcionada.
+No se dispone de otros modelos comparables de clasificación de seguridad RTL en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especialista estrecho: en seguridad local, transferencia, control de acceso, rutas de escritura y razonamiento sobre políticas en inglés llano rinde en torno al azar; esos ámbitos deben enrutarse a Contract-1.
-- Pierde aproximadamente una de cada cinco violaciones en dominio (17 falsos seguros sobre el conjunto enfocado); las familias commit-hold, arbiter-tree, empty-data-blanking y stored-word-hold son poco fiables.
-- Checkpoint de investigación seleccionado por el propietario: no superó el umbral congelado de promoción (recall de violaciones, falsos seguros y NLL), por lo que no debe considerarse una versión validada para producción.
-- Alcance de fragmento pequeño: juzga regiones RTL acotadas contra un requisito cada vez; no razona sobre IP completa, nivel SoC, FSM, dominios de reloj, protocolos de bus, criptografía ni interfaces de firmware.
-- Un veredicto no es una prueba: los hallazgos deben confirmarse por simulación o verificación formal antes de actuar sobre ellos.
-- Riesgo de alucinación de veredictos: al ser un clasificador, puede emitir "satisfies" o "violates" con alta confianza sobre fragmentos ambiguos; conviene tratar los ceros exactos como fallos confiados y revisar los casos límite.
-- Idiomas: solo inglés; no se documenta soporte multilingüe.
-- Licencia Apache-2.0 para este checkpoint, pero los pesos base LAYA conservan sus términos upstream y deben revisarse para uso comercial.
-- Sin descargas ni validación comunitaria en el momento de la ficha (0 descargas, 0 likes), lo que implica ausencia de evidencia independiente de robustez.
+- Especialista estrecho: seguridad local, comportamiento de transferencia, bugs de control de acceso, rutas de escritura y razonamiento de políticas en lenguaje natural están en o cerca del azar; deben derivarse a Contract-1.
+- Pierde aproximadamente una de cada cinco violaciones en dominio (17 falsos seguros en el conjunto enfocado). Las familias commit-hold, arbiter-tree, empty-data-blanking y stored-word-hold son poco fiables.
+- Checkpoint de investigación seleccionado por el propietario: no superó el umbral de promoción congelado (puertas de recall de violación, falsos seguros y NLL); el selector del entrenador retuvo el padre.
+- Alcance de fragmento pequeño: juzga regiones RTL acotadas contra un requisito cada vez; no hay razonamiento de IP completa, nivel SoC, FSM, dominios de reloj, protocolos de bus, criptografía ni interfaces de firmware.
+- Fuera de alcance: descubrimiento amplio, clasificación CWE, localización, puntuaciones de riesgo calibradas y aprobación automática de parches.
+- Un veredicto no es una prueba: los hallazgos deben confirmarse por simulación o verificación formal antes de actuar.
+- Las puntuaciones objetivo exactamente cero deben interpretarse como fallos con confianza.
+- Sesgos conocidos y riesgos de alucinación específicos: no disponibles en la información proporcionada.
+- Licencia apache-2.0, que permite uso comercial, pero el estado de investigación del checkpoint desaconseja su uso en producción sin validación adicional.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/danieltombay/siliconshield-rtl-contract-2
-- Modelo hermano Contract-1: https://huggingface.co/danieltombay/siliconshield-rtl-contract-1
-- Dataset de benchmark: https://huggingface.co/datasets/danieltombay/siliconshield-rtl-benchmark
-- Modelo base LAYA: https://huggingface.co/convaiinnovations/laya
+- Modelo base: https://huggingface.co/convaiinnovations/laya
+- Contract-1: https://huggingface.co/debjyotikm/siliconshield-rtl-contract-1
+- Benchmark SiliconShield RTL: https://huggingface.co/datasets/debjyotikm/siliconshield-rtl-benchmark
 - Resultados detallados: `benchmark-results.json` en el repositorio del modelo
-- Repositorio SiliconShield (scripts de benchmark): referenciado en la model card como `siliconshield`; URL exacta no disponible en la información proporcionada

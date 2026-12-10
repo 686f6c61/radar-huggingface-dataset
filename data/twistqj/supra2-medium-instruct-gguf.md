@@ -2,109 +2,117 @@
 
 ## Resumen
 
-Supra2-Medium-Instruct-GGUF es un repositorio de cuantizaciones GGUF del modelo SupraLabs/Supra2-Medium-Instruct, publicado por el usuario twistqj. No se trata de un modelo entrenado desde cero, sino de una conversión a formato GGUF (el formato de llama.cpp) del modelo original de SupraLabs, pensada para su despliegue en CPU y GPU de consumo mediante herramientas compatibles con GGUF. El repositorio incluye varias cuantizaciones (F16, Q8_0, Q6_K, Q4_K_M, Q4_0, Q2_K y Q2_0) y una evaluación empírica de su degradación.
+Supra2-Medium-Instruct-GGUF es un repositorio de cuantizaciones GGUF del modelo SupraLabs/Supra2-Medium-Instruct, publicado por el usuario twistqj. El modelo base es un modelo instructivo extremadamente pequeno, con 25.383.296 parametros totales (aproximadamente 25 millones), orientado a conversacion y generacion de texto en ingles. El repositorio no contiene pesos nuevos: su valor anadido es la conversion a formato GGUF para su uso con llama.cpp y derivados, junto con una evaluacion empirica de la degradacion por cuantizacion.
 
-El dato más llamativo es el tamaño: el modelo base declara 25.383.296 parámetros totales según los safetensors, lo que lo sitúa en la categoría de modelos pequeños (unos 25 millones de parámetros, no 25 mil millones). El repositorio completo ocupa 0,2 GB. Está etiquetado únicamente en inglés y con licencia Apache 2.0.
+La relevancia de esta ficha es doble. Por un lado, documenta un modelo de escala "tiny" que puede ejecutarse en hardware muy modesto. Por otro, incluye una comparativa de cuantizaciones (F16, Q8_0, Q6_K, Q4_K_M, Q4_0, Q2_K, Q2_0) con metricas de perplejidad y de exactitud en hellaswag, que resulta util como referencia metodologica sobre hasta que punto se puede comprimir un modelo de este tamano sin destruirlo.
 
-La relevancia de esta ficha es doble: por un lado, documenta un modelo pequeño Instruct con licencia permisiva; por otro, aporta una comparativa de calidad entre cuantizaciones poco habitual, con datos de perplexity y de HellaSwag que permiten decidir qué quant usar en producción según el compromiso tamaño/calidad.
+El modelo base esta etiquetado con el tag "qwen3", lo que sugiere una arquitectura derivada de la familia Qwen3, aunque no se dispone de detalles tecnicos confirmados sobre la arquitectura interna, los datos de entrenamiento ni el proceso de alineacion. La licencia es Apache 2.0 y el unico idioma declarado es el ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base SupraLabs/Supra2-Medium-Instruct) |
-| Parametros totales | 25.383.296 |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q4_K_M, Q4_0, Q2_K, Q2_0 |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (repositorio de cuantizaciones); el modelo base en safetensors |
+| Arquitectura | No disponible (el tag "qwen3" sugiere una base derivada de Qwen3, sin confirmar) |
+| Parametros totales | 25.383.296 (aproximadamente 25,4 M) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q4_K_M, Q4_0, Q2_K, Q2_0 (segun la model card) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (repo de cuantizaciones); pesos originales del modelo base en formato no especificado |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base en la informacion proporcionada. El repositorio es exclusivamente de cuantizaciones: no documenta el tipo de transformer, el numero de capas, la dimension oculta ni la funcion de activacion. Tampoco se detallan los datos de entrenamiento (numero de tokens, composicion del corpus) ni si hubo fases de RLHF, DPO o ajuste instruct supervisado, mas alla de que el nombre del modelo base incluye el sufijo "Instruct".
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base SupraLabs/Supra2-Medium-Instruct. El tag "qwen3" presente en el repositorio apunta a una posible derivacion de la familia Qwen3, pero no se confirma ni el tipo de atencion, ni el esquema de normalizacion, ni si emplea componentes tipo MoE o densos. Con 25 millones de parametros, se trata de un modelo de escala muy reducida, propio de experimentos de destilacion o de modelos de juguete para pruebas de pipeline.
 
-La innovacion tecnica documentada en este repositorio no esta en el modelo, sino en la evaluacion de las cuantizaciones. El autor mide la degradacion de cada quant con dos pruebas: HellaSwag (10.000 tareas del conjunto de validacion, ejecutadas con `llama-perplexity` de llama.cpp) y perplexity sobre el conjunto wikitest-2. Los resultados muestran que F16, Q8_0 y Q6_K son practicamente indistinguibles en perplexity, que Q4_K_M introduce una degradacion moderada y que Q2_K y, sobre todo, Q2_0 destruyen la calidad del modelo.
+Tampoco hay datos publicados sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado. El repositorio de cuantizaciones no aporta informacion sobre el entrenamiento; unicamente documenta el proceso de cuantizacion y su impacto medido en calidad.
+
+La innovacion tecnica documentada en este repositorio es la evaluacion sistematica de cuantizaciones: se comparan siete variantes con `llama-perplexity` sobre el conjunto wikitest-2 y con exactitud normalizada en 10.000 tareas de hellaswag del split de validacion. Este tipo de evaluacion es poco habitual en repositorios de quants y permite decidir con datos que nivel de compresion es aceptable.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, segun la etiqueta `conversational` del repositorio.
-- Ajuste tipo instruct (el modelo base se denomina "Instruct"), orientado a seguir instrucciones.
-- Inferencia en CPU y GPU de consumo mediante llama.cpp y herramientas compatibles con GGUF.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- No consta soporte de tool calling, function calling ni razonamiento multi-paso.
-- No consta soporte de vision, audio ni modo "thinking".
-- Capacidades multilingues limitadas al ingles segun los metadatos.
+- Generacion de texto conversacional en ingles, orientada a formato instruct/chat.
+- Respuesta a instrucciones y turnos de conversacion (etiquetas chat e instruct en el repositorio).
+- Generacion de texto basica; por el tamano del modelo, la coherencia es limitada y decrece rapidamente con la longitud de la salida.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes o razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas al ingles declarado; no se documentan otros idiomas.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Compatibilidad con endpoints (tag "endpoints_compatible"), lo que facilita su despliegue en infraestructuras de inferencia estandar.
 
 ## Casos de uso
 
-- Prototipado rapido en local: al ocupar 0,2 GB el repositorio completo y caber holgadamente en RAM, permite probar pipelines de generacion de texto en un portatil sin GPU dedicada usando llama.cpp u Ollama.
-- Clasificacion y etiquetado de texto en ingles: con 25 millones de parametros, es adecuado para tareas de clasificacion ligera o generacion de etiquetas donde no se requiere un modelo grande y prima la latencia baja.
-- Experimentacion educativa: sirve para estudiar el efecto de la cuantizacion en la calidad, ya que el repositorio incluye mediciones de perplexity y HellaSwag por quant.
-- Generacion de texto auxiliar en aplicaciones embebidas: su tamano permite integrarlo en dispositivos con recursos limitados donde un modelo de miles de millones de parametros no cabria.
-- Evaluacion comparativa de cuantizaciones: util como caso de estudio para decidir umbrales de cuantizacion (por ejemplo, confirmar que Q2_0 no es viable y que Q4_K_M es el limite practico).
-- Filtrado o preprocesado de texto en pipelines: puede usarse como primer paso barato antes de un modelo mayor, reduciendo coste computacional en tareas de cribado.
+- Pruebas de pipeline de cuantizacion: el repositorio sirve como banco de pruebas para validar flujos de conversion a GGUF y medir degradacion con `llama-perplexity`. Su tamano reducido permite iterar en minutos sobre hardware de gama baja.
+- Despliegue en dispositivos embebidos o CPU: con 25 millones de parametros, el modelo cabe holgadamente en memoria y puede ejecutarse en Raspberry Pi o telefonos moviles mediante llama.cpp, para demos de generacion de texto offline.
+- Educacion y docencia: util para explicar el efecto de la cuantizacion en la calidad de un modelo, comparando las curvas de perplejidad entre F16, Q4_K_M y Q2_K publicadas en la model card.
+- Generacion de texto corto y plantillas: tareas de autocompletado o respuestas de una o dos frases en ingles donde no se requiera alta fidelidad factual.
+- Prototipado rapido de interfaces de chat: permite montar un endpoint conversacional de bajo coste para validar la integracion de UI y backend antes de sustituir el modelo por uno mayor.
+- Benchmarking comparativo de herramientas: sirve para contrastar el comportamiento de llama.cpp, Ollama u otros runners en un modelo de referencia minusculo, aislando el efecto del runtime del de la calidad del modelo.
+- Filtrado de descarte: por su baja calidad, puede usarse como generador de negativos o de ejemplos de baja calidad en tareas de curacion de datos.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card del repositorio, medidos con `llama-perplexity` de llama.cpp.
+Los unicos datos publicados son los del repositorio de cuantizaciones, medidos con `llama-perplexity` sobre 10.000 tareas de hellaswag (validacion) y sobre wikitest-2.
 
-HellaSwag (10.000 tareas del conjunto de validacion; umbral de azar del 25%):
+Exactitud normalizada en hellaswag (umbral de azar: 25%):
 
-| Quant | acc_norm | conf_95_low | conf_95_high |
+| Cuantizacion | acc_norm | IC 95% inferior | IC 95% superior |
 |---|---|---|---|
-| F16 | 28,33 | 27,4553 | 29,2214 |
-| Q4_K_M | 28,23 | 27,3563 | 29,1204 |
-| Q2_K | 28,45 | 27,5741 | 29,3424 |
-| Q2_0 | 25,51 | 24,6651 | 26,3737 |
+| F16 | 28,33 | 27,46 | 29,22 |
+| Q4_K_M | 28,23 | 27,36 | 29,12 |
+| Q2_K | 28,45 | 27,57 | 29,34 |
+| Q2_0 | 25,51 | 24,67 | 26,37 |
 
-Perplexity sobre wikitest-2:
+Perplejidad en wikitest-2:
 
-| Quant | PPL | +/- |
+| Cuantizacion | PPL | Margen |
 |---|---|---|
-| F16 | 38,0840 | 0,29549 |
-| Q8_0 | 38,0738 | 0,29520 |
-| Q6_K | 38,1863 | 0,29598 |
-| Q4_K_M | 40,2710 | 0,31137 |
-| Q4_0 | 42,2264 | 0,32774 |
-| Q2_K | 69,6379 | 0,53682 |
-| Q2_0 | 164.469,2728 | 1230,42268 |
+| F16 | 38,08 | 0,30 |
+| Q8_0 | 38,07 | 0,30 |
+| Q6_K | 38,19 | 0,30 |
+| Q4_K_M | 40,27 | 0,31 |
+| Q4_0 | 42,23 | 0,33 |
+| Q2_K | 69,64 | 0,54 |
+| Q2_0 | 164.469,27 | 1.230,42 |
 
-Interpretacion: Q2_0 queda practicamente degenerado (su intervalo de confianza en HellaSwag toca el umbral del 25% y su perplexity se dispara). Q2_K mantiene HellaSwag pero duplica la perplexity respecto a F16. Q4_K_M es el punto de equilibrio razonable. No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
+Interpretacion: Q8_0 y Q6_K son practicamente indistinguibles de F16 en perplejidad; Q4_K_M pierde unas 2,2 unidades de PPL pero mantiene la exactitud en hellaswag dentro del ruido; Q2_K degrada fuertemente la perplejidad (69,6) aunque conserva la exactitud en hellaswag; Q2_0 esta degenerado (PPL de 164.469 y exactitud compatible con el azar). No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el repositorio completo ocupa 0,2 GB; cada quant individual pesa una fraccion de eso (Q2_0 es el menor, F16 el mayor). Cabe en cualquier equipo con unos cientos de MB libres.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. Cualquier GPU consumer (GTX 1060, RTX 3060, RTX 4090) puede ejecutarlo sobradamente, pero el cuello de botella no sera la memoria.
-- Cabe en GPU consumer: si, en todas las gamas actuales, e incluso en sistemas integrados.
-- Opciones de despliegue: llama.cpp (herramienta con la que se generaron las mediciones), Ollama y cualquier runtime compatible con GGUF. La etiqueta `endpoints_compatible` sugiere compatibilidad con endpoints de inferencia.
-- Latencia y throughput: no disponibles en la informacion proporcionada; con 25 millones de parametros se espera una latencia muy baja en CPU, pero no hay cifras publicadas.
+- VRAM estimada: inferior a 1 GB en todas las cuantizaciones. En F16, 25,4 M de parametros equivalen a unos 51 MB de pesos; Q4_K_M ronda los 15-20 MB.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria, incluidas GTX 1050, GTX 1650, RTX 3050 o superiores. Tambien funciona en CPU.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo de los ultimos diez anos, y tambien en iGPU y en dispositivos moviles.
+- Opciones de despliegue: llama.cpp (formato nativo), Ollama, servidores compatibles con endpoints (tag "endpoints_compatible"), y cualquier runtime que soporte GGUF.
+- Latencia y throughput: no se publican mediciones. Por el tamano, se espera inferencia en el orden de milisegundos por token en CPU moderna y muy por debajo en GPU, pero no hay datos confirmados.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. El modelo base (SupraLabs/Supra2-Medium-Instruct) no incluye en esta ficha datos de arquitectura, contexto ni benchmarks que permitan una comparacion rigurosa con alternativas de la misma categoria.
+No se dispone de comparativas publicadas frente a otros modelos de la misma categoria en la informacion proporcionada. Como referencia de escala, se puede situar frente a otros modelos "tiny" habituales en el ecosistema GGUF, aunque sin datos de rendimiento comparables:
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Supra2-Medium-Instruct (GGUF) | 25.383.296 | no disponible | apache-2.0 | GGUF | Objeto de esta ficha |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | Sin datos en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Supra2-Medium-Instruct (este repo) | 25,4 M | No disponible | Apache 2.0 | GGUF |
+| SmolLM2-135M-Instruct | 135 M | 8.192 tokens (segun su model card) | Apache 2.0 | Safetensors, GGUF |
+| Qwen2.5-0.5B-Instruct | 494 M | 32.768 tokens (segun su model card) | Apache 2.0 | Safetensors, GGUF |
+| TinyLlama-1.1B-Chat | 1,1 B | 2.048 tokens (segun su model card) | Apache 2.0 | Safetensors, GGUF |
+
+Los datos de los modelos alternativos provienen de sus model cards publicas y no de una evaluacion conjunta; no se ha realizado comparacion directa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- El modelo solo declara soporte de ingles; no se garantiza un comportamiento correcto en castellano ni en otros idiomas.
-- Con 25 millones de parametros, la capacidad de razonamiento, codigo y matematicas es muy limitada; no es adecuado para tareas complejas.
-- Riesgo elevado de alucinacion y de respuestas incoherentes, especialmente con cuantizaciones agresivas.
-- Q2_0 esta degenerado segun las propias mediciones del autor: perplexity de 164.469 y HellaSwag en el umbral del azar. No debe usarse en produccion.
-- Q2_K mantiene HellaSwag pero casi duplica la perplexity frente a F16; usar solo si el espacio es critico.
-- No consta informacion sobre sesgos del modelo base ni sobre filtros de seguridad.
-- La licencia Apache 2.0 permite uso comercial, pero el repositorio es una cuantizacion de un modelo de terceros; conviene verificar la licencia y condiciones del modelo base original.
-- No hay datos publicados de contexto maximo, por lo que no se puede garantizar el manejo de conversaciones largas.
-- El repositorio tiene muy poca traccion (412 descargas, 1 like) y fue creado en noviembre de 2026; no hay historial de mantenimiento.
+- Calidad muy limitada: con 25 millones de parametros, la coherencia es baja incluso en F16, y la exactitud en hellaswag (28,3%) apenas supera el azar (25%).
+- Q2_0 inutilizable: la model card lo describe como degenerado, con perplejidad de 164.469 y exactitud compatible con el azar. No debe usarse en produccion.
+- Q2_K conserva hellaswag pero degrada la perplejidad de 38 a 69,6; su uso implica una perdida sustancial de fluidez.
+- Riesgo alto de alucinacion y de incoherencia en respuestas largas; no es adecuado para tareas factuales.
+- Solo ingles declarado; no hay soporte multilingue documentado.
+- No se documentan sesgos, pero al no conocerse el dataset de entrenamiento no se puede evaluar su sesgo de forma rigurosa.
+- Longitud de contexto desconocida; no se debe asumir una ventana amplia.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base no documenta procedencia de datos ni proceso de alineacion, lo que traslada riesgo de compliance al usuario.
+- El repositorio es una cuantizacion de terceros (twistqj), no el modelo oficial; para uso en produccion conviene verificar contra el repositorio original de SupraLabs.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/twistqj/Supra2-Medium-Instruct-GGUF
+- Repositorio de cuantizaciones: https://huggingface.co/twistqj/Supra2-Medium-Instruct-GGUF
 - Modelo base: https://huggingface.co/SupraLabs/Supra2-Medium-Instruct
-- llama.cpp (herramienta de evaluacion y runtime): https://github.com/ggml-org/llama.cpp
-- Dataset HellaSwag: https://huggingface.co/datasets/Rowan/hellaswag
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Dataset hellaswag: https://huggingface.co/datasets/Rowan/hellaswag

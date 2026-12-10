@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "Ajjustar/KSHAY-5M",
+  "slug": "ajjustar-kshay-5m",
+  "author": "Ajjustar",
+  "url": "https://huggingface.co/Ajjustar/KSHAY-5M",
+  "created_at": "2026-12-10T17:29:15.000Z",
+  "updated_at": "2026-12-10T17:31:39.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gpt2",
+    "text-generation",
+    "en",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 5273088,
+  "parameters_human": "5.3M",
+  "storage_bytes": 21097456,
+  "storage_human": "21 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

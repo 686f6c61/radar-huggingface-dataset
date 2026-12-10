@@ -2,86 +2,82 @@
 
 ## Resumen
 
-Irodori-TTS-v4.1-Small-Sref-GGUF es una distribucion en formato GGUF del modelo de sintesis de voz Irodori-TTS-v4.1-Small, desarrollado originalmente por Aratako y empaquetado por p1atdev para su uso con la rama `sref` de su propio motor de inferencia speech.cpp. El modelo resuelve el problema de la sintesis de voz en japones con control de identidad de hablante mediante un adaptador integrado denominado sref, que combina un cuello de botella canonico de hablante (`CanonicalSpeakerBottleneck`) con un prior GMM diagonal de cuatro bandas equilibrado en F0. Con 884.495.286 parametros (aproximadamente 884M), se situa en la gama compacta de modelos TTS, lo que permite inferencia local en CPU y GPUs de consumo.
+Irodori-TTS-v4.1-Small-Sref-GGUF es una versión cuantizada en formato GGUF del modelo de síntesis de voz Irodori-TTS-v4.1-Small, desarrollado originalmente por Aratako y empaquetado por p1atdev para su uso con la rama `sref` de su motor de inferencia `speech.cpp`. El modelo incorpora un adaptador de condicionamiento de hablante denominado sref, basado en un cuello de botella canónico (`CanonicalSpeakerBottleneck`) y un prior GMM diagonal equilibrado en F0 de cuatro bandas, que permite generar voces deterministas y reproducibles a partir de semillas enteras, así como mezclas ponderadas de varias semillas con temperatura ajustable.
 
-La relevancia de esta publicacion radica en su enfoque de despliegue: los pesos se distribuyen en cuatro cuantizaciones GGUF (Q8_0, Q4_K, F16 y F32) y el adaptador sref se ejecuta de forma determinista en CPU, Metal, Vulkan y Wasm, garantizando que el mismo fichero produzca la misma condicion de hablante en cualquier dispositivo. Esto lo hace adecuado para pipelines de sintesis reproducibles y para integracion en servidores compatibles con la API de OpenAI mediante el subcomando `speech serve`.
+Con 884,5 millones de parámetros, el modelo está orientado exclusivamente al idioma japonés y se distribuye bajo licencia MIT, lo que facilita su integración en productos comerciales. La relevancia actual radica en que ofrece una alternativa ligera, determinista y multiplataforma (CPU, Metal, Vulkan y Wasm) para TTS con control fino de la identidad vocal, algo poco habitual en modelos de este tamaño.
 
-La licencia MIT y el soporte exclusivo del idioma japones delimitan su alcance: es una herramienta especializada para TTS japones con control fino de voz, no un modelo multilingue general.
+El repositorio incluye cuatro variantes de cuantización (Q8_0, Q4_K, F16 y F32) y está pensado para ejecutarse mediante la herramienta de línea de comandos `speech tts` o el servidor compatible con la API de OpenAI `speech serve`, ambos del proyecto speech.cpp.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | no disponible (modelo TTS con adaptador sref: `CanonicalSpeakerBottleneck` + prior GMM diagonal de 4 bandas equilibrado en F0) |
-| Parametros totales | 884.495.286 |
-| Parametros activos | no aplica (no es MoE) |
+| Parámetros totales | 884.495.286 (884M) |
+| Parámetros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (8 bits, codec en F32), Q4_K (4 bits), F16, F32 |
-| Idiomas soportados | japones (ja) |
+| Tipos de cuantización | Q8_0, Q4_K, F16, F32 |
+| Idiomas soportados | japonés (ja) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (safetensors para el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base en la informacion proporcionada. La model card describe el componente diferencial: un adaptador sref compuesto por un `CanonicalSpeakerBottleneck` y un prior GMM diagonal de cuatro bandas equilibrado en F0, que condiciona la identidad del hablante a partir de semillas enteras o mezclas ponderadas de semillas con temperatura opcional sobre el prior. El decodificador sref (`SrefDecoder`) opera en CPU con precision float32/double y su generacion pseudoaleatoria usa `std::mt19937_64` con Box-Muller de 53 bits, lo que garantiza resultados identicos entre builds de CPU, Metal, Vulkan y Wasm.
+La información disponible no detalla la arquitectura interna del transformer subyacente ni los datos de entrenamiento (número de tokens, composición del corpus, uso de RLHF o DPO). Lo que sí se documenta es la capa de condicionamiento de hablante sref: un `CanonicalSpeakerBottleneck` combinado con un prior GMM diagonal de cuatro bandas equilibrado en F0. Este prior se muestrea mediante un generador `std::mt19937_64` con transformación Box-Muller de 53 bits, y el `SrefDecoder` opera en CPU con precisión float32/double, lo que garantiza que la misma semilla entera produzca el mismo condicionamiento de hablante en CPU, Metal, Vulkan y Wasm.
 
-El empaquetado GGUF esta pensado para la rama `sref` de speech.cpp (`speech.layout = 4`, `irodori-tts.sref = true`). No se detallan en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El codec de audio se mantiene en F32 en la cuantizacion Q8_0, lo que preserva la calidad de la representacion acustica frente a la compresion de los pesos del modelo.
+Una innovación destacable es la determinismo entre dispositivos: el mismo archivo GGUF genera voces idénticas independientemente del backend. Además, el PRNG de C++ difiere del `PCG64` de NumPy usado en los scripts de entrenamiento en Python, por lo que una misma semilla entera produce voces distintas (aunque consistentes) entre Python y C++. El modelo base es Aratako/Irodori-TTS-v4.1-Small.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) en japones a partir de texto de entrada.
-- Control de identidad de hablante mediante semillas sref deterministicas (`--voice sref:12345`).
-- Mezcla de voces ponderada entre multiples semillas, con temperatura opcional sobre el prior (`sref:256:0.5,4096:0.5?t=0.9`).
-- Control de estilo mediante instrucciones en lenguaje natural (`--instructions "明るく楽しそうに話す"`).
-- Salida de audio en formato WAV.
-- Servidor compatible con la API de OpenAI (`/v1/audio/speech`) para integracion en aplicaciones existentes.
-- Ejecucion determinista multiplataforma (CPU, Metal, Vulkan, Wasm) del prior y del decodificador sref.
-- No se documentan capacidades de tool calling, agentes, vision, audio de entrada ni modo de razonamiento.
+- Síntesis de voz (TTS) en japonés a partir de texto.
+- Control de identidad vocal mediante semillas enteras deterministas (`sref:<seed>`).
+- Mezcla ponderada de varias semillas de voz (`sref:256:0.5,4096:0.5`).
+- Ajuste de temperatura del prior mediante el parámetro `?t=...`.
+- Instrucciones de estilo en lenguaje natural (por ejemplo, `--instructions "明るく楽しそうに話す"`), presumiblemente para controlar el tono emocional.
+- Salida en formato WAV.
+- Servidor compatible con la API de OpenAI (`/v1/audio/speech`) para integración en aplicaciones existentes.
+- Ejecución determinista multiplataforma (CPU, Metal, Vulkan, Wasm).
+- No se documentan capacidades de tool calling, agentes, visión ni audio de entrada.
 
 ## Casos de uso
 
-- Generacion de audiolibros en japones: el modelo sintetiza texto largo con una voz fija y reproducible mediante una semilla sref, lo que permite mantener consistencia de narrador entre capitulos y sesiones de generacion.
-- Doblaje y locucion automatizada: el control de estilo por instrucciones permite ajustar el tono (por ejemplo, "hablar de forma alegre") sin reentrenar, adecuado para variaciones de registro en produccion de contenido.
-- Asistentes de voz embebidos: al ejecutarse en CPU y en builds Wasm, puede integrarse en aplicaciones de escritorio o web sin GPU dedicada, con latencia determinista entre plataformas.
-- Prototipado de personajes sinteticos: la mezcla ponderada de semillas con temperatura permite explorar timbres de voz intermedios para videojuegos o avatares, generando variantes sin datos de referencia adicionales.
-- Integracion en servicios existentes: el servidor compatible con la API de OpenAI permite sustituir un proveedor de TTS en la nube por inferencia local manteniendo el contrato de la API (`/v1/audio/speech`).
-- Pruebas de regresion de audio: la reproducibilidad bit a bit de la condicion de hablante entre dispositivos facilita tests automatizados de calidad de sintesis en pipelines de CI.
-- Accesibilidad: lectura en voz alta de contenido japones para usuarios con discapacidad visual en entornos sin conectividad, gracias a las cuantizaciones Q4_K y Q8_0 de tamano reducido.
+- Atención al cliente automatizada en japonés: el modelo puede generar respuestas habladas con una voz consistente asignada por semilla a cada agente virtual, integrándose mediante el endpoint `/v1/audio/speech` compatible con OpenAI.
+- Audiolibros y narración: la mezcla de semillas y el control de temperatura permiten crear distintos personajes narradores y ajustar la expresividad del tono sin reentrenar el modelo.
+- Generación de voces para videojuegos: la determinismo entre dispositivos garantiza que la misma semilla produzca la misma voz en el servidor (Vulkan/Metal) y en el cliente (Wasm), simplificando la coherencia de personajes.
+- Pruebas A/B de locuciones publicitarias: las instrucciones de estilo permiten generar variantes emocionales (alegre, seria) de un mismo texto con la misma voz base.
+- Accesibilidad y lectores de pantalla: al ser un modelo de 884M con cuantización Q4_K, puede ejecutarse en hardware modesto para convertir texto en voz en japonés en tiempo real.
+- Prototipado rápido de asistentes de voz: el servidor compatible con OpenAI permite sustituir un TTS en la nube por este modelo local sin cambiar el código de la aplicación.
+- Doblaje y localización de contenido breve: la combinación de semillas permite mantener una voz coherente entre fragmentos de un mismo proyecto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; con 884M parametros, la cuantizacion Q4_K ocupa aproximadamente 0,5 GB de pesos y Q8_0 en torno a 0,9 GB, mas el codec en F32 y el overhead del runtime.
-- GPU recomendadas: no se especifican en la informacion disponible; el modelo esta disenado para ejecutarse tambien en CPU.
-- Compatibilidad con GPU de consumo: previsiblemente si, dado el tamano reducido, aunque no se confirma en la model card.
-- Opciones de despliegue: speech.cpp (rama `sref`), con CLI (`speech tts`) y servidor compatible con OpenAI (`speech serve`); backends CPU, Metal, Vulkan y Wasm.
-- Latencia y throughput: no disponibles. El diseno garantiza determinismo de la condicion de hablante entre dispositivos, no se documentan metricas de velocidad.
+- VRAM estimada: no disponible de forma explícita; con 884M parámetros, las variantes Q4_K y Q8_0 son ligeras (el repositorio completo ocupa 7,6 GB con las cuatro cuantizaciones, por lo que cada archivo individual es sustancialmente menor).
+- GPU recomendadas: no se especifican; el modelo soporta backends CPU, Metal (Apple Silicon), Vulkan y Wasm, lo que sugiere compatibilidad amplia.
+- Cabe en GPU de consumo: probablemente sí para las variantes Q4_K y Q8_0, aunque no se confirma en la información disponible.
+- Opciones de despliegue: `speech.cpp` (rama `sref`), con CLI `speech tts` y servidor `speech serve` compatible con la API de OpenAI. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos de rendimiento ni de especificaciones de modelos alternativos que permitan una comparativa rigurosa. Como referencia de categoria, se trata de un modelo TTS japones de ~884M parametros con licencia MIT y distribucion GGUF; no se han facilitado resultados comparables de otros sistemas TTS.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Idiomas |
-|---|---|---|---|---|---|
-| Irodori-TTS-v4.1-Small-Sref-GGUF | 884M | no disponible | MIT | GGUF | ja |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (TTS japonés de ~884M parámetros con condicionamiento por semilla).
 
 ## Limitaciones y advertencias
 
-- Soporte exclusivo del idioma japones; no se documenta capacidad multilingue.
-- No se han publicado evaluaciones de sesgos, robustez ni calidad subjetiva (MOS) en la informacion disponible.
-- Riesgo de alucinacion acustica o artefactos en entradas fuera de dominio, comun en modelos TTS; no cuantificado por el autor.
-- La reproducibilidad exacta de voces solo se garantiza dentro del ecosistema C++ de speech.cpp: el PRNG C++ difiere del `PCG64` de NumPy usado en los scripts de entrenamiento en Python, por lo que una misma semilla entera produce voces distintas (aunque consistentes) entre Python y C++.
-- Requiere la rama `sref` de speech.cpp con configuracion especifica (`speech.layout = 4`, `irodori-tts.sref = true`); no es compatible con runtimes GGUF genericos como llama.cpp sin adaptacion.
-- El modelo tiene 0 descargas y 1 like en el momento de la consulta, lo que indica ausencia de validacion comunitaria amplia.
-- Licencia MIT: permite uso comercial y modificacion, pero conviene verificar las condiciones del modelo base Aratako/Irodori-TTS-v4.1-Small por si impone requisitos adicionales.
-- No se documentan limitaciones de longitud de contexto ni de longitud maxima de texto de entrada.
+- Solo soporta japonés; no se documentan otros idiomas.
+- Requiere la rama `sref` de `speech.cpp` con configuración específica (`speech.layout = 4`, `irodori-tts.sref = true`); no es compatible con otros runners GGUF genéricos.
+- Las semillas enteras no son portables entre Python y C++: la misma semilla produce voces distintas (aunque consistentes) en cada entorno.
+- No se documentan sesgos, riesgo de alucinación ni limitaciones de contexto; al ser un modelo TTS, el riesgo principal es la pronunciación incorrecta o la entonación antinatural en textos complejos.
+- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del modelo base Aratako/Irodori-TTS-v4.1-Small.
+- Existe una versión más reciente (v5) según el campo `new_version` de la model card, por lo que v4.1 puede quedar obsoleta.
+- No se especifican requisitos de hardware ni latencias, lo que dificulta planificar producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/p1atdev/Irodori-TTS-v4.1-Small-Sref-GGUF
 - Modelo base: https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small
 - Repositorio speech.cpp: https://github.com/p1atdev/speech.cpp
+- Versión más reciente: https://huggingface.co/p1atdev/Irodori-TTS-v5-Small-Sref-GGUF

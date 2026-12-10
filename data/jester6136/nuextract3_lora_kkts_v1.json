@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "jester6136/nuextract3_lora_kkts_v1",
+  "slug": "jester6136-nuextract3_lora_kkts_v1",
+  "author": "jester6136",
+  "url": "https://huggingface.co/jester6136/nuextract3_lora_kkts_v1",
+  "created_at": "2026-12-10T16:50:31.000Z",
+  "updated_at": "2026-12-10T16:59:12.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "vi"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "vllm",
+    "document-extraction",
+    "vi",
+    "base_model:numind/NuExtract3",
+    "base_model:adapter:numind/NuExtract3",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 129934448,
+  "storage_human": "130 MB",
+  "context_length": null,
+  "base_model": "numind/NuExtract3",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "ziig",
   "url": "https://huggingface.co/ziig/Qwen3.5-9B-RP-Aetherweave_V1",
   "created_at": "2026-11-21T01:19:01.000Z",
-  "updated_at": "2026-12-04T01:13:29.000Z",
+  "updated_at": "2026-12-10T00:02:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -19,20 +19,20 @@
     "qwen3.5",
     "conversational",
     "creative-writing",
-    "base_model:DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP",
-    "base_model:quantized:DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP",
+    "base_model:ziig/aetherweave-v1-safetensors",
+    "base_model:quantized:ziig/aetherweave-v1-safetensors",
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 6121,
+  "likes": 1,
+  "downloads_30d": 7555,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
   "storage_bytes": 48253547520,
   "storage_human": "48.3 GB",
   "context_length": null,
-  "base_model": "DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP",
+  "base_model": "ziig/aetherweave-v1-safetensors",
   "formats": [
     "gguf"
   ],
@@ -45,16 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Ziig - YouTube",
-      "url": "https://www.youtube.com/@Ziig",
-      "snippet": "Everything Here!"
-    },
-    {
-      "title": "Stream zIIg music | Listen to songs, albums, playlists for free on ...",
-      "url": "https://soundcloud.com/ziig-2",
-      "snippet": "Play zIIg and discover followers on SoundCloud | Stream tracks, albums, playlists on desktop and mobile."
-    }
-  ]
+  "sources": []
 }

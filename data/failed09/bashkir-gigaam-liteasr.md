@@ -2,105 +2,103 @@
 
 ## Resumen
 
-Bashkir GigaAM LiteASR es una familia de dos modelos compactos de reconocimiento automático de voz (ASR) para idioma bashkir, derivados del modelo `AigizK/GigaAM-Bashkir-CV25` (220,71 M de parámetros) mediante una compresión estructural sin reentrenamiento basada en reducción de rango PCA (método LiteASR). El autor es `failed09` y la licencia es MIT. El objetivo es llevar un ASR de calidad a dispositivos móviles y CPU de gama baja sin sacrificar precisión en hablantes no vistos.
+Bashkir GigaAM LiteASR es una familia de modelos de reconocimiento automático de voz (ASR) para el idioma bashkir, derivada del modelo `AigizK/GigaAM-Bashkir-CV25` mediante una técnica de compresión denominada LiteASR, basada en reducción de rango por PCA sobre las capas lineales del encoder. El autor es `failed09` y el modelo se distribuye bajo licencia MIT. El objetivo es claro: hacer viable un ASR de calidad en dispositivos móviles y entornos de bajos recursos, reduciendo el tamaño del modelo entre un 36 % y un 47 % sin reentrenamiento.
 
-La compresión aplica factorización PCA en float64 (algoritmo de Chan) sobre las 128 capas lineales del encoder (FFN y self-attention), reduciendo el tamaño entre un 36 % y un 47 % sin reentrenar. Se distribuyen dos variantes: "balanced" (τ=0,99, 139,72 M de parámetros) y "compact" (τ=0,980, 115,72 M de parámetros), cada una en ONNX INT8 dinámico y en LiteRT INT8 con múltiples firmas (ventanas de 4 s, 8 s y 12 s).
+El modelo base es un Conformer-CTC de 16 capas con dimensión oculta 768 y FFN de 3072, con 220,71 M de parámetros. Tras la compresión, se publican dos variantes: una equilibrada (`τ=0.99`, 139,72 M de parámetros, 144,01 MB en ONNX INT8) y una compacta (`τ=0.980`, 115,72 M de parámetros, 120,01 MB). Ambas se distribuyen en formato ONNX con cuantización dinámica INT8 y en LiteRT (`.tflite`) con firmas múltiples de 4, 8 y 12 segundos, sin operaciones Flex ni personalizadas.
 
-El modelo es relevante por su enfoque de despliegue on-device: los artefactos LiteRT no contienen operaciones Flex ni custom (0 en las tres subgrafías), lo que permite ejecución nativa con XNNPACK en Android. La arquitectura es Conformer-CTC de 16 capas, con dimensión oculta 768 y FFN de 3072, y salida CTC sobre 43 tokens (41 caracteres cirílicos bashkir en minúscula, espacio y blank).
+La relevancia actual radica en que el bashkir es un idioma de bajos recursos y este tipo de modelos comprimidos, ejecutables en CPU o en Android mediante XNNPACK, permiten desplegar transcripción de voz sin conexión en aplicaciones reales. El modelo procesa audio de 16 kHz mono y produce tokens CTC sobre un vocabulario de 43 símbolos (41 caracteres cirílicos bashkires en minúscula, espacio y blank).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer-CTC (16 capas, dim. oculta 768, FFN 3072, LiteASR low-rank en FFN y attention) |
-| Parametros totales | 139,72 M (τ=0,99) / 115,72 M (τ=0,980) frente a 220,71 M del modelo base |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Ventanas de audio de 4 s, 8 s y 12 s (firmas `infer_4s`, `infer_8s`, `serving_default`) |
-| Tipos de cuantizacion | INT8 dinámico (ONNX), INT8 con activaciones FP32 (`dynamic_wi8_afp32` en LiteRT) |
-| Idiomas soportados | Bashkir (código `ba`) |
+| Arquitectura | Conformer-CTC (16 capas, hidden 768, FFN 3072) con compresión LiteASR (PCA de bajo rango en FFN y atención) |
+| Parametros totales | 139,72 M (`τ=0.99`) / 115,72 M (`τ=0.980`); base original: 220,71 M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Ventanas de audio de 4 s, 8 s y 12 s (firmas LiteRT); sin contexto de texto |
+| Tipos de cuantizacion | INT8 dinámico (pesos INT8, activaciones FP32) en ONNX y LiteRT |
+| Idiomas soportados | Bashkir (`ba`) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`.onnx`), LiteRT/TFLite (`.tflite`); no se incluyen checkpoints PyTorch ni grafos FP32 |
-| Entrada de audio | PCM mono 16 kHz, STFT `n_fft=320`, `hop=160` (10 ms), 64 bins log-mel (preprocesador externo) |
-| Vocabulario de salida | 43 tokens CTC (41 caracteres cirílicos bashkir + espacio + blank ID 42) |
+| Formato de pesos | ONNX (`.onnx`) y LiteRT (`.tflite`); preprocesador en `.npz` y `.bin` |
+| Vocabulario de salida | 43 tokens CTC (41 caracteres cirílicos bashkires + espacio + blank ID 42) |
+| Entrada de audio | 16 kHz mono PCM, STFT `n_fft=320`, `hop=160` (10 ms), 64 bins log-mel (preprocesador externo) |
+| Firmas LiteRT | `infer_4s` `[1,64,400]→[1,100,43]`; `infer_8s` `[1,64,800]→[1,200,43]`; `serving_default` `[1,64,1200]→[1,300,43]` |
+| Operaciones Flex / Custom | 0 / 0 en las tres subgrafías (2.663 ops nativas por subgrafo, compatible con XNNPACK) |
+| Compartición de pesos multi-firma | 2,997× (141,08 MB compartidos frente a 422,74 MB lógicos para `τ=0.99`) |
 | Tamano del repo | 0,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `AigizK/GigaAM-Bashkir-CV25`, un Conformer-CTC de 16 capas con dimensión oculta 768 y FFN de 3072, entrenado originalmente para bashkir. Sobre ese checkpoint se aplica LiteASR: una factorización PCA en float64 mediante el algoritmo de Chan sobre las 128 capas lineales del encoder (FFN y self-attention), calibrada con audio bashkir revisado. No hay reentrenamiento ni fine-tuning posterior a la compresión; la reducción de rango se aplica directamente sobre los pesos y se ajusta el umbral τ para controlar el equilibrio tamaño/precisión.
+El modelo base es un Conformer-CTC de 16 capas con dimensión oculta 768 y FFN de 3072, entrenado originalmente por `AigizK` sobre el corpus Common Voice 25 en bashkir. La innovación principal de esta release no reside en el entrenamiento, sino en la compresión: LiteASR aplica una factorización PCA en precisión float64 mediante el algoritmo de Chan sobre las 128 capas lineales del encoder (FFN y self-attention), calibrada con audio bashkir revisado. El resultado es una reducción de rango que disminuye el número de parámetros sin reentrenamiento y preserva la precisión en hablantes no vistos y audio literario fuera de dominio.
 
-El preprocesador es externo al grafo: se calcula un espectrograma log-mel de 64 bins a partir de audio PCM mono de 16 kHz con STFT de `n_fft=320` y `hop=160` (ventana Hann de 320 muestras). Los artefactos LiteRT incluyen tres subgrafías (`infer_4s`, `infer_8s`, `serving_default` de 12 s) que comparten aproximadamente el 99,9 % de los buffers de pesos, con un factor de compartición de 2,997× (141,08 MB compartidos frente a 422,74 MB lógicos para τ=0,99). Las tres subgrafías contienen 0 operaciones Flex y 0 custom ops, con 2.663 operaciones integradas por subgrafo compatibles con XNNPACK.
-
-No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO; el modelo base se asocia a Common Voice 25 para bashkir.
+La compresión se controla con el umbral `τ`: `τ=0.99` produce la variante equilibrada y `τ=0.980` la compacta. Ambas se exportan a ONNX con cuantización dinámica INT8 y a LiteRT con cuantización INT8 de pesos y activaciones FP32 (`dynamic_wi8_afp32`). Las tres subgrafías de LiteRT comparten el 99,9 % de los buffers de pesos, lo que permite incluir ventanas de 4, 8 y 12 segundos en un único archivo de 152,81 MB (variante equilibrada) sin operaciones Flex. El preprocesador (ventana Hann de 320 muestras y banco de filtros mel de 161×64) se distribuye por separado en formato float32 para Python/NumPy y para motores Kotlin/C++.
 
 ## Capacidades
 
-- Reconocimiento de voz offline (ASR) para bashkir, con salida CTC de texto en cirílico bashkir en minúsculas.
-- Procesamiento por ventanas de audio de 4 s, 8 s y 12 s mediante firmas LiteRT separadas.
-- Ejecución on-device en Android (arm64-v8a) con XNNPACK y en CPU mediante ONNX Runtime.
-- Compresión estructural sin reentrenamiento que preserva la precisión en hablantes no vistos y audio literario fuera de dominio.
-- Preprocesador log-mel reproducible en Python/NumPy (`.npz`) y en tablas binarias para Kotlin/C++ (ventana Hann y filterbank).
-- No se documentan tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multimodales; es un modelo puramente ASR.
-- No se documentan capacidades multilingües más allá del bashkir.
+- Reconocimiento automático de voz offline en bashkir, con salida CTC de 43 tokens.
+- Transcripción de audio de 16 kHz mono con ventanas de 4, 8 y 12 segundos.
+- Ejecución en dispositivo (on-device) en Android mediante LiteRT y XNNPACK, sin operaciones Flex ni personalizadas.
+- Ejecución en CPU mediante ONNX Runtime con cuantización dinámica INT8.
+- Preprocesador externo reproducible en float32 (ventana Hann y banco mel) para integración en Python, Kotlin y C++.
+- Soporte de audio fuera de dominio (narración de audiolibros) y de hablantes no vistos en el conjunto de evaluación.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio de entrada distinto de voz ni modo thinking; es un modelo puramente ASR.
 
 ## Casos de uso
 
-- Subtitulado offline en dispositivos Android: el artefacto `tau99_int8.tflite` se integra en una app con LiteRT y procesa fragmentos de 4, 8 o 12 s sin conexión, usando XNNPACK y sin operaciones Flex, lo que simplifica el empaquetado.
-- Transcripción de audio literario y audiolibros en bashkir: el modelo mantiene precisión en audio fuera de dominio (narración de audiolibros), adecuado para digitalizar archivos culturales o educativos.
-- Dictado por voz en teclados y asistentes móviles: la variante compacta (128,50 MB en LiteRT) encaja en presupuestos de almacenamiento y memoria de móviles de gama media con 6 GB de RAM.
-- Procesamiento por lotes en servidor CPU: el ONNX INT8 dinámico (144,01 MB) permite transcribir corpus de Common Voice u otros conjuntos en máquinas sin GPU usando ONNX Runtime.
-- Investigación en ASR de bajos recursos: sirve como referencia reproducible de compresión LiteASR sobre un modelo Conformer-CTC, con artefactos y hashes publicados para comparar metodologías.
-- Aplicaciones de accesibilidad para hablantes de bashkir: transcripción en tiempo casi real de conversaciones cortas en el dispositivo, sin enviar audio a la nube.
-- Preservación lingüística: transcripción de grabaciones de campo y entrevistas en bashkir para archivos y corpus lingüísticos, con vocabulario CTC específico del idioma.
+- Transcripción de voz en aplicaciones Android sin conexión: el modelo LiteRT de 152,81 MB se ejecuta en un smartphone de gama media (MediaTek Helio G96, 6 GB RAM) con las firmas de 4, 8 y 12 segundos, lo que permite dictado y notas de voz sin enviar audio a la nube.
+- Subtitulado de audiolibros y contenido literario en bashkir: el modelo mantiene precisión en audio de narración fuera de dominio, como demuestran los ejemplos con 0 % de WER en fragmentos de audiolibro, adecuado para digitalizar fondos literarios.
+- Archivado y búsqueda de grabaciones en bashkir: la transcripción offline permite indexar entrevistas, registros orales y material etnográfico sin depender de servicios externos.
+- Asistentes de voz locales para hablantes de bashkir: al ser un modelo pequeño y con licencia MIT, se puede integrar en asistentes de escritorio o móviles que funcionen sin conexión.
+- Investigación en idiomas de bajos recursos: la técnica LiteASR y los artefactos publicados (config, especificación de E/S, hashes) sirven como referencia para comprimir otros modelos ASR Conformer sin reentrenamiento.
+- Despliegue en entornos con recursos limitados (Raspberry Pi, dispositivos embebidos): la variante compacta de 120,01 MB en ONNX INT8 y la de 128,50 MB en LiteRT reducen el consumo de memoria y almacenamiento en el punto de Pareto.
+- Evaluación comparativa de cuantización y compresión: los dos niveles `τ` permiten medir el compromiso entre tamaño y WER (15,19 % frente a 17,26 % en el conjunto móvil no visto) en pipelines de investigación.
 
 ## Benchmarks y rendimiento
 
-| Metrica | τ=0,99 (balanced) | τ=0,980 (compact) |
-|---|---|---|
-| WER en LiteRT INT8 (Multi-Sig) | 16,21 % | 17,26 % |
-| WER en suite móvil de 70 clips no vistos | 15,19 % | no disponible |
-| CER en suite móvil de 70 clips no vistos | 3,92 % | no disponible |
-| WER en conjunto retenido de 712 clips | 16,21 % | 17,26 % |
-| CER en conjunto retenido de 712 clips | 6,59 % | 6,87 % |
-| Delta WER frente al baseline | +1,06 pp | no disponible |
-| Parametros | 139,72 M | 115,72 M |
-| Tamano ONNX INT8 | 144,01 MB | 120,01 MB |
-| Tamano LiteRT INT8 | 152,81 MB | 128,50 MB |
+Los datos publicados en la model card se refieren a WER y CER sobre conjuntos de evaluación propios, no a benchmarks estándar como MMLU o HumanEval (no aplicables a ASR).
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, al tratarse de un modelo ASR.
+| Variante | Formato | WER (conjunto móvil no visto, 70 clips) | CER | WER (conjunto retenido, 712 clips) | CER |
+|---|---|---:|---:|---:|---:|
+| `τ=0.99` (equilibrada) | LiteRT INT8 multi-firma | 15,19 % | 3,92 % | 16,21 % | 6,59 % |
+| `τ=0.980` (compacta) | LiteRT INT8 multi-firma | no disponible | no disponible | 17,26 % | 6,87 % |
+| Base `AigizK/GigaAM-Bashkir-CV25` | ONNX INT8 | no disponible | no disponible | +1,06 pp respecto a `τ=0.99` | no disponible |
+
+Ejemplos de transcripción exacta (0 % WER) sobre audio no visto con `τ=0.99` en un Android 13 de gama media: un clip de Common Voice de 10,1 s y una narración de audiolibro de 6,2 s. No se han publicado resultados de benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el caso on-device; en CPU, el modelo ONNX INT8 ocupa 144,01 MB (τ=0,99) o 120,01 MB (τ=0,980) en disco y una huella de memoria del orden de cientos de MB durante la inferencia.
-- GPU recomendadas: no se especifican; el despliegue objetivo es CPU y móvil. Cualquier GPU compatible con ONNX Runtime o LiteRT podría usarse, pero no hay datos publicados.
-- Cabe en GPU de consumo: sí, por tamaño, aunque el modelo está pensado para CPU y Android; no se documentan requisitos de VRAM específicos.
-- Dispositivo móvil de referencia: Android 13, arm64-v8a, MediaTek Helio G96 (MT6781), 6 GB de RAM, con ejecución nativa XNNPACK.
-- Opciones de despliegue: ONNX Runtime (CPU), LiteRT/TFLite con XNNPACK (Android), motores Kotlin/C++ con tablas de preprocesador binarias. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a ASR).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/RAM estimada para inferencia: en torno a 150-300 MB para la variante equilibrada en INT8, dependiendo del runtime y de los buffers de activación; la variante compacta reduce aproximadamente 24 MB.
+- GPU recomendadas: no requiere GPU; está diseñado para CPU y para aceleración móvil mediante XNNPACK. En servidor puede ejecutarse en CPU (x86-64) con ONNX Runtime.
+- Cabe en GPU de consumo: sí, cualquier GPU con más de 1 GB de memoria puede alojarlo, aunque no es su objetivo; el despliegue típico es CPU o Android.
+- Opciones de despliegue: ONNX Runtime (CPU), LiteRT/TFLite con XNNPACK (Android, `arm64-v8a`), motores Kotlin/C++ con el preprocesador en `.bin`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no se publican cifras de latencia ni de RTF en la información disponible; los ejemplos se obtuvieron en un MediaTek Helio G96 con 6 GB de RAM, sin datos temporales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / ventana | WER | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Bashkir GigaAM LiteASR τ=0,99 | 139,72 M | 4/8/12 s | 16,21 % (LiteRT INT8) | MIT | ONNX + LiteRT |
-| Bashkir GigaAM LiteASR τ=0,980 | 115,72 M | 4/8/12 s | 17,26 % (LiteRT INT8) | MIT | ONNX + LiteRT |
-| GigaAM-Bashkir-CV25 (base) | 220,71 M | no disponible | no disponible (baseline de referencia) | no disponible | PyTorch/ONNX |
-| Whisper (variantes multilingües) | no disponible | 30 s | no disponible para bashkir | MIT | múltiples formatos |
+| Modelo | Parámetros | Contexto/ventana | WER (móvil no visto) | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| Bashkir GigaAM LiteASR `τ=0.99` | 139,72 M | 4/8/12 s | 15,19 % | MIT | ONNX + LiteRT |
+| Bashkir GigaAM LiteASR `τ=0.980` | 115,72 M | 4/8/12 s | no disponible (17,26 % en retenido) | MIT | ONNX + LiteRT |
+| `AigizK/GigaAM-Bashkir-CV25` (base) | 220,71 M | no disponible | +1,06 pp vs `τ=0.99` | no disponible | ONNX INT8 |
+| Whisper (variantes pequeñas) | no disponible | 30 s | no disponible para bashkir | MIT | múltiples formatos |
 
-No se dispone de datos de benchmarks de alternativas comparables para bashkir en la información proporcionada; la comparación con Whisper u otros ASR multilingües no está cuantificada.
+No se dispone de datos comparativos de otros modelos ASR específicos para bashkir en la información proporcionada; la comparación con Whisper u otros modelos multilingües requeriría evaluación propia y no se ha publicado aquí.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta bashkir (`ba`); no es multilingüe y no transcribe otros idiomas de forma fiable.
-- La salida CTC está restringida a 41 caracteres cirílicos bashkir en minúscula más espacio; no genera mayúsculas ni puntuación.
-- El preprocesador log-mel es externo al grafo; un error en la ventana Hann o en el filterbank degrada la transcripción sin aviso.
-- La compresión LiteASR introduce una pérdida de precisión medible (+1,06 pp de WER en τ=0,99 frente al baseline); la variante compacta pierde más precisión (17,26 % WER).
-- Riesgo de alucinación y errores en audio con ruido, acentos no representados o hablantes fuera de la distribución de calibración; los WER publicados corresponden a conjuntos concretos y no garantizan el rendimiento en otros dominios.
-- Sesgos no documentados: no se detalla la composición demográfica del corpus de calibración ni posibles sesgos por género, edad o región.
-- No se incluyen checkpoints PyTorch ni grafos FP32, lo que limita el ajuste fino o la inspección del modelo base.
-- Uso comercial permitido por licencia MIT, pero deben respetarse las atribuciones del modelo upstream indicadas en `NOTICE`.
-- No se documentan latencia, throughput ni consumo energético, datos relevantes para validar el despliegue en producción.
+- Solo soporta bashkir (`ba`); no es multilingüe y no transcribe otros idiomas.
+- Vocabulario de salida limitado a 41 caracteres cirílicos en minúscula; puede perder información de mayúsculas y puntuación.
+- Riesgo de alucinación y errores en audio con ruido, acentos no representados o vocabulario técnico fuera del corpus de entrenamiento; el WER medio es del 15-17 % en los conjuntos evaluados.
+- La compresión LiteASR no incluye reentrenamiento, por lo que la pérdida de precisión frente al base es de aproximadamente +1,06 pp en WER para `τ=0.99`.
+- El preprocesador es externo al `.tflite`; una implementación incorrecta de la ventana Hann o del banco mel degrada la transcripción.
+- No incluye checkpoints PyTorch ni grafos FP32, lo que limita el ajuste fino o la experimentación más allá de la inferencia.
+- Licencia MIT permite uso comercial, pero se debe conservar el aviso de copyright y la atribución al modelo base `AigizK/GigaAM-Bashkir-CV25`.
+- No apto para tareas de razonamiento, generación de texto, tool calling ni agentes; es exclusivamente ASR.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/failed09/bashkir-gigaam-liteasr
 - Modelo base: https://huggingface.co/AigizK/GigaAM-Bashkir-CV25
+- Paper o blog de LiteASR: no disponible en la información proporcionada
+- Repositorio de código: no disponible en la información proporcionada
+- Demo: no disponible en la información proporcionada

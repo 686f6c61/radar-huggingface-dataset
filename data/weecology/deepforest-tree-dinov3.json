@@ -5,7 +5,7 @@
   "author": "weecology",
   "url": "https://huggingface.co/weecology/deepforest-tree-dinov3",
   "created_at": "2026-11-02T22:03:58.000Z",
-  "updated_at": "2026-12-07T19:09:06.000Z",
+  "updated_at": "2026-12-09T21:13:16.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -18,7 +18,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 32,
+  "downloads_30d": 145,
   "trending_score": 0,
   "parameters": 319227181,
   "parameters_human": "319.2M",

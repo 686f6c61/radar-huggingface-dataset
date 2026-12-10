@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "quan186/hoi-thi-ai-2026-vlm-v1-merged",
+  "slug": "quan186-hoi-thi-ai-2026-vlm-v1-merged",
+  "author": "quan186",
+  "url": "https://huggingface.co/quan186/hoi-thi-ai-2026-vlm-v1-merged",
+  "created_at": "2026-12-10T02:38:48.000Z",
+  "updated_at": "2026-12-10T02:45:00.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "vi",
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen2_vl",
+    "vi",
+    "en",
+    "base_model:Qwen/Qwen2-VL-2B-Instruct",
+    "base_model:finetune:Qwen/Qwen2-VL-2B-Instruct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 3,
+  "trending_score": 0,
+  "parameters": 2208985600,
+  "parameters_human": "2.21B",
+  "storage_bytes": 4429470739,
+  "storage_human": "4.4 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2-VL-2B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

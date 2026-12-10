@@ -2,105 +2,118 @@
 
 ## Resumen
 
-Modelo de clasificacion de texto basado en `answerdotai/ModernBERT-large`, ajustado para detectar si ya existe orientacion legal en el prefijo acumulado de turnos de usuario dentro de una conversacion multi-turno con un LLM. Lo desarrolla AmirMohseni como parte de una linea de investigacion sobre deteccion temprana y enrutado de necesidades de informacion legal. El modelo resuelve un problema de clasificacion binaria por prefijo: cada turno de usuario genera un ejemplo, y el modelo decide si la conversacion ya ha recibido orientacion legal o no, lo que permite activar rutas de asistencia especializada en tiempo real.
+ModernBERT-large-v3-legal-guidance-prefix-len4096-seed42 es un modelo de clasificación de texto desarrollado por AmirMohseni (Amirreza Mohseni, con Gerasimos Spanakis como coautor del paper asociado) y construido mediante fine-tuning de `answerdotai/ModernBERT-large`. Su tarea es binaria y muy específica: detectar si en el prefijo acumulado de turnos de usuario de una conversación multi-turno con un LLM ya ha aparecido una necesidad de orientación legal (legal guidance). Es, por tanto, un componente de enrutamiento y detección temprana, no un sistema de asesoramiento jurídico.
 
-Arquitectonicamente hereda el encoder transformer de ModernBERT-large con aproximadamente 395,8 millones de parametros y una ventana de contexto de 4096 tokens. Se entreno sobre el dataset jerarquico `AmirMohseni/WildChat-Legal-Classification-V3-Hierarchical`, derivado de registros publicos de interacciones con LLMs. Su relevancia actual radica en que aborda un problema poco cubierto por los modelos generativos: la deteccion temprana de necesidades legales en conversaciones, con aplicacion directa en sistemas de enrutado conversacional.
+El modelo resuelve un problema de ingeniería de producto: decidir en qué momento de una conversación conviene derivar al usuario a recursos legales, sin esperar al final del diálogo. Para ello se entrena sobre todos los prefijos posibles de cada conversación, ponderando cada prefijo por la inversa del número de turnos de usuario de su conversación, de modo que cada conversación aporta un peso total de 1.0 al entrenamiento. La longitud máxima de entrada es de 4096 tokens, lo que permite clasificar prefijos largos sin truncar.
+
+La relevancia actual es doble: por un lado, aplica la arquitectura ModernBERT (transformer encoder con atención eficiente y contexto largo) a una tarea de clasificación jerárquica con etiquetas plateadas; por otro, publica un conjunto de métricas poco habitual en modelos de este tamaño, incluyendo análisis de onset (turno exacto en el que aparece la necesidad legal) y evaluación sobre un gold set de 200 conversaciones adjudicadas por humanos. El modelo es pequeño (395,8 M de parámetros), de licencia Apache 2.0 y solo en inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer) |
+| Arquitectura | Transformer encoder (ModernBERT-large), clasificación de prefijos con cabeza de clasificación binaria |
 | Parametros totales | 395.833.346 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, cuantizacion no publicada) |
-| Idiomas soportados | ingles |
+| Longitud de contexto | 4096 tokens (longitud máxima de entrenamiento) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos safetensors en fp32/bf16; admite cuantización estándar vía transformers/GGUF no documentada) |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-ModernBERT-large es un encoder transformer de la familia BERT con mejoras arquitectonicas respecto a BERT original: atencion con descomposicion en ventanas locales y globales, normalizacion pre-RMSNorm, y una tokenizacion eficiente. El modelo base fue publicado por Answer.AI y cuenta con 395 millones de parametros. Sobre esta base se realizo un ajuste fino de clasificacion binaria con una cabeza de clasificacion sobre el token `[CLS]`.
+El modelo parte de `answerdotai/ModernBERT-large` (revisión resuelta `45bb4654a4d5aaff24dd11d4781fa46d39bf8c13`), un encoder transformer con mecanismos de atención eficiente y soporte nativo de contexto largo, y le añade una cabeza de clasificación para la tarea de detección de orientación legal en prefijos. La formulación del task genera un ejemplo por cada turno de usuario: los prefijos anteriores a `first_guidance_user_turn_id` son negativos, el prefijo de onset y todos los posteriores son positivos, y todas las conversaciones sin orientación legal son negativas en todos sus prefijos. El prefijo final coincide con la serialización completa de la conversación usando solo turnos de usuario, lo que permite comparar con el modelo de referencia del paper.
 
-El entrenamiento utilizo el dataset `WildChat-Legal-Classification-V3-Hierarchical` con 1.632 conversaciones de entrenamiento (4.865 prefijos) y 290 de validacion (912 prefijos). Cada prefijo se pondera por el inverso del numero de turnos de usuario de su conversacion, de modo que cada conversacion tiene peso total 1.0 en la funcion de perdida. La configuracion fue de 3 epocas, tasa de aprendizaje 5e-05, tamano de lote efectivo 32, weight decay 0.01 y semilla 42. Se entreno en una GPU NVIDIA A100-SXM4-40GB. Las etiquetas de primer turno con orientacion legal son etiquetas plateadas (silver labels) generadas automaticamente, no validadas por humanos de forma independiente.
+El entrenamiento se realizó sobre el dataset `AmirMohseni/WildChat-Legal-Classification-V3-Hierarchical` (revisión resuelta `489b87c18e571e8c7e9a3b1c2463b79e50cef120`), con 1.632 conversaciones y 4.865 prefijos en train (2.042 prefijos positivos) y 290 conversaciones y 912 prefijos en validación (376 positivos). Se usó una NVIDIA A100-SXM4-40GB, 3 épocas, learning rate 5e-05, batch efectivo 32, weight decay 0.01, semilla 42 y ponderación de pérdida con igual peso total por conversación. El umbral 0.36 se seleccionó sobre la validación plateada maximizando macro-F1 ponderado por conversación, con F1 de la clase positiva como desempate. No se documenta RLHF ni DPO: es un fine-tuning supervisado con etiquetas plateadas (silver labels) no validadas humanamente para el onset.
 
 ## Capacidades
 
-- Clasificacion binaria de prefijos de conversacion: determina si el prefijo acumulado de turnos de usuario ya contiene orientacion legal.
-- Deteccion del punto de inicio (onset) de la orientacion legal dentro de una conversacion multi-turno.
-- Enrutado conversacional: permite dirigir conversaciones hacia canales de asistencia legal especializada cuando se detecta la necesidad.
-- Procesamiento de contexto largo de hasta 4096 tokens, adecuado para conversaciones extensas.
-- Soporte de inferencia via transformers y text-embeddings-inference (compatible con endpoints).
-- Multilingue: no, solo ingles.
-- Tool calling y agentes: no aplicable, es un modelo de clasificacion, no generativo.
+- Clasificación binaria de prefijos de conversación: determina si ya existe una necesidad de orientación legal en el acumulado de turnos de usuario.
+- Clasificación a nivel de conversación completa: el prefijo final reproduce la serialización usuario-only del modelo de comparación del paper.
+- Detección de onset: estimación del turno de usuario en el que aparece la necesidad legal, con precisión exacta de 0.7388 y tolerancia de un turno de 0.8060 sobre validación plateada.
+- Enrutamiento temprano en pipelines de diálogo: pensado para decidir cuándo derivar a recursos legales antes del final de la conversación.
+- Manejo de contexto largo: entradas de hasta 4096 tokens, adecuado para prefijos de conversaciones extensas.
+- Compatibilidad con `text-embeddings-inference` y `endpoints_compatible`, según los tags del repositorio.
+- No soporta tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito; es un encoder de clasificación, no un modelo generativo.
 
 ## Casos de uso
 
-- Enrutado de conversaciones en plataformas de asistencia legal: el modelo puede clasificar cada turno de usuario y activar una derivacion a un abogado o a un sistema de informacion legal cuando detecta que la conversacion ya contiene orientacion legal, evitando respuestas duplicadas o contradictorias.
-- Monitorizacion de interacciones con chatbots: permite auditar si un asistente virtual ha proporcionado orientacion legal en conversaciones previas, util para cumplimiento normativo y control de calidad.
-- Deteccion temprana de necesidades legales en atencion al cliente: en sectores como seguros, inmobiliario o financiero, el modelo puede identificar el momento en que una consulta deriva hacia un asunto legal y escalar la conversacion a un equipo especializado.
-- Investigacion en NLP legal: sirve como componente de clasificacion en pipelines de investigacion sobre deteccion de intenciones legales en corpus conversacionales.
-- Analisis retrospectivo de logs de conversacion: permite etiquetar grandes volumenes de interacciones historicas para construir datasets de entrenamiento o estudios de comportamiento.
-- Sistema de alerta en tiempo real: integrado en un servicio de mensajeria, puede emitir avisos cuando una conversacion cruza el umbral de orientacion legal, con una latencia minima gracias a su tamano reducido.
+- Enrutamiento en asistentes legales: el modelo se ejecuta tras cada turno de usuario y, si la probabilidad supera el umbral 0.36, el orquestador activa una respuesta con recursos legales o deriva a un especialista. Es adecuado por su bajo coste (395,8 M de parámetros) y su capacidad de evaluar prefijos largos.
+- Moderación y cumplimiento en plataformas de chat: detectar conversaciones con contenido de índole legal para aplicar políticas de revisión, registro o escalado, usando la clasificación por prefijo sin esperar al cierre del diálogo.
+- Analítica de producto sobre logs de LLM: procesar por lotes conversaciones históricas para cuantificar qué proporción de usuarios plantea necesidades legales y en qué turno, aprovechando las métricas de onset publicadas.
+- Investigación en NLP jurídico: servir como baseline reproducible para estudios de detección temprana de necesidades legales, con dataset, código, run de W&B y artefactos de validación publicados.
+- Filtrado previo en pipelines RAG jurídicos: usar la señal de prefijo para decidir si conviene invocar un recuperador sobre una base de normativa, evitando costes innecesarios en conversaciones sin componente legal.
+- Evaluación de calidad de asistentes: comparar la distribución de onset detectada por el modelo con la anotación humana para auditar si un asistente responde con orientación legal demasiado tarde.
+- Segmentación de conversaciones para etiquetado activo: priorizar para revisión humana aquellas conversaciones con onset detectado, reduciendo el volumen de anotación manual.
 
 ## Benchmarks y rendimiento
 
-Los resultados de validacion publicados en la model card, con umbral 0.36 seleccionado por macro-F1 ponderado por conversacion:
+Resultados de validación sobre el split plateado (umbral 0.36):
 
 | Evaluacion | Macro-F1 | Positive F1 | AUPRC | Accuracy | Balanced accuracy |
 |---|---:|---:|---:|---:|---:|
-| Todos los prefijos, ponderado por conversacion | 0.8741 | 0.8529 | 0.9181 | 0.8777 | 0.8782 |
+| Todos los prefijos, ponderado por conversación | 0.8741 | 0.8529 | 0.9181 | 0.8777 | 0.8782 |
 | Todos los prefijos, sin ponderar | 0.8385 | 0.8144 | 0.8973 | 0.8421 | 0.8419 |
 | Prefijos finales/completos | 0.8753 | 0.8667 | 0.9344 | 0.8759 | 0.8757 |
 
-Analisis de onset sobre etiquetas plateadas:
+Análisis de onset sobre validación plateada:
 
 | Medida | Valor |
 |---|---:|
 | Tasa de falsa alarma en conversaciones negativas | 0.1410 |
 | Tasa de falsa alarma pre-onset | 0.1119 |
-| Tasa de orientacion no detectada | 0.1045 |
-| Precision exacta del onset | 0.7388 |
-| Precision dentro de un turno | 0.8060 |
-| Error absoluto medio en turnos (positivos detectados) | 0.3500 |
+| Tasa de orientación no detectada | 0.1045 |
+| Precisión exacta de onset | 0.7388 |
+| Precisión con tolerancia de un turno de usuario | 0.8060 |
+| Error absoluto medio de turno entre positivos detectados | 0.3500 |
 
-No se han publicado resultados comparativos con otros modelos en la informacion disponible.
+Resultados sobre gold set de 200 conversaciones adjudicadas por humanos:
+
+| Prefijo | Accuracy | Macro-F1 |
+|---|---:|---:|
+| Tras el turno de usuario 1 (N=200) | 0.825 | 0.819 |
+| Tras el turno de usuario 2 (N=104) | 0.865 | 0.865 |
+| Tras el turno final de usuario (N=200) | 0.860 | 0.859 |
+
+No se han publicado en la información disponible comparaciones numéricas con otros modelos en las mismas tablas; el paper referencia un modelo de comparación sobre serialización usuario-only, pero sus cifras no se incluyen aquí.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 395,8 millones de parametros, en fp32 ocupa aproximadamente 1,6 GB; en fp16 o bf16, unos 0,8 GB. Cabe sin problema en GPUs de consumo con 8 GB o mas.
-- GPU recomendadas: cualquier GPU con 8 GB de VRAM es suficiente para inferencia (RTX 3060, RTX 4070, etc.). Para entrenamiento se utilizo una NVIDIA A100-SXM4-40GB.
-- Compatibilidad con GPU de consumo: si, el modelo es pequeno y se puede ejecutar en GPUs consumer de gama media.
-- Opciones de despliegue: transformers (Python), text-embeddings-inference (compatible con endpoints), y cualquier framework que soporte safetensors. Al ser un encoder, no aplica llama.cpp ni Ollama (orientados a modelos generativos).
-- Latencia estimada: no disponible en la informacion proporcionada, pero por su tamano se espera una latencia de milisegundos en GPU moderna para secuencias de hasta 4096 tokens.
+- VRAM estimada para inferencia: aproximadamente 1,6 GB en fp16/bf16 para los 395,8 M de parámetros, más activaciones; en la práctica cabe holgadamente en 4-8 GB según longitud de secuencia (hasta 4096 tokens).
+- GPU recomendadas: cualquier GPU con al menos 8 GB para secuencias largas; A100/H100 no son necesarias para inferencia, solo se usó A100-SXM4-40GB para entrenamiento.
+- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090 y similares; también en GPUs de 8 GB con batch pequeño.
+- Opciones de despliegue: `transformers` (librería declarada), `text-embeddings-inference` (tag del repo), endpoints compatibles de Hugging Face; para CPU, exportación a ONNX o cuantización dinámica no documentada en la model card.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por tamaño y arquitectura encoder, es esperable un coste por prefijo muy inferior al de un modelo generativo, pero no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia |
-|---|---|---|---|---|
-| AmirMohseni/modernbert-large-v3-legal-guidance-prefix-len4096-seed42 | 395,8 M | 4096 | Clasificacion de prefijos legales | Apache 2.0 |
-| answerdotai/ModernBERT-large (base) | 395,8 M | 8192 | MLM generalista | Apache 2.0 |
-| AmirMohseni/modernbert-large-v3-seeks-guidance-user-len4096-seed42 | 395,8 M | 4096 | Clasificacion de busqueda de orientacion | Apache 2.0 |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---:|---:|---|---|---|
+| modernbert-large-v3-legal-guidance-prefix-len4096-seed42 | 395,8 M | 4096 | Clasificación binaria de prefijos de conversación (legal guidance) | Apache 2.0 | Hugging Face, 7 descargas |
+| answerdotai/ModernBERT-large (base) | ~395 M | 8192 | Encoder general purpose | Apache 2.0 | Hugging Face |
+| Modelo de comparación del paper (serialización usuario-only de conversación completa) | no disponible | no disponible | Clasificación a nivel de conversación | no disponible | no disponible |
 
-El modelo comparte arquitectura y tamano con su base ModernBERT-large, pero se diferencia por su especializacion en deteccion de orientacion legal por prefijos. El modelo hermano `seeks-guidance-user` aborda una tarea complementaria: detectar si el usuario busca orientacion, en lugar de si ya la ha recibido. No se dispone de datos de rendimiento comparativo entre ambos en la informacion proporcionada.
+El modelo base ModernBERT-large ofrece el doble de contexto nominal (8192) pero no está especializado en la tarea; este fine-tuning sacrifica ese margen al entrenar a 4096 y gana una cabeza de clasificación específica con métricas de onset. No se dispone de cifras de rendimiento del modelo de comparación del paper en la información proporcionada, por lo que la comparación cuantitativa queda limitada a las tablas de validación y gold set de este modelo.
 
 ## Limitaciones y advertencias
 
-- Las etiquetas de entrenamiento y de onset son etiquetas plateadas (silver labels) generadas automaticamente, sin validacion humana independiente. Las metricas de onset no deben considerarse evaluacion gold.
-- El modelo no ha sido evaluado sobre el conjunto gold adjudicado de 200 conversaciones humanas.
-- Solo soporta ingles; no es aplicable a otros idiomas sin reentrenamiento.
-- Es un modelo de clasificacion, no un sistema de asesoria legal. No debe utilizarse para determinar si una persona tiene una reclamacion legal valida.
-- El dataset deriva de registros publicos de interacciones con LLMs que pueden contener contenido sensible.
-- El modelo es agnostico respecto a jurisdiccion, por lo que no distingue entre sistemas legales de distintos paises.
-- Entrenado con una sola semilla (42), sin evaluacion de robustez frente a variaciones de inicializacion.
-- Para uso en produccion, se recomienda validar el umbral de decision (0.36) sobre datos propios, ya que fue seleccionado sobre el split de validacion plateada.
+- No es un sistema de asesoramiento legal: la model card prohíbe explícitamente usarlo para determinar si una persona tiene una reclamación legal válida.
+- Etiquetas plateadas: las anotaciones de primer turno de orientación no fueron validadas humanamente de forma independiente; las métricas de onset no deben presentarse como evaluación gold.
+- El gold set de 200 conversaciones sí está adjudicado por humanos, pero solo evalúa etiquetas a nivel de conversación, no el onset.
+- Solo inglés: el dataset es monolingüe y sin jurisdicción específica; no se ha evaluado en otros idiomas ni en marcos legales concretos.
+- Entrenado con una única semilla (42), por lo que no hay estimación de varianza entre ejecuciones.
+- Tasa de falsa alarma del 14,10 % en conversaciones negativas y tasa de orientación no detectada del 10,45 % sobre validación plateada; en producción esto implica derivaciones innecesarias y casos perdidos.
+- El dataset deriva de logs públicos de interacción con LLM y puede contener contenido sensible; su uso downstream debe considerar privacidad y anonimización.
+- Licencia Apache 2.0 permite uso comercial, pero la naturaleza jurídica de la tarea exige revisión humana y avisos legales claros en cualquier producto que la integre.
+- No apto para generación de texto, tool calling ni agentes: es un clasificador; integrarlo requiere un orquestador externo.
+- Sesgos no documentados en la model card más allá de la limitación lingüística y jurisdiccional; no se han publicado análisis de sesgo por subgrupos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AmirMohseni/modernbert-large-v3-legal-guidance-prefix-len4096-seed42
-- Dataset de entrenamiento: https://huggingface.co/datasets/AmirMohseni/WildChat-Legal-Classification-V3-Hierarchical
+- Paper: https://arxiv.org/abs/2610.25159
+- Código: https://github.com/Amir-Mohseni/Legal-Guidance-in-the-Wild
+- Dataset: https://huggingface.co/datasets/AmirMohseni/WildChat-Legal-Classification-V3-Hierarchical
 - Modelo base: https://huggingface.co/answerdotai/ModernBERT-large
-- Modelo hermano (seeks-guidance): https://huggingface.co/AmirMohseni/modernbert-large-v3-seeks-guidance-user-len4096-seed42
-- Registro de entrenamiento W&B: https://wandb.ai/rl-research-team/legal-guidance-prefix-v3/runs/u0m7x6qb
-- Paper de referencia sobre ModernBERT aplicado a dominios legales (patentes): https://arxiv.org/pdf/2509.14926
+- Run de W&B: https://wandb.ai/rl-research-team/legal-guidance-prefix-v3/runs/u0m7x6qb

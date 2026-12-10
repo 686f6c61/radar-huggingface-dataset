@@ -15,7 +15,6 @@
     "transformers",
     "safetensors",
     "deepseek_vl_v2",
-    "text-generation",
     "image-text-to-text",
     "conversational",
     "arxiv:2412.10302",

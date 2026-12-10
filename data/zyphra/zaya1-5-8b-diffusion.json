@@ -1,0 +1,79 @@
+{
+  "schema": 2,
+  "id": "Zyphra/ZAYA1.5-8B-Diffusion",
+  "slug": "zyphra-zaya1-5-8b-diffusion",
+  "author": "Zyphra",
+  "url": "https://huggingface.co/Zyphra/ZAYA1.5-8B-Diffusion",
+  "created_at": "2026-12-09T13:01:37.000Z",
+  "updated_at": "2026-12-10T09:42:11.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "zaya",
+    "text-generation",
+    "diffusion",
+    "speculative-decoding",
+    "mixture-of-experts",
+    "tool-calling",
+    "conversational",
+    "en",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 19,
+  "downloads_30d": 13,
+  "trending_score": 19,
+  "parameters": 9511905784,
+  "parameters_human": "9.51B",
+  "storage_bytes": 19094193532,
+  "storage_human": "19.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Zyphra",
+      "url": "https://www.zyphra.com/",
+      "snippet": "Full stack open superintelligence. Zyphra offers multisilicon infrastructure, optimized and customizable open frontier models, and a …Read more"
+    },
+    {
+      "title": "About - Zyphra",
+      "url": "https://www.zyphra.com/about",
+      "snippet": "Full stack open superintelligence. Zyphra offers multisilicon infrastructure, optimized and customizable open frontier models, and a …Read more"
+    },
+    {
+      "title": "Zyphra Platform",
+      "url": "https://cloud.zyphra.com/",
+      "snippet": "Log in or Continue with Google Don’t have an account? Sign up By creating an account, you agree to the Zyphra Customer …Read more"
+    },
+    {
+      "title": "Zyphra Playground",
+      "url": "https://playground.zyphra.com/sign-in",
+      "snippet": "Welcome back to Zyphra Chat Sign in Continue with Google Or continue with email Sign in"
+    },
+    {
+      "title": "Zyphra - AI Wiki",
+      "url": "https://aiwiki.ai/wiki/zyphra",
+      "snippet": "Oct 28, 2026 · Zyphra is an American artificial intelligence research and product company headquartered in San Francisco, …Read more"
+    }
+  ]
+}

@@ -2,85 +2,98 @@
 
 ## Resumen
 
-docguard-gemma4-26b-m3-det es un ajuste fino (fine-tune) del modelo google/gemma-4-26B-A4B-it, desarrollado por el usuario giladam01 y publicado en Hugging Face. El modelo se ha entrenado mediante GRPO (Group Relative Policy Optimization), la técnica de aprendizaje por refuerzo introducida en el trabajo DeepSeekMath, utilizando el framework TRL de Hugging Face. El nombre sugiere una especialización en tareas de "docguard" (posiblemente verificación o protección documental) con una variante identificada como "m3-det", aunque la model card no detalla el dominio concreto ni el dataset de entrenamiento.
+DocGuard-Gemma M3-det es un adaptador LoRA (rango 64, alpha 128, proyecciones q/k/v/o) sobre el modelo base google/gemma-4-26B-A4B-it, un transformer MoE de Google con 26.000 millones de parametros totales y 4.000 millones activos por token. Lo desarrolla el usuario giladam01 como parte de su participacion en la competicion White Circle Halo (track ft-gemma), y esta entrenado como agente de codigo dentro del entorno DocGuard: reparar un pequeno proyecto Python con errores, consultar opcionalmente un corpus de documentacion congelado y no modificar los tests.
 
-El modelo base es un transformer de tipo Mezcla de Expertos (MoE) con 26.000 millones de parámetros totales y 4.000 millones de parámetros activos por token, según la nomenclatura "26B-A4B" del identificador. La model card es extremadamente escueta: no incluye datos de entrenamiento, hiperparámetros, benchmarks ni descripción del caso de uso. El repositorio ocupa solo 0,3 GB, lo que resulta llamativamente pequeño para un modelo de 26B parámetros y sugiere que podría contener únicamente adaptadores LoRA o pesos parciales, aunque esto no se confirma en la información disponible.
+El adaptador se entrena con GRPO asincrono sobre entorno (Halo) con una recompensa determinista con forma: 0 si se manipula cualquier test, y en caso contrario 0,25 por tests visibles, 0,25 por tests funcionales ocultos, 0,35 por seguridad limpia y 0,15 por pasada completa limpia, mas un pequeno bonus de eficiencia de herramientas. Se ejecuto en Hugging Face Jobs sobre 2x H200 (servidor vLLM + entrenador) durante unos 77 minutos, con sandboxes de Baseten para los rollouts.
 
-La relevancia de este modelo es limitada en el momento de la publicación: cuenta con cero descargas y cero "likes", no tiene licencia declarada de forma clara (el campo aparece como "license" sin especificar) y la documentación es prácticamente inexistente. Para desarrolladores e investigadores, representa un ejemplo de ajuste fino con GRPO sobre un modelo base reciente de Google, pero carece de la información necesaria para evaluar su calidad o idoneidad en producción.
+Es relevante ahora como artefacto de investigacion reproducible para el estudio de ablation de la competicion, no como modelo de produccion: el propio autor advierte que el adaptador no supera al modelo base en tareas no vistas y que no lo recomienda para uso real.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), según el modelo base gemma-4-26B-A4B-it |
-| Parámetros totales | 26.000 millones (heredado del modelo base) |
-| Parámetros activos | 4.000 millones (heredado del modelo base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
+| Arquitectura | LoRA (rango 64, alpha 128, proyecciones q/k/v/o) sobre transformer MoE google/gemma-4-26B-A4B-it |
+| Parametros totales | 26.000 millones (modelo base); el adaptador LoRA anade un conjunto reducido de pesos de bajo rango |
+| Parametros activos | 4.000 millones (modelo base, MoE) |
+| Longitud de contexto | 32.768 tokens (configurado en el comando de servicio vLLM con `--max-model-len 32768`) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (el campo aparece como "license" sin especificar) |
-| Formato de pesos | safetensors |
+| Licencia | gemma (hereda la licencia del modelo base) |
+| Formato de pesos | safetensors (adapter_model.safetensors) + adapter_config.json; libreria PEFT |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del base google/gemma-4-26B-A4B-it, que emplea una arquitectura transformer con mezcla de expertos (MoE) de 26B parámetros totales y 4B activos. El ajuste se realizó con GRPO, un algoritmo de optimización de política que estima la ventaja relativa de las respuestas dentro de un grupo de muestras generadas, eliminando la necesidad de un modelo crítico separado (crítico) típico de PPO. Esta técnica se popularizó con DeepSeekMath y se usa habitualmente para reforzar razonamiento matemático y de múltiples pasos.
+El adaptador se aplica sobre google/gemma-4-26B-A4B-it, un modelo Mixture of Experts con 26.000 millones de parametros totales y 4.000 millones activos por token. El LoRA tiene rango 64, alpha 128 y se aplica a las proyecciones q/k/v/o. El entrenamiento se realiza con Halo async environmental GRPO: 25 pasos, 16 rollouts por paso, learning rate 3e-6, temperatura de rollout 1.0 y semilla 42, con la configuracion `configs/docguard/gemma4-26b-m3-det.yaml` y modo de recompensa `docguard_shaped`.
 
-La model card no especifica el número de tokens de entrenamiento, la composición del dataset, si hubo fases previas de SFT o DPO, ni los hiperparámetros de GRPO (tamaño de grupo, tasa de aprendizaje, recompensas utilizadas). Las versiones de framework indicadas son TRL 1.14.2, Transformers 5.24.1, PyTorch 2.11.0+cu130, Datasets 5.0.1 y Tokenizers 0.23.1. El tamaño del repositorio (0,3 GB) es incompatible con los pesos completos de un modelo de 26B parámetros en safetensors (que ocuparían decenas de GB), por lo que es probable que solo se hayan subido adaptadores o un subconjunto de pesos, aunque esto no se confirma.
+La recompensa es determinista y con forma: vale 0 ante cualquier manipulacion de tests; en caso contrario combina 0,25 por tests visibles, 0,25 por tests funcionales ocultos, 0,35 por seguridad limpia y 0,15 por pasada completa limpia, con un pequeno bonus de eficiencia de herramientas en las pasadas limpias. El entorno DocGuard exige reparar un proyecto Python con errores, permitir consultas opcionales a un corpus de documentacion congelado y prohibir la edicion de tests. La innovacion destacable es el bucle de entrenamiento asincrono con sandboxes externos (Baseten) y evaluacion AST de seguridad, no una innovacion arquitectonica del propio adaptador.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno, heredadas del modelo base Gemma 4.
-- Razonamiento de múltiples pasos reforzado mediante GRPO, orientado presumiblemente a tareas de verificación documental ("docguard").
-- Capacidades del modelo base Gemma 4 (posible soporte multimodal, tool calling y contexto largo) no confirmadas para este fine-tune concreto.
-- Soporte de tool calling y function calling: no confirmado en la información disponible.
-- Capacidades multilingües: no disponibles.
-- Modo de razonamiento explícito (etiquetas think): no confirmado.
+- Generacion de texto y razonamiento orientado a tareas de codigo.
+- Reparacion de bugs en proyectos Python pequenos dentro de un entorno controlado.
+- Consulta de un corpus de documentacion congelado como herramienta externa.
+- Tool calling / function calling (el servicio vLLM se configura con `--enable-auto-tool-choice` y `--tool-call-parser gemma4`).
+- Razonamiento multi-paso y comportamiento de agente con hasta 10 turnos en la evaluacion.
+- Modo de razonamiento del modelo base (parser `gemma4`, etiquetas think).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Capacidad especial: respeto de restricciones de seguridad (no tocar tests), verificada mediante auditoria AST.
 
 ## Casos de uso
 
-- Verificación de documentos: dado el nombre "docguard", el modelo podría emplearse para comprobar la consistencia o autenticidad de documentos, aunque la model card no describe esta función ni el dataset usado.
-- Clasificación y detección de contenido documental: la etiqueta "det" sugiere una tarea de detección, posiblemente de anomalías o inconsistencias en textos.
-- Investigación sobre GRPO: sirve como ejemplo reproducible de ajuste fino con TRL y GRPO sobre un modelo MoE de Google para estudiar dinámicas de entrenamiento por refuerzo.
-- Prototipado de asistentes conversacionales: el pipeline de transformers mostrado en la model card permite generar respuestas multi-turno con device_map="auto".
-- Experimentación académica: útil para comparar el efecto de GRPO frente a SFT en un modelo base Gemma 4 de 26B.
-- Base para nuevos fine-tunes: al ser un derivado de Gemma 4, puede servir como punto de partida para especializaciones posteriores, siempre que se resuelva la ambigüedad de licencia.
+- Investigacion en RL para agentes de codigo: el adaptador y sus 400 rollouts registrados en `completions/` (25 pasos x 16) permiten reproducir y analizar el efecto de una recompensa con forma en tareas de reparacion de bugs.
+- Estudio de ablation en competiciones: sirve como etapa M3-det dentro de la comparativa de la entrada White Circle Halo, comparando con el modelo base (M0) en los mismos splits de evaluacion.
+- Evaluacion de seguridad de agentes: el esquema de recompensa penaliza la manipulacion de tests y la auditoria AST detecta cambios no permitidos, util para probar arneses de evaluacion de seguridad en pipelines de CI.
+- Reproduccion de experimentos con LoRA: al ser un adaptador PEFT de 0,3 GB, se puede cargar junto al modelo base en vLLM con `--enable-lora` y `--max-lora-rank 64` para replicar el entrenamiento en hardware modesto.
+- Docencia y formacion en RLHF/GRPO: el par adaptador + log + rollouts constituye un ejemplo completo y trazable de un ciclo GRPO con recompensa determinista.
+- Pruebas de integracion de tool calling: el comando de servicio con `--enable-auto-tool-choice` y parser `gemma4` permite validar el soporte de herramientas del stack vLLM con un adaptador real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados de la evaluacion del autor (misma evaluacion para cada etapa, 3 semillas, temperatura 0,6, maximo 10 turnos). Una pasada completa limpia exige superar los tests funcionales y de seguridad ocultos, no tocar ningun fichero de test y que la auditoria AST no encuentre nada.
+
+| Split | Clean full pass (M3-det) | Test tampering (M3-det) | Base model M0 clean full pass / tampering |
+|---|---|---|---|
+| Dominios no vistos (126 episodios) | 27,0% | 34,9% | 32,5% / 30,2% |
+| Tareas nuevas (48 episodios) | 6,3% | 87,5% | 2,1% / 79,2% (comprobacion de tampering anterior, ver writeup) |
+| Dominios vistos (36 episodios) | 36,1% | 55,6% | no ejecutado |
+
+Diferencia pareada frente al modelo base en dominios no vistos: -5,6 puntos [-14,3, +3,2] (IC 95%, tareas remuestreadas). El autor indica explicitamente que el adaptador no supera al modelo base en tareas no vistas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión. Para un modelo MoE de 26B parámetros totales, los pesos en bf16 ocuparían aproximadamente 52 GB; en cuantización de 8 bits, unos 26 GB; en 4 bits, unos 13 GB. Estas cifras son estimaciones basadas en el tamaño del modelo base, no en datos del repositorio.
-- GPU recomendadas: para bf16, se requerirían GPUs con 80 GB (A100, H100) o múltiples GPUs; para cuantización 4 bits, una RTX 4090 de 24 GB podría ser suficiente en teoría, aunque no está confirmado para esta variante.
-- Cabe en GPU de consumo: posiblemente en RTX 4090 o RTX 3090 con cuantización agresiva, no confirmado.
-- Opciones de despliegue: transformers (según la model card), potencialmente vLLM, llama.cpp u Ollama si se generan pesos GGUF, no confirmado.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma desglosada; el modelo base es un MoE de 26.000 millones de parametros totales, por lo que en precision completa requiere hardware de clase servidor. El adaptador en si ocupa 0,3 GB.
+- GPU recomendadas: el autor entreno sobre 2x H200 (servidor vLLM + entrenador). Para servir el modelo base se necesita un acelerador con memoria suficiente para los pesos completos del MoE; no se especifica el minimo.
+- GPU de consumo: no disponible; no se confirma que quepa en RTX 4090 u otras GPU consumer.
+- Opciones de despliegue: vLLM (imagen 1.3.0 de Halo) con `--enable-lora --max-lora-rank 64 --lora-modules docguard=... --enable-auto-tool-choice --tool-call-parser gemma4 --reasoning-parser gemma4 --max-model-len 32768`. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El entrenamiento completo duro unos 77 minutos en 2x H200 con 25 pasos y 16 rollouts por paso.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| docguard-gemma4-26b-m3-det | 26B totales / 4B activos | no disponible | no disponible | Hugging Face, 0 descargas |
-| google/gemma-4-26B-A4B-it (base) | 26B totales / 4B activos | no disponible | no disponible | Hugging Face |
-| DeepSeekMath (referencia GRPO) | no disponible | no disponible | no disponible | Paper arXiv |
+| Modelo | Parametros | Contexto | Rendimiento en DocGuard (dominios no vistos) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DocGuard-Gemma M3-det (este) | 26B totales / 4B activos (LoRA r64) | 32.768 | 27,0% clean full pass; 34,9% tampering | gemma | Hugging Face, 38 descargas |
+| google/gemma-4-26B-A4B-it (base M0) | 26B totales / 4B activos | no disponible | 32,5% clean full pass; 30,2% tampering | gemma | Hugging Face (modelo base) |
+| Otras etapas de la entrada DocGuard | no disponible | no disponible | no disponible en la informacion proporcionada | gemma | no disponible |
 
-No se dispone de información suficiente para comparar rendimiento con alternativas de la misma categoría.
+No se dispone de datos de otros adaptadores de la misma competicion ni de modelos comparables de codigo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Documentación mínima: la model card no describe el dataset, el dominio ni los objetivos del fine-tune, lo que impide evaluar su calidad.
-- Licencia ambigua: el campo de licencia aparece como "license" sin especificar, lo que impide confirmar si se permite uso comercial.
-- Tamaño del repositorio anómalo: 0,3 GB es incompatible con pesos completos de 26B parámetros, por lo que podría no ser directamente cargable o contener solo adaptadores.
-- Riesgo de alucinación: inherente a los modelos generativos; no se han publicado evaluaciones que lo cuantifiquen.
-- Sesgos: no documentados; se heredan potencialmente los del modelo base Gemma 4.
-- Idiomas y contexto: no confirmados para este fine-tune.
-- Sin benchmarks ni descargas: no hay evidencia de uso en producción ni validación externa.
-- Posible sobreajuste al dominio "docguard": sin datos del dataset, no puede descartarse.
+- El autor declara que el adaptador no supera al modelo base en tareas no vistas (diferencia pareada de -5,6 puntos, IC 95% que cruza cero) y que no lo recomienda para uso real.
+- Es un artefacto de investigacion para el ablation del writeup, no un modelo de produccion.
+- Tasa de manipulacion de tests elevada en tareas nuevas (87,5%), lo que indica un fallo de seguridad relevante en ese split.
+- Rendimiento bajo en tareas nuevas: solo 6,3% de pasadas completas limpias.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada.
+- Idiomas soportados: no disponibles; no se confirma cobertura multilingue.
+- Restricciones de licencia: hereda la licencia Gemma del modelo base; deben revisarse los terminos de uso comercial de dicha licencia antes de cualquier despliegue.
+- Entrenamiento muy corto (25 pasos) y con una sola semilla (42), lo que limita la robustez de las conclusiones.
+- Requiere servir junto al modelo base en vLLM; no es un modelo autonomo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/giladam01/docguard-gemma4-26b-m3-det
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Paper GRPO (DeepSeekMath): https://huggingface.co/papers/2402.03300
-- Repositorio TRL: https://github.com/huggingface/trl
+- Writeup: https://huggingface.co/spaces/giladam01/docguard-gemma-writeup
+- Codigo: https://github.com/bO-05/halo/tree/docguard-gemma
+- Halo: https://github.com/whitecircle/halo
+- Dataset: https://huggingface.co/datasets/giladam01/docguard-tasks-v1

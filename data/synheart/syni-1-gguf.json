@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Synheart/Syni-1-GGUF",
+  "slug": "synheart-syni-1-gguf",
+  "author": "Synheart",
+  "url": "https://huggingface.co/Synheart/Syni-1-GGUF",
+  "created_at": "2026-12-10T13:32:18.000Z",
+  "updated_at": "2026-12-10T13:40:39.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "syni",
+    "synheart",
+    "on-device",
+    "gemma4",
+    "text-generation",
+    "en",
+    "base_model:google/gemma-4-E2B-it",
+    "base_model:finetune:google/gemma-4-E2B-it",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4628569635,
+  "parameters_human": "4.63B",
+  "storage_bytes": 8395680341,
+  "storage_human": "8.4 GB",
+  "context_length": 131072,
+  "base_model": "google/gemma-4-E2B-it",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

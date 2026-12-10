@@ -2,48 +2,48 @@
 
 ## Resumen
 
-AMFORGE/gc_editor es un modelo de generación de texto especializado en edición de vídeo mediante instrucciones en lenguaje natural. Lo desarrolla AMFORGE y su función principal es transformar peticiones en inglés en estructuras JSON que posteriormente se traducen a comandos de ffmpeg a través de la herramienta GearCut. El modelo está etiquetado como text-to-json, instruction-following y structured-generation, lo que lo sitúa como un componente de capa intermedia en un pipeline de edición automatizada, no como un modelo conversacional generalista.
+AMFORGE/gc_editor es un modelo de generacion de texto especializado en edicion de video por instrucciones, desarrollado por AMFORGE. Su funcion no es conversacional general, sino convertir lenguaje natural en estructuras JSON interpretables por un motor de edicion basado en ffmpeg, denominado Gearcut. El modelo se distribuye en formato ONNX, con un tamano de repositorio de 0,9 GB, y esta orientado a la generacion estructurada de operaciones de montaje (cortes, transiciones, ajustes de audio, etc.).
 
-La información pública disponible es escasa: el repositorio ocupa 0,8 GB, lo que sugiere un modelo de pequeño o mediano tamaño, y las etiquetas mencionan una arquitectura de tipo sparse-transformer, si bien no se detalla el número de parámetros totales ni la longitud de contexto. El modelo se distribuye bajo licencia Apache 2.0, aunque el acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face. Solo declara soporte para inglés.
+La ficha tecnica publica es muy limitada: el autor no detalla numero de parametros, longitud de contexto ni composicion del dataset de entrenamiento. Los tags indican una arquitectura de tipo sparse-transformer (transformer con atencion dispersa), salida en JSON estructurado y soporte exclusivo del idioma ingles. El pipeline declarado es text-generation, pero el caso de uso real es text-to-JSON para automatizacion de pipelines de video.
 
-Su relevancia actual radica en el nicho concreto que cubre: la generación de planes de edición estructurados y ejecutables, un paso crítico en herramientas de edición de vídeo asistida por IA donde la salida debe ser válida sintácticamente y mapeable a operaciones de ffmpeg. No obstante, la ausencia de benchmarks, de documentación técnica detallada y de descargas (0 en el momento de la consulta) limita seriamente su evaluación objetiva.
+Su relevancia actual radica en la aparicion de flujos de trabajo donde un LLM orquesta herramientas externas (function calling sobre ffmpeg). El modelo esta restringido (gated) y su licencia es BSL-1.1, lo que condiciona su adopcion en produccion comercial. Con solo 8 descargas y 1 like en el momento de la consulta, se trata de un modelo de nicho y reciente, no validado de forma independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | sparse-transformer (según etiquetas; sin detalle adicional) |
+| Arquitectura | Sparse transformer (segun tags del autor) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (tamaño de repo 0,8 GB) |
+| Tipos de cuantizacion | no disponible (distribucion principal en ONNX) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | BSL-1.1 (Business Source License 1.1) |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-Las etiquetas del repositorio indican una arquitectura de tipo sparse-transformer, lo que apunta a un diseño con atención o activaciones dispersas orientado a eficiencia computacional. No se ha publicado información sobre el número de parámetros, la composición del corpus de entrenamiento, el número de tokens procesados ni si se aplicaron técnicas de ajuste como RLHF, DPO o SFT supervisado sobre pares instrucción-JSON.
+El autor etiqueta el modelo como sparse-transformer, lo que sugiere un transformer con patrones de atencion dispersa para reducir coste computacional en secuencias largas, aunque no se publican detalles sobre el numero de capas, dimensiones ocultas, cabezas de atencion ni el mecanismo exacto de dispersion. La salida esta orientada a generacion estructurada (text-to-JSON), lo que implica tecnicas de decodificacion restringida o gramatical para garantizar JSON valido, aunque el autor no especifica el metodo.
 
-La especialización declarada (edición de vídeo, ffmpeg, GearCut, text-to-json) sugiere un ajuste fino sobre instrucciones y salidas estructuradas del dominio, pero no se dispone de detalles sobre el dataset, la metodología de anotación ni las innovaciones técnicas empleadas. Tampoco hay información sobre decodificación especulativa, atención lineal u otras optimizaciones de inferencia.
+No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de RLHF o DPO. Tampoco se documentan innovaciones como decodificacion especulativa o atencion lineal. El unico dato de despliegue relevante es la distribucion en ONNX Runtime, lo que facilita la inferencia en entornos sin GPU dedicada o en pipelines embebidos junto al motor Gearcut.
 
 ## Capacidades
 
-- Generación de texto orientada a instrucciones en inglés.
-- Generación estructurada de JSON a partir de peticiones en lenguaje natural (text-to-json).
-- Seguimiento de instrucciones (instruction-following) para tareas de edición de vídeo.
-- Producción de comandos o planes compatibles con ffmpeg a través de la integración con GearCut.
-- Capacidad declarada de edición de vídeo como dominio de aplicación.
-- No se documenta soporte de tool calling genérico, agentes multi-paso, visión, audio ni modo de razonamiento explícito.
+- Generacion de instrucciones de edicion de video en formato JSON estructurado, consumibles por ffmpeg a traves del motor Gearcut.
+- Seguimiento de instrucciones (instruction-following) en ingles para tareas de montaje: cortes, concatenacion, transiciones, ajustes de audio y video.
+- Generacion estructurada (structured-generation) con salida JSON validable.
+- Integracion con herramientas externas mediante un esquema de operaciones fijo (equivalente a function calling sobre ffmpeg).
+- No se documentan capacidades de razonamiento multi-paso, agentes autonomos, vision, audio ni modo thinking.
+- Multilingue limitado: solo ingles declarado.
 
 ## Casos de uso
 
-- Automatización de cortes y recortes de vídeo: el modelo recibe instrucciones como "recorta los primeros 30 segundos y elimina el audio" y genera el JSON que GearCut traduce a comandos de ffmpeg, evitando la escritura manual de filtros complejos.
-- Generación de pipelines de edición reproducibles: al emitir estructuras JSON deterministas, permite versionar y auditar planes de edición dentro de un repositorio, integrándolos en flujos de CI/CD para procesamiento por lotes de material audiovisual.
-- Herramientas internas de postproducción: un editor puede describir en inglés la operación deseada (cambiar resolución, aplicar un filtro, concatenar clips) y el modelo produce la estructura intermedia que ejecuta ffmpeg, reduciendo la curva de aprendizaje de la línea de comandos.
-- Preprocesamiento de datasets de vídeo: generación de operaciones de normalización (reescalado, cambio de códec, extracción de fotogramas) descritas en lenguaje natural y convertidas a JSON ejecutable para lotes grandes.
-- Prototipado de asistentes de edición: servir como backend de un chatbot que traduce peticiones de usuario a acciones concretas sobre ficheros de vídeo, con la ventaja de que la salida estructurada es validable antes de ejecutarse.
-- Integración en herramientas de terceros: al ser Apache 2.0, puede embeberse en productos propietarios que necesiten un componente de traducción instrucción-JSON para ffmpeg, siempre que se acepten las condiciones de acceso al repositorio.
+- Automatizacion de montaje por lotes: el modelo traduce instrucciones como "recorta los primeros 5 segundos y anade fundido" en JSON que un script ejecuta con ffmpeg, eliminando la necesidad de escribir comandos manualmente.
+- Edicion asistida en herramientas no lineales: integrado como backend de un editor ligero, convierte las ordenes del usuario en operaciones estructuradas sobre la linea de tiempo.
+- Generacion de pipelines reproducibles: al producir JSON determinista, las instrucciones de edicion pueden versionarse y auditarse en un repositorio, lo que facilita la reproducibilidad en produccion audiovisual.
+- Procesamiento de contenido para redes sociales: dado un video largo, el modelo puede generar instrucciones de recorte y reencuadre para formatos verticales, siempre que el esquema Gearcut lo soporte.
+- Integracion en CI/CD de contenido: dentro de un pipeline de publicacion, el modelo genera los pasos de edicion como artefacto JSON que se valida y ejecuta automaticamente.
+- Prototipado rapido de asistentes de edicion: al ser ONNX y ligero (0,9 GB de repositorio), puede desplegarse en entornos de desarrollo o edge para probar flujos de edicion por lenguaje natural sin infraestructura GPU grande.
 
 ## Benchmarks y rendimiento
 
@@ -51,27 +51,27 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (0,8 GB) sugiere que el modelo podría caber en GPUs de consumo con cuantización, pero no se confirma el número de parámetros ni los formatos disponibles.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; el tamaño del repo es compatible con tarjetas de 8-16 GB en teoría, pero no hay datos oficiales.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI. El pipeline declarado es text-generation.
+- VRAM estimada: no disponible; el tamano del repositorio (0,9 GB) sugiere un modelo pequeno que probablemente cabe en CPU y en GPUs de consumo, pero no se confirma.
+- GPU recomendadas: no disponibles.
+- Compatibilidad con GPU de consumo: probable por el formato ONNX y el tamano, sin confirmacion del autor.
+- Opciones de despliegue: ONNX Runtime (formato nativo); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos públicos directamente comparables en la categoría de generación estructurada instrucción-JSON para edición de vídeo con ffmpeg, y la falta de parámetros y benchmarks impide establecer una comparación cuantitativa fiable con alternativas generalistas.
+No disponible. No se identifican en la informacion proporcionada modelos comparables de edicion de video por instrucciones con salida JSON y distribucion ONNX.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que puede complicar la automatización de pipelines.
-- Solo soporta inglés; no se declara multilenguaje, por lo que las instrucciones en castellano podrían degradar la calidad de la salida.
-- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de precisión en la generación de JSON válido ni en la corrección de los comandos ffmpeg resultantes.
-- Sin información sobre parámetros, contexto ni datos de entrenamiento: difícil estimar riesgos de alucinación o de truncamiento en instrucciones largas.
-- Cero descargas registradas y un único like: no hay señal de validación por parte de la comunidad.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones adicionales del acceso gated antes de un uso comercial.
-- Riesgo específico del dominio: una salida JSON sintácticamente válida pero semánticamente incorrecta podría ejecutar operaciones destructivas sobre ficheros de vídeo; se recomienda validación y sandboxing antes de ejecutar los comandos generados.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar.
+- Licencia BSL-1.1: restringe el uso comercial en produccion hasta la fecha de cambio de licencia; es imprescindible revisar los terminos antes de integrarlo en un producto.
+- Solo ingles: no soporta instrucciones en castellano ni en otros idiomas.
+- Documentacion tecnica muy escasa: sin parametros, contexto ni dataset publicados, lo que impide evaluar riesgos de sesgo y alucinacion.
+- Riesgo de alucinacion en la estructura JSON: al ser generacion estructurada, puede producir operaciones invalidas o incompatibles con el esquema Gearcut; se recomienda validacion estricta del JSON antes de ejecutar ffmpeg.
+- Dependencia del motor Gearcut y de ffmpeg: el modelo no edita video por si mismo, solo genera instrucciones; su utilidad esta acoplada a ese ecosistema.
+- Adopcion muy baja (8 descargas, 1 like): sin validacion independiente ni comunidad que reporte fallos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AMFORGE/gc_editor
-- No se han encontrado en la información proporcionada papers, blogs, repositorios de código ni demos adicionales.
+- No se han encontrado en la informacion proporcionada enlaces adicionales a papers, blogs, repositorios o demos.

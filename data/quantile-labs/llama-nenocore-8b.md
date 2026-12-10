@@ -2,92 +2,124 @@
 
 ## Resumen
 
-Llama-NenoCore-8B es un modelo de generacion de texto de 8.071.221.248 parametros (~8B) desarrollado por quantile-labs, derivado de Lugha-Models/Lugha-Llama-8B-wura, que a su vez parte de meta-llama/Llama-3.1-8B-Instruct. Su proposito central es reforzar las capacidades en swahili (kiswahili) mediante una expansion del vocabulario del tokenizer, manteniendo el rendimiento en ingles. Es un modelo relevante para el ecosistema de lenguas africanas, un ambito historicamente infrarrepresentado en los LLM de gran escala.
+Llama-NenoCore-8B es un modelo de lenguaje de 8.071 millones de parámetros desarrollado por Quantile Labs, especializado en generación de texto y traducción entre suajili (kiswahili) e inglés. Se construye como un ajuste fino sobre Lugha-Models/Lugha-Llama-8B-wura, que a su vez deriva de meta-llama/Llama-3.1-8B-Instruct, y su innovación principal no reside en el entrenamiento sino en el tokenizador: amplía el vocabulario original de 128.256 tokens con 5.000 tokens nuevos específicos para suajili, manteniendo intactos los identificadores y embeddings existentes.
 
-El modelo se distribuye en formatos safetensors y GGUF, lo que facilita tanto la inferencia con transformers y text-generation-inference como el despliegue local con llama.cpp. La licencia es llama3.1 y el acceso esta restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
+El problema que resuelve es de eficiencia computacional y económica: el tokenizador original, entrenado mayoritariamente en inglés, consume aproximadamente 2,46 tokens por palabra en suajili frente a una media mucho menor en inglés, lo que duplica los pasos de decodificación, el coste de servicio y el consumo de contexto en cada petición. Con el vocabulario ampliado, el modelo reduce esa cifra a 1,56 tokens por palabra (un 37% menos) y acelera la escritura en suajili un 75% en hardware de consumo, sin penalizar el inglés.
 
-Con una ventana de contexto heredada de la familia Llama 3.1, el modelo se orienta a generacion conversacional, traduccion y tareas de texto en swahili e ingles. No se han publicado resultados de benchmarks en la informacion disponible.
+El modelo declara una ventana de contexto de 131.072 tokens, aunque la evaluación publicada se ha realizado sobre prompts cortos. Se distribuye en safetensors BF16 y en una cuantización GGUF Q4_K_M de 4,9 GB, y es compatible con Transformers, llama.cpp, LM Studio y stacks compatibles con la API de OpenAI. Su relevancia actual radica en que aborda una carencia estructural de los LLM en lenguas africanas de bajos recursos mediante una intervención barata y quirúrgica sobre el tokenizador, en lugar de un reentrenamiento masivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Llama 3.1) |
+| Arquitectura | Llama (transformer decoder-only), 32 capas |
 | Parametros totales | 8.071.221.248 |
 | Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Llama 3.1) |
-| Tipos de cuantizacion | GGUF (disponible en el repo); otras cuantizaciones no disponibles |
-| Idiomas soportados | sw (swahili/kiswahili), en (ingles) |
-| Licencia | llama3.1 |
-| Formato de pesos | safetensors, GGUF |
+| Longitud de contexto | 131.072 tokens declarados; evaluado sobre prompts cortos |
+| Tipos de cuantizacion | BF16 (safetensors); GGUF Q4_K_M publicado |
+| Idiomas soportados | Suajili (sw), ingles (en) |
+| Licencia | Llama 3.1 (licencia comunitaria de Meta) |
+| Formato de pesos | safetensors (BF16), GGUF (Q4_K_M) |
+| Vocabulario | 133.256 tokens (128.256 originales sin cambios + 5.000 nuevos para suajili) |
+| Modelo base | Lugha-Models/Lugha-Llama-8B-wura (finetune de meta-llama/Llama-3.1-8B-Instruct) |
+| Tamano del repo | 21,1 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only denso, heredado de la familia Llama 3.1 (8B). El modelo parte de Lugha-Models/Lugha-Llama-8B-wura, un ajuste fino de meta-llama/Llama-3.1-8B-Instruct orientado a lenguas africanas, y anade una expansion del vocabulario del tokenizer especifica para swahili. Esta expansion busca mejorar la eficiencia de tokenizacion del swahili, reduciendo la fragmentacion de palabras y, con ello, el coste computacional y la perdida de informacion en ese idioma.
+La arquitectura es la de Llama-3.1-8B-Instruct sin modificaciones estructurales: transformer decoder-only denso de 8B parámetros y 32 capas. La intervención técnica se concentra en el tokenizador, que pasa de 128.256 a 133.256 entradas. Los 128.256 tokens originales conservan su identificador y su embedding sin alteración, de modo que el comportamiento en inglés no se degrada por la ampliación; los 5.000 tokens nuevos son en su mayoría palabras completas y subpalabras del suajili (tres de cada cuatro usos de token nuevo corresponden a palabras enteras). El modelo parte de Lugha-Llama-8B-wura, un ajuste previo orientado a lenguas africanas, y se ajusta de nuevo sobre él.
 
-Los datasets referenciados en la model card son google/smol, openai/gsm8k y databricks/databricks-dolly-15k, lo que sugiere una mezcla de datos conversacionales, de razonamiento matematico y de instrucciones. No se especifica el numero exacto de tokens de entrenamiento, la composicion detallada del dataset ni si se aplicaron tecnicas de RLHF o DPO. La referencia arxiv:2504.06536 apunta a un paper asociado, pero su contenido no se detalla en la informacion disponible.
+Los datos de entrenamiento declarados incluyen los conjuntos google/smol, openai/gsm8k y databricks/databricks-dolly-15k, y las métricas de evaluación reportadas son chrF, COMET y accuracy. No se especifica en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. La evaluación se ha realizado con decodificación greedy, un máximo de 256 tokens nuevos, una instrucción fija por dirección y prompts codificados con el tokenizador publicado. Se entrenaron tres semillas y los pesos liberados corresponden a la semilla 2; las diferencias entre semillas quedan dentro del ruido estadístico. Las comparaciones son emparejadas sobre las mismas frases, con intervalos de confianza bootstrap del 95% y 5.000 remuestreos.
 
 ## Capacidades
 
-- Generacion de texto conversacional en swahili e ingles.
-- Traduccion entre swahili e ingles, apoyada por el vocabulario expandido.
-- Razonamiento y matematicas basicas, con openai/gsm8k entre los datasets de referencia.
-- Seguimiento de instrucciones, heredado del ajuste de Llama-3.1-8B-Instruct.
-- Tokenizacion mejorada para swahili gracias a la expansion de vocabulario.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Vision y audio: no disponibles.
+- Generación de texto conversacional en suajili e inglés, con plantilla de chat compatible con el formato de Llama 3.1.
+- Traducción bidireccional inglés-suajili, evaluada sobre FLORES devtest y NTREX-128 con mejoras de chrF++ respecto al modelo de partida.
+- Razonamiento aritmético en suajili, con mejora de precisión en AfriMGSM.
+- Inferencia de lenguaje natural en suajili (AfriXNLI), con la cautela indicada por el propio autor sobre un posible efecto de formato de respuesta.
+- Tokenización eficiente del suajili: 1,56 tokens por palabra frente a 2,46 del modelo adaptado, con reducción del 37% en pasos de decodificación.
+- Compatibilidad con tool calling y function calling heredada del modelo base Llama-3.1-Instruct (no evaluada específicamente en este ajuste).
+- Soporte de agentes y razonamiento multi-paso heredado del modelo base, sin evaluación específica publicada para este ajuste.
+- Capacidades multilingües limitadas a los dos idiomas declarados (sw, en); no se declaran capacidades de visión ni audio.
+- Despliegue sin manejo especial en Transformers, llama.cpp, LM Studio y stacks compatibles con la API de OpenAI.
 
 ## Casos de uso
 
-- Traduccion swahili-ingles en produccion: el vocabulario expandido reduce la fragmentacion de tokens en swahili, lo que mejora la fidelidad y abarata el coste por token en pipelines de traduccion automatica.
-- Atencion al cliente en swahili: el modelo puede gestionar conversaciones multi-turno en kiswahili para mercados de Africa Oriental, con la ventana de contexto heredada de Llama 3.1.
-- Generacion de contenido localizado: redaccion de textos divulgativos, comunicados y material educativo en swahili a partir de fuentes en ingles.
-- Procesamiento de documentos bilingues: resumen y extraccion de informacion de documentos que mezclan swahili e ingles, frecuentes en administraciones y ONG de la region.
-- Asistentes conversacionales para investigacion linguistica: generacion de pares de frases y ejemplos controlados para corpus y estudios de lenguas africanas.
-- Despliegue local con llama.cpp u Ollama: los pesos GGUF permiten ejecutar el modelo en hardware modesto para prototipos y demos sin GPU dedicada.
-- Fine-tuning posterior sobre dominios especificos en swahili: al ser un modelo de 8B con licencia llama3.1, sirve como base para ajustes verticales (legal, sanitario, agricultura).
+- Traducción inglés-suajili en producción editorial: el modelo mejora el chrF++ de 51,65 a 53,87 en FLORES devtest y mantiene la mejora incluso en cuantización Q4_K_M (de 49,44 a 53,90), por lo que puede integrarse en pipelines de localización de contenido con revisión humana final.
+
+- Atención al cliente en suajili sobre hardware local: la reducción de 2,46 a 1,56 tokens por palabra abarata cada turno de conversación y permite servir más peticiones por GPU o ejecutar el modelo en un portátil con unos 6 GB de memoria en Q4_K_M.
+
+- Despliegue en infraestructura on-premise con recursos limitados: el archivo GGUF Q4_K_M de 4,9 GB se ejecuta en llama-server con una ventana configurada explícitamente (por ejemplo, `-c 4096`), lo que encaja en entornos con GPU de consumo o incluso CPU.
+
+- Procesamiento de documentos largos en suajili: con 131.072 tokens de contexto declarado y una tokenización más compacta, el modelo puede ingerir más texto suajili dentro de la misma ventana, útil para resumen y extracción de información de informes o transcripciones.
+
+- Asistente educativo para matemáticas en suajili: la mejora de 47,6 a 55,2 en precisión de AfriMGSM lo hace apto para tutoría de problemas aritméticos, siempre con supervisión docente.
+
+- Generación de respuestas conversacionales completas: la tasa de respuestas truncadas baja del 6,4% al 2,8% sobre 393 prompts retenidos, lo que reduce la necesidad de reintentos y post-procesado en aplicaciones de chat.
+
+- Integración en stacks compatibles con OpenAI: al exponer un endpoint `/v1/chat/completions` mediante llama-server, puede sustituir a otros modelos en aplicaciones existentes sin cambios de código en el cliente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Todas las comparaciones son emparejadas contra el modelo adaptado (Lugha-Llama-8B-wura) sobre las mismas frases, con intervalos de confianza bootstrap del 95% (5.000 rondas). BF16 salvo indicación.
+
+| Metrica | Modelo adaptado | Llama-NenoCore-8B | Cambio |
+|---|---|---|---|
+| chrF++ EN→SW, FLORES devtest | 51,65 | 53,87 | +2,22 (+1,72, +2,73) |
+| chrF++ SW→EN, FLORES devtest | 59,16 | 61,02 | +1,86 (+1,10, +2,59) |
+| chrF++ EN→SW, Q4_K_M | 49,44 | 53,90 | +4,47 (+3,89, +5,03) |
+| chrF++ EN→SW, NTREX-128 | no disponible | no disponible | +1,36 (+0,90, +1,81) |
+| chrF++ SW→EN, NTREX-128 | no disponible | no disponible | +1,63 (+1,12, +2,12) |
+| AfriMGSM suajili (accuracy) | 47,6 | 55,2 | +7,6 (+0,8, +14,4) |
+| AfriXNLI suajili (accuracy) | 34,0 | 43,2 | +9,2 (+6,7, +11,8) |
+| AfriMMLU suajili (accuracy) | no disponible | no disponible | −1,6 (−6,0, +2,8) |
+| AfriMGSM ingles (accuracy) | no disponible | no disponible | +2,0 (−2,8, +6,8) |
+| Respuestas truncadas (393 prompts) | 6,4% | 2,8% | −3,6 puntos |
+| Tokens suajili por palabra (FLORES devtest) | 2,46 | 1,56 | −37% |
+| Velocidad de escritura suajili, M4, Q4_K_M | 4,8 palabras/s | 8,4 palabras/s | +75% |
+
+El autor advierte que la mejora en AfriXNLI debe leerse con cautela: el modelo adaptado obtiene un 34% en una tarea de tres etiquetas, cerca del azar, lo que sugiere un efecto de formato de respuesta. Las tres semillas de entrenamiento coinciden dentro del ruido (media de semillas: EN→SW +2,24; SW→EN +1,61). La evaluación de velocidad se realizó con llama.cpp build 9430, backend Metal, Q4_K_M sobre Apple M4, con 20 traducciones por dirección y bloques intercalados A-B-B-A.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 16 GB solo para pesos, mas overhead de KV cache; en la practica se recomienda 24 GB o mas.
-- Cuantizacion GGUF: las variantes Q4_K_M rondarian los 5-6 GB y las Q8_0 unos 9-10 GB, lo que permite ejecucion en GPUs de consumo.
-- GPU recomendadas: A100 40/80 GB o H100 para FP16 con contexto largo y batching; RTX 4090 (24 GB) para FP16 con contexto moderado; RTX 3090/4080 para cuantizaciones GGUF.
-- GPU de consumo: si cabe en RTX 4090, RTX 3090 y, con cuantizacion agresiva, en GPUs de 8-12 GB.
-- Opciones de despliegue: transformers, text-generation-inference (TGI), llama.cpp y ecosistema GGUF (Ollama, LM Studio); vLLM no se confirma en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada en BF16: aproximadamente 16 GB solo para pesos (8,07B parámetros × 2 bytes), más overhead de activaciones y caché KV; se recomienda GPU con 24 GB o más para contexto moderado.
+- VRAM estimada en Q4_K_M: unos 6 GB de memoria en ejecución, según indica el autor; el archivo pesa 4,9 GB.
+- GPU recomendadas: A100 40/80 GB o H100 para BF16 con contexto largo; RTX 4090 (24 GB) para BF16 con contexto moderado; RTX 3090/4080 o superiores para Q4_K_M con comodidad.
+- Cabe en GPU de consumo: sí, en Q4_K_M en tarjetas con 8 GB o más; en BF16 requiere 24 GB o más.
+- Opciones de despliegue: Transformers (con `device_map="auto"`), llama.cpp/llama-server, LM Studio, text-generation-inference y cualquier stack compatible con la API de OpenAI.
+- Latencia y throughput: en Apple M4 con Q4_K_M se reportan 8,4 palabras/s en suajili (frente a 4,8 del modelo adaptado). No se publican cifras de throughput en GPU.
+- Nota de configuración: en llama-server debe fijarse `-c` explícitamente; de lo contrario se reserva memoria para los 131.072 tokens de contexto declarados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Acceso |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| Llama-NenoCore-8B | 8,07B | no disponible | sw, en | llama3.1 | gated |
-| meta-llama/Llama-3.1-8B-Instruct | 8,03B | 128K (familia Llama 3.1) | multilingue | llama3.1 | gated |
-| Lugha-Models/Lugha-Llama-8B-wura | ~8B | no disponible | lenguas africanas, en | no disponible | no disponible |
+| Llama-NenoCore-8B | 8,07B | 131.072 | sw, en | Llama 3.1 | Vocabulario ampliado con 5.000 tokens de suajili; +2,22 chrF++ EN→SW sobre su base |
+| Lugha-Llama-8B-wura (modelo de partida) | 8B | no disponible | lenguas africanas | no disponible | Base del ajuste; 2,46 tokens/palabra en suajili y 6,4% de respuestas truncadas |
+| meta-llama/Llama-3.1-8B-Instruct | 8,03B | 131.072 | multilingue | Llama 3.1 | Tokenizador centrado en inglés; sin optimización específica para suajili |
 
-Llama-NenoCore-8B se diferencia de Llama-3.1-8B-Instruct por el vocabulario expandido para swahili y por el ajuste sobre lenguas africanas heredado de Lugha-Llama-8B-wura. Frente a su modelo base, anade la expansion de tokenizer y los datasets de instruccion y matematicas referenciados. No hay datos de rendimiento publicados que permitan una comparacion cuantitativa.
+La comparación directa con otros modelos especializados en suajili de tamaño similar no está disponible en la información proporcionada. Los datos de rendimiento solo permiten comparar contra el modelo del que deriva.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
-- Licencia llama3.1: el uso comercial esta sujeto a los terminos de la licencia comunitaria de Llama 3.1, que incluyen restricciones y obligaciones de atribucion.
-- Riesgo de alucinacion: como cualquier LLM de 8B, puede generar contenido facticamente incorrecto, especialmente fuera de dominios bien representados.
-- Cobertura limitada a swahili e ingles: el rendimiento en otros idiomas no esta garantizado y puede degradarse.
-- Sesgos: no se documentan evaluaciones de sesgo en la informacion disponible; los datos de entrenamiento pueden introducir sesgos culturales y linguisticos.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad que permita validar el modelo frente a alternativas antes de desplegarlo.
-- Contexto: la longitud exacta de ventana no se confirma en la informacion proporcionada; conviene verificarla antes de disenar aplicaciones con contexto largo.
-- Produccion: al tratarse de un modelo con 0 descargas y 0 likes en el momento de la ficha, carece de validacion comunitaria; se recomienda evaluacion propia antes de uso critico.
+- Sesgos conocidos: no se documentan en la información disponible; al heredar el modelo base Llama-3.1, es previsible que arrastre sesgos de sus datos de preentrenamiento, mayoritariamente en inglés.
+- Riesgo de alucinación: no se han publicado evaluaciones específicas de veracidad; como todo LLM generativo, puede producir contenido plausible pero incorrecto, especialmente fuera de los dominios evaluados.
+- Cobertura idiomática restringida a suajili e inglés; no se declaran capacidades en otras lenguas africanas pese a la orientación del modelo base.
+- El contexto de 131.072 tokens está declarado pero la evaluación se realizó sobre prompts cortos; el rendimiento en ventanas largas no está verificado.
+- La mejora en AfriXNLI (+9,2) puede reflejar un efecto de formato de respuesta más que una mejora real de razonamiento, según advierte el propio autor.
+- AfriMMLU en suajili empeora ligeramente (−1,6, con intervalo que cruza cero), por lo que no hay garantía de mejora en conocimiento enciclopédico.
+- Uso no previsto para aplicaciones de alto riesgo (médico, legal, financiero o de seguridad crítica) sin revisión humana.
+- Licencia Llama 3.1: el uso comercial está sujeto a la política de uso aceptable de Meta y a los términos de la licencia comunitaria; debe revisarse antes de desplegar en producción.
+- El rendimiento en cuantización Q4_K_M mejora la traducción EN→SW pero no se han publicado evaluaciones de otras tareas en cuantizado.
+- No se documentan evaluaciones de tool calling ni de comportamiento agéntico específicas para este ajuste.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/quantile-labs/Llama-NenoCore-8B
-- Modelo base (Lugha): https://huggingface.co/Lugha-Models/Lugha-Llama-8B-wura
-- Modelo base (Meta): https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- Paper de referencia: https://arxiv.org/abs/2504.06536
+- Modelo en Hugging Face: https://huggingface.co/quantile-labs/Llama-NenoCore-8B
+- Sitio del desarrollador (Quantile Labs): https://quantilelabs.com/
+- Modelo base Lugha-Llama-8B-wura: https://huggingface.co/Lugha-Models/Lugha-Llama-8B-wura
+- Modelo base Llama-3.1-8B-Instruct: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
+- Politica de uso aceptable de Llama 3.1: https://www.llama.com/llama3_1/use-policy/
+- Paper de referencia (arxiv:2504.06536): https://arxiv.org/abs/2504.06536
 - Dataset google/smol: https://huggingface.co/datasets/google/smol
 - Dataset openai/gsm8k: https://huggingface.co/datasets/openai/gsm8k
 - Dataset databricks/databricks-dolly-15k: https://huggingface.co/datasets/databricks/databricks-dolly-15k

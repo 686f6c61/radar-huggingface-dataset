@@ -2,86 +2,100 @@
 
 ## Resumen
 
-Este repositorio contiene un adaptador LoRA (Low-Rank Adaptation) publicado por YichengWangCA, diseñado para ajustar el modelo base DeepSeek-R1-Distill-Qwen-14B. El nombre del adaptador sugiere que fue entrenado con el conjunto de datos AIME (American Invitational Mathematics Examination) mediante optimización con DPO (Direct Preference Optimization), aunque no se proporcionan detalles adicionales en la model card. El adaptador tiene un tamaño de 0.6 GB y se distribuye en formato safetensors, compatible con la librería PEFT de Hugging Face.
+R1-Distill-Qwen-14B-AIME-DPO-LoRA es un adaptador LoRA publicado por YichengWangCA sobre el modelo base DeepSeek-R1-Distill-Qwen-14B, un transformer denso de 14.000 millones de parámetros desarrollado por DeepSeek y destilado de su familia R1. El adaptador no busca mejorar el rendimiento general del modelo en competiciones matemáticas, sino demostrar una técnica concreta de post-entrenamiento denominada "DPO ignition": recuperar problemas específicos de AIME 2024 que el modelo base falla de forma sistemática (0 aciertos en 32 muestras).
 
-El modelo base, DeepSeek-R1-Distill-Qwen-14B, es una versión destilada de DeepSeek-R1, basada en la arquitectura Qwen 2.5 de 14 mil millones de parámetros. Fue entrenado con 800 mil muestras generadas por DeepSeek-R1 para transferir capacidades de razonamiento, especialmente en matemáticas y código. Este adaptador LoRA pretende refinar aún más esas capacidades en problemas de tipo AIME, aunque no hay evidencia pública de resultados o evaluaciones que lo confirmen.
+El problema que aborda es conocido en el ámbito del RL on-policy: algoritmos como GRPO solo pueden amplificar una señal correcta que el modelo ya posee. Si todas las muestras de un grupo son erróneas, la ventaja es cero y no hay nada que aprender. La solución habitual es un paso de SFT con soluciones de otro modelo, lo que introduce una distribución ajena. Este adaptador propone generar los ejemplos positivos con el propio modelo, condicionado a una pista que aporta el paso que le falta, y entrenar después sobre el enunciado sin pista.
 
-La relevancia de este adaptador radica en que ofrece una vía de ajuste eficiente en parámetros sobre un modelo de razonamiento ya optimizado, permitiendo a desarrolladores e investigadores adaptar el modelo a dominios específicos sin necesidad de un fine-tuning completo. Sin embargo, la falta de documentación y de métricas de evaluación limita su utilidad práctica hasta que se publiquen más detalles.
+El resultado es un experimento de intervención muy acotado: de los 6 problemas que el base falla siempre, se intentaron 4 y se resolvieron 2 (AIME II-9 tras 5 rondas y AIME I-8 tras 3 rondas), usando exclusivamente variantes isomorfas generadas programáticamente y dejando los originales como sonda held-out. Es relevante ahora como caso de estudio metodológico para investigadores que trabajan en post-entrenamiento de razonamiento matemático, no como un modelo listo para producción general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre DeepSeek-R1-Distill-Qwen-14B (base: Qwen 2.5, transformer denso) |
-| Parametros totales | No disponible (el adaptador LoRA añade un número reducido de parámetros, pero no se especifica) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base, típicamente 32 768 tokens en Qwen 2.5) |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors, sin cuantización específica) |
-| Idiomas soportados | No disponible (el modelo base soporta principalmente inglés y chino, pero no se especifica para el adaptador) |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador LoRA) |
+| Arquitectura | Transformer denso (Qwen2.5-14B) con adaptador LoRA; el base es un destilado de razonamiento de DeepSeek-R1 |
+| Parametros totales | 14.000 millones (modelo base); el adaptador LoRA añade un subconjunto reducido de parámetros entrenables (tamaño exacto no disponible) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (el base Qwen2.5-14B soporta 32.768 tokens nativos, ampliable; no confirmado para este destilado) |
+| Tipos de cuantizacion | 4-bit NF4 con doble cuantización (BitsAndBytes), documentada en la model card; otras cuantizaciones no disponibles |
+| Idiomas soportados | inglés (etiqueta `en` en la model card); resto no disponible |
+| Licencia | MIT |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); el base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El adaptador LoRA se aplica sobre DeepSeek-R1-Distill-Qwen-14B, un modelo transformer denso de 14 mil millones de parámetros derivado de Qwen 2.5. El modelo base fue destilado a partir de DeepSeek-R1 utilizando 800 mil muestras de razonamiento generadas por el propio R1, con el objetivo de transferir capacidades de razonamiento complejo, especialmente en matemáticas y código. La técnica de destilación emplea cold-start data y refuerzo posterior, según la documentación de DeepSeek.
+El modelo base es un transformer denso de tipo decoder-only con 14.000 millones de parámetros, correspondiente a la arquitectura Qwen2.5-14B, sobre el que DeepSeek aplicó destilación de razonamiento a partir de su familia R1. El adaptador es un LoRA entrenado con PEFT que se carga sobre el base sin modificar sus pesos originales, lo que reduce el repositorio a 1,1 GB frente al tamaño completo del modelo.
 
-En cuanto al adaptador, el nombre indica un entrenamiento con DPO sobre problemas AIME, pero no se proporcionan hiperparámetros, composición del dataset, número de pasos, ni detalles sobre el proceso de entrenamiento. La model card no incluye información sobre el régimen de entrenamiento (precisión mixta, optimizador, etc.). Tampoco se especifica si se aplicó alguna técnica adicional como decodificación especulativa o atención lineal. Toda la información sobre el entrenamiento del adaptador se considera no disponible.
+El entrenamiento sigue el bucle de "DPO ignition" descrito en la model card. Por cada problema se ejecutan rondas sucesivas: primero un muestreo a libro cerrado sobre variantes isomorfas sin pista (32 muestras), donde cualquier acierto se convierte en positivo autogenerado; después un muestreo condicionado a una pista que aporta el paso faltante, con reescritura de las referencias a la pista en primera persona y descarte de muestras que la citan o que no muestran la derivación; finalmente, emparejamiento de positivos contra fallos a libro cerrado y optimización con DPO más un término de verosimilitud negativa (NLL). Las rondas se repiten debilitando la pista hasta que el modelo resuelve el problema sin ella. No se usó modelo profesor externo ni soluciones escritas por humanos. Los pares de entrenamiento provienen de 8 variantes isomorfas generadas por programa por problema, con respuestas calculadas exactamente mediante `Fraction`; los enunciados originales de AIME nunca se entrenaron y se reservaron como sonda held-out.
 
 ## Capacidades
 
-- Razonamiento matemático: el adaptador está orientado a problemas de tipo AIME, por lo que se espera que mejore el rendimiento en problemas de competición matemática, aunque no hay métricas que lo confirmen.
-- Razonamiento general: hereda las capacidades de razonamiento del modelo base DeepSeek-R1-Distill-Qwen-14B, que incluyen cadenas de pensamiento y resolución de problemas complejos.
-- Generación de código: el modelo base tiene buen rendimiento en tareas de programación, y el adaptador podría mantener o mejorar estas capacidades, aunque no se ha verificado.
-- Tool calling y function calling: no se menciona soporte específico en el adaptador; el modelo base no tiene soporte nativo de tool calling documentado.
-- Capacidades multilingües: no se especifican para el adaptador; el modelo base soporta principalmente inglés y chino.
-- Modo thinking: el modelo base DeepSeek-R1-Distill-Qwen-14B es capaz de generar razonamiento explícito antes de responder, pero no se confirma si el adaptador mantiene este comportamiento.
+- Generación de texto y razonamiento matemático de cadena larga: las cadenas de pensamiento en estos problemas superan con frecuencia los 10.000 tokens.
+- Resolución de problemas de competición (AIME) con formato de respuesta final en `\boxed{}` y etiquetas think propias del modelo base.
+- Recuperación dirigida de problemas concretos previamente fallados de forma sistemática por el base, mediante el adaptador.
+- Muestreo estocástico con temperatura recomendada de 0,6 y top-p 0,95 para preservar la precisión en cadenas largas.
+- Soporte de tool calling / function calling: no documentado en la información disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado; el modelo base es de razonamiento, pero el adaptador no declara capacidades de agente.
+- Capacidades multilingües: limitadas al inglés según la etiqueta de la model card.
+- Capacidades especiales: no se declaran visión ni audio.
 
 ## Casos de uso
 
-- Resolución de problemas de competición matemática: el adaptador podría emplearse para generar soluciones paso a paso a problemas de nivel AIME, útil en plataformas educativas o de preparación de exámenes. Su entrenamiento con DPO sobre AIME sugiere una especialización en este dominio, aunque sin benchmarks no se puede garantizar la mejora.
-- Asistente de tutoría en matemáticas: integrado en un sistema de chat, el modelo podría explicar razonamientos matemáticos complejos a estudiantes, aprovechando la capacidad de razonamiento del modelo base.
-- Generación de código con razonamiento: para tareas de programación que requieren planificación y deducción lógica, el adaptador podría ofrecer soluciones más robustas que el modelo base, aunque no hay evidencia.
-- Investigación en fine-tuning eficiente: como ejemplo de adaptación LoRA sobre un modelo de razonamiento, puede servir como caso de estudio para investigadores interesados en técnicas de ajuste con pocos parámetros.
-- Prototipado rápido en entornos con recursos limitados: al ser un adaptador pequeño (0.6 GB), permite experimentar con el modelo base sin necesidad de ajustar todos los parámetros, reduciendo requisitos de hardware.
-- Evaluación de DPO en dominios específicos: el adaptador puede utilizarse para comparar el efecto de DPO frente a otros métodos de alineación en tareas matemáticas, aunque se necesitaría más documentación.
+- Investigación en post-entrenamiento de razonamiento: reproducir el bucle de DPO ignition sobre problemas que el modelo base falla siempre, usando variantes isomorfas y manteniendo los originales como sonda held-out para medir transferencia real.
+- Estudio de colapso de señal en RL on-policy: analizar por qué GRPO no aprende cuando todas las muestras de un grupo son incorrectas y comparar la alternativa de positivos autogenerados con pistas frente al SFT con profesor externo.
+- Evaluación de métodos de recuperación dirigida: medir cuántas rondas de debilitamiento de pista hacen falta para que un problema concreto pase de 0/32 a resoluble sin pista, con las variantes isomorfas como control.
+- Auditoría de benchmarks matemáticos: el adaptador documenta que el problema I-8 de `simplescaling/aime24_nofigures` está subdeterminado al eliminar la figura; sirve para validar conjuntos corregidos como `YichengWangCA/aime24-official` antes de publicar resultados.
+- Prototipado de inferencia matemática con cuantización 4-bit: el ejemplo de la model card con BitsAndBytes NF4 permite ejecutar el modelo en una sola GPU con `device_map={"": 0}`, útil para laboratorios con recursos limitados.
+- Generación de soluciones paso a paso en inglés para problemas de competición: con `max_new_tokens` de 18.500 y temperatura 0,6, el modelo produce derivaciones completas con respuesta final en `\boxed{}`, aprovechable en herramientas internas de corrección asistida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye ninguna métrica de evaluación, ni comparaciones con el modelo base u otros adaptadores. No se puede confirmar si el adaptador mejora el rendimiento en AIME o en otras tareas.
+Los únicos datos publicados son los del experimento de recuperación sobre AIME 2024, medidos como pass@32 sobre el modelo base antes del adaptador:
+
+| Problema | Base, pass@32 | Resultado con el adaptador |
+|---|---|---|
+| 2024 AIME II-9 | 0 / 32 | resuelto (5 rondas) |
+| 2024 AIME I-8 | 0 / 32 | resuelto (3 rondas) |
+| 2024 AIME II-8 | 0 / 32 | resuelto en aislamiento, pero con degradación global excesiva; no incluido en el adaptador |
+| 2024 AIME I-11 | 0 / 32 | abandonado |
+
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al ser un adaptador LoRA, la inferencia requiere cargar el modelo base completo (DeepSeek-R1-Distill-Qwen-14B) más el adaptador. El modelo base en precisión fp16 ocupa aproximadamente 28 GB de VRAM. Con cuantización (por ejemplo, 4 bits) se puede reducir a unos 8-10 GB, pero el adaptador no incluye cuantización propia.
-- GPU recomendadas: para inferencia sin cuantizar, se necesitan GPUs con al menos 32 GB de VRAM (A100, RTX 4090 con 24 GB no es suficiente en fp16, pero sí con cuantización). Con cuantización 4 bits, una RTX 3090 o RTX 4090 (24 GB) podría ser suficiente.
-- Si cabe en consumer GPU: sí, con cuantización (por ejemplo, mediante bitsandbytes o GPTQ) en GPUs de 16-24 GB, aunque el adaptador no proporciona versiones cuantizadas.
-- Opciones de despliegue: vLLM, llama.cpp, Ollama, TGI, todos compatibles con modelos base de Qwen y con adaptadores LoRA mediante PEFT. Para cargar el adaptador, se puede usar el pipeline de transformers con `peft`.
-- Latencia y throughput: no disponible. Depende del hardware y de la configuración de cuantización.
+- VRAM estimada: el ejemplo oficial carga el base en 4-bit NF4 con doble cuantización en una sola GPU; el peso en 4 bits de un modelo de 14.000 millones ronda los 8-9 GB, más overhead de activaciones y caché KV para contextos de decenas de miles de tokens.
+- GPU recomendadas: A100 40/80 GB o H100 para inferencia en bf16 sin cuantizar y cadenas de más de 10.000 tokens; RTX 4090 (24 GB) viable con cuantización 4-bit y `max_new_tokens` alto, con riesgo de quedarse corto en contextos muy largos.
+- Cabe en GPU de consumo: sí, en RTX 4090 y potencialmente en GPUs de 16 GB con cuantización agresiva, aunque el presupuesto de tokens de razonamiento puede ser el limitante real.
+- Opciones de despliegue: `transformers` + `peft` (ruta documentada), vLLM y TGI no están documentados para este adaptador; llama.cpp y Ollama requerirían conversión del adaptador a GGUF, no disponible.
+- Latencia y throughput: no disponibles. El coste dominante es la generación de cadenas de más de 10.000 tokens por problema.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para comparar este adaptador con otros modelos similares, ya que no hay datos de rendimiento ni especificaciones detalladas. Se puede comparar el modelo base con alternativas, pero el adaptador en sí no tiene métricas. Por tanto, la comparativa se limita al modelo base:
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| R1-Distill-Qwen-14B-AIME-DPO-LoRA | 14B + LoRA | no disponible | Recuperación dirigida de problemas AIME vía DPO ignition | MIT | Hugging Face, 8 descargas |
+| DeepSeek-R1-Distill-Qwen-14B (base) | 14B | 32.768 tokens (Qwen2.5 nativo) | Destilado de razonamiento de R1 | MIT | Ampliamente disponible |
+| Qwen2.5-14B-Instruct | 14B | 32.768 tokens (ampliable) | Instrucción generalista | Apache 2.0 | Ampliamente disponible |
+| Adaptadores GRPO/SFT para AIME sobre el mismo base | 14B + LoRA | depende del base | RL on-policy o SFT con profesor externo | variable | variable |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| DeepSeek-R1-Distill-Qwen-14B (base) | 14B | 32 768 | MIT (según DeepSeek) | Hugging Face |
-| Qwen 2.5 14B | 14B | 32 768 | Apache 2.0 | Hugging Face |
-| Llama 3.1 8B | 8B | 128 000 | Llama 3.1 Community License | Hugging Face |
-
-El adaptador no modifica la arquitectura base, por lo que su comparativa real dependería de los resultados en AIME, que no están disponibles.
+La comparación con alternativas de la misma categoría (adaptadores de post-entrenamiento matemático sobre R1-Distill-Qwen-14B) no está disponible con datos numéricos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos del adaptador. El modelo base puede heredar sesgos de los datos de entrenamiento de Qwen y DeepSeek, pero no se ha evaluado.
-- Riesgo de alucinación: como cualquier modelo de lenguaje, puede generar respuestas incorrectas o inventadas, especialmente en problemas matemáticos complejos si el razonamiento falla.
-- Limitaciones de contexto: la longitud de contexto no se especifica para el adaptador; se asume la del modelo base (32 768 tokens), pero no se garantiza.
-- Restricciones de licencia: la licencia del adaptador no está disponible. El modelo base DeepSeek-R1-Distill-Qwen-14B se distribuye bajo licencia MIT, pero el adaptador podría tener condiciones diferentes. Se recomienda contactar al autor antes de uso comercial.
-- Carencia de documentación: la model card está vacía en casi todos los campos, lo que impide conocer el proceso de entrenamiento, los datos utilizados y las evaluaciones. Esto dificulta la reproducibilidad y la confianza en el modelo.
-- Riesgo de sobreajuste: al estar entrenado específicamente en AIME, podría degradar el rendimiento en otras tareas fuera de ese dominio, aunque no hay evidencia.
+- El propio autor lo define como un experimento de intervención dirigida, no como una mejora general de AIME; no debe esperarse una ganancia agregada en benchmarks.
+- Solo se incluyen 2 de los 4 problemas intentados; AIME II-8 se descartó por degradación global excesiva, lo que indica riesgo de olvido catastrófico al aplicar el método.
+- El adaptador está entrenado sobre variantes isomorfas de problemas concretos; la generalización a problemas nuevos no está demostrada.
+- Las cadenas de pensamiento superan los 10.000 tokens con frecuencia: un `max_new_tokens` bajo trunca la respuesta antes del `\boxed{}` y produce falsos negativos en evaluación.
+- La temperatura debe mantenerse en 0,6; temperaturas superiores degradan gravemente la precisión en cadenas largas.
+- El problema I-8 de `simplescaling/aime24_nofigures` está subdeterminado tal como se almacena (la figura eliminada contenía la restricción de tangencia al mismo lado); evaluar sobre él sin corrección invalida los resultados.
+- Idiomas: solo inglés declarado; no hay evidencia de comportamiento en castellano.
+- Licencia MIT permite uso comercial, pero el adaptador hereda las limitaciones y sesgos del base DeepSeek-R1-Distill-Qwen-14B, no evaluados en esta ficha.
+- Riesgo de alucinación en derivaciones matemáticas: no se han publicado tasas de error ni evaluaciones de calibración.
+- Con solo 8 descargas y 0 likes, no hay validación independiente de los resultados reportados.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/YichengWangCA/R1-Distill-Qwen-14B-AIME-DPO-LoRA
-- Modelo base DeepSeek-R1-Distill-Qwen-14B: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-14B
-- Versión de unsloth del modelo base: https://huggingface.co/unsloth/DeepSeek-R1-Distill-Qwen-14B
-- Página de NVIDIA NIM para el modelo base: https://build.nvidia.com/deepseek-ai/deepseek-r1-distill-qwen-14b
-- Artículo de referencia sobre estimación de emisiones (citado en la model card): https://arxiv.org/abs/1910.09700
+- Modelo en Hugging Face: https://huggingface.co/YichengWangCA/R1-Distill-Qwen-14B-AIME-DPO-LoRA
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-14B
+- Código y reporte completo: https://github.com/wangyichengsh/dpo-ignition
+- Conjunto AIME 2024 corregido: https://huggingface.co/datasets/YichengWangCA/aime24-official
+- Conjunto con figuras (referenciado): https://huggingface.co/datasets/simplescaling/aime24_nofigures
