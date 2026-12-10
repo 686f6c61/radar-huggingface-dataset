@@ -59,67 +59,79 @@
       "task": null,
       "dataset": "IFEval",
       "metric": "Prompt Strict (%)",
-      "value": 71.72
+      "value": 67.1
     },
     {
       "task": null,
       "dataset": "IFEval",
       "metric": "Inst Strict (%)",
-      "value": 76.38
+      "value": 71.7
     },
     {
       "task": null,
-      "dataset": "HumanEval+",
-      "metric": "HumanEval pass@1 (%)",
-      "value": 91.5
+      "dataset": "IFBench",
+      "metric": "Prompt Strict (%)",
+      "value": 22.33
     },
     {
       "task": null,
-      "dataset": "HumanEval+",
-      "metric": "HumanEval+ pass@1 (%)",
-      "value": 89
-    },
-    {
-      "task": null,
-      "dataset": "MBPP+",
-      "metric": "MBPP pass@1 (%)",
-      "value": 88.6
-    },
-    {
-      "task": null,
-      "dataset": "MBPP+",
-      "metric": "MBPP+ pass@1 (%)",
-      "value": 73.8
-    },
-    {
-      "task": null,
-      "dataset": "GSM8K",
-      "metric": "Accuracy (%)",
-      "value": 93.33
+      "dataset": "IFBench",
+      "metric": "Inst Strict (%)",
+      "value": 24.71
     },
     {
       "task": null,
       "dataset": "MATH-500",
       "metric": "Accuracy (%)",
-      "value": 71.2
+      "value": 76.2
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "Accuracy (%)",
+      "value": 94.09
     },
     {
       "task": null,
       "dataset": "MGSM (ru)",
-      "metric": "Accuracy (%)",
-      "value": 80
+      "metric": "Russian Math Accuracy (%)",
+      "value": 82.8
+    },
+    {
+      "task": null,
+      "dataset": "HumanEval+",
+      "metric": "HumanEval pass@1 (%)",
+      "value": 84.1
+    },
+    {
+      "task": null,
+      "dataset": "HumanEval+",
+      "metric": "HumanEval+ pass@1 (%)",
+      "value": 79.3
+    },
+    {
+      "task": null,
+      "dataset": "MBPP+",
+      "metric": "MBPP pass@1 (%)",
+      "value": 74.1
+    },
+    {
+      "task": null,
+      "dataset": "MBPP+",
+      "metric": "MBPP+ pass@1 (%)",
+      "value": 60.3
     },
     {
       "task": null,
       "dataset": "BFCL v3 Non-Live",
-      "metric": "Non-Live Macro AST (%)",
-      "value": 67.32
+      "metric": "Non-Live Macro (%)",
+      "value": 76.15
     },
     {
       "task": null,
       "dataset": "BFCL v3 Non-Live",
-      "metric": "Non-Live Micro AST (%)",
-      "value": 71.61
+      "metric": "Non-Live Micro (%)",
+      "value": 78.63
     }
   ],
   "sources": []

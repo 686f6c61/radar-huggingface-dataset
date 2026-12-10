@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Ages of Conflict: World War Simulator by JokuPelle",
-      "url": "https://jokupelle.itch.io/ages-of-conflict",
-      "snippet": "Ages of Conflict is a versatile Map Simulation game Spawn and observe AI nations battle it out across an infinite number of worlds. …"
-    },
-    {
-      "title": "Ages of Conflict: World War Simulator - Play Online Free",
-      "url": "https://agesofconflict.org/",
-      "snippet": "The online version lets you start AI map simulations, browse several demo maps, observe wars and political changes, try a basic …"
-    },
-    {
-      "title": "Ages of Conflict - Play Simulator Games Online",
-      "url": "https://kbhgames.com/game/ages-of-conflict",
-      "snippet": "Ages of Conflict is a map simulation strategy game where you spawn AI nations and watch them fight for control across procedurally …"
-    },
-    {
-      "title": "Save 25% on Ages of Conflict: World War Simulator on Steam",
-      "url": "https://store.steampowered.com/app/2186320/Ages_of_Conflict_World_War_Simulator/",
-      "snippet": "Feb 17, 2023 · Ages of Conflict is a versatile Map Simulation game where you create and observe custom AI nations battle it out …"
-    },
-    {
-      "title": "How to Play Ages of Conflict Online",
-      "url": "https://agesofconflict.org/how-to-play",
-      "snippet": "A practical first-session guide to Ages of Conflict: choose a map, start the AI simulation, inspect nations, follow wars, and use the …"
-    }
-  ]
+  "sources": []
 }

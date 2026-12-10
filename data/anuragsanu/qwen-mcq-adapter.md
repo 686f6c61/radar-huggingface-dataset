@@ -2,98 +2,92 @@
 
 ## Resumen
 
-`anuragsanu/qwen-mcq-adapter` es un adaptador de ajuste fino publicado por el usuario anuragsanu en Hugging Face, construido sobre el modelo base Qwen/Qwen2.5-1.5B-Instruct mediante la libreria PEFT. El nombre del repositorio sugiere una especializacion en tareas de respuesta a preguntas de opcion multiple (multiple choice questions), aunque la model card no documenta ni el objetivo, ni el dataset, ni el procedimiento de entrenamiento empleado. Se trata, por tanto, de un adaptador LoRA cuyas caracteristicas concretas no estan declaradas por el autor.
+`anuragsanu/qwen-mcq-adapter` es un adaptador LoRA publicado en Hugging Face por el usuario anuragsanu, entrenado mediante supervisión fina (SFT) sobre el modelo base Qwen2.5-1.5B-Instruct. Por el nombre del repositorio y las etiquetas asociadas, el adaptador está orientado a tareas de respuesta a preguntas de opción múltiple (MCQ), un caso de uso típico de ajuste fino ligero sobre modelos instructivos pequeños.
 
-El artefacto es un adaptador, no un modelo completo: el repositorio ocupa aproximadamente 0,1 GB y contiene pesos en formato safetensors que deben cargarse junto al modelo base Qwen2.5-1.5B-Instruct (un transformer decoder-only de unos 1.500 millones de parametros). Cualquier capacidad final del sistema (contexto, idiomas, licencia de uso) depende en la practica del modelo base, ya que el adaptador no declara licencia propia ni idiomas soportados.
+El modelo base, Qwen2.5-1.5B-Instruct, es un transformer decoder-only de 1.540 millones de parámetros desarrollado por Alibaba Qwen, con una ventana de contexto nativa de 32.768 tokens y soporte multilingüe amplio. El adaptador no modifica la arquitectura del modelo base: se distribuye como pesos PEFT en formato safetensors (aproximadamente 0,2 GB de repositorio), lo que permite cargarlo junto al modelo base sin duplicar los pesos completos.
 
-Su relevancia actual es limitada: acumula 0 descargas y 0 "likes", no tiene resultados de evaluacion publicados y la model card es la plantilla por defecto de Hugging Face con la mayoria de los campos marcados como "More Information Needed". Resulta util unicamente como ejemplo de adaptador PEFT de bajo coste o como punto de partida para reproducir un ajuste fino orientado a tareas de opcion multiple.
+La relevancia de esta ficha es limitada y debe interpretarse con cautela: la model card está sin completar (todos los campos aparecen como "More Information Needed"), el repositorio acumula 18 descargas y 0 likes, y no se han publicado resultados de evaluación. Se trata, por tanto, de un experimento de ajuste fino de autor individual, no de un modelo de producción validado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base Qwen2.5-1.5B-Instruct) con adaptador LoRA entrenado mediante PEFT |
-| Parametros totales | No disponible para el adaptador (repo de ~0,1 GB). El modelo base tiene aproximadamente 1.500 millones de parametros |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No especificada para el adaptador. El modelo base Qwen2.5 soporta 32.768 tokens, ampliables a 131.072 con escalado YaRN segun la documentacion de Qwen |
-| Tipos de cuantizacion | No disponible para el adaptador. El modelo base admite cuantizacion GPTQ, AWQ, GGUF y bitsandbytes |
-| Idiomas soportados | No disponible en la ficha del adaptador. El modelo base Qwen2.5 declara soporte para 29 idiomas |
-| Licencia | No disponible. El modelo base Qwen2.5-1.5B-Instruct se distribuye bajo licencia Apache 2.0 |
-| Formato de pesos | safetensors (pesos de adaptador PEFT/LoRA) |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen2.5-1.5B-Instruct |
+| Parametros totales | 1.540 millones en el modelo base; el adaptador LoRA no declara su número de parámetros entrenables |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 32.768 tokens en el modelo base (heredada; no se especifica si el adaptador la modifica) |
+| Tipos de cuantizacion | el adaptador se distribuye en safetensors; el modelo base admite cuantizaciones estándar (GGUF, AWQ, GPTQ) según el ecosistema, aunque no se documentan en este repositorio |
+| Idiomas soportados | no disponible (el modelo base Qwen2.5 soporta múltiples idiomas, pero el adaptador no declara idiomas) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Libreria | peft 0.21.1, transformers, trl |
+| Tamano del repositorio | 0,2 GB |
+| Pipeline | text-generation |
+| Fecha de creacion / actualizacion | 2026-10-13 / 2026-10-15 |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene exclusivamente pesos de adaptador en formato PEFT (version de framework declarada: PEFT 0.14.0), pensados para inyectarse en las capas del modelo base Qwen/Qwen2.5-1.5B-Instruct. No se especifica la configuracion del adaptador: se desconocen el rango (r), el factor alpha, el dropout, las capas objetivo y si se utilizo QLoRA o LoRA en precision completa. Tampoco se documentan hiperparametros de entrenamiento, numero de pasos, tasa de aprendizaje ni regimen de precision (fp32, fp16 o bf16).
+El adaptador emplea la técnica LoRA (Low-Rank Adaptation), que congela los pesos del modelo base e inserta matrices de bajo rango en determinadas capas para ajustar el comportamiento con un coste computacional y de almacenamiento reducido. La etiqueta `sft` indica que el entrenamiento se realizó mediante supervisión fina clásica (pares instrucción-respuesta), probablemente con la librería TRL, y no mediante RLHF o DPO. El nombre del repositorio sugiere que el conjunto de datos de entrenamiento consistió en preguntas de opción múltiple con sus respuestas correctas.
 
-No hay informacion sobre el dataset de entrenamiento, su tamano, su composicion ni si se aplicaron tecnicas de alineacion posteriores (RLHF, DPO). Por el nombre del repositorio cabe inferir un ajuste orientado a tareas de eleccion multiple, pero esta hipotesis no esta confirmada por el autor. La model card incluye una referencia generica al calculador de impacto de carbono de Lacoste et al. (2019, arXiv:1910.09700), sin valores de emisiones, hardware ni horas de computo declarados.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, los hiperparámetros (rango LoRA, alpha, tasa de aprendizaje, épocas) ni el hardware empleado. La model card no documenta ninguna innovación técnica adicional más allá del ajuste fino estándar. El único dato de infraestructura declarado es la versión de PEFT utilizada (0.21.1).
 
 ## Capacidades
 
-- Generacion de texto autoregresiva, heredada del modelo base Qwen2.5-1.5B-Instruct.
-- Formato de respuesta a preguntas de opcion multiple: capacidad inferida del nombre del repositorio, no confirmada en la model card.
-- Comprension multilingue base (Qwen2.5 declara 29 idiomas), aunque el adaptador no especifica que idiomas cubre su ajuste.
-- Soporte de tool calling y function calling, heredado del modelo base Instruct.
-- Generacion de salidas estructuradas en JSON, propia de la familia Qwen2.5-Instruct.
-- Razonamiento multi-paso basico, limitado por el tamano de 1.500 millones de parametros del modelo base.
-- No hay evidencia de capacidades de vision, audio, modo "thinking" ni decodificacion especulativa especifica en este adaptador.
+- Generación de texto conversacional heredada del modelo base Qwen2.5-1.5B-Instruct.
+- Respuesta a preguntas de opción múltiple (MCQ), presumiblemente la capacidad objetivo del ajuste fino.
+- Razonamiento básico y matemáticas elementales, limitados por el tamaño de 1,5B parámetros del modelo base.
+- Generación de código a pequeña escala, según las capacidades del modelo base.
+- Soporte multilingüe heredado del modelo base (no verificado en el adaptador).
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido (etiquetas think) en el adaptador.
+- No se documenta ninguna capacidad especial adicional.
 
 ## Casos de uso
 
-- Evaluacion automatica tipo test: uso del adaptador para responder bancos de preguntas con opciones cerradas (estilo MMLU, examenes academicos o certificaciones), aprovechando el formato de eleccion multiple que sugiere el nombre del repositorio.
-- Correccion y clasificacion de respuestas en plataformas educativas: dado un enunciado y varias alternativas, el modelo selecciona la opcion correcta en lugar de generar texto libre, lo que simplifica el post-procesado.
-- Anotacion de datos a escala: clasificacion de textos en un conjunto finito de categorias reformulando la tarea como pregunta de opcion multiple, util para etiquetado debil o pre-etiquetado de corpus.
-- Clasificacion de intenciones en asistentes conversacionales: transformar las intenciones posibles en opciones (A, B, C, D) y dejar que el adaptador devuelva la etiqueta elegida.
-- Filtrado y validacion en pipelines RAG: comprobacion de si un fragmento recuperado responde a la consulta del usuario mediante una pregunta binaria o de opcion multiple, como paso de reranking.
-- Generacion y validacion de items de examen: produccion de preguntas de eleccion multiple con distractores, o validacion de la coherencia de items ya existentes.
-- Punto de partida para ajuste fino propio: al ser un adaptador PEFT ligero (menos de 0,1 GB), sirve como base para experimentar con `merge_and_unload` o para continuar el entrenamiento con un dataset propio en una unica GPU.
+- Evaluación de exámenes tipo test: el adaptador puede emplearse para responder preguntas de opción múltiple en dominios acotados, siempre que se valide previamente su precisión con un conjunto de prueba representativo. Es el caso de uso más directo según el nombre del repositorio.
+- Prototipado rápido de sistemas de tutoría: integrado sobre Qwen2.5-1.5B-Instruct, permite construir un demostrador de preguntas y respuestas educativas con un coste de inferencia bajo, adecuado para pruebas de concepto en CPU o GPU de gama media.
+- Generación de distractores y variantes de preguntas: el modelo puede producir opciones incorrectas plausibles para bancos de preguntas, útil en herramientas de creación de material didáctico.
+- Clasificación de respuestas en pipelines de anotación: con un prompt adecuado, puede usarse como componente de bajo coste para preseleccionar respuestas correctas antes de una revisión humana.
+- Experimentación académica con PEFT: sirve como ejemplo reproducible de ajuste fino LoRA sobre un modelo instructivo pequeño para cursos o talleres de aprendizaje automático.
+- Inferencia en entornos con recursos limitados: al requerir únicamente el modelo base de 1,5B más un adaptador de 0,2 GB, puede desplegarse en GPUs de consumo para tareas de clasificación o generación breve.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye seccion de evaluacion cumplimentada (todos los campos aparecen como "More Information Needed"), no hay resultados de MMLU, HumanEval, GSM8K ni de ninguna otra prueba, y tampoco existen tablas comparativas publicadas por el autor.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de evaluación, y no se dispone de datos sobre precisión en tareas MCQ, MMLU, HumanEval ni GSM8K para este adaptador.
 
 ## Requisitos de hardware
 
-- El adaptador en si ocupa aproximadamente 0,1 GB, por lo que su almacenamiento y carga son triviales; el coste real lo determina el modelo base.
-- Inferencia con el modelo base en fp16: en torno a 3-3,5 GB de VRAM solo para pesos, mas memoria para cache KV (dependiente de la longitud de contexto utilizada).
-- Inferencia cuantizada a 8 bits: aproximadamente 1,5-2 GB de VRAM; a 4 bits (GGUF Q4 o bitsandbytes NF4): en torno a 1-1,5 GB.
-- Cabe sin problemas en GPU de consumo: RTX 3060 12 GB, RTX 4060 8 GB, RTX 4070, RTX 4090, e incluso en GPUs de 4-6 GB si se usa cuantizacion de 4 bits.
-- Despliegue del modelo base: vLLM, TGI, llama.cpp u Ollama para los pesos del modelo; el adaptador LoRA requiere cargarse con PEFT (`PeftModel.from_pretrained`) o fusionarse previamente con `merge_and_unload` para exportarlo a GGUF.
-- No se dispone de datos de latencia ni de throughput medidos para este adaptador.
+- VRAM estimada para inferencia: aproximadamente 3-4 GB en fp16 para el modelo base de 1,5B más el adaptador; en cuantización de 4 bits (GGUF Q4) puede reducirse a unos 1,5-2 GB, aunque el adaptador LoRA debe fusionarse o cargarse en precisión compatible.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16 (RTX 3050, RTX 4060, T4); para mayor throughput, A10G, L4 o A100.
+- Cabe en GPU de consumo: sí, en la mayoría de tarjetas modernas con 4 GB o más de VRAM.
+- Opciones de despliegue: transformers con PEFT para cargar el adaptador; llama.cpp u Ollama tras fusionar el adaptador con el modelo base y convertir a GGUF; vLLM con soporte de adaptadores LoRA (multi-LoRA) para servir varias variantes.
+- Latencia y throughput estimados: no disponibles; dependerán del hardware y de la cuantización. Para un modelo de 1,5B en una RTX 4090 se esperan decenas de tokens por segundo, pero no se ha medido en este repositorio.
 
 ## Comparativa con modelos similares
 
-El adaptador no puede compararse en rendimiento porque no publica evaluaciones. La comparacion se limita a las caracteristicas de catalogo del modelo base y de alternativas de tamano similar en la misma categoria (modelos instruct pequenos).
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| anuragsanu/qwen-mcq-adapter | 1,5B (base) + LoRA | 32.768 (base) | Adaptador LoRA para MCQ | no disponible | Hugging Face, 18 descargas |
+| Qwen/Qwen2.5-1.5B-Instruct | 1,5B | 32.768 | Modelo instructivo completo | Apache 2.0 (según el modelo base) | Hugging Face, ampliamente usado |
+| meta-llama/Llama-3.2-1B-Instruct | 1,2B | 128.000 | Modelo instructivo completo | Llama 3.2 Community License | Hugging Face, muy usado |
+| google/gemma-2-2b-it | 2,6B | 8.192 | Modelo instructivo completo | Gemma Terms of Use | Hugging Face, muy usado |
 
-| Modelo | Parametros | Contexto | Licencia | Tipo |
-|---|---|---|---|---|
-| anuragsanu/qwen-mcq-adapter (sobre Qwen2.5-1.5B-Instruct) | ~1,5 B (base) | No disponible en el adaptador; 32.768 en el base | No disponible (base Apache 2.0) | Adaptador LoRA |
-| Qwen/Qwen2.5-1.5B-Instruct | ~1,5 B | 32.768 (ampliable a 131.072 con YaRN) | Apache 2.0 | Modelo instruct completo |
-| Qwen/Qwen3-8B | 8 B | No verificado en la informacion disponible | No disponible en la informacion proporcionada | Modelo instruct completo |
-| Otros modelos instruct de tamano similar (SmolLM2, Gemma 2, Phi-3) | 1,7-3,8 B | No disponible | No disponible | Modelo instruct completo |
-
-No hay datos de benchmarks que permitan una comparacion cuantitativa con alternativas.
+El adaptador no aporta un modelo nuevo comparable en capacidad, sino una especialización sobre Qwen2.5-1.5B-Instruct. Frente a los modelos completos de la tabla, su ventaja es el bajo coste de almacenamiento y la posibilidad de combinarlo con el base; su desventaja es la ausencia de evaluación publicada y de licencia declarada.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: no hay informacion sobre datos de entrenamiento, hiperparametros, objetivo ni evaluacion, lo que impide auditar el modelo.
-- Licencia no declarada: no se puede confirmar que el uso comercial del adaptador este permitido, aunque el modelo base sea Apache 2.0.
-- Riesgo de sobreajuste al formato de eleccion multiple: si el ajuste se hizo sobre un unico dataset, el rendimiento fuera de ese dominio puede degradarse significativamente.
-- Riesgo de alucinacion inherente al modelo base de 1.500 millones de parametros, especialmente en tareas de razonamiento, matematicas y conocimiento factual extenso.
-- Capacidad limitada por el tamano: un modelo de 1,5 B tiene menor precision en razonamiento multi-paso y codigo que modelos de 7 B o superiores.
-- Sesgos desconocidos: no se documenta ninguna evaluacion de sesgo ni la composicion del dataset, por lo que se heredan los sesgos del corpus de Qwen2.5 sin mitigacion conocida.
-- Idiomas no declarados: se desconoce si el ajuste mantiene el soporte multilingue del modelo base o si lo ha reducido a un unico idioma.
-- Sin senal de adopcion de la comunidad: 0 descargas y 0 "likes" en el momento de la consulta, sin issues ni validacion externa.
-- Fecha de creacion anomala en los metadatos (13 de octubre de 2026) y actualizacion ocho minutos despues, lo que sugiere un artefacto de prueba mas que un modelo mantenido.
-- Para produccion: no se recomienda su despliegue sin una evaluacion propia previa sobre el dominio objetivo.
+- La model card está completamente sin completar: no hay información sobre datos de entrenamiento, hiperparámetros, evaluación ni uso previsto.
+- No se declara licencia, lo que impide determinar si el uso comercial está permitido; debe contactarse con el autor o asumir que no hay garantías.
+- No se declaran idiomas soportados; el comportamiento multilingüe del adaptador es desconocido aunque el base sea multilingüe.
+- Riesgo de alucinación inherente a un modelo de 1,5B parámetros, especialmente en preguntas de opción múltiple con opciones plausibles.
+- El ajuste fino sobre MCQ puede degradar capacidades generales del modelo base (olvido catastrófico), algo no evaluado.
+- Sesgos heredados del modelo base y del dataset de ajuste, no documentados.
+- Repositorio con muy poca tracción (18 descargas, 0 likes) y sin mantenimiento documentado; no recomendable para producción sin validación propia.
+- No se documenta soporte de tool calling ni de agentes; no debe asumirse que el adaptador los conserva.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/anuragsanu/qwen-mcq-adapter
+- Hugging Face: https://huggingface.co/anuragsanu/qwen-mcq-adapter
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Documentacion de Qwen: https://qwen.readthedocs.io/
-- Repositorio de la familia Qwen en Hugging Face: https://huggingface.co/Qwen/models
-- Qwen3-8B en Hugging Face: https://huggingface.co/Qwen/Qwen3-8B
-- Articulo citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculador de impacto de carbono: https://mlco2.github.io/impact
-- Pagina de Qwen en Alibaba Cloud: https://www.alibabacloud.com/en/campaign/qwen-ai-landing-page
-- OpenAdapter (mencionado en la busqueda, no relacionado con este adaptador): https://openadapter.dev/
+- Paper de PEFT/LoRA referenciado en las etiquetas: https://arxiv.org/abs/1910.09700
+- Librería PEFT: https://github.com/huggingface/peft
+- Librería TRL: https://github.com/huggingface/trl

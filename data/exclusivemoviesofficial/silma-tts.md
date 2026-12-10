@@ -2,92 +2,89 @@
 
 ## Resumen
 
-SILMA TTS v1 es un modelo de síntesis de voz (text-to-speech) bilingüe arabe-ingles de 150 millones de parametros, desarrollado por SILMA AI. Se construye sobre la arquitectura de difusion F5-TTS y fue preentrenado desde cero con decenas de miles de horas de datos publicos y propietarios. Su proposito es ofrecer sintesis de voz de alta fidelidad con clonacion de voz instantanea en un paquete ligero, pensado para entornos con recursos limitados y para uso tanto de investigacion como comercial.
+SILMA TTS v1 es un modelo de síntesis de voz (text-to-speech) bilingüe árabe/inglés desarrollado por SILMA AI. Con 150 millones de parámetros, está construido sobre la arquitectura de difusión F5-TTS y fue preentrenado desde cero con decenas de miles de horas de datos públicos y propietarios. El repositorio analizado es una recopia de los pesos originales publicada por EXCLUSIVE MOVIES LTD, que declara no haber entrenado, ajustado ni modificado el modelo; los ficheros de pesos son idénticos byte a byte a los del repositorio fuente.
 
-El modelo destaca por su reducido tamano (150M parametros), su soporte nativo de arabe fusha/MSA con diacritizacion completa (tashkeel) y su licencia Apache 2.0, poco habitual en el espacio de TTS de calidad. Con un factor de tiempo real (RTF) de aproximadamente 0,12 en una RTX 4090, esta orientado a aplicaciones de baja latencia y despliegue en produccion.
+El modelo resuelve la síntesis de voz de alta fidelidad con clonación instantánea de voz a partir de menos de 8 segundos de audio de referencia, y destaca por su soporte nativo de árabe con diacritización completa (tashkeel), lo que permite un control preciso de la pronunciación. Su tamaño reducido y su baja latencia (RTF aproximado de 0,12 en una RTX 4090) lo hacen adecuado para aplicaciones en tiempo real y entornos con recursos limitados.
 
-La relevancia actual radica en la escasez de modelos TTS abiertos con buen rendimiento en arabe y en la posibilidad de clonar una voz con menos de 8 segundos de audio de referencia, todo ello sin restricciones comerciales derivadas de la licencia.
+La relevancia actual del modelo radica en su licencia Apache 2.0 para los pesos y MIT para el código, que permite uso comercial sin restricciones, y en su compatibilidad total con el ecosistema F5-TTS v1.1.7, lo que facilita el ajuste fino y la integración con herramientas comunitarias existentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | F5-TTS (difusion, compatible con F5-TTS v1.1.7) |
-| Parametros totales | 150M |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en), arabe (ar) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | checkpoint PyTorch (model.pt), config.yaml, vocab.txt |
+| Arquitectura | F5-TTS v1 (modelo de difusión para TTS), compatible con F5-TTS v1.1.7 |
+| Parametros totales | 150 millones |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés y árabe (árabe fusha/MSA con soporte de tashkeel) |
+| Licencia | Apache 2.0 (pesos) y MIT (código) |
+| Formato de pesos | No disponible (repo de 2,6 GB; el autor menciona shards de pesos y vocabulario vocab.txt, sin detallar formato) |
 
 ## Arquitectura y entrenamiento
 
-SILMA TTS se basa en la arquitectura de difusion de F5-TTS, un enfoque de sintesis de voz no autorregresivo que genera audio mediante un proceso de difusion condicionado por texto. El modelo es 100% compatible con F5-TTS v1.1.7, lo que permite reutilizar el codigo de entrenamiento, las herramientas y el ecosistema de la comunidad de F5-TTS. Fue preentrenado desde cero con decenas de miles de horas de datos publicos y propietarios de alta calidad.
+SILMA TTS v1 se basa en la arquitectura de difusión de F5-TTS, un enfoque de generación de voz que modela la síntesis como un proceso de eliminación de ruido iterativo. El modelo fue preentrenado desde cero (no es un ajuste fino de un modelo previo) utilizando decenas de miles de horas de datos de audio públicos y propietarios de alta calidad. La model card no detalla el número exacto de tokens, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-El modelo incorpora normalizacion de texto mediante NeMo Text Processing y soporte completo de diacritizacion arabe (tashkeel), lo que mejora la precision de pronunciacion en contextos ambiguos. La clonacion de voz se realiza con audio de referencia de menos de 8 segundos, y el texto de referencia puede proporcionarse o transcribirse automaticamente en el momento de la inferencia. No se detallan en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+Una innovación destacable es la inclusión de normalización de texto mediante NeMo Text Processing y el soporte completo de diacritización árabe (tashkeel), que permite generar pronunciaciones precisas según el contexto. El modelo es 100% compatible con F5-TTS v1.1.7, lo que significa que se puede reutilizar el ecosistema de herramientas de entrenamiento y ajuste fino de ese proyecto, incluyendo un script de ajuste fino parcheado que sobrescribe la configuración base de F5TTS_v1_Base.
 
 ## Capacidades
 
-- Sintesis de voz de alta fidelidad en arabe e ingles.
-- Clonacion de voz instantanea con menos de 8 segundos de audio de referencia.
-- Soporte nativo de arabe fusha/MSA con y sin diacriticos (tashkeel).
-- Normalizacion de texto mediante NeMo Text Processing.
-- Baja latencia, con RTF aproximado de 0,12 en GPU RTX 4090.
-- Generacion de audio a partir de texto con control de velocidad (parametro speed).
-- Posibilidad de transcribir automaticamente el audio de referencia si no se proporciona el texto.
-- No se documentan capacidades de tool calling, agentes, vision ni audio de entrada mas alla de la referencia de voz.
+- Generación de voz de alta fidelidad a partir de texto en inglés y árabe.
+- Clonación instantánea de voz con menos de 8 segundos de audio de referencia.
+- Soporte de árabe fusha/MSA con diacritización completa (tashkeel) para control preciso de la pronunciación.
+- Normalización de texto integrada mediante NeMo Text Processing.
+- Baja latencia optimizada para aplicaciones en tiempo real (RTF aproximado de 0,12 en RTX 4090).
+- Inferencia con o sin transcripción del audio de referencia (transcripción automática si se omite).
+- Control de velocidad de habla mediante el parámetro `speed`.
+- Interfaz Gradio para uso interactivo y API de Python para integración.
+- No se mencionan capacidades de tool calling, agentes, visión ni audio de entrada más allá de la referencia de voz.
 
 ## Casos de uso
 
-- Clonacion de voz para doblaje y localizacion: con menos de 8 segundos de audio de referencia se puede replicar una voz concreta para generar versiones en arabe e ingles de un mismo contenido, manteniendo el timbre del hablante original.
-- Lectura de textos largos en arabe con diacriticos: el soporte de tashkeel permite generar pronunciaciones precisas en contenido religioso, educativo o literario donde la vocalizacion es critica.
-- Asistentes de voz de baja latencia: con un RTF de 0,12 en RTX 4090, el modelo es adecuado para respuestas habladas en tiempo casi real dentro de aplicaciones conversacionales.
-- Accesibilidad y lectura de pantalla: sintesis de voz natural para convertir articulos, documentos o notificaciones en audio en ingles y arabe, con un modelo ligero que puede ejecutarse en entornos con recursos limitados.
-- Generacion de audiolibros y podcasts: produccion de narraciones con una voz clonada consistente a lo largo de horas de contenido, usando el audio de referencia del narrador.
-- Prototipado e investigacion en TTS: al ser compatible con F5-TTS v1.1.7, sirve como punto de partida para fine-tuning con datasets propios y para experimentacion academica sin restricciones de licencia.
-- Sistemas de atencion al cliente con voz: generacion de respuestas habladas personalizadas con la voz de la marca en entornos de call center o IVR, en ingles y arabe.
+- **Atención al cliente automatizada en árabe e inglés**: el modelo puede generar respuestas de voz naturales en ambos idiomas con clonación de la voz corporativa a partir de una muestra corta, adecuado para sistemas de IVR y asistentes telefónicos gracias a su baja latencia.
+- **Locución y doblaje de contenido multimedia**: con clonación instantánea de voz y soporte de tashkeel, se puede generar narración en árabe fusha para vídeos, audiolibros o cursos, manteniendo la voz del locutor original.
+- **Accesibilidad y lectura de textos**: integración en aplicaciones de lectura en voz alta para personas con discapacidad visual, con la ventaja de un modelo ligero de 150M parámetros que puede ejecutarse en hardware modesto.
+- **Generación de audio para asistentes de voz embebidos**: el tamaño reducido y el RTF bajo permiten desplegar el modelo en dispositivos con GPU de gama media o incluso en entornos con recursos limitados, generando respuestas de voz en tiempo real.
+- **Prototipado rápido de interfaces de voz**: gracias a la compatibilidad con F5-TTS v1.1.7 y a la interfaz Gradio incluida, los equipos pueden iterar rápidamente en el diseño de experiencias de voz sin necesidad de infraestructura pesada.
+- **Investigación en síntesis de voz árabe**: el modelo sirve como base para experimentos de ajuste fino en dialectos árabes o estilos de habla específicos, aprovechando el ecosistema de entrenamiento de F5-TTS y la licencia permisiva.
+- **Localización de contenido educativo**: generación de material audio en árabe e inglés con pronunciación controlada mediante diacríticos, útil para plataformas de aprendizaje de idiomas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento proporcionado es el RTF (factor de tiempo real) de aproximadamente 0,12 medido en una GPU RTX 4090, que indica que el modelo genera audio unas 8 veces mas rapido que el tiempo real en ese hardware.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 150M parametros el modelo es muy ligero y cabe holgadamente en GPUs de consumo.
-- GPU recomendadas: RTX 4090 para el RTF reportado de 0,12; el reducido tamano permite su uso en GPUs de gama media y en CPU, aunque no se documentan latencias para estos casos.
-- Cabe en GPU de consumo: si, por su tamano de 150M parametros y un repositorio de 2,6 GB.
-- Opciones de despliegue: libreria propia `silma-tts` (pip), aplicacion Gradio (`silma-tts-app`), integracion con el pipeline de entrenamiento de F5-TTS v1.1.7. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a un modelo de difusion TTS.
-- Latencia y throughput: RTF aproximado de 0,12 en RTX 4090; no se proporcionan mas cifras.
+- **VRAM estimada para inferencia**: no disponible de forma explícita; con 150M parámetros, el modelo es ligero y probablemente quepa en GPUs de consumo con 4-8 GB de VRAM, pero no se confirma en la model card.
+- **GPU recomendadas**: RTX 4090 (el autor reporta RTF aproximado de 0,12 en esta GPU). No se detallan otras GPU.
+- **¿Cabe en GPU de consumo?**: sí, por su tamaño de 150M parámetros y su orientación a entornos de bajos recursos, aunque no se especifican modelos concretos.
+- **Opciones de despliegue**: API de Python (`silma_tts.api.SilmaTTS`), interfaz Gradio (`silma-tts-app`), instalación vía pip (`pip install silma-tts`) o desde el repositorio de GitHub. Compatible con el ecosistema F5-TTS v1.1.7.
+- **Latencia y throughput**: RTF aproximado de 0,12 en RTX 4090, lo que indica que genera audio unas 8 veces más rápido que tiempo real en ese hardware. No se proporcionan cifras de throughput adicionales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Licencia | Clonacion de voz | Notas |
-|---|---|---|---|---|---|
-| SILMA TTS v1 | 150M | en, ar | Apache 2.0 | Si (<8 s) | Basado en F5-TTS, RTF 0,12 en RTX 4090 |
-| F5-TTS | no disponible | en, zh (segun proyecto base) | no disponible | Si | Arquitectura base sobre la que se construye SILMA TTS |
-| Alternativas TTS abiertas | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+No se dispone de datos de benchmarks ni de comparativas directas en la información proporcionada. Como referencia cualitativa, el modelo se posiciona frente a otros TTS ligeros bilingües, pero no se han publicado métricas comparativas en la model card.
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos alternativos en la informacion proporcionada para establecer una comparativa cuantitativa fiable.
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SILMA TTS v1 | 150M | No disponible | Árabe, inglés | Apache 2.0 (pesos), MIT (código) | Hugging Face, GitHub, pip |
+| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Solo soporta dos idiomas (ingles y arabe); no hay soporte documentado para castellano ni otras lenguas.
-- Riesgo de alucinacion y artefactos en la sintesis, habitual en modelos de difusion TTS, especialmente con textos largos o fuera de dominio.
-- La clonacion de voz plantea riesgos de uso indebido (suplantacion de identidad, deepfakes); la licencia permisiva no exime de responsabilidad etica y legal en el uso del modelo.
-- No se documentan sesgos especificos del dataset de entrenamiento, pero al usar datos publicos y propietarios puede heredar sesgos de acento, genero o registro.
-- No se especifican limitaciones de longitud de contexto ni de texto de entrada; conviene validar el comportamiento con entradas largas.
-- La licencia Apache 2.0 permite uso comercial, pero el autor remite a sus modelos comerciales para casos avanzados; conviene revisar los terminos del proyecto F5-TTS subyacente.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que la validacion por parte de la comunidad es practicamente inexistente.
-- La fecha de creacion indicada (2026-12-06) resulta anomala y conviene verificarla antes de confiar en metadatos temporales.
+- **Sesgos conocidos**: no se documentan sesgos específicos en la model card; al entrenarse con datos públicos y propietarios, puede heredar sesgos de pronunciación o estilo presentes en esos corpus.
+- **Riesgo de alucinación**: como modelo generativo de audio, puede producir artefactos o pronunciaciones incorrectas, especialmente en textos con diacríticos ambiguos o en palabras fuera del dominio de entrenamiento.
+- **Limitaciones de contexto o idioma**: solo soporta inglés y árabe; no se especifica la longitud máxima de texto de entrada. El rendimiento en dialectos árabes distintos del fusha/MSA no está documentado.
+- **Restricciones de licencia**: los pesos son Apache 2.0 y el código MIT, lo que permite uso comercial, pero el repositorio analizado es una copia no oficial; se recomienda consultar el repositorio fuente para la atribución y los términos exactos.
+- **Caveat para producción**: el repositorio de ExclusiveMoviesOfficial no ha sido entrenado ni evaluado por esa organización; las afirmaciones de rendimiento son de los autores originales. La fecha de creación del repositorio (2026-12-06) y la actualización (2026-12-09) indican que es una copia reciente, pero se desconoce si el modelo fuente sigue mantenido.
+- **Formato de pesos no especificado**: no se detalla si los pesos están en safetensors, GGUF u otro formato, lo que puede afectar a la integración con herramientas de despliegue.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/silma-tts
+- Repositorio en Hugging Face (copia): https://huggingface.co/ExclusiveMoviesOfficial/silma-tts
+- Repositorio fuente original: https://huggingface.co/silma-ai/silma-tts
 - Repositorio GitHub: https://github.com/SILMA-AI/silma-tts
-- Demo en HF Space: https://huggingface.co/spaces/silma-ai/silma-tts-v1-demo
-- Web del desarrollador: https://silma.ai
-- Modelos comerciales: https://silma.ai/arabic-text-to-speech
-- Proyecto base F5-TTS: https://github.com/SWivid/F5-TTS
-- Release F5-TTS v1.1.7: https://github.com/SWivid/F5-TTS/releases/tag/1.1.7
-- Guia de entrenamiento F5-TTS: https://github.com/SWivid/F5-TTS/tree/main/src/f5_tts/train
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/silma-ai/silma-tts-v1-demo
+- Página comercial de SILMA AI: https://silma.ai/arabic-text-to-speech
+- Repositorio F5-TTS (v1.1.7): https://github.com/SWivid/F5-TTS/releases/tag/1.1.7
+- Documento de procedencia de la copia: https://huggingface.co/ExclusiveMoviesOfficial/silma-tts/blob/main/MODEL_CARD_EXCLUSIVE_MOVIES.md

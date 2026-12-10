@@ -2,110 +2,106 @@
 
 ## Resumen
 
-simcse-sup-snli100k es un modelo de embeddings de frases publicado por la usuaria karimepachecog en Hugging Face. Se trata de un SentenceTransformer construido sobre un encoder tipo BERT que proyecta oraciones y parrafos a un espacio vectorial denso de 768 dimensiones, con similitud coseno como metrica de comparacion. El nombre del repositorio sugiere un entrenamiento con el esquema SimCSE supervisado sobre un subconjunto de 100.000 pares derivados del corpus SNLI (entailment como positivos, contradiction como negativos duros), aunque la model card del autor no declara explicitamente ni el dataset ni el modelo base.
+simcse-sup-snli100k es un modelo de embeddings de frases (sentence embeddings) desarrollado por karimepachecog, entrenado mediante SimCSE supervisado a partir de `bert-base-uncased`. Su proposito es convertir oraciones en vectores densos de 768 dimensiones utiles para tareas de similitud semantica, recuperacion de informacion y clustering de texto. El modelo se publica como ejercicio academico (etiquetado como "U2T02") y no pretende sustituir a los checkpoints oficiales de SimCSE.
 
-El modelo no es generativo: es un encoder de representacion pensado para similitud semantica, busqueda semantica, mineria de parafrasis, clasificacion y clustering. Su huella es muy reducida (109.482.240 parametros, 0,4 GB de repositorio), lo que lo hace desplegable en CPU y en cualquier GPU de consumo. La longitud maxima de secuencia es de solo 128 tokens, una ventana muy corta que limita su uso en documentos largos.
+Arquitectonicamente es un transformer encoder BERT-base con 109.482.240 parametros (aproximadamente 110 M), sin parametros activos por ser un modelo denso. El entrenamiento emplea un subconjunto de 100.000 registros de SNLI, con 33.351 pares de entailment y negativos duros de contradiccion en el 28,4% de los casos. La longitud maxima de secuencia durante el entrenamiento es de solo 32 tokens, lo que condiciona su uso a frases cortas.
 
-Es relevante como ejemplo de modelo de embeddings ligero y de bajo coste, adecuado para prototipos, pipelines de recuperacion densa a pequena escala y tareas de similitud de frases cortas. En el momento de la consulta acumula 0 descargas y 0 likes, por lo que no cuenta con validacion de la comunidad ni resultados de evaluacion publicados.
+Es relevante como referencia practica de como entrenar un modelo SimCSE supervisado con recursos modestos (una unica Tesla T4 de 14,6 GB) y como ejemplo de las diferencias entre replicar el paper y obtener resultados equivalentes: alcanza un Spearman de 74,73 en el test de STS-B, por debajo de los checkpoints publicados por los autores originales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SentenceTransformer sobre BertModel (encoder transformer tipo BERT) con capas de pooling y densa |
+| Arquitectura | Transformer encoder (BERT-base, 12 capas, 768 dimensiones ocultas, 12 cabezas de atencion) |
 | Parametros totales | 109.482.240 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 128 tokens (maximum sequence length declarada) |
-| Tipos de cuantizacion | no disponible (no se documentan variantes cuantizadas; al ser un encoder pequeno es compatible con tecnicas estandar de cuantizacion dinamica fuera del repositorio) |
-| Idiomas soportados | no disponible (no declarados por el autor) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (libreria sentence-transformers) |
-| Dimension de salida | 768 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 512 tokens (limite de BERT-base); entrenado con max_length de 32 |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32; compatible con cuantizacion estandar de sentence-transformers/transformers) |
+| Idiomas soportados | ingles (encoder uncased) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
+| Dimension del embedding | 768 |
+| Pooling en test | CLS token |
 | Funcion de similitud | similitud coseno |
-| Pooling | CLS |
-| Modulo denso | 768 -> 768 con bias y activacion Tanh |
-| Modalidad | texto |
+| Modelo base | google-bert/bert-base-uncased |
+| Dataset de entrenamiento | stanfordnlp/snli (subconjunto de 100k registros) |
 | Tamano del repositorio | 0,4 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura, tal como la declara la propia model card, es una cadena de tres modulos de SentenceTransformers: un Transformer de tipo feature-extraction cuya arquitectura interna es BertModel y que devuelve el `last_hidden_state`; una capa de Pooling que toma el token CLS y produce un vector de 768 dimensiones; y una capa Dense de 768 a 768 con bias y activacion Tanh aplicada sobre el embedding de frase. El recuento de parametros de los safetensors (109.482.240) coincide exactamente con el de un encoder BERT-base de 12 capas, 768 de hidden y vocabulario de 30.522 tokens, lo que apunta a ese tamano de base, si bien el autor no lo confirma.
+El modelo sigue la receta de SimCSE supervisado (Gao, Yao y Chen, 2021) sobre un encoder BERT-base estandar. En entrenamiento se usa pooling CLS mas la MLP del pooler de BERT; en inferencia se usa unicamente el token CLS. La funcion de perdida es la de SimCSE supervisado con temperatura 0,05, batch size 128, learning rate 5e-5, 3 epocas, dropout 0,1 y semilla 42, optimizada con AdamW (weight decay 0,0, warmup ratio 0,0, decaimiento lineal). Se emplearon negativos duros de contradiccion en 9.488 de los 33.351 pares supervisados (28,4%); en el resto se enmascaran.
 
-En cuanto al entrenamiento, la model card no especifica dataset, numero de tokens, composicion ni si hubo etapas de RLHF o DPO (no aplicables a un modelo de embeddings). El unico indicio disponible es el propio nombre del repositorio, `simcse-sup-snli100k`, que sugiere el marco SimCSE en su variante supervisada descrito en el paper de Gao et al. (EMNLP 2021): aprendizaje contrastivo que usa pares de implicacion (entailment) como positivos y pares de contradiccion como negativos duros, en este caso sobre una muestra de 100.000 pares vinculada a SNLI. Esta correspondencia no esta verificada por el autor y debe tratarse como inferencia a partir del nombre.
-
-No se documenta ninguna innovacion tecnica adicional (atencion lineal, decodificacion especulativa, Matryoshka, cuantizacion binaria, etc.). Las versiones de framework declaradas son Python 3.13.15, Sentence Transformers 5.7.0, Transformers 5.17.0, PyTorch 2.11.0+cu130, Accelerate 1.15.0, Datasets 4.8.5 y Tokenizers 0.23.2.
+Los datos proceden de un subconjunto compartido de 100.000 registros de SNLI, no del conjunto Wikipedia ni del SNLI+MNLI del paper original. El conjunto no supervisado contiene 165.529 oraciones unicas de SNLI y el supervisado 33.351 pares de entailment. El learning rate se reajusto sobre el split de desarrollo de STS-B para el batch de 128 (1e-5 obtuvo 74,28; 3e-5 obtuvo 76,67; 5e-5 obtuvo 78,04). El entrenamiento se ejecuto en una Tesla T4 de 14,6 GB.
 
 ## Capacidades
 
-- Generacion de embeddings de frases y parrafos en un espacio denso de 768 dimensiones con similitud coseno.
-- Similitud textual semantica (semantic textual similarity) entre pares de oraciones o fragmentos cortos.
-- Busqueda semantica y recuperacion densa: indexacion de vectores y consulta por vecino mas cercano.
-- Mineria de parafrasis: deteccion de oraciones con significado equivalente dentro de un corpus.
-- Clasificacion de texto mediante el uso de los embeddings como caracteristicas de entrada a un clasificador posterior (feature-extraction).
-- Clustering y agrupamiento semantico de oraciones.
-- Extraccion de caracteristicas (feature-extraction) para pipelines posteriores.
-- Compatibilidad declarada con Text Embeddings Inference (tag `text-embeddings-inference`) y con endpoints compatibles (tag `endpoints_compatible`).
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision, audio, tool calling ni capacidades de agente.
+- Generacion de embeddings de frases en ingles para similitud semantica y recuperacion densa.
+- Extraccion de caracteristicas (feature extraction) a nivel de oracion mediante el token CLS.
+- Calculo de similitud coseno entre pares de oraciones, con soporte nativo en `sentence-transformers`.
+- Deteccion de relaciones de entailment y contradiccion derivada del entrenamiento con SNLI (uso indirecto, no como clasificador NLI).
+- Compatible con Text Embeddings Inference (TEI) y con endpoints compatibles de Hugging Face.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo thinking.
+- Capacidad multilingue: no disponible; solo ingles.
 
 ## Casos de uso
 
-- Busqueda semantica en bases de conocimiento internas: indexar titulos, preguntas frecuentes o descripciones cortas como vectores de 768 dimensiones y recuperar el documento mas similar a una consulta del usuario mediante similitud coseno. Adecuado por su tamano reducido y coste bajo de inferencia, con la limitacion de que cada fragmento no debe superar 128 tokens.
-- Deduplicacion de registros y catalogo: comparar embeddings de nombres de producto, titulares o descripciones breves para detectar entradas duplicadas o casi identicas en una base de datos. La mineria de parafrasis es precisamente una de las tareas para las que se entreno el esquema SimCSE.
-- Moderacion y agrupacion de tickets de soporte: proyectar el asunto de cada ticket a un vector, agruparlos por similitud y enrutar automaticamente los casos recurrentes al equipo correspondiente sin necesidad de un LLM generativo.
-- Clasificacion de intenciones en un asistente conversacional: usar los embeddings como entrada de un clasificador ligero (regresion logistica o un MLP pequeno) para asignar intenciones a mensajes cortos de usuario, con latencias de milisegundos y sin GPU dedicada.
-- Recuperacion para sistemas RAG de bajo presupuesto: actuar como retriever denso sobre un corpus de fragmentos cortos en un pipeline de generacion aumentada, dejando la generacion a un modelo aparte. Es una pieza economica y sustituible dentro de la arquitectura.
-- Deteccion de plagio o similitud entre respuestas: en plataformas educativas, comparar la respuesta de un alumno con respuestas de referencia o con las de otros alumnos mediante similitud coseno de embeddings.
-- Analisis de encuestas y feedback abierto: agrupar respuestas cortas de cuestionarios por temas emergentes y medir la similitud entre comentarios para resumir opiniones por clusters.
-- Filtrado previo en pipelines de datos: descartar pares de oraciones casi identicas antes de alimentar un corpus de entrenamiento o de evaluacion, reduciendo redundancia.
+- Busqueda semantica en documentacion tecnica en ingles: indexar fragmentos cortos (titulos, bullets, parrafos de menos de 32 tokens) y recuperar por similitud coseno. Adecuado por su naturaleza densa y su bajo coste de inferencia (110 M de parametros).
+- Deduplicacion de registros en pipelines de datos: comparar embeddings de campos cortos (nombres de producto, titulos de articulos) para detectar duplicados con un umbral de similitud coseno.
+- Clustering de tickets de soporte: agrupar incidencias por similitud semantica de la primera frase del ticket, aprovechando que el modelo esta entrenado con frases cortas y concretas.
+- Filtrado de pares en anotacion de datos: usar el modelo como pre-filtro para priorizar pares de oraciones candidatos a entailment antes de la revision humana, dado su entrenamiento con SNLI.
+- Clasificacion zero-shot ligera mediante prototipos: calcular el embedding de cada clase y asignar la etiqueta de mayor similitud coseno al embedding de la consulta, en escenarios con pocas clases y frases cortas.
+- Evaluacion comparativa de recetas de embeddings: servir como baseline reproducible (semilla 42, hiperparametros documentados) para experimentos academicos sobre SimCSE con recursos limitados.
+- Recuperacion aumentada (RAG) en dominios con consultas cortas: como retriever de primera etapa en ingles, siempre que los fragmentos indexados no superen la longitud de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MTEB, STS, MMLU ni de ninguna otra evaluacion, y el repositorio no registra descargas ni validacion externa. El unico dato numerico de rendimiento presente es el ejemplo de similitud coseno incluido en la propia model card para tres frases de demostracion (0,9236 entre las dos frases sobre el tiempo y 0,4180 / 0,4512 frente a la frase sobre el estadio), que no constituye una evaluacion formal.
+| Benchmark | Split | Metrica | Resultado |
+|---|---|---|---|
+| STS-B | dev | Spearman x100 (coseno, sin regresor) | 78,04 |
+| STS-B | test | Spearman x100 (coseno, sin regresor) | 74,73 |
+| STS-B (alignment) | test (gold >= 4) | Alignment | 0,1358 |
+| STS-B (uniformity) | test (t=2) | Uniformity | -2,4729 |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de generacion en la informacion disponible; el modelo no es generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en fp32 los pesos ocupan aproximadamente 0,42 GB y en fp16 aproximadamente 0,21 GB; el consumo total depende del tamano de lote y de la longitud de las secuencias, pero es inferior a 1-2 GB en la mayoria de configuraciones (estimacion derivada del recuento de parametros declarado, no publicada por el autor).
-- GPU recomendadas: al ser un encoder de ~109M de parametros, funciona con practicamente cualquier GPU; una NVIDIA T4 o superior ofrece margen sobrado, y tarjetas de consumo como RTX 3060, RTX 4070 o RTX 4090 lo ejecutan con lotes grandes.
-- Cabe en GPU de consumo: si, en cualquier GPU con al menos 2 GB de VRAM, e incluso en CPU para cargas moderadas.
-- Opciones de despliegue: sentence-transformers (via directa documentada por el autor), Text Embeddings Inference (tag `text-embeddings-inference`), endpoints compatibles de Hugging Face, y exportacion a ONNX Runtime o similares. No se declara soporte de llama.cpp, Ollama, TGI ni vLLM, formatos pensados para modelos generativos.
-- Latencia y throughput estimados: no disponibles. El autor no publica mediciones de latencia ni de embeddings por segundo.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,45 GB de pesos mas activaciones; en la practica cabe en cualquier GPU con 2 GB o mas.
+- VRAM estimada en fp16: aproximadamente 0,22 GB de pesos.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) o profesional (A100, H100) para lotes grandes; el entrenamiento se realizo en una Tesla T4 de 14,6 GB.
+- Cabe en GPU consumer: si, en practicamente todas (GTX 1650, RTX 2060, RTX 3050 en adelante).
+- Opciones de despliegue: `sentence-transformers`, `transformers`, Text Embeddings Inference (TEI), vLLM (soporte de embedding), Ollama mediante conversion a GGUF, y endpoints compatibles de Hugging Face.
+- Latencia y throughput: no disponibles en la informacion proporcionada; por tamano (110 M de parametros) se espera un throughput alto en GPU, pero no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Dimension | Longitud maxima | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | STS-B test (Spearman) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| karimepachecog/simcse-sup-snli100k | 109.482.240 | 768 | 128 tokens | no disponible | Hugging Face (0 descargas, 0 likes) |
-| sentence-transformers/all-mpnet-base-v2 | ~109M | 768 | 384 tokens | Apache-2.0 | Hugging Face, ampliamente adoptado |
-| sentence-transformers/all-MiniLM-L6-v2 | ~22,7M | 384 | 256 tokens | Apache-2.0 | Hugging Face, muy popular |
-| princeton-nlp/sup-simcse-bert-base-uncased | ~110M | 768 | 512 tokens | Apache-2.0 | Hugging Face, referencia del paper SimCSE |
+| karimepachecog/simcse-sup-snli100k | 109,5 M | 512 (entrenado a 32) | 74,73 | Apache 2.0 | Hugging Face |
+| princeton-nlp/sup-simcse-bert-base-uncased | 109,5 M | 512 | no disponible en la informacion proporcionada (el autor del modelo evaluado indica que su checkpoint no sustituye a los oficiales) | Apache 2.0 | Hugging Face |
+| sentence-transformers/all-MiniLM-L6-v2 | 22,7 M | 256 | no disponible en la informacion proporcionada | Apache 2.0 | Hugging Face |
+| google-bert/bert-base-uncased (base sin fine-tuning) | 109,5 M | 512 | no disponible en la informacion proporcionada | Apache 2.0 | Hugging Face |
 
-Los datos de parametros, dimension y longitud maxima de los modelos comparados corresponden a sus fichas publicas conocidas; los resultados de benchmarks de todos ellos no se incluyen aqui porque no se dispone de mediciones verificadas para esta ficha. La diferencia mas relevante frente a las alternativas es la ventana de 128 tokens, notablemente mas corta que la de los modelos comparados, y la ausencia de licencia declarada.
+Los datos de los modelos alternativos no se han verificado en la informacion proporcionada; se incluyen solo como referencia de categoria y tamano.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: la model card omite la licencia, lo que impide determinar si el uso comercial esta permitido. No debe desplegarse en produccion sin aclarar este punto con el autor.
-- Ventana de contexto muy corta: 128 tokens es un limite bajo para cualquier encoder de frases. Fragmentos mas largos seran truncados, con perdida de informacion y degradacion de la calidad del embedding. Se requiere troceado previo en tareas de recuperacion.
-- Idiomas no declarados: el autor no especifica idiomas soportados. Si el entrenamiento sigue el esquema supervisado basado en SNLI, el corpus de referencia es en ingles, por lo que el rendimiento en castellano u otros idiomas es incierto y deberia validarse empiricamente antes de usarlo.
-- Riesgo de sesgos: al derivar potencialmente de SNLI y de un BERT-base preentrenado, el modelo puede heredar sesgos de genero, raza, religion u origen presentes en esos datos. No hay ninguna seccion de sesgos ni recomendaciones de uso en la model card.
-- Riesgo de falsos positivos en similitud: los embeddings densos pueden asignar puntuaciones altas a textos superficialmente similares pero semanticamente distintos, y bajas a parafrasis con lexico muy diferente. En dominios especializados conviene validar el umbral de similitud.
-- Sin validacion de la comunidad: 0 descargas y 0 likes. No hay evaluaciones independientes, ni resultados de MTEB, ni casos de uso reportados, lo que eleva el riesgo de comportamiento inesperado.
-- Riesgo de desactualizacion o abandono: el modelo se creo y actualizo en la misma franja temporal (2026-10-01) y no hay indicios de mantenimiento posterior.
-- Confusion posible con el paper original: este repositorio no es una publicacion oficial del equipo de SimCSE (Princeton NLP). Es una implementacion o fine-tuning de terceros, por lo que no debe citarse como el modelo del paper sin verificar su procedencia.
-- Uso fuera de alcance: no es un modelo generativo y no debe emplearse para generar texto, razonar, escribir codigo ni mantener conversaciones. Cualquier expectativa de ese tipo es inadecuada.
+- Solo ingles y encoder uncased: no distingue mayusculas y no cubre otros idiomas.
+- Entrenado con frases de SNLI, mas cortas y concretas que las oraciones de Wikipedia usadas en el SimCSE no supervisado del paper; el rendimiento puede degradarse en textos largos o abstractos.
+- Longitud maxima de entrenamiento de 32 tokens: las oraciones mas largas quedan truncadas o fuera de distribucion.
+- Conjunto supervisado aproximadamente un orden de magnitud menor que SNLI+MNLI; el 71,6% de los pares carece de negativo duro de contradiccion.
+- Batch size supervisado de 128 frente al 512 del paper, lo que afecta a la calidad de los negativos en batch.
+- No es sustituto de los checkpoints oficiales de SimCSE si se necesitan las cifras de STS-B del paper.
+- Riesgo de alucinacion no aplica directamente (no es generativo), pero los embeddings pueden producir falsos positivos en similitud coseno con textos fuera de dominio.
+- Sesgos: no documentados en la model card; al derivar de BERT-base uncased y SNLI, hereda los sesgos de esos datos.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias de rendimiento en produccion.
+- Uso academico declarado (U2T02); no hay evidencia de validacion en dominios reales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/karimepachecog/simcse-sup-snli100k
-- Perfil del autor en Hugging Face: https://huggingface.co/karimepachecog/models
-- Perfil del autor en GitHub: https://github.com/karimepachecog
-- Repositorio oficial de SimCSE (Princeton NLP): https://github.com/princeton-nlp/SimCSE
-- Paper SimCSE: Simple Contrastive Learning of Sentence Embeddings: https://arxiv.org/abs/2104.08821
-- PDF del paper SimCSE: https://arxiv.org/pdf/2104.08821v1/1000
-- Documentacion de Sentence Transformers: https://sbert.net
-- Repositorio de Sentence Transformers en GitHub: https://github.com/huggingface/sentence-transformers
-- Modelos con libreria sentence-transformers en Hugging Face: https://huggingface.co/models?library=sentence-transformers
-- Guia de entrenamiento y fine-tuning de modelos de embeddings: https://huggingface.co/blog/train-sentence-transformers
-- Introduccion a los modelos de embeddings Matryoshka: https://huggingface.co/blog/matryoshka
-- Cuantizacion binaria y escalar de embeddings: https://huggingface.co/blog/embedding-quantization
-- Modelos multimodales de embeddings y rerankers con Sentence Transformers: https://huggingface.co/blog/multimodal-sentence-transformers
-- Entrenamiento de modelos multimodales de embeddings y rerankers: https://huggingface.co/blog/train-multimodal-sentence-transformers
+- Modelo base: https://huggingface.co/google-bert/bert-base-uncased
+- Dataset SNLI: https://huggingface.co/datasets/stanfordnlp/snli
+- Paper SimCSE (Gao, Yao y Chen, 2021): https://arxiv.org/abs/2104.08821
+- Libreria sentence-transformers: https://www.sbert.net/
+- Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference

@@ -2,91 +2,87 @@
 
 ## Resumen
 
-Limbu TTS (`ampixa/limbu-tts`) es un modelo de sintesis de voz (text-to-speech) para el idioma limbu (tambien conocido como yakthung, codigo ISO 639-3 `lif`), una lengua kiranti hablada principalmente en el este de Nepal y en zonas de Sikkim e India. El modelo lo publica el usuario `ampixa` en Hugging Face y esta orientado a un caso de uso muy especifico: dotar de voz sintetica a un idioma de bajos recursos que practicamente no cuenta con sistemas TTS comerciales.
+Limbu TTS es un modelo de sintesis de voz (text-to-speech) desarrollado por el usuario ampixa y publicado en Hugging Face bajo el identificador `ampixa/limbu-tts`. Su proposito es convertir texto en lengua limbu (tambien conocida como yakthung, codigo ISO `lif`) en audio inteligible, cubriendo una de las lenguas kiranti habladas principalmente en el este de Nepal y en zonas de Sikkim (India). Se trata, por tanto, de un modelo orientado a un idioma de bajos recursos, un ambito donde la mayoria de los sistemas TTS comerciales no ofrecen cobertura.
 
-Tecnicamente se distribuye en formato ONNX y esta etiquetado como un modelo Piper, que internamente emplea la arquitectura VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech). Esto lo situa en la familia de modelos TTS ligeros y desplegables en local, pensados para inferencia de baja latencia en CPU o GPU modesta, mas que para sintesis de alta fidelidad en la nube.
+Tecnicamente se apoya en la arquitectura VITS y se distribuye en formato ONNX, con la etiqueta `piper` que sugiere compatibilidad con el motor de sintesis Piper. El repositorio ocupa aproximadamente 0,1 GB, lo que indica un modelo compacto y presumiblemente ligero para inferencia en CPU. El acceso esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de poder descargar los pesos.
 
-La relevancia del modelo es fundamentalmente linguistica y de preservacion: se trata de un artefacto para una lengua minoritaria, con licencia restringida y acceso gated (hay que aceptar condiciones en Hugging Face). El repositorio es muy pequeno (0,1 GB) y no cuenta con descargas ni likes en el momento de la consulta, lo que sugiere un proyecto incipiente o de investigacion.
+La relevancia del modelo reside en su caracter de recurso linguistico para una lengua minoritaria, mas que en su rendimiento absoluto. Con solo 20 descargas y ninguna interaccion social en el momento de redactar esta ficha, se trata de una publicacion reciente y de nicho, cuya evaluacion cuantitativa no esta documentada publicamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (end-to-end TTS) empaquetado para Piper, exportado a ONNX |
+| Arquitectura | VITS (variational inference with adversarial learning for end-to-end TTS), segun etiquetas del repositorio |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (TTS, no modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible (distribucion en ONNX; se desconoce si hay variantes cuantizadas) |
-| Idiomas soportados | limbu (`lif`) |
-| Licencia | `bible-brain-source-terms-pending` (licencia personalizada, acceso restringido) |
+| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto de texto) |
+| Tipos de cuantizacion | no disponible; se distribuye en ONNX |
+| Idiomas soportados | limbu (codigo ISO `lif`) |
+| Licencia | CC BY-NC-ND 4.0 |
 | Formato de pesos | ONNX |
+| Tamano del repositorio | ~0,1 GB |
+| Acceso | restringido (gated) |
+| Libreria declarada | onnx |
+| Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en VITS, un enfoque end-to-end que combina un encoder de texto, un predictor de duracion, un flujo normalizador y un decoder generativo entrenado con aprendizaje adversarial, junto con un discriminador de multiple periodo y escala. Piper es el runtime de inferencia que empaqueta estos modelos VITS en ONNX para sintesis rapida y determinista en local. No se dispone de informacion publica sobre el numero de parametros, la configuracion exacta del modelo (dimensiones de embedding, canales del decoder, tasas de muestreo) ni el vocabulario fonetico empleado.
+El modelo se basa en VITS, un esquema de sintesis extremo a extremo que combina un codificador de texto, un prior variacional, un decodificador generativo y un discriminador adversarial entrenado de forma conjunta, con alineamiento monotono aprendido (MAS) para evitar necesidad de anotaciones foneticas a nivel de frame. La etiqueta `piper` indica que el modelo esta empaquetado para el motor Piper, un frontend de sintesis neuronal ligero orientado a ejecucion en CPU y dispositivos de bajos recursos, lo que explica el tamano reducido del repositorio.
 
-Respecto a los datos de entrenamiento, no hay detalles publicados en la informacion disponible. El nombre de la licencia (`bible-brain-source-terms-pending`) sugiere que el corpus podria estar vinculado a material biblico o a un proyecto tipo "Bible Brain", frecuente en la construccion de recursos para lenguas de bajos recursos, pero esto es una inferencia a partir del identificador y no un dato confirmado. No consta informacion sobre numero de horas de audio, hablantes, calidad de grabacion ni si se aplico algun proceso de alineamiento forzado o limpieza.
+No se dispone de informacion publica sobre el volumen de datos de entrenamiento, la composicion del corpus, el numero de hablantes, la duracion total de audio ni si se aplicaron tecnicas de adaptacion como fine-tuning desde un modelo multilingue o entrenamiento desde cero. Tampoco se documenta el uso de RLHF ni de preferencias humanas, algo por otra parte poco habitual en TTS. Cualquier afirmacion sobre estos extremos seria especulativa y no se incluye aqui.
 
 ## Capacidades
 
-- Sintesis de voz a partir de texto en limbu (`lif`).
-- Generacion de audio mono-hablante (se desconoce si soporta multiples voces).
-- Inferencia via ONNX Runtime, compatible con el ecosistema Piper.
-- Despliegue local sin dependencia de servicios en la nube.
-- No se ha documentado soporte de control de prosodia, emocion, velocidad o estilo.
-- No se ha documentado soporte multilingue: el modelo esta etiquetado unicamente para limbu.
-- No se ha documentado soporte de clonacion de voz ni de zero-shot voice cloning.
+- Sintesis de voz a partir de texto en lengua limbu (yakthung), con salida de audio.
+- Ejecucion mediante ONNX Runtime y, presumiblemente, a traves del motor Piper.
+- Modelo compacto (~0,1 GB), apto para despliegue en entornos con recursos limitados.
+- Cobertura de un unico idioma; no se declaran capacidades multilingues.
+- No se documenta soporte de control de prosodia, emocion, hablante multiple ni clonacion de voz.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso (no aplica a un modelo TTS).
+- No se documentan capacidades de vision ni audio de entrada.
 
 ## Casos de uso
 
-- Preservacion linguistica y archivo sonoro: generar locuciones en limbu para documentales, museos o archivos de lengua, aprovechando que el modelo funciona offline y con recursos minimos.
-- Accesibilidad para hablantes de limbu: convertir texto digital (noticias, articulos, mensajes) en audio para personas con discapacidad visual o dificultades de lectura.
-- Lectura de textos religiosos o comunitarios: el identificador de licencia sugiere un uso vinculado a material biblico; el modelo podria narrar pasajes o devocionales en limbu.
-- Aplicaciones educativas: materiales de aprendizaje del limbu con audio sintetico para escuelas o cursos de lengua kiranti.
-- Asistentes de voz de baja latencia en dispositivos: al ser un modelo VITS/ONNX de ~0,1 GB, puede integrarse en moviles o Raspberry Pi para interfaces conversacionales en limbu.
-- Senalizacion y avisos automatizados: anuncios en estaciones, aeropuertos o servicios publicos de zonas con poblacion limbu-parlante.
-- Investigacion en TTS de bajos recursos: servir como linea base o punto de comparacion para nuevos corpus y modelos en lenguas kiranti.
+- Accesibilidad para hablantes de limbu: lectura en voz alta de textos digitales (noticias, documentos, mensajes) para personas con discapacidad visual o dificultades lectoras en esta lengua, aprovechando que el modelo cubre un idioma sin alternativas comerciales.
+- Preservacion linguistica: generacion de material audio para diccionarios, corpus y recursos educativos en limbu, facilitando la documentacion y ensenanza de la lengua en comunidades de Nepal y Sikkim.
+- Interfaces conversacionales locales: integracion en asistentes de voz o sistemas de informacion para administraciones y ONG que atienden a comunidades kiranti, usando el modelo como capa de salida de voz.
+- Contenido educativo y divulgativo: produccion de audiolibros, materiales de alfabetizacion o anuncios comunitarios en limbu sin necesidad de grabaciones de estudio.
+- Sistemas de megafonia y avisos automatizados: despliegue en dispositivos de bajo coste (Raspberry Pi o similar) gracias al formato ONNX y al reducido tamano del modelo, para emitir avisos en limbu en entornos rurales.
+- Investigacion en TTS de bajos recursos: uso como linea base o punto de partida para experimentos de adaptacion, evaluacion de inteligibilidad y comparacion de arquitecturas en lenguas minoritarias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. No constan metricas objetivas (MOS, MCD, WER de ASR sobre la salida) ni comparaciones con otros sistemas TTS para limbu.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision; por el tamano del repositorio (0,1 GB) y la arquitectura VITS, la inferencia deberia caber holgadamente en GPUs consumer con 2-4 GB de VRAM, e incluso ejecutarse en CPU.
-- GPU recomendadas: cualquier GPU moderna (RTX 3060, RTX 4090, A10, A100) es sobredimensionada para este modelo; el cuello de botella sera el runtime, no la GPU.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU con soporte CUDA o incluso en CPU.
-- Opciones de despliegue: Piper (runtime nativo), ONNX Runtime (CPU/GPU), integracion en Python via `onnxruntime`. No se ha documentado soporte para vLLM, TGI o llama.cpp (no aplican a TTS).
-- Latencia y throughput: no disponibles. En Piper, tipicamente la sintesis es mas rapida que tiempo real en CPU moderna, pero no hay cifras publicadas para este modelo concreto.
+- VRAM estimada: no disponible con precision; por el tamano del repositorio (~0,1 GB) el modelo es compatible con inferencia en CPU y con GPUs de gama baja.
+- GPU recomendadas: no se especifican; cualquier GPU con soporte ONNX Runtime (por ejemplo, GTX 1650 o superior) seria suficiente en principio, aunque no hay datos oficiales.
+- Cabe en GPU de consumo: previsiblemente si, dado el tamano reducido, aunque no se documenta oficialmente.
+- Opciones de despliegue: ONNX Runtime; el etiquetado `piper` sugiere uso con el motor Piper, que ejecuta en CPU. No se documenta soporte de vLLM, TGI ni llama.cpp (no aplicables a TTS).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Arquitectura | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ampixa/limbu-tts | limbu (`lif`) | VITS / Piper (ONNX) | ONNX | Restringida (`bible-brain-source-terms-pending`) | Gated en HF |
-| Piper (voces oficiales) | Multiples (en, es, de, etc.) | VITS (ONNX) | ONNX | MIT / varias | Publico |
-| Coqui TTS (XTTS v2) | Multilingue (17 idiomas) | GPT + VITS-like | PyTorch | Coqui Public Model License (no comercial) | Publico |
-| MMS-TTS (Meta) | >1.100 idiomas | VITS | PyTorch | CC-BY-NC 4.0 | Publico |
+No se dispone de informacion sobre modelos TTS comparables para la lengua limbu en la documentacion proporcionada. Como referencia generica de categoria (TTS de bajos recursos basado en VITS/Piper), podrian citarse proyectos como Piper multilingue o MMS-TTS de Meta, pero no se han facilitado datos de rendimiento que permitan una comparacion rigurosa, por lo que se indica "no disponible".
 
-No se dispone de datos de rendimiento comparativo (MOS, WER, latencia) para `limbu-tts`. La comparativa se limita a caracteristicas estructurales. Para limbu en concreto no se conocen alternativas publicas ampliamente documentadas.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ampixa/limbu-tts | no disponible | no aplica | CC BY-NC-ND 4.0 | gated en Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el modelo es gated y requiere aceptar condiciones en Hugging Face; no es de descarga libre inmediata.
-- Licencia no estandar: `bible-brain-source-terms-pending` no es una licencia SPDX reconocida; el uso comercial queda en un limbo legal hasta que se publique el texto definitivo de la licencia.
-- Cobertura limitada a un unico idioma (limbu) y probablemente a un unico hablante; no se ha documentado variacion dialectal.
-- Sin datos publicados sobre calidad (MOS), inteligibilidad o naturalidad; el rendimiento real es desconocido.
-- Riesgo de alucinacion acustica: como todo TTS, puede producir pronunciaciones incorrectas en palabras fuera del vocabulario de entrenamiento, nombres propios o prestamos.
-- Sin informacion sobre sesgos de genero, edad o acento del hablante de entrenamiento.
-- Repositorio con 0 descargas y 0 likes: sin validacion comunitaria, sin issues resueltos ni garantia de mantenimiento.
-- Fecha de creacion futura en los metadatos (2026-11-28): conviene verificar la integridad y el origen del repositorio antes de usarlo en produccion.
-- No apto para clonacion de voz ni para sintesis expresiva: es un TTS de proposito general para lectura.
+- Licencia CC BY-NC-ND 4.0: prohibe el uso comercial y la creacion de obras derivadas; cualquier despliegue en producto o servicio de pago queda excluido sin autorizacion expresa del titular.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face, lo que anade friccion a la integracion automatizada y a la reproducibilidad.
+- Cobertura limitada a un unico idioma (limbu); no es util para otras lenguas.
+- Ausencia total de documentacion sobre datos de entrenamiento, hablantes y calidad, lo que impide evaluar sesgos de voz, acento o prosodia.
+- Riesgo de pronunciacion incorrecta o inteligibilidad reducida en palabras fuera del vocabulario del corpus de entrenamiento, algo habitual en lenguas de bajos recursos.
+- No se documentan evaluaciones de calidad (MOS) ni pruebas de robustez; el uso en produccion requeriria validacion propia.
+- Modelo con muy poca traccion (20 descargas, 0 likes): sin comunidad ni soporte, con riesgo de abandono o falta de mantenimiento.
+- No apto para clonacion de voz ni para sintesis expresiva, segun la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ampixa/limbu-tts
-- Piper (runtime TTS): https://github.com/rhasspy/piper
-- ONNX Runtime: https://onnxruntime.ai/
-- Paper original de VITS: https://arxiv.org/abs/2106.06103
-- Codigo ISO 639-3 para limbu (`lif`): https://iso639-3.sil.org/code/lif
-- No se han encontrado en la busqueda web papers, blogs, demos ni repositorios adicionales especificos de este modelo.
+- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales asociados al modelo.

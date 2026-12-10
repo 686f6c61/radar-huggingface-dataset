@@ -2,105 +2,92 @@
 
 ## Resumen
 
-SD-Turbo es un modelo generativo de texto a imagen desarrollado por Stability AI, distribuido en Hugging Face bajo el identificador ExclusiveMoviesOfficial/sd-turbo. Se trata de una destilación de Stable Diffusion 2.1 entrenada para síntesis en tiempo real: es capaz de generar imágenes fotorrealistas a partir de un prompt de texto en una sola evaluación de red, frente a las decenas de pasos que requieren los modelos de difusión convencionales.
+SD-Turbo es un modelo generativo de texto a imagen desarrollado por Stability AI, destilado a partir de Stable Diffusion 2.1 mediante la técnica Adversarial Diffusion Distillation (ADD). Su principal innovación es que puede sintetizar imágenes fotorrealistas en una sola evaluación de red (un solo paso de muestreo), lo que reduce drásticamente el coste computacional frente a los modelos de difusión convencionales que requieren decenas de pasos. El repositorio analizado es una copia byte a byte de los pesos originales de `stabilityai/sd-turbo`, republicada por Exclusive Movies Ltd. sin ningún tipo de entrenamiento, ajuste o modificación adicional.
 
-El modelo emplea la técnica Adversarial Diffusion Distillation (ADD), que combina destilación de puntuación (score distillation) usando un modelo de difusión grande como profesor, con una pérdida adversaria que preserva la fidelidad de imagen en el régimen de uno o dos pasos de muestreo. La arquitectura subyacente es la de Stable Diffusion 2.1 (UNet con autoencoder latente y codificador de texto CLIP), con 865.910.724 parámetros en los pesos safetensors.
+El modelo emplea una arquitectura de difusión latente heredada de Stable Diffusion 2.1, con un UNet de aproximadamente 866 millones de parámetros y un autoencoder VAE para la codificación y decodificación de imágenes en el espacio latente. Está pensado para generación a 512x512 píxeles, aunque admite resoluciones superiores. Su relevancia actual radica en su idoneidad para aplicaciones en tiempo real, prototipado rápido y entornos con recursos limitados, donde la latencia de generación es un factor crítico.
 
-Su relevancia actual reside en la latencia: al necesitar un único paso de inferencia y desactivar la escala de guiado (guidance_scale=0.0), permite aplicaciones interactivas y de tiempo real que serían inviables con modelos de difusión estándar. Stability AI lo publica como artefacto de investigación y recomienda SDXL-Turbo para mayor calidad y comprensión de prompts.
+La licencia del modelo original no es de código abierto: Stability AI lo publica como artefacto de investigación bajo su Community License Agreement, que restringe el uso comercial y remite a los términos de Stability AI para obtener una licencia comercial. Este aspecto es fundamental para cualquier evaluación de despliegue en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | UNet de difusion latente (destilada de Stable Diffusion 2.1) con autoencoder y codificador de texto CLIP |
+| Arquitectura | Difusion latente (UNet + VAE + text encoder CLIP) |
 | Parametros totales | 865.910.724 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo texto-imagen; sin ventana de contexto textual declarada) |
-| Tipos de cuantizacion | fp16 (variante oficial); no se documentan otras en la model card |
-| Idiomas soportados | no disponible (prompts en ingles segun los ejemplos de la model card) |
-| Licencia | no disponible en el repo; uso comercial sujeto a https://stability.ai/license y https://stability.ai/membership |
-| Formato de pesos | safetensors (libreria diffusers) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo texto a imagen, no procesa contexto textual extenso) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (los pesos se distribuyen en fp16) |
+| Idiomas soportados | No disponible (el texto de entrada se procesa mediante CLIP, principalmente ingles) |
+| Licencia | Stability AI Community License Agreement (no es open source; uso comercial sujeto a terminos de Stability AI) |
+| Formato de pesos | safetensors (formato diffusers) |
 
 ## Arquitectura y entrenamiento
 
-SD-Turbo es una destilacion de Stable Diffusion 2.1, un modelo de difusion latente con UNet, autoencoder variacional y codificador de texto CLIP. El entrenamiento utiliza Adversarial Diffusion Distillation (ADD), un metodo que emplea destilacion de puntuacion para aprovechar un modelo de difusion de gran escala preentrenado como senal de profesor, y lo combina con una perdida adversaria que garantiza alta fidelidad de imagen incluso con uno o dos pasos de muestreo. El resultado es un modelo que sintetiza imagenes de 512x512 en una sola evaluacion de red.
+SD-Turbo es un modelo de difusion latente que reutiliza la arquitectura de Stable Diffusion 2.1: un UNet como red de denoising, un VAE para comprimir imagenes al espacio latente y un text encoder basado en CLIP para codificar las indicaciones textuales. La innovacion clave reside en el metodo de entrenamiento, Adversarial Diffusion Distillation (ADD), que combina destilacion por puntuacion (score distillation) usando el modelo profesor (Stable Diffusion 2.1) con una perdida adversarial. Esta combinacion permite que el modelo genere imagenes de alta fidelidad en regimenes de uno a cuatro pasos de muestreo, algo inviable para los modelos de difusion convencionales.
 
-La innovacion tecnica principal es precisamente ese regimen de pocos pasos: el modelo no utiliza guidance_scale ni negative_prompt (se desactivan con guidance_scale=0.0), lo que simplifica el pipeline de inferencia. Para image-to-image, el numero de pasos efectivos es int(num_inference_steps * strength), y se recomienda que el producto sea mayor o igual a 1. No se detallan en la model card el numero de tokens de entrenamiento ni la composicion exacta del dataset.
+El entrenamiento se realizo sobre los datos originales de Stable Diffusion 2.1, aunque la model card no detalla el numero exacto de tokens de imagen ni la composicion del dataset. No se menciona el uso de RLHF ni DPO, ya que se trata de un modelo de difusion y no de un modelo de lenguaje. La innovacion tecnica destacable es la capacidad de muestreo en un solo paso, que elimina la necesidad de `guidance_scale` y `negative_prompt` (se desactivan con `guidance_scale=0.0`), simplificando el pipeline de inferencia y reduciendo la latencia de forma significativa.
 
 ## Capacidades
 
-- Generacion de texto a imagen fotorrealista en un unico paso de inferencia.
-- Generacion imagen a imagen (image-to-image) con control de fuerza y pasos.
-- Sintesis rapida orientada a aplicaciones en tiempo real.
-- Resolucion nativa de 512x512, con soporte para tamanos mayores (aunque la model card recomienda 512x512).
-- No soporta tool calling, function calling ni razonamiento multi-paso (no es un modelo de lenguaje).
-- No dispone de modo thinking, vision de entrada ni audio.
-- Capacidades multilingues: no documentadas; los ejemplos de la model card estan en ingles.
+- Generacion de texto a imagen fotorrealista en un solo paso de muestreo, con calidad suficiente para aplicaciones en tiempo real.
+- Generacion de imagen a imagen (image-to-image) mediante el pipeline de diffusers, donde el producto de `num_inference_steps` y `strength` debe ser mayor o igual a 1.
+- Soporte de resoluciones de 512x512 píxeles de forma nativa, con posibilidad de generar tamanos superiores (aunque la calidad puede degradarse).
+- No utiliza `guidance_scale` ni `negative_prompt`, lo que simplifica la API de inferencia.
+- Capacidad multilingue limitada al comportamiento del text encoder CLIP, que esta principalmente entrenado en ingles.
+- No dispone de soporte de tool calling, function calling, agentes ni razonamiento multi-paso, al no ser un modelo de lenguaje.
+- No dispone de modo de razonamiento (thinking mode), vision, audio ni otras capacidades multimodales mas alla de la generacion de imagenes.
 
 ## Casos de uso
 
-- Prototipado rapido de interfaces creativas: al generar en un solo paso, permite previsualizaciones instantaneas mientras el usuario escribe el prompt, con latencia muy inferior a la de un modelo de difusion estandar.
-- Herramientas de diseno y arte generativo: util para explorar variaciones de concepto en sesiones interactivas donde el usuario itera sobre imagenes de 512x512 sin esperas largas.
-- Investigacion sobre modelos generativos en tiempo real: el modelo esta pensado explicitamente como artefacto de investigacion para estudiar modelos destilados pequenos y su despliegue seguro.
-- Edicion imagen a imagen ligera: con num_inference_steps=2 y strength=0.5 se obtiene una transformacion de una imagen inicial en un solo paso efectivo, adecuada para filtros o estilizaciones rapidas.
-- Generacion de assets para videojuegos o prototipos: imagenes de 512x512 generadas en lote con bajo coste computacional para placeholders y moodboards.
-- Estudio de sesgos y seguridad en modelos generativos: la model card incluye entre sus usos previstos el sondeo de limitaciones y sesgos y el despliegue seguro frente a contenido danino.
-- Educacion y herramientas creativas: integracion en entornos docentes donde se necesita generacion de imagenes con recursos de GPU modestos.
+- Generacion de imagenes en tiempo real para aplicaciones interactivas: el modelo puede producir una imagen en un solo paso, lo que permite integrarlo en interfaces de usuario donde el usuario ve el resultado casi instantaneamente, como herramientas de diseno o demos de generacion visual.
+- Prototipado rapido de conceptos visuales: disenadores y artistas pueden generar multiples variaciones de una idea en segundos, facilitando la exploracion creativa sin necesidad de infraestructura de GPU de alta gama.
+- Generacion de miniaturas y assets para videojuegos o aplicaciones moviles: la baja latencia y el reducido coste computacional permiten generar recursos visuales de forma masiva en pipelines automatizados.
+- Filtrado y aumento de datos para investigacion en vision por computador: el modelo puede generar imagenes sinteticas para aumentar datasets de entrenamiento, aprovechando su velocidad de inferencia.
+- Educacion y divulgacion sobre modelos generativos: su simplicidad de uso (un solo paso, sin guidance) lo hace adecuado para talleres y demostraciones practicas sobre difusion.
+- Investigacion sobre seguridad y sesgos en modelos generativos: la model card sugiere explicitamente su uso para estudiar la generacion de contenido danino y los sesgos, gracias a su rapidez de muestreo que permite generar grandes volumenes de imagenes para analisis.
+- Creacion de arte generativo y herramientas creativas: integrable en aplicaciones de diseno grafico o generacion de contenido para redes sociales, siempre que se respete la licencia de Stability AI.
 
 ## Benchmarks y rendimiento
 
-La model card incluye graficos de preferencia humana (image_quality_one_step.png y prompt_alignment_one_step.png) que indican que SD-Turbo evaluado en un solo paso es preferido por votantes humanos en calidad de imagen y seguimiento del prompt frente a LCM-Lora XL y LCM-Lora 1.5. No se proporcionan valores numericos de benchmarks estandar (MMLU, HumanEval, GSM8K no aplican a un modelo texto-imagen; FID, CLIP score u otros no se detallan).
-
-| Comparacion | Resultado declarado |
-|---|---|
-| SD-Turbo (1 paso) vs LCM-Lora XL | Preferido por votantes humanos en calidad de imagen y seguimiento del prompt |
-| SD-Turbo (1 paso) vs LCM-Lora 1.5 | Preferido por votantes humanos en calidad de imagen y seguimiento del prompt |
-| SD-Turbo vs SDXL-Turbo | SDXL-Turbo ofrece mayor calidad y comprension de prompts (segun la model card) |
-
-No se han publicado resultados numericos de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks numericos en la informacion disponible. La model card incluye graficos de preferencia humana que indican que SD-Turbo evaluado en un solo paso es preferido por votantes humanos en calidad de imagen y seguimiento de indicaciones frente a LCM-Lora XL y LCM-Lora 1.5, pero no se proporcionan valores numericos concretos (FID, CLIP score, etc.) en el texto disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 865,9 M de parametros; en fp16 los pesos ocupan aproximadamente 1,7 GB, por lo que la inferencia cabe holgadamente en GPUs de consumo con 4-6 GB de VRAM.
-- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA y al menos 4 GB de VRAM; el ejemplo oficial usa torch.float16 y pipe.to("cuda"). Para lotes grandes o resoluciones superiores a 512x512 se recomienda 8 GB o mas.
-- Cabe en GPU de consumo: si, incluidas RTX 3060, RTX 4060 y superiores; tambien en GPUs integradas con suficiente memoria compartida, aunque con mayor latencia.
-- Opciones de despliegue: diffusers (AutoPipelineForText2Image y AutoPipelineForImage2Image), con transformers y accelerate. No se documentan en la model card integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de difusion).
-- Latencia y throughput estimados: no disponibles de forma numerica; la propuesta del modelo es la generacion en un unico paso, lo que reduce drasticamente el coste frente a pipelines multi-paso.
+- VRAM estimada para inferencia: aproximadamente 4-6 GB en fp16 para el UNet y el VAE, dependiendo de la resolucion y del pipeline utilizado.
+- GPU recomendadas: NVIDIA RTX 3090, RTX 4090, A100, H100. Tambien puede ejecutarse en GPUs consumer de gama media como RTX 3060 (12 GB) o RTX 4060 Ti (16 GB).
+- Cabe en GPUs consumer: si, en la mayoria de GPUs con al menos 6 GB de VRAM en fp16. En cuantizacion a 8 bits o mediante optimizaciones de diffusers, podria caber en GPUs con 4 GB.
+- Opciones de despliegue: diffusers (biblioteca oficial), con soporte para `AutoPipelineForText2Image` y `AutoPipelineForImage2Image`. Tambien es compatible con endpoints de Hugging Face (tag `endpoints_compatible`). No se menciona soporte nativo para llama.cpp, Ollama o TGI, ya que son herramientas orientadas a modelos de lenguaje.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada, aunque la naturaleza de un solo paso sugiere latencias del orden de decenas de milisegundos en GPUs modernas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Resolucion | Pasos tipicos | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / resolucion | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SD-Turbo | 865,9 M | 512x512 | 1-4 | no disponible en el repo; uso comercial via stability.ai/license | Hugging Face (diffusers) |
-| SDXL-Turbo | no disponible en la informacion | no disponible | 1-4 | sujeta a licencia de Stability AI | Hugging Face (stabilityai/sdxl-turbo) |
-| LCM-Lora 1.5 | no disponible en la informacion | no disponible | multi-paso con LoRA | no disponible | referenciado en la model card |
-| LCM-Lora XL | no disponible en la informacion | no disponible | multi-paso con LoRA | no disponible | referenciado en la model card |
-
-Segun la model card, SD-Turbo en un paso es preferido por votantes humanos frente a LCM-Lora XL y LCM-Lora 1.5 en calidad y seguimiento del prompt, mientras que SDXL-Turbo ofrece mayor calidad y comprension de prompts que SD-Turbo.
+| SD-Turbo | 865.910.724 | 512x512 nativo | Preferido sobre LCM-Lora XL y LCM-Lora 1.5 en un paso (segun model card) | Stability AI Community License (no open source) | Hugging Face (copia republicada) |
+| SDXL-Turbo | No disponible en la informacion | No disponible | Recomendado por Stability AI por mayor calidad y comprension de indicaciones | Stability AI Community License | Hugging Face (stabilityai/sdxl-turbo) |
+| LCM-Lora XL | No disponible | No disponible | Inferior a SD-Turbo en un paso segun preferencia humana | No disponible | No disponible |
+| LCM-Lora 1.5 | No disponible | No disponible | Inferior a SD-Turbo en un paso segun preferencia humana | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- La calidad y el alineamiento con el prompt son inferiores a los de SDXL-Turbo.
-- Las imagenes generadas tienen resolucion fija de 512x512 y el modelo no alcanza un fotorrealismo perfecto.
-- El modelo no puede renderizar texto legible.
-- Las caras y las personas en general pueden no generarse correctamente.
-- La parte de autoencoder del modelo es con perdida (lossy), lo que afecta a la fidelidad de reconstruccion.
-- El modelo no fue entrenado para representar hechos o personas reales; generar contenido factual o de personas reales queda fuera de su alcance.
-- Riesgo de sesgos: la model card no detalla sesgos especificos, pero advierte de que el modelo puede generar contenido danino y recomienda su estudio y despliegue seguro.
-- Restricciones de licencia: el uso comercial requiere consultar https://stability.ai/license y https://stability.ai/membership; el repo no declara una licencia explicita.
-- Uso sujeto a la Acceptable Use Policy de Stability AI (https://stability.ai/use-policy).
-- No se documentan idiomas soportados; los ejemplos y la evaluacion estan en ingles.
-- El repositorio pertenece a un autor de terceros (ExclusiveMoviesOfficial) que redistribuye el modelo de Stability AI; conviene verificar la procedencia y los pesos antes de usarlo en produccion.
+- La licencia no es de codigo abierto: se trata de la Stability AI Community License Agreement, que restringe el uso comercial y remite a los terminos de Stability AI. Cualquier uso en produccion comercial requiere revisar y posiblemente adquirir una licencia adicional.
+- El repositorio analizado es una copia no oficial de los pesos originales; no ha sido entrenado, ajustado ni evaluado por el publicador. La responsabilidad sobre el comportamiento del modelo recae en el autor original.
+- Riesgo de alucinacion visual: como todo modelo generativo, puede producir imagenes que no se corresponden fielmente con la indicacion textual, especialmente en composiciones complejas o con multiples objetos.
+- Limitaciones de idioma: el text encoder CLIP esta principalmente entrenado en ingles, por lo que las indicaciones en otros idiomas pueden producir resultados de menor calidad o incorrectos.
+- Sesgos conocidos: el modelo puede reflejar sesgos presentes en los datos de entrenamiento de Stable Diffusion 2.1, incluyendo sesgos de genero, raza y cultura. No se proporcionan metricas especificas de sesgo en la informacion disponible.
+- Limitaciones de resolucion: aunque admite tamanos superiores a 512x512, la calidad puede degradarse y aparecer artefactos. La model card recomienda 512x512 como tamano preferido.
+- No dispone de mecanismos de seguridad integrados mas alla de los del modelo original; la model card sugiere su uso para investigar la generacion de contenido danino, pero no se detallan filtros o salvaguardas.
+- El modelo no es adecuado para tareas de razonamiento, codigo, matematicas o procesamiento de lenguaje natural, al ser exclusivamente un modelo de texto a imagen.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/sd-turbo
-- Modelo original de referencia: https://huggingface.co/stabilityai/sd-turbo
-- Stable Diffusion 2.1: https://huggingface.co/stabilityai/stable-diffusion-2-1
-- SDXL-Turbo: https://huggingface.co/stabilityai/sdxl-turbo/
-- Repositorio generative-models: https://github.com/Stability-AI/generative-models
+- Repositorio en Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/sd-turbo
+- Modelo original: https://huggingface.co/stabilityai/sd-turbo
+- Repositorio de codigo: https://github.com/Stability-AI/generative-models
 - Informe tecnico (Adversarial Diffusion Distillation): https://stability.ai/research/adversarial-diffusion-distillation
 - Demo de SDXL-Turbo: http://clipdrop.co/stable-diffusion-turbo
-- Licencia comercial: https://stability.ai/license
+- Licencia de Stability AI: https://stability.ai/license
 - Membresia comercial: https://stability.ai/membership
-- Politica de uso aceptable: https://stability.ai/use-policy
+- Modelo base Stable Diffusion 2.1: https://huggingface.co/stabilityai/stable-diffusion-2-1
+- Modelo SDXL-Turbo: https://huggingface.co/stabilityai/sdxl-turbo
+- Provenance file-by-file: https://huggingface.co/ExclusiveMoviesOfficial/sd-turbo/blob/main/MODEL_CARD_EXCLUSIVE_MOVIES.md

@@ -2,114 +2,108 @@
 
 ## Resumen
 
-Inkling-2-Mini TFQ Compact 2.50bpw es una cuantización del modelo base thinkingmachines/Inkling-2-Mini, publicada por TensorFold bajo el formato propietario TFQ (TensorFold Quantization) en su variante TFP6 con precisión nativa int8 con signo. El modelo original es un Mixture-of-Experts de 26.4B parámetros con arquitectura de transformer con bucle (looped transformer): 24 capas físicas que ejecutan 48 visitas lógicas por token, con las capas L06 a L17 repetidas tres veces, 128 expertos enrutados por capa, dimensión oculta H=2304, dimensión intermedia I=1152 y un vocabulario activo de 200.058 tokens.
+Inkling-2-Mini-TFQ-Compact-2.50bpw es un checkpoint cuantizado del modelo base thinkingmachines/Inkling-2-Mini, publicado por TensorFold bajo licencia Apache 2.0. El modelo original es un Mixture-of-Experts con nucleo de transformer en bucle de tres pasadas (26,4B parametros, 24 capas fisicas que ejecutan 48 visitas al transformer, con L06..L17 repetidas 3 veces), 128 expertos enrutados por capa, torre de vision y cabeza de decodificacion especulativa MTP nativa. Esta version aplica la tecnica propietaria TensorFold Quantization (TFQ) en formato TFP6 con activaciones int8, alcanzando 2,50 bits por peso (bpw).
 
-La relevancia de esta ficha concreta es que reduce el checkpoint original a 2.50 bits por peso en las matrices MoE, lo que permite que el núcleo del modelo ocupe 10.79 GiB y quepa en GPUs de consumo de 12 GB y 16 GB, así como en Macs con memoria unificada de 16 GB. Es una de las cinco variantes de la familia TFQ de TensorFold (Micro, Compact, Balanced, Pro y Ultra), y se posiciona como el punto de equilibrio entre tamaño y fidelidad de cuantización.
+El interes practico de este checkpoint es que comprime el modelo hasta 10,79 GiB en su nucleo (11,38 GiB incluyendo la cabeza MTP opcional), lo que permite ejecutarlo en GPUs consumer de 12-16 GB de VRAM y en Macs con 16 GB de memoria unificada. Segun los datos del autor, mantiene un KL de 0,024393 frente al modelo original en texto, un Top-1 del 95,44% y un incremento de perplejidad de solo +1,205%, con cero paradas prematuras detectadas en 46.262 tokens de evaluacion.
 
-El checkpoint conserva intactos los componentes no MoE (atención, DeltaNet con compuerta, torre de visión, embeddings y lm_head, 3.59 GiB) y el cabezal opcional de decodificación especulativa MTP (0.59 GiB). La licencia es Apache 2.0 y el pipeline es image-text-to-text, por lo que admite entrada multimodal.
+Es relevante ahora porque demuestra que un MoE de 26,4B con vision y decodificacion especulativa puede desplegarse en hardware de gama media sin reentrenamiento, usando cuantizacion consciente del bucle (loop-aware) que asigna mas bits a las capas repetidas. El pipeline declarado es image-text-to-text, con soporte para CUDA, ROCm y Apple Silicon.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con bucle (looped transformer), Mixture-of-Experts; 24 capas físicas, 48 visitas lógicas (L06..L17 repetidas 3x), 128 expertos enrutados por capa, H=2304, I=1152 |
-| Parametros totales | 1.927.460.352 (según safetensors del repo); el modelo base se describe como 26.4B, discrepancia no aclarada en la información disponible |
-| Parametros activos | no disponible (MoE con 128 expertos enrutados por capa, sin cifra de activación publicada) |
+| Arquitectura | Transformer MoE con nucleo en bucle de 3 pasadas (looped-transformer), 24 capas fisicas, 48 visitas logicas, 128 expertos enrutados por capa |
+| Parametros totales | 1.927.460.352 (segun safetensors del repo cuantizado); el modelo base se describe como 26,4B |
+| Parametros activos | no disponible (el autor no publica el numero de parametros activos por token) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | TFQ TFP6 (2.50 bpw) en matrices MoE; componentes no MoE en precisión original; soporta ejecución de activaciones int8 con Hadamard 128x128 (tfp6_a8) y BF16 (tfp6_a16) |
+| Tipos de cuantizacion | TFQ en formato TFP6 (2,50 bpw), con variantes de activacion A8 (Hadamard int8 128x128) y A16 (BF16); familia completa de 2,00, 2,50, 3,00, 4,00 y 4,50 bpw |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (TFQ, 24 shards MoE verificados XXH64) |
+| Formato de pesos | safetensors (TFQ TFP6, decodificacion nativa a int8 con cero LUT) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con bucle: 24 capas físicas que se ejecutan en 48 visitas lógicas por token, con el tramo L06..L17 repetido tres veces. Incluye 128 expertos enrutados por capa, atención con gated DeltaNet, `attn_res`, torre de visión, embeddings con vocabulario activo de 200.058 tokens y softcapping de logits finales a 30.0. Dispone además de un cabezal MTP nativo para decodificación especulativa. Las capas L00..L19 del checkpoint original usan NVFP4 nativo y L20..L23 MXFP8 nativo.
+El modelo base Inkling-2-Mini emplea una arquitectura MoE con un nucleo de transformer en bucle: 24 capas fisicas donde las capas L06 a L17 se ejecutan tres veces por token, generando 48 visitas logicas al transformer. Cada capa contiene 128 expertos enrutados, con dimension oculta H = 2304 e intermedia I = 1152. Incluye atencion con gated DeltaNet, atencion residual (attn_res), torre de vision, vocabulario activo de 200.058 tokens con final_logit_softcapping = 30,0 y una cabeza MTP para decodificacion especulativa. Las capas L00..L19 usan NVFP4 nativo y L20..L23 MXFP8 nativo en el checkpoint original.
 
-La cuantización TFQ Compact aplica una calibración consciente del bucle de tres pasadas: ejecuta el forward exacto de 48 visitas (con diferencia máxima absoluta de 0.00000000 frente a la implementación oficial `Inkling2LoopForCausalLM`) y acumula Hessianos ponderados por w² y sensibilidades del jacobiano Softcapped-SwiGLU en las tres pasadas, de modo que el núcleo en bucle recibe mayor asignación de bits (+0.10 a 0.24 bpw por encima del preámbulo y la cola). Las 9.216 matrices MoE enrutadas se cuantizan con una estrategia MCKP global templada, con LDLQ-H en dos etapas y pulido por coordenadas de dos pasadas. No se detalla en la información disponible el volumen de tokens de entrenamiento del modelo base ni si hubo RLHF o DPO.
+El proceso de cuantizacion TFQ es el elemento diferenciador: el autor ejecuta la pasada forward completa de 48 visitas (con diferencia maxima absoluta de 0,00000000 frente a la implementacion oficial Inkling2LoopForCausalLM) y acumula Hessianos ponderados por w² de forma aditiva, tanto en H_up como en H_down tras cuantizar, junto con sensibilidades jacobianas del SwiGLU con softcapping en las tres pasadas de L06..L17. Esto hace que el nucleo en bucle reciba automaticamente entre +0,10 y +0,24 bpw adicionales respecto al preambulo y la cola. Las 9.216 matrices MoE enrutadas se cuantizan con LDLQ-H de dos etapas y pulido de coordenadas en dos pasadas.
+
+Los componentes no MoE (atencion, DeltaNet, attn_res, torre de vision, embeddings y lm_head, 3,59 GiB en total) y la cabeza MTP opcional (0,59 GiB) permanecen intactos respecto al modelo original. El autor no detalla la composicion del dataset de entrenamiento del modelo base ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno (etiqueta `conversational`).
-- Generación de código (etiqueta `coding`).
-- Razonamiento matemático y de múltiples pasos, evaluado en dominios de chat, código, matemáticas, prosa y uso de herramientas.
-- Entrada multimodal image-text-to-text mediante torre de visión.
-- Decodificación especulativa nativa mediante cabezal MTP opcional.
-- Ejecución de activaciones en int8 con Hadamard (tfp6_a8) o en BF16 (tfp6_a16).
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de texto conversacional multi-turno.
+- Razonamiento y generacion de codigo (el autor etiqueta el modelo con coding).
+- Procesamiento de imagen y texto combinados (pipeline image-text-to-text, torre de vision incluida).
+- Decodificacion especulativa mediante cabeza MTP nativa, que acelera la generacion.
+- Capacidades de tool calling y function calling inferidas de la evaluacion del autor sobre dominios de tool calls.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo de razonamiento extendido: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de código en estación de trabajo local: el checkpoint cabe en una RTX 4070 o 3060 de 12 GB y permite autocompletado y generación de código sin depender de la nube, manteniendo el 95.44% de Top-1 respecto al modelo original.
-- Chat multi-turno en Mac de 16 GB: al residir completamente en memoria unificada (10.79 GiB de núcleo), se puede desplegar un asistente conversacional local con contexto prolongado y baja latencia.
-- Análisis de documentos e imágenes: el pipeline image-text-to-text permite extraer información de capturas, diagramas o documentos escaneados en un flujo único.
-- Prototipado de agentes con tool calling: la evaluación incluyó el dominio de herramientas y el modelo conserva el 99.922% de Top-5, lo que lo hace apto para pipelines de agentes con llamadas a funciones.
-- Servicio de inferencia en GPU de 16 GB: con el cabezal MTP activado (11.38 GiB totales) y margen de KV de 4.6 a 5.2 GiB, se puede montar un endpoint de inferencia para equipos pequeños.
-- Investigación en cuantización: al ser una de cinco variantes con métricas KL y Top-1 documentadas, sirve para estudiar el compromiso entre bits por peso y fidelidad en arquitecturas MoE con bucle.
-- Generación de texto en producción con licencia Apache 2.0: permite uso comercial sin restricciones adicionales, siempre que se respeten las condiciones de la licencia del modelo base.
+- Asistente de codigo en local: el modelo puede integrarse en editores o terminales sobre una RTX 4070 de 12 GB, generando y revisando codigo sin depender de APIs externas, gracias a su footprint de 10,79 GiB.
+- Atencion al cliente automatizada: con soporte de conversacion multi-turno y tool calling, puede gestionar dialogos con acceso a funciones externas (consultas de pedidos, estado de cuentas) ejecutandose en un servidor con GPU de 16 GB.
+- Procesamiento de documentos con imagenes: al ser image-text-to-text, permite extraer y razonar sobre informacion de capturas, formularios o diagramas en pipelines de digitalizacion.
+- Prototipado en Apple Silicon: con 16 GB de memoria unificada, el checkpoint completo (11,38 GiB con MTP) cabe residente en un Mac, lo que facilita desarrollo y pruebas sin GPU dedicada.
+- Evaluacion de modelos cuantizados: util para investigadores que comparan la degradacion de KL y perplejidad entre los distintos niveles TFQ (2,00 a 4,50 bpw) sobre el mismo modelo base.
+- Despliegue en entornos con restricciones de VRAM: en GPUs de 12 GB donde un MoE de 26,4B en BF16 no cabria, esta version permite servir inferencia con calidad cercana al original (Top-1 del 95,44%).
+- Generacion de codigo en pipelines de CI/CD: con tool calling y footprint reducido, puede ejecutarse en runners con GPU modesta para revisiones automatizadas o generacion de tests.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 50 secuencias de 2.048 tokens (102.350 predicciones next-token, incluidas 46.262 de texto de asistente) en cinco dominios estrictamente reservados: chat, código, matemáticas, prosa y herramientas.
+Los datos publicados por el autor comparan la fidelidad frente al modelo original (no benchmarks academicos estandar como MMLU o HumanEval):
 
-| Metrica | Valor |
-|---|---|
-| Model-Text KL | 0.024393 (A8) |
-| Top-1 | 95.44% |
-| Top-5 | 99.922% |
-| Delta PPL | +1.205% |
-| Paradas prematuras | 0 de 46.262 (0.000%) |
-| Shards verificados | 24/24 XXH64 |
-
-Comparativa interna de la familia TFQ (mismo modelo base):
-
-| Variante | bpw | Nucleo / Total | KL | Top-1 | Delta PPL |
+| Metrica | TFQ 2.50 (este modelo) | TFQ 2.00 | TFQ 3.00 | TFQ 4.00 | TFQ 4.50 |
 |---|---:|---:|---:|---:|---:|
-| Micro | 2.00 | 9.37 / 9.96 GiB | 0.070282 | 92.62% | +4.686% |
-| Compact (esta) | 2.50 | 10.79 / 11.38 GiB | 0.024393 | 95.44% | +1.205% |
-| Balanced | 3.00 | 12.21 / 12.80 GiB | 0.014582 | 96.49% | +0.497% |
-| Pro | 4.00 | 15.06 / 15.65 GiB | 0.004024 | 98.18% | -0.079% |
-| Ultra | 4.50 | 16.48 / 17.08 GiB | 0.002631 | 98.56% | +0.009% |
+| Huella nucleo / total con MTP | 10,79 / 11,38 GiB | 9,37 / 9,96 GiB | 12,21 / 12,80 GiB | 15,06 / 15,65 GiB | 16,48 / 17,08 GiB |
+| KL modelo-texto | 0,024393 | 0,070282 | 0,014582 | 0,004024 | 0,002631 |
+| Top-1 | 95,44% | 92,62% | 96,49% | 98,18% | 98,56% |
+| Top-5 | 99,922% | 99,600% | 99,963% | 99,998% | 99,998% |
+| Delta de perplejidad | +1,205% | +4,686% | +0,497% | -0,079% | +0,009% |
+| Paradas prematuras | 0 | 0 | 0 | 0 | 0 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+La evaluacion se realizo sobre 50 secuencias de 2.048 tokens (102.350 predicciones, incluyendo 46.262 tokens de texto del asistente) en cinco dominios reservados: chat, codigo, matematicas, prosa y tool calls, comparando log-probabilidades FP64 sobre el vocabulario completo de 200.058 tokens. No se han publicado resultados de benchmarks academicos estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM de inferencia: 10.79 GiB para el núcleo sin MTP; 11.38 GiB con el cabezal MTP (0.59 GiB adicionales).
-- GPU recomendadas: RTX 4070 y RTX 3060 de 12 GB (núcleo justo, con KV ajustada); RTX 5080, RTX 4080 y RTX 5060 Ti de 16 GB (holgura de 4.6 a 5.2 GiB para KV).
-- Apple Silicon: Mac de 16 GB o 24 GB con memoria unificada, ejecución 100% residente.
-- Cabe en GPU de consumo: sí, en modelos de 12 GB y 16 GB; en 12 GB conviene prescindir del MTP.
-- Opciones de despliegue: el formato TFQ requiere el runtime TensorFold/TFQ (repositorios en GitHub); no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: 10,79 GiB para el nucleo sin MTP; 11,38 GiB con la cabeza MTP opcional.
+- GPU de 12 GB: RTX 4070, RTX 3060 12 GB; el nucleo cabe pero el margen para KV cache es ajustado.
+- GPU de 16 GB: RTX 5080, RTX 4080, RTX 5060 Ti 16 GB; cabe con 4,6-5,2 GiB de margen para KV.
+- Apple Silicon: 16 GB o 24 GB de memoria unificada, con el modelo 100% residente.
+- GPU de datacenter (A100, H100): no se documentan requisitos especificos, pero el modelo cabe holgadamente y permitiria contextos mayores.
+- Opciones de despliegue: el autor referencia el repositorio TensorFold (github.com/ashhart/TensorFold) y TFQ (github.com/ashhart/TFQ); no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI. El campo inference del repo esta marcado como false.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini TFQ Compact (esta ficha) | 26.4B (MoE, bucle) | no disponible | TFQ 2.50 bpw | Apache 2.0 | Hugging Face, runtime TFQ |
-| Inkling-2-Mini TFQ Micro | 26.4B (MoE, bucle) | no disponible | TFQ 2.00 bpw | Apache 2.0 | Hugging Face, runtime TFQ |
-| Inkling-2-Mini TFQ Balanced | 26.4B (MoE, bucle) | no disponible | TFQ 3.00 bpw | Apache 2.0 | Hugging Face, runtime TFQ |
-| thinkingmachines/Inkling-2-Mini (base) | 26.4B (MoE, bucle) | no disponible | BF16/nativo | Apache 2.0 | Hugging Face |
+| Inkling-2-Mini-TFQ-2.50 (este) | 26,4B (MoE, bucle 3x) | no disponible | Apache 2.0 | Hugging Face, 25 descargas | 2,50 bpw, 10,79 GiB, Top-1 95,44% |
+| Inkling-2-Mini (base) | 26,4B (MoE, bucle 3x) | no disponible | Apache 2.0 | Hugging Face | Pesos nativos NVFP4/MXFP8, mayor huella |
+| Inkling-2-Small-TFQ-2.32 | 587B (segun el autor) | no disponible | no disponible | Hugging Face | Version mayor de la familia, cuantizada a 2,32 bpw |
+| Inkling-2-Mini-TFQ-4.50 | 26,4B (MoE, bucle 3x) | no disponible | Apache 2.0 | Hugging Face | 16,48 GiB, Top-1 98,56%, requiere 24 GB |
 
-No se dispone de datos de benchmarks comparativos con modelos de otros autores en la información proporcionada.
+No se dispone de datos de benchmarks academicos que permitan comparar con modelos de otras familias (por ejemplo, Llama o Qwen) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 2.50 bpw introduce una degradación medible: KL de 0.024393, Top-1 del 95.44% y un aumento de perplejidad del 1.205% respecto al modelo original.
-- El modelo base presenta una discrepancia entre los 26.4B declarados en la model card y los 1.927.460.352 parámetros del safetensors del repo; conviene verificar la integridad del checkpoint antes de usarlo en producción.
-- El formato TFQ es propietario de TensorFold y requiere su runtime específico; no hay evidencia de soporte en ecosistemas estándar como vLLM, llama.cpp u Ollama.
-- El checkpoint está marcado con `inference: false` en su model card, lo que puede indicar que no está pensado para inferencia directa sin herramientas adicionales.
-- No se documentan sesgos conocidos, idiomas soportados ni riesgos específicos de alucinación en la información disponible.
-- Aunque la licencia es Apache 2.0, el uso comercial debe respetar también las condiciones del modelo base thinkingmachines/Inkling-2-Mini.
-- El repo tiene 0 descargas y 0 likes, por lo que no hay validación comunitaria del checkpoint.
+- El campo inference del repositorio esta marcado como false; el autor no garantiza que el checkpoint funcione directamente con los runners habituales.
+- La cuantizacion a 2,50 bpw introduce una degradacion medible: +1,205% de perplejidad y Top-1 del 95,44% frente al modelo original, lo que puede afectar tareas sensibles a la precision.
+- El numero de parametros reportado por safetensors (1.927.460.352) no coincide con la descripcion del modelo base (26,4B); el autor no explica esta discrepancia, por lo que conviene verificar la integridad de los pesos antes de usarlos en produccion.
+- No se documentan sesgos conocidos, idiomas soportados ni resultados de benchmarks academicos, lo que limita la evaluacion independiente.
+- El contexto maximo no esta publicado, lo que impide planificar despliegues con ventanas largas.
+- La licencia Apache 2.0 permite uso comercial, pero se heredan las condiciones del modelo base; conviene revisar la model card de thinkingmachines/Inkling-2-Mini.
+- El checkpoint depende de herramientas propias (TensorFold, TFQ) para su decodificacion; no hay soporte documentado en ecosistemas estandar como llama.cpp o vLLM.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face del checkpoint: https://huggingface.co/TensorFold/Inkling-2-Mini-TFQ-Compact-2.50bpw
+- Modelo en Hugging Face: https://huggingface.co/TensorFold/Inkling-2-Mini-TFQ-Compact-2.50bpw
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Repositorio TensorFold: https://github.com/ashhart/TensorFold
 - Repositorio TFQ: https://github.com/ashhart/TFQ
-- Variante Micro (2.00 bpw): https://huggingface.co/TensorFold/Inkling-2-Mini-TFQ-Micro-2.00bpw
-- Variante Balanced (3.00 bpw): https://huggingface.co/TensorFold/Inkling-2-Mini-TFQ-Balanced-3.00bpw
-- Variante Pro (4.00 bpw): https://huggingface.co/TensorFold/Inkling-2-Mini-TFQ-Pro-4.00bpw
-- Variante Ultra (4.50 bpw): https://huggingface.co/TensorFold/Inkling-2-Mini-TFQ-Ultra-4.50bpw
-- Variante del modelo Small (587B): https://huggingface.co/TensorFold/Inkling-2-Small-TFQ-Compact-2.32bpw
+- Version Inkling-2-Small (587B): https://huggingface.co/TensorFold/Inkling-2-Small-TFQ-2.32
+- Version TFQ 2.00: https://huggingface.co/TensorFold/Inkling-2-Mini-TFQ-2.00
+- Version TFQ 3.00: https://huggingface.co/TensorFold/Inkling-2-Mini-TFQ-3.00
+- Version TFQ 4.00: https://huggingface.co/TensorFold/Inkling-2-Mini-TFQ-4.00
+- Version TFQ 4.50: https://huggingface.co/TensorFold/Inkling-2-Mini-TFQ-4.50

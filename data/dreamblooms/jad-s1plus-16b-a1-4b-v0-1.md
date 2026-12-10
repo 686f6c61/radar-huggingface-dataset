@@ -2,103 +2,115 @@
 
 ## Resumen
 
-JAD-S1Plus-16B-A1.4B v0.1a es un adaptador LoRA sobre el modelo base `inclusionAI/LLaDA2.2-mini`, un modelo de difusión de lenguaje (dLLM) con arquitectura de mezcla de expertos (MoE) de 16.000 millones de parámetros totales y 1.400 millones activos. Lo desarrolla DreamBlooms y su propósito es convertir el modelo base en un clasificador de decisión de opción múltiple: dado un estado, una pregunta y una lista de opciones, devuelve en un único forward pass una distribución normalizada sobre las letras disponibles, sin generar texto ni requerir parseo de la salida.
+JAD-S1Plus-16B-A1.4B v0.1a es un adaptador LoRA publicado por DreamBlooms sobre el modelo base `inclusionAI/LLaDA2.2-mini`, un modelo de difusión de lenguaje (dLLM) con arquitectura de mezcla de expertos de 16B parámetros totales y 1,4B activos. El adaptador transforma el modelo base en un clasificador de decisión de opción múltiple: dado un estado, una pregunta y una lista de opciones, devuelve en una sola pasada forward una distribución normalizada de probabilidad sobre las letras disponibles, sin generar texto libre ni requerir parseo posterior.
 
-La propuesta es relevante porque evita la generación autoregresiva en tareas de decisión cerrada (2 a 26 opciones, etiquetas de la A a la Z), lo que reduce latencia y elimina errores de formato. El adaptador se entrenó sobre datos públicos con licencia abierta y datos sintéticos propios, y se distribuye bajo Apache-2.0, lo que permite uso comercial, modificación y redistribución.
+El modelo pertenece a la familia JAD (Just A Decision diffusion with masking) y es el sucesor a escala del JAD-S1-7B-A1B. Su propuesta de valor es la reducción de errores confiados: respuestas incorrectas emitidas con confianza igual o superior a 0,90, el rango en el que los sistemas suelen aceptar el resultado sin revisión humana. Según la model card, la tasa de error confiado baja del 3,85 % al 1,97 % respecto a la versión anterior.
 
-Esta versión v0.1a es una ampliación de la línea anterior JAD-S1-7B-A1B v0.5 (7B totales / 1B activos) al modelo base de 16B. Según la model card, la mejora principal es la reducción de errores con alta confianza: la tasa de "confident errors" (respuestas incorrectas con confianza ≥ 0,90) baja del 3,85% al 1,97% en el conjunto de las cuatro suites evaluadas.
+Es relevante para desarrolladores que necesitan clasificación determinista y rápida en pipelines de agentes, donde el coste de una decisión errónea silenciosa es alto. La licencia Apache-2.0 cubre adaptador, código y documentación, lo que permite uso comercial, modificación y redistribución. El repositorio contiene únicamente el adaptador (1,2 GB); los pesos base se descargan del publicador original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre modelo de difusión de lenguaje MoE (LLaDA2.2-mini) |
+| Arquitectura | Modelo de difusión de lenguaje (dLLM) con mezcla de expertos (MoE); adaptador LoRA sobre `inclusionAI/LLaDA2.2-mini` |
 | Parametros totales | 16B (modelo base); adaptador LoRA de 1,2 GB |
 | Parametros activos | 1,4B (modelo base MoE) |
 | Longitud de contexto | 4.096 tokens recomendados; hasta 131.072 tokens (máximo del modelo base) |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en bf16 sobre base bf16) |
 | Idiomas soportados | Inglés y chino (recomendados); el modelo base es multilingüe |
 | Licencia | Apache-2.0 (adaptador, código y documentación) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA en bf16) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Version del adaptador | v0.1a (2026-12-07) |
+| Configuracion LoRA | r=8, alpha=16; objetivos: `query_key_value`, `dense`, `gate_proj`, `up_proj`, `down_proj` |
+| Readout | Etiqueta restringida en un paso (slot de máscara único) |
+| Opciones por tarea | 2–26 (etiquetas `A`–`Z`); se recomiendan 6 o menos |
+| Libreria | PEFT |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre `inclusionAI/LLaDA2.2-mini`, un modelo de difusión de lenguaje con enmascaramiento (masked diffusion) y arquitectura MoE de 16B totales y 1,4B activos. El adaptador es un LoRA con rango `r=8` y `alpha=16` sobre una base en bf16, con módulos objetivo `query_key_value`, `dense`, `gate_proj`, `up_proj` y `down_proj`. El mecanismo de lectura es un readout restringido de un solo paso: se coloca una marca de máscara en el slot del asistente y el modelo devuelve directamente una distribución sobre las letras ofrecidas por la tarea, sin generar texto.
+El modelo base LLaDA2.2-mini es un modelo de difusión de lenguaje con arquitectura de mezcla de expertos: 16B parámetros totales con 1,4B activos por paso. A diferencia de los transformers autorregresivos, los dLLM generan mediante un proceso de difusión con enmascaramiento, lo que permite readouts de etiqueta restringida en una sola pasada forward. El adaptador JAD explota esta propiedad: coloca un marcador de máscara en el slot del asistente y lee directamente la distribución sobre las letras ofrecidas por la tarea, sin decodificación de texto.
 
-El entrenamiento combinó datos públicos con licencia abierta y datos sintéticos generados para el proyecto; la model card declara explícitamente que no se usaron datos no comerciales ni de solo investigación. No se detalla el número de tokens de entrenamiento ni la composición exacta del dataset, ni si hubo RLHF o DPO. La innovación destacable es el uso de la difusión con enmascaramiento para producir una decisión en un único forward pass, junto con una temperatura de despliegue calibrada (T=1,0517) y una calibración de probabilidades con ECE de 0,0152.
+El adaptador es un LoRA de rango 8 y alpha 16, entrenado en bf16, que afecta a las proyecciones `query_key_value`, `dense`, `gate_proj`, `up_proj` y `down_proj`. Según la model card, se entrenó con datos públicos de licencia abierta y datos sintéticos generados para el proyecto, sin datos de uso no comercial o solo para investigación. No se especifica en la información disponible el número de tokens de entrenamiento ni la composición detallada del dataset. La innovación principal es el readout restringido de un solo paso: la respuesta es la letra de mayor probabilidad y no requiere parseo de salida, lo que elimina errores de formato en producción.
 
 ## Capacidades
 
-- Decisión de opción múltiple: dado un estado, una pregunta y entre 2 y 26 opciones (etiquetas A–Z), devuelve la letra de mayor probabilidad y su distribución normalizada.
-- Lectura restringida de un solo paso: no genera texto libre, lo que elimina el parseo de salida y los errores de formato.
-- Calibración de confianza: probabilidades calibradas con ECE de 0,0152, útiles para umbrales de aceptación automática.
-- Reducción de errores confiados: cero errores con confianza ≥ 0,99 en las cuatro suites evaluadas.
-- Soporte multilingüe limitado a inglés y chino en la práctica recomendada; el modelo base es multilingüe.
-- Integración con agentes: el repositorio incluye `SKILL.md`, una descripción orientada a agentes (Claude Code, Cursor, OpenCode) para usar el adaptador como vía de aceleración en decisiones cerradas.
-- Tareas de verificación de hechos y clasificación: evaluado en suites como Kev, JevBench, VitaminC-dev y Nimble, que cubren decisión factual, refutación y valoración.
+- Clasificación de decisión de opción múltiple: devuelve una distribución normalizada sobre las letras disponibles (A–Z) y selecciona la de mayor probabilidad.
+- Decisión en una sola pasada forward, sin generación de texto libre ni parseo de salida.
+- Soporte de 2 a 26 opciones por tarea; se recomienda usar 6 o menos.
+- Calibración de confianza: la model card reporta ECE de 0,0152 tras calibración y temperatura de despliegue de 1,0517.
+- Capacidad multilingüe limitada a inglés y chino en el adaptador; el modelo base es multilingüe.
+- Integración con agentes mediante el archivo `SKILL.md`, que describe cuándo y cómo usar el adaptador como vía de aceleración para decisiones de opción múltiple.
+- No soporta generación libre, tool calling, razonamiento multi-paso ni visión; es exclusivamente un modelo de decisión.
 
 ## Casos de uso
 
-- Enrutamiento de decisiones en pipelines de agentes: cuando un agente debe elegir entre 2 y 6 acciones cerradas, el adaptador devuelve la opción en un solo forward pass, lo que reduce la latencia frente a la generación autoregresiva y evita el parseo de la respuesta.
-- Clasificación por lotes de alta confianza: en tareas donde se aceptan automáticamente respuestas con confianza ≥ 0,90, la tasa de error confiado del 1,97% permite procesar grandes volúmenes con revisión humana solo en la banda de menor confianza.
-- Verificación de hechos y refutación: con opciones del tipo "sí", "no" o "no hay información suficiente", el modelo puede usarse para clasificar afirmaciones frente a evidencia, aunque la model card advierte que el equilibrio de la clase NEI/REFUTES aún es una debilidad.
-- Valoración y rating: para decisiones de valoración en escala (por ejemplo, 5 niveles), el adaptador trata como aceptables las respuestas adyacentes ±1 y evita errores entre grados a alta confianza, lo que lo hace apto para sistemas de puntuación con tolerancia.
-- Moderación y clasificación de contenido: dado un texto y una lista cerrada de categorías, el modelo devuelve la categoría más probable en un solo paso, útil para filtros de contenido en producción.
-- Aceleración de evaluaciones comparativas: en benchmarks de opción múltiple con muchas preguntas, el readout restringido evita generar explicaciones y acelera la evaluación por lotes.
-- Selección de herramientas en asistentes: con un conjunto cerrado de herramientas descritas como opciones, el adaptador puede elegir la herramienta adecuada antes de invocar un modelo generativo para el argumento.
+- Clasificación de intenciones en atención al cliente: dado el estado de la conversación, una pregunta y un conjunto de intenciones predefinidas, el adaptador devuelve la letra de la intención más probable en una sola pasada, lo que reduce la latencia frente a un modelo generativo que deba producir y parsear texto.
+- Enrutamiento de tickets en pipelines de soporte: con 4–6 categorías de destino, el modelo decide la cola adecuada y devuelve la confianza asociada, permitiendo derivar a revisión humana solo los casos por debajo de un umbral.
+- Evaluación de respuestas en sistemas RAG: dado un contexto recuperado, una pregunta y opciones como "responde", "no responde" o "información insuficiente", el adaptador clasifica la calidad de la recuperación antes de invocar al generador final.
+- Moderación de contenido con etiquetas discretas: clasificación de mensajes en categorías predefinidas (permitido, revisar, bloquear) con lectura directa de la distribución de probabilidad, lo que facilita umbrales de confianza auditables.
+- Decisión en agentes autónomos: el archivo `SKILL.md` está pensado para que agentes como Claude Code o Cursor usen el adaptador como atajo cuando deban resolver muchas decisiones de opción múltiple en lote, reservando el modelo generativo para tareas de razonamiento abierto.
+- Clasificación de sentimiento o rating en 5 niveles: la model card menciona tareas de rating con estrellas, donde las respuestas adyacentes ±1 se consideran utilizables; útil para encuestas o reseñas con etiquetas ordinales.
+- Verificación de hechos con clases NEI/REFUTES: aunque la model card señala que el balance NEI/REFUTES es una debilidad pendiente, el adaptador puede usarse en tareas de verificación donde las opciones sean "apoya", "refuta" o "no hay información suficiente", con la cautela de revisar la calibración en esa clase.
 
 ## Benchmarks y rendimiento
 
 | Suite | JAD-S1-7B-A1B v0.5 | JAD-S1Plus-16B-A1.4B v0.1a |
 |---|---:|---:|
-| JevBench v1.2.2 (231) | 193/231 (83,6%) | 191/231 (82,68%) |
-| Kev (2.581) | 75,94% | 81,21% |
-| VitaminC-dev (599) | 84,47% | 81,80% |
-| Nimble (324) | 76,85% | 73,77% |
+| JevBench v1.2.2 (231) | 193/231 (83,6 %) | 191/231 (82,68 %) |
+| Kev (2.581) | 75,94 % | 81,44 % |
+| VitaminC-dev (599) | 84,47 % | 81,80 % |
+| Nimble (324) | 76,85 % | 73,77 % |
 | Temperatura | 1,2576 | 1,0517 |
 | ECE tras calibración | 0,0130 | 0,0152 |
 
-| Suite | Errores confiados v0.5 | Errores confiados v0.1a | Respuestas alta confianza v0.1a | Tasa v0.1a |
+Errores confiados (respuesta incorrecta con confianza ≥ 0,90, readout bruto T=1):
+
+| Suite | JAD-S1-7B-A1B v0.5 | JAD-S1Plus-16B-A1.4B v0.1a | Respuestas de alta confianza | Tasa |
 |---|---:|---:|---:|---:|
-| Kev | 31 | 8 | 824 | 0,97% |
-| JevBench | 1 | 0 | 106 | 0,00% |
-| Nimble | 9 | 2 | 65 | 3,08% |
-| VitaminC-dev | 12 | 15 | 275 | 5,45% |
-| Total | 53/1.378 = 3,85% | 25/1.270 = 1,97% | — | — |
+| Kev | 31 | 8 | 825 | 0,97 % |
+| JevBench | 1 | 0 | 106 | 0,00 % |
+| Nimble | 9 | 2 | 65 | 3,08 % |
+| VitaminC-dev | 12 | 15 | 275 | 5,45 % |
+| Total | 53/1.378 = 3,85 % | 25/1.271 = 1,97 % | — | — |
+
+La model card reporta cero errores con confianza ≥ 0,99 en las cuatro suites. No se han publicado resultados de benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible, ya que el modelo no es generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador pesa 1,2 GB, pero requiere cargar el modelo base de 16B parámetros totales con 1,4B activos. En bf16, el modelo base necesita aproximadamente 32 GB de VRAM solo para pesos; con cuantización de 8 bits bajaría a unos 16 GB y en 4 bits a unos 8-10 GB, aunque la model card no especifica cuantizaciones soportadas.
-- GPU recomendadas: A100 40/80 GB, H100 para inferencia en bf16 sin cuantizar; RTX 4090 (24 GB) podría alojar el modelo base cuantizado a 8 bits, no disponible de forma oficial.
-- Cabe en GPU de consumo: solo con cuantización agresiva no documentada; el adaptador en sí es ligero pero el modelo base no cabe en bf16 en GPUs de consumo.
-- Opciones de despliegue: el repositorio incluye `inference.py` con `torch`, `transformers` y `peft`; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI, y la naturaleza de difusión del modelo base probablemente requiera un runtime específico.
-- Latencia y throughput: no disponibles; la ventaja declarada es un único forward pass por decisión frente a la generación autoregresiva, pero no se publican cifras de latencia ni tokens por segundo.
+- El adaptador LoRA ocupa 1,2 GB en disco; los pesos base de 16B parámetros deben descargarse aparte y su huella en VRAM depende de la cuantización elegida.
+- En bf16, el modelo base de 16B requiere aproximadamente 32 GB de VRAM solo para pesos, más overhead de activaciones y contexto; no cabe en GPUs de consumo de 24 GB sin cuantización.
+- Con cuantización de 8 bits, la huella estimada ronda los 16–18 GB, lo que podría caber en una RTX 4090 de 24 GB, aunque no se confirma en la información disponible.
+- Con cuantización de 4 bits, la huella estimada ronda los 8–10 GB, viable en GPUs de consumo como RTX 3090, RTX 4090 o RTX 4080, aunque no se confirma en la información disponible.
+- GPUs recomendadas para producción en bf16: A100 40/80 GB, H100, L40S; para inferencia cuantizada, RTX 4090 o A10G.
+- Opciones de despliegue: el repositorio incluye `inference.py` con PyTorch, Transformers y PEFT; no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| JAD-S1Plus-16B-A1.4B v0.1a | 16B totales / 1,4B activos (adaptador LoRA) | 4.096 recomendado; 131.072 máximo | Kev 81,21%; JevBench 82,68%; error confiado 1,97% | Apache-2.0 | Hugging Face |
-| JAD-S1-7B-A1B v0.5 | 7B totales / 1B activos (adaptador LoRA) | no disponible | Kev 75,94%; JevBench 83,6%; error confiado 3,85% | no disponible | Hugging Face |
-| inclusionAI/LLaDA2.2-mini (base) | 16B totales / 1,4B activos | 131.072 | no disponible | Apache-2.0 | Hugging Face |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| JAD-S1Plus-16B-A1.4B v0.1a | 16B / 1,4B | 4.096 recomendado; hasta 131.072 | Apache-2.0 | Decisión de opción múltiple sobre dLLM con LoRA |
+| JAD-S1-7B-A1B v0.5 | 7B / 1B | no disponible | no disponible | Decisión de opción múltiple, versión anterior de la misma familia |
+| inclusionAI/LLaDA2.2-mini | 16B / 1,4B | hasta 131.072 | Apache-2.0 | Modelo base dLLM generativo sin adaptador de decisión |
 
-No se dispone de comparación con modelos de decisión de opción múltiple de otros desarrolladores en la información proporcionada.
+La comparación con modelos de decisión de otras familias no está disponible en la información proporcionada. Frente a su predecesor, el modelo gana 5,5 puntos en Kev (75,94 % → 81,44 %) pero pierde en VitaminC-dev (84,47 % → 81,80 %) y Nimble (76,85 % → 73,77 %), y reduce la tasa de errores confiados del 3,85 % al 1,97 %.
 
 ## Limitaciones y advertencias
 
-- Solo admite tareas de decisión cerrada con opciones predefinidas; no sirve para generación de texto libre.
-- El equilibrio de la clase NEI/REFUTES (incluida la clase "NOT ENOUGH INFO" en VitaminC) sigue siendo una debilidad declarada.
-- Las decisiones de valoración y rating (estrellas) son un punto débil; Nimble y VitaminC-dev rinden por debajo de la versión anterior v0.5.
-- El adaptador está recomendado para inglés y chino; el rendimiento en otros idiomas no está validado aunque el modelo base sea multilingüe.
-- Riesgo de alucinación no aplica en el sentido clásico porque no genera texto, pero puede devolver una letra incorrecta con alta confianza; la tasa de error confiado es del 1,97% en el conjunto evaluado.
-- La licencia Apache-2.0 permite uso comercial, pero el adaptador depende del modelo base `inclusionAI/LLaDA2.2-mini`, cuya licencia también es Apache-2.0 según la model card.
-- El repositorio contiene solo el adaptador; es necesario descargar los pesos base del publicador original.
-- No se documentan sesgos específicos ni evaluaciones de seguridad; el adaptador se entrenó con datos públicos y sintéticos sin auditoría de sesgos publicada.
-- El contexto recomendado es de 4.096 tokens; aunque el máximo es 131.072, no hay datos sobre el rendimiento en ventanas largas con este adaptador.
+- El adaptador no genera texto libre: solo devuelve una distribución sobre letras de opción múltiple. No debe usarse para generación, tool calling ni razonamiento multi-paso.
+- El balance NEI/REFUTES está señalado como debilidad pendiente, incluida la clase `NOT ENOUGH INFO` en VitaminC; puede producir decisiones desequilibradas en esa categoría.
+- Las decisiones de rating y grading (estrellas) son otra debilidad reconocida; se permite el error adyacente ±1, pero se reporta un error de alta confianza entre grados cuando el hecho decisivo no está en la entrada.
+- VitaminC-dev y Nimble rinden peor que la versión anterior JAD-S1-7B-A1B v0.5, por lo que la actualización no es una mejora uniforme.
+- El adaptador está recomendado para inglés y chino; el rendimiento en otros idiomas del modelo base no está validado.
+- Se recomienda un contexto de 4.096 tokens aunque el modelo base soporte hasta 131.072; el rendimiento más allá de esa longitud no está documentado.
+- Riesgo de alucinación: al ser un modelo de decisión, el riesgo se manifiesta como elección incorrecta con alta confianza; la model card reporta un 1,97 % de errores confiados, no cero.
+- No se detallan sesgos conocidos en la información disponible.
+- La licencia Apache-2.0 permite uso comercial sin restricciones adicionales, pero el adaptador depende de los pesos base de `inclusionAI/LLaDA2.2-mini`, también Apache-2.0 según la model card.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/DreamBlooms/JAD-S1Plus-16B-A1.4B-v0.1
+- Repositorio Hugging Face: https://huggingface.co/DreamBlooms/JAD-S1Plus-16B-A1.4B-v0.1
 - Modelo base: https://huggingface.co/inclusionAI/LLaDA2.2-mini
 - SKILL.md para agentes: https://huggingface.co/DreamBlooms/JAD-S1Plus-16B-A1.4B-v0.1/raw/main/SKILL.md
-- README en chino: https://huggingface.co/DreamBlooms/JAD-S1Plus-16B-A1.4B-v0.1/blob/main/README.zh.md
+- README en chino: README.zh.md dentro del repositorio
+- No se han encontrado papers, blogs o demos adicionales en la información proporcionada.

@@ -5,7 +5,7 @@
   "author": "Avifenesh",
   "url": "https://huggingface.co/Avifenesh/Nemotron-3.5-Super-VL-120B-A12B-Tether",
   "created_at": "2026-12-09T12:04:49.000Z",
-  "updated_at": "2026-12-09T18:05:45.000Z",
+  "updated_at": "2026-12-09T22:17:02.000Z",
   "license": "nvidia-open-model-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

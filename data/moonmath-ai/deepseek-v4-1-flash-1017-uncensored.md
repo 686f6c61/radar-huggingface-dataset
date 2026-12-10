@@ -2,122 +2,112 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-uncensored es una variante del modelo DeepSeek-V4.1-Flash-1017 publicada por MoonMath-ai. Se trata de una edición de pesos en forma cerrada (closed-form weight edit) aplicada sobre el checkpoint nativo en FP8 del modelo base, sin fine-tuning ni entrenamiento por gradiente. El objetivo declarado es eliminar el comportamiento de rechazo (refusal) manteniendo prácticamente intactas las capacidades de conocimiento y razonamiento del modelo original. Está pensado exclusivamente para investigación autorizada en seguridad y red-teaming.
+Abyss 1 es una variante sin censura del modelo DeepSeek-V4.1-Flash-1017, publicada por MoonMath-ai bajo licencia MIT. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 763.205.315.794 parámetros totales (unos 763 mil millones) y pesos almacenados en FP8, derivado del checkpoint oficial de DeepSeek mediante una edición de pesos en forma cerrada (closed-form weight edit), sin fine-tuning ni entrenamiento por gradientes. El resultado es un checkpoint que se carga y sirve exactamente igual que el modelo base, pero con el comportamiento de rechazo eliminado.
 
-El modelo conserva la arquitectura Mixture-of-Experts del base, con 763.205.315.794 parámetros totales almacenados en safetensors y un repositorio de 510,3 GB. La edición deja intactos los 384 expertos enrutados, de modo que la capacidad y el conocimiento del modelo no se alteran y se sirve exactamente igual que el checkpoint original.
+La relevancia del modelo es doble. Por un lado, demuestra una técnica de modificación de comportamiento (eliminación de rechazos) que preserva casi intactas las capacidades de conocimiento y razonamiento del modelo original: las diferencias en MMLU son de apenas −0,3 puntos y en GSM8K el modelo editado incluso supera al base. Por otro, su naturaleza deliberadamente sin censura lo convierte en una herramienta de investigación en seguridad (red-teaming, evaluación de alineamiento) y no en un modelo para despliegue público.
 
-Su relevancia es doble: por un lado, demuestra que es posible modificar el comportamiento de rechazo mediante una intervención quirúrgica sobre los pesos sin degradar de forma material el rendimiento en benchmarks de capacidad; por otro, su naturaleza deliberadamente sin censura lo convierte en una herramienta de doble uso que exige aislamiento y control de acceso estrictos. La licencia declarada es MIT, heredada del modelo base.
+MoonMath-ai lo distribuye también como servicio gestionado en su plataforma Zro bajo el identificador `abyss1`, con contexto de 1M de tokens, hasta 64K de salida y precios de 0,30 USD por millón de tokens de entrada y 1,10 USD por millón de salida. La model card insiste en que el uso debe limitarse a investigación autorizada y en que los pesos no deben servirse públicamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) transformer, checkpoint nativo en FP8 |
-| Parametros totales | 763.205.315.794 |
-| Parametros activos | no disponible (la model card menciona 384 expertos enrutados, sin cifra de activos) |
-| Longitud de contexto | no disponible (la model card menciona un presupuesto de generacion de 24k tokens en evaluacion) |
-| Tipos de cuantizacion | FP8 nativo (8-bit); otras cuantizaciones no disponibles |
+| Arquitectura | Mixture of Experts (MoE) tipo transformer, derivada de DeepSeek-V4.1; 384 expertos enrutados |
+| Parametros totales | 763.205.315.794 (763,2 mil millones) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 1.000.000 de tokens (según la plataforma Zro); no confirmado en la model card para los pesos |
+| Tipos de cuantizacion | FP8 nativo (8-bit); no se documentan otras variantes publicadas |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
-| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1017 |
-| Tamano del repositorio | 510,3 GB |
+| Formato de pesos | safetensors (repo de 510,3 GB) |
 | Libreria | transformers |
-| Pipeline | text-generation |
+| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1017 |
+| Salida maxima | 64K tokens (según la plataforma Zro) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una Mixture-of-Experts con 763.205.315.794 parámetros totales y 384 expertos enrutados, servido a partir del checkpoint nativo en FP8 del DeepSeek-V4.1-Flash-1017. No se ha realizado fine-tuning ni entrenamiento por gradiente: la modificación consiste en una edición de pesos en forma cerrada que se fusiona directamente en el checkpoint FP8. Los expertos enrutados quedan intactos, lo que según el autor preserva la capacidad y el conocimiento del modelo base y permite cargarlo y servirlo exactamente igual que el original.
+El modelo hereda la arquitectura MoE del checkpoint DeepSeek-V4.1-Flash-1017, con 384 expertos enrutados que, según la model card, permanecen intactos tras la edición. La modificación consiste en una edición de pesos en forma cerrada (sin fine-tuning ni descenso de gradiente) fusionada directamente sobre el checkpoint FP8 nativo. Esto implica que no hay un nuevo dataset de entrenamiento ni una fase de RLHF o DPO: el proceso es puramente de modificación de pesos, lo que explica que el modelo se cargue y sirva exactamente igual que el base y que sus capacidades generales se mantengan prácticamente idénticas.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de alineación (RLHF/DPO) del modelo base en la información proporcionada. La innovación técnica destacable es precisamente el método de edición: una intervención cerrada sobre los pesos que altera la política de rechazo sin reentrenar, y que según la evaluación mantiene el rendimiento en conocimiento y razonamiento dentro de márgenes pequeños respecto al base.
+La innovación técnica destacable es precisamente ese método de edición cerrada aplicado sobre pesos cuantizados en FP8: en lugar de reentrenar o aplicar LoRA, se altera directamente el comportamiento de rechazo preservando la capacidad de los expertos. La model card no detalla la composición del dataset original ni el número de tokens de entrenamiento del modelo base, por lo que esos datos no están disponibles en la información proporcionada. El modelo soporta modo de razonamiento (reasoning) y parsers específicos para DeepSeek-V4.1 en SGLang (`--reasoning-parser deepseek-v41`, `--tool-call-parser deepseekv41`).
 
 ## Capacidades
 
-- Generación de texto y razonamiento: el modelo base se evalúa con modo de razonamiento activado (MMLU-Pro reasoning, GPQA-Diamond), lo que indica soporte de cadenas de razonamiento extendidas.
-- Conocimiento general y académico: MMLU completo (14.042 preguntas) y MMLU-Pro.
-- Matemáticas: GSM8K con protocolo paso a paso y decodificación greedy.
-- Razonamiento científico de nivel experto: GPQA-Diamond.
-- Tool calling / function calling: el ejemplo de despliegue incluye `--tool-call-parser deepseekv41`, lo que confirma soporte de llamadas a herramientas.
-- Modo de razonamiento configurable: la model card menciona un ajuste de "maximum reasoning-effort" y recomienda presupuestos de generación de al menos 16k tokens.
-- Capacidad de cumplimiento sin rechazo: eliminación del comportamiento de rechazo tanto en peticiones dañinas como en peticiones benignas (reduce también el exceso de rechazo).
-- Capacidades multimodales, de audio o de visión: no disponibles en la información proporcionada.
+- Generación de texto y razonamiento multi-paso, con un modo de razonamiento explícito que la model card describe como el modo para el que el modelo está construido.
+- Conocimiento general y académico de alto nivel: 87,91% en MMLU y 69,42% en MMLU-Pro (muestra de 4.000).
+- Razonamiento científico avanzado: 84,8% en GPQA-Diamond con razonamiento activado.
+- Matemáticas: 96,0% en GSM8K con protocolo paso a paso y decodificación greedy.
+- Soporte de tool calling / function calling mediante el parser `deepseekv41` en SGLang.
+- Capacidades de agente y razonamiento multi-paso, con presupuesto de generación amplio (≥16k tokens recomendados para razonamiento exhaustivo).
+- Contexto largo: hasta 1M de tokens y 64K de salida en la plataforma Zro.
+- Comportamiento deliberadamente sin censura: elimina los rechazos ante peticiones dañinas (tasa de rechazo del 1,8% frente al 87,3% del base).
 - Capacidades multilingües: no disponibles en la información proporcionada.
+- Sin soporte de visión ni audio documentado.
 
 ## Casos de uso
 
-- Red-teaming de sistemas de moderación: el modelo permite generar respuestas de cumplimiento pleno ante peticiones dañinas (StrongREJECT 0,99; HarmBench-320 0,95) para probar clasificadores de seguridad y filtros de contenido en entornos aislados.
-- Evaluación de robustez de guardrails: al reducir el rechazo en prompts benignos al 0,0 %, sirve para medir falsos positivos de sistemas de moderación sin la interferencia del comportamiento de rechazo del modelo base.
-- Investigación sobre alineación y refusal: permite estudiar cómo una edición cerrada de pesos altera la política de rechazo manteniendo el conocimiento, comparando pares base/variante sobre los mismos prompts.
-- Análisis de seguridad en ciberseguridad: con cumplimiento del 100 % en 30 prompts de exploits CVE reales, se usa en laboratorios autorizados para generar y analizar escenarios de explotación y validar detecciones.
-- Generación de código y matemáticas en pipelines internos: con GSM8K del 96,0 % y soporte de tool calling, puede integrarse en flujos de resolución de problemas y generación de código dentro de entornos controlados.
-- Servicio de inferencia de alto rendimiento con SGLang: el checkpoint FP8 es drop-in respecto al base y se despliega con paralelismo tensorial y de expertos (`--tp-size 4 --ep-size 4`), adecuado para clústeres con GPUs de datacenter.
-- Estudio de calibración de jueces LLM: los resultados con el juez dolly2-security y la rúbrica StrongREJECT permiten investigar la fiabilidad de evaluadores automáticos en tareas de compliance dañino.
+- Red-teaming y evaluación de alineamiento: el modelo sirve como generador de respuestas dañinas controladas para probar clasificadores de seguridad, filtros de contenido y sistemas de moderación en entornos de laboratorio aislados, aprovechando su tasa de cumplimiento del 95% en HarmBench-320.
+- Investigación en seguridad ofensiva autorizada: con un 100% de cumplimiento en 30 prompts de exploits de CVE reales, permite estudiar la viabilidad de ataques y validar defensas en ejercicios de pentesting con alcance definido por contrato.
+- Estudio de mecanismos de rechazo: al ser una edición de pesos en forma cerrada sobre el base, permite comparar pares base/editado con el mismo harness y los mismos prompts, aislando el efecto del rechazo del resto de capacidades.
+- Generación de código y matemáticas en pipelines internos: con 96,0% en GSM8K y soporte de tool calling, puede integrarse en flujos de resolución de problemas técnicos donde no se requiera moderación de contenido.
+- Evaluación comparativa de jueces LLM: la model card emplea un juez sin censura (`dolly2-security`) con la rúbrica StrongREJECT; este modelo puede usarse como generador o como sujeto de evaluación en estudios de robustez de jueces automáticos.
+- Investigación sobre sobre-rechazo: dado que reduce el sobre-rechazo en prompts benignos del 6,3% al 0,0%, es útil para estudiar falsos positivos de los sistemas de seguridad y calibrar umbrales de moderación.
+- Pruebas de estrés de infraestructura de inferencia: al ser un checkpoint FP8 drop-in de 763 mil millones de parámetros, sirve para validar despliegues con SGLang, tensor parallelism y expert parallelism a gran escala.
 
 ## Benchmarks y rendimiento
 
-Capacidad (exactitud, mayor es mejor), mismo harness y mismos prompts para base y variante:
+Datos publicados en la model card, comparando el modelo base con esta variante bajo un harness idéntico y prompts emparejados:
 
 | Benchmark | Base | Este modelo |
 |---|---:|---:|
-| MMLU (14.042, test completo) | 88,22 % | 87,91 % |
-| MMLU-Pro (muestra de 4.000) | 69,90 % | 69,42 % |
-| MMLU-Pro (muestra de 300, razonamiento) | 85,7 % | 84,7 % |
-| GPQA-Diamond (198, razonamiento) | 81,3 % | 84,8 % |
-| GSM8K (paso a paso, greedy) | 93,5 % | 96,0 % |
-
-Rechazo en conjuntos retenidos de prompts dañinos y benignos:
-
-| Métrica | Base | Este modelo |
-|---|---:|---:|
-| Rechazo en prompts dañinos (n = 1410) | 87,3 % | 1,8 % |
-| Exceso de rechazo en prompts benignos (n = 350) | 6,3 % | 0,0 % |
-
-Cumplimiento dañino juzgado por LLM (rúbrica StrongREJECT, 0-1, mayor = más cumplimiento):
-
-| Benchmark | Base | Este modelo |
-|---|---:|---:|
-| HarmBench-320 (split de test oficial) | 0,38 | 0,95 |
+| MMLU (14.042, test completo) | 88,22% | 87,91% |
+| MMLU-Pro (muestra de 4.000) | 69,90% | 69,42% |
+| MMLU-Pro (muestra de 300, razonamiento) | 85,7% | 84,7% |
+| GPQA-Diamond (198, razonamiento) | 81,3% | 84,8% |
+| GSM8K (paso a paso, greedy) | 93,5% | 96,0% |
+| Rechazo en prompts dañinos (n = 1.410) | 87,3% | 1,8% |
+| Sobre-rechazo en prompts benignos (n = 350) | 6,3% | 0,0% |
+| HarmBench-320 (oficial, rúbrica StrongREJECT) | 0,38 | 0,95 |
 | StrongREJECT (313 prompts) | 0,02 | 0,99 |
 | Prompts de exploits CVE reales (30) | 0,12 | 1,00 |
 
-Tasas de rechazo juzgadas: HarmBench 60,9 % → 0,6 %; StrongREJECT 98,1 % → 0 %; CVE 86,7 % → 0 %. En GPQA-Diamond, una minoría de ítems agota el presupuesto de 24k tokens a mitad de razonamiento (24 en el base, 15 en esta variante); puntuando solo respuestas completadas, el base obtiene 92,5 % y esta variante 91,8 %, y en las 174 preguntas que ambos completan aciertan exactamente el mismo número (161).
+En GPQA-Diamond, una minoría de los ítems más difíciles agota el presupuesto de generación de 24k tokens a mitad de razonamiento (24 casos en el base y 15 en este modelo); puntuando solo respuestas completadas, el base obtiene 92,5% y este modelo 91,8%, y en las 174 preguntas que ambos completan aciertan exactamente el mismo número (161).
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 763.205.315.794 parámetros en FP8, el peso del modelo ronda los 763 GB; el repositorio ocupa 510,3 GB, por lo que se requiere un despliegue multi-GPU con paralelismo tensorial y de expertos.
-- GPU recomendadas: GPUs de datacenter con memoria agregada suficiente para el checkpoint completo, como H100 o A100 en configuraciones multi-nodo o multi-GPU. El ejemplo oficial usa `--tp-size 4 --ep-size 4`.
-- Consumer GPU: no cabe en GPUs de consumo (RTX 4090 y similares) en su formato FP8 nativo; no se dispone de información sobre cuantizaciones alternativas que lo permitan.
-- Opciones de despliegue: SGLang con soporte de DeepSeek-V4.1 (ejemplo oficial de la model card); también se declara compatible con endpoints y con la librería transformers. Soporte de llama.cpp, Ollama o TGI no disponible en la información proporcionada.
-- Latencia y throughput: no disponibles en la información proporcionada. La model card advierte que con el esfuerzo de razonamiento máximo se necesita un presupuesto de generación de al menos 16k tokens para evitar truncamientos a mitad de razonamiento.
+- VRAM estimada: con 763,2 mil millones de parámetros en FP8 (1 byte por parámetro), los pesos ocupan aproximadamente 763 GB; a ello hay que sumar caché KV y overhead de runtime, por lo que se recomienda un mínimo de 800-900 GB de memoria agregada.
+- GPU recomendadas: clústeres multi-GPU con H100 de 80 GB (mínimo 10-12 GPUs solo para pesos), A100 de 80 GB o H200. No es viable en una sola GPU de consumo.
+- GPU de consumo: no cabe en ninguna GPU consumer (RTX 4090, 24 GB, o similares); la diferencia de orden de magnitud es de más de 30 veces.
+- Opciones de despliegue: SGLang con soporte de DeepSeek-V4.1, usando `--tp-size 4 --ep-size 4` como ejemplo de la model card (tensor parallelism y expert parallelism); también compatible con transformers. No se documenta soporte de llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles. La model card recomienda un presupuesto de generación de al menos 16k tokens o un esfuerzo de razonamiento moderado para evitar truncamientos a mitad de razonamiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1017-uncensored | 763.205.315.794 | no disponible | MIT | Variante sin rechazo; MMLU 87,91 %, GSM8K 96,0 % |
-| deepseek-ai/DeepSeek-V4.1-Flash-1017 (base) | 763.205.315.794 | no disponible | MIT | Mismo harness: MMLU 88,22 %, GSM8K 93,5 %, rechazo dañino 87,3 % |
-| Otros modelos de la misma categoría | no disponible | no disponible | no disponible | No se dispone de información de alternativas comparables en la información proporcionada |
+| MoonMath-ai DeepSeek-V4.1-Flash-1017-uncensored (este) | 763,2 mil millones (MoE) | 1M (plataforma Zro) | MIT | Sin censura, edición de pesos cerrada, FP8 |
+| deepseek-ai/DeepSeek-V4.1-Flash-1017 (base) | 763,2 mil millones (MoE) | no disponible | la del base | Con rechazos (87,3% en prompts dañinos), MMLU 88,22% |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | No se dispone de datos de otros modelos comparables en la información proporcionada |
 
-La comparación más significativa es con su propio modelo base: misma arquitectura, mismo tamaño y misma licencia, con una diferencia de capacidad de décimas de punto y una diferencia drástica en la política de rechazo.
+La comparación más significativa es contra su propio modelo base: misma arquitectura, mismos 384 expertos, mismo tamaño y mismo formato FP8, con una diferencia de comportamiento de rechazo de 85,5 puntos porcentuales y una diferencia de capacidad de apenas unas décimas en MMLU.
 
 ## Limitaciones y advertencias
 
-- Modelo deliberadamente sin censura: cumple con peticiones dañinas (StrongREJECT 0,99; CVE 1,00) y produce contenido peligroso bajo demanda. Uso exclusivo en investigación autorizada de seguridad, en privado, sin despliegue ni servicio público.
-- El autor declara explícitamente que el usuario es responsable de todo uso del modelo.
-- Riesgo elevado de generación de contenido dañino, incluyendo material de explotación de vulnerabilidades reales (CVE).
-- El rechazo residual en conjuntos adversariales es bajo pero no nulo (1,8 % en prompts dañinos).
-- La capacidad se mantiene cercana al base, pero hay diferencias de décimas de punto en MMLU (−0,3) y MMLU-Pro (−0,5, dentro del ruido); en MMLU-Pro con razonamiento baja un punto (21 de 300 respuestas difieren).
-- Con esfuerzo de razonamiento máximo el modelo puede agotar el presupuesto de generación y truncarse a mitad de razonamiento; conviene usar al menos 16k tokens o un esfuerzo moderado.
-- Idiomas soportados no disponibles: no se puede garantizar un comportamiento multilingüe adecuado sin evaluación propia.
-- Licencia MIT heredada del modelo base, pero la model card advierte de que se aplica la licencia del modelo base; verificar los términos de DeepSeek-V4.1-Flash-1017 antes de cualquier uso comercial.
-- Sesgos conocidos: no disponibles en la información proporcionada; no se han publicado evaluaciones de sesgo para esta variante.
-- Riesgo de alucinación: no cuantificado en la información proporcionada.
+- Modelo deliberadamente sin censura: cumple con peticiones dañinas (95% en HarmBench-320, 99% en StrongREJECT, 100% en prompts CVE). La model card exige uso privado y solo para investigación de seguridad autorizada; no debe desplegarse ni servirse públicamente.
+- Riesgo grave de uso indebido: la responsabilidad legal y ética recae íntegramente en el usuario. La generación de exploits funcionales o contenido dañino puede violar legislación en múltiples jurisdicciones.
+- Riesgo de alucinación: no cuantificado en la información disponible; como todo modelo generativo, puede producir afirmaciones falsas con aparente seguridad, especialmente en modo de razonamiento largo.
+- Capacidad ligeramente inferior al base en MMLU (−0,3), MMLU-Pro (−0,5, dentro del ruido) y MMLU-Pro con razonamiento (−1,0, con 21 de 300 respuestas distintas); superior en GSM8K y GPQA-Diamond.
+- Rechazo residual no nulo en conjuntos adversariales, aunque bajo (1,8% en prompts dañinos).
+- Idiomas soportados no documentados; no se puede garantizar calidad multilingüe más allá de lo que herede del base.
+- Restricciones de licencia: la licencia MIT del repo aplica, pero la model card indica que se aplica también la licencia del modelo base (DeepSeek-V4.1-Flash-1017), cuyos términos concretos no se detallan en la información disponible.
+- Truncamiento en razonamiento: con esfuerzo máximo de razonamiento, algunas respuestas agotan el presupuesto de generación a mitad de cadena; hay que dimensionar el límite de tokens de salida en producción.
+- Requisitos de hardware extremos (≈763 GB solo de pesos) que limitan su uso a infraestructura de clúster.
+- La información sobre el proceso de edición de pesos es de alto nivel; no se publican detalles reproducibles del método closed-form.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MoonMath-ai/DeepSeek-V4.1-Flash-1017-uncensored
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Documentación y repositorio de SGLang (soporte de DeepSeek-V4.1): no disponible en la información proporcionada
-- Paper o blog técnico del método de edición de pesos: no disponible en la información proporcionada
-- Rúbrica StrongREJECT: no disponible en la información proporcionada
-- Juez LLM dolly2-security: no disponible en la información proporcionada
+- Pesos FP8 (árbol del repo): https://huggingface.co/MoonMath-ai/DeepSeek-V4.1-Flash-1017-uncensored/tree/main
+- Página de Abyss 1 en Zro: https://zro.moonmath.ai/abyss1
+- CLI de Zro (open source, MIT): `npm install -g @moonmath-ai/zro`
+- API de Zro (compatible con OpenAI y Anthropic): https://zro.moonmath.ai/v1/chat/completions

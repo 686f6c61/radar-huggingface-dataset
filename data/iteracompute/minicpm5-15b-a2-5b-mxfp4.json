@@ -5,7 +5,7 @@
   "author": "IteraCompute",
   "url": "https://huggingface.co/IteraCompute/MiniCPM5-15B-A2.5B-MXFP4",
   "created_at": "2026-12-08T10:34:00.000Z",
-  "updated_at": "2026-12-08T10:48:36.000Z",
+  "updated_at": "2026-12-10T02:22:58.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -45,7 +45,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 54,
   "trending_score": 0,
   "parameters": 15002556640,
   "parameters_human": "15.00B",

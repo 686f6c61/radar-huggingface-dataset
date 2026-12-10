@@ -2,92 +2,87 @@
 
 ## Resumen
 
-Tucano-630m-mlx-4bit es una conversión al formato MLX con cuantización de 4 bits del modelo TucanoBR/Tucano-630m, un modelo de lenguaje en portugués desarrollado por el equipo TucanoBR (Nicholas Kluge Corrêa, Aniket Sen, Sophia Falk y Shiza Fatimah). El repositorio lo publica el usuario guicybercode y no aporta entrenamiento nuevo: se trata únicamente de una conversión de formato con fines de inferencia local. El modelo original se describe en el paper arXiv:2411.07854.
+Tucano-630m-mlx-4bit es una conversión al formato MLX en cuantización de 4 bits del modelo TucanoBR/Tucano-630m, un modelo de lenguaje causal en portugués brasileño desarrollado por el grupo TucanoBR (Nicholas Kluge Corrêa, Aniket Sen, Sophia Falk y Shiza Fatimah). La conversión la ha realizado el usuario guicybercode con el único objetivo de facilitar la inferencia local mediante la librería mlx-lm, sin aportar ningún entrenamiento ni ajuste adicional sobre los pesos originales.
 
-El modelo base tiene 630.253.568 parámetros (aproximadamente 630 millones), arquitectura tipo transformer decoder-only con tag `llama` en Hugging Face, y está especializado en portugués (`language: pt`). Al estar cuantizado a 4 bits con group size 64 y mantener las tensiones no cuantizadas en float16, el fichero de pesos ocupa 355 MB (354.639.240 bytes), lo que permite ejecutarlo en equipos con recursos muy limitados.
+El modelo base es un transformer causal de 630.253.568 parámetros entrenado sobre el dataset GigaVerbo, un corpus en portugués brasileño. Esta versión cuantizada reduce el peso del fichero de pesos a 355 MB, lo que permite ejecutarlo en entornos con recursos limitados, incluidos portátiles con CPU convencional mediante el backend CPU de MLX.
 
-Su relevancia práctica es acotada pero concreta: ofrece una vía sencilla para probar un modelo de lenguaje en portugués de tamano pequeno en entornos MLX, con licencia Apache-2.0 que permite uso comercial. Es importante senalar que el autor de la conversión no ha ejecutado ninguna evaluación de rendimiento sobre la versión cuantizada; solo una prueba de carga y generación.
+Su relevancia es acotada pero clara: ofrece un punto de entrada de bajo coste para experimentar con generación de texto en portugués en hardware modesto, y demuestra el flujo de conversión de modelos Hugging Face a MLX 4-bit. No obstante, el propio autor advierte de que solo lo ha probado en el backend CPU de MLX sobre Linux, no en Apple Silicon, y de que no ha ejecutado ninguna evaluación de benchmarks sobre la versión cuantizada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (tag `llama`), modelo base TucanoBR/Tucano-630m |
+| Arquitectura | Transformer causal (familia Llama, según tag `llama`) |
 | Parametros totales | 630.253.568 |
-| Parametros activos | No aplica (no es un modelo MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits, group size 64; tensiones no cuantizadas en float16 |
-| Idiomas soportados | Portugues (`pt`) |
+| Tipos de cuantizacion | 4-bit con group size 64; tensores no cuantizados en float16 |
+| Idiomas soportados | Portugués (pt), con orientación a portugués brasileño (pt-br) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (formato MLX); fichero `model.safetensors` de 355 MB |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo original mas alla del tag `llama` de Hugging Face, que indica una familia de transformer decoder-only con atención causal estandar. Tampoco se especifican el numero de tokens de entrenamiento, la composicion del corpus, ni si hubo fases de ajuste fino con RLHF o DPO. Para esos datos hay que remitirse a la model card del modelo base TucanoBR/Tucano-630m y al paper arXiv:2411.07854.
+La arquitectura del modelo base es un transformer causal de tipo Llama, con 630 millones de parámetros, entrenado por TucanoBR sobre el dataset GigaVerbo, un corpus en portugués brasileño. El paper asociado (arXiv:2411.07854) documenta el proceso de entrenamiento original; esta ficha no dispone de los detalles concretos sobre número de tokens, composición exacta del dataset ni si se aplicaron fases de RLHF o DPO, por lo que esos datos deben consultarse en la model card del modelo original.
 
-Lo que si esta documentado es el proceso de conversion a MLX. Se realizo con `mlx-lm` 0.32.2 sobre `mlx` 0.32.4, usando el backend de CPU en Linux x86_64, mediante el comando `mlx_lm.convert --hf-path TucanoBR/Tucano-630m --mlx-path Tucano-630m-mlx-4bit -q --q-bits 4 --dtype float16`. El autor indica que se forzo `float16` porque en el backend CPU de MLX sobre Linux una conversion a bfloat16 producia unicamente tokens `<unk>`, mientras que float16 generaba texto normal. La conversion no se probo en Apple Silicon, el entorno habitual de MLX.
+La contribución de esta versión concreta es exclusivamente de formato: se generó con `mlx_lm.convert` (mlx-lm 0.32.2, mlx 0.32.4) aplicando cuantización de 4 bits con group size 64 y manteniendo los tensores no cuantizados en float16. El autor indica que eligió float16 en lugar de bfloat16 porque, en el backend CPU de MLX sobre Linux, la conversión a bfloat16 producía únicamente tokens `<unk>`, mientras que float16 generaba texto normal. No se realizó ningún ajuste fino ni modificación de los pesos más allá de la cuantización.
 
 ## Capacidades
 
-- Generacion de texto en portugués: el modelo esta entrenado y etiquetado exclusivamente para este idioma.
-- Modelo de completado de texto base: la prueba de humo documentada usa un prompt de continuacion ("A capital do Brasil é") con `temperature 0` y 32 tokens.
-- Inferencia local en formato MLX mediante `mlx-lm`, tanto por CLI (`mlx_lm.generate`) como potencialmente por API de Python.
-- Huella de memoria muy reducida: 355 MB de pesos en disco, lo que facilita su uso en equipos modestos.
-- No hay evidencia documentada de soporte de tool calling, function calling, razonamiento multi-paso, modo thinking, vision, audio ni capacidades de agente. Al ser un modelo base de 630M, es razonable asumir que no las ofrece, pero no se confirma en la informacion disponible.
-- Capacidades multilingues: no disponibles; solo portugues segun la etiqueta de idioma.
+- Generación de texto en portugués brasileño, incluyendo completado de frases y respuestas cortas.
+- Modelo causal de base, sin ajuste específico para instrucciones documentado en esta versión.
+- Ejecución local en CPU mediante el backend CPU de MLX (probado en Linux x86_64).
+- Huella de memoria reducida: fichero de pesos de 355 MB, adecuado para equipos con poca RAM.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multimodales (visión, audio): no disponibles.
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Prototipado rapido de funcionalidades NLP en portugues: permite validar pipelines de generacion de texto en un portatil antes de invertir en modelos mayores, gracias a sus 355 MB de pesos.
-- Completado y autocompletado de texto en portugues: por ejemplo, sugerencias de continuacion de frases en editores o formularios, con latencia muy baja al ejecutarse en local.
-- Generacion de texto offline en dispositivos con recursos limitados: al caber en pocos cientos de MB, es viable en entornos sin GPU dedicada y sin conexion a internet.
-- Pruebas de integracion con el ecosistema MLX: sirve como modelo de referencia para verificar que un pipeline basado en `mlx-lm` funciona antes de desplegar modelos mas grandes en el mismo stack.
-- Experimentacion academica con modelos pequenos en portugues: util para estudiar el efecto de la cuantizacion a 4 bits en la calidad de generacion respecto al modelo original en float16.
-- Generacion de texto auxiliar de bajo coste: borradores, expansiones breves o variaciones de texto donde no se requiere alta precision y prima el coste cero de inferencia local.
-- Base para ajuste fino ligero (LoRA/QLoRA) en portugues: al tener licencia Apache-2.0 y un tamano reducido, es un punto de partida asequible para adaptaciones de dominio, siempre que se verifique la calidad del modelo base.
+- Experimentación con MLX en CPU: sirve para validar flujos de trabajo con mlx-lm en Linux sin GPU, usando el comando `mlx_lm.generate` documentado por el autor.
+- Generación de texto en portugués con recursos mínimos: adecuado para prototipos de completado de frases o textos breves en entornos con menos de 1 GB de RAM libre.
+- Docencia y aprendizaje sobre cuantización: permite ilustrar el proceso de conversión de un modelo Hugging Face a MLX 4-bit y comparar el comportamiento float16 frente a bfloat16 en el backend CPU.
+- Pruebas de integración en pipelines locales: útil como modelo de juguete para verificar que una cadena de inferencia (carga, tokenización, generación) funciona antes de escalar a modelos mayores.
+- Generación de texto auxiliar sin requisitos de calidad alta: borradores o relleno de texto en portugués donde no se exija precisión factual.
+- Evaluación comparativa de cuantizaciones: punto de referencia para medir degradación de calidad entre el modelo original y su versión 4-bit en tareas sencillas de generación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor de la conversion indica explicitamente que no ejecuto ninguna evaluacion sobre el modelo cuantizado y que la unica comprobacion fue una prueba de carga y generacion ("smoke test") en el backend CPU de MLX sobre Linux, con el prompt "A capital do Brasil é", 32 tokens y temperature 0. La salida documentada fue:
-
-> "também a cidade mais populosa da América Latina. A cidade do Rio de Janeiro é um importante centro financeiro, cultural e sede de diversos órgãos governamentais. A cidade"
-
-Esta salida muestra un fallo evidente de coherencia factual (la capital de Brasil es Brasilia, no Rio de Janeiro), lo que confirma que se trata de una prueba de funcionamiento y no de una evaluacion de calidad. Para resultados de benchmarks del modelo original hay que consultar la model card de TucanoBR/Tucano-630m y el paper arXiv:2411.07854, no incluidos en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que no ejecutó ninguna evaluación sobre el modelo cuantizado y que la única prueba realizada fue un smoke test de carga y generación con el prompt "A capital do Brasil é", 32 tokens y temperatura 0, cuyo resultado no constituye una evaluación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,35 GB solo para los pesos en 4 bits, mas overhead de activaciones y cache KV. En la practica, menos de 1 GB en total para contextos cortos.
-- Modelo original sin cuantizar: al tener 630M parametros, en float16 ocuparia en torno a 1,26 GB, y en float32 alrededor de 2,5 GB (calculo teorico a partir del numero de parametros; no confirmado en la informacion).
-- GPU recomendadas: no se especifican. MLX esta disenado para Apple Silicon (M1/M2/M3/M4); esta conversion concreta se genero y probo en CPU x86_64 sobre Linux, no en Apple Silicon.
-- Cabe en GPU de consumo: si, con margen amplio. Cualquier GPU con 2 GB o mas de memoria es suficiente para los pesos; el cuello de botella real es el soporte de MLX en el hardware, no la VRAM.
-- Opciones de despliegue: `mlx-lm` (CLI `mlx_lm.generate` y API Python) es la via documentada. Para otros runtimes (llama.cpp, Ollama, vLLM, TGI) seria necesario reconvertir desde el modelo original a GGUF u otro formato, ya que estos pesos estan en formato MLX.
-- Latencia y throughput estimados: no disponibles. No se han publicado mediciones.
+- VRAM/RAM estimada: el fichero de pesos ocupa 355 MB; la memoria total necesaria para inferencia depende de la implementación y del contexto, pero debería mantenerse por debajo de 1 GB en la mayoría de configuraciones.
+- GPU recomendadas: no disponible; el autor solo ha probado el backend CPU de MLX sobre Linux.
+- Compatibilidad con GPU de consumo: no verificada. El formato MLX está orientado a Apple Silicon, pero esta conversión concreta no se ha probado en dichos equipos.
+- Opciones de despliegue: mlx-lm (versión 0.32.2 o compatible) con backend CPU; otras herramientas como vLLM, llama.cpp, Ollama o TGI no están documentadas para este formato.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| guicybercode/Tucano-630m-mlx-4bit | 630.253.568 | no disponible | MLX safetensors, 4 bits | Apache-2.0 | Conversion no oficial, sin evaluacion |
-| TucanoBR/Tucano-630m (original) | 630.253.568 | no disponible | safetensors (HF) | Apache-2.0 | Modelo de referencia del autor; incluye evaluaciones del paper |
-| Otros modelos pequenos en portugues | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
-
-La comparacion relevante es interna: frente al modelo original, esta version reduce el peso en disco de forma drastica (355 MB) a costa de una perdida de precision no medida. Frente a alternativas de otros autores, no hay datos en la informacion disponible para establecer una comparacion rigurosa de parametros, contexto o rendimiento.
+| Tucano-630m-mlx-4bit | 630 M | no disponible | Apache-2.0 | safetensors MLX 4-bit | Conversión comunitaria, solo probada en CPU Linux |
+| TucanoBR/Tucano-630m | 630 M | no disponible | Apache-2.0 | safetensors | Modelo original, con evaluaciones del autor |
+| Otros modelos pequeños en portugués | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- No es un modelo validado: el autor no ha ejecutado benchmarks, y la unica prueba documentada produce un error factual evidente sobre la capital de Brasil. No debe usarse como referencia de calidad.
-- Riesgo alto de alucinacion: con 630M parametros y sin evaluacion, la generacion de hechos es poco fiable.
-- Idiomas: solo portugues. No hay evidencia de competencia en castellano, ingles u otros idiomas.
-- Contexto: no documentado. Se desconoce la ventana maxima soportada, lo que impide planificar casos de uso con entradas largas.
-- Conversion no oficial: el repositorio lo mantiene un tercero, no el equipo TucanoBR. No hay garantia de mantenimiento, actualizaciones ni soporte.
-- Sin probar en Apple Silicon: el proceso de conversion se realizo en CPU x86_64 con Linux, y el autor advierte explicitamente que no se ha probado en el hardware objetivo habitual de MLX. El comportamiento en M-series es desconocido.
-- Problema conocido con bfloat16: en el backend CPU de MLX sobre Linux, la conversion a bfloat16 degradaba la salida a tokens `<unk>`. Si se reutiliza el proceso de conversion, hay que forzar float16 o verificar la salida.
-- Licencia: Apache-2.0 permite uso comercial y modificacion, pero se recomienda conservar la atribucion a los autores originales, tal como hace la propia model card.
-- No apto para produccion sin evaluacion previa: antes de cualquier despliegue real hay que medir calidad, latencia y comportamiento en el dominio objetivo.
-- Ausencia de datos de sesgo: no se ha publicado informacion sobre sesgos del modelo original ni de la version cuantizada en la informacion disponible.
+- Modelo de 630 M de parámetros: capacidad limitada de razonamiento, conocimiento factual y coherencia en textos largos en comparación con modelos de mayor tamaño.
+- Riesgo de alucinación elevado, especialmente en preguntas factuales; el smoke test del autor ya muestra una respuesta parcialmente incorrecta sobre la capital de Brasil.
+- Solo soporta portugués; no se ha validado su comportamiento en otros idiomas.
+- Longitud de contexto no documentada en esta versión.
+- La cuantización a 4 bits puede degradar la calidad respecto al modelo original; no se han publicado mediciones de esa degradación.
+- El autor solo ha probado el modelo en el backend CPU de MLX sobre Linux x86_64; no hay garantías de funcionamiento en Apple Silicon ni en otras plataformas.
+- La conversión a bfloat16 produjo únicamente tokens `<unk>` en las pruebas del autor; se recomienda usar float16.
+- Licencia Apache-2.0: permite uso comercial, pero se debe mantener la atribución a los autores originales de TucanoBR.
+- No es un modelo ajustado para instrucciones ni para uso en agentes o tool calling; no debe desplegarse en producción para tareas que requieran fiabilidad.
 
 ## Enlaces
 
-- Repositorio de la version cuantizada: https://huggingface.co/guicybercode/Tucano-630m-mlx-4bit
-- Modelo base original: https://huggingface.co/TucanoBR/Tucano-630m
-- Paper del modelo Tucano: https://arxiv.org/abs/2411.07854
+- Modelo en Hugging Face: https://huggingface.co/guicybercode/Tucano-630m-mlx-4bit
+- Modelo base: https://huggingface.co/TucanoBR/Tucano-630m
+- Paper de TucanoBR: https://arxiv.org/abs/2411.07854
+- Dataset GigaVerbo: https://huggingface.co/datasets/TucanoBR/GigaVerbo
+- Librería mlx-lm: https://github.com/ml-explore/mlx-lm

@@ -2,92 +2,89 @@
 
 ## Resumen
 
-Textcraft-qwen3.5-4b-mlx es la version en formato MLX (bf16, sin cuantizar) del modelo textcraft-qwen3.5-4b, un ajuste fino de Qwen3.5 de 4B parametros especializado en convertir descripciones en lenguaje natural en programas Python escritos en el DSL de construccion de textcraft. Al ejecutar ese programa se genera una estructura construible en Minecraft, lo que convierte al modelo en un puente entre una peticion textual y una representacion procedural de bloques.
+textcraft-qwen3.5-4b-mlx es la conversión a formato MLX (bf16, sin cuantización) del modelo textcraft-qwen3.5-4b, un ajuste fino de Qwen3.5 de 4B parámetros orientado a la generación de programas Python en el DSL de construcción de textcraft. El modelo transforma una descripción textual de una edificación (por ejemplo, "una pequeña torre de vigilancia de piedra con tejado de madera") en un programa ejecutable que, al correrlo, produce una construcción de Minecraft. Lo desarrolla el usuario tnguyen2002 y se distribuye con licencia Apache 2.0.
 
-El modelo lo publica el usuario tnguyen2002 y esta pensado especificamente para Apple Silicon: la libreria es mlx-lm y los pesos se han convertido con `mlx_lm convert` sin cuantizacion, de ahi que el repositorio ocupe 8,4 GB para 4.205.749.760 parametros. El ajuste fino incluye una fase de DPO (etiqueta dpo) sobre el modelo base, orientada a mejorar la calidad de las construcciones generadas.
+La relevancia de esta ficha es doble: por un lado, documenta un caso de uso muy específico de generación de código estructurado (DSL restringido) sobre un modelo base de 4B parámetros; por otro, la variante MLX está pensada para ejecutarse en Apple Silicon, lo que la hace accesible en portátiles Mac sin GPU dedicada. El repositorio ocupa 8,4 GB y acumula 83 descargas en el momento de la consulta.
 
-Su relevancia es acotada pero clara: no es un modelo de proposito general, sino una herramienta de dominio especifico para generacion de codigo estructurado en un DSL con restricciones de tamano (por ejemplo, cajas de 16x16x16 bloques). Para desarrolladores que trabajen en mods, herramientas de construccion asistida o investigacion sobre code generation con lenguajes restringidos, ofrece un caso de uso muy concreto con licencia Apache 2.0.
+El modelo solo declara soporte de inglés y está alineado mediante DPO sobre el modelo base textcraft-qwen3.5-4b. No se dispone de datos públicos de benchmarks ni de la composición exacta del dataset de entrenamiento en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de Qwen3.5), ajustado con DPO; pesos convertidos a MLX |
+| Arquitectura | Transformer decoder-only (derivada de Qwen3.5), ajustada para generación de código en DSL |
 | Parametros totales | 4.205.749.760 (4,2B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16 sin cuantizar en este repositorio; el modelo base podria admitir otras conversiones, no confirmado |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors en formato MLX (libreria mlx) |
+| Tipos de cuantizacion | bf16 sin cuantizar en esta variante MLX; no se documentan otras cuantizaciones |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors en formato MLX (librería mlx-lm) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer decoder-only heredado de Qwen3.5 con aproximadamente 4,2B parametros. Sobre esa base, el autor aplica un ajuste fino supervisado y una etapa de DPO (Direct Preference Optimization), segun las etiquetas del repositorio. El objetivo del entrenamiento es la generacion de programas en el DSL de textcraft, un lenguaje especifico de dominio documentado en el repositorio GitHub del proyecto (dsl/spec.md). No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni los hiperparametros del DPO.
+El modelo es un ajuste fino del base textcraft-qwen3.5-4b, que a su vez deriva de la familia Qwen3.5 con 4,2B parámetros en una arquitectura transformer decoder-only. La model card indica que el ajuste incluye una fase de DPO (Direct Preference Optimization), lo que sugiere un entrenamiento en dos etapas: primero un ajuste supervisado sobre pares descripción–programa en el DSL de textcraft y después una optimización de preferencias para alinear las salidas con programas válidos y construcciones correctas.
 
-La innovacion tecnica principal no esta en la arquitectura sino en el formato de salida: el modelo produce codigo Python que, al ejecutarse, genera una estructura de Minecraft, con restricciones explicitas de tamano comunicadas en el prompt (por ejemplo, "maximum edge 16 blocks"). La version MLX se ha convertido con `mlx_lm convert` sin cuantizacion, lo que preserva los pesos en bf16 y esta optimizado para el backend Metal de Apple Silicon. La model card muestra el uso de `enable_thinking=False` en la plantilla de chat, lo que sugiere que el modelo base dispone de modo de razonamiento con etiquetas think, desactivado por defecto en este flujo.
+La innovación técnica principal no está en la arquitectura sino en el dominio: el modelo genera código en un DSL cerrado de 10 funciones (la versión original del repositorio textcraft, commit ac23ff3). Es importante señalar que la rama `main` del repositorio ha migrado a una API de dos funciones distinta, por lo que los programas generados por este modelo solo son ejecutables con el código del commit ac23ff3. No se dispone de información sobre el número de tokens de entrenamiento ni sobre la composición del dataset.
 
 ## Capacidades
 
-- Generacion de codigo Python en el DSL de textcraft a partir de descripciones textuales de construcciones.
-- Traduccion de requisitos de construccion (tipo de estructura, materiales, limites de tamano) a programas ejecutables.
-- Generacion de estructuras de Minecraft mediante ejecucion del programa resultante.
-- Ajuste por preferencias (DPO) orientado a la calidad de las construcciones generadas.
-- Soporte de plantilla de chat con opcion de modo thinking (etiquetas think) desactivable.
-- Capacidades generales de Qwen3.5 de 4B presumiblemente heredadas (generacion de texto, codigo), aunque no documentadas en esta ficha.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente multi-paso: no disponible.
-- Capacidades multilingues: solo ingles declarado.
+- Generación de código en el DSL de construcción de textcraft a partir de descripciones en lenguaje natural.
+- Traducción de restricciones de tamaño (por ejemplo, "máximo 16 bloques de arista") en programas que respetan un volumen delimitado.
+- Generación de estructuras Minecraft con materiales, formas y tejados especificados en la petición.
+- Modo conversacional con plantilla de chat (apply_chat_template) y soporte de modo thinking desactivable mediante `enable_thinking=False`.
+- Muestreo configurable (temperatura, min_p) para controlar la diversidad de los programas generados.
+- Ejecución integrada con el servidor de construcciones del repositorio textcraft (`python -m mc.server --backend mlx`).
+- Capacidades multilingües: limitadas al inglés según la model card.
+- No se documentan tool calling, function calling, agentes multi-paso, visión ni audio.
 
 ## Casos de uso
 
-- Generacion asistida de construcciones en Minecraft: un usuario describe "una torre de vigilancia de piedra con tejado de madera" y el modelo emite el programa DSL que, ejecutado, coloca los bloques. Es el caso de uso central y para el que fue entrenado.
-- Herramientas de modding y plugins: integracion del modelo en un servidor de construccion (el repositorio incluye `python -m mc.server --backend mlx --mlx-model <path>`) para que jugadores generen estructuras por chat dentro del juego.
-- Investigacion en code generation con DSL: el modelo sirve como caso de estudio de ajuste fino y DPO sobre un lenguaje restringido con restricciones de tamano verificables, util para comparar tecnicas de alineacion en dominios cerrados.
-- Prototipado en Apple Silicon: al estar en formato MLX bf16, permite experimentar localmente en un Mac con memoria unificada suficiente sin depender de GPUs CUDA ni de servicios en la nube.
-- Generacion de datasets sinteticos de construcciones: ejecutar el modelo en bucle con descripciones variadas para producir pares (descripcion, programa DSL) que alimenten otros entrenamientos o pruebas de validadores.
-- Educacion y demos: mostrar de forma tangible como un LLM de 4B puede producir codigo estructurado y verificable, con un resultado visual inmediato en Minecraft.
-- Validacion de DSL y tooling: usar las salidas del modelo para probar el parser, el validador de limites de tamano y el servidor de construccion del proyecto textcraft.
+- Generación automática de construcciones en Minecraft para servidores y mods: el modelo recibe la descripción del jugador y devuelve un programa del DSL que el servidor ejecuta para colocar los bloques, eliminando la necesidad de construir a mano.
+- Herramienta de autoría para creadores de contenido: un streamer describe una estructura y obtiene el programa generado, que puede revisar y ajustar antes de ejecutarlo en su mundo.
+- Prototipado rápido de mapas y escenarios: los diseñadores de niveles generan variantes de edificios (torres, casas, puentes) con restricciones de tamaño para encajarlas en un mapa existente.
+- Docencia de programación y DSL: el modelo sirve como ejemplo práctico de generación de código restringido y de cómo un LLM puede producir programas válidos en un lenguaje de dominio específico.
+- Integración en pipelines de generación procedural: el DSL generado se puede versionar, testear y encadenar con otras herramientas del repositorio textcraft para producir lotes de construcciones.
+- Despliegue local en Mac: al estar en formato MLX bf16, se puede ejecutar en Apple Silicon para demos interactivas o investigación sin depender de servicios en la nube.
+- Evaluación de ajuste fino con DPO: útil como caso de estudio de alineación de un modelo de 4B hacia un formato de salida muy estructurado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: al estar en bf16 sin cuantizar, los 4,2B parametros ocupan aproximadamente 8,4 GB de pesos; se necesita memoria adicional para el contexto y el runtime de MLX.
-- Hardware objetivo: Apple Silicon (M1/M2/M3/M4) con memoria unificada suficiente; se recomienda al menos 16 GB para margen comodo, y 32 GB o mas para contextos largos.
-- GPU CUDA: este repositorio concreto esta en formato MLX y no es directamente utilizable en GPUs NVIDIA; para CUDA habria que usar el modelo base o reconvertir pesos.
-- Cabe en consumer GPU: no aplica a este repositorio por el formato MLX; en el modelo base, un 4B en bf16 requiere en torno a 8-9 GB de VRAM, por lo que cabria en RTX 4090 (24 GB) y probablemente en GPUs de 12 GB con cuantizacion.
-- Opciones de despliegue: mlx-lm (libreria declarada), con `load` y `generate`; el repositorio GitHub del proyecto incluye un servidor de construccion con backend MLX. Otras opciones como vLLM, llama.cpp o Ollama no estan documentadas para este repositorio.
+- VRAM estimada: al ser bf16 sin cuantizar y 4,2B parámetros, los pesos ocupan aproximadamente 8,4 GB; se necesita memoria unificada o VRAM suficiente para pesos más caché KV (estimación orientativa de 10–12 GB en total, dependiente de la longitud de contexto).
+- GPU recomendadas: no aplica para MLX (pensado para Apple Silicon); en el ecosistema CUDA se requeriría una GPU con al menos 12–16 GB de VRAM para bf16, como RTX 4080/4090 o A100/H100 para mayor throughput.
+- Cabe en GPU de consumo: sí, en GPUs con 16 GB o más de VRAM si se convierte a otro backend; en Mac, en equipos con 16 GB de memoria unificada o más.
+- Opciones de despliegue: mlx-lm (librería nativa del repositorio), servidor `mc.server` del repositorio textcraft con backend MLX. Para otros entornos habría que convertir los pesos (por ejemplo a GGUF o safetensors estándar), lo que no está documentado.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
+| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| textcraft-qwen3.5-4b-mlx | 4,2B | no disponible | DSL textcraft / Minecraft | apache-2.0 | MLX safetensors |
-| textcraft-qwen3.5-4b (base) | 4,2B | no disponible | DSL textcraft / Minecraft | apache-2.0 | safetensors |
-| Qwen3.5 4B (modelo de partida) | ~4B | no disponible | Proposito general | no disponible | safetensors |
+| textcraft-qwen3.5-4b-mlx | 4,2B | no disponible | DSL Minecraft | Apache 2.0 | Hugging Face (MLX) |
+| textcraft-qwen3.5-4b (base del que deriva) | 4,2B | no disponible | DSL Minecraft | Apache 2.0 | Hugging Face |
+| Qwen3.5 4B (modelo base de la familia) | ~4B | no disponible | propósito general | no disponible en la información | Hugging Face |
 
-No se dispone de datos de rendimiento comparado entre estas alternativas en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de dominio muy especifico: fuera de la generacion de programas en el DSL de textcraft su calidad no esta documentada y probablemente sea inferior a la del modelo base.
-- Solo ingles declarado; las peticiones en castellano pueden degradar la calidad de la salida.
-- Riesgo de alucinacion en el DSL: puede generar llamadas a funciones inexistentes o construcciones que no respeten los limites de tamano indicados en el prompt.
-- La salida debe validarse y ejecutarse en un entorno controlado, ya que es codigo Python.
-- Formato MLX exclusivo: no es portable a CUDA sin reconversion; usuarios de NVIDIA deben acudir al modelo base.
-- Pesos en bf16 sin cuantizar: 8,4 GB de repositorio y huella de memoria elevada para un 4B.
-- Sin datos publicados de benchmarks, contexto maximo ni composicion del dataset de entrenamiento, lo que dificulta evaluar su robustez en produccion.
-- Sin descargas ni likes en el momento de la ficha: proyecto muy reciente y sin validacion comunitaria.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.5 del que deriva.
+- Solo genera programas válidos para el DSL del commit ac23ff3 del repositorio textcraft; la rama `main` usa una API de dos funciones incompatible, por lo que los programas fallarán si se ejecutan con el código actualizado.
+- Idioma limitado al inglés: las peticiones en castellano u otros idiomas no están soportadas oficialmente y probablemente degraden la calidad del programa generado.
+- Riesgo de alucinación: puede producir llamadas a funciones inexistentes del DSL, argumentos fuera de rango o construcciones que excedan el límite de tamaño solicitado; es recomendable validar el programa antes de ejecutarlo.
+- No se documentan sesgos específicos, pero al derivar de un modelo general de Qwen3.5 puede heredar sesgos del corpus original.
+- La variante MLX está atada al ecosistema Apple Silicon; no es directamente usable en CUDA sin conversión.
+- No hay información pública sobre el dataset de entrenamiento, lo que dificulta evaluar cobertura y robustez fuera del dominio de construcciones sencillas.
+- Aunque la licencia es Apache 2.0 (permite uso comercial), conviene verificar las condiciones del modelo base Qwen3.5 antes de un despliegue en producción.
+- El modelo tiene muy poca tracción (83 descargas, 0 likes) y no se han publicado evaluaciones independientes.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/tnguyen2002/textcraft-qwen3.5-4b-mlx
-- Modelo base en Hugging Face: https://huggingface.co/tnguyen2002/textcraft-qwen3.5-4b
-- Repositorio GitHub del proyecto: https://github.com/tnguyen2002/textcraft
-- Especificacion del DSL: https://github.com/tnguyen2002/textcraft/blob/main/dsl/spec.md
-- Instrucciones de instalacion del servidor de construccion: https://github.com/tnguyen2002/textcraft/blob/main/mc/INSTALL.md
+- Modelo en Hugging Face: https://huggingface.co/tnguyen2002/textcraft-qwen3.5-4b-mlx
+- Modelo base: https://huggingface.co/tnguyen2002/textcraft-qwen3.5-4b
+- Repositorio textcraft (commit compatible): https://github.com/tnguyen2002/textcraft/tree/ac23ff3
+- Especificación del DSL: https://github.com/tnguyen2002/textcraft/blob/ac23ff3/dsl/spec.md
+- Instrucciones del servidor de Minecraft: https://github.com/tnguyen2002/textcraft/blob/ac23ff3/mc/INSTALL.md

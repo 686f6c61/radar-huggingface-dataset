@@ -2,90 +2,83 @@
 
 ## Resumen
 
-sprint-gait1 es una política de control motriz para el robot cuadrúpedo microduck, desarrollado por Pollen Robotics. No se trata de un modelo de lenguaje ni de un modelo fundacional generativo, sino de una política de aprendizaje por refuerzo exportada a ONNX que genera comandos de actuación a 50 Hz a partir de observaciones del robot. El autor del repositorio es el usuario SccHy y el modelo se distribuye a través de Hugging Face con la librería `microduck`.
+microduck-sprint-gait1 es una política de control motriz entrenada mediante aprendizaje por refuerzo para el robot cuadrúpedo microduck de Pollen Robotics. El modelo resuelve una tarea concreta: generar una marcha de sprint (gait) que se ejecuta de forma perpetua sobre el robot físico, a 50 Hz, tomando observaciones de 61 dimensiones y emitiendo 14 acciones de control. Lo publica el usuario SccHy en Hugging Face bajo el identificador SccHy/microduck-sprint-gait1.
 
-La política opera de forma perpetua: una vez cargada en una ranura de política del demonio de control del robot, ejecuta un patrón de marcha (gait) de forma continua hasta que se le indique lo contrario. Recibe un vector de observación de 61 dimensiones y emite 14 acciones, lo que corresponde a las articulaciones y actuadores del microduck. El normalizador de observaciones está integrado en el propio fichero `policy.onnx`, por lo que se alimenta directamente con observaciones en bruto.
+El artefacto no es un modelo de lenguaje ni un sistema multimodal: es una política neuronal exportada a ONNX que se carga en una ranura de política del daemon del robot mediante el comando `robotctl policy load`. El repositorio tiene un tamaño de 0,0 GB (por debajo de la resolución de visualización), lo que sugiere un grafo ONNX compacto típico de políticas de control para robots de pequeño tamaño.
 
-Es relevante en el contexto de la robótica open source y del aprendizaje por refuerzo aplicado a robots de bajo coste, ya que demuestra un flujo completo de entrenamiento (repositorio `microduck_rl`, rama `challenge-recipe-publishing`) y despliegue en hardware real mediante un manifiesto de política versionado (schema 2). La información pública disponible es muy limitada: el repositorio ocupa 0.0 GB según Hugging Face, no tiene descargas ni likes, y no se declaran licencia ni idiomas.
+Su relevancia es acotada pero práctica para la comunidad de robótica de bajo coste: demuestra un flujo completo de entrenamiento por currículo, exportación a ONNX y despliegue en hardware real con normalización de observaciones integrada en el propio grafo. El modelo se publicó en noviembre de 2026 y cuenta con 12 descargas y 0 likes en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (política de aprendizaje por refuerzo exportada a ONNX) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (política de control, no modelo de lenguaje) |
-| Tipos de cuantización | no disponible (se distribuye como ONNX) |
-| Idiomas soportados | no disponible (no procesa lenguaje natural) |
+| Arquitectura | política neuronal de control exportada a ONNX (no se detalla la topología interna) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (política de control; ventana de observación de 61 dimensiones por paso) |
+| Tipos de cuantizacion | no disponible (se distribuye como ONNX, presumiblemente FP32) |
+| Idiomas soportados | no aplica (modelo de control robótico) |
 | Licencia | no disponible |
-| Formato de pesos | ONNX (`policy.onnx`) más `manifest.json` (schema 2 del manifiesto de políticas de microduck) |
-
-Especificaciones adicionales del entorno de ejecución:
-
-| Parámetro | Valor |
-|---|---|
-| Tipo de observación | 61 dimensiones |
-| Tipo de acción | 14 dimensiones |
-| Frecuencia de control | 50 Hz |
-| Comportamiento | perpetuo (se ejecuta hasta recibir orden de parada) |
-| Normalizador de observaciones | integrado en `policy.onnx` |
-| Librería | microduck |
-| Pipeline | robotics |
+| Formato de pesos | ONNX (`policy.onnx`) más `manifest.json` con esquema 2 del manifiesto de políticas de microduck |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna de la red neuronal. Se sabe que es una política de aprendizaje por refuerzo entrenada con el repositorio `pollen-robotics/microduck_rl`, en la rama `challenge-recipe-publishing` y en el commit `1efd853be`. El resultado del entrenamiento se exporta a ONNX, un formato de inferencia portable que permite ejecutar la política en el robot sin depender de un framework de entrenamiento concreto.
+La política opera como un controlador reactivo: recibe un vector de observación de 61 dimensiones y emite 14 acciones a 50 Hz, de forma continua hasta que se le indique lo contrario (comportamiento perpetuo). El modelo se distribuye como `policy.onnx` con el normalizador de observaciones embebido en el grafo, de modo que el consumidor debe alimentar observaciones en bruto. El `manifest.json` sigue el esquema 2 documentado en `docs/policy-manifest.md` del repositorio del daemon.
 
-El modelo consume un vector de observación de 61 dimensiones y produce 14 acciones a 50 Hz, lo que encaja con el ciclo de control de un cuadrúpedo de pequeñas dimensiones. La normalización de las observaciones está embebida en el grafo ONNX, de modo que el consumidor no necesita replicar el preprocesado. No se dispone de información sobre el número de tokens o episodios de entrenamiento, la composición del dataset, ni si se emplearon técnicas como RLHF, DPO o reward shaping específico. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal, que no aplican a este tipo de política.
+El entrenamiento se realizó con un currículo por etapas (denominado wall-school curriculum, etapas 1 a 4), en el que se moldea progresivamente la marcha y se incrementa la dificultad del terreno, desde suelo plano hasta el comportamiento final a altura completa. El código de entrenamiento se referencia en el repositorio `pollen-robotics/microduck_rl`, rama `challenge-recipe-publishing`, commit `1efd853be`. No se especifican el número de pasos de entrenamiento, el algoritmo de RL concreto (PPO u otro), el número de entornos paralelos ni la composición exacta de las recompensas.
 
 ## Capacidades
 
-- Generación de una marcha (gait) de tipo "sprint" para el robot microduck, ejecutada de forma perpetua hasta recibir una orden de parada.
-- Control motor a 50 Hz con 14 acciones de salida, adecuado para el bucle de control en tiempo real del robot.
-- Procesamiento de observaciones de 61 dimensiones con normalización integrada en el modelo ONNX.
-- Despliegue directo en hardware mediante el comando `robotctl policy load <slot> SccHy/microduck-sprint-gait1`.
-- Integración con el ecosistema de manifiestos de política de microduck (schema 2), lo que permite versionar y sustituir políticas por ranura.
-- No soporta tool calling, function calling, razonamiento multi-paso, capacidades multilingües ni modos de pensamiento: es una política de control, no un modelo generativo.
+- Generación de una marcha de sprint perpetua sobre el robot microduck, sin condición de terminación explícita.
+- Control motor de ciclo cerrado a 50 Hz con observaciones de 61 dimensiones y 14 acciones.
+- Normalización de observaciones integrada en el grafo ONNX, lo que simplifica la integración en el daemon.
+- Carga directa en una ranura de política del robot mediante `robotctl policy load`.
+- Adaptación a terreno progresivamente más difícil gracias al entrenamiento por currículo (etapas 1 a 4).
+- No soporta tool calling, agentes, multilingüismo, visión, audio ni modo de razonamiento: es exclusivamente una política de locomoción.
 
 ## Casos de uso
 
-- Locomoción básica del microduck en laboratorio: cargar la política en una ranura y dejar que el robot avance de forma continua para validar la mecánica y los actuadores antes de entrenar políticas propias.
-- Benchmark de referencia para recetas de RL: al estar asociada a la rama `challenge-recipe-publishing` del repositorio `microduck_rl`, sirve como línea base para comparar nuevas políticas entrenadas con la misma receta.
-- Docencia en robótica y aprendizaje por refuerzo: permite a estudiantes desplegar una política entrenada en un robot real de bajo coste sin escribir el bucle de control desde cero.
-- Pruebas de integración del demonio de control: útil para verificar el flujo `robotctl policy load`, la gestión de ranuras y la compatibilidad con el manifiesto schema 2.
-- Evaluación de robustez de la marcha: al ser una política perpetua, se puede someter al robot a perturbaciones externas y observar la respuesta del gait en condiciones no vistas durante el entrenamiento.
-- Base para ajuste fino o destilación: el fichero ONNX y la receta de entrenamiento publicada permiten partir de esta política para adaptarla a variaciones de hardware o de terreno.
+- Demostración de locomoción en microduck: cargar la política en una ranura y ejecutar el sprint en el robot físico para validar el pipeline de despliegue de extremo a extremo.
+- Benchmark interno de políticas de marcha: usar el resultado de arena de 1,777 s (5/5) y el mejor checkpoint local de 1,654 s como referencia para comparar nuevas políticas entrenadas con el mismo currículo.
+- Investigación en aprendizaje por refuerzo aplicado a robótica de bajo coste: servir como receta reproducible (repositorio, rama y commit documentados) para replicar el entrenamiento por etapas.
+- Pruebas de integración del daemon: verificar el esquema 2 del manifiesto de políticas y el comando `robotctl policy load` en pipelines de CI del firmware.
+- Base para fine-tuning o continuación del entrenamiento: partir de esta política como inicialización para nuevas marchas o terrenos en el repositorio `microduck_rl`.
+- Evaluación comparativa de exportación ONNX: medir latencia de inferencia del grafo en el hardware del robot y contrastarla con otras políticas del mismo formato.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+| Metrica | Resultado |
+|---|---|
+| Resultado en arena | 1,777 s (5/5) |
+| Mejor checkpoint local (ck1000) | 1,654 s |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que el modelo no es un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0.0 GB y el modelo se ejecuta como un grafo ONNX de política de control, por lo que la huella de memoria es previsiblemente muy reducida.
-- GPU recomendadas: no disponible. Al tratarse de una política de control a 50 Hz con observaciones de 61 dimensiones, es probable que la inferencia en CPU sea suficiente, pero no se confirma en la información proporcionada.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el despliegue documentado es mediante el demonio de microduck con `robotctl policy load <slot> SccHy/microduck-sprint-gait1`; el runtime subyacente es ONNX. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles; el único dato es la frecuencia de control de 50 Hz (periodo de 20 ms por ciclo).
+- VRAM estimada: no disponible; por el tamaño del repositorio (0,0 GB) se trata de un grafo ONNX muy pequeño, probablemente ejecutable en CPU.
+- GPU recomendadas: no disponible; el despliegue previsto es en el propio robot microduck, no en servidores con GPU.
+- Compatibilidad con GPU de consumo: no confirmada, aunque el tamaño del artefacto sugiere que no requiere GPU dedicada.
+- Opciones de despliegue: ONNX Runtime a través del daemon de microduck (`robotctl policy load <slot> SccHy/microduck-sprint-gait1`).
+- Latencia y throughput: no disponibles; la política está diseñada para operar a 50 Hz (20 ms por paso).
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye otras políticas de microduck ni modelos comparables de la misma categoría con datos de parámetros, contexto o rendimiento.
+No disponible. La información proporcionada no incluye otras políticas de microduck comparables ni datos de parámetros, contexto o rendimiento de alternativas.
 
 ## Limitaciones y advertencias
 
-- La licencia no está declarada, por lo que no se puede confirmar el uso comercial ni la redistribución del modelo o de sus pesos.
-- El repositorio no registra descargas ni likes y la información técnica publicada es mínima; no hay garantías de mantenimiento o soporte.
-- Al ser una política de control entrenada para un robot concreto (microduck), no es transferible a otras plataformas sin reentrenamiento o ajuste.
-- El comportamiento es perpetuo: la política se ejecuta hasta recibir una orden de parada, lo que exige mecanismos externos de seguridad y supervisión en el robot.
-- No se documentan sesgos, riesgo de alucinación ni limitaciones de idioma, ya que el modelo no procesa lenguaje natural.
-- No se dispone de información sobre el dominio de entrenamiento (terrenos, perturbaciones, condiciones de laboratorio), por lo que el rendimiento fuera de ese dominio es incierto.
-- La fecha de creación del repositorio indicada en la información (2026-11-02) no es verificable y debe tratarse con cautela.
+- Licencia no especificada: no hay garantía de uso comercial; conviene contactar con el autor antes de integrarlo en productos.
+- Modelo card muy escueta: no se detallan parámetros, topología, algoritmo de RL ni composición del dataset de entrenamiento.
+- Sin información sobre sesgos: al ser una política de control, el riesgo relevante es de comportamiento (por ejemplo, inestabilidad en terrenos no vistos), no de sesgo lingüístico.
+- Comportamiento perpetuo: la política no incluye condición de parada; la seguridad depende del daemon y de los mecanismos externos de parada del robot.
+- Validación limitada: solo se reportan resultados de arena y de evaluación local; no hay evidencia de robustez fuera del entorno de entrenamiento.
+- Dependencia de la versión del daemon: el manifiesto sigue el esquema 2, por lo que cambios de esquema pueden romper la carga.
+- Reproducibilidad parcial: se documenta rama y commit de entrenamiento, pero no hiperparámetros ni semillas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SccHy/microduck-sprint-gait1
+- Modelo en Hugging Face: https://huggingface.co/SccHy/microduck-sprint-gait1
 - Repositorio del robot microduck: https://github.com/pollen-robotics/microduck
-- Repositorio de entrenamiento: `pollen-robotics/microduck_rl`, rama `challenge-recipe-publishing`, commit `1efd853be`
-- Documentación del manifiesto de políticas: `docs/policy-manifest.md` en el repositorio del demonio de microduck (referenciado en la model card)
+- Repositorio de entrenamiento: `pollen-robotics/microduck_rl` (rama `challenge-recipe-publishing`, commit `1efd853be`)
+- Documentación del manifiesto de políticas: `docs/policy-manifest.md` en el repositorio del daemon

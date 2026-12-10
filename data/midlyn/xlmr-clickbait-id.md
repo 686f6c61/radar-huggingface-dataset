@@ -2,103 +2,101 @@
 
 ## Resumen
 
-`midlyn/xlmr-clickbait-id` es un clasificador binario de titulares de noticias en indonesio, obtenido por fine-tuning de `FacebookAI/xlm-roberta-base`. El modelo etiqueta cada titular como `clickbait` o `non-clickbait`, es decir, distingue entre títulos que buscan atraer clics mediante ganchos, exageraciones o curiosidad forzada y títulos informativos convencionales. Lo publica el usuario de Hugging Face `midlyn` como parte de un trabajo de fin de estudios (skripsi), con 0 descargas y 0 likes en el momento de la consulta.
+`midlyn/xlmr-clickbait-id` es un modelo de clasificación de texto obtenido por fine-tuning de `FacebookAI/xlm-roberta-base` sobre el dataset CLICK-ID, orientado a la detección binaria de titulares de noticias con clickbait en indonesio. El modelo clasifica cada titular en una de dos categorías (`clickbait` o `non-clickbait`) y está pensado, según la propia model card, como trabajo de investigación de fin de grado (skripsi), no como un sistema de producción validado.
 
-Tecnicamente es un transformer encoder de 278.045.186 parámetros (la arquitectura XLM-RoBERTa base: 12 capas y 768 dimensiones ocultas, según el modelo del que parte) reutilizado como cabeza de clasificación de una sola etiqueta. El entrenamiento se hizo sobre el dataset CLICK-ID con una longitud máxima de 64 tokens por titular, y el autor reporta 0,8389 de accuracy y 0,8327 de F1 macro sobre un conjunto de test de 1.496 titulares.
+Técnicamente se trata de un transformer encoder XLM-RoBERTa en su variante base, con 278.045.186 parámetros, una longitud máxima de entrada de 64 tokens y pesos en formato safetensors. El repositorio ocupa 2,3 GB y la librería de referencia es `transformers`, con pipeline `text-classification`.
 
-Su relevancia es acotada pero concreta: es un artefacto pequeño (repo de 1,1 GB en safetensors), ejecutable en CPU, que cubre una tarea de nicho —control de calidad y moderación de titulares en medios digitales indonesios— para la que hay pocos modelos públicos. La licencia no está especificada, lo que limita su uso comercial sin contactar con el autor, y no hay datos publicados sobre calibración, composición del corpus ni particiones de entrenamiento.
+Su relevancia es limitada y muy específica: cubre una tarea de moderación y análisis de medios en un idioma con poca cobertura (indonesio) y ofrece métricas publicadas sobre un conjunto de test de 1.496 titulares (accuracy 0,8436, F1 macro 0,8378). No hay información sobre licencia, sesgos medidos ni evaluación fuera del dominio del dataset original.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (XLM-RoBERTa base) con cabeza de clasificación de secuencias; 12 capas y 768 dimensiones ocultas heredadas del modelo base |
-| Parametros totales | 278.045.186 |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 64 tokens (longitud máxima usada en el fine-tuning); el modelo base admite hasta 512 tokens, pero no se ha validado su comportamiento más allá de 64 |
-| Tipos de cuantizacion | No disponible (el autor no documenta cuantizaciones; los pesos se publican en safetensors sin indicar precisión) |
-| Idiomas soportados | Indonesio (`id`) para la tarea entrenada; el modelo base es multilingüe (100 idiomas), pero el fine-tuning solo cubre indonesio |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (repo de 1,1 GB), biblioteca `transformers` |
-| Tarea (pipeline) | `text-classification` (clasificación binaria) |
-| Etiquetas de salida | `clickbait`, `non-clickbait` |
-| Modelo base | `FacebookAI/xlm-roberta-base` |
+| Arquitectura | Transformer encoder (XLM-RoBERTa base) |
+| Parámetros totales | 278.045.186 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | 64 tokens (longitud máxima de entrenamiento) |
+| Tipos de cuantización | no disponible (pesos safetensors en fp32; cuantización posible vía herramientas externas) |
+| Idiomas soportados | indonesio (id) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors |
+| Pipeline | text-classification |
+| Modelo base | FacebookAI/xlm-roberta-base |
+| Tamaño del repositorio | 2,3 GB |
+| Descargas / likes | 20 / 0 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de XLM-RoBERTa base: un transformer encoder de tipo RoBERTa con normalización pre-LayerNorm, embeddings posicionales relativos y tokenizador SentencePiece, adaptado a clasificación mediante una cabeza lineal sobre la representación del token especial `<s>`. El fine-tuning convierte un modelo de representación multilingüe en un clasificador de dos clases específico para titulares de prensa en indonesio; el autor fija una longitud máxima de 64 tokens, coherente con la longitud típica de un titular, lo que mantiene el coste de inferencia muy bajo.
+El modelo parte de XLM-RoBERTa base, un transformer encoder multilingüe con 278 millones de parámetros y vocabulario SentencePiece compartido. Sobre esa base se ha aplicado un fine-tuning supervisado para clasificación binaria de secuencias, con una cabeza de clasificación de dos etiquetas. La longitud máxima de entrada declarada es de 64 tokens, suficiente para titulares de prensa pero insuficiente para cuerpos de artículo.
 
-El corpus de entrenamiento es el dataset CLICK-ID (clasificación binaria `clickbait` / `non-clickbait`), con anotación humana. No se especifican en la información disponible el número de ejemplos de entrenamiento y validación, la composición por fuentes periodísticas, la hiperparametrización (learning rate, épocas, batch), ni si hubo técnicas de ajuste fino adicionales como RLHF o DPO (no aplicables habitualmente en un encoder de clasificación). El autor advierte explícitamente de que las etiquetas provienen de anotadores humanos que no siempre coinciden, por lo que existe un techo de rendimiento asociado al desacuerdo interanotador. El conjunto de test reportado tiene 1.496 titulares.
+El entrenamiento se realizó sobre el dataset CLICK-ID, con etiquetas asignadas por anotadores humanos que, según la propia model card, no siempre coinciden entre sí. No se especifican en la información disponible el número de ejemplos de entrenamiento, la composición del dataset, la proporción de clases, la configuración de hiperparámetros ni si se aplicaron técnicas de aumento de datos o regularización. Tampoco hay constancia de RLHF, DPO ni de innovaciones arquitectónicas adicionales: es un fine-tuning estándar de clasificación.
 
 ## Capacidades
 
-- Clasificación binaria de titulares en indonesio: devuelve una puntuación para `clickbait` y otra para `non-clickbait` (softmax de dos clases).
-- Procesamiento de textos cortos: diseñado para entradas de hasta 64 tokens; los titulares más largos se truncan.
-- Alta eficiencia: 278 M de parámetros, viable en CPU y en GPUs de gama baja para lotes grandes.
-- Integración directa con el ecosistema `transformers` (`AutoModelForSequenceClassification`, `pipeline("text-classification")`).
-- Etiquetado masivo de corpus: pensado para anotar colecciones completas de titulares de forma offline.
-- Compatibilidad declarada con Text Embeddings Inference y con endpoints (tags `text-embeddings-inference` y `endpoints_compatible`).
-- No soporta generación de texto, razonamiento multi-paso, tool calling ni function calling.
-- No tiene capacidades de visión, audio ni modo "thinking".
-- No se documenta ninguna capacidad multilingüe efectiva más allá del indonesio, pese a partir de un modelo multilingüe.
+- Clasificación binaria de titulares de noticias en indonesio: `clickbait` frente a `non-clickbait`.
+- Procesamiento de secuencias cortas de hasta 64 tokens, adecuado para titulares y encabezados.
+- Salida de logits por clase, lo que permite umbralizar la probabilidad de clickbait según la política de cada aplicación.
+- Compatible con `transformers` (AutoModelForSequenceClassification) y con Text Embeddings Inference (el repo incluye la etiqueta `text-embeddings-inference`).
+- Capacidad multilingüe heredada del modelo base XLM-RoBERTa, aunque no evaluada ni declarada por el autor para idiomas distintos del indonesio.
+- No soporta tool calling, function calling, razonamiento multi-paso, generación de texto libre, visión ni audio: es un encoder de clasificación, no un modelo generativo.
 
 ## Casos de uso
 
-- Moderación y control de calidad editorial en portales de noticias indonesios: el clasificador se aplica a cada titular antes de publicar y marca los que superan un umbral de `clickbait` para revisión humana, con la ventaja de que un modelo de 278 M se ejecuta en CPU dentro del propio CMS.
-- Filtrado previo en agregadores RSS y alertas de medios: permite descartar titulares sensacionalistas antes de pasarlos a un pipeline de resumen o de generación de boletines, reduciendo el ruido y el coste de los modelos generativos que vienen después.
-- Señal de ranking en sistemas de recomendación de noticias: la probabilidad de `clickbait` se puede usar como penalización en la función de scoring para no premiar contenido de cebo y equilibrar la relevancia a largo plazo.
-- Estudios de medios y periodismo cuantitativo: etiquetado retrospectivo de corpus históricos de titulares para medir la evolución de prácticas sensacionalistas por medio, sección o periodo, aprovechando el bajo coste por inferencia.
-- Investigación en PLN en indonesio: punto de comparación o línea base para experimentos de detección de clickbait con modelos más grandes o con arquitecturas específicas, al estar el modelo base y el pipeline perfectamente documentados.
-- Pre-filtro en flujos de verificación de fuentes: como primera señal (no concluyente) para priorizar la revisión manual de titulares sospechosos en una redacción o en una herramienta de fact-checking.
-- Anotación asistida de datasets: generar etiquetas iniciales sobre titulares nuevos que luego se corrigen por anotadores humanos, reduciendo el esfuerzo de etiquetado en proyectos de ampliación del corpus.
+- Moderación de portales de noticias: filtrar automáticamente titulares con patrones de clickbait antes de su publicación o en la cola de revisión editorial, usando la probabilidad de la clase `clickbait` como señal de priorización.
+- Análisis de medios y estudios de comunicación: etiquetar corpus históricos de titulares en indonesio para medir la prevalencia de clickbait por medio, sección o período temporal.
+- Señalización en agregadores de noticias: ordenar o marcar titulares en una interfaz de usuario, combinando la predicción con heurísticas de calidad para reducir falsos positivos.
+- Investigación académica en PLN indonesio: servir como línea base reproducible para comparar con otros clasificadores de clickbait o con modelos multilingües más grandes.
+- Preprocesado de datasets de entrenamiento: usar el modelo para etiquetar de forma débil grandes volúmenes de titulares y luego revisar manualmente una muestra, reduciendo el coste de anotación.
+- Detección de patrones en redes sociales o newsletters: aplicar el clasificador a encabezados compartidos en canales de difusión para alertar sobre contenido potencialmente sensacionalista.
 
 ## Benchmarks y rendimiento
 
-| Conjunto | Métrica | Valor | Observaciones |
-|---|---|---|---|
-| CLICK-ID, test (1.496 titulares) | Accuracy | 0,8389 | Reportado por el autor |
-| CLICK-ID, test (1.496 titulares) | F1 macro | 0,8327 | Reportado por el autor |
+Los únicos resultados publicados en la información disponible son los del conjunto de test de CLICK-ID (1.496 titulares):
 
-No se han publicado en la información disponible resultados comparativos con otros modelos, ni desglose de precisión y recall por clase, matriz de confusión, curvas ROC/PR o métricas de calibración. Tampoco se indica la distribución de clases del conjunto de test, dato necesario para interpretar correctamente el F1 macro.
+| Métrica | Valor |
+|---|---|
+| Accuracy | 0,8436 |
+| F1 macro | 0,8378 |
+| Conjunto de evaluación | CLICK-ID test, 1.496 titulares |
+| Longitud máxima de entrada | 64 tokens |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) ni comparaciones con modelos alternativos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 1,1 GB de pesos en FP32 y aproximadamente 0,56 GB en FP16 (estimación a partir de los 278 M de parámetros); con activaciones y overhead de runtime, el consumo real se sitúa en torno a 1,5-2,5 GB en FP32 para lotes moderados.
-- Cuantización INT8 dinámica: pesos de aproximadamente 0,28 GB, suficiente para ejecución en CPU con latencia aceptable en lotes de titulares.
-- GPU recomendadas: no requiere GPU dedicada. Cualquier GPU consumer sirve (GTX 1650, RTX 3060, RTX 4090); en servidor, una T4 o una L4 son más que suficientes, y A100/H100 no aportan ventaja para este tamaño.
-- Cabe en cualquier GPU consumer actual y en GPUs integradas con suficiente memoria compartida; también en CPU para volúmenes altos si se procesa por lotes.
-- Opciones de despliegue: `transformers` con `pipeline("text-classification")`, Text Embeddings Inference (declarado por los tags del repo), Hugging Face Inference Endpoints (`endpoints_compatible`), exportación a ONNX Runtime vía Optimum para inferencia en CPU, y servicio propio con FastAPI + PyTorch. Para un encoder de clasificación de este tamaño, vLLM o TGI no son la vía natural.
-- Latencia y throughput: no disponibles; el autor no publica mediciones. Por el tamaño del modelo y la longitud de entrada (64 tokens), se espera un régimen de miles de titulares por minuto en CPU multinúcleo, pero es una estimación no verificada.
+- VRAM estimada para inferencia: en torno a 1,1 GB en fp32 (278 M de parámetros × 4 bytes), aproximadamente 0,6 GB en fp16 y alrededor de 0,3 GB en int8.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; una T4, L4, RTX 3060 o superior es más que suficiente. Para lotes grandes, A10G o A100 aportan margen, pero no son necesarias.
+- Cabe holgadamente en GPU de consumo: GTX 1650, RTX 3050, RTX 4060 y prácticamente cualquier tarjeta moderna.
+- También puede ejecutarse en CPU con latencias de decenas de milisegundos por titular, suficiente para volúmenes moderados.
+- Opciones de despliegue: `transformers` con `pipeline("text-classification")`, Text Embeddings Inference (etiqueta presente en el repo), ONNX Runtime o TorchScript para optimización, y servidores de inferencia tipo FastAPI o BentoML alrededor del modelo.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; para un encoder de este tamaño se espera un throughput alto en GPU, pero no hay cifras publicadas que lo confirmen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Rendimiento en CLICK-ID |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `midlyn/xlmr-clickbait-id` | 278 M | 64 tokens (fine-tuning) | Indonesio | No disponible | Accuracy 0,8389 / F1 macro 0,8327 |
-| `FacebookAI/xlm-roberta-base` (sin fine-tuning) | 278 M | 512 tokens | 100 idiomas | MIT | No aplica sin ajuste para esta tarea |
-| `bert-base-multilingual-cased` (mBERT) | ~178 M | 512 tokens | 104 idiomas | Apache 2.0 | No disponible |
-| IndoBERT base | ~124 M | 512 tokens | Indonesio | No verificada en la información disponible | No disponible |
+| midlyn/xlmr-clickbait-id | 278 M | 64 tokens | Clasificación de clickbait en indonesio | no disponible | Hugging Face (20 descargas) |
+| FacebookAI/xlm-roberta-base | 278 M | 512 tokens | Modelo base multilingüe, sin fine-tuning para esta tarea | MIT | Hugging Face, ampliamente usado |
+| mBERT (bert-base-multilingual-cased) | 178 M | 512 tokens | Modelo base multilingüe, sin fine-tuning para esta tarea | Apache 2.0 | Hugging Face |
 
-No se dispone de resultados publicados que comparen este modelo con alternativas sobre el mismo conjunto de test, por lo que la comparación cuantitativa de rendimiento no está disponible. La comparación relevante es de encaje: frente a un modelo multilingüe sin ajustar, este aporta la tarea resuelta; frente a IndoBERT, ofrece un tokenizador multilingüe y una arquitectura más grande a cambio de mayor coste de inferencia, sin datos que permitan decidir cuál es mejor en este corpus concreto.
+La comparación directa con otros clasificadores de clickbait en indonesio no está disponible en la información proporcionada. Frente al modelo base, la diferencia principal es el fine-tuning sobre CLICK-ID y la reducción de la longitud de entrada a 64 tokens; frente a mBERT, XLM-RoBERTa base suele rendir mejor en tareas multilingües, pero no hay datos comparativos publicados aquí.
 
 ## Limitaciones y advertencias
 
-- Dominio y idioma restringidos: entrenado exclusivamente con titulares de noticias en indonesio; su uso con otros registros (redes sociales, foros, emails) u otras variantes dialectales no está validado.
-- Longitud limitada: el fine-tuning usa 64 tokens, de modo que titulares o textos más largos se truncan y pueden perder la información decisiva.
-- Etiquetas ruidosas por diseño: el propio autor advierte de que los anotadores humanos no siempre coinciden, lo que fija un techo de rendimiento y hace que las predicciones no sean verdad absoluta.
-- Tasa de error no despreciable: una accuracy de 0,8389 implica del orden del 16 % de titulares mal clasificados en el conjunto de test; no debe usarse como decisión automática sin revisión en contextos editoriales sensibles.
-- Sin datos de calibración: las puntuaciones de salida no deben interpretarse como probabilidades calibradas; el umbral de decisión debe ajustarse y validarse en el dominio de destino.
-- Riesgo de falsos positivos con estilo enfático legítimo: titulares con interrogaciones, cifras llamativas o lenguaje directo pueden confundirse con clickbait.
-- No es explicable: no genera justificaciones ni marcas de evidencia; solo devuelve etiqueta y puntuación.
-- Licencia no especificada: no puede asumirse permiso para uso comercial; es necesario contactar con el autor antes de integrarlo en un producto.
-- Madurez y mantenimiento: 0 descargas y 0 likes en la consulta, creado y actualizado el mismo día, sin historial de versiones ni compromiso de soporte; es un artefacto de investigación académica.
-- Sin información sobre sesgos: no se documenta la distribución de medios, temáticas ni anotadores del corpus, por lo que no puede evaluarse el sesgo por fuente o por tema.
+- Licencia no especificada: no se puede asumir uso comercial sin consultar al autor; el repositorio no declara términos de uso.
+- Modelo creado para un trabajo de fin de grado, sin validación en producción ni mantenimiento declarado.
+- Las etiquetas del dataset provienen de anotadores humanos con desacuerdo entre sí, por lo que el techo de rendimiento está acotado y las predicciones no son verdad absoluta.
+- Longitud máxima de 64 tokens: no apta para cuerpos de artículo, solo para titulares y textos muy cortos.
+- Entrenado y evaluado únicamente en indonesio; el rendimiento en otros idiomas, incluido el castellano, no está medido.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de falsos positivos y falsos negativos en la clasificación, especialmente en titulares ambiguos o irónicos.
+- Sin información sobre sesgos por medio, temática o estilo editorial; el dataset puede sobrerrepresentar ciertos dominios periodísticos.
+- Métricas reportadas solo sobre un conjunto de test de 1.496 ejemplos; no hay validación cruzada ni evaluación externa publicada.
+- El umbral de decisión por defecto (0,5) puede no ser adecuado para todas las aplicaciones; conviene calibrarlo según el coste relativo de cada tipo de error.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/midlyn/xlmr-clickbait-id
 - Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-base
-- Paper de XLM-RoBERTa (referencia del modelo base): https://arxiv.org/abs/1911.02116
-- Dataset CLICK-ID: no se ha proporcionado URL en la información disponible
-- Paper, blog o demo del fine-tuning: no disponible
-- Nota: los resultados de búsqueda web proporcionados no contenían enlaces relevantes para este modelo (correspondían a un sitio de estadísticas de videojuegos), por lo que no se incluyen.
+- Paper de XLM-RoBERTa: https://arxiv.org/abs/1911.02116
+- Documentación de transformers para clasificación de texto: https://huggingface.co/docs/transformers/tasks/sequence_classification
+- Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference

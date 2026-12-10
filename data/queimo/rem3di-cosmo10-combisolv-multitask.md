@@ -2,91 +2,109 @@
 
 ## Resumen
 
-`Queimo/rem3di-cosmo10-combisolv-multitask` es un checkpoint de investigación publicado en Hugging Face por el usuario Queimo, orientado a química computacional y entrenado de forma multitarea. Según su model card, el modelo combina tres objetivos simultáneos: denoising de embeddings moleculares, reconstrucción de perfiles COSMO (campos sigma, A y V) y predicción de energía libre de solvatación sobre CombiSolv-QM. La ejecución parte de un encoder, unos preprocesadores y una cabeza COSMO heredados de una evaluación previa sobre BigSolDB2.0, y restaura únicamente el decodificador de denoising omitido a partir de la época 2 de PCQM.
+rem3di-cosmo10-combisolv-multitask es un checkpoint de continuacion multitarea desarrollado por el autor Queimo, publicado en Hugging Face. Parte del checkpoint PCQM epoch 2 → COSMO epoch 10 y lo extiende con cinco epocas adicionales de entrenamiento conjunto sobre tres objetivos: representacion molecular (PCQM), prediccion de propiedades COSMO (sigma-perfil, area y volumen) y energia libre de solvatacion en CombiSolv-QM. El modelo combina un encoder REM3DI con preprocesadores atomicos/geometricos aprendidos y tres cabezas de tarea.
 
-El interés del artefacto es metodológico más que de producto: documenta un esquema de entrenamiento conjunto con ponderación de incertidumbre de tareas (método atribuido a Monroe en la propia model card) y decorrelación de covarianzas, además de un registro exhaustivo por época (cabezas, pesos de tarea aprendidos, optimizador, scheduler, estados RNG, transformaciones de etiquetas, arquitectura y manifiesto SHA-256). El autor indica que el entrenamiento está en curso, con cinco épocas conjuntas planificadas.
+El modelo no es un LLM ni un modelo de lenguaje: es un modelo cientifico especializado en quimica computacional, orientado a la prediccion de propiedades fisicoquimicas de moleculas y disoluciones. Su relevancia radica en que integra representaciones aprendidas con objetivos fisicos (COSMO) y termodinamicos (solvatacion), y se evalua con protocolos congelados sobre el benchmark BigSolDB 2.0 mediante sondas Kumo Large.
 
-No obstante, la información pública es mínima: no se declaran parámetros totales, longitud de contexto, licencia, idiomas, formato de pesos ni resultados de benchmarks. El repositorio ocupa 8,2 GB, un tamaño que incluye checkpoints por época y estados de optimizador, por lo que no debe interpretarse como el tamaño de los pesos finales. Cualquier uso en producción requeriría verificar antes la validación que el autor anuncia para el informe final.
+El repositorio ocupa 10,3 GB y el entrenamiento se documento con detalle poco habitual: hashes byte a byte, membresias de datos, exclusiones de contaminacion y comparaciones de gradiente contra el codigo fuente original. La model card es tecnicamente densa pero no declara licencia, idiomas ni pipeline.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card cita encoder, preprocesadores, cabeza COSMO y decodificador de denoising, sin especificar la familia arquitectónica) |
+| Arquitectura | Encoder REM3DI (denoising sobre embeddings atomicos) con preprocesadores atomico/geometrico aprendidos y tres cabezas de tarea (PCQM, COSMO, CombiSolv) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que el modelo sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (no se publican versiones GGUF, AWQ, GPTQ ni similares) |
-| Idiomas soportados | no disponible (el modelo trabaja sobre representaciones moleculares; no se declaran idiomas naturales) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible (entrenamiento e inferencia en float32/float16 segun la card) |
+| Idiomas soportados | no disponible (modelo quimico, no linguistico) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (repositorio de 8,2 GB con checkpoints por época, estados de optimizador y manifiestos SHA-256; no se detalla el formato de los tensores) |
-| Tareas de entrenamiento | denoising de embeddings; reconstrucción COSMO sigma/A/V; energía libre de solvatación (CombiSolv-QM) |
-| Conjuntos de datos citados | BigSolDB2.0, PCQM (época 2), CombiSolv-QM |
-| Estado | entrenamiento en curso; cinco épocas conjuntas planificadas |
-| Fecha de publicacion | 2026-10-28 (creación del repositorio según metadatos de Hugging Face) |
-| Tamano del repositorio | 8,2 GB |
+| Formato de pesos | no disponible (repo de 10,3 GB; la card menciona checkpoints por epoca) |
 
 ## Arquitectura y entrenamiento
 
-La model card no especifica la familia arquitectónica (transformer, GNN, modelo 3D equivariante u otra). Lo que sí detalla es la composición funcional: un encoder y unos preprocesadores compartidos, una cabeza específica para COSMO, una cabeza de reconstrucción de energía libre de solvatación y un decodificador de denoising. La inicialización es híbrida: encoder, preprocesadores y cabeza COSMO provienen de la evaluación previa sobre BigSolDB2.0, mientras que el decodificador de denoising omitido se restaura desde la época 2 de PCQM.
+El modelo es un sistema multitarea con un encoder REM3DI compartido y tres cabezas. La cabeza de solvatacion es una MLP 1281 → 256 → 1 con activacion SiLU sobre la concatenacion ordenada solute640/solvent640/T÷298. La cabeza COSMO promedia con igual peso el MSE de bins de sigma, el MSE de area y el MSE de volumen. REM3DI aplica denoising con ruido gaussiano σ=0,3 sobre embeddings atomicos preprocesados, con mascara atomica original y objetivo limpio sin detach; la perdida historica se normaliza por sus 1088 canales. Las entradas MACE estan congeladas y cacheadas en float32, mientras que ambos preprocesadores, el encoder y las tres cabezas se entrenan.
 
-El régimen de entrenamiento es multitarea conjunta con ponderación de incertidumbre (referida como "Monroe's uncertainty weights") y decorrelación de covarianzas, mecanismos que buscan equilibrar la escala de las pérdidas de tareas heterogéneas (reconstrucción continua en COSMO frente a predicción escalar de energía libre). Cada directorio de época almacena todas las cabezas, los pesos de tarea aprendidos, el estado del optimizador y del scheduler, los estados RNG, las transformaciones de etiquetas, la arquitectura y un manifiesto SHA-256, con verificación de hashes de los ficheros grandes y copia de seguridad. Se anuncia una "probe" emparejada sobre BigSolDB2.0 Kumo Large por época. No se indica número de tokens, composición del dataset, ni si hubo RLHF o DPO (fases que, por otra parte, no encajan en este dominio).
+El entrenamiento conjunto duro cinco epocas completas, con cobertura garantizada de todas las moleculas COSMO retenidas y todos los pares CombiSolv-QM retenidos en cada epoca (el flujo corto cicla para igualar al largo). Se usan tres log-varianzas de tarea inicializadas en −0,5 y aprendidas con el objetivo exacto de Monroe `sum(L_t / (2*exp(s_t)) + s_t/2)`, sin normalizacion softmax. Se anade una penalizacion de decorrelacion `8 * mean(CovOffDiag(...))` con coeficiente 8 del checkpoint liberado de Monroe. Los datos: CombiSolv tiene 1.000.000 de filas crudas con membresias `{auxiliary_holdout: 31497, benchmark_overlap: 8430, train: 940497, validation: 19576}`; COSMO tiene `{new_holdout: 251, train: 352926, validation: 7082}`. Se excluyen los grupos de conectividad de soluto del holdout BigSolDB y se preserva la cuarentena ESOL/FreeSolv original de COSMO. La identidad molecular de CombiSolv se define por InChI de origen.
 
 ## Capacidades
 
-- Denoising de representaciones moleculares: reconstrucción de embeddings a partir de versiones perturbadas, útil como objetivo auxiliar de preentrenamiento o para robustez frente a ruido en descriptores.
-- Reconstrucción de perfiles COSMO: predicción de campos sigma, área (A) y volumen (V), insumos habituales en flujos COSMO-RS/COSMO-SAC.
-- Predicción de energía libre de solvatación sobre el dominio de CombiSolv-QM.
-- Aprendizaje multitarea con pesos de tarea adaptativos, lo que permite reutilizar el encoder compartido para las tres tareas.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se documenta capacidad multimodal (visión, audio) ni modo "thinking".
-- No se documentan capacidades multilingües en lenguaje natural; el ámbito declarado es química computacional.
-- Reproducibilidad: checkpoints con optimizador, scheduler, RNG y manifiestos SHA-256, lo que facilita reanudar o auditar el entrenamiento.
+- Prediccion de energia libre de solvatacion con signo a 298 K en kcal/mol (objetivo CombiSolv-QM, no solubilidad directa).
+- Prediccion de propiedades COSMO: perfil sigma (bins), area y volumen molecular.
+- Representacion molecular aprendida (objetivo PCQM) reutilizable como embedding.
+- Denoising de embeddings atomicos como tarea auxiliar de autorreconstruccion.
+- Aprendizaje multitarea con ponderacion adaptativa de perdidas y penalizacion de decorrelacion entre embeddings de tareas.
+- Procesamiento de pares soluto-disolvente con temperatura como feature de entrada.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades linguisticas.
 
 ## Casos de uso
 
-- Predicción de energía libre de solvatación en cribado temprano: estimar log P o afinidades de solvatación para lotes de moléculas antes de recurrir a cálculo DFT/COSMO explícito, usando la cabeza entrenada sobre CombiSolv-QM (pendiente de validación pública).
-- Generación de perfiles sigma para COSMO-RS: sustituir la fase de cálculo cuántico de la superficie de screening por la reconstrucción sigma/A/V del modelo y alimentar con ella un solver termodinámico de coeficientes de actividad.
-- Selección de disolventes en proceso químico: evaluar candidatos alternativos (menos tóxicos, renovables) comparando energías de solvatación predichas frente a las del disolvente de referencia.
-- Preentrenamiento y transferencia: reutilizar el encoder multitarea como inicialización para tareas downstream (solubilidad, partición, estabilidad de formulación) con conjuntos de datos propios pequeños.
-- Construcción de embeddings 3D para QSAR: emplear las representaciones internas como descriptores en modelos de regresión o clasificación de propiedades fisicoquímicas.
-- Auditoría y reproducción de experimentos: el formato de checkpoints por época permite reanudar el entrenamiento, comparar la evolución de los pesos de tarea y verificar la integridad de los artefactos mediante los manifiestos SHA-256.
-- Investigación metodológica en multitarea: estudiar el efecto de la ponderación de incertidumbre y la decorrelación de covarianzas cuando coexisten objetivos de reconstrucción densa y predicción escalar.
+- Cribado virtual de solvatacion: estimar energia libre de solvatacion de pares soluto-disolvente a 298 K para priorizar candidatos antes de calculos DFT o experimentos, aprovechando la cabeza CombiSolv entrenada sobre 940.497 pares.
+- Prediccion de perfiles sigma COSMO: generar descriptores de polaridad superficial para modelos de solubilidad o coeficientes de actividad, usando la cabeza COSMO con perdida compuesta de bins, area y volumen.
+- Feature extraction para modelos downstream: usar los embeddings del encoder REM3DI como entrada a modelos tabulares (tipo Kumo, XGBoost) en pipelines de prediccion de propiedades, tal como se hace en las sondas BigSolDB 2.0.
+- Diseno de disolventes verdes: comparar la energia de solvatacion de un soluto en distintos disolventes para seleccionar alternativas con mejores propiedades termodinamicas.
+- Filtrado de datasets experimentales: detectar pares soluto-disolvente con predicciones anomalas para revision manual antes de incorporarlos a bases de datos.
+- Investigacion en aprendizaje multitarea: servir como punto de partida reproducible (checkpoints por epoca, cobertura documentada) para estudiar transferencia entre objetivos fisicos y termodinamicos.
+- Preentrenamiento de representaciones quimicas: reutilizar el encoder y los preprocesadores como inicializacion en tareas de quimica computacional con datos limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica únicamente que cada época recibirá una "probe" emparejada sobre BigSolDB2.0 Kumo Large y que un informe final sustituirá la tarjeta de progreso cuando los resultados pasen la validación. No hay cifras de MAE/RMSE en energía libre de solvatación, ni métricas de reconstrucción COSMO, ni comparaciones publicadas.
+Resultados de las sondas congeladas BigSolDB 2.0 con Kumo Large (9.686 medidas, 126 solutos retenidos, contexto de 75.731 medidas no test). Unidades de error en log10 mol/L.
+
+| Modelo | MAE | MSE | RMSE | R² | Pearson | Spearman |
+|---|---:|---:|---:|---:|---:|---:|
+| PCQMep2 COSMOep10 + Kumo L (inicio) | 0,5949 | 0,6141 | 0,7836 | 0,5269 | 0,7404 | 0,7326 |
+| Joint epoch 1 + Kumo L | 0,5697 | 0,5547 | 0,7448 | 0,5726 | 0,7667 | 0,7550 |
+| Joint epoch 2 + Kumo L | 0,5713 | 0,5599 | 0,7483 | 0,5686 | 0,7642 | 0,7536 |
+| Joint epoch 3 + Kumo L | 0,5766 | 0,5622 | 0,7498 | 0,5669 | 0,7646 | 0,7544 |
+| Joint epoch 4 + Kumo L | 0,5685 | 0,5444 | 0,7378 | 0,5806 | 0,7708 | 0,7599 |
+| Joint epoch 5 + Kumo L | 0,5774 | 0,5629 | 0,7503 | 0,5663 | 0,7639 | 0,7545 |
+| Monroe + Kumo L | 0,5774 | 0,5555 | 0,7453 | 0,5720 | 0,7697 | 0,7594 |
+| XGBoost-DFT | 0,6210 | 0,6500 | 0,8060 | 0,4990 | 0,7220 | 0,7220 |
+| XGBoost-CFP | 0,7490 | 0,8890 | 0,9430 | 0,3150 | 0,5920 | 0,5610 |
+| XGBoost-MMB | 0,7100 | 0,8310 | 0,9120 | 0,3600 | 0,6160 | 0,5910 |
+| SolvBERT | 0,8710 | 1,2310 | 1,1100 | 0,0520 | 0,2470 | 0,2220 |
+| MPNN | 0,6680 | 0,7460 | 0,8640 | 0,4250 | 0,7240 | 0,6930 |
+| EquiformerV2 | 0,6910 | 0,8580 | 0,9260 | 0,3450 | 0,6260 | 0,6060 |
+| Solvaformer | 0,6430 | 0,7000 | 0,8370 | 0,4600 | 0,6940 | 0,6770 |
+| MPNN+Charges | 0,6290 | 0,6670 | 0,8170 | 0,4860 | 0,7210 | 0,7100 |
+
+El mejor checkpoint conjunto (epoca 4) alcanza MAE 0,5685 y R² 0,5806, frente a 0,5949 y 0,5269 del checkpoint inicial. La card advierte que los modelos publicados usan preentrenamiento y clases de modelo distintas, que no se adjunta desviacion estandar de validacion cruzada y que el paper original menciona 9.250 filas de test mientras su fichero de predicciones contiene 9.686.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño de 8,2 GB del repositorio no es un indicador fiable, ya que incluye checkpoints de varias épocas, estados de optimizador y copias de seguridad.
-- GPU recomendadas: no disponible. Sin recuento de parámetros no puede establecerse si el modelo cabe en una GPU de consumo (RTX 4090, 24 GB) o requiere A100/H100.
-- Despliegue: la información disponible no menciona integración con vLLM, llama.cpp, Ollama o TGI; por el tipo de artefacto (checkpoints de investigación con optimizador y scheduler) el consumo previsible es mediante PyTorch y código propio, no mediante servidores de inferencia de LLM.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repo pesa 10,3 GB y las sondas usan inferencia float16, por lo que se requiere una GPU con al menos ~12-16 GB para cargar el modelo completo en memoria.
+- GPU recomendadas: no especificadas en la card; por tamano, una RTX 4090 (24 GB) o A100/H100 son opciones razonables para inferencia float16.
+- Cabe en GPU de consumo: probablemente en RTX 3090/4090 (24 GB) y modelos con 16 GB o mas; no confirmado por el autor.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplican a este tipo de modelo); el uso previsto es mediante scripts de PyTorch y las sondas Kumo Large con cuatro estimadores, seed 42, float16 y chunks de consulta de 128.
 - Latencia y throughput: no disponibles.
-- Requisito práctico: al no publicarse licencia ni pipeline, cualquier despliegue exige contactar con el autor y validar el checkpoint de la época deseada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificables de alternativas en la información proporcionada (ni parámetros, ni contexto, ni métricas de los modelos comparables), por lo que no es posible construir una comparación cuantitativa sin inventar cifras.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | MAE (BigSolDB 2.0) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| rem3di-cosmo10-combisolv-multitask | no disponible | no disponible | sin benchmarks publicados | no disponible | Hugging Face, 0 descargas |
-| Alternativas de la misma categoría (modelos multitarea para química cuántica y solvatación) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| rem3di-cosmo10-combisolv-multitask | no disponible | no aplica | 0,5685 (mejor epoca) | no disponible | Hugging Face (10,3 GB) |
+| MPNN+Charges | no disponible | no aplica | 0,6290 | no disponible | referencia publicada |
+| Solvaformer | no disponible | no aplica | 0,6430 | no disponible | referencia publicada |
+| EquiformerV2 | no disponible | no aplica | 0,6910 | no disponible | referencia publicada |
+| SolvBERT | no disponible | no aplica | 0,8710 | no disponible | referencia publicada |
+
+La comparacion no es estrictamente homogenea: los modelos publicados usan distintos preentrenamientos y clases de modelo, y la card lo advierte explicitamente.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento incompleto: la propia model card indica que el entrenamiento está en curso y que el informe final aún no ha sustituido la tarjeta de progreso; los resultados pueden cambiar entre épocas.
-- Ausencia de licencia declarada: no se autoriza explícitamente ningún uso, incluido el comercial. Es un bloqueo legal para producción hasta que el autor la defina.
-- Sin benchmarks ni validación publicada: no hay evidencia pública de precisión en energía libre de solvatación ni en reconstrucción COSMO.
-- Sin especificaciones de arquitectura ni de parámetros: imposible estimar coste de inferencia, huella de memoria o latencia sin inspeccionar los checkpoints.
-- Riesgo de alucinación y extrapolación: al ser un modelo de regresión sobre propiedades fisicoquímicas, puede producir predicciones plausibles pero erróneas fuera del dominio de CombiSolv-QM, BigSolDB2.0 o PCQM; no debe usarse como sustituto de cálculo cuántico en decisiones críticas sin validación cruzada.
-- Sesgos de dominio: los conjuntos citados cubren un espacio químico concreto (moléculas orgánicas de las bases mencionadas); el comportamiento en iones, metales, polímeros o disolventes exóticos no está documentado.
-- Sin soporte declarado de cuantización: no hay versiones GGUF ni formatos de bajo precisión, lo que complica el despliegue en hardware limitado.
-- Trazabilidad: los manifiestos SHA-256 y las copias de seguridad son un punto a favor, pero el autor no publica código de inferencia ni instrucciones de uso.
-- Advertencia sobre metadatos: la fecha de creación del repositorio indicada por Hugging Face es 2026-10-28, posterior a la fecha habitual de consulta; conviene verificar la vigencia del artefacto antes de integrarlo.
+- La comparacion es de continuacion, no de preentrenamiento limpio: las exclusiones no pueden deshacer la exposicion previa del checkpoint COSMO10/PCQM2.
+- CombiSolv-QM predice energia libre de solvatacion con signo, no solubilidad directa; usarlo como objetivo de solubilidad seria un error de interpretacion.
+- La identidad molecular depende del InChI de origen; discrepancias en la conversion SMILES/InChI pueden alterar resultados.
+- No se declara licencia, lo que impide asumir permisos de uso comercial.
+- No hay datos de sesgo linguistico (no es un modelo de lenguaje), pero si riesgo de extrapolacion fuera de la distribucion quimica de entrenamiento (CombiSolv-QM y COSMO).
+- El protocolo de evaluacion usa un unico holdout liberado, sin desviacion estandar ni significancia estadistica.
+- Discrepancia documentada entre las 9.250 filas de test del paper y las 9.686 del fichero de predicciones.
+- La subdivision privada de train/validation neuronal del paper original no esta disponible; Kumo usa el complemento no test auditado.
+- El modelo no soporta tool calling, agentes ni razonamiento multi-paso; no debe presentarse como un LLM.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Queimo/rem3di-cosmo10-combisolv-multitask
-- No se han encontrado en la información proporcionada enlaces adicionales a papers, blogs, repositorios de código ni demos.
+- Dataset preparado: https://huggingface.co/datasets/Queimo/combisolv-qm-rem3di-multitask
+- Fuente CombiSolv: https://zenodo.org/records/5970538

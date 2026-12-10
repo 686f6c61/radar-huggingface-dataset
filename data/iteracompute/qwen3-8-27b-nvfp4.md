@@ -2,91 +2,89 @@
 
 ## Resumen
 
-IteraCompute/Qwen3.8-27B-NVFP4 es una distribución de despliegue del modelo Qwen3.8-27B de Qwen, cuantizado en formato NVFP4 (FP4 de NVIDIA) mediante NVIDIA Model Optimizer. El repositorio lo mantiene IteraCompute, que publica los pesos verificados junto con una guía de servicio optimizada para una única GPU RTX 5090 de 32 GB con vLLM 0.31.0, caché KV en FP8, prefill por fragmentos y caché de prefijos. No se trata de un nuevo entrenamiento ni de una nueva cuantización propia: los tensores y la configuración provienen del checkpoint original y de la cuantización de Gittensor Model Hub.
+Qwen3.8-27B-NVFP4 es una cuantización NVFP4 del modelo Qwen3.8-27B original de Qwen, publicada y mantenida por IteraCompute para ejecución eficiente sobre GPUs NVIDIA Blackwell. El checkpoint emplea el cuantizador NVIDIA Model Optimizer (ModelOpt) en formato FP4 y se distribuye con una configuración de despliegue optimizada para vLLM 0.31.0 sobre una única RTX 5090 de 32 GB, incluyendo caché KV en FP8, chunked prefill y prefix caching.
 
-El modelo base es multimodal (pipeline image-text-to-text) con arquitectura `Qwen3_5ForConditionalGeneration`, configuración de contexto máximo de 262.144 tokens combinados de entrada y salida, y licencia Apache 2.0. Los safetensors declaran 15.193.246.960 parámetros reales, aunque el nombre comercial del modelo base haga referencia a 27B; el repositorio ocupa 17,9 GB en dos shards.
+El modelo base es multimodal (pipeline image-text-to-text) y utiliza la arquitectura Qwen3_5ForConditionalGeneration, con una ventana de contexto configurada de 262.144 tokens de entrada y salida combinados. El repositorio pesa 17,92 GB en dos shards de safetensors, y el recuento real de parámetros en safetensors es de 15.193.246.960, aunque la nomenclatura comercial del modelo lo etiqueta como "27B".
 
-Su relevancia actual reside en la combinación de contexto muy largo (256K), capacidades multimodales y tool calling servidas en hardware de consumo Blackwell (RTX 5090) gracias a la cuantización FP4. Es una pieza útil para quienes quieren desplegar un modelo de gran contexto en una sola GPU sin recurrir a clústeres multi-GPU.
+La relevancia de esta edición es operativa: permite servir un modelo de gran contexto y capacidades multimodales en hardware de consumo de gama alta (RTX 5090), algo que el checkpoint BF16 original no permite. IteraCompute aclara explícitamente que no ha realizado un nuevo entrenamiento ni una nueva evaluación de calidad: los tensores y la configuración del modelo original permanecen sin cambios, y esta edición documenta únicamente el trabajo de despliegue y cuantización.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal `Qwen3_5ForConditionalGeneration` (familia qwen3_5) |
-| Parametros totales | 15.193.246.960 (según safetensors); nombre comercial 27B |
+| Arquitectura | Qwen3_5ForConditionalGeneration (qwen3_5), transformer multimodal image-text-to-text |
+| Parametros totales | 15.193.246.960 (recuento real en safetensors); nomenclatura comercial 27B |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | 262.144 tokens (entrada y salida combinadas) |
-| Tipos de cuantizacion | NVFP4 (NVIDIA Model Optimizer); caché KV en FP8 en el despliegue de referencia |
+| Tipos de cuantizacion | NVFP4 (NVIDIA ModelOpt), pesos de 4 bits; caché KV en FP8 |
 | Idiomas soportados | en, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (2 shards, 17.916.112.584 bytes; ~17,92 GB) |
+| Formato de pesos | safetensors (dos shards, 17.916.112.584 bytes) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer multimodal de la familia Qwen3.5 (`Qwen3_5ForConditionalGeneration`), con pipeline image-text-to-text, lo que implica que acepta entradas de imagen y texto y genera texto. El checkpoint incluido en este repositorio es una cuantización NVFP4 del modelo original Qwen3.8-27B, realizada por Gittensor Model Hub con NVIDIA Model Optimizer; la cobertura de capas cuantizadas se detalla en `config.json` y `hf_quant_config.json`. IteraCompute no ha realizado un nuevo entrenamiento ni una nueva cuantización: publica los pesos verificados y añade documentación de despliegue.
+El modelo base Qwen3.8-27B emplea la arquitectura Qwen3_5ForConditionalGeneration, un transformer multimodal que procesa entradas de imagen y texto. Esta edición concreta no introduce cambios arquitectónicos: IteraCompute mantiene los tensores y la configuración del checkpoint original y aplica cuantización NVFP4 mediante NVIDIA Model Optimizer, con cobertura de capas definida en `config.json` y `hf_quant_config.json`.
 
-No se dispone en la información proporcionada de datos sobre número de tokens de entrenamiento, composición del dataset, ni si hubo RLHF/DPO en el modelo base. La model card de esta distribución tampoco aporta detalles de entrenamiento. La innovación técnica destacable de esta release es de despliegue: ejecución NVFP4 en Blackwell, caché KV FP8, prefill por fragmentos, caché de prefijos, parser de razonamiento `qwen3` y parser de tool calls `qwen3_xml` integrados en vLLM, además de plantilla de chat propia para razonamiento y llamadas a herramientas.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base dentro de la información proporcionada. La innovación técnica de esta release es de despliegue, no de entrenamiento: combina pesos NVFP4 con caché KV en FP8, chunked prefill, prefix caching, planificación de secuencias y parsers de razonamiento y tool calling integrados en vLLM. La ejecución NVFP4 requiere hardware Blackwell compatible y soporte del motor de inferencia.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto de hasta 262.144 tokens.
-- Procesamiento de imagen y texto (image-text-to-text): descripción, respuesta a preguntas sobre imágenes y tareas combinadas.
-- Razonamiento con modo thinking, activable o desactivable mediante `chat_template_kwargs` (`enable_thinking`).
-- Tool calling / function calling compatible con OpenAI, con parser `qwen3_xml` y `--enable-auto-tool-choice` en vLLM.
-- Razonamiento multi-paso y flujos de agente, apoyados por el parser de razonamiento `qwen3`.
+- Generación de texto conversacional multi-turno con plantilla de chat propia.
+- Procesamiento de imagen y texto (pipeline image-text-to-text), incluyendo entrada visual junto a instrucciones textuales.
+- Modo de razonamiento configurable mediante `enable_thinking` en los argumentos de la plantilla de chat, con parser de razonamiento `qwen3` en vLLM.
+- Tool calling y function calling, con parser `qwen3_xml` y soporte de auto tool choice en vLLM.
+- Razonamiento multi-paso y flujos de agente apoyados en contexto largo de hasta 262.144 tokens.
 - Capacidades multilingües limitadas a inglés y chino según la model card.
-- Servicio mediante API compatible con OpenAI (`/v1/chat/completions`).
+- Integración con endpoints compatibles con la API de OpenAI (`/v1/chat/completions`).
 
 ## Casos de uso
 
-- Análisis de documentos largos: con 262.144 tokens de contexto se pueden procesar contratos, informes o expedientes completos en una sola llamada, resumiendo y extrayendo cláusulas sin fragmentar el texto.
-- Asistente multimodal de soporte: el modelo recibe capturas de pantalla o fotos junto con texto y responde preguntas sobre ellas, útil en mesas de ayuda técnicas o atención al cliente con evidencia visual.
-- Agente con herramientas en local: gracias al tool calling compatible con OpenAI y al parser `qwen3_xml`, se puede integrar en un orquestador que consulte APIs internas, bases de datos o sistemas de ticketing.
-- Despliegue en una sola RTX 5090: la configuración de referencia de IteraCompute (vLLM 0.31.0, FP8 KV cache, `--max-num-seqs 16`) permite servir el modelo en 32 GB de VRAM para prototipos, demos o entornos de desarrollo con latencia aceptable.
-- Razonamiento con traza explícita: el modo thinking y el parser `qwen3` permiten separar la cadena de razonamiento de la respuesta final, útil en aplicaciones de auditoría o depuración de decisiones.
-- Procesamiento por lotes con caché de prefijos: en cargas con system prompt largo y repetido, `--enable-prefix-caching` reduce el coste de prefill y mejora el throughput en tareas de clasificación o extracción masiva.
-- Investigación en cuantización FP4: sirve como banco de pruebas para evaluar la calidad de NVFP4 frente al checkpoint original en tareas multimodales y de contexto largo sobre Blackwell.
+- Asistente conversacional de contexto largo: con 262.144 tokens de ventana configurada, puede mantener conversaciones extensas o procesar documentos completos sin truncamiento, adecuado para atención al cliente con historial prolongado.
+- Análisis de documentos con imágenes: al ser un modelo image-text-to-text, permite extraer información de capturas, diagramas o documentos escaneados combinados con instrucciones textuales.
+- Agente con tool calling en producción: el soporte de `--enable-auto-tool-choice` y el parser `qwen3_xml` permiten integrarlo en pipelines que invocan APIs externas, bases de datos o servicios internos de forma automatizada.
+- Razonamiento asistido con modo thinking: activando `enable_thinking` se obtienen cadenas de razonamiento para tareas de análisis, planificación o resolución de problemas complejos, con la posibilidad de desactivarlo para respuestas de baja latencia.
+- Despliegue en estación de trabajo con una RTX 5090: el checkpoint de 17,92 GB y la configuración vLLM incluida permiten servir el modelo en local con una sola GPU consumer de gama alta, útil para desarrollo, prototipado e inferencia privada.
+- Procesamiento de texto en inglés y chino: adecuado para aplicaciones bilingües en esos dos idiomas, como localización de contenidos o soporte a usuarios de ambas comunidades.
+- Evaluación e investigación de cuantización FP4: sirve como referencia reproducible para estudiar el impacto de NVFP4 frente a BF16 en tareas multimodales y de razonamiento sobre Blackwell.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card de esta distribución indica explícitamente que esta release no añade una nueva evaluación de calidad ni benchmarks, y que las cifras de la model card de origen pertenecen a sus autores y a sus condiciones de prueba, que no se recogen aquí.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que esta release no añade una nueva evaluación de calidad ni benchmarks, y que las cifras que aparezcan en la model card original pertenecen a sus autores y a sus condiciones de prueba declaradas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio pesa ~17,92 GB en safetensors; con caché KV FP8 y `--gpu-memory-utilization 0.97` la configuración de referencia cabe en una RTX 5090 de 32 GB.
-- GPU recomendadas: NVIDIA Blackwell (RTX 5090 obligatoria para NVFP4 en el despliegue documentado); otras GPU Blackwell compatibles con NVFP4 y con el motor vLLM adecuado.
-- GPU de consumo: sí, en RTX 5090 (32 GB). No se documenta compatibilidad con GPUs no Blackwell para NVFP4.
-- Opciones de despliegue: vLLM 0.31.0 con `--quantization modelopt`, backend `FLASHINFER`, `--enable-chunked-prefill`, `--enable-prefix-caching`, `--kv-cache-dtype fp8`. No se mencionan llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: no disponible. La configuración fija `--max-num-seqs 16` y `--max-num-batched-tokens 2048`, pero no se publican cifras de rendimiento.
+- VRAM estimada para inferencia: aproximadamente 17,92 GB solo para pesos; con caché KV en FP8 y overhead del motor, la configuración de referencia cabe en 32 GB.
+- GPU recomendadas: NVIDIA Blackwell, en particular RTX 5090 de 32 GB para la configuración documentada; otras GPUs Blackwell con suficiente VRAM podrían servir según el motor.
+- Cabe en GPU consumer: sí, en RTX 5090 (32 GB) con la configuración de vLLM 0.31.0 incluida (`--gpu-memory-utilization 0.97`, `--max-num-seqs 16`, `--max-num-batched-tokens 2048`).
+- Opciones de despliegue: vLLM 0.31.0 con `--quantization modelopt`, backend de atención FLASHINFER, chunked prefill y prefix caching. No se documentan opciones para llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput estimados: no disponibles. Dependen de la longitud de contexto, el número de secuencias concurrentes y la configuración del motor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Hardware objetivo |
 |---|---|---|---|---|---|
-| IteraCompute/Qwen3.8-27B-NVFP4 | 15.193.246.960 (safetensors) | 262.144 | NVFP4 | Apache 2.0 | Hugging Face, pesos safetensors |
-| Qwen/Qwen3.8-27B (base) | no disponible en esta ficha | no disponible | BF16/FP16 (original) | Apache 2.0 | Hugging Face |
-| Gittensor Model Hub/Qwen3.8-27B-NVFP4-RTX5090 | mismo checkpoint cuantizado | 262.144 (heredado) | NVFP4 | Apache 2.0 | Hugging Face |
-
-La comparativa con alternativas de otros fabricantes no está disponible en la información proporcionada. La diferencia principal frente al modelo base es el formato NVFP4 y la guía de servicio en una sola GPU; frente a la cuantización de Gittensor, esta release añade verificación (SHA256SUMS, `release.json`) y documentación de despliegue, sin modificar los pesos.
+| IteraCompute/Qwen3.8-27B-NVFP4 | 15.193.246.960 (recuento real) | 262.144 | NVFP4 (ModelOpt) | Apache 2.0 | 1x RTX 5090 32 GB (Blackwell) |
+| Qwen/Qwen3.8-27B (base) | no disponible en la informacion | 262.144 (heredado) | BF16 (presumible, no confirmado) | Apache 2.0 | Requiere mas VRAM que la version FP4 |
+| IteraCompute/Qwen4-35B-A3B-NVFP4 | no disponible (MoE, 35B-A3B por nomenclatura) | no disponible | NVFP4 | no disponible en la informacion | 1x RTX 5090 32 GB (24,58 GiB de pesos) |
+| IteraCompute/Qwen4-35B-A3B-MXFP4 | no disponible (MoE, 35B-A3B por nomenclatura) | no disponible | MXFP4 | no disponible en la informacion | 1x 32 GB Blackwell, Hopper/Ampere Marlin, ROCm (23,64 GiB de pesos) |
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo inglés y chino declarados; el rendimiento en castellano no está garantizado ni evaluado.
-- NVFP4 exige hardware Blackwell y soporte del motor; no funciona en GPUs Ampere, Ada u otras arquitecturas sin soporte FP4.
-- No se han publicado evaluaciones de calidad de esta cuantización frente al modelo original; la degradación por FP4 en tareas multimodales o de contexto largo es desconocida.
-- Riesgo de alucinación inherente a los modelos generativos; no se documentan mitigaciones específicas en esta release.
-- Sesgos: no se aporta información sobre sesgos conocidos del modelo base ni de la cuantización.
-- Licencia Apache 2.0 permite uso comercial, pero deben conservarse el fichero LICENSE y los avisos upstream; el repositorio es una distribución comunitaria no afiliada a Qwen ni a NVIDIA.
-- El contexto máximo está limitado por la configuración del motor y la memoria disponible; 262.144 tokens es el máximo configurado, no un valor garantizado en todas las configuraciones de servicio.
-- La API alojada de Qwen3.8-27B de IteraCompute ha sido retirada; solo quedan disponibles los pesos descargables.
-- El repositorio Qwen4-27B-NVFP4 anunciado es una página de preparación sin pesos; no debe confundirse con una release disponible.
+- La cuantización NVFP4 requiere hardware Blackwell compatible y soporte del motor de inferencia; no funcionará en GPUs Ampere o Hopper sin una ruta alternativa.
+- IteraCompute no ha realizado una nueva evaluación de calidad; el impacto de la cuantización FP4 en precisión, razonamiento y tareas multimodales no está cuantificado en la información disponible.
+- Idiomas soportados limitados a inglés y chino; el rendimiento en castellano no está documentado.
+- Riesgo de alucinación inherente a los modelos generativos, no mitigado de forma específica en esta release.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- El contexto efectivo y la concurrencia dependen de la configuración del motor y de la memoria disponible; los 262.144 tokens son un máximo configurado, no una garantía de rendimiento sostenido.
+- Licencia Apache 2.0 permite uso comercial, pero deben conservarse el archivo LICENSE y los avisos del modelo original.
+- El repositorio incluye un aviso de que la compatibilidad de motor y drivers debe verificarse en cada entorno; la configuración de referencia se limita a vLLM 0.31.0.
+- El ejemplo de servicio se enlaza a localhost por defecto; para exposición en red deben añadirse controles de acceso adecuados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/IteraCompute/Qwen3.8-27B-NVFP4
+- Hugging Face: https://huggingface.co/IteraCompute/Qwen3.8-27B-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Cuantización de origen: https://huggingface.co/gittensor-model-hub/Qwen3.8-27B-NVFP4-RTX5090
-- Repositorio previsto Qwen4: https://huggingface.co/IteraCompute/Qwen4-27B-NVFP4
-- Guía de acceso alojado de IteraCompute: https://iteracompute.com/auto/
-- Documentación de API de IteraCompute: https://iteracompute.com/docs.html
 - Sitio de IteraCompute: https://iteracompute.com/
+- Colección de cuantizaciones FP4: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
+- Qwen4-35B-A3B-NVFP4: https://huggingface.co/IteraCompute/Qwen4-35B-A3B-NVFP4
+- Qwen4-35B-A3B-MXFP4: https://huggingface.co/IteraCompute/Qwen4-35B-A3B-MXFP4

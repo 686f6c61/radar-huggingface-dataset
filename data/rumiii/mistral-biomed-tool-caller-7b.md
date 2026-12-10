@@ -2,85 +2,105 @@
 
 ## Resumen
 
-Mistral-BioMed-Tool-Caller-7B es un modelo de lenguaje especializado en la selección y llamada de herramientas biomédicas, desarrollado por Rumiii mediante fine-tuning de Mistral-7B-Instruct-v0.3. El modelo está diseñado para recibir una pregunta biomédica y un conjunto de esquemas de herramientas disponibles, y generar la llamada de función correcta en el formato nativo `[TOOL_CALLS]` de Mistral. Su relevancia radica en que aborda un problema práctico: la integración de modelos de lenguaje con APIs biomédicas reales (NCBI, UniProt, Ensembl) para automatizar consultas de genómica, proteómica y biología comparativa.
+Mistral-BioMed-Tool-Caller-7B es un ajuste fino de mistralai/Mistral-7B-Instruct-v0.3 especializado en la seleccion y generacion de llamadas a herramientas en el dominio biomedico. Lo desarrolla el usuario Rumiii y resuelve un problema concreto: dado un enunciado biomedico y un conjunto de esquemas de herramientas disponibles, el modelo debe elegir la herramienta correcta y emitir los argumentos en el formato nativo `[TOOL_CALLS]` de Mistral. Frente a un modelo generalista, que suele fallar en el formato y en la seleccion precisa de endpoints cientificos, este ajuste concentra su entrenamiento en 127 herramientas de tres familias de APIs biomedicas (NCBI E-utilities, UniProt REST y Ensembl REST).
 
-El fine-tuning se realizó con QLoRA (4-bit) mediante Unsloth, entrenando solo el 1,14 % de los parámetros totales sobre el dataset BioTool, que contiene 5 408 ejemplos verificados de pares consulta-llamada a API, más un 10 % de datos de instrucción general para preservar la capacidad conversacional. El modelo tiene 7 248 millones de parámetros y se distribuye bajo licencia Apache 2.0. Aunque la selección de herramienta es fiable en las pruebas realizadas, la precisión de los argumentos generados no está formalmente validada, por lo que se considera un prototipo sólido más que un sistema de producción.
+El modelo parte de la arquitectura Mistral-7B (transformer denso, 7.248 millones de parametros) y se entrena mediante QLoRA de 4 bits con Unsloth sobre el dataset BioTool, con una mezcla de aproximadamente el 10% de datos de instrucciones generales para preservar la capacidad conversacional del modelo base. La relevancia actual es alta para pipelines de investigacion en genomica y proteomica que necesitan un enrutador de herramientas fiable y ligero, desplegable en hardware modesto, aunque con margen de mejora claro en la generacion exacta de argumentos.
+
+El contexto heredado del modelo base es de 32.768 tokens, la licencia es Apache 2.0 y el modelo solo declara soporte de ingles. Su interes practico esta en la capa de orquestacion de agentes cientificos, no en la generacion de conocimiento biomedico de novo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (Mistral-7B) |
-| Parametros totales | 7 248 023 552 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (hereda de Mistral-7B-Instruct-v0.3, no especificado) |
-| Tipos de cuantizacion | no disponible (publicado en safetensors; cuantizable con herramientas externas) |
-| Idiomas soportados | en |
+| Arquitectura | Transformer decoder-only denso (Mistral-7B-Instruct-v0.3) |
+| Parametros totales | 7.248.023.552 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 32.768 tokens (heredada del modelo base) |
+| Tipos de cuantizacion | QLoRA de 4 bits durante el entrenamiento; pesos publicados en safetensors (fp16/bf16); cuantizacion GGUF/AWQ/GPTQ no publicada oficialmente |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (repo de 14,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Mistral-7B-Instruct-v0.3, un transformer decoder con atención de ventana deslizante (sliding window attention) y 32 capas, aunque la model card no detalla la configuración interna. El fine-tuning se realizó con QLoRA en 4 bits, con rango y alpha de 32, aplicado a los módulos de proyección q/k/v/o y a las proyecciones gate/up/down. Se entrenaron 83 886 080 parámetros (1,14 % del total) durante una sola época sobre el dataset BioTool, que contiene 5 408 ejemplos tras filtrado, complementados con 540 ejemplos de instrucción general de HuggingFaceH4/no_robots. La pérdida final de entrenamiento fue de aproximadamente 0,27. El entrenamiento se ejecutó en una única GPU T4 de Kaggle, lo que limitó la duración a una época.
+El modelo es un ajuste fino por QLoRA de 4 bits sobre Mistral-7B-Instruct-v0.3, un transformer decoder-only denso con atencion de ventana deslizante y RoPE, sin componentes MoE ni SSM. El adaptador LoRA tiene rango 32 y alpha 32, con modulos objetivo q/k/v/o_proj y gate/up/down_proj, lo que supone 83.886.080 parametros entrenables (1,14% del total). El entrenamiento se ejecuto durante una sola epoca en una unica GPU Tesla T4 de Kaggle, con una perdida final de aproximadamente 0,27.
 
-El dataset BioTool (Gao et al., 2026, arXiv:2605.05758) cubre 127 herramientas de tres familias de APIs: NCBI E-utilities (esearch, efetch, elink, BLAST), UniProt REST (proteínas, proteomas, taxonomía) y Ensembl REST (mapeo de coordenadas, predicción de efectos de variantes, genómica comparativa). No incluye APIs clínicas como ICD-10, bases de datos de fármacos o registros de ensayos clínicos.
+Los datos proceden de BioTool, un conjunto de 7.040 pares verificados manualmente de consulta a llamada de API, del cual se usaron 5.408 ejemplos tras el filtrado, mezclados con 540 ejemplos de instrucciones generales de HuggingFaceH4/no_robots (aproximadamente un 10% del total) para mitigar el olvido catastrofico. No se documenta una fase de RLHF ni DPO posterior; el ajuste es puramente supervisado sobre pares de instruccion y llamada. La innovacion practica no esta en la arquitectura sino en la cobertura: 127 herramientas de NCBI E-utilities (esearch, efetch, elink, BLAST), UniProt REST (proteinas, proteomas, taxonomia) y Ensembl REST (mapeo de coordenadas, prediccion de efectos de variantes, genomica comparativa).
 
 ## Capacidades
 
-- Selección de herramienta biomédica: dado un conjunto de esquemas de funciones, el modelo elige la herramienta correcta entre las 127 disponibles en su entrenamiento.
-- Generación de llamadas de función en formato `[TOOL_CALLS]` de Mistral, compatible con el chat template del modelo base.
-- Cobertura de tres familias de APIs: NCBI E-utilities, UniProt REST y Ensembl REST.
-- Razonamiento conversacional básico: conserva parte de la capacidad de diálogo general gracias al 10 % de datos de instrucción intercalados.
-- Soporte de tool calling nativo: integrable con pipelines de transformers y compatible con text-generation-inference (según tags del repositorio).
-- Multilingüismo: limitado al inglés, tanto en las consultas como en las respuestas.
+- Seleccion de herramienta a partir de un enunciado en lenguaje natural y un catalogo de esquemas JSON, con una precision reportada del 99,8% y del 100% en NCBI, Ensembl y UniProt.
+- Generacion de argumentos de llamada en el formato nativo `[TOOL_CALLS]` de Mistral, con una precision de nombre de parametro del 90,4%.
+- Soporte de function calling y tool calling compatible con `apply_chat_template` de Hugging Face y con el esquema `tools` de OpenAI.
+- Razonamiento de un solo paso orientado a la emision de la llamada; no se documenta un modo de razonamiento extendido ni etiquetas think.
+- Conversacion multi-turno basica preservada por la mezcla de datos generales, aunque el foco es la llamada a herramienta.
+- Capacidades multilingues limitadas al ingles segun la model card.
+- Sin vision, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Automatización de búsquedas bibliográficas en PubMed: el modelo puede generar llamadas a `esearch` y `efetch` para recuperar artículos sobre un tema dado, por ejemplo "BRCA1 mutations", y devolver los UIDs o resúmenes correspondientes.
-- Consulta de datos de proteínas en UniProt: a partir de una pregunta como "¿Qué proteínas humanas interactúan con TP53?", el modelo genera la llamada REST adecuada para obtener información de proteomas o taxonomía.
-- Análisis de variantes genéticas con Ensembl: el modelo puede invocar endpoints de predicción de efectos de variantes o mapeo de coordenadas, facilitando pipelines de anotación genómica.
-- Integración en asistentes de investigación biomédica: un chatbot que reciba preguntas de laboratorio puede usar este modelo para traducirlas en llamadas a APIs reales, reduciendo la intervención manual.
-- Generación de scripts de consulta para pipelines de bioinformática: el modelo produce argumentos estructurados que pueden insertarse directamente en código Python o bash para ejecutar consultas por lotes.
-- Prototipado rápido de agentes tool-calling en dominios científicos: sirve como base para evaluar la viabilidad de agentes que interactúan con APIs biomédicas antes de invertir en fine-tuning más extenso.
+- Enrutador de herramientas en un agente bioinformatico: el modelo recibe la pregunta del investigador y el catalogo de endpoints de NCBI, UniProt y Ensembl, y devuelve la llamada concreta que el orquestador ejecutara. Su alta precision de seleccion (99,8%) lo hace adecuado como primera etapa de un pipeline agentico.
+- Busqueda bibliografica automatizada en PubMed: con la herramienta esearch expuesta, el modelo traduce consultas como "articulos sobre mutaciones BRCA1" en llamadas con los parametros `db` y `term` correctos, reduciendo el trabajo de construir consultas Entrez manualmente.
+- Extraccion de secuencias y registros: integrado en un servicio que encadena esearch y efetch para recuperar registros de GenBank o proteinas de UniProt a partir de una descripcion en lenguaje natural.
+- Mapeo de coordenadas genomicas: uso de los endpoints de Ensembl para convertir posiciones entre ensamblados o entre identificadores de transcrito, con el modelo generando los parametros de la llamada.
+- Prediccion de efectos de variantes: delegacion en la API de Ensembl VEP a traves de una llamada generada por el modelo, util en pipelines de anotacion de variantes.
+- Prototipado rapido de asistentes cientificos: al ser un modelo de 7B con licencia Apache 2.0, se puede desplegar en una unica GPU para validar flujos de tool calling antes de invertir en modelos mayores.
+- Evaluacion y generacion de datos sinteticos de llamadas: el modelo puede usarse para etiquetar pares consulta-herramienta en la construccion de nuevos datasets de function calling biomedico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados formales de benchmarks en la información disponible. La model card menciona pruebas puntuales (spot-checks) sobre el conjunto de test de BioTool, donde el modelo seleccionó correctamente la herramienta en todos los casos probados, pero ocasionalmente generó valores de argumento incorrectos (por ejemplo, confundir valores de enum como `neighbor` vs `neighbor_score`, o `blastx` vs `blastp`). No se ha realizado una evaluación completa de Exact-Match o similitud sobre el conjunto de test completo. Por tanto, no se dispone de métricas cuantitativas comparables (MMLU, HumanEval, GSM8K, etc.) para este modelo.
+Los unicos datos publicados en la model card son metricas internas de tool calling sobre el conjunto de evaluacion del autor:
+
+| Metrica | Resultado |
+|---|---|
+| Precision de seleccion de herramienta | 99,8% |
+| Precision de nombre de parametro | 90,4% |
+| Precision de valor de parametro | 65,1% |
+| Correccion de llamada completa | 53,1% |
+| Coincidencia exacta con la llamada de referencia | 34,7% |
+| Precision de seleccion en NCBI | 100% |
+| Precision de seleccion en Ensembl | 100% |
+| Precision de seleccion en UniProt | 100% |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ni comparaciones con otros modelos en las mismas metricas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al ser un modelo de 7 248 millones de parámetros, en float16 ocupa aproximadamente 14,5 GB, por lo que requiere una GPU con al menos 16 GB de VRAM para inferencia sin cuantizar. Con cuantización de 4 bits (por ejemplo, mediante GPTQ o AWQ), la huella se reduce a unos 4-5 GB, permitiendo su ejecución en GPUs consumer de 8 GB.
-- GPU recomendadas: para inferencia en float16, una RTX 4090 (24 GB) o una A100 (40/80 GB) son adecuadas. Con cuantización, una RTX 3060 (12 GB) o RTX 4070 (12 GB) pueden ser suficientes.
-- Compatibilidad con consumer GPU: sí, especialmente con cuantización de 4 u 8 bits. En float16, solo GPUs de gama alta con 16 GB o más.
-- Opciones de despliegue: al ser un modelo transformers estándar, puede servirse con vLLM, TGI (text-generation-inference), o mediante llama.cpp/Ollama si se convierte a GGUF. El repositorio incluye el tag `text-generation-inference` y `endpoints_compatible`, lo que sugiere compatibilidad con soluciones de despliegue gestionado.
-- Latencia y throughput: no se han publicado datos específicos. Como referencia, un modelo de 7B en una GPU moderna suele generar entre 20 y 50 tokens por segundo en float16, y algo menos en cuantización, dependiendo de la implementación y el hardware.
+- VRAM estimada en fp16: aproximadamente 14,5 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda entre 16 y 24 GB.
+- VRAM estimada en cuantizacion de 8 bits: alrededor de 8 GB; en 4 bits (bitsandbytes o GGUF Q4), alrededor de 4,5 a 5,5 GB.
+- GPU recomendadas: A100 40/80 GB o H100 para servir en fp16 con concurrencia alta; L40S o A10G para produccion moderada; RTX 4090 (24 GB) para fp16 en una sola tarjeta.
+- Consumer GPU: cabe en RTX 4090 y RTX 3090 en fp16; en RTX 4070 Ti, RTX 4060 Ti 16 GB o similares requiere cuantizacion a 8 o 4 bits.
+- Despliegue: transformers con `device_map="auto"`, vLLM y TGI (el modelo esta etiquetado como `text-generation-inference` y `endpoints_compatible`), llama.cpp u Ollama si se generan pesos GGUF, y Unsloth para reentrenamiento o ajuste adicional.
+- Latencia y throughput: no disponibles en la informacion proporcionada; al ser un 7B denso, el rendimiento esperado es el tipico de Mistral-7B en el hardware indicado, pero no hay mediciones publicadas para este ajuste.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mistral-BioMed-Tool-Caller-7B | 7,25 B | no disponible | Tool-calling biomedico (NCBI, UniProt, Ensembl) | Apache 2.0 | Hugging Face |
-| BioMistral-7B | 7 B | no disponible | QA biomedico general (pre-entrenado en PubMed Central) | Apache 2.0 | Hugging Face |
-| Mistral-7B-Instruct-v0.3 | 7,25 B | 32k (segun documentacion de Mistral) | Instruccion general | Apache 2.0 | Hugging Face, Ollama |
+| Mistral-BioMed-Tool-Caller-7B | 7,25B | 32.768 | Tool calling biomedico (NCBI, UniProt, Ensembl) | Apache 2.0 | Hugging Face, 23 descargas |
+| mistralai/Mistral-7B-Instruct-v0.3 | 7,25B | 32.768 | Instrucciones generales, function calling generico | Apache 2.0 | Hugging Face, ampliamente adoptado |
+| Modelos de tool calling generalistas de 7B (p. ej. variantes de Qwen o Llama ajustadas para function calling) | 7-8B | Variable | Function calling generico, sin cobertura de APIs cientificas | Variable | Hugging Face |
 
-La comparativa se basa en características generales, ya que no se dispone de resultados de benchmarks comunes para Mistral-BioMed-Tool-Caller-7B. BioMistral-7B está orientado a preguntas y respuestas biomédicas, mientras que este modelo se centra exclusivamente en la generación de llamadas a herramientas. Mistral-7B-Instruct-v0.3 es el modelo base, sin especialización biomédica ni tool-calling entrenado.
+La comparacion cuantitativa con alternativas no esta disponible: el autor no publica resultados frente al modelo base ni frente a otros ajustes en las mismas metricas de tool calling biomedico. La ventaja diferencial frente a Mistral-7B-Instruct-v0.3 es la cobertura especifica de 127 herramientas cientificas y el formato de llamada consistente; la desventaja es el estrecho dominio y el bajo volumen de adopcion (23 descargas, 0 likes), lo que implica poca validacion externa.
 
 ## Limitaciones y advertencias
 
-- La precisión de los argumentos generados no es fiable al 100 %: en pruebas puntuales, el modelo seleccionó la herramienta correcta en todos los casos, pero produjo valores de argumento plausibles pero incorrectos en algunas ocasiones (por ejemplo, enums confundidos). No se ha realizado una evaluación formal de Exact-Match sobre el conjunto de test completo.
-- Puede inventar nombres de campos para herramientas poco representadas en el entrenamiento. Es imprescindible verificar los argumentos generados antes de ejecutarlos contra una API real.
-- Cobertura limitada a NCBI, UniProt y Ensembl. Consultas que requieran otras APIs biomédicas o clínicas (ICD-10, bases de datos de fármacos, ensayos clínicos) quedan fuera de su alcance.
-- No está diseñado para uso clínico ni diagnóstico. No debe emplearse en decisiones médicas sin supervisión humana.
-- Entrenado durante una sola época en una GPU T4, lo que probablemente limita la precisión a nivel de argumento. Un entrenamiento más largo o con más datos podría mejorar este aspecto.
-- Solo soporta inglés. No hay capacidades multilingües documentadas.
-- No se han publicado benchmarks formales, por lo que su rendimiento comparativo con otros modelos no está cuantificado.
+- La correccion de llamada completa es del 53,1% y la coincidencia exacta del 34,7%: los valores de parametro fallan con frecuencia (65,1% de precision), por lo que en produccion es necesario validar y reparar argumentos antes de ejecutar la llamada.
+- Cobertura limitada a tres familias de APIs (NCBI, UniProt, Ensembl); no cubre ICD-10, bases de datos de farmacos ni registros de ensayos clinicos, segun admite el autor.
+- Solo ingles declarado; el rendimiento en castellano u otros idiomas no esta evaluado y probablemente degradara la calidad de los argumentos.
+- Entrenado con una sola epoca y 5.408 ejemplos en una T4: el propio autor indica que se necesita mas experimentacion sobre estrategia y duracion del entrenamiento.
+- Riesgo de alucinacion en nombres de parametros y valores (identificadores de genes, accesiones, coordenadas), especialmente fuera de la distribucion de BioTool.
+- Sesgos no documentados: no hay evaluacion de sesgos de dominio, geograficos ni de representacion de organismos en el dataset.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y el dataset BioTool deben verificarse por separado; el dataset se cita como arXiv 2605.05758 sin detalle de licencia en la informacion disponible.
+- Adopcion muy baja (23 descargas, 0 likes) y creado en agosto de 2026: no hay evidencia de uso en produccion ni auditorias independientes.
+- No se publican pesos cuantizados oficiales; cualquier GGUF o AWQ disponible seria de terceros y sin validacion del autor.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Rumiii/Mistral-BioMed-Tool-Caller-7B
+- Modelo en Hugging Face: https://huggingface.co/Rumiii/Mistral-BioMed-Tool-Caller-7B
+- Modelo base: https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.3
 - Dataset BioTool: https://huggingface.co/datasets/gxx27/BioTool
-- Paper BioTool (arXiv): https://arxiv.org/abs/2605.05758
-- Modelo base Mistral-7B-Instruct-v0.3: https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.3
-- Unsloth (libreria de entrenamiento): https://github.com/unslothai/unsloth
-- BioMistral-7B (modelo comparativo): https://huggingface.co/BioMistral/BioMistral-7B
-- Mistral 7B (anuncio oficial): https://mistral.ai/news/announcing-mistral-7b/
+- Paper BioTool: https://arxiv.org/abs/2605.05758
+- Dataset de instrucciones generales: https://huggingface.co/datasets/HuggingFaceH4/no_robots
+- Unsloth: https://github.com/unslothai/unsloth
+- TRL: https://github.com/huggingface/trl

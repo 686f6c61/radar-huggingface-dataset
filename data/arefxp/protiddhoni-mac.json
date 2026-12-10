@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "Arefxp/protiddhoni-mac",
+  "slug": "arefxp-protiddhoni-mac",
+  "author": "Arefxp",
+  "url": "https://huggingface.co/Arefxp/protiddhoni-mac",
+  "created_at": "2026-12-09T21:16:03.000Z",
+  "updated_at": "2026-12-09T22:49:22.000Z",
+  "license": "protiddhoni-freeware",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "mlx",
+  "languages": [
+    "bn"
+  ],
+  "tags": [
+    "mlx",
+    "bangla",
+    "bengali",
+    "dictation",
+    "speech-to-text",
+    "macos",
+    "bn",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 508639291,
+  "storage_human": "509 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

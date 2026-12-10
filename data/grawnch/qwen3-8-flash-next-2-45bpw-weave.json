@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 215,
+  "downloads_30d": 218,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -52,31 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Grawnch/Qwen3.8-Flash-Next-WV-v6.3-2.45bpw-SM120 · Hugging Face",
-      "url": "https://huggingface.co/Grawnch/Qwen3.8-Flash-Next-WV-v6.3-2.45bpw-SM120",
-      "snippet": "Like 0 Text Generation Safetensors qwen4_exp quantized Mixture of Experts qwen3.8 wave-quant wv-v6.3 blackwell sm120 …"
-    },
-    {
-      "title": "Qwen3.8-Flash-Next - GitHub",
-      "url": "https://github.com/QwenLM/Qwen3.8-Flash-Next/",
-      "snippet": "Aug 26, 2026 · Compared with Qwen3.7-Plus, Qwen3.8-Flash-Next substantially reduces both training and inference cost — training …"
-    },
-    {
-      "title": "Looped Qwen3.8 Adapter: Run Flash-Next Deeper on One GPU",
-      "url": "https://explainx.ai/blog/looped-qwen38-flash-next-adapter-strata-vllm-december-2026",
-      "snippet": "2 days ago · Looped-Qwen3.8-Flash-Next is a 268 megabyte Hugging Face adapter that adds switchable recurrent depth on top of …"
-    },
-    {
-      "title": "Qwen3.8-Flash-Next - AI Wiki",
-      "url": "https://aiwiki.ai/wiki/qwen3_8_flash_next",
-      "snippet": "Aug 28, 2026 · Qwen3.8-Flash-Next is an experimental open-weight multimodal large language model released by Alibaba Group 's …"
-    },
-    {
-      "title": "Qwen3.8 Flash Next — AI Model Radar",
-      "url": "https://aimodelradar.app/models/qwen3-8-flash-next",
-      "snippet": "Aug 24, 2026 · Qwen3.8-Flash-Next is an open-weight multimodal model serving as an architecture preview for Qwen4, featuring …"
-    }
-  ]
+  "sources": []
 }

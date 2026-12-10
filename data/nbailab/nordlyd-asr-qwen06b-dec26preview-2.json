@@ -5,7 +5,7 @@
   "author": "NbAiLab",
   "url": "https://huggingface.co/NbAiLab/nordlyd-asr-qwen06b-dec26preview",
   "created_at": "2026-12-05T17:54:50.000Z",
-  "updated_at": "2026-12-09T15:59:18.000Z",
+  "updated_at": "2026-12-09T16:11:26.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",

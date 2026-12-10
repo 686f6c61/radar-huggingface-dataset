@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 254,
+  "downloads_30d": 256,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -52,5 +52,11 @@
   "renamed_to": "Grawnch/Qwen3.8-Flash-Next-2.94bpw-Weave",
   "renamed_at": "2026-12-07T03:23:17.209Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Find Cheap Flights Worldwide & Book Your Ticket - Google",
+      "url": "https://www.google.com/travel/flights",
+      "snippet": "Explore and compare cheap flights to anywhere with Google Flights. Find your next flight, track price changes to get the best deals, …Read more"
+    }
+  ]
 }

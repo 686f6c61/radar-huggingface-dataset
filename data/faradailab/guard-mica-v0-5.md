@@ -2,51 +2,51 @@
 
 ## Resumen
 
-FaradAiGuard Mica v0.5-4B Security Decision SLM es un modelo de lenguaje pequeno (SLM) especializado en la toma de decisiones de seguridad para la gobernanza de herramientas de agentes. Lo desarrolla faradailab como parte de su fabrica de SLM de seguridad FaradAiGuard, y se distribuye como un derivado cuantizado del modelo base mradermacher/Mica-v0.5-4B-GGUF, que a su vez emplea una arquitectura de tipo Qwen como backbone. Con 4.326.350.848 parametros, esta disenado para emitir veredictos binarios (ALLOW o BLOCK) sobre llamadas a herramientas en entornos de agentes, acompanados de una puntuacion de riesgo y una referencia CWE.
+FaradAiGuard Mica v0.5-4B es un modelo de decisión de seguridad (SLM, *small language model*) de tipo *System 1*, diseñado para gobernar las llamadas a herramientas que realizan agentes de IA. Lo desarrolla FaradAiLab y se distribuye en formato GGUF cuantizado Q4_K_M, con un `Modelfile` preconfigurado que impone un *system prompt* y una gramática GBNF estricta. Su función no es conversacional generalista, sino clasificar cada invocación de herramienta de un agente como permitida (`ALLOW`) o bloqueada (`BLOCK`), devolviendo además una puntuación de riesgo, una justificación técnica y, cuando procede, un identificador CWE.
 
-El modelo resuelve un problema concreto: interponer una capa de decision rapida y de alta precision ("System 1") entre un agente autonomo y las herramientas o acciones que pretende ejecutar, de modo que las politicas de seguridad se apliquen de forma consistente. Frente a los modelos generalistas, su salida esta restringida mediante una gramatica GBNF a un esquema JSON estricto, lo que facilita su integracion en pipelines automatizados sin necesidad de parseo defensivo.
+El modelo parte de `mradermacher/Mica-v0.5-4B-GGUF`, una cuantización GGUF del modelo Mica v0.5 de 4B parámetros con *backbone* Qwen. Sobre esa base, FaradAiLab ha añadido la capa de política de seguridad y el esquema de salida JSON validado por gramática, de modo que el modelo no puede emitir texto libre: la decodificación queda restringida a las cuatro claves del esquema. Con 4.326.350.848 parámetros totales y un repositorio de 2,8 GB, está pensado para ejecutarse en local con Ollama sin compilación ni configuración adicional.
 
-Su relevancia actual reside en la creciente adopcion de agentes que invocan herramientas externas (ejecucion de codigo, acceso a ficheros, llamadas a API) y en la necesidad de un control determinista y auditable de esas acciones. Se distribuye en formato GGUF con cuantizacion Q4_K_M y esta preparado para ejecutarse directamente con Ollama, lo que reduce la friccion de despliegue.
+Su relevancia actual es doble. Por un lado, aborda un problema real de los sistemas agénticos en producción: la necesidad de un punto de control determinista y de baja latencia entre el plan del agente y la ejecución de herramientas con efectos secundarios. Por otro, demuestra un patrón de empaquetado —modelo base cuantizado más gramática de salida más prompt de sistema embebido— que reduce la superficie de error de un clasificador de seguridad desplegado en el borde. La licencia Apache 2.0 facilita su integración comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con backbone Qwen (modelo base: mradermacher/Mica-v0.5-4B-GGUF) |
+| Arquitectura | Transformer con backbone Qwen (modelo base Mica v0.5-4B); detalles de capas y atención no disponibles |
 | Parametros totales | 4.326.350.848 |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (archivo guard-mica-v0.5.Q4_K_M.gguf) |
+| Tipos de cuantizacion | GGUF Q4_K_M (archivo `guard-mica-v0.5.Q4_K_M.gguf`); otras cuantizaciones no disponibles |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con Modelfile para Ollama) |
+| Formato de pesos | GGUF (distribucion principal); pesos safetensors contabilizados en el repo (4.326.350.848 parametros) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en una arquitectura transformer derivada de la familia Qwen, segun indica el autor en la model card. El artefacto publicado es un derivado cuantizado en GGUF (Q4_K_M) del modelo mradermacher/Mica-v0.5-4B-GGUF, que actua como base. La distribucion incluye un Modelfile que preconfigura el system prompt y una gramatica GBNF que restringe la generacion a un esquema JSON estricto con los campos verdict, risk_score, reason y cwe.
+La información disponible no detalla la arquitectura interna más allá de que el modelo base es Mica v0.5-4B, con *backbone* Qwen, y de que el autor lo describe como un modelo de decisión de "System 1": una clasificación rápida e intuitiva, en contraposición a un razonamiento deliberativo multi-paso. El pipeline declarado en Hugging Face no está disponible, y la model card no especifica número de capas, dimensión oculta, tipo de atención ni configuración de cabezas.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF, DPO u otras etapas de alineacion especificas para la tarea de decision de seguridad. Tampoco se detalla si el ajuste se realizo sobre el modelo base original o sobre la version ya cuantizada. La innovacion tecnica destacable es el uso de decodificacion restringida por gramatica (GBNF) para garantizar salidas validas y parseables, orientada a un caso de uso de enforcement de politicas en agentes.
+Tampoco se documentan los datos de entrenamiento: no se indica el número de tokens, la composición del corpus, ni si hubo fases de RLHF, DPO o ajuste supervisado específico para la tarea de seguridad. La innovación técnica destacable que sí está documentada es el empaquetado: un `Modelfile` de Ollama que fija el *system prompt* y una gramática GBNF que restringe la decodificación al esquema JSON de cuatro campos (`verdict`, `risk_score`, `reason`, `cwe`). Esto convierte al modelo en un clasificador con salida estructurada garantizada, lo que simplifica su integración en pipelines que necesitan parsear la decisión sin tolerancia a texto espurio.
 
 ## Capacidades
 
-- Clasificacion de seguridad de acciones de agentes: emite un veredicto ALLOW o BLOCK sobre llamadas a herramientas y acciones propuestas.
-- Puntuacion de riesgo: devuelve un risk_score en el rango 0.0 a 1.0 que cuantifica la peligrosidad de la accion evaluada.
-- Justificacion tecnica: genera un campo reason con una explicacion breve de seguridad.
-- Mapeo a CWE: incluye un campo cwe con el identificador CWE correspondiente o cadena vacia cuando no aplica.
-- Salida JSON estricta: la gramatica GBNF garantiza que la respuesta cumpla siempre el esquema predefinido.
-- Integracion con Ollama: ejecucion directa mediante el comando indicado en la model card, sin configuracion local ni compilacion.
-- Compatibilidad con endpoints: etiquetado como endpoints_compatible en Hugging Face.
-- Gobernanza de herramientas en agentes: pensado para interponerse en el bucle de decision de agentes que invocan herramientas externas.
+- Clasificación de decisiones de seguridad sobre invocaciones de herramientas de agentes: emite `ALLOW` o `BLOCK` con puntuación de riesgo entre 0.0 y 1.0.
+- Salida JSON estricta validada por gramática GBNF: el modelo no puede generar texto fuera del esquema definido.
+- Justificación técnica breve en el campo `reason`, orientada a auditoría y depuración de políticas.
+- Mapeo a identificadores CWE cuando la decisión lo requiere, lo que facilita la trazabilidad con catálogos de vulnerabilidades.
+- Ejecución local vía Ollama con un solo comando (`ollama run hf.co/faradailab/guard-mica-v0.5:latest`), sin compilación ni configuración manual.
+- Compatibilidad declarada con *endpoints* (etiqueta `endpoints_compatible` en Hugging Face), lo que sugiere despliegue como servicio HTTP.
+- Capacidad conversacional declarada en los metadatos del modelo, aunque la tarea principal es la clasificación de políticas.
+- No se documentan capacidades de visión, audio, tool calling propio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Gobernanza de llamadas a herramientas en agentes autonomos: el modelo se coloca como paso previo a la ejecucion de cada tool call y devuelve ALLOW o BLOCK con justificacion, permitiendo que el orquestador descarte acciones peligrosas antes de que se ejecuten.
-- Ejecucion de codigo generado por LLM: antes de lanzar un fragmento de codigo en un sandbox o en produccion, el modelo evalua la accion y puede bloquearla, adjuntando el CWE relevante (por ejemplo, inyeccion o deserializacion insegura) para trazabilidad.
-- Politicas de acceso a ficheros y sistemas: en agentes con capacidad de lectura o escritura sobre el sistema de ficheros, el modelo actua como guardia que decide si la operacion solicitada cumple la politica definida.
-- Auditoria y registro de decisiones de seguridad: al devolver siempre JSON estructurado con verdict, risk_score, reason y cwe, las decisiones pueden registrarse y analizarse posteriormente sin transformacion adicional.
-- Filtrado en pipelines CI/CD para agentes de desarrollo: integrado en un flujo de integracion continua, el modelo puede evaluar acciones propuestas por agentes de codigo (commits, despliegues, cambios de configuracion) y bloquear las que superen un umbral de riesgo.
-- Despliegue en entornos con recursos limitados: al distribuirse como GGUF Q4_K_M y ejecutarse con Ollama, es viable en estaciones de trabajo y servidores modestos, lo que permite desplegar la capa de seguridad cerca del agente sin infraestructura GPU dedicada.
-- Enrutamiento de decisiones con umbral de riesgo: el risk_score continuo permite configurar umbrales (por ejemplo, bloquear por encima de 0.7 y derivar a revision humana en la franja intermedia) en lugar de depender solo del veredicto binario.
+- Gobernanza de llamadas a herramientas en agentes autónomos: antes de que el agente ejecute una herramienta (por ejemplo, una consulta SQL o una llamada a una API externa), el orquestador envía la acción a guard-mica-v0.5 y solo procede si el veredicto es `ALLOW`. La salida JSON estricta permite integrarlo como middleware sin lógica de parseo frágil.
+- Pasarela de seguridad para agentes de código: en un pipeline donde un agente genera y aplica parches, el guard evalúa cada operación de escritura o comando de shell y bloquea las que puntúa como riesgo alto, adjuntando el CWE correspondiente para el registro de auditoría.
+- Cumplimiento y trazabilidad: el campo `reason` y el `risk_score` numérico permiten registrar cada decisión con una justificación legible, lo que facilita revisiones posteriores y evidencias para auditorías de seguridad.
+- Filtrado previo de prompts y acciones en asistentes corporativos: desplegado en local con Ollama, actúa como primera línea de defensa de baja latencia antes de que la petición llegue a un modelo mayor, reduciendo coste y exposición de datos.
+- Entornos con requisitos de soberanía del dato: al ejecutarse íntegramente en infraestructura propia con un GGUF de 2,8 GB, es apto para organizaciones que no pueden enviar decisiones de seguridad a APIs externas.
+- Pruebas de regresión de políticas de seguridad: al ser determinista en su esquema de salida, sirve para construir suites de evaluación que verifiquen que un cambio de política no altera veredictos esperados sobre un conjunto de acciones de referencia.
+- Prototipado rápido de guardarraíles: el comando único de Ollama permite validar la viabilidad de un guardarraíl basado en modelo en cuestión de minutos, antes de invertir en un despliegue con vLLM o TGI.
 
 ## Benchmarks y rendimiento
 
@@ -54,38 +54,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con cuantizacion Q4_K_M y 4.326.350.848 parametros, el peso de los pesos ronda los 2,8 GB (tamano del repositorio), por lo que la inferencia requiere aproximadamente 3 a 5 GB de memoria, dependiendo de la longitud de contexto y del backend.
-- GPU recomendadas: no se especifican en la informacion disponible. Por el tamano del modelo, tarjetas consumer como RTX 3060 (12 GB), RTX 4060 Ti (16 GB) o superiores deberian albergarlo con holgura en Q4_K_M; tambien es viable en CPU.
-- Cabe en GPU consumer: si, segun el tamano del artefacto cuantizado.
-- Opciones de despliegue: Ollama es la via documentada por el autor (ollama run hf.co/faradailab/guard-mica-v0.5:latest). Al ser GGUF, tambien es compatible con llama.cpp y otros runtimes GGUF, aunque no se documentan explicitamente.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: el archivo Q4_K_M ocupa aproximadamente 2,8 GB, por lo que la inferencia cabe holgadamente en GPUs con 4 GB o más de VRAM; con offload a CPU es viable en sistemas con 8 GB de RAM.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; para despliegues de alta concurrencia, una A100 o H100 permitiría servir muchas instancias en paralelo, aunque el tamaño del modelo no las hace necesarias.
+- Cabe en GPU consumer: sí, en la práctica totalidad de GPU consumer con al menos 4 GB de VRAM.
+- Opciones de despliegue: Ollama (soporte oficial vía `hf.co/faradailab/guard-mica-v0.5`), llama.cpp al ser GGUF, y servidores compatibles con endpoints según la etiqueta `endpoints_compatible`. vLLM y TGI requerirían pesos en safetensors y no están documentados para esta distribución.
+- Latencia y throughput estimados: no disponibles. Por el tamaño (4B en Q4_K_M) y la tarea de clasificación de System 1, cabe esperar latencias bajas, pero no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia estructural, se puede situar frente a su modelo base y frente a SLM generalistas de tamano similar, pero sin cifras verificables:
+| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
+|---|---|---|---|---|---|
+| faradailab/guard-mica-v0.5 | 4,3B | no disponible | GGUF Q4_K_M | Apache 2.0 | Guardarraíl de seguridad con salida JSON estricta |
+| mradermacher/Mica-v0.5-4B-GGUF (modelo base) | 4B | no disponible | GGUF | no disponible en la informacion | Modelo base generalista cuantizado |
+| Alternativas de clasificacion de seguridad | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| faradailab/guard-mica-v0.5 | 4.326.350.848 | no disponible | Apache 2.0 | Decision de seguridad con salida JSON estricta |
-| mradermacher/Mica-v0.5-4B-GGUF (base) | aproximadamente 4B | no disponible | no disponible | Modelo base cuantizado, sin especializacion de seguridad documentada |
-| SLM generalistas de 4B (familia Qwen y similares) | aproximadamente 4B | no disponible | variable | Proposito general, sin gramatica de salida ni veredicto binario |
-
-No se dispone de datos de benchmarks que permitan comparar rendimiento entre estas alternativas.
+No se dispone de información suficiente para establecer una comparativa cuantitativa con otros modelos de guardarraíl de la misma categoría. La comparación más directa es con su propio modelo base, del que se diferencia por el empaquetado de política y la gramática de salida.
 
 ## Limitaciones y advertencias
 
-- Alucinacion: como todo modelo generativo, puede producir justificaciones (reason) o identificadores CWE incorrectos aunque la estructura JSON sea valida; el formato estricto no garantiza la correccion semantica del veredicto.
-- Ambito restringido: el modelo esta especializado en decision de seguridad de acciones de agentes; no debe emplearse como modelo conversacional general ni como sustituto de un analisis de seguridad completo.
-- Idiomas: no se documentan los idiomas soportados, por lo que el comportamiento multilingue es incierto y conviene validarlo antes de usarlo en produccion con entradas no inglesas.
-- Contexto: no se especifica la longitud de contexto soportada, lo que limita la planificacion de casos con trazas o prompts largos.
-- Datos de evaluacion ausentes: no hay benchmarks publicados ni metricas de precision, recall o falsos positivos sobre el veredicto, imprescindibles para calibrar umbrales en produccion.
-- Dependencia del modelo base: hereda los sesgos y limitaciones del modelo base mradermacher/Mica-v0.5-4B-GGUF, cuyas caracteristicas de entrenamiento no se detallan.
-- Cuantizacion unica documentada: solo se referencia Q4_K_M, lo que puede implicar una perdida de precision frente a pesos sin cuantizar; no se documentan otras variantes.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de los datos de entrenamiento originales antes de un despliegue productivo.
-- Madurez: el repositorio registra 40 descargas y 0 likes en el momento de la consulta, lo que sugiere una adopcion temprana y poca validacion externa.
+- No se documentan sesgos conocidos ni evaluación de equidad; al ser un clasificador de seguridad, los falsos positivos y falsos negativos tienen impacto operativo directo y no se han publicado tasas de error.
+- Riesgo de alucinación en el campo `reason`: aunque el esquema JSON está garantizado por gramática, la justificación textual puede ser plausible pero incorrecta; debe tratarse como indicio, no como prueba.
+- Longitud de contexto no disponible: se desconoce cuánta información de la llamada a la herramienta puede evaluar el modelo, lo que limita el diseño de prompts de gobernanza con payloads grandes.
+- Idiomas no declarados: no hay garantía de comportamiento correcto fuera del inglés, y la justificación técnica podría degradarse en otros idiomas.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base (`mradermacher/Mica-v0.5-4B-GGUF`) tiene licencia no especificada en la información disponible; conviene verificar la cadena de licencias antes de un despliegue comercial.
+- El modelo está empaquetado para Ollama con un `Modelfile` que fija el *system prompt*; modificar ese prompt o la gramática puede alterar el comportamiento de forma no documentada.
+- Con 147 descargas y 0 *likes* en el momento de la consulta, la validación por parte de la comunidad es muy limitada; no debe tratarse como un componente de seguridad maduro sin evaluación propia.
+- La fecha de creación del repositorio (2026-10-29) y la de actualización (2026-11-03) indican un artefacto muy reciente, con escaso historial de estabilidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/faradailab/guard-mica-v0.5
-- Repositorio del proyecto FaradAiGuard: https://github.com/kurtfi/FaradAiGuard
+- Hugging Face: https://huggingface.co/faradailab/guard-mica-v0.5
+- Repositorio del proyecto: https://github.com/FaradAiLab/FaradAiGuard
 - Modelo base: https://huggingface.co/mradermacher/Mica-v0.5-4B-GGUF

@@ -2,102 +2,90 @@
 
 ## Resumen
 
-Jev_Qwen3.8-27B-NVFP4-FP8 es una cuantización de precisión mixta del modelo SargeDev/Jev_Qwen3.8-27B, que a su vez es un merge QLoRA de huihui-ai/Huihui-Qwen3.8-27B-abliterated afinado sobre el corpus SargeDev/jev-distill-corpus-v3. Lo publica el usuario SargeDev (SargeDev) y su propósito es reducir el peso del modelo de 51 GB en bf16 a unos 28 GB, manteniendo intacta la salida estructurada en JSON que el modelo base usa como motor de decisión o juez. Es relevante porque demuestra un flujo de cuantización no uniforme orientado al dominio de despliegue: en lugar de aplicar una receta genérica, se preservan en alta precisión las capas más sensibles y se calibra con muestras del propio dominio de evaluación.
+Jev_Qwen3.8-27B-NVFP4-FP8 es una cuantizacion de precision mixta NVFP4 + FP8 del modelo SargeDev/Jev_Qwen3.8-27B, publicado por el usuario SargeDev. El modelo base es a su vez un merge QLoRA sobre Huihui-Qwen3.8-27B-abliterated, afinado sobre el corpus de destilacion SargeDev/jev-distill-corpus-v3, orientado a la produccion de decisiones calibradas y estructuradas (juicios tipo nulo/eleccion/puntuacion). La ficha se centra en la variante cuantizada, que reduce el peso de 51 GB en bf16 a unos 28-29 GB en disco.
 
-El modelo se apoya en la arquitectura declarada `qwen3_5_text` (transformer decoder-only de la familia Qwen3.5) y cuenta con 21.171.101.568 parámetros reales según los safetensors, por debajo de los 27B que sugiere el nombre. Está entrenado con el modo de pensamiento desactivado (`enable_thinking=false`) y se ha verificado su funcionamiento en una NVIDIA DGX Spark (GB10, sm_121a) con vLLM. La licencia es Apache-2.0 y el único idioma declarado es el inglés.
+La relevancia de esta version es practica: emplea una receta de cuantizacion no uniforme con llm-compressor 0.14.0, manteniendo en FP8 las capas down_proj (las mas sensibles a 4 bits) y en NVFP4 W4A4 las proyecciones de atencion y gate/up_proj, con lm_head, embed_tokens y la cabeza MTP en alta precision. El autor verifica el modelo en una DGX Spark (GB10) con vLLM y el backend compressed-tensors, reportando unos 8 tok/s en generacion larga y respuestas JSON de juicio en 2-5 segundos.
 
-Se trata de un modelo derivado y «abliterated» (sin las capas de rechazo habituales), por lo que conviene tratarlo como herramienta de investigación más que como servicio de cara al público. Su relevancia práctica es doble: por un lado, sirve como ejemplo reproducible de cuantización NVFP4+FP8 con `llm-compressor` para hardware Blackwell; por otro, valida que un motor de decisión calibrado puede sobrevivir a una compresión agresiva a 4 bits sin romper el formato de salida.
+Los pesos reales en safetensors suman 21.171.101.568 parametros (el nombre comercial "27B" no coincide con el recuento real del repositorio). El modelo esta etiquetado como text-classification, solo soporta ingles y se distribuye bajo licencia Apache-2.0. Esta pensado para servir con el razonamiento desactivado, ya que se entreno con thinking deshabilitado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only, tipo declarado `qwen3_5_text` (familia Qwen3.5) |
-| Parametros totales | 21.171.101.568 (21,17 B), segun safetensors |
-| Parametros activos | No aplica; no se indica mezcla de expertos (no es MoE) |
-| Longitud de contexto | No disponible; el ejemplo de despliegue de vLLM usa `--max-model-len 8192` |
-| Tipos de cuantizacion | Mixta: NVFP4 W4A4 (E2M1, bloque 16, escalas FP8-E4M3) en proyecciones de atencion y gate/up_proj; FP8_DYNAMIC (pesos por canal, activaciones por token) en down_proj; lm_head, embed_tokens y cabeza MTP en alta precision |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors en formato compressed-tensors `mixed-precision` (nvfp4-pack-quantized + float-quantized); ~28 GB (repositorio de 29,3 GB) |
+| Arquitectura | Transformer denso (familia Qwen3.8, tag qwen3_5_text) |
+| Parametros totales | 21.171.101.568 (segun safetensors; el nombre indica 27B) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la informacion (el ejemplo de despliegue usa max-model-len 8192) |
+| Tipos de cuantizacion | NVFP4 W4A4 (E2M1, bloque 16, escalas FP8-E4M3) en atencion y gate/up_proj; FP8_DYNAMIC en down_proj; lm_head, embed_tokens y cabeza MTP sin cuantizar |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors, compressed-tensors en modo mixed-precision (nvfp4-pack-quantized + float-quantized) |
 
 ## Arquitectura y entrenamiento
 
-La ficha hereda la arquitectura del modelo base: un transformer decoder-only de la familia Qwen3.5 con cabecera MTP (multi-token prediction), segun los identificadores de tipo `qwen3_5_text` y la mención explícita de la cabeza MTP entre las capas ignoradas por la cuantización. El modelo original se construyó como un merge QLoRA de huihui-ai/Huihui-Qwen3.8-27B-abliterated sobre el corpus SargeDev/jev-distill-corpus-v3, y está entrenado con el pensamiento desactivado (`enable_thinking=false`), es decir, orientado a respuestas directas y a salidas estructuradas de tipo juez.
+El modelo base Jev_Qwen3.8-27B es un merge QLoRA de Huihui-Qwen3.8-27B-abliterated (una variante "abliterated" de la familia Qwen3.8), afinado sobre SargeDev/jev-distill-corpus-v3, un corpus de 740.957 filas de decisiones calibradas y tipadas (noul/choice/score) destiladas de Jev 1.13 (System One). El entrenamiento se realizo con thinking deshabilitado, de modo que el comportamiento afinado asume esa configuracion en inferencia.
 
-La innovación técnica de esta ficha no está en el entrenamiento, sino en la receta de cuantización no uniforme aplicada con llm-compressor 0.14.0 del proyecto vLLM. Se asigna NVFP4 W4A4 (formato E2M1 con bloques de 16 elementos y escalas en FP8-E4M3) a todas las proyecciones de atención y a `gate_proj`/`up_proj`, mientras que `down_proj` —la clase de capa más sensible al paso a 4 bits— se mantiene en FP8_DYNAMIC con pesos por canal y activaciones por token. Las capas `lm_head`, `embed_tokens` y la cabeza MTP quedan sin cuantizar. La calibración usa 512 muestras con longitud máxima de 2048: 384 prompts de juez retenidos del propio `jev-distill-corpus-v3` en el formato exacto de evaluación (estado + pregunta + opciones) y 128 filas generales de `ultrachat_200k` para no sesgar la calibración al dominio. No se documentan datos sobre volumen de tokens de entrenamiento, composición detallada del dataset ni uso de RLHF/DPO.
+La variante aqui descrita aplica una cuantizacion de precision mixta no uniforme con llm-compressor 0.14.0: NVFP4 W4A4 con escalas FP8-E4M3 y bloque de 16 en todas las proyecciones de atencion y en gate/up_proj, FP8_DYNAMIC con pesos por canal y activaciones por token en todas las down_proj, y alta precision para lm_head, embed_tokens y la cabeza MTP. La calibracion usa 512 muestras de hasta 2048 tokens: 384 prompts de juicio del propio corpus en el formato exacto de evaluacion (estado + pregunta + opciones) y 128 filas de ultrachat_200k para mantener una calibracion general de lenguaje. El resultado ocupa 28 GB frente a los 51 GB en bf16.
 
 ## Capacidades
 
-- Generacion de texto en ingles con persona conversacional («chatty persona»), segun la model card.
-- Emision de salidas estructuradas en JSON calibradas, en formato de juez (estado + pregunta + opciones).
-- Funcionamiento como motor de decision o juez automatizado, dominio para el que fue calibrado.
-- Respuesta directa sin cadena de pensamiento: el modelo se entreno con `enable_thinking=false` y debe servirse con el pensamiento apagado.
-- Modelo «abliterated»/uncensored: no incorpora las capas de rechazo tipicas de los modelos alineados.
-- Compatibilidad con el stack vLLM mediante `--quantization compressed-tensors`.
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni multilinguesismo.
+- Generacion de texto en ingles con personalidad conversacional (el autor indica que el modelo se identifica como Qwen y mantiene su "chatty persona" tras la cuantizacion).
+- Produccion de decisiones estructuradas y calibradas en JSON, en el formato de juicio estado + pregunta + opciones, con distribuciones de probabilidad intactas tras la cuantizacion.
+- Clasificacion y puntuacion de opciones (pipeline text-classification), con salidas tipadas nulo/eleccion/puntuacion.
+- Razonamiento de un solo paso orientado a decision (entrenado con thinking deshabilitado; no se recomienda el modo thinking para el comportamiento afinado).
+- Capacidades multilingues: solo ingles declarado.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Juez automatizado (LLM-as-a-judge): el modelo esta calibrado especificamente sobre prompts de juez en formato estado/pregunta/opciones, por lo que puede puntuar y comparar respuestas generadas por otros modelos con salida JSON consistente.
-- Evaluacion dentro de pipelines de RLHF o DPO: integrado como recompensador o filtro de preferencias, su salida estructurada permite puntuar candidatos de forma programatica sin parsear texto libre.
-- Enrutamiento de peticiones en arquitecturas multiagente: al actuar como motor de decision, puede elegir que herramienta o subagente responde a cada consulta en funcion del estado y las opciones disponibles.
-- Clasificacion y puntuacion con salida JSON calibrada: util para etiquetar tickets, correos o comentarios en ingles devolviendo distribuciones de probabilidad en lugar de texto plano.
-- Despliegue en hardware de borde o de un solo nodo: sus 28 GB de pesos permiten servirlo con vLLM en una DGX Spark (GB10) sin necesidad de un cluster multi-GPU.
-- Investigacion sobre desalineacion y modelos sin censura: al ser un derivado «abliterated», sirve para estudiar comportamiento de modelos sin capas de rechazo en entornos controlados.
-- Asistente conversacional de dominio general en ingles: con 8192 tokens de ventana configurados, cubre conversaciones multi-turno de extension media en aplicaciones internas.
-- Prototipado de cuantizacion NVFP4/FP8 en Blackwell: la receta publicada (llm-compressor, grupos mixtos, calibracion por dominio) se puede reutilizar como plantilla para comprimir otros modelos de la misma familia.
+- Enrutamiento y seleccion de opciones en pipelines: el modelo evalua un estado y una lista de opciones y devuelve una eleccion con puntuacion calibrada, adecuado por su entrenamiento especifico en formato noul/choice/score.
+- Moderacion y juicio automatizado con salida JSON: genera veredictos estructurados que se pueden parsear directamente, con latencia de 2-5 s por respuesta en DGX Spark.
+- Clasificacion de texto con umbrales calibrados: al producir distribuciones de probabilidad, permite fijar umbrales de confianza en lugar de depender de etiquetas discretas.
+- Despliegue en hardware de borde o estaciones compactas: con 28 GB de pesos y cuantizacion NVFP4/FP8, encaja en una DGX Spark (GB10) con vLLM y compressed-tensors, sin necesidad de GPUs de centro de datos.
+- Evaluacion de calidad y ranking de respuestas: el formato de puntuacion permite usarlo como juez en pipelines de evaluacion de otros modelos.
+- Prototipado de motores de decision sin censura: la ascendencia abliterated y la etiqueta "uncensored" lo hacen util para experimentacion con contenido que otros modelos rechazan, siempre bajo revision legal y etica propia.
+- Servicio de inferencia de bajo coste en ingles: la reduccion de 51 GB a 28 GB permite servir el modelo con menor huella de memoria y mayor densidad por GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente aporta mediciones cualitativas de despliegue:
-
-| Metrica | Valor reportado | Condiciones |
-|---|---|---|
-| Throughput mono-flujo | ~8 tokens/s en generacion larga (200+ tokens) | DGX Spark (GB10), vLLM, stack 0.28-era |
-| Latencia de salida de juez | 2-5 s por respuesta JSON | DGX Spark (GB10) |
-| Integridad de salida estructurada | Correcta tras cuantizacion | Distribuciones JSON calibradas intactas |
-| Regresion de comportamiento | No observada | La persona conversacional se mantiene; se identifica como Qwen |
-
-No se aportan cifras de MMLU, HumanEval, GSM8K ni de ningun otro benchmark estandar.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta mediciones de despliegue en DGX Spark (GB10) con vLLM 0.28-era y `--quantization compressed-tensors`: aproximadamente 8 tok/s en generacion de un solo flujo con completaciones de mas de 200 tokens, y respuestas JSON de juicio en 2-5 segundos. No se ofrecen cifras de MMLU, HumanEval, GSM8K ni comparaciones numericas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos ocupan ~28 GB, por lo que se necesitan al menos 28 GB de memoria dedicada, mas la cache KV y las activaciones (a 8192 tokens de contexto el total practico ronda los 30-32 GB). El ejemplo de la model card usa `--gpu-memory-utilization 0.80`.
-- GPU recomendadas: NVIDIA DGX Spark (GB10, sm_121a) es la unica plataforma verificada por el autor. Por capacidad, encajan A100 80 GB, H100 80 GB, L40S 48 GB y GB10 (128 GB de memoria unificada). Requiere arquitectura Blackwell para aprovechar NVFP4 de forma nativa.
-- Cabe en GPU de consumo: ajustado en una RTX 5090 (32 GB) si se reserva poca cache KV; no cabe en una RTX 4090 (24 GB) ni en una RTX 3090/4080 por falta de memoria.
-- Opciones de despliegue: vLLM con `--quantization compressed-tensors` es la ruta documentada. El formato compressed-tensors tambien es consumible por otras herramientas del ecosistema vLLM, aunque no se documentan recetas para llama.cpp, Ollama o TGI (estos formatos no soportan NVFP4/FP8 nativo en la mayoria de versiones).
-- Latencia y throughput: ~8 tokens/s en generacion larga mono-flujo y respuestas JSON en 2-5 s sobre GB10. No se aportan datos de throughput con batching.
+- VRAM estimada: los pesos ocupan unos 28 GB; con cache KV y margen de servicio, el autor sugiere `--gpu-memory-utilization 0.80` en una DGX Spark (GB10), lo que implica un dispositivo con al menos 32-40 GB utilizables.
+- GPU verificada: NVIDIA DGX Spark (GB10, sm_121a) con vLLM 0.28-era y backend compressed-tensors.
+- GPU consumer: no se documenta compatibilidad con RTX 4090 (24 GB), que quedaria por debajo de los 28 GB de pesos; no hay datos de ejecucion en GPUs consumer en la informacion disponible.
+- Opciones de despliegue: vLLM con `--quantization compressed-tensors` es la unica via documentada. No se mencionan llama.cpp, Ollama ni TGI, y el formato NVFP4/compressed-tensors no es compatible con ellos de forma directa.
+- Latencia y throughput: unos 8 tok/s en un solo flujo y 2-5 s por respuesta JSON de juicio en GB10; sin datos para otras GPUs.
+- Configuracion de referencia: `--max-model-len 8192`, `--gpu-memory-utilization 0.80`, thinking desactivado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SargeDev/Jev_Qwen3.8-27B-NVFP4-FP8 | 21,17 B | NVFP4 W4A4 + FP8_DYNAMIC (mixta) | no disponible (ejemplo a 8192) | apache-2.0 | Hugging Face, 8 descargas |
-| SargeDev/Jev_Qwen3.8-27B (base bf16) | no disponible (mismo modelo, sin cuantizar) | bf16 (~51 GB) | no disponible | apache-2.0 | Hugging Face |
-| huihui-ai/Huihui-Qwen3.8-27B-abliterated | no disponible | bf16 | no disponible | no disponible | Hugging Face |
+| Jev_Qwen3.8-27B-NVFP4-FP8 | 21,17 mil millones (reales) | no disponible (ejemplo a 8192) | NVFP4 + FP8 mixta | Apache-2.0 | Hugging Face, 21 descargas |
+| SargeDev/Jev_Qwen3.8-27B (base) | no disponible (nombre 27B) | no disponible | bf16 (51 GB) | Apache-2.0 (heredada) | Hugging Face |
+| Huihui-Qwen3.8-27B-abliterated | no disponible (nombre 27B) | no disponible | bf16 | no disponible en la informacion | Hugging Face |
 
-No se dispone de datos de benchmarks que permitan comparar rendimiento entre estas variantes; la comparacion se limita a parametros, formato y licencia. No se identifican en la informacion proporcionada otros modelos comparables de terceros.
+No se dispone de datos de rendimiento comparativo entre estas variantes ni con modelos de la misma categoria fuera de la familia; la comparacion se limita a parametros, formato y licencia segun la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo exclusivamente en ingles: no se declara soporte de otros idiomas, por lo que su uso en castellano u otras lenguas degradara la calidad.
-- Modelo «abliterated»/uncensored: no incorpora las capas de rechazo habituales y puede generar contenido inapropiado, ofensivo o peligroso. No es adecuado para exposicion directa al publico sin moderacion externa.
-- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad y el modelo se presenta como motor de decision; sus salidas JSON deben validarse antes de actuar sobre ellas.
-- Cuantizacion agresiva: el paso a NVFP4 W4A4 en atencion y gate/up_proj puede degradar tareas fuera del dominio de calibracion, aunque el autor afirma que las salidas de juez se mantienen intactas.
-- Pensamiento desactivado: el modelo fue entrenado con `enable_thinking=false` y debe servirse asi; activar el pensamiento puede producir un comportamiento fuera de distribucion.
-- Cabeza MTP ignorada por la cuantizacion: no se documenta si la decodificacion especulativa con MTP funciona correctamente en esta variante.
-- Validacion muy limitada: 8 descargas y 0 «likes» en el momento de redactar la ficha, con una unica plataforma de hardware probada (DGX Spark GB10), lo que reduce la evidencia sobre su comportamiento en otros entornos.
-- Calibracion con solo 512 muestras: aunque esta orientada al dominio, es un conjunto pequeno que puede no cubrir todos los regimenes de entrada.
-- Licencia Apache-2.0: permite uso comercial, pero no exime de las obligaciones de atribucion ni de las responsabilidades derivadas del uso de un modelo sin filtros.
-- Datos de contexto no confirmados: la unica cifra disponible es el `--max-model-len 8192` del ejemplo de despliegue, no un limite maximo declarado por el autor.
+- Solo soporta ingles; no hay capacidades multilingues declaradas.
+- Entrenado con thinking deshabilitado: usar el modo thinking puede degradar el comportamiento afinado.
+- Modelo "uncensored" derivado de una variante abliterated: puede generar contenido sensible, ofensivo o no alineado con politicas de uso; requiere filtros y revision propios en produccion.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; las decisiones calibradas no garantizan correccion factual.
+- La etiqueta text-classification y el enfasis en juicios estructurados implican que su uso como asistente general puede no ser optimo.
+- El nombre comercial "27B" no coincide con los 21,17 mil millones de parametros reales del repositorio; conviene dimensionar el hardware con el recuento real.
+- Compatibilidad de despliegue limitada: el formato compressed-tensors NVFP4/FP8 solo esta verificado con vLLM en GB10; otras plataformas no estan documentadas.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo base y el corpus de destilacion pueden arrastrar condiciones adicionales no detalladas en la informacion disponible.
+- Comunidad muy pequena (21 descargas, 1 like) y sin benchmarks publicados: madurez y calidad no verificadas de forma independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SargeDev/Jev_Qwen3.8-27B-NVFP4-FP8
-- Modelo base (bf16): https://huggingface.co/SargeDev/Jev_Qwen3.8-27B
-- Modelo abliterated de origen: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-27B-abliterated
-- Dataset de destilacion: https://huggingface.co/datasets/SargeDev/jev-distill-corpus-v3
-- Dataset de calibracion general: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
-- Herramienta de cuantizacion llm-compressor: https://github.com/vllm-project/llm-compressor
-- Stack de servicio vLLM: https://github.com/vllm-project/vllm
+- Modelo base: https://huggingface.co/SargeDev/Jev_Qwen3.8-27B
+- Modelo de origen abliterated: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-27B-abliterated
+- Dataset de entrenamiento: https://huggingface.co/datasets/SargeDev/jev-distill-corpus-v3
+- Herramienta de cuantizacion: llm-compressor 0.14.0 (vllm-project)
+- No se han encontrado papers, blogs ni demos adicionales en la informacion disponible.

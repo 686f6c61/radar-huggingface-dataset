@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "elielsilva/voco-tts-ptbr-m1",
+  "slug": "elielsilva-voco-tts-ptbr-m1",
+  "author": "elielsilva",
+  "url": "https://huggingface.co/elielsilva/voco-tts-ptbr-m1",
+  "created_at": "2026-12-10T04:24:35.000Z",
+  "updated_at": "2026-12-10T04:24:45.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "pt"
+  ],
+  "tags": [
+    "onnx",
+    "safetensors",
+    "pt-br",
+    "tiny-broca",
+    "text-to-speech",
+    "pt",
+    "dataset:elielsilva/tiny-broca-editionBR",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4533451,
+  "parameters_human": "4.5M",
+  "storage_bytes": 216267894,
+  "storage_human": "216 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

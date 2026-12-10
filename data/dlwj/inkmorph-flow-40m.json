@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "dlwj/inkmorph-flow-40m",
+  "slug": "dlwj-inkmorph-flow-40m",
+  "author": "dlwj",
+  "url": "https://huggingface.co/dlwj/inkmorph-flow-40m",
+  "created_at": "2026-12-01T23:16:00.000Z",
+  "updated_at": "2026-12-10T04:24:36.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-video",
+  "library": null,
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "safetensors",
+    "inkmorph",
+    "flow-matching",
+    "video-morph",
+    "archived",
+    "image-to-video",
+    "en",
+    "zh",
+    "dataset:dlwj/inkmorph-500-dataset",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 35041145,
+  "parameters_human": "35.0M",
+  "storage_bytes": 1193004114,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

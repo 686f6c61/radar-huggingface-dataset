@@ -5,7 +5,7 @@
   "author": "IteraCompute",
   "url": "https://huggingface.co/IteraCompute/IteraCoder-2B-Adaptive-NVFP4",
   "created_at": "2026-12-09T10:48:16.000Z",
-  "updated_at": "2026-12-09T10:48:54.000Z",
+  "updated_at": "2026-12-10T02:15:31.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

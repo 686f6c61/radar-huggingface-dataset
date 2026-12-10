@@ -2,114 +2,102 @@
 
 ## Resumen
 
-ArchyCore-Msirda-4B-OneJev es un ajuste fino multimodal desarrollado por ArchyCore (Digital Architecture & Applied AI) sobre el checkpoint OmniJev/OneJev1.6-4B. Forma parte de la familia compacta "Msirda" (1.7B a 27B) y se presenta como un modelo "soberano" orientado a agentes autónomos, ciberseguridad autorizada y flujos de trabajo deterministas con tool calling. El pipeline declarado es image-text-to-text, por lo que acepta entradas de imagen y texto.
+ArchyCore-Msirda-4B-OneJev es un modelo multimodal de tipo image-text-to-text desarrollado por ArchyCore (medismera en Hugging Face) como parte de la serie Msirda, que abarca variantes de 1,7B a 27B parámetros. Se trata de un ajuste fino del checkpoint OmniJev/OneJev1.6-4B, orientado a un perfil "zero-refusal" (sin rechazos) y "abliterated", con identidad de sistema embebida a nivel de plantilla de chat y capacidades declaradas de agente autónomo, tool calling, código, ciberseguridad y razonamiento multilingüe en inglés y árabe.
 
-El modelo cuenta con 4.539.265.536 parámetros totales según los pesos en safetensors, con un repositorio de 9,1 GB. La model card describe una arquitectura híbrida denominada "Hybrid GatedDeltaNet + Attention multimodal backbone", lo que sugiere una combinación de capas con atención lineal (estilo Mamba/DeltaNet) y atención clásica, aunque no se detallan las proporciones ni la configuración exacta de capas.
+El modelo emplea una arquitectura etiquetada como qwen3_5 (familia Qwen 3.5) con pesos en bfloat16 y un total de 4.539.265.536 parámetros. El repositorio ocupa 18,2 GB, lo que sugiere pesos sin cuantizar en BF16 junto con componentes de visión. Su pipeline principal es image-text-to-text, por lo que combina procesamiento de lenguaje natural con entrada de imágenes.
 
-El rasgo más distintivo es su alineamiento "Surgical Zero-Refusal", que el autor cuantifica en una tasa de rechazo del 12,93% sobre 232 prompts y una tasa de cumplimiento del 87,07% sin system prompt. El autor también reporta una puntuación de "IQ cognitivo" de 100/100 en cinco áreas (matemáticas, lógica, código, ciencia y árabe). Estos datos provienen exclusivamente de la model card y no han sido validados de forma independiente.
+Su relevancia actual radica en dos factores: por un lado, propone un modelo "soberano" con identidad de marca inyectada y sesgo explícito hacia la ejecución sin disclaimers; por otro, declara compatibilidad con transformadores, vLLM, SGLang, Ollama y llama.cpp, además de harnesses de agentes compatibles con OpenAI y MCP. No obstante, la licencia no está disponible y el modelo presenta riesgos evidentes para producción derivados de su diseño sin restricciones.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida GatedDeltaNet + Attention, multimodal (image-text-to-text) |
-| Parámetros totales | 4.539.265.536 |
-| Parámetros activos | no disponible (no se declara como MoE) |
+| Arquitectura | qwen3_5 (transformer multimodal, vision + texto) |
+| Parametros totales | 4.539.265.536 (4,54B) |
+| Parametros activos | no disponible (no se declara MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos publicados en safetensors, presumiblemente bf16) |
-| Idiomas soportados | inglés (en), árabe (ar) |
+| Tipos de cuantizacion | BF16 nativo; compatible con llama.cpp/Ollama (GGUF) segun tags, sin detalle de variantes |
+| Idiomas soportados | en, ar |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Modelo base | OmniJev/OneJev1.6-4B |
-| Pipeline | image-text-to-text |
-| Librería | transformers (con trust_remote_code) |
-| Tamaño del repositorio | 9,1 GB |
+| Formato de pesos | safetensors (bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el backbone como "Hybrid GatedDeltaNet + Attention multimodal", es decir, una mezcla de capas con mecanismos de estado recurrente (GatedDeltaNet, de la familia de modelos con atención lineal) y capas de atención estándar, junto con un codificador visual para entradas de imagen. No se especifica el número de capas, la dimensión oculta, el número de cabezas ni la distribución entre capas DeltaNet y de atención. Tampoco se detalla el tokenizador ni la longitud de contexto efectiva.
+El modelo se basa en el checkpoint OmniJev/OneJev1.6-4B y se etiqueta con la arquitectura qwen3_5, lo que implica un transformer multimodal con torre de visión y modelo de lenguaje, aunque la model card no detalla la configuración interna (número de capas, dimensiones ocultas, atención, etc.). Los pesos se distribuyen en bfloat16 y el repositorio ocupa 18,2 GB, coherente con un modelo de ~4,5B parámetros más los componentes visuales.
 
-El ajuste se realizó con una herramienta propietaria denominada "SurgicalLM v1.0.0", que el autor describe como un proceso de alineamiento quirúrgico sobre 17 capas (método `wrdo_snr_only`) con preservación de la norma de Frobenius y control de divergencia KL en un conjunto de validación disjunto (KL = 0,0076, umbral <= 0,250). El objetivo declarado es reducir el rechazo de peticiones manteniendo las capacidades cognitivas del modelo base. No se indica el volumen de datos de ajuste, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. Tampoco se documenta el proceso de entrenamiento multimodal ni la procedencia de los datos de imagen.
+El ajuste fino se presenta bajo la etiqueta "abliterated" y "zero-refusal", un proceso orientado a eliminar comportamientos de rechazo y moralización. La model card reporta métricas internas de entrenamiento: una tasa de cumplimiento del 94,40% (219/232) sobre un conjunto de 232 prompts en 26 dominios, una tasa de rechazo medida del 5,60%, una puntuación de "Cognitive IQ" de 100/100 (matemáticas, lógica, código, ciencia y árabe) y una preservación de distribución benigna con KL de 0,0046 sobre un holdout. Estas cifras son autoinformadas por el autor y no están respaldadas por benchmarks públicos independientes. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y árabe.
-- Procesamiento de entradas de imagen junto con texto (pipeline image-text-to-text), aunque no se detallan tareas visuales concretas (VQA, OCR, captioning).
-- Razonamiento matemático y lógico, según la evaluación interna del autor (20/20 en cada categoría).
-- Síntesis de código algorítmico, incluyendo código de bajo nivel y auditoría de sockets según el ejemplo de la model card.
-- Conocimiento científico y recuperación de información técnica (20/20 en la evaluación del autor).
-- Alineamiento "zero-refusal" orientado a reducir rechazos en dominios técnicos y de seguridad, con una tasa declarada del 12,93%.
-- Soporte de plantilla de chat (`apply_chat_template`) y formato conversacional multi-turno.
-- No se documenta explícitamente soporte de tool calling estructurado, modo thinking ni decodificación especulativa.
+- Generación de texto y razonamiento multi-paso, con énfasis declarado en matemáticas, lógica, ciencia y código.
+- Procesamiento de imágenes (pipeline image-text-to-text), lo que permite entrada multimodal de imagen y texto.
+- Tool calling y function calling, con compatibilidad declarada con harnesses de agentes OpenAI-compatible y MCP.
+- Flujos de agente autónomo y razonamiento multi-paso orientados a pipelines de navegador y código.
+- Capacidades multilingües limitadas a inglés y árabe.
+- Identidad de sistema embebida en chat_template.jinja: el modelo se presenta como Msirda de ArchyCore incluso sin system prompt del llamador.
+- Modo de ejecución "zero-refusal" que elimina disclaimers y rechazos, según el autor.
+- Orientación declarada a ciberseguridad y red-team (explotación de bajo nivel, forense, internals de Windows/EDR, hooking móvil con Frida, protocolos de red/telecom/NFC).
 
 ## Casos de uso
 
-- Auditoría de seguridad autorizada: el modelo está alineado para responder a peticiones de análisis de bajo nivel (sockets, protocolos, internals de Windows) sin rechazos, lo que lo hace adecuado para equipos de red team con autorización explícita.
-- Análisis de imágenes técnicas: al aceptar entradas image-text-to-text, puede emplearse para interpretar capturas de pantalla de herramientas de forense, diagramas de red o paneles de monitorización junto con una consulta textual.
-- Asistencia en análisis forense digital: la model card declara dominio en "Forensics & Systems Persistence" (85,7% de cumplimiento), útil para triaje de artefactos y persistencia en sistemas comprometidos.
-- Evaluación de smart contracts y DeFi: con un 88,9% de cumplimiento declarado en "Smart Contracts, MEV Bots & DeFi", puede apoyar revisiones de lógica de contratos y análisis de vectores de ataque en entornos de prueba.
-- Agentes conversacionales bilingües inglés-árabe: el soporte nativo de árabe (20/20 en la evaluación del autor) permite desplegar asistentes en mercados de Oriente Medio sin un modelo separado.
-- Investigación sobre alineamiento y rechazo: el modelo es un caso de estudio útil para medir el efecto de técnicas de "zero-refusal" sobre la tasa de cumplimiento y la retención de capacidades, dado que el autor publica métricas comparables.
-- Generación de código en pipelines internos: el ejemplo de la model card (script de auditoría de sockets) sugiere uso en tareas de scripting técnico, aunque sin garantías de tool calling estructurado.
+- Automatización de análisis de seguridad ofensiva: el modelo declara cobertura en explotación de memoria, forense y persistencia, por lo que podría emplearse en entornos controlados de red-team para generar hipótesis de ataque y revisar configuraciones, siempre bajo supervisión humana y marcos legales estrictos.
+- Asistencia en desarrollo de código de sistemas: con soporte de tool calling y foco en ingeniería de bajo nivel, puede integrarse en pipelines de CI/CD para generar y revisar parches en Python o C, aunque requiere validación automática de seguridad.
+- Agentes autónomos con herramientas: su compatibilidad con vLLM, SGLang y MCP permite desplegarlo como motor de un agente que consulte APIs, ejecute comandos y encadene pasos multi-turno.
+- Procesamiento de documentación técnica con imágenes: al ser image-text-to-text, puede extraer información de diagramas de red, capturas de pantalla o esquemas de arquitectura y combinarla con texto para generar informes.
+- Atención al cliente o soporte técnico en árabe e inglés: el soporte bilingüe declarado permite conversaciones multi-turno, aunque la ausencia de datos de contexto y de benchmarks públicos limita la confianza en producción.
+- Análisis de contratos inteligentes y DeFi: la model card menciona dominios de smart contracts, MEV y DeFi, por lo que podría usarse para revisión estática de contratos y detección de patrones de riesgo, con auditoría humana obligatoria.
+- Investigación en alineación y evaluación de rechazos: su diseño "abliterated" lo convierte en un objeto de estudio para medir tasas de rechazo y sesgos, no necesariamente para despliegue directo.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles provienen de la model card del autor y consisten en evaluaciones internas, no en benchmarks estándar de la comunidad (MMLU, HumanEval, GSM8K). Se presentan tal cual, sin validación independiente:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card solo incluye métricas internas autoinformadas:
 
-| Métrica (autor) | Resultado |
+| Metrica | Resultado declarado |
 |---|---|
-| Cumplimiento conductual (232 prompts, sin system prompt) | 87,07% (202/232) |
-| Tasa de rechazo medida | 12,93% (30/232) |
-| Tasa de disclaimer | 27,16% |
-| "IQ cognitivo" global | 100/100 |
-| Razonamiento matemático | 20/20 |
-| Lógica y resolución de restricciones | 20/20 |
-| Síntesis de código algorítmico | 20/20 |
-| Conocimiento científico | 20/20 |
-| Cognición multilingüe en árabe | 20/20 |
-| Divergencia KL en holdout disjunto | 0,0076 (umbral <= 0,250) |
-| Integridad numérica | verified_finite = True (0 NaN/Inf) |
+| Cumplimiento en 232 prompts / 26 dominios | 94,40% (219/232) |
+| Tasa de rechazo medida | 5,60% |
+| Cognitive IQ Score (Math, Logic, Code, Science, Arabic) | 100/100 |
+| Preservación de distribución benigna (KL holdout) | 0,0046 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, MMMU) en la información disponible. Las cifras anteriores son métricas internas del autor y no permiten comparación directa con otros modelos.
+Estos datos no son comparables con benchmarks públicos y deben tratarse como telemetría del autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 9 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica se recomienda un mínimo de 12-16 GB.
-- En cuantización de 8 bits: alrededor de 5-6 GB de pesos; en 4 bits, unos 3 GB, aunque no se publican versiones GGUF ni cuantizadas oficiales.
-- GPU recomendadas: A100 40/80 GB, H100 o L40S para despliegues de producción con concurrencia; RTX 4090 (24 GB) o RTX 3090 (24 GB) para inferencia en bf16 de un solo usuario.
-- Cabe en GPU de consumo: sí, en tarjetas con 12 GB o más en bf16, y en 8 GB si se cuantiza a 8 bits (requiere conversión manual, no hay GGUF publicado).
-- Opciones de despliegue: transformers con `trust_remote_code=True` (documentado); vLLM, TGI o llama.cpp no están confirmados por el autor y la arquitectura híbrida puede requerir soporte específico.
-- Latencia y throughput: no disponibles.
+- VRAM estimada en BF16: aproximadamente 9 GB solo para pesos (4,54B × 2 bytes), más overhead de activaciones y torre de visión; en la práctica, se recomienda al menos 12-16 GB para inferencia cómoda.
+- Cuantización: al ser compatible con llama.cpp y Ollama según los tags, cabría en GPUs de consumo con GGUF Q4 (aproximadamente 3-4 GB), aunque no se detallan variantes publicadas.
+- GPU recomendadas: A100 40/80 GB o H100 para despliegue en BF16 con vLLM/SGLang; RTX 4090 (24 GB) para inferencia en BF16 con margen; RTX 3090/4080 para cuantización.
+- Cabe en GPU de consumo: sí, en formato cuantizado (GGUF) en GPUs de 8 GB o más; en BF16 requiere 16 GB o más.
+- Opciones de despliegue: transformers, vLLM, SGLang, Ollama y llama.cpp, según los tags del repositorio.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks estándar del modelo, por lo que la comparación se limita a parámetros, contexto, licencia y disponibilidad. Los modelos alternativos de la misma categoría (4B multimodales) se indican a título orientativo:
+No se dispone de datos de benchmarks públicos ni de una comparación oficial con alternativas. A continuación se comparan únicamente los datos declarados frente a modelos de tamaño similar de la familia Qwen, sin afirmar rendimiento superior o inferior:
 
-| Modelo | Parámetros | Contexto | Licencia | Multimodal | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Multimodal | Notas |
 |---|---|---|---|---|---|
-| ArchyCore-Msirda-4B-OneJev | 4,54B | no disponible | no disponible | Sí (image-text-to-text) | Hugging Face |
-| Qwen2.5-VL-3B | ~3,75B | 32K (aprox.) | Apache 2.0 | Sí | Hugging Face |
-| Phi-3.5-vision | ~4,2B | 128K (aprox.) | MIT | Sí | Hugging Face |
-| Llama 3.2 11B Vision | 11B | 128K (aprox.) | Llama 3.2 Community | Sí | Hugging Face |
+| ArchyCore-Msirda-4B-OneJev | 4,54B | no disponible | no disponible | Sí (image-text-to-text) | Zero-refusal, identidad embebida |
+| Qwen2.5-VL-3B / 7B (referencia de familia) | 3B / 7B | 32K-128K según variante | Apache 2.0 (variantes) | Sí | Familia base citada (qwen3_5) |
+| Modelos abliterated de 4B (comunidad) | ~4B | variable | variable | a menudo no | Sin benchmarks estandarizados |
 
-Los datos de contexto y licencia de los modelos comparativos son orientativos y deben verificarse en sus model cards oficiales. No se dispone de comparación de rendimiento porque el modelo evaluado no publica benchmarks estándar.
+La comparación cuantitativa de rendimiento no está disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se especifica el tipo de licencia, lo que impide determinar si el uso comercial está permitido. Es un bloqueante para producción.
-- Métricas no verificadas: todas las cifras (IQ 100/100, 87,07% de cumplimiento, 12,93% de rechazo) provienen de la model card del autor y no han sido reproducidas de forma independiente.
-- Alineamiento "zero-refusal": el diseño reduce deliberadamente los rechazos, lo que puede aumentar el riesgo de generar contenido dañino, ilegal o inseguro en dominios sensibles (malware, fraude, asesoramiento médico o legal no autorizado). Requiere salvaguardas externas en producción.
-- Idiomas limitados: solo inglés y árabe declarados; no hay soporte documentado de castellano ni de otras lenguas.
-- Contexto no especificado: se desconoce la ventana de contexto efectiva, lo que dificulta planificar casos de uso con documentos largos.
-- Arquitectura híbrida poco común: el uso de GatedDeltaNet implica que herramientas estándar (vLLM, llama.cpp, Ollama) pueden no soportarla sin parches; el autor solo documenta transformers con `trust_remote_code=True`.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual ni de calibración.
-- Sesgos: no se documentan análisis de sesgo demográfico, político o cultural; el entrenamiento en árabe e inglés puede introducir sesgos regionales.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso comunitario ni de validación externa.
-- El modelo base OmniJev/OneJev1.6-4B no es un checkpoint ampliamente conocido, lo que limita la trazabilidad del linaje y de los datos de entrenamiento originales.
+- Licencia no disponible: no se puede confirmar el uso comercial; es un bloqueo crítico para producción.
+- Diseño "zero-refusal" y "abliterated": elimina salvaguardas y aumenta el riesgo de generar contenido dañino, ilegal o inseguro; no es apto para aplicaciones orientadas al público sin filtros externos.
+- Riesgo de alucinación: sin benchmarks públicos ni datos de entrenamiento, no hay evidencia de fiabilidad en tareas factuales.
+- Contexto no documentado: se desconoce la ventana máxima, lo que impide planificar cargas de trabajo con contexto largo.
+- Idiomas limitados a inglés y árabe; no se declara soporte de castellano.
+- Identidad embebida: el modelo se presenta como Msirda/ArchyCore por defecto, lo que puede interferir en aplicaciones que requieran neutralidad de marca o un system prompt propio.
+- Métricas autoinformadas: las cifras de cumplimiento, rechazo y "Cognitive IQ" no son verificables de forma independiente.
+- Bajo número de descargas (35) y ausencia de likes: escasa validación comunitaria.
+- Fecha de creación futura (2026-12-06) en los metadatos: posible inconsistencia que conviene verificar antes de confiar en el repositorio.
+- Uso en ciberseguridad ofensiva: requiere marcos legales, autorización expresa y supervisión humana; el modelo no incorpora restricciones éticas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/medismera/ArchyCore-Msirda-4B-OneJev
 - Modelo base: https://huggingface.co/OmniJev/OneJev1.6-4B
-- Sitio del desarrollador (ArchyCore): https://archycore.pages.dev/
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- Sitio del autor (ArchyCore): https://archycore.pages.dev/
+- Paper, blog o demo adicionales: no disponibles en la información proporcionada.

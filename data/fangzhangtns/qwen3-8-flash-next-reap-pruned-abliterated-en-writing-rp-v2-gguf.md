@@ -2,108 +2,104 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-REAP-Pruned-Abliterated-EN-Writing-RP-V2-GGUF es una coleccion de cuantizaciones GGUF derivada del modelo MoE Qwen3.8-Flash-Next de Alibaba Qwen, publicada por el usuario FangZhangTNS. El autor aplica una poda de expertos mediante la tecnica REAP (Router-weighted Expert Activation Pruning) sobre el modelo base, reduciendo el numero de expertos enrutados de 512 a 256 o 192, y combina el resultado con el parche de 96 tensores no-expertos de la variante abliterated de huihui-ai. El objetivo declarado es hacer viable la inferencia local en equipos de consumo con 32-48 GB de RAM, evitando el degrade a 1-2 bits o el intercambio de expertos desde SSD.
+Qwen3.8-Flash-Next-REAP-Pruned-Abliterated-EN-Writing-RP-V2-GGUF es una coleccion de cuantizaciones GGUF derivadas de Qwen/Qwen3.8-Flash-Next, un modelo de lenguaje de arquitectura MoE (mixture of experts) desarrollado originalmente por Alibaba Qwen. Esta version, publicada por el usuario FangZhangTNS, aplica una tecnica de poda de expertos sin entrenamiento adicional (REAP, con "super-expertos" seleccionados) sobre la variante abliterated de huihui-ai, y elimina deliberadamente los expertos especializados en codigo y en idiomas distintos del ingles para concentrar la capacidad en escritura creativa y roleplay en ingles.
 
-El modelo conserva la estructura MoE del original (top-10 activos sin cambios) y esta calibrado exclusivamente sobre corpus en ingles con un sesgo claro hacia escritura creativa (35%) y roleplay (30%), por delante de conocimiento (20%) y logica (15%). Se distribuye en cuatro niveles de cuantizacion (IQ3_S e IQ4_XS para cada configuracion de 256 y 192 expertos) mas un proyector de vision opcional en BF16, con un tamano total de repositorio de 247,9 GB y pesos que van de 52,70 a 62,73 GiB por fichero.
+El modelo conserva los 101.407.105.920 parametros totales del modelo base (unos 101,4 mil millones), pero reduce el numero de expertos enrutados de 512 a 256 o 192 segun el tier, manteniendo el top-10 de expertos activos por token. El objetivo declarado es permitir inferencia local con cuantizaciones de 3 y 4 bits sin desbordamiento a disco en equipos de consumo con 32-48 GB de RAM, un escenario en el que el modelo sin podar requiere 64 GB o mas y rinde a 2,5-10 tok/s por intercambio de expertos desde SSD.
 
-La relevancia actual del modelo reside en su propuesta de compromiso: en lugar de comprimir agresivamente un MoE de 512 expertos, se eliminan expertos especializados en codigo e idiomas no ingleses para liberar presupuesto de memoria y mantener precision en el dominio objetivo. El autor reporta paridad estadistica con el ancla sin podar de 512 expertos en su evaluacion ciega de 140 preguntas, aunque con tamanos de muestra limitados.
+La relevancia actual del modelo es doble: por un lado demuestra que la poda de expertos por dominios (REAP) puede mantener paridad estadistica con el modelo completo en tareas de escritura y roleplay, y por otro ofrece una ruta practica para ejecutar un MoE de 101B en hardware de consumo. La licencia es qwen-community-1.0, con implicaciones que conviene revisar antes de un uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion hibrida (componentes SSM y atencion), poda de expertos REAP |
-| Parametros totales | 101.407.105.920 |
-| Parametros activos | no disponible (top-10 expertos activos por token, sin cifra de parametros activos publicada) |
-| Longitud de contexto | hasta 262K con MTP en el tier k192-IQ3_S; 128K/64K sin MTP en configuraciones de 32G+8G |
-| Tipos de cuantizacion | IQ3_S, IQ4_XS (expertos), IQ4_NL (down/PLE), Q8_0 (attn, ssm_out, ffn_shexp, token_embd), Q6_K (output), BF16 (capas densas hc_*, ssm_alpha/beta, ple_key/value) |
-| Idiomas soportados | en (ingles exclusivamente; expertos no ingleses podados) |
+| Arquitectura | MoE (mixture of experts) derivada de Qwen3.8-Flash-Next, con capas densas protegidas en BF16 y expertos enrutados podados por REAP |
+| Parametros totales | 101.407.105.920 (101,4 mil millones) |
+| Parametros activos | top-10 expertos enrutados por token (sin cambio respecto al modelo base de 512 expertos) |
+| Longitud de contexto | hasta 262K tokens con MTP en el tier en-k192-IQ3_S; 128K/64K sin MTP en configuraciones de 32G+8G; contexto nativo no especificado de forma explicita |
+| Tipos de cuantizacion | IQ4_XS, IQ3_S (expertos), Q8_0 (attention, ssm_out, ffn_shexp, token_embd), Q6_K (output.weight), BF16 (capas densas hc_*, output_hc_*, ssm_alpha/beta, ple_key/value), IQ4_NL (down/PLE) |
+| Idiomas soportados | en (solo ingles; los expertos no ingleses fueron podados) |
 | Licencia | qwen-community-1.0 (etiquetada como "other" en la model card) |
-| Formato de pesos | GGUF (llama.cpp), con proyector de vision mmproj en BF16 |
+| Formato de pesos | GGUF (llama.cpp), con proyector de vision opcional mmproj en BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.8-Flash-Next, un transformer MoE con 512 expertos enrutados y componentes hibridos que combinan atencion con capas de tipo SSM (denominadas ssm_alpha, ssm_beta, ssm_out en el layout de tensores). La intervencion del autor no entrena pesos: aplica poda REAP guiada por activacion del router para reducir el numero de expertos a 256 o 192, manteniendo el top-10 de activacion original. Sobre el modelo podado se superpone el parche de 96 tensores no-expertos de Huihui-Qwen3.8-Flash-Next-abliterated-v2, que elimina los rechazos del alineamiento original. Las capas densas y los tensores criticos se mantienen en BF16 o Q8_0 exactos (96 tensores exactos, 0 redondeados), y se preservan 35 "super expertos" en ingles mediante lista blanca.
+El modelo parte de Qwen3.8-Flash-Next, un transformer MoE con 512 expertos enrutados y top-10 activos. Sobre esa base, el autor aplica REAP (expert pruning) sin entrenamiento adicional: selecciona un subconjunto de expertos "super-expertos" y elimina el resto, reduciendo el numero de expertos enrutados a 256 (tiers k256) o 192 (tiers k192), es decir, una reduccion del 50% al 62,5%. La seleccion se calibra exclusivamente con corpus en ingles con una mezcla declarada de Writing 35%, RP 30%, Knowledge 20% y Logic 15%. Se preservan integramente las capas densas en BF16/Q8_0 (96 tensores exactos, 0 redondeados) y se incluyen 35 super-expertos en ingles en lista blanca.
 
-La calibracion de la cuantizacion se realizo exclusivamente sobre corpus en ingles con pesos Writing 35%, RP 30%, Knowledge 20% y Logic 15%, lo que explica la poda intencionada de expertos de codigo y de idiomas distintos del ingles. El autor indica que la plantilla de chat esta incrustada en los metadatos GGUF con la etiqueta de generacion eliminada, de modo que no se requiere fichero de plantilla externo en llama.cpp, LM Studio, koboldcpp o Strata. No se documenta en la informacion disponible el numero de tokens de entrenamiento del modelo base ni si hubo fases de RLHF o DPO en el original.
+Sobre la base podada se aplica el parche abliterated de huihui-ai (96 tensores no-expertos), que elimina la direccion de rechazo del modelo. El resultado se empaqueta en GGUF con una plantilla de chat fija embebida en los metadatos (se elimina la etiqueta de generacion), de modo que no hace falta pasar un fichero de plantilla a llama.cpp, LM Studio, koboldcpp o Strata. No se documenta en la informacion disponible un proceso de RLHF o DPO adicional sobre esta variante; el autor describe el pipeline como "zero-training" en lo que respecta a la poda.
 
 ## Capacidades
 
-- Generacion de texto en ingles orientada a escritura creativa y roleplay, con estilo calibrado para dialogos multi-turno.
-- Razonamiento y conocimiento general en ingles, con rendimiento declarado de 88,0% en logica y 16,7% en conocimiento en la evaluacion del autor (tier k256-IQ4_XS).
-- Capacidad multimodal opcional mediante el proyector de vision mmproj en BF16 (0,85 GiB), que habilita entrada de imagenes.
-- Modelo "abliterated": rechazos reducidos, con 0,0% de sobre-rechazo reportado en el conjunto de 35 prompts de produccion.
-- Soporte de contexto largo: hasta 262K tokens con MTP en el tier k192-IQ3_S, y 128K/64K sin MTP en configuraciones de 32G+8G.
-- Compatibilidad con llama.cpp, LM Studio, koboldcpp y Strata, con plantilla de chat embebida.
-- Capacidad de codigo: podada intencionadamente; el autor declara explicitamente que el modelo no esta pensado para programacion.
-- Capacidades multilingues: limitadas al ingles por diseno, al eliminar los expertos de otros idiomas.
+- Generacion de texto en ingles orientada a escritura creativa y roleplay, con calibracion especifica para estos dominios.
+- Razonamiento y conocimiento general en ingles, con rendimiento declarado de Knowledge 16,7% y Logic 88,0% en el tier en-k256-IQ4_XS.
+- Roleplay multi-turno con plantilla de chat embebida, pensado para SillyTavern, LM Studio, koboldcpp y llama.cpp.
+- Capacidad multimodal opcional mediante el proyector de vision mmproj-Qwen3.8-Flash-Next-BF16.gguf (0,85 GiB).
+- Modo "abliterated": se elimina el comportamiento de rechazo, lo que produce una tasa declarada de 0,0% de sobre-rechazo en las pruebas del autor.
+- Soporte de contexto largo: hasta 262K tokens con MTP en el tier en-k192-IQ3_S, y 128K/64K sin MTP en configuraciones de 32G+8G.
+- Perfiles de residencia de expertos (STRP) para el runtime Strata, que permiten fijar que expertos residen en VRAM y cuales en RAM.
+- No soporta de forma fiable generacion de codigo: los expertos de codigo fueron podados deliberadamente.
+- No soporta idiomas distintos del ingles de forma fiable: los expertos no ingleses fueron podados.
 
 ## Casos de uso
 
-- Roleplay local en SillyTavern: el modelo esta calibrado con un 30% de peso en RP y ofrece contexto de hasta 262K tokens, lo que permite mantener personajes coherentes en conversaciones largas sin salir de un equipo de 32-48 GB de RAM.
-- Escritura creativa asistida: con un 35% de calibracion en Writing, resulta adecuado para generar narrativa, dialogos y descripciones en ingles dentro de herramientas como LM Studio o koboldcpp, con la plantilla de chat ya integrada.
-- Despliegue en portatiles de 32 GB: el tier k192-IQ3_S ocupa 52,70 GiB en disco pero el segmento de expertos de 20,47 GiB permite operar en configuracion 32G+8G sin lecturas de fichero de expertos, segun el autor.
-- Estaciones de trabajo de 48 GB: el tier k256-IQ3_S (59,55 GiB, expertos 27,30 GiB) esta disenado para el perfil 48G+16G con decodificacion de 48,7-78,4 tok/s y prefill de 2.011-2.434 tok/s en 4K.
-- Prototipado de agentes conversacionales sin censura: la variante abliterated reduce los rechazos, lo que puede interesar en investigacion sobre comportamiento de modelos y en pruebas de robustez de sistemas de moderacion.
-- Evaluacion comparativa de tecnicas de poda: el modelo sirve como caso de estudio reproducible de REAP sobre un MoE de 512 expertos, con perfiles STRP incluidos para la herramienta Strata.
-- Analisis de imagenes en local: con el proyector mmproj BF16 se puede anadir entrada visual a un pipeline de escritura o roleplay, siempre que el hardware lo permita.
+- Roleplay local en SillyTavern: el modelo esta calibrado para RP en ingles (peso del 30% en la mezcla de calibracion) y su plantilla de chat embebida evita configuracion adicional; con el tier en-k192-IQ3_S cabe en 32G+12G con contexto de 262K y MTP.
+- Escritura creativa asistida: el tier en-k256-IQ3_S obtiene Writing 1560 en la evaluacion ciega del autor, por lo que es adecuado para generar ficcion, dialogos y narrativa larga en ingles con contexto extendido.
+- Generacion de personajes y dialogos para videojuegos: la ventana de contexto de hasta 262K permite mantener fichas de personaje, trasfondo e historial de interacciones en un unico prompt sin truncar.
+- Prototipado de asistentes conversacionales sin censura: la variante abliterated reduce los rechazos, util para investigar comportamiento conversacional en dominios sensibles siempre que se respeten los limites legales y eticos.
+- Inferencia local en estaciones de trabajo de consumo: con 32-48 GB de RAM y una GPU de 8-16 GB, los tiers k192 y k256 permiten 0 lecturas de ficheros de expertos y velocidades de 48,7-78,4 tok/s en decodificacion, adecuadas para uso interactivo.
+- Evaluacion de tecnicas de poda de expertos: el modelo sirve como referencia reproducible para estudiar el impacto de REAP en calidad, con tiers comparables (k192 vs k256) y perfiles STRP incluidos.
+- Despliegue multimodal ligero: con el proyector mmproj en BF16 (0,85 GiB) se puede anadir comprension de imagenes sobre la misma base de texto, util para tareas de descripcion de imagenes en ingles.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden de la evaluacion ciega del autor con 140 preguntas y juez deepseek-v4.1-flash, comparando contra el ancla sin podar de la misma linea (`base_huihui512_iq4xs = 1500`).
+Los datos de la model card provienen de una evaluacion ciega del propio autor (140 preguntas, juez deepseek-v4.1-flash) y deben interpretarse con cautela. La comparacion se hace contra el modelo sin podar de la misma linea (base_huihui512_iq4xs = 1500).
 
-| Modelo / tier | Puntuacion global | IC 95% | Writing | EQ-Bench | RP | Sobre-rechazo |
-|---|---|---|---|---|---|---|
-| base_huihui512_iq4xs (ancla 512 expertos) | 1500 | no disponible | no disponible | no disponible | no disponible | no disponible |
-| en-k256-IQ3_S | 1508 | [1446, 1566] | 1560 | 76,7 | 8,95 | 0,0% |
-| en-k256-IQ4_XS | 1492 | [1440, 1541] | no disponible | no disponible | no disponible | no disponible |
+| Modelo / tier | Puntuacion global | IC 95% | Writing | EQ-Bench | RP | Knowledge | Logic | Sobre-rechazo |
+|---|---|---|---|---|---|---|---|---|
+| base_huihui512_iq4xs (sin podar) | 1500 | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| en-k256-IQ3_S | 1508 | [1446, 1566] | 1560 | 76,7 | 8,95 | no disponible | no disponible | 0,0% |
+| en-k256-IQ4_XS | 1492 | [1440, 1541] | no disponible | no disponible | no disponible | 16,7% | 88,0% | no disponible |
 
-Para el tier k256-IQ4_XS el autor reporta ademas Knowledge 16,7% y Logic 88,0%. Ambos tiers k256 presentan 0 respuestas vacias y 0 repeticiones en los 35 prompts de produccion de Writing+RP. El autor advierte que los tamanos de muestra (20 Writing, 15 RP) y las limitaciones del juez implican que los intervalos de confianza indican paridad estadistica, no superioridad sobre el modelo de 512 expertos.
-
-Rendimiento de inferencia declarado (Windows 11 + Strata 0.1.63, perfil k8v4):
-
-| Perfil de hardware | Decodificacion | Prefill 4K |
-|---|---|---|
-| 48G+16G | 48,7-78,4 tok/s | 2.011-2.434 tok/s |
-| 32G+8G (sin MTP) | no disponible | no disponible |
+El autor indica que ambos tiers k256 solapan con el intervalo de confianza del modelo sin podar, lo que sugiere paridad estadistica y no superioridad. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: el autor define perfiles estrictos sin desbordamiento a disco: 32G+8G (128K/64K sin MTP), 32G+12G (262K+MTP), 32G+16G, 48G+16G y 64G+16G; en Mac, 64G o mas.
-- GPU recomendadas: no se especifican modelos concretos de GPU en la informacion disponible; los perfiles se expresan en RAM del sistema mas VRAM.
-- GPU de consumo: el modelo esta disenado explicitamente para PCs de consumo con 32-48 GB de RAM; no cabe en hosts de 24 GB, advertencia literal del autor.
-- Despliegue: llama.cpp, LM Studio, koboldcpp y Strata, con plantilla de chat embebida en los metadatos GGUF; el autor menciona compatibilidad con endpoints.
-- Tamano en disco por tier: 62,73 GiB (k256-IQ4_XS), 59,55 GiB (k256-IQ3_S), 55,08 GiB (k192-IQ4_XS) y 52,70 GiB (k192-IQ3_S), mas 0,85 GiB del proyector de vision.
-- Throughput: 48,7-78,4 tok/s de decodificacion y 2.011-2.434 tok/s de prefill 4K en el perfil 48G+16G; no hay cifras publicadas para el resto de perfiles.
+- VRAM estimada: depende del tier y del perfil STRP; el segmento de expertos ocupa entre 20,47 GiB (k192-IQ3_S) y 30,47 GiB (k256-IQ4_XS), y el segmento PLE entre 26,82 y 26,84 GiB.
+- Tamanos de fichero: 62,73 GiB (k256-IQ4_XS), 59,55 GiB (k256-IQ3_S), 55,08 GiB (k192-IQ4_XS), 52,70 GiB (k192-IQ3_S).
+- Tiers de hardware declarados para 0 desbordamiento: 64G+16G o 48G+24G para k256-IQ4_XS; 48G+16G para k256-IQ3_S; 48G+16G o 32G+16G para k192-IQ4_XS; 32G+12G (262K+MTP) o 32G+8G (128K/64K sin MTP) para k192-IQ3_S.
+- GPU recomendadas: no se especifican modelos concretos; el autor cita configuraciones de 8-24 GB de VRAM combinadas con 32-64 GB de RAM del sistema.
+- Cabe en GPU de consumo: si, con 8-16 GB de VRAM y suficiente RAM del sistema; no esta pensado para equipos con solo 24 GB de RAM.
+- Opciones de despliegue: llama.cpp, LM Studio, koboldcpp, Strata (runtime del autor, con perfiles STRP) y endpoints compatibles.
+- Rendimiento declarado (Windows 11 + Strata 0.1.63, k8v4): 48,7-78,4 tok/s en decodificacion, 2.011-2.434 tok/s en prefill de 4K, con 0 lecturas de ficheros de expertos en los tiers compatibles.
+- El modelo sin podar equivalente requiere 64 GB o mas de RAM para operar sin desbordamiento, o rinde a 2,5-10 tok/s con intercambio desde SSD en portatiles de 32 GB.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-REAP-V2-EN (este modelo) | 101,4 B totales, 192-256 expertos | hasta 262K | qwen-community-1.0 | GGUF en Hugging Face y ModelScope | Poda REAP, abliterated, solo ingles, escritura y RP |
-| Qwen/Qwen3.8-Flash-Next (base) | 101,4 B totales, 512 expertos | no disponible | qwen-community-1.0 | Pesos completos | Requiere 64 GB+ de RAM para operar sin desbordamiento |
-| Huihui-Qwen3.8-Flash-Next-abliterated-v2 | 101,4 B totales, 512 expertos | no disponible | no disponible | GGUF | Variante abliterated sin poda; el autor la usa como fuente del parche de 96 tensores |
-| Qwen3.8-Flash-Next-REAP-V2-ZH (pista china) | no disponible | no disponible | qwen-community-1.0 | GGUF | Misma receta REAP orientada a escritura y RP en chino |
+| Qwen3.8-Flash-Next-REAP-Pruned-Abliterated-EN-Writing-RP-V2 (este) | 101,4B totales, 256 o 192 expertos enrutados | hasta 262K con MTP | qwen-community-1.0 | GGUF en Hugging Face | Podado por dominio, solo ingles, abliterated |
+| Qwen/Qwen3.8-Flash-Next (base) | 101,4B totales, 512 expertos enrutados | no disponible | qwen-community-1.0 | safetensors y GGUF | Modelo completo, requiere 64 GB+ de RAM para 0 desbordamiento |
+| huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated-v2 | 101,4B totales, 512 expertos enrutados | no disponible | no disponible | GGUF | Variante abliterated sin poda; sirve de base a este modelo |
 
-No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que la comparacion se limita a parametros, contexto, licencia y disponibilidad.
+No se dispone de datos de benchmarks comparativos con modelos de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo solo en ingles: los expertos de otros idiomas se podaron intencionadamente, por lo que el rendimiento fuera del ingles no esta garantizado y probablemente sea deficiente.
-- Codigo degradado por diseno: el autor declara que no esta pensado para programacion; no debe usarse en tareas de generacion o revision de codigo.
-- Sesgos y alucinacion: al ser una variante abliterated, se reduce la tendencia al rechazo, lo que puede aumentar la generacion de contenido no deseado y requiere moderacion externa en produccion.
-- Evaluacion limitada: los benchmarks provienen de una evaluacion ciega del propio autor con 140 preguntas y un juez automatico, con muestras de 20 y 15 preguntas para Writing y RP; no hay validacion independiente.
-- Licencia: qwen-community-1.0 (etiquetada como "other"); es necesario revisar los terminos del fichero LICENSE antes de un uso comercial, ya que la informacion disponible no detalla las restricciones.
-- Hardware: no cabe en equipos de 24 GB de RAM; en configuraciones por debajo de los perfiles recomendados se produce intercambio de expertos desde SSD con caidas de rendimiento a 2,5-10 tok/s.
-- Contexto: la ventana maxima de 262K solo se alcanza con MTP en el tier k192-IQ3_S y perfil 32G+12G o superior; en 32G+8G queda limitada a 128K o 64K.
-- Vision: el proyector multimodal es opcional y anade 0,85 GiB; no se documenta la calidad del rendimiento multimodal en la informacion disponible.
+- Solo soporta ingles: los expertos no ingleses fueron podados deliberadamente, por lo que el rendimiento en otros idiomas no esta garantizado.
+- No es adecuado para generacion de codigo: los expertos de codigo fueron eliminados en la poda.
+- No esta pensado para equipos con 24 GB de RAM; el autor lo indica explicitamente.
+- La variante abliterated elimina el comportamiento de rechazo, lo que puede producir contenido inapropiado o danino sin filtros; requiere supervision humana en produccion.
+- Riesgo de alucinacion: no se documentan evaluaciones de factualidad; el Knowledge declarado es del 16,7% en el tier k256-IQ4_XS, un valor bajo que sugiere cautela en tareas de conocimiento.
+- Los benchmarks proceden de una evaluacion ciega del propio autor con muestras pequenas (20 preguntas de Writing y 15 de RP) y un juez automatico, por lo que los intervalos de confianza indican paridad, no superioridad.
+- Licencia qwen-community-1.0: conviene revisar las restricciones de uso comercial antes de desplegar el modelo en productos.
+- La plantilla de chat embebida elimina la etiqueta de generacion; si se necesita ese comportamiento hay que aportar una plantilla propia.
+- El modelo depende de la tecnica de poda REAP y de la calibracion del autor; no hay garantia de que el comportamiento se mantenga fuera de los dominios de escritura y roleplay.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/FangZhangTNS/Qwen3.8-Flash-Next-REAP-Pruned-Abliterated-EN-Writing-RP-V2-GGUF
-- GitHub (guia de despliegue en un prompt): https://github.com/FangZhangTNS/Qwen3.8-Flash-Next-REAP-Pruned-Abliterated-EN-Writing-RP-V2
-- ModelScope (espejo): https://modelscope.cn/models/FangZhangTNS/Qwen3.8-Flash-Next-EN-Writing-RP-V2-GGUF
-- Pista china (ZH): https://huggingface.co/FangZhangTNS/Qwen3.8-Flash-Next-REAP-Pruned-Abliterated-ZH-Writing-RP-V2-GGUF
+- Modelo en Hugging Face: https://huggingface.co/FangZhangTNS/Qwen3.8-Flash-Next-REAP-Pruned-Abliterated-EN-Writing-RP-V2-GGUF
+- Repositorio GitHub y guia de despliegue: https://github.com/FangZhangTNS/Qwen3.8-Flash-Next-REAP-Pruned-Abliterated-EN-Writing-RP-V2
+- Espejo en ModelScope: https://modelscope.cn/models/FangZhangTNS/Qwen3.8-Flash-Next-EN-Writing-RP-V2-GGUF
+- Version en chino (ZH): https://huggingface.co/FangZhangTNS/Qwen3.8-Flash-Next-REAP-Pruned-Abliterated-ZH-Writing-RP-V2-GGUF
 - Coleccion completa de la serie: https://huggingface.co/collections/FangZhangTNS/qwen38-flash-next-reap-pruned-writing-and-rp-6b10982e97635bffcb628d09
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Modelo abliterated de origen: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated-v2-GGUF
+- Variante abliterated de huihui-ai: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated-v2-GGUF

@@ -5,7 +5,7 @@
   "author": "Monster-Code",
   "url": "https://huggingface.co/Monster-Code/Jalapeno-ASR-preview",
   "created_at": "2026-11-02T00:56:21.000Z",
-  "updated_at": "2026-11-24T12:30:25.000Z",
+  "updated_at": "2026-12-04T21:48:31.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Klipe/Jalapeno-ASR-preview",
+  "renamed_at": "2026-12-10T04:47:12.341Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,97 +2,96 @@
 
 ## Resumen
 
-LittleFluffyOwl-58B es una cuantización y modificación local del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario albertstarfield bajo licencia Apache 2.0. No se trata de un modelo entrenado desde cero, sino de un checkpoint derivado: parte de los pesos cuantizados en formato oQ2e (aproximadamente 3,84 bits por peso efectivo) generados con la herramienta oQe de oMLX v0.8.5, a los que se han aplicado parches y optimizaciones locales para el runtime MLX. El objetivo declarado es hacer viable la inferencia de un modelo de mezcla de clusters (MoC, aunque el código usa `moe`) en portátiles con 12-16 GB de memoria unificada.
+LittleFluffyOwl-58B es un modelo derivado de Qwen4-35B-A3B (arquitectura MoE, según la model card "Mixture of Clusters") que ha sido cuantizado y reempaquetado por el desarrollador independiente albertstarfield para su ejecución local en hardware muy limitado, concretamente un portátil con 12-16 GB de RAM. El checkpoint publicado combina el modelo principal (≈35B de parámetros transformer más clusters enrutados) con una tabla de embeddings n-gram/PLE de ≈21B, lo que da el total de ≈58B indicado en el nombre. La librería de referencia es MLX, orientada a Apple Silicon.
 
-La arquitectura subyacente es la de Qwen4-35B-A3B: un transformer con mezcla dispersa de "clusters" (expertos en la configuración), tablas de embeddings n-gram y PLE, y decodificación especulativa. El nombre "58B" refleja el recuento completo de parámetros lógicos del checkpoint (unos 56.800 millones según safetensors), que incluye la tabla de embeddings n-gram/PLE de aproximadamente 21B que el nombre original "35B" omitía. El modelo soporta entrada de imagen y texto (pipeline image-text-to-text) y 19 idiomas.
+El modelo se presenta como un híbrido semi-dinámico con pesos n-gram que se adaptan según la interacción, decodificación especulativa, caché KV cuantizada, offload de clusters a SSD y técnicas anti-bucle. Incluye además un pipeline multimodal image-text-to-text, lo que lo sitúa como VLM. La licencia es Apache 2.0 y soporta 19 idiomas.
 
-Su relevancia radica en la combinación de técnicas de compresión extrema (cuantización de 2 bits con imatrix, caché KV cuantizada, offload de expertos a SSD, caché de lectura de pesos en RAM libre) para reducir los requisitos de memoria muy por debajo de lo habitual en un modelo de este tamaño. Es un experimento de ingeniería de despliegue más que un modelo nuevo, y su uso en producción requiere validación adicional.
+Es relevante porque muestra una estrategia agresiva de compresión (≈3,84 bits por peso efectivos mediante cuantización oQ con imatrix) y offload para hacer viable un modelo de decenas de miles de millones de parámetros en un portátil. No obstante, el propio autor advierte que el repositorio está "under construction" y que puede no funcionar correctamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla dispersa de clusters (MoC, configurada como `moe`), embeddings n-gram y PLE, decodificación especulativa |
-| Parametros totales | 56.823.261.843 (≈56,8B; ≈58B lógicos según el autor) |
-| Parametros activos | No disponible (modelo MoE/MoC; el autor no publica el número de parámetros activos por token) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | oQ2e con imatrix (≈3,84 bits/peso efectivo), 2 bits, precisión mixta ponderada por imatrix |
+| Arquitectura | MoE (denominada "Mixture of Clusters" por el autor), híbrida semi-dinámica con embeddings n-gram/PLE, base Qwen4 |
+| Parametros totales | 56.823.261.843 (≈58B, incluyendo ≈21B de tabla n-gram/PLE) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | oQ con imatrix, precisión mixta, ≈3,84 bits/peso efectivos; checkpoint de 2 bits; auxiliares en 4 bits (4bit y 4bit-DWQ) |
 | Idiomas soportados | en, zh, ja, id, de, fr, es, ko, ru, pt, it, nl, tr, vi, th, ar, hi, pl, uk |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (shards), librería MLX |
+| Formato de pesos | safetensors (librería mlx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo no ha sido entrenado por el autor; es una derivación del checkpoint Qwen/Qwen4-35B-A3B en bf16, cuantizado con oQe (oMLX v0.8.5) usando una matriz de importancia (imatrix) y un mapa de sensibilidad por capa medidos directamente sobre el modelo original. La cuantización resultante es de precisión mixta con un promedio de aproximadamente 3,84 bits por peso. Sobre esa base, el autor ha aplicado parches locales al pipeline: recarga de draft para decodificación especulativa, prefill disperso adaptativo, autoconsumo de throughput y una capa de "anti-loop".
+La arquitectura deriva de Qwen4-35B-A3B, un transformer con mezcla de expertos (clusters enrutados en la terminología del autor). Sobre esa base, el autor añade una tabla de embeddings n-gram/PLE de ≈21B de parámetros y un motor propio ("LittleFluffyOwl_Engine") con núcleo lógico escrito en Ada/SPARK. El sistema incorpora decodificación especulativa (con un modelo auxiliar Qwen3.5-0.8B en 4 bits como draft), caché KV cuantizada, offload de clusters a SSD, caché de lectura de pesos y mecanismos anti-bucle. También integra un modelo de embeddings Qwen3-Embedding-0.6B en 4 bits para semántica de memoria (opcional).
 
-La arquitectura hereda de Qwen4 el esquema de mezcla dispersa, pero el autor insiste en denominarla "Mixture of Clusters" en lugar de "Mixture of Experts" por rigor terminológico, aunque el código y la configuración mantienen los nombres `moe` (`moe_expert_offload`, `num_experts_per_tok`). Incorpora tablas de embeddings n-gram y PLE (probablemente "positional language embeddings" o similar, no especificado) que suman unos 21B de parámetros al recuento total. No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO, ya que esos datos corresponden al modelo base y no se detallan en la información proporcionada.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; el autor no documenta un entrenamiento propio, sino una cuantización y reempaquetado del checkpoint original. La cuantización se realizó con la herramienta oQe (oMLX v0.8.5), midiendo la matriz de importancia y el mapa de sensibilidad por capas directamente sobre el checkpoint bf16 de Qwen4-35B-A3B. El resultado es un checkpoint de ≈3,84 bits por peso con precisión mixta.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno, heredados de Qwen4-35B-A3B.
-- Procesamiento de imagen y texto (pipeline image-text-to-text), por lo que actúa como VLM.
-- Soporte multilingüe en 19 idiomas, incluidos español, inglés, chino, japonés, coreano, árabe, hindi y varios europeos.
-- Decodificación especulativa con draft relink, orientada a reducir latencia en el runtime MLX.
-- Prefill disperso adaptativo (SpecPrefill) y autoconsumo de throughput.
-- Caché KV cuantizada y offload de expertos a SSD para reducir la huella de memoria.
-- Mecanismo "anti-loop" para mitigar repeticiones degeneradas.
-- Compatibilidad con `trust_remote_code` (requiere ejecutar código del autor).
-- No se documenta soporte explícito de tool calling ni de agentes multi-paso en la información disponible.
+- Generación de texto y razonamiento multimodal image-text-to-text (pipeline declarado).
+- Procesamiento de imágenes y texto combinados (VLM).
+- Soporte multilingüe en 19 idiomas, incluidos español, inglés, chino, japonés, coreano, árabe, hindi y ruso.
+- Decodificación especulativa con modelo draft auxiliar para acelerar la inferencia.
+- Gestión de memoria persistente entre sesiones mediante embeddings y n-gram adaptativos.
+- Mecanismos anti-bucle para generación prolongada.
+- Capacidad de ejecución con offload a SSD de clusters y caché KV cuantizada.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia en portátiles de gama media: el modelo está diseñado para ejecutarse en 12-16 GB de memoria unificada mediante offload de clusters a SSD y caché de lectura en RAM libre, lo que permite probar un modelo de ~57B en hardware que normalmente no lo soportaría.
-- Prototipado de asistentes multimodales en local: al aceptar imagen y texto, sirve para experimentar con pipelines VLM sin depender de la nube, aunque con latencia condicionada por el streaming desde SSD.
-- Evaluación de técnicas de cuantización extrema: útil para investigadores que quieran medir el impacto de oQ2e con imatrix y caché KV cuantizada en la calidad de salida frente al modelo base en bf16.
-- Traducción y generación multilingüe: los 19 idiomas declarados permiten probar tareas de traducción o resumen en entornos sin conexión.
-- Docencia y demostraciones: su bajo requisito de memoria lo hace adecuado para talleres donde se explique el funcionamiento de MoE, decodificación especulativa y offload a SSD en hardware asequible.
-- Experimentación con decodificación especulativa: el draft relink y SpecPrefill permiten estudiar el equilibrio entre latencia y calidad en un runtime MLX real.
+- Inferencia local en portátil de gama media: el modelo está diseñado explícitamente para ejecutarse en 12-16 GB de RAM mediante offload de clusters a SSD y caché KV cuantizada, lo que permite probar un modelo de decenas de miles de millones de parámetros sin GPU dedicada.
+- Prototipado de asistentes multimodales en Apple Silicon: gracias a la librería MLX y al pipeline image-text-to-text, se puede construir un asistente que describa imágenes o responda preguntas sobre ellas en local.
+- Experimentación con cuantización extrema: sirve como banco de pruebas para evaluar la calidad de la cuantización oQ con imatrix a ≈3,84 bits/peso frente al checkpoint bf16 original.
+- Investigación sobre decodificación especulativa: el uso de un modelo draft Qwen3.5-0.8B permite medir ganancias de throughput en entornos MLX con recursos limitados.
+- Pruebas de memoria persistente y adaptación por interacción: el carácter semi-dinámico con n-gram permite estudiar cómo un modelo local ajusta su comportamiento a patrones repetidos del usuario.
+- Evaluación de técnicas de offload SSD: útil para investigar el equilibrio entre latencia y uso de memoria al descargar clusters y caché KV a disco.
+- Desarrollo multilingüe ligero: con 19 idiomas soportados, puede emplearse para tareas de traducción o generación en entornos sin conexión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada para inferencia: 12-16 GB de memoria unificada según el autor, gracias al offload de clusters a SSD y a la caché de lectura en RAM libre. El tamaño del repo (27,3 GB) es el del checkpoint en disco, no la memoria necesaria.
-- GPU recomendadas: no disponible. El runtime es MLX, orientado a Apple Silicon; no se documentan requisitos para GPU NVIDIA o AMD.
-- ¿Cabe en GPU de consumo? El autor lo orienta a portátiles con 12-16 GB de memoria unificada (Apple Silicon), no a GPU discretas de consumo convencionales.
-- Opciones de despliegue: MLX (librería declarada) con oMLX v0.8.5; requiere `trust_remote_code`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible. El rendimiento dependerá del ancho de banda del SSD y de la RAM libre, según la documentación del autor.
+- VRAM/RAM estimada: el autor indica que el modelo está pensado para un portátil con 12-16 GB de RAM, apoyándose en offload de clusters a SSD y caché KV cuantizada. El repositorio ocupa 28,3 GB en disco.
+- GPU recomendadas: no disponible. El enfoque es MLX sobre Apple Silicon; no se documentan requisitos para GPU NVIDIA.
+- Cabe en GPU de consumo: no confirmado en la información disponible; el diseño apunta a ejecución en CPU/GPU integrada de Apple con memoria unificada.
+- Opciones de despliegue: librería MLX; el autor menciona un motor propio (LittleFluffyOwl_Engine) y requisitos previos de instalación no detallados en la información disponible. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| LittleFluffyOwl-58B | ≈56,8B (≈58B lógicos) | No disponible | Apache 2.0 | Hugging Face, runtime MLX | Cuantización oQ2e con offload a SSD |
-| Qwen/Qwen4-35B-A3B | ≈35B (transformer + clusters) | No disponible | No disponible en la información | Hugging Face | Modelo base en bf16; sin la tabla n-gram/PLE en el recuento |
-| d9beuD/Qwen4-35B-A3B-oQ2e-mtp | ≈56,8B | No disponible | No disponible en la información | Hugging Face | Checkpoint cuantizado original del que parte este modelo |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| LittleFluffyOwl-58B | ≈58B (≈35B transformer + ≈21B n-gram) | no disponible | Apache 2.0 | Hugging Face (MLX) |
+| Qwen4-35B-A3B (base) | ≈35B | no disponible | no disponible | Hugging Face |
+| Qwen3.5-0.8B (auxiliar) | ≈0,8B | no disponible | no disponible | Hugging Face |
+| Qwen3-Embedding-0.6B (auxiliar) | ≈0,6B | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor advierte que es un modelo "híbrido semidinámico" cuyos pesos n-gram se adaptan según la interacción; la memoria puede persistir entre sesiones y filtrarse si se comparte el equipo con personas no confiables.
-- Requiere `trust_remote_code`: ejecutar código del autor implica un riesgo de seguridad que debe evaluarse antes de usarlo en producción.
-- Es una modificación local no auditada de un modelo base; la calidad puede degradarse respecto al checkpoint original en bf16, especialmente por la cuantización a ~3,84 bits/peso.
-- No se documentan datos sobre sesgos, tasa de alucinación ni evaluación de seguridad.
-- La longitud de contexto no está publicada, lo que impide planificar cargas con ventanas largas.
-- El rendimiento depende críticamente del SSD y de la RAM libre; en hardware distinto al previsto puede ser inviable o muy lento.
-- Aunque la licencia es Apache 2.0, conviene verificar la licencia del modelo base Qwen4-35B-A3B antes de un uso comercial.
-- El pipeline es image-text-to-text, pero no se detallan capacidades concretas de visión (resolución, tipos de imagen, OCR).
-- El autor denomina "clusters" a lo que el código llama "expertos"; la terminología de la documentación no coincide con la de la configuración.
+- El autor advierte explícitamente que el repositorio está "under construction" y que puede no funcionar correctamente; el snapshot publicado puede ir por detrás de la carpeta de trabajo local.
+- El modelo es semi-dinámico y adaptativo: los pesos n-gram cambian según la interacción, por lo que no es un modelo congelado y puede presentar comportamiento variable entre sesiones.
+- Riesgo de fuga de información entre sesiones si se comparte el equipo o el procesador con terceros, debido a la persistencia de la memoria.
+- El autor aclara que el objetivo es añadir sesgo a comportamientos repetidos, no garantizar precisión absoluta; esto implica un riesgo elevado de alucinación.
+- Requiere instalar prerrequisitos específicos para poder ejecutarse; no es un modelo plug-and-play.
+- La nomenclatura "Mixture of Clusters" sustituye a "MoE" en la prosa, aunque el código y la configuración siguen usando `moe`.
+- No se documentan sesgos conocidos, longitud de contexto ni rendimiento en benchmarks.
+- Licencia Apache 2.0: permite uso comercial, pero el estado "work in progress" y la falta de garantías desaconsejan su uso en producción sin validación previa.
+- El checkpoint de 2 bits y la cuantización mixta pueden degradar la calidad frente al modelo base bf16.
+- El soporte de tool calling y agentes no está confirmado en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/albertstarfield/LittleFluffyOwl-58B
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo base principal: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo auxiliar draft: https://huggingface.co/mlx-community/Qwen3.5-0.8B-4bit
+- Modelo de embeddings auxiliar: https://huggingface.co/mlx-community/Qwen3-Embedding-0.6B-4bit-DWQ
 - Checkpoint cuantizado original: https://huggingface.co/d9beuD/Qwen4-35B-A3B-oQ2e-mtp
-- Herramienta de cuantización oQe (oMLX): https://github.com/jundot/omlx
+- Herramienta de cuantización oQe: https://github.com/jundot/omlx
 - Repositorio del autor: https://github.com/albertstarfield
-- Licencia: https://huggingface.co/albertstarfield/LittleFluffyOwl-58B/blob/main/LICENSE
-- Documentación de especificaciones: README-specs.md (en el repo)
-- Documentación de memoria: README-memory.md (en el repo)
-- Documentación de ajustes: README-settings.md (en el repo)
-- Documentación de arquitectura: README-architecture.md (en el repo)
-- Documentación de tuning: README-tuning.md (en el repo)
-- Historial y notas: LORE.md (en el repo)
+- Papers referenciados en los tags (arXiv): 2611.21885, 2611.29513, 2611.34612, 2604.15804, 2505.09388, 2412.06464, 2605.22791, 2502.11089, 2505.06708, 2404.19737, 2502.02789, 2603.02631, 2502.20766, 2603.06199, 2608.19758, 2609.01925, 2503.16428, 2311.04934, 2410.08391, 2403.05175, 2502.07728, 2305.14314, 1411.4166, 2202.05262, 2210.07229, 1612.00796, 1904.09751, 1908.04319

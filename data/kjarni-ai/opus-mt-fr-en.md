@@ -2,89 +2,96 @@
 
 ## Resumen
 
-opus-mt-fr-en es un modelo de traducción automática francés-inglés empaquetado por kjarni-ai para su ejecución local mediante Kjarni, una librería nativa que no requiere entorno Python, servidor ni servicio en la nube. No se trata de un modelo nuevo: los pesos de traducción son los del Helsinki-NLP/opus-mt-fr-en original, desarrollado por el grupo de investigación en tecnología del lenguaje de la Universidad de Helsinki, y solo cambia el formato de distribución.
+`kjarni-ai/opus-mt-fr-en` es un empaquetado del modelo de traducción automática `Helsinki-NLP/opus-mt-fr-en`, desarrollado originalmente por el Language Technology Research Group de la Universidad de Helsinki dentro del proyecto OPUS-MT. El modelo traduce de francés a inglés y está construido sobre la arquitectura Marian NMT, una arquitectura transformer encoder-decoder específicamente diseñada para traducción automática neuronal. Cuenta con 75.193.466 parámetros y un tamaño de repositorio de 0,3 GB.
 
-El modelo resuelve la traducción unidireccional fr→en en entornos donde no se quiere depender de infraestructura Python ni de APIs externas, ofreciendo una única librería nativa con bindings para Python, Rust, C#, C++ y Go. Con 75,19 millones de parámetros y un repositorio de 0,3 GB, está pensado para integrarse en aplicaciones de escritorio, servicios embebidos o pipelines ligeros.
+La relevancia de este repositorio no reside en el modelo en sí (los pesos son idénticos al original), sino en el reempaquetado para el runtime Kjarni, que permite ejecutar la traducción de forma local sin necesidad de Python, servidor ni servicio en la nube. El autor ha convertido los pesos a safetensors, ha eliminado la duplicación del embedding compartido y ha unificado los dos tokenizadores SentencePiece en un único `tokenizer.json`. Todo ello mantiene la licencia Apache 2.0 del modelo original.
 
-Su relevancia actual reside en la portabilidad: el empaquetado convierte los dos tokenizadores SentencePiece originales en un único `tokenizer.json` y almacena los pesos en safetensors compartiendo una sola vez el embedding compartido, lo que reduce el tamaño y simplifica el despliegue. La licencia Apache 2.0 y la ausencia de dependencias pesadas lo hacen atractivo para productos que necesitan traducción local fiable.
+Este modelo está pensado para desarrolladores que necesitan traducción fr→en embebida en aplicaciones nativas (Rust, C++, C#, Go, Python) con una única librería y sin dependencias de infraestructura pesada. Es una dirección única: para en→fr existe el repositorio hermano `opus-mt-en-fr`.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Marian (transformer encoder-decoder) |
+| Arquitectura | Marian NMT (transformer encoder-decoder) |
 | Parámetros totales | 75.193.466 |
-| Parámetros activos | no aplica (no es MoE) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos en safetensors; el empaquetado no documenta cuantizaciones) |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | fr (origen), en (destino) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Librería de ejecución | kjarni (>= 0.8.9) |
+| Tamaño del repositorio | 0,3 GB |
+| Modelo base | Helsinki-NLP/opus-mt-fr-en |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es Marian, un transformer encoder-decoder diseñado específicamente para traducción automática neuronal, tal como se describe en el paper OPUS-MT de Tiedemann y Thottingal (EAMT 2020). El modelo es unidireccional: traduce exclusivamente de francés a inglés, y para la dirección inversa existe un modelo separado (opus-mt-en-fr).
+El modelo subyacente es Marian NMT, una arquitectura transformer encoder-decoder desarrollada por el equipo de Helsinki-NLP y descrita en el paper de OPUS-MT presentado en EAMT 2020. Está especializada en traducción automática y entrena sobre corpus paralelos del proyecto OPUS. Los detalles concretos sobre número de tokens de entrenamiento, composición del dataset y uso de RLHF o DPO no están disponibles en la información proporcionada; deben consultarse en la model card original de `Helsinki-NLP/opus-mt-fr-en`.
 
-El entrenamiento y la evaluación corresponden íntegramente al modelo original de Helsinki-NLP; el repositorio de kjarni-ai no aporta información sobre el número de tokens, la composición del dataset ni si hubo ajuste por RLHF o DPO. La única modificación documentada es de empaquetado: los pesos se guardan en safetensors con el embedding compartido almacenado una sola vez, y los dos tokenizadores SentencePiece se convierten en un único `tokenizer.json`. El autor indica que, sobre 10 frases de prueba, la salida en CPU y GPU coincide palabra por palabra con transformers ejecutando el modelo original, tanto con beam search propio del modelo como con decodificación greedy.
+El empaquetado de Kjarni introduce dos cambios técnicos respecto al original: (1) los pesos se almacenan en safetensors con el embedding compartido guardado una sola vez en lugar de duplicado, y (2) los dos tokenizadores SentencePiece se convierten en un único `tokenizer.json`. Según el autor, en 10 frases de prueba la salida de Kjarni en CPU y GPU coincide palabra por palabra con transformers ejecutando el modelo original, tanto con beam search propio del modelo como con decodificación greedy.
 
 ## Capacidades
 
-- Traducción de texto francés a inglés, en una sola dirección.
-- Ejecución local sin runtime de Python, servidor ni servicio en la nube, mediante la librería nativa Kjarni.
-- API disponible en Python, Rust, C#, C++ (C++23) y Go, además de interfaz de línea de comandos.
-- Descarga diferida del modelo (aproximadamente 300 MB) en el primer uso.
-- Decodificación con beam search propio del modelo o greedy, según la configuración.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
+- Traducción de texto de francés a inglés en una única dirección.
+- Ejecución local sin Python, servidor ni servicio en la nube.
+- API nativa en múltiples lenguajes: Python, Rust, C# (C++23), Go y línea de comandos.
+- Beam search propio del modelo y decodificación greedy.
+- Salida equivalente palabra por palabra a transformers sobre el modelo original (verificado en 10 frases de prueba).
+- No soporta tool calling, agentes, visión, audio ni razonamiento multi-step.
+- Capacidad multilingüe limitada a un par de idiomas (fr→en).
 
 ## Casos de uso
 
-- Traducción de documentación técnica: integrado en un pipeline de publicación que convierte documentación en francés a inglés antes de publicarla, aprovechando la ejecución local y la licencia Apache 2.0.
-- Aplicaciones de escritorio multilingües: un editor o cliente de correo puede incorporar traducción fr→en embebida mediante el binding de C# o C++ sin empaquetar un intérprete de Python.
-- Servicios backend en Rust o Go: microservicios que traducen contenido generado por usuarios en tiempo real usando la librería nativa, con menor huella de despliegue que una pila de transformers.
-- Procesamiento por lotes de corpus: traducción masiva de textos franceses a inglés en scripts de CLI (`kjarni translate`) para preparación de datasets o análisis de contenido.
-- Herramientas de soporte al cliente: traducción de mensajes entrantes en francés a inglés para que un agente o un sistema de ticketing los procese, manteniendo los datos en la infraestructura propia.
-- Aplicaciones offline o con requisitos de privacidad: entornos sin conectividad o con restricciones para enviar texto a servicios cloud, donde el modelo se ejecuta íntegramente en la máquina local.
-- Prototipado rápido en Python: uso del paquete `kjarni` para validar flujos de traducción sin instalar torch ni gestionar entornos virtuales complejos.
+- Traducción embebida en aplicaciones de escritorio: integrar la traducción fr→en dentro de una app nativa en Rust, C# o C++ mediante la librería Kjarni, sin empaquetar un runtime de Python ni depender de una API externa.
+- Procesamiento por lotes de documentación francófona: traducir corpus de documentos, manuales o artículos al inglés con un binario de línea de comandos (`kjarni translate`), adecuado para pipelines de preprocesamiento.
+- Traducción en el borde (edge) o en entornos sin conectividad: al ejecutarse localmente con un modelo de ~300 MB, puede desplegarse en máquinas aisladas o con restricciones de red donde no es viable llamar a un servicio en la nube.
+- Localización de contenido web o de producto: traducir cadenas de interfaz, textos de marketing o fichas de producto del francés al inglés dentro del propio flujo de build.
+- Traducción en herramientas de desarrollo: integrar la API de Kjarni en un plugin o extensión (por ejemplo, para IDE o editores) que traduzca comentarios y documentación en francés.
+- Procesamiento de correspondencia o soporte en francés: traducir tickets, correos o mensajes de clientes francófonos a inglés para su triaje por equipos que trabajan en inglés.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio remite a la model card original de Helsinki-NLP/opus-mt-fr-en para datos de entrenamiento, benchmarks y limitaciones, pero no reproduce métricas (BLEU, COMET u otras) en esta ficha.
+No se han publicado resultados de benchmarks en la información disponible. La model card del empaquetado solo reporta una verificación de equivalencia funcional: en 10 frases de prueba, la salida coincide palabra por palabra con transformers ejecutando el modelo original, tanto con beam search como con decodificación greedy. Para métricas de calidad de traducción (BLEU, chrF, etc.) debe consultarse la model card original de `Helsinki-NLP/opus-mt-fr-en`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 75,19 millones de parámetros; en fp32 ocupa aproximadamente 300 MB de pesos, por lo que la VRAM necesaria es muy reducida (del orden de cientos de MB incluyendo activaciones y buffers).
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria libre es suficiente; no requiere A100 ni H100. Una RTX 4090 o GPUs de gama media-baja son más que suficientes.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna e incluso en iGPU con memoria compartida.
-- Opciones de despliegue: Kjarni (CLI, Python, Rust, C#, C++, Go); el modelo original es compatible con transformers y con el ecosistema Marian, aunque este empaquetado concreto está orientado a Kjarni.
-- Latencia y throughput estimados: no disponibles. El autor solo documenta coincidencia de salida con transformers en 10 frases de prueba, sin cifras de rendimiento.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 75,2 M de parámetros y pesos en safetensors, el modelo ocupa aproximadamente 0,3 GB en disco, por lo que la huella en memoria es muy reducida.
+- GPU recomendadas: no disponible. El autor indica que la salida en CPU y GPU coincide con transformers, pero no especifica modelos de GPU concretos.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU consumer moderna dada la baja huella de memoria, aunque no se detallan modelos concretos.
+- Opciones de despliegue: runtime Kjarni (librería nativa) con bindings para Python, Rust, C#, C++ y Go, además de la CLI `kjarni translate`. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato / despliegue |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato / runtime |
 |---|---|---|---|---|---|
-| kjarni-ai/opus-mt-fr-en | 75,19 M | no disponible | fr→en | Apache 2.0 | safetensors, Kjarni |
-| Helsinki-NLP/opus-mt-fr-en | 75,19 M (mismos pesos) | no disponible | fr→en | Apache 2.0 | PyTorch/transformers |
-| kjarni-ai/opus-mt-en-fr | no disponible en esta ficha | no disponible | en→fr | Apache 2.0 (según repositorio hermano) | safetensors, Kjarni |
+| kjarni-ai/opus-mt-fr-en | 75,2 M | no disponible | fr→en | Apache 2.0 | safetensors / Kjarni |
+| Helsinki-NLP/opus-mt-fr-en | no disponible en la información | no disponible | fr→en | Apache 2.0 | PyTorch / transformers |
+| kjarni-ai/opus-mt-en-fr | no disponible en la información | no disponible | en→fr | Apache 2.0 (según repositorio hermano) | safetensors / Kjarni |
 
-La comparación directa con el modelo original de Helsinki-NLP es la más relevante: comparten pesos idénticos y licencia, y difieren únicamente en el empaquetado y el runtime de ejecución. No se dispone de datos de benchmarks para comparar rendimiento de traducción con otras alternativas.
+La comparación directa más relevante es con el modelo original de Helsinki-NLP, del que este repositorio es un reempaquetado con pesos idénticos. La diferencia está en el runtime y el formato: Kjarni evita la dependencia de Python y transformers, mientras que el original se distribuye para su uso con la librería transformers.
 
 ## Limitaciones y advertencias
 
-- Modelo unidireccional: solo traduce de francés a inglés; para la dirección inversa hay que usar el modelo opus-mt-en-fr.
-- No es un modelo nuevo: cualquier limitación del Helsinki-NLP/opus-mt-fr-en original (sesgos, calidad en dominios específicos, cobertura léxica) se hereda íntegramente.
-- Riesgo de alucinación y errores de traducción en textos ambiguos, jerga, dominios muy técnicos o frases con estructura atípica, propio de los sistemas de traducción neuronal.
-- Longitud de contexto no documentada en esta ficha; no se debe asumir una ventana larga para documentos extensos sin verificar el comportamiento del modelo original.
-- Solo cubre el par fr-en; no ofrece capacidades multilingües adicionales.
-- Requiere Kjarni 0.8.9 o posterior; el empaquetado está ligado a ese ecosistema y no se distribuye como checkpoint estándar de transformers en este repositorio.
-- Licencia Apache 2.0 permite uso comercial, pero el autor aclara que Kjarni y este empaquetado no están afiliados ni respaldados por la Universidad de Helsinki.
-- No hay datos publicados de benchmarks ni de rendimiento en esta información; conviene evaluar la calidad en el dominio concreto antes de usarlo en producción.
+- Traducción en una sola dirección: solo fr→en; para en→fr hay que usar el repositorio hermano `opus-mt-en-fr`.
+- No es un modelo nuevo: los pesos son idénticos a `Helsinki-NLP/opus-mt-fr-en`; las limitaciones de calidad, sesgos y datos de entrenamiento del original aplican íntegramente.
+- Sesgos conocidos: no disponible en la información proporcionada; deben consultarse en la model card original.
+- Riesgo de alucinación: no cuantificado en la información disponible; como todo modelo de traducción neuronal, puede producir traducciones fluidas pero incorrectas en dominios especializados o con terminología técnica.
+- Limitaciones de contexto o idioma: no se especifica la longitud máxima de contexto; el modelo solo cubre el par fr→en.
+- Requiere Kjarni 0.8.9 o posterior; no es compatible con transformers directamente en este formato.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar los términos del modelo original y la atribución a la Universidad de Helsinki.
+- El autor declara no estar afiliado ni respaldado por la Universidad de Helsinki.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/kjarni-ai/opus-mt-fr-en
+- Repositorio Hugging Face: https://huggingface.co/kjarni-ai/opus-mt-fr-en
 - Modelo original: https://huggingface.co/Helsinki-NLP/opus-mt-fr-en
-- Modelo inverso (en→fr): https://huggingface.co/kjarni-ai/opus-mt-en-fr
+- Repositorio hermano en→fr: https://huggingface.co/kjarni-ai/opus-mt-en-fr
 - Documentación de Kjarni: https://kjarni.ai
-- Paper OPUS-MT (EAMT 2020): https://aclanthology.org/2020.eamt-1.61/
-- Repositorio de transformers: https://github.com/huggingface/transformers
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Instalación de Kjarni (script): https://kjarni.ai/install.sh
+- Instalación de Kjarni (Windows): https://kjarni.ai/install.ps1
+- Repositorio Kjarni en GitHub: https://github.com/kjarni-ai/kjarni
+- Releases de Kjarni (headers y librerías): https://github.com/kjarni-ai/kjarni/releases/latest
+- Bindings Go: https://github.com/kjarni-ai/kjarni-go
+- transformers: https://github.com/huggingface/transformers
+- Paper OPUS-MT (EAMT 2020): Tiedemann, J. y Thottingal, S. (2020), Proceedings of the 22nd Annual Conference of the European Association for Machine Translation, Lisboa.

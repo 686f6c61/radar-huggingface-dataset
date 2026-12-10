@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Gastroenterology Chandler | GI Doctor in Mesa, AZ | AZ Gastro Care",
-      "url": "https://azgastrocare.com/",
-      "snippet": "Our board-certified gastroenterologists in Chandler, Mesa & Gilbert, AZ, provide exceptional care in a comfortable and supportive …"
-    },
-    {
-      "title": "Qwen/Qwen2.5-0.5B · Hugging Face",
-      "url": "https://huggingface.co/Qwen/Qwen2.5-0.5B",
-      "snippet": "Instructions to use Qwen/Qwen2.5-0.5B with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "Office Locations | Mesa, Chandler & Gilbert | AZ Gastro Care",
-      "url": "https://azgastrocare.com/locations/",
-      "snippet": "Learn more about our offices at AZ Gastro Care. Contact us today for more information."
-    },
-    {
-      "title": "Qwen2.5 - a Qwen Collection - Hugging Face",
-      "url": "https://huggingface.co/collections/Qwen/qwen25",
-      "snippet": "Qwen2.5 language models, including pretrained and instruction-tuned models of 7 sizes, including 0.5B, 1.5B, 3B, 7B, 14B, 32B, and 72B."
-    },
-    {
-      "title": "Az Gastro Care",
-      "url": "https://www.yelp.com/biz/az-gastro-care-mesa?msockid=33efcf0903736ca5367ed8c602926d45",
-      "snippet": "30 reviews of AZ GASTRO CARE \"Staff very efficient and welcoming. PAs and nurses very comforting and easy to talk to.\""
-    }
-  ]
+  "sources": []
 }

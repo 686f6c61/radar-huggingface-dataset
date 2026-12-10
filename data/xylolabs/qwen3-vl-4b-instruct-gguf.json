@@ -25,7 +25,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 4905,
+  "downloads_30d": 4932,
   "trending_score": 0,
   "parameters": 4022468096,
   "parameters_human": "4.02B",
@@ -45,11 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Recommended Models - Infersec",
-      "url": "https://infersec.ai/recommended-models",
-      "snippet": "LFM3-VL-2B-GGUF. LiquidAI. 4 GB VRAM. 2BQ4_K_MGGUF1.0 GB. The vision member ... Qwen3-Coder-30B-A3B-Instruct-GGUF. unsloth. 24 GB VRAM. 30BQ5_K_MGGUF20.2 GB."
-    }
-  ]
+  "sources": []
 }

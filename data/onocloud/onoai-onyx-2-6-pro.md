@@ -2,51 +2,55 @@
 
 ## Resumen
 
-OnoAI Onyx 2.6 Pro es un ajuste fino (finetune) del modelo multimodal Qwen2.5-VL-7B-Instruct, publicado por el usuario onocloud bajo licencia Apache 2.0. Se trata de un modelo de tipo image-text-to-text, es decir, acepta imagenes y texto como entrada y genera texto como salida. El modelo parte de la version cuantizada en 4 bits publicada por Unsloth (unsloth/Qwen2.5-VL-7B-Instruct-bnb-4bit) y fue entrenado con la libreria Unsloth y TRL de Hugging Face, lo que el autor describe como un entrenamiento "2x mas rapido".
+OnoAI Onyx 2.6 Pro es un modelo multimodal de tipo imagen-texto-a-texto desarrollado por onocloud, un actor orientado a lo que denomina "IA soberana". Se construye mediante ajuste fino supervisado sobre el modelo base unsloth/Qwen2.5-VL-7B-Instruct-bnb-4bit, es decir, una variante cuantizada a 4 bits del Qwen2.5-VL-7B-Instruct de Alibaba. El resultado es un modelo de aproximadamente 8.290 millones de parametros en formato safetensors que hereda la arquitectura transformer con vision encoder de la familia Qwen2.5-VL.
 
-La relevancia de esta ficha es limitada: el repositorio no incluye informacion sobre el dataset de entrenamiento, el proceso de ajuste, los hiperparametros ni resultados de evaluacion. La model card es practicamente la plantilla por defecto que genera Unsloth al subir un modelo ajustado, sin documentacion tecnica adicional. El tamano del repositorio aparece como 0.0 GB, lo que sugiere que los pesos podrian no estar subidos o que la informacion esta incompleta en el momento de la consulta.
+El modelo esta especializado en OCR en arabe y en conversacion multimodal, con etiquetas que declaran soporte para arabe e ingles. Su relevancia actual radica en la combinacion de una licencia propia (onocloud-sovereign-license) con acceso restringido, lo que lo situa en el espacio de modelos "soberanos" pensados para despliegues controlados y no para uso abierto general.
 
-Por todo ello, esta ficha recoge los datos disponibles y marca explicitamente como "no disponible" todo aquello que el autor no ha documentado. Se recomienda precaucion antes de usar este modelo en produccion.
+La ficha se basa exclusivamente en los metadatos publicados en Hugging Face; no se dispone de model card detallada, datos de entrenamiento ni resultados de benchmarks, por lo que multiples apartados se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (qwen2_5_vl), vision-language model |
-| Parametros totales | 7B (heredados del modelo base Qwen2.5-VL-7B-Instruct) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-VL-7B soporta hasta 128K tokens, pero el autor no lo confirma para este finetune) |
-| Tipos de cuantizacion | El modelo base de partida esta en 4 bits (bnb-4bit); el autor no especifica el formato de cuantizacion de los pesos finales |
-| Idiomas soportados | en (segun la model card) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (segun los tags del repositorio) |
+| Arquitectura | Transformer multimodal (vision-language), derivada de Qwen2.5-VL |
+| Parametros totales | 8.292.166.656 (aprox. 8,29 mil millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Modelo base en bnb-4bit; pesos publicados en safetensors (precision no especificada) |
+| Idiomas soportados | Arabe (ar) e ingles (en) segun tags; el campo de idiomas declara solo "en" |
+| Licencia | onocloud-sovereign-license (license:other) |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 16,6 GB |
+| Modalidad | Imagen + texto a texto (image-text-to-text) |
+| Acceso | Restringido (gated), requiere aceptar condiciones |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen2.5-VL-7B-Instruct, un transformer multimodal con un codificador visual y un decodificador de lenguaje, disenado para tareas de image-text-to-text. El ajuste fino se realizo sobre la version cuantizada en 4 bits de Unsloth, lo que implica que el entrenamiento partio de pesos ya comprimidos.
+El modelo se apoya en Qwen2.5-VL-7B-Instruct, un transformer decoder-only con un encoder visual integrado que procesa imagenes y texto de forma conjunta. La variante base empleada es la version cuantizada a 4 bits publicada por unsloth, lo que reduce el peso del punto de partida y facilita el ajuste fino con recursos limitados. Sobre esa base, onocloud aplica un ajuste fino supervisado (SFT) orientado a conversacion y OCR en arabe, segun indican las etiquetas del repositorio.
 
-El autor no documenta el numero de tokens de entrenamiento, la composicion del dataset, si hubo RLHF o DPO, ni los hiperparametros utilizados. La unica informacion tecnica es que se emplearon Unsloth y TRL, y que el entrenamiento fue "2x mas rapido" gracias a Unsloth. No se describen innovaciones tecnicas adicionales ni cambios en la arquitectura respecto al modelo base.
+No se dispone de informacion publica sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.). Tampoco se detalla si el ajuste fino congela el encoder visual o entrena el modelo completo. Todos estos extremos deben considerarse no disponibles a partir de la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto a partir de entradas multimodales (imagen + texto).
-- Comprension de imagenes y respuesta en lenguaje natural (image-text-to-text).
-- Capacidades heredadas del modelo base Qwen2.5-VL-7B-Instruct, aunque el autor no las detalla ni confirma que se conserven tras el finetune.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional multi-turno en ingles y arabe.
+- Comprension de imagenes y texto combinados (image-text-to-text).
+- OCR en arabe, capacidad destacada explicitamente en las etiquetas del modelo.
+- Razonamiento visual basico heredado de Qwen2.5-VL (descripcion de imagenes, extraccion de informacion).
+- Soporte de conversacion (tag "conversational").
+- Capacidades multilingues limitadas a arabe e ingles segun la informacion disponible.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: la model card solo declara ingles (en).
-- Capacidades especiales (thinking mode, vision, audio): vision confirmada por el pipeline image-text-to-text; el resto no disponible.
+- Modo thinking, audio u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Descripcion de imagenes: el modelo puede recibir una imagen y generar una descripcion textual, aprovechando su pipeline image-text-to-text.
-- Extraccion de informacion de documentos escaneados: al ser un modelo vision-lenguaje, podria procesar capturas o fotos de documentos y devolver texto estructurado, aunque el autor no documenta fine-tuning especifico para OCR.
-- Asistencia en tareas de vision por computador asistida: preguntas y respuestas sobre el contenido de una imagen en un contexto conversacional.
-- Prototipado rapido de aplicaciones multimodales: al estar disponible en formato transformers y safetensors, puede integrarse en pipelines de Hugging Face con TGI.
-- Experimentacion e investigacion: util como punto de partida para comparar finetunes sobre Qwen2.5-VL-7B.
-- Despliegue en entornos con recursos limitados: al derivar de una version en 4 bits, podria ejecutarse en GPUs de gama consumer, aunque el autor no confirma los requisitos.
-
-Nota: dado que el autor no documenta el dataset de entrenamiento ni las capacidades resultantes, estos casos son hipoteticos y deben validarse empiricamente antes de usarse en produccion.
+- Digitalizacion de documentos en arabe: el modelo puede procesar imagenes de formularios, facturas o documentos escaneados y extraer texto mediante OCR en arabe, aprovechando su ajuste especifico para esa tarea.
+- Atencion al cliente en arabe e ingles: al ser un modelo conversacional multimodal, puede gestionar dialogos multi-turno y responder a consultas que incluyan capturas de pantalla o imagenes adjuntas.
+- Extraccion de datos de imagenes en flujos administrativos: lectura de documentos oficiales, recibos o identificaciones para poblar sistemas internos, usando la capacidad image-text-to-text.
+- Asistentes de accesibilidad: descripcion de imagenes y lectura de contenido visual para usuarios araboparlantes, combinando vision y generacion de texto.
+- Procesamiento de correspondencia escaneada: clasificacion y resumen de cartas o correos digitalizados en arabe, integrable en pipelines de gestion documental.
+- Moderacion y analisis de contenido visual con texto: revision de imagenes que contienen texto en arabe para detectar contenido relevante, apoyandose en OCR y comprension visual.
+- Prototipos de IA soberana en despliegues controlados: al estar bajo licencia propia y acceso restringido, encaja en entornos donde se exige control sobre el proveedor y las condiciones de uso.
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +58,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia, un modelo de 7B en 4 bits suele requerir en torno a 5-6 GB de VRAM para los pesos, mas overhead de contexto y del codificador visual; en FP16 serian aproximadamente 14-16 GB.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, cabria esperar compatibilidad con GPUs consumer de 8-12 GB (RTX 3060, RTX 4060 Ti, RTX 4070) en cuantizacion 4 bits, y con A100/H100 para despliegues en FP16, pero el autor no lo confirma.
-- Cabe en consumer GPU: probablemente si en cuantizacion 4 bits, segun el tamano del modelo base; no confirmado por el autor.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag), y potencialmente llama.cpp/Ollama si se generan cuantizaciones GGUF (no disponibles en el repositorio).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: al tratarse de un modelo de aprox. 8,29 mil millones de parametros, en precision bf16/fp16 requiere del orden de 16-17 GB de VRAM solo para pesos; en cuantizacion 8 bits alrededor de 8-9 GB y en 4 bits alrededor de 4-5 GB, mas overhead de KV cache y del encoder visual. Estas cifras son estimaciones tecnicas, no datos publicados por el autor.
+- GPU recomendadas: A100 (40/80 GB), H100, L40S o RTX A6000 para despliegues en produccion con contexto amplio.
+- GPU de consumo: cabe en RTX 4090 (24 GB) en bf16 y en GPUs de 8-16 GB si se emplean cuantizaciones de 4 u 8 bits.
+- Opciones de despliegue: transformers (libreria declarada), y por herencia de la familia Qwen2.5-VL, previsiblemente vLLM, TGI y llama.cpp/GGUF si se generan dichos formatos; no confirmado por el autor.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| onocloud/onoai-onyx-2.6-pro | 7B | no disponible | Apache 2.0 | Hugging Face |
-| Qwen2.5-VL-7B-Instruct | 7B | hasta 128K (segun documentacion del modelo base) | Apache 2.0 | Hugging Face |
-| unsloth/Qwen2.5-VL-7B-Instruct-bnb-4bit | 7B (4 bits) | hasta 128K (heredado) | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Acceso |
+|---|---|---|---|---|---|
+| OnoAI Onyx 2.6 Pro | ~8,29 B | No disponible | Imagen+texto | onocloud-sovereign-license | Restringido |
+| Qwen2.5-VL-7B-Instruct | ~8,3 B | 128K (segun model card de Qwen) | Imagen+texto | Apache 2.0 (Qwen) | Abierto |
+| InternVL2.5-8B | ~8 B | No disponible en esta ficha | Imagen+texto | Licencia propia | Abierto |
+| Llama 3.2 11B Vision | ~11 B | 128K (segun model card) | Imagen+texto | Llama license | Abierto |
 
-El rendimiento comparado no esta disponible porque el autor no publica benchmarks. La comparativa se limita a parametros, licencia y disponibilidad.
+Nota: los datos de los modelos comparativos se incluyen como referencia de categoria; no se dispone de resultados de benchmarks del modelo de onocloud para comparar rendimiento de forma cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion sobre el dataset de entrenamiento, lo que impide evaluar sesgos introducidos por el finetune.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no cuantificado por el autor.
-- Idiomas declarados: solo ingles (en), lo que limita su uso en castellano u otros idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero al derivar de Qwen2.5-VL conviene revisar las condiciones del modelo base.
-- El repositorio aparece con tamano 0.0 GB, lo que sugiere que los pesos podrian no estar disponibles o que la informacion esta incompleta; verificar antes de descargar.
-- El finetune parte de una version cuantizada en 4 bits, lo que puede degradar la calidad respecto al modelo base en FP16.
-- Sin resultados de benchmarks ni validacion independiente; no recomendable para produccion sin evaluacion previa.
-- Cero descargas y cero likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que limita su uso y distribucion.
+- Licencia onocloud-sovereign-license: es una licencia propia distinta de las licencias abiertas habituales; deben revisarse los terminos exactos antes de cualquier uso comercial.
+- Idiomas: el soporte declarado se limita a arabe e ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Contexto: no se ha publicado la longitud de contexto efectiva, lo que dificulta planificar cargas con documentos largos.
+- Riesgo de alucinacion: inherente a los modelos generativos; en tareas de OCR y extraccion de datos conviene validar la salida.
+- Sesgos: no se dispone de informacion sobre evaluaciones de sesgo o seguridad.
+- Base cuantizada a 4 bits: al partir de una variante bnb-4bit, la precision numerica del ajuste puede diferir de la del modelo original en bf16.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento frente a alternativas.
+- Escasa documentacion: la ausencia de model card detallada complica la evaluacion en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/onocloud/onoai-onyx-2.6-pro
-- Modelo base (Unsloth, 4 bits): https://huggingface.co/unsloth/Qwen2.5-VL-7B-Instruct-bnb-4bit
-- Repositorio de Unsloth: https://github.com/unslothai/unsloth
-- Libreria TRL de Hugging Face: https://github.com/huggingface/trl
+- Hugging Face: https://huggingface.co/onocloud/onoai-onyx-2.6-pro
+- Modelo base: https://huggingface.co/unsloth/Qwen2.5-VL-7B-Instruct-bnb-4bit
+- Modelo original de referencia: https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct

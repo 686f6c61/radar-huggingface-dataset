@@ -2,97 +2,98 @@
 
 ## Resumen
 
-textcraft-qwen3.5-4b es un modelo de lenguaje especializado en la generación de programas Python que describen construcciones de Minecraft. Lo desarrolla el usuario independiente tnguyen2002 como un fine-tune completo del modelo base Qwen/Qwen3.5-4B, y su función es transformar una descripción en lenguaje natural (por ejemplo, "una cabaña medieval acogedora con tejado de paja") en un programa escrito en el DSL textcraft, que al ejecutarse produce la construcción como bloques de Minecraft Java 1.20.1 sobre una rejilla de 64×64×64.
+textcraft-qwen3.5-4b es un ajuste fino completo del modelo Qwen/Qwen3.5-4B, desarrollado por el usuario tnguyen2002, especializado en la generación de programas en un DSL (lenguaje específico de dominio) de Python que, al ejecutarse, construyen estructuras en Minecraft Java 1.20.1 sobre una rejilla de 64×64×64 bloques. El modelo recibe una descripción en lenguaje natural (por ejemplo, "una cabaña medieval acogedora con tejado de paja") y devuelve un programa corto que emplea funciones como `fill`, `walls`, `roof_gable` o `cylinder` para materializar la construcción.
 
-El modelo resuelve un problema muy concreto: la traducción de intención textual a código estructurado y ejecutable dentro de un dominio cerrado (el DSL de construcción). Para ello se ha entrenado en dos fases, SFT y DPO, partiendo de programas generados sintéticamente y filtrados por calidad. El checkpoint publicado corresponde a la tercera ronda de DPO, la mejor de las ejecutadas según el autor.
+El modelo resuelve un problema muy concreto: traducir intención creativa en texto a geometría ejecutable dentro de un sandbox, evitando que el usuario tenga que escribir el DSL a mano. Es relevante para desarrolladores de herramientas de generación procedural en videojuegos y para quienes investigan ajuste fino con DPO sobre modelos pequeños (4.539 millones de parámetros) con aplicaciones de código.
 
-Con 4.539.265.536 parámetros totales, licencia Apache 2.0 y un tamaño de repositorio de 9,1 GB en bf16, es un modelo pequeño y desplegable en hardware de consumo. Su relevancia radica en que demuestra un patrón útil: adaptar un modelo generalista de 4B a un dominio de generación de código muy específico mediante datos sintéticos y preferencias, obteniendo tasas de ejecución del 90% frente al 12% del modelo base sin entrenar.
+Arquitectura transformer heredada de Qwen3.5-4B, con 4.539.265.536 parámetros totales, pesos en bf16 (~9 GB) y licencia Apache 2.0. El checkpoint publicado es la ronda 3 de DPO (`dpo_r3`), la mejor de las ejecutadas según el autor. Solo se entrenó con prompts en inglés.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (fine-tune completo de Qwen/Qwen3.5-4B) |
-| Parámetros totales | 4.539.265.536 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el ejemplo de uso configura max_model_len=8192) |
-| Tipos de cuantización | no disponible (pesos publicados en bf16, ~9 GB) |
-| Idiomas soportados | en (solo inglés) |
-| Licencia | apache-2.0 |
+| Arquitectura | Transformer (derivada de Qwen3.5-4B) |
+| Parametros totales | 4.539.265.536 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8.192 tokens (valor usado en el ejemplo de vLLM; no se documenta el máximo nativo) |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16; existe versión MLX para Apple Silicon) |
+| Idiomas soportados | inglés |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B, un transformer de 4.539 millones de parámetros, y se ha sometido a un fine-tune completo en bf16. La arquitectura subyacente es la del modelo base; la model card no detalla innovaciones arquitectónicas propias, sino que toda la adaptación se realiza vía entrenamiento.
+El modelo parte de Qwen/Qwen3.5-4B mediante un ajuste fino completo (full fine-tune) en bf16. El entrenamiento se realizó en dos fases. Primero, SFT sobre 4.942 programas escritos por DeepSeek V4.1 Flash a partir de una taxonomía de 10.000 prompts; cada programa se ejecutó en el sandbox, pasó los filtros de calidad y obtuvo una puntuación de al menos 6/10 del juez GLM-5.3 Flash. Se entrenaron 2 épocas con tasa de aprendizaje 1e-5.
 
-El entrenamiento consta de dos fases. La primera es SFT sobre 4.942 programas escritos por DeepSeek V4.1 Flash a partir de una taxonomía de 10.000 prompts; cada programa se ejecutó en un sandbox, pasó filtros de calidad y obtuvo una puntuación mínima de 6/10 por parte de un juez GLM-5.3 Flash. Se entrenó durante 2 épocas con learning rate 1e-5. La segunda fase es DPO: el modelo muestreó varios programas por prompt, cada uno se renderizó desde 5 vistas y GLM-5.3 Flash eligió la mejor construcción de cada par; esos pares de preferencia se usaron para entrenar con DPO (learning rate 1e-6, con la herramienta Halo). El checkpoint publicado es la ronda 3 de DPO (dpo_r3).
+Después se aplicó DPO: el modelo muestreó varios programas por prompt, cada uno se renderizó desde 5 vistas y GLM-5.3 Flash eligió la mejor construcción de cada par. Los pares de preferencia se usaron para entrenar con DPO (tasa 1e-6) mediante la herramienta Halo. El checkpoint publicado corresponde a la ronda 3 de DPO. La innovación principal no está en la arquitectura, sino en el pipeline de datos: generación sintética de programas, validación por ejecución en sandbox y juicio multimodal de las construcciones renderizadas para construir preferencias.
 
 ## Capacidades
 
-- Generación de código Python en el DSL textcraft, con primitivas como `fill`, `walls`, `roof_gable` y `cylinder`.
-- Traducción de descripciones textuales de construcciones a programas ejecutables sobre una rejilla de 64×64×64 bloques.
-- Generación de construcciones en tres tamaños: small (16 bloques de arista), medium (32) y large (64).
-- Producción de código dentro de un único bloque ```python, conforme al formato de prompt del autor.
-- Generación de múltiples candidatos por prompt (el autor recomienda muestrear 3 y filtrar).
-- Capacidad multimodal heredada del modelo base (tag image-text-to-text), aunque no se documenta su uso en esta ficha.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
-- Solo se ha entrenado con prompts en inglés.
+- Generación de código en el DSL de textcraft (10 funciones: `fill`, `walls`, `roof_gable`, `cylinder`, etc.) a partir de descripciones en lenguaje natural.
+- Traducción de intención creativa (estilo, materiales, forma) a geometría ejecutable en una rejilla de 64×64×64 bloques.
+- Generación de programas largos (~5.000–6.000 caracteres) en un único bloque ```python.
+- Ajuste al tamaño solicitado mediante la restricción explícita en el prompt (`small` 16, `medium` 32, `large` 64 bloques de arista).
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso más allá de la generación del programa.
+- Capacidad multilingüe limitada al inglés (solo se entrenó con prompts en inglés).
+- Modo thinking desactivado en el formato de prompt recomendado.
 
 ## Casos de uso
 
-- Generación de construcciones en el juego: el comando `/build` del mod integrado en el repositorio usa el modelo para convertir una petición del jugador en una construcción colocada en el mundo, muestreando 3 candidatos y quedándose con el que pasa los filtros.
-- Herramienta de autoría para creadores de contenido: un creador describe una estructura ("torre de vigilancia de piedra con tejado de madera") y obtiene el programa DSL que puede editar y reutilizar en sus propios mapas.
-- Generación de datasets de construcción: al ser determinista en formato y ejecutable, sirve para producir lotes de construcciones etiquetadas por prompt para entrenar o evaluar otros modelos del dominio.
-- Prototipado rápido de assets para mods: el programa generado se ejecuta con el executor del repositorio y produce bloques, paleta y errores, integrándose en pipelines de generación de mapas.
-- Investigación en generación de código estructurado: es un caso de estudio de fine-tune con SFT + DPO sobre un DSL cerrado, útil para replicar la metodología en otros dominios de código.
-- Despliegue local en Apple Silicon: existe una versión MLX (textcraft-qwen3.5-4b-mlx) que permite ejecutar el modelo en portátiles y equipos de sobremesa con chip Apple, sin GPU dedicada.
-- Servicio de inferencia con vLLM: el ejemplo oficial usa vLLM con max_model_len=8192, lo que permite servir peticiones concurrentes en una sola GPU para aplicaciones de generación de construcciones bajo demanda.
+- Generación de construcciones en Minecraft para jugadores: el usuario describe lo que quiere y el modelo produce el programa que el mod ejecuta con el comando `/build`, eliminando la necesidad de aprender el DSL.
+- Herramientas de generación procedural en videojuegos: integración del modelo en un pipeline que convierte descripciones de nivel o decorado en geometría de bloques, aprovechando que la salida es código ejecutable y verificable.
+- Investigación en ajuste fino con DPO sobre dominios restringidos: el pipeline SFT + DPO con validación por ejecución y juicio multimodal sirve como plantilla reproducible para otros DSL.
+- Evaluación de modelos pequeños en tareas de código estructurado: con 4.539 millones de parámetros y una ventana de 8.192 tokens, es un banco de pruebas asequible para estudiar la relación entre tamaño y calidad de código generado.
+- Docencia y demostraciones de text-to-3D en entornos sandbox: la rejilla de 64×64×64 y el ejecutor aislado permiten mostrar el ciclo completo texto → programa → geometría sin infraestructura pesada.
+- Generación de variantes de una misma construcción: el muestreo de 3 candidatos con temperatura 1.0 y min_p 0.05 permite obtener alternativas de un mismo prompt y seleccionar la que pase los filtros de calidad.
+- Integración con la versión MLX en Apple Silicon para prototipado local en portátiles Mac, sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 300 prompts reservados (temperatura 1.0, min_p 0.05, hasta 6.144 tokens):
+Resultados sobre 300 prompts reservados (temperatura 1.0, min_p 0.05, hasta 6.144 tokens):
 
 | Modelo | Ejecuta | Pasa filtros de calidad | Tasa de victoria vs SFT (juez GLM-5.3 Flash) | Tasa de victoria vs SFT (árbitro Qwen3.8-27B) |
 |---|---|---|---|---|
 | Qwen3.5-4B sin entrenar (100 prompts) | 12% | 6% | – | – |
 | SFT | 90% | 81% | – | – |
-| textcraft-qwen3.5-4b (dpo_r3) | 90% | 81% | 59% | 63% |
+| textcraft-qwen3.5-4b (DPO r3) | 90% | 81% | 59% | 63% |
+
+El modelo sin entrenar apenas genera programas ejecutables (12%), mientras que el ajuste fino eleva la tasa de ejecución al 90% y la de paso de filtros al 81%. El DPO no mejora estas métricas globales, pero sí la preferencia cualitativa de las construcciones (59% y 63% de victorias frente al checkpoint SFT).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 9 GB en bf16 (tamaño del repositorio); con cuantización a 8 bits o 4 bits se reduciría, aunque el autor no publica variantes cuantizadas.
-- GPU recomendadas: A100 o H100 para servicio con vLLM; una RTX 4090 (24 GB) es suficiente para bf16 en una sola GPU.
-- Cabe en GPU de consumo: sí, en tarjetas con al menos 10-12 GB de VRAM para bf16 con margen para el contexto; en GPUs de 8 GB requeriría cuantización no publicada oficialmente.
-- Opciones de despliegue: vLLM (ejemplo oficial), transformers; existe una versión MLX para Apple Silicon.
-- Latencia y throughput: no disponibles. El autor indica que los programas son largos (~5-6k caracteres) y recomienda permitir al menos 6.144 tokens nuevos, lo que condiciona el tiempo de generación por petición.
+- VRAM estimada en bf16: en torno a 9 GB solo para pesos, más memoria para el contexto (hasta 8.192 tokens) y caché KV; se recomienda al menos 16 GB de VRAM para inferencia cómoda.
+- GPU recomendadas: A100, H100 o L40S para despliegue con vLLM; una RTX 4090 (24 GB) es suficiente para bf16 con contexto completo.
+- Cabe en GPU de consumo: sí, en RTX 4090 y RTX 3090 (24 GB); en GPUs de 16 GB puede requerir cuantización, no documentada oficialmente.
+- Opciones de despliegue: vLLM (ejemplo oficial con `max_model_len=8192`), transformers; existe versión MLX para Apple Silicon.
+- Latencia y throughput: no disponibles en la información proporcionada. Los programas generados son largos (~5–6k caracteres), por lo que conviene reservar al menos 6.144 tokens nuevos por generación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| textcraft-qwen3.5-4b | 4.539 M | no disponible | DSL textcraft / Minecraft | apache-2.0 | Hugging Face |
-| Qwen/Qwen3.5-4B (base) | 4.539 M | no disponible | Propósito general | no disponible en la información | Hugging Face |
-| textcraft-qwen3.5-4b-mlx | 4.539 M | no disponible | Igual, formato MLX | apache-2.0 | Hugging Face |
+| textcraft-qwen3.5-4b | 4.539 M | 8.192 | texto → DSL de Minecraft | Apache 2.0 | Hugging Face, versión MLX |
+| Qwen/Qwen3.5-4B (base) | 4.539 M | no disponible | propósito general | Apache 2.0 | Hugging Face |
+| checkpoint SFT de textcraft | 4.539 M | 8.192 | texto → DSL de Minecraft | Apache 2.0 | no publicado como checkpoint independiente |
 
-No se dispone de datos de benchmarks de modelos alternativos de la misma categoría (generación de construcciones de Minecraft) en la información proporcionada.
+No se dispone de información sobre otros modelos especializados en generación de construcciones de Minecraft con los que comparar directamente.
 
 ## Limitaciones y advertencias
 
-- Las construcciones están limitadas a 64×64×64 bloques y a identificadores de bloque de Minecraft Java 1.20.1.
-- Aproximadamente 1 de cada 10 programas no se ejecuta y 1 de cada 5 no pasa los filtros de calidad; el autor recomienda muestrear varios candidatos.
-- Los programas son largos (~5-6k caracteres), por lo que hay que reservar al menos 6.144 tokens nuevos en la generación.
-- Solo se entrenó con prompts en inglés; no hay soporte documentado para otros idiomas.
-- El prompt debe seguir el formato exacto del autor (sin system prompt, thinking desactivado, un único mensaje de usuario con "Build request" y "Size limit").
-- Riesgo de alucinación: puede generar llamadas a primitivas del DSL inexistentes o parámetros fuera de rango, lo que provoca fallos de ejecución.
-- No se documentan sesgos específicos más allá de los heredados del modelo base y de los datos sintéticos de entrenamiento.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.5-4B y de los datos generados por modelos de terceros (DeepSeek, GLM) usados en el entrenamiento.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria independiente de los resultados declarados.
+- Las construcciones están limitadas a 64×64×64 bloques y a los IDs de bloque de Minecraft Java 1.20.1.
+- Aproximadamente 1 de cada 10 programas no se ejecuta y 1 de cada 5 no pasa los filtros de calidad; se recomienda muestrear varios candidatos y quedarse con uno válido.
+- Los programas son largos (~5–6k caracteres), por lo que hay que permitir al menos 6.144 tokens nuevos.
+- Solo se entrenó con prompts en inglés; el rendimiento en castellano u otros idiomas no está garantizado.
+- El modelo está vinculado a la versión del DSL del commit `ac23ff3`; la rama `main` del repositorio usa una API de dos funciones incompatible, por lo que hay que hacer checkout de ese commit para ejecutar los programas.
+- Riesgo de alucinación en nombres de funciones del DSL o en IDs de bloque no válidos, mitigado parcialmente por el ejecutor en sandbox.
+- No se documentan sesgos específicos ni evaluaciones de seguridad.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3.5-4B conserva sus propios términos, que conviene revisar.
+- Requiere desactivar el modo thinking en la plantilla de chat (`enable_thinking=False`).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tnguyen2002/textcraft-qwen3.5-4b
-- Versión MLX: https://huggingface.co/tnguyen2002/textcraft-qwen3.5-4b-mlx
-- Repositorio del proyecto (código, DSL, renderer y mod): https://github.com/tnguyen2002/textcraft
-- Especificación del DSL: https://github.com/tnguyen2002/textcraft/blob/main/dsl/spec.md
+- Versión MLX para Apple Silicon: https://huggingface.co/tnguyen2002/textcraft-qwen3.5-4b-mlx
+- Repositorio del proyecto (commit de referencia): https://github.com/tnguyen2002/textcraft/tree/ac23ff3
+- Especificación del DSL: https://github.com/tnguyen2002/textcraft/blob/ac23ff3/dsl/spec.md
+- Herramienta Halo para DPO: https://github.com/whitecircle/halo
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Herramienta Halo usada en DPO: https://github.com/whitecircle/halo

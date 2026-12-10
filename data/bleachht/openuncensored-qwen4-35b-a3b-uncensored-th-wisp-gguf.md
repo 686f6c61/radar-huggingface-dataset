@@ -1,102 +1,100 @@
 # bleachht/OpenUncensored-Qwen4-35B-A3B-Uncensored-TH-Wisp-GGUF
 
 ## Resumen
+OpenUncensored Qwen4-35B-A3B Uncensored TH-Wisp GGUF es una compilación cuantizada en formato GGUF del modelo base OpenUncensored/Qwen4-35B-A3B-Uncensored, un derivado sin capa de rechazo del Qwen4-35B-A3B de Alibaba. El autor, bleachht, parte de la cuantización Q5_K_M de bartowski y le aplica un parche en el espacio de pesos denominado Wisp, que modifica únicamente el tensor `output.weight` para corregir la generación en tailandés. El objetivo es eliminar caracteres de escrituras ajenas (hanzi, vietnamita, malayo, cirílico) que se filtran en las respuestas en tailandés, así como artefactos de tokenización BPE y fugas de cadena de pensamiento sin etiquetar tras las etiquetas think.
 
-OpenUncensored-Qwen4-35B-A3B-Uncensored-TH-Wisp-GGUF es una distribucion GGUF del modelo Qwen4-35B-A3B en su variante "uncensored" (sin capa de rechazo), a la que se ha aplicado un parche de pesos orientado a corregir la salida en tailandes. El modelo base es OpenUncensored/Qwen4-35B-A3B-Uncensored, derivado a su vez del Qwen4-35B-A3B original de Alibaba Qwen, y la cuantizacion de partida es la Q5_K_M publicada por bartowski. El autor de esta ficha, bleachht, aplica sobre ella la herramienta Wisp v3.3, que modifica exclusivamente el tensor `output.weight` para reducir artefactos de escritura foranea y fallos de tokenizacion BPE en tailandes.
+El modelo conserva la naturaleza multimodal del original mediante un proyector mmproj en bf16 que habilita entrada de imágenes, y mantiene la arquitectura MoE con 56.376.690.560 parámetros totales, de los cuales 35B corresponden a la designación comercial y 3B a los parámetros activos por token. La licencia es Apache-2.0, heredada del modelo base, y el repositorio ocupa 44,1 GB con dos ficheros principales: el GGUF Q5_K_M de 43,15 GB y el mmproj de 0,90 GB.
 
-La relevancia de esta publicacion es doble. Por un lado, demuestra un flujo de trabajo de parcheo en espacio de pesos que no requiere reentrenamiento: se entrena un detector Ridge de rango 3 sobre estados ocultos y se construye una mascara sobre los 248.320 tokens BPE del vocabulario, reescribiendo la capa de salida en Q8_0 mientras el resto de tensores se copia byte a byte. Por otro, ofrece una alternativa sobre base no censurada frente a la build tailandesa de centillex, que parte del modelo censurado.
-
-El resultado es un unico fichero GGUF de 43,15 GB pensado para ejecutarse en llama.cpp o llama-server con contexto sugerido de 256K y offload de expertos MoE segun la VRAM disponible. La licencia es Apache-2.0, heredada del modelo base, y los idiomas declarados son tailandes, ingles y chino.
+La relevancia de esta ficha radica en que documenta un caso poco habitual de parcheo en el espacio de pesos para una lengua de bajos recursos como el tailandés, con una evaluación A/B honesta sobre 10 prompts que muestra mejoras sustanciales pero no una corrección total. Es una referencia útil para quienes trabajan con modelos multilingües y necesitan entender los límites de las intervenciones heurísticas sobre los pesos de salida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), segun tags del repo y nomenclatura A3B |
-| Parametros totales | 56.376.690.560 (dato de safetensors); la nomenclatura comercial indica 35B |
-| Parametros activos | 3B (indicado por el sufijo A3B en el nombre del modelo) |
-| Longitud de contexto | 256K sugerido por el autor para el despliegue; no se detalla el contexto nativo de entrenamiento |
-| Tipos de cuantizacion | Q5_K_M (fichero distribuido); `output.weight` reescrito en Q8_0 por el parche Wisp |
-| Idiomas soportados | Tailandes (th), ingles (en), chino (zh) |
-| Licencia | Apache-2.0 (pesos); herramienta Wisp bajo MIT |
-| Formato de pesos | GGUF (fichero unico de 43.149.517.856 bytes) |
+| Arquitectura | Transformer MoE (mezcla de expertos), con proyector multimodal mmproj bf16 |
+| Parametros totales | 56.376.690.560 |
+| Parametros activos | 3B (según designación A3B del modelo base) |
+| Longitud de contexto | 256K sugeridos por el autor (no confirmado en la información disponible) |
+| Tipos de cuantizacion | Q5_K_M (fichero principal); `output.weight` reescrito como Q8_0; mmproj en bf16 |
+| Idiomas soportados | th, en, zh |
+| Licencia | Apache-2.0 (pesos); herramienta Wisp MIT |
+| Formato de pesos | GGUF (llama.cpp), con mmproj GGUF separado para visión |
+| Tamano del repositorio | 44,1 GB |
+| Fichero principal | `Bartowski-Qwen4-35B-A3B-Uncensored-Q5_K_M-th-wisp.gguf` (43.149.517.856 bytes) |
+| Fichero mmproj | `mmproj-OpenUncensored_Qwen4-35B-A3B-Uncensored-bf16.gguf` (902.822.624 bytes) |
+| Libreria | llama.cpp |
+| Pipeline | text-generation (con soporte image-text-to-text vía mmproj) |
+| Descargas | 1116 |
 
 ## Arquitectura y entrenamiento
+El modelo base es un transformer con arquitectura de mezcla de expertos (MoE) de Qwen4, con 56.376.690.560 parámetros totales y aproximadamente 3B activos por token, lo que reduce el coste computacional por inferencia frente a un modelo denso del mismo tamaño. El autor original, OpenUncensored, parte del Qwen4-35B-A3B de Alibaba y elimina la capa de rechazo para producir una variante sin censura. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en el modelo base.
 
-El modelo es un transformer con mezcla de expertos: el sufijo A3B del nombre indica 3B parametros activos por token sobre un total declarado de 35B, aunque el recuento real de safetensors asciende a 56.376.690.560 parametros. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni las fases de alineacion (RLHF, DPO) del modelo base Qwen4-35B-A3B ni de su variante uncensored.
-
-La innovacion tecnica de esta publicacion no esta en el entrenamiento sino en el post-procesado. Wisp v3.3 es un programa de parcheo en espacio de pesos que entrena un detector Ridge de forma cerrada y rango 3 para separar estados ocultos tailandeses de los de escrituras foraneas, construye una mascara sobre los 248.320 tokens BPE que bloquea scripts externos (hanzi, vietnamita, malayo/indonesio, cirilico), penaliza subpalabras que producen fallos BPE (camelCase, palabras inglesas incrustadas a mitad de silaba) y bloquea inicios de cadena de pensamiento sin etiquetar. Despues reescribe `output.weight` en Q8_0 y copia el resto de tensores sin modificacion. El parche preserva los terminos foraneos intencionados dentro de parentesis, comillas, tablas y bloques de codigo.
+La innovación técnica de esta compilación es el parche Wisp v3.3, un programa en el espacio de pesos que entrena un detector Ridge de rango 3 en forma cerrada para distinguir estados ocultos tailandeses de los extranjeros, construye una máscara sobre los 248.320 tokens BPE del vocabulario (bloqueando escrituras ajenas, penalizando subpalabras con glitch BPE, compensando palabras nativas tailandesas con norma baja y bloqueando inicios de cadena de pensamiento sin etiquetar) y reescribe `output.weight` como Q8_0 mientras copia el resto de tensores byte a byte. El parche no es un reentrenamiento, sino una edición heurística de la capa de salida, y el propio autor lo califica como tal.
 
 ## Capacidades
-
-- Generacion de texto conversacional en tailandes, ingles y chino.
-- Generacion sin capa de rechazo: el modelo base es uncensored, por lo que no aplica negativas por politica de contenido.
-- Razonamiento multi-paso con cadenas de pensamiento; el parche bloquea arranques de CoT sin etiquetar tras el cierre de las etiquetas think.
-- Soporte de conversaciones multi-turno con contexto largo (256K sugerido en despliegue).
-- Escritura en tailandes corregida: supresion de caracteres hanzi, vietnamitas, malayos e cirilicos no intencionados, y de artefactos BPE.
-- Preservacion de terminos tecnicos foraneos intencionados en contextos delimitados (parentesis, comillas, tablas, codigo).
-- Compatibilidad con runtimes GGUF: llama.cpp, llama-server y LM Studio.
-- No se documenta soporte explicito de tool calling, function calling, vision ni audio en la informacion disponible.
+- Generación de texto conversacional en tailandés, inglés y chino.
+- Razonamiento multi-paso con modo de cadena de pensamiento, con etiquetas think gestionadas por el parche para evitar fugas sin etiquetar.
+- Lectura y descripción de imágenes mediante el proyector mmproj, incluyendo OCR y seguimiento de instrucciones con imagen.
+- Generación de código y términos técnicos, con preservación de términos extranjeros intencionales dentro de paréntesis, comillas, tablas y bloques de código.
+- Corrección de artefactos de tokenización BPE en tailandés: camelCase, puntuación pegada y subpalabras inglesas a mitad de sílaba.
+- Supresión de caracteres de escrituras ajenas (hanzi, vietnamita, malayo/indonesio, cirílico) en respuestas en tailandés.
+- Compatibilidad con endpoints (tag `endpoints_compatible`) y despliegue en llama.cpp, llama-server y LM Studio.
+- Capacidad de offload de expertos MoE para ajustar el uso de memoria.
 
 ## Casos de uso
-
-- Asistencia conversacional en tailandes: el parche Wisp reduce la contaminacion por scripts foraneos y los fallos BPE, lo que hace al modelo adecuado para atencion al usuario en tailandes donde la limpieza del texto de salida es critica.
-- Generacion de contenido editorial en tailandes: redaccion de articulos y resumenes con contexto largo de 256K, aprovechando la ventana extendida para procesar documentos completos.
-- Traduccion y adaptacion entre tailandes, ingles y chino: el modelo cubre los tres idiomas declarados, con preservacion de terminos tecnicos foraneos en contextos delimitados.
-- Procesamiento de documentos tecnicos multilingues: el parche mantiene terminos ingleses intencionados dentro de tablas y bloques de codigo, lo que resulta util en documentacion tecnica con mezcla de idiomas.
-- Investigacion sobre parcheo en espacio de pesos: el repositorio documenta el flujo completo (detector Ridge, mascara de tokens, reescritura de la capa de salida) y sirve como referencia reproducible para experimentos de correccion de sesgos de script sin reentrenamiento.
-- Despliegue local en llama.cpp o LM Studio: un unico fichero GGUF de 43,15 GB con offload de expertos MoE permite ejecutar el modelo en estaciones de trabajo con VRAM limitada, ajustando el numero de capas MoE en GPU.
-- Entornos donde se requiere ausencia de capa de rechazo: el modelo base uncensored evita negativas por politica, lo que encaja en investigacion sobre seguridad de modelos o en aplicaciones creativas sin filtros.
+- Atención al cliente en tailandés: el modelo mantiene conversaciones multi-turno con contexto largo (hasta 256K sugeridos) y el parche Wisp reduce la aparición de caracteres chinos o vietnamitas que rompen la experiencia del usuario final.
+- Generación de documentación técnica bilingüe th/en: el parche preserva términos técnicos intencionales en inglés dentro de paréntesis y tablas, lo que lo hace adecuado para manuales donde la terminología extranjera es necesaria.
+- Procesamiento de imágenes con OCR en tailandés: cargando el mmproj junto al GGUF, el modelo puede leer y describir capturas, formularios o documentos escaneados, útil en digitalización de archivos administrativos.
+- Asistentes conversacionales sin restricciones de contenido: al estar construido sobre una base uncensored, es adecuado para entornos de investigación que requieren respuestas sin capa de rechazo, como estudios de sesgo o análisis de contenido sensible.
+- Traducción y adaptación de contenido th→en y en→th: el modelo maneja ambos idiomas y el parche mejora la coherencia ortográfica del tailandés generado, reduciendo la mezcla de escrituras.
+- Prototipado local en hardware de consumo: al ser un GGUF Q5_K_M con offload de expertos MoE, puede ejecutarse en estaciones de trabajo con GPU de gama alta o en configuraciones con memoria unificada, sin necesidad de infraestructura de servidor.
+- Análisis de reseñas y redes sociales en tailandés: el modelo puede clasificar y resumir texto coloquial tailandés, donde los glitches BPE son frecuentes, y el parche reduce la contaminación con subpalabras inglesas.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La unica evaluacion documentada es una prueba A/B sobre 10 prompts en tailandes, con salida exclusivamente en tailandes, comparando la base sin parchear con esta build:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la información disponible. El autor sí reporta una evaluación A/B propia sobre 10 prompts en tailandés comparando la base sin parchear con esta compilación:
 
 | Metrica | Base sin parchear | Build con parche Wisp |
 |---|---|---|
-| Prompts con artefactos de script foraneo o fallos BPE | 9 de 10 | no aplica |
-| Prompts completamente limpios (sin tokens latinos, hanzi ni otros foraneos) | no disponible | 6 de 10 |
-| Prompts con terminos ingleses intencionados preservados | no disponible | 2 de 10 |
-| Prompts con respuesta aun en ingles | no disponible | 1 de 10 |
-| Prompts con terminos de parentesco en hanzi | no disponible | 1 de 10 |
+| Prompts con artefactos de escritura ajena o glitch BPE | 9/10 | no aplica |
+| Prompts completamente limpios (sin tokens latinos, hanzi ni ajenos) | no disponible | 6/10 |
+| Prompts con términos ingleses intencionales retenidos | no disponible | 2/10 |
+| Prompts con respuesta aún en inglés | no disponible | 1/10 |
+| Prompts con términos de parentesco en hanzi retenidos | no disponible | 1/10 |
 
-El autor advierte explicitamente de que se trata de un parche heuristico en espacio de pesos y no de un reentrenamiento, por lo que no garantiza una salida limpia al 100 % en todos los prompts.
+El informe completo before/after está en `eval/ab-report.txt` del repositorio. El autor advierte que es un parche heurístico y no garantiza salida limpia al 100 % en todos los prompts.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el fichero Q5_K_M ocupa 43,15 GB; la carga completa requiere al menos esa cantidad de memoria, aunque el offload de expertos MoE permite distribuir capas entre GPU y CPU.
-- GPU recomendadas: no se especifican en la informacion disponible; por tamano del fichero, encajan GPU de 48 GB o superiores (A6000, A100 80 GB, H100) para carga completa en VRAM.
-- GPU de consumo: no cabe en tarjetas de 24 GB (RTX 4090) ni de 16 GB sin offload parcial de expertos a CPU o RAM del sistema.
-- Opciones de despliegue: llama.cpp, llama-server, LM Studio y cualquier runtime compatible con GGUF.
-- Contexto: el autor sugiere 256K, lo que incrementa de forma notable el consumo de KV cache y exige ajustar el offload segun la memoria disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: el fichero Q5_K_M ocupa 43,15 GB, por lo que se necesita al menos esa cantidad de memoria para cargar todos los tensores, más el mmproj de 0,90 GB si se usa visión.
+- Con offload de expertos MoE es posible distribuir parte de los expertos en RAM del sistema y reducir la VRAM necesaria, a costa de latencia.
+- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU para carga completa; en consumer, RTX 4090 (24 GB) no permite carga completa del Q5_K_M, pero sí con offload parcial de expertos a RAM.
+- Cabe en GPU de consumo solo con offload de expertos o mediante cuantizaciones más agresivas no incluidas en este repositorio (no disponibles en la información proporcionada).
+- Opciones de despliegue: llama.cpp, `llama-server` (con `--mmproj` para visión), LM Studio y la pila PolyStrata (Strata VLM) mencionada por el autor.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| bleachht/OpenUncensored-Qwen4-35B-A3B-Uncensored-TH-Wisp-GGUF | 56,4B totales, 3B activos | 256K sugerido | th, en, zh | Apache-2.0 | Base uncensored con parche tailandes Wisp; Q5_K_M |
-| centillex/Qwen4-35B-A3B-TH-GGUF | 35B (nomenclatura) | no disponible | th (principal) | no disponible | Build tailandesa sobre base censurado, con capa de rechazo |
-| bartowski/OpenUncensored_Qwen4-35B-A3B-Uncensored-GGUF | 35B (nomenclatura) | no disponible | en, zh y otros | Apache-2.0 | Cuantizacion Q5_K_M del modelo uncensored sin parche tailandes |
-| Qwen/Qwen4-35B-A3B | 35B (nomenclatura) | no disponible | en, zh y otros | no disponible | Modelo original de Alibaba Qwen, con alineacion estandar |
+| Este modelo (OpenUncensored Qwen4-35B-A3B TH-Wisp GGUF) | 56,4B totales / 3B activos | 256K sugeridos | th, en, zh | Apache-2.0 | Base uncensored, parche Wisp en tailandés, visión vía mmproj |
+| centillex/Qwen4-35B-A3B-TH-GGUF | mismos que el base Qwen4-35B-A3B | no disponible | th, en, zh | no disponible | Build tailandés sobre base censored, sin parche uncensored |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | 56,4B totales / 3B activos | no disponible | no disponible | Apache-2.0 | Modelo base sin censura, sin parche tailandés |
+| bartowski/OpenUncensored_Qwen4-35B-A3B-Uncensored-GGUF | 56,4B totales / 3B activos | no disponible | no disponible | Apache-2.0 | Cuantización GGUF Q5_K_M de referencia, sin parche |
 
 ## Limitaciones y advertencias
-
-- El parche Wisp es heuristico y no garantiza salida limpia: en la evaluacion del autor, 4 de 10 prompts conservaron artefactos menores (terminos ingleses intencionados, una respuesta completa en ingles y terminos de parentesco en hanzi).
-- El modelo base es uncensored, por lo que no aplica negativas por politica de contenido; esto traslada al despliegue la responsabilidad de filtrado y moderacion.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; al no haber benchmarks publicados, no puede compararse su fiabilidad factual con la del modelo original.
-- La calidad en idiomas distintos del tailandes, el ingles y el chino no esta documentada; el parche esta disenado especificamente para tailandes y puede afectar a otros idiomas no declarados.
-- El contexto de 256K es una sugerencia de despliegue, no un dato verificado de contexto nativo de entrenamiento; ventanas tan largas elevan el consumo de memoria y pueden degradar la calidad.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base uncensored y el parche no incluyen garantias; conviene revisar las condiciones del modelo original Qwen4-35B-A3B y del repositorio bartowski.
-- El fichero unico de 43,15 GB limita el despliegue en hardware de consumo y exige offload de expertos MoE, lo que reduce el throughput.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que carece de validacion comunitaria independiente.
+- El parche Wisp es heurístico y no un reentrenamiento: el propio autor reconoce que no garantiza salida limpia al 100 % y que en su evaluación 4 de 10 prompts retuvieron algún artefacto o término ajeno.
+- Riesgo de alucinación inherente al modelo base, agravado por la ausencia de capa de rechazo: al ser uncensored, puede generar contenido sensible, incorrecto o dañino sin filtro.
+- La supresión de escrituras ajenas puede eliminar términos extranjeros legítimos fuera de paréntesis, comillas, tablas o bloques de código, lo que afecta a contextos donde la mezcla de idiomas es intencional.
+- El soporte de idiomas declarado se limita a th, en y zh; el rendimiento en otros idiomas no está documentado.
+- La longitud de contexto de 256K es una sugerencia del autor, no una especificación confirmada del modelo base en la información disponible.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base uncensored puede tener implicaciones legales o de política de uso en determinados despliegues; se recomienda revisar los términos del modelo original de Qwen y del derivado OpenUncensored.
+- El repositorio no incluye cuantizaciones más pequeñas que Q5_K_M, lo que limita el despliegue en hardware de consumo sin offload de expertos.
+- El parche solo modifica `output.weight`; cualquier patología en capas internas o en el proyector multimodal no se corrige.
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/bleachht/OpenUncensored-Qwen4-35B-A3B-Uncensored-TH-Wisp-GGUF
 - Modelo base uncensored: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-- Cuantizacion GGUF de partida: https://huggingface.co/bartowski/OpenUncensored_Qwen4-35B-A3B-Uncensored-GGUF
-- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Cuantización GGUF de referencia: https://huggingface.co/bartowski/OpenUncensored_Qwen4-35B-A3B-Uncensored-GGUF
+- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Herramienta Wisp (MIT): https://github.com/centillex-labs/wisp
-- Build tailandesa censurada relacionada: https://huggingface.co/centillex/Qwen4-35B-A3B-TH-GGUF
-- Informe de evaluacion A/B: eval/ab-report.txt (dentro del repositorio Hugging Face)
+- Build tailandés censored relacionado: https://huggingface.co/centillex/Qwen4-35B-A3B-TH-GGUF
+- Informe A/B del autor: `eval/ab-report.txt` dentro del repositorio de Hugging Face

@@ -2,112 +2,101 @@
 
 ## Resumen
 
-FuXi-DA es un marco de asimilacion de datos atmosfericos basado en aprendizaje profundo, desarrollado por equipos del Shanghai Artificial Intelligence Laboratory, la Universidad de Fudan e instituciones colaboradoras. Su funcion es fusionar campos de fondo meteorologicos (background fields) con observaciones satelitales para generar analisis atmosfericos globales mejorados, que despues sirven como inicializacion de modelos de prediccion numerica y de modelos de prediccion basados en deep learning. El modelo aprende de forma conjunta los errores de fondo, los sesgos de observacion y los incrementos de analisis dentro de un mismo espacio de caracteristicas.
+FuXi-DA es un modelo de asimilación de datos (data assimilation) basado en aprendizaje profundo, desarrollado por el Shanghai Artificial Intelligence Laboratory, la Universidad de Fudan y otras instituciones colaboradoras. Su función es fusionar campos de fondo meteorológicos (background fields) con observaciones de satélites geoestacionarios para producir análisis atmosféricos globales mejorados, que sirven como inicialización de modelos de predicción numérica del tiempo (NWP) y de modelos de predicción basados en deep learning. A diferencia de un LLM, no genera texto: es un modelo científico que opera sobre tensores atmosféricos.
 
-Tecnicamente, FuXi-DA emplea una U-Net multirrama con codificadores separados para fondo, observacion y condicion, y una etapa de fusion multiescala. Trabaja sobre campos de fondo de 70 variables y observaciones multitemporales del radiametro AGRI a bordo del satelite geoestacionario Fengyun-4B (8 tiempos, 15 canales de observacion, relacion temporal de 6 horas), con correccion de fondo global a 0.25 grados de resolucion. El entrenamiento usa ERA5, campos de fondo de FuXi y observaciones AGRI reales en el articulo, y supervisa la asimilacion con los errores de prediccion de un FuXi congelado.
+Técnicamente, FuXi-DA aprende en un espacio de características unificado los errores de fondo, los sesgos de observación y los incrementos de análisis (analysis increments). Emplea una arquitectura de fusión multi-escala con codificadores separados para fondo, observación y condición, y utiliza los errores de predicción de un FuXi congelado como supervisión del proceso de asimilación. El modelo trabaja a resolución global de 0,25 grados y asimila observaciones multi-canal y multi-tiempo del instrumento AGRI a bordo del satélite Fengyun-4B.
 
-Su relevancia actual radica en que propone una alternativa generalizada a la asimilacion variacional clasica (4D-Var, EnVar) para observaciones satelitales geoestacionarias, un terreno donde los metodos tradicionales tienen coste computacional elevado. Conviene advertir desde el principio que el repositorio de Hugging Face no incluye pesos oficiales: el articulo no publica checkpoints cargables y el codigo distribuido esta orientado a validacion de ingenieria con un conjunto de datos sintetico de muestra reducida.
+El modelo se publica con licencia Apache 2.0 y un repositorio de validación de ingeniería que incluye scripts de entrenamiento, inferencia y evaluación, pero sin pesos oficiales directamente cargables. Su relevancia radica en que demuestra que la asimilación de observaciones satelitales puede abordarse de forma extremo a extremo con deep learning, un paso hacia pipelines de predicción meteorológica completamente neuronales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | U-Net multirrama con codificadores de fondo, observacion y condicion, y fusion de caracteristicas multiescala |
-| Parametros totales | no disponible (no se publica recuento de parametros ni pesos oficiales) |
-| Longitud de contexto | no aplica (modelo geoespacial de asimilacion de datos, no es un modelo de lenguaje) |
+| Arquitectura | Red multi-rama tipo U-Net con codificadores de fondo, observación y condición y fusión multi-escala |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo científico, no secuencial); entrada de 70 variables globales y 8 tiempos AGRI |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (dominio geoespacial); documentacion en ingles |
+| Idiomas soportados | en (documentación y metadatos) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | checkpoint de PyTorch (`result/checkpoints/fuxi_da.pt`); no se incluyen pesos oficiales en el repositorio |
+| Formato de pesos | checkpoint PyTorch (`.pt`); no se distribuyen pesos oficiales |
 | Framework | PyTorch |
-| Resolucion espacial | 0.25 grados (correccion de fondo global) |
-| Canales de fondo | 70 variables |
-| Observaciones | AGRI de Fengyun-4B: 8 tiempos, 15 canales, relacion de 6 horas |
-| Protocolo de fondo real | `[70, 721, 1440]` |
-| Protocolo de observacion real | `[8, 15, 640, 640]` |
+| Resolución espacial | 0,25 grados global (rejilla 721 x 1440) |
+| Variables de fondo | 70 canales |
+| Observaciones | 15 canales AGRI, 8 tiempos, tiles de 640 x 640 |
+| Hardware recomendado | GPU o DCU (DTK 25.04.2 o superior) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una U-Net de multiples ramas. Tres codificadores independientes procesan el campo de fondo, las observaciones satelitales y las variables de condicion; sus representaciones se combinan mediante un modulo de fusion multiescala que genera un incremento de analisis. Ese incremento se suma al fondo para producir el analisis final. El diseno permite aprender simultaneamente errores de fondo, sesgos instrumentales de las observaciones y la estructura espacial del incremento, en lugar de modelar cada termino por separado como hacen los esquemas variacionales clasicos.
+FuXi-DA emplea una arquitectura de múltiples ramas con codificadores independientes para tres flujos de entrada: el campo de fondo meteorológico (70 variables), las observaciones satelitales (temperaturas de brillo AGRI multi-canal y multi-tiempo) y un codificador de condiciones (condiciones espacio-temporales). Las representaciones se fusionan multi-escala mediante una estructura tipo U-Net que produce un incremento de análisis, el cual se suma al campo de fondo para obtener el análisis final. El modelo aprende simultáneamente los errores de fondo, los sesgos de observación y los incrementos de análisis en un espacio de características unificado.
 
-Los datos de entrenamiento del articulo combinan ERA5, campos de fondo generados por FuXi y observaciones AGRI de Fengyun-4B. La supervision combina una perdida L1 de analisis ponderada por latitud con supervision multi-lead procedente de un proxy de prediccion (FuXi) congelado: el analisis generado se evalua por su efecto sobre predicciones a varios plazos, de modo que la asimilacion se optimiza para mejorar la prediccion posterior y no solo para reducir el error instantaneo. El articulo reporta 6.000 iteraciones de entrenamiento y diez plazos de prediccion supervisados. No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de alineacion, algo esperable dado que no es un modelo generativo de lenguaje.
-
-Es importante subrayar que el repositorio publico no reproduce ese entrenamiento: el script `scripts/fake_data.py` genera un conjunto sintetico con campos de coordenada completa y unas pocas teselas alineadas en coordenadas originales, que preservan variables, canales y especificaciones espaciotemporales pero reducen el numero de muestras y la cobertura. El entrenamiento por defecto tambien reduce cobertura de teselas, anchura de red, iteraciones y pasos de prediccion. Estos datos validan exclusivamente el pipeline de ingenieria y no representan las distribuciones ni la escala de ERA5 o AGRI.
+El entrenamiento se realizó sobre ERA5, campos de fondo generados por FuXi y observaciones AGRI del Fengyun-4B. La supervisión combina una pérdida L1 ponderada por latitud sobre el análisis con supervisión multi-lead proveniente de un proxy de predicción (FuXi congelado), de modo que el modelo aprende a producir análisis que minimizan el error de la predicción posterior. El paper reporta 6.000 iteraciones y diez pasos de predicción como configuración de referencia. El repositorio público incluye únicamente un dataset sintético de validación de ingeniería que preserva las especificaciones de variables, canales y protocolos espacio-temporales, pero no representa las distribuciones reales de ERA5 ni de AGRI.
 
 ## Capacidades
 
-- Asimilacion de observaciones satelitales: fusiona campos de fondo de 70 canales con temperaturas de brillo multitemporales de AGRI.
-- Correccion de fondo global: produce incrementos de analisis sobre una malla global de 0.25 grados.
-- Fusion multimodal: integra las ramas de fondo, observacion y condicion y permite estudiar interacciones multiescala entre ellas.
-- Inicializacion de prediccion: genera analisis utilizables como estado inicial de modelos de prediccion, con supervision directa sobre el error a multiples plazos.
-- Evaluacion integrada: calcula RMSE ponderado por latitud para fondo bruto, linea base de correccion y analisis FuXi-DA, agrupado por variables Z, T, U, V, R y variables de superficie.
-- Localizacion del incremento: analiza la extension espacial del incremento de analisis ante una perturbacion de una sola observacion.
-- Entrenamiento distribuido: soporte de entrenamiento multi-GPU y multi-nodo mediante `torchrun` (ejemplo con 8 procesos).
-- Generacion de texto: no aplica.
-- Tool calling / function calling: no disponible; no es una capacidad de este modelo.
-- Agentes y razonamiento multi-paso en lenguaje: no aplica.
-- Capacidades multilingues: no aplica (modelo geoespacial).
-- Modo thinking, vision o audio: no aplica en el sentido de modelos multimodales generativos; su multimodalidad se refiere a la fusion de fuentes de datos meteorologicos.
+- Asimilación de observaciones satelitales geoestacionarias: fusión de campos de fondo de 70 canales con temperaturas de brillo AGRI multi-tiempo y multi-canal.
+- Corrección global de campos de fondo a resolución de 0,25 grados mediante incrementos de análisis.
+- Fusión multimodal multi-escala entre ramas de fondo, observación y condición.
+- Aprendizaje de errores de fondo y sesgos de observación de forma implícita, sin matrices de covarianza explícitas.
+- Generación de análisis iniciales para modelos de predicción basados en deep learning (inicialización de FuXi).
+- Evaluación de métricas de asimilación: RMSE ponderado por latitud para Z, T, U, V, R y variables de superficie.
+- Localización de incrementos de análisis ante perturbaciones de una sola observación.
+- Entrenamiento distribuido multi-GPU mediante `torchrun`.
+- No soporta tool calling, agentes, generación de texto ni capacidades conversacionales.
 
 ## Casos de uso
 
-- Asimilacion operativa de satelites geoestacionarios: introducir temperaturas de brillo de AGRI (15 canales, 8 tiempos) en el analisis atmosferico para mejorar la representacion de la atmosfera en regiones con cobertura convencional escasa, aprovechando que el modelo aprende el sesgo de observacion en lugar de requerir una correccion estadistica previa.
-- Inicializacion de modelos de prediccion basados en deep learning: usar el analisis resultante como estado inicial de FuXi u otro modelo de prediccion, ya que el entrenamiento esta supervisado precisamente por el error de prediccion multi-lead del proxy congelado.
-- Correccion de campos de fondo a escala global: aplicar la rama de correccion sobre mallas de 0.25 grados para rebajar el error del fondo antes de lanzar la prediccion, con una ganancia medible mediante RMSE ponderado por latitud frente a una linea base de correccion.
-- Investigacion en asimilacion de datos: banco de pruebas para comparar esquemas de asimilacion (fondo bruto, correccion simple y analisis neuronal) bajo protocolos identicos y con agrupacion de errores por familia de variable.
-- Validacion y desarrollo en entornos con recursos limitados: la configuracion por defecto con datos sinteticos permite verificar conectividad, entrenamiento, inferencia y metricas en CPU, y escalar despues a GPU o DCU.
-- Formacion y docencia en AI4S: el repositorio incluye scripts separados de generacion de datos, entrenamiento, inferencia, evaluacion y visualizacion, lo que facilita usar FuXi-DA como ejemplo completo de ciclo de vida de un modelo cientifico.
-- Integracion en plataformas de ciencia con agentes de codigo: la model card menciona la ejecucion mediante OneCode y ModelScope para validar datos, entrenamiento, inferencia, metricas y visualizacion en un unico flujo.
-- Analisis de sensibilidad de redes de observacion: la evaluacion de localizacion del incremento ante una unica observacion perturbada permite estudiar que peso relativo tiene cada observacion en el analisis final.
+- Asimilación operativa de satélites geoestacionarios: el modelo fusiona 70 canales de fondo con observaciones AGRI multi-tiempo para producir análisis globales corregidos, sustituyendo o complementando esquemas variacionales clásicos como 3D-Var o 4D-Var.
+- Inicialización de modelos de predicción neuronal: los análisis generados alimentan directamente a FuXi u otros modelos de predicción deep learning, reduciendo el error de predicción en los primeros pasos gracias a la supervisión multi-lead.
+- Investigación en fusión multimodal: las tres ramas (fondo, observación, condición) permiten estudiar interacciones multi-escala y validar arquitecturas de asimilación neuronal en entornos controlados.
+- Validación local por tiles: el repositorio permite ejecutar tiles alineados muestreados bajo protocolos de variable completa y coordenadas globales, útil para depurar pipelines antes de escalar a cobertura global.
+- Prototipado en ModelScope/OneCode: validación de datos, entrenamiento, inferencia, métricas de asimilación y visualización en un entorno de un solo clic, adecuado para equipos que exploran AI4Science sin infraestructura propia.
+- Entrenamiento distribuido en clústeres GPU/DCU: los scripts con `torchrun` permiten validar flujos de trabajo distribuidos y checkpoints en hardware nacional (DCU con DTK) o GPUs convencionales.
+- Docencia y reproducción de experimentos: el dataset sintético permite reproducir el pipeline completo (entrenamiento, inferencia, evaluación, visualización) con requisitos mínimos, incluso en CPU para validación de conectividad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card y el material consultado describen el protocolo de evaluacion (RMSE ponderado por latitud para fondo bruto, linea base de correccion y analisis FuXi-DA, con grupos de variables Z, T, U, V, R y superficie, y errores por paso de prediccion), pero no incluyen cifras numericas. Los resultados del articulo original no estan disponibles en la informacion proporcionada, y la model card advierte explicitamente que los resultados sobre teselas sinteticas validan unicamente la ingenieria y no representan el rendimiento global descrito en el paper. Por tanto, no se presentan tablas comparativas de MMLU, HumanEval, GSM8K ni metricas equivalentes, que ademas no aplican a este tipo de modelo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que los resultados con datos sintéticos validan únicamente la ingeniería del pipeline y no representan el rendimiento global del paper. El artículo (doi:10.1038/s41612-025-01039-3) contiene las métricas oficiales, pero no se incluyen en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. La informacion proporcionada no incluye recuento de parametros ni consumo de memoria.
-- GPU recomendadas: no disponible. La model card solo indica que se recomienda GPU o DCU.
-- DCU: requiere DTK instalado previamente, version 25.04.2 o posterior, o la version recomendada por OneScience para el cluster en uso.
-- Uso en CPU: soportado para validacion de conectividad con la configuracion de muestra pequena por defecto; no se indica como opcion para entrenamiento real.
-- Entrenamiento distribuido: soporte verificado mediante `torchrun` con 8 procesos por nodo (`--nproc_per_node=8 --nnodes=1`).
-- Opciones de despliegue: paquete `onescience[earth-gpu]` o `onescience[earth-dcu]` sobre Python 3.11 y PyTorch; scripts `train.py`, `inference.py` y `result.py`. No aplican servidores de inferencia de modelos de lenguaje como vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- GPU o DCU recomendada; CPU solo para validación de conectividad con la configuración de muestra pequeña.
+- VRAM estimada: no disponible. El tamaño del modelo no se publica; la entrada de fondo es de 70 x 721 x 1440 y las observaciones de 8 x 15 x 640 x 640, lo que implica un consumo de memoria considerable en resolución completa.
+- GPUs recomendadas: no especificadas por el autor. Para el entrenamiento multi-GPU de referencia se usa `torchrun` con 8 procesos por nodo.
+- DCU: requiere DTK 25.04.2 o superior (o la versión recomendada por OneScience para el clúster).
+- Cabe en GPU consumer: no confirmado; la configuración por defecto reduce cobertura de tiles, ancho de red, iteraciones y pasos de predicción, lo que sugiere que una GPU consumer podría ejecutar la validación de ingeniería, pero no la resolución global completa.
+- Despliegue: scripts propios de PyTorch (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`); no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-La informacion disponible no incluye especificaciones comparativas de otros sistemas. La tabla siguiente recoge la comparacion cualitativa que puede extraerse del material proporcionado; los campos no documentados se marcan como no disponibles.
-
-| Sistema | Categoria | Parametros | Contexto o resolucion | Licencia | Disponibilidad |
+| Modelo | Tipo | Resolución | Observaciones asimiladas | Licencia | Pesos disponibles |
 |---|---|---|---|---|---|
-| FuXi-DA | Asimilacion de datos con deep learning | no disponible | 0.25 grados, fondo de 70 canales, AGRI 15 canales / 8 tiempos | Apache 2.0 | Codigo y pipeline publicos; sin pesos oficiales |
-| FuXi | Prediccion meteorologica con deep learning | no disponible | no disponible | no disponible | Referenciado en la model card como modelo de prediccion congelado usado para supervisar FuXi-DA |
-| Esquemas variacionales clasicos (tipo 4D-Var / EnVar) | Asimilacion de datos numerica | no aplica | no disponible | depende de la implementacion | Ampliamente desplegados en centros operativos; no se aportan datos comparativos en la informacion disponible |
+| FuXi-DA | Asimilación neuronal | 0,25 grados | AGRI Fengyun-4B, 15 canales, 8 tiempos | Apache 2.0 | No (solo código y datos sintéticos) |
+| 4D-Var / 3D-Var clásicos | Asimilación variacional | Variable | Múltiples instrumentos | Depende del sistema (p. ej. GSI, ECMWF) | N/A |
+| GraphCast | Predicción neuronal | 0,25 grados | No asimila (usa ERA5) | Apache 2.0 (código) | Parcial |
+| FuXi (predicción) | Predicción neuronal | 0,25 grados | No asimila | No disponible | No disponible |
 
-No se dispone de cifras de rendimiento, parametros ni contexto de modelos alternativos en el material consultado, por lo que cualquier comparacion cuantitativa seria especulativa.
+La comparación directa con esquemas variacionales es la más relevante: FuXi-DA sustituye la estimación explícita de covarianzas de error por un aprendizaje extremo a extremo supervisado por el error de predicción. Frente a GraphCast y FuXi, la diferencia es funcional: aquellos predicen, FuXi-DA asimila y genera el estado inicial.
 
 ## Limitaciones y advertencias
 
-- Ausencia de pesos oficiales: la model card afirma que el articulo no proporciona pesos cargables directamente y que no hay ningun checkpoint incluido en `weight/`. Cualquier uso practico exige entrenar desde cero.
-- Datos sinteticos: el repositorio distribuido emplea un conjunto sintetico generado por procedimiento con cobertura reducida. No representa las distribuciones ni la escala reales de ERA5 o de AGRI, y sus resultados solo validan el pipeline de ingenieria.
-- Sin resultados de benchmarks verificables: no hay cifras publicadas en la informacion disponible, y la propia model card advierte que los resultados sinteticos no reflejan el rendimiento global del articulo.
-- Alcance restringido del dominio: el diseno se centra en asimilacion de observaciones geoestacionarias AGRI y en correccion de fondo a 0.25 grados. No se documenta su comportamiento con otras constelaciones, sensores de sondeo vertical u observaciones in situ.
-- Cobertura incompleta: la inferencia conserva metadatos de coordenadas y cobertura e indica explicitamente cobertura global incompleta en la configuracion de muestra.
-- Dependencia del proxy congelado: la supervision depende de los errores de prediccion de un FuXi congelado, de modo que los sesgos de ese modelo pueden transferirse al analisis.
-- Riesgo de sobreajuste a la configuracion reducida: la configuracion por defecto disminuye cobertura de teselas, anchura de red, iteraciones y pasos de prediccion, lo que puede dar una falsa sensacion de funcionamiento si se interpretan sus metricas como rendimiento real.
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; cabe esperar los propios de los datos de reanalisis y del instrumento AGRI, pero no se aportan evidencias en el material consultado.
-- Alucinacion en el sentido generativo: no aplica, ya que el modelo no genera texto libre; el riesgo equivalente es producir incrementos de analisis fisicamente inconsistentes, no cuantificado en la informacion disponible.
-- Licencia: Apache 2.0 permite uso comercial y modificacion, con obligacion de conservar avisos de copyright y atribucion, y de indicar los cambios realizados. La licencia no cubre los datos de ERA5, FuXi o AGRI, cuyos terminos de uso son independientes.
-- Dependencia de infraestructura: en DCU es necesario instalar DTK antes de usar el paquete; el canal de distribucion es un indice PyPI propio de OneScience, no PyPI estandar.
+- No se distribuyen pesos oficiales entrenados; el repositorio solo contiene código y un dataset sintético de validación de ingeniería.
+- Los resultados con datos sintéticos no representan el rendimiento real del paper ni las distribuciones de ERA5 o AGRI.
+- La cobertura global está incompleta en la configuración por defecto: los outputs indican explícitamente cobertura parcial.
+- El modelo está especializado en un único instrumento (AGRI de Fengyun-4B) y en observaciones geoestacionarias; la generalización a otros satélites o instrumentos no está documentada.
+- Idioma y documentación únicamente en inglés.
+- Riesgo de alucinación no aplica en el sentido de LLM, pero sí existe riesgo de incrementos de análisis no físicos fuera del dominio de entrenamiento.
+- Restricciones de licencia: Apache 2.0 permite uso comercial del código, pero la ausencia de pesos limita su aplicabilidad directa en producción.
+- Requiere conocimientos de meteorología y de formatos de datos científicos (rejillas globales, tensores multi-canal) para su uso correcto.
+- La supervisión depende de un proxy de predicción congelado (FuXi); cambios en ese proxy pueden alterar el comportamiento del análisis.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OneScience-Group/FuXi-DA
-- Articulo: FuXi-DA: a generalized deep learning data assimilation framework for assimilating satellite observations: https://doi.org/10.1038/s41612-025-01039-3
-- Repositorio principal en GitHub: https://github.com/onescience-ai/OneScience
-- Repositorio de skills en GitHub: https://github.com/onescience-ai/oneskills
-- Repositorio principal en Gitee: https://gitee.com/onescience-ai/onescience
-- Repositorio de skills en Gitee: https://gitee.com/onescience-ai/oneskills
-- Entorno OneCode para programacion AI4S: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home
-
-Nota sobre la busqueda web: los resultados obtenidos no contienen documentacion adicional sobre FuXi-DA. La mayoria corresponden a proyectos sin relacion (repositorios de prompts, sitios de preguntas y respuestas, herramientas de asistencia de codigo y un documento juridico). Unicamente se ha localizado una referencia tangencial del mismo dominio, un trabajo sobre asimilacion de datos y prediccion numerica del tiempo, que no forma parte de la documentacion oficial del modelo: https://arxiv.org/html/2605.01599
+- Hugging Face: https://huggingface.co/OneScience-Group/FuXi-DA
+- Paper (DOI): https://doi.org/10.1038/s41612-025-01039-3
+- Repositorio GitHub OneScience: https://github.com/onescience-ai/OneScience
+- Repositorio Gitee OneScience: https://gitee.com/onescience-ai/onescience
+- Repositorio de skills GitHub: https://github.com/onescience-ai/oneskills
+- Repositorio de skills Gitee: https://gitee.com/onescience-ai/oneskills
+- Entorno OneCode: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home

@@ -50,11 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Azure Container Instances: Run Containers Without Managing Servers",
-      "url": "https://cloudwebschool.com/docs/azure/compute-services/azure-container-instances/",
-      "snippet": "Mar 19, 2026 · Learn what Azure Container Instances are, when to use them over AKS or App Service, and how to run containers …"
-    }
-  ]
+  "sources": []
 }

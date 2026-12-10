@@ -2,95 +2,89 @@
 
 ## Resumen
 
-FuXi-Weather es un sistema de aprendizaje automatico de extremo a extremo que transforma observaciones satelitales en crudo en predicciones meteorologicas globales. El sistema encadena FuXi-DA, un modulo de asimilacion de datos basado en asimilacion latente enmascarada (masked latent assimilation), con modelos de prediccion FuXi en cascada que cubren los plazos corto y medio. Ha sido propuesto por equipos de la Shanghai Academy of Artificial Intelligence for Science, la Universidad de Fudan, la CMA (China Meteorological Administration) y colaboradores, y esta descrito en el articulo "A data-to-forecast machine learning system for global weather" (Nature Communications, DOI 10.1038/s41467-025-62024-1).
+FuXi-Weather es un sistema de aprendizaje automatico de extremo a extremo que transforma observaciones satelitales en crudo en predicciones meteorologicas globales. Lo desarrollan equipos de la Shanghai Academy of Artificial Intelligence for Science, la Universidad de Fudan, la CMA (China Meteorological Administration) y colaboradores. El sistema encadena un modulo de asimilacion de datos (FuXi-DA) con modelos de prediccion en cascada de corto y medio plazo, y resuelve el problema de pasar de observaciones dispersas a un estado atmosferico global coherente sin depender de un ciclo clasico de asimilacion variacional.
 
-El repositorio analizado, OneScience-Group/FuXi-Weather, es una reproduccion de ingenieria independiente de las especificaciones publicas de FuXi-Weather, no la implementacion oficial. Incluye scripts de generacion de datos sinteticos, entrenamiento monoproceso y multiproceso, inferencia y evaluacion, implementados en PyTorch, y permite ejecutar el ciclo completo en GPU, DCU o, con la configuracion minima de prueba, en CPU.
+El repositorio de Hugging Face es una reproduccion de ingenieria independiente de las especificaciones publicas del sistema, no los pesos oficiales. Se entrena con ERA5, radiancias de microondas de tres satelites en orbita polar y ocultaciones radio de GNSS, y soporta ciclos de asimilacion cada seis horas con predicciones hasta diez dias. La arquitectura combina asimilacion en espacio latente enmascarada con modelos de prediccion en cascada; el articulo asociado se publico en Nature Communications.
 
-Su relevancia actual estriba en que aborda la asimilacion de observaciones satelitales dispersas (radiancias de microondas de tres satelites en orbita polar y radio ocultacion GNSS) junto con ERA5, con ciclos de actualizacion cada seis horas y predicciones globales de hasta diez dias. No se trata de un modelo de lenguaje: no dispone de ventana de contexto en tokens ni de pesos publicados dentro del repositorio, y los pesos oficiales se distribuyen por separado en Zenodo.
+Es relevante porque demuestra un flujo completo de datos a prediccion, evitando la separacion tradicional entre analisis y modelo numerico, y porque el codigo de reproduccion es abierto bajo Apache 2.0, lo que facilita su validacion y extension en entornos de investigacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en detalle. Asimilacion latente enmascarada (FuXi-DA) mas modelos de prediccion FuXi en cascada; implementacion en PyTorch |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (no es un modelo de lenguaje). El sistema opera con ciclos de asimilacion de 6 horas y predicciones globales de hasta 10 dias |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 para este repositorio; el articulo original esta bajo CC BY-NC-ND 4.0 y el codigo, los pesos y los datos oficiales se rigen por sus propias licencias |
-| Formato de pesos | No disponible. El repositorio no incluye pesos en el directorio `weight/`; los pesos oficiales se publican en Zenodo |
+| Arquitectura | Sistema en cascada: asimilacion en espacio latente enmascarada (FuXi-DA) mas modelos de prediccion de corto y medio plazo |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (ventana temporal de ciclo de 6 horas y horizonte de prediccion de hasta 10 dias) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 (repositorio); articulo original CC BY-NC-ND 4.0; pesos originales sujetos a sus propios terminos |
+| Formato de pesos | no incluidos en el repositorio (`weight/` vacio); pesos oficiales en Zenodo |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura descrita combina dos componentes. El primero, FuXi-DA, realiza una asimilacion de datos con representacion latente enmascarada, cuyo objetivo es fusionar observaciones satelitales dispersas con los campos de fondo generados por la prediccion. El segundo es una cascada de modelos de prediccion FuXi que operan en los rangos de corto y medio plazo. El entrenamiento optimiza de forma conjunta los objetivos de analisis y de prediccion, lo que acopla ambos modulos en lugar de entrenarlos por separado.
+El sistema se estructura en dos etapas. Primero, FuXi-DA realiza asimilacion de datos en un espacio latente enmascarado: fusiona observaciones satelitales dispersas (radiancias de microondas de tres satelites polares y ocultaciones radio GNSS) con el campo de fondo de la prediccion previa para producir un analisis global. Despues, una cascada de modelos de prediccion de corto y medio plazo genera las salidas a distintos horizontes temporales. El entrenamiento optimiza conjuntamente los objetivos de analisis y de prediccion, lo que acopla ambas etapas en lugar de tratarlas como modulos independientes.
 
-Los datos de entrenamiento citados son ERA5, radiancias de microondas procedentes de tres satelites en orbita polar y radio ocultacion GNSS. No se especifican en la informacion disponible el numero de tokens o muestras, la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF o DPO (no aplicables, en principio, a un modelo de prediccion numerica). La inferencia genera predicciones en cascada con forma `[2,12,20,16,16]`, y la evaluacion calcula el RMSE por plazo de prediccion, almacenado en `result/evaluation/`.
+Los datos de entrenamiento incluyen ERA5 como referencia de estado atmosferico, ademas de las observaciones satelitales mencionadas. El ciclo operativo es de seis horas: cada ciclo actualiza el analisis global y lanza la prediccion. La inferencia produce salidas con forma `[2,12,20,16,16]` en la configuracion de cascada, y la evaluacion reporta RMSE por tiempo de adelanto en `result/evaluation/`. No se detalla en la informacion disponible el numero de tokens, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO (poco probables en un modelo meteorologico).
 
 ## Capacidades
 
-- Asimilacion de observaciones satelitales: fusiona observaciones dispersas (radiancias de microondas de tres satelites polares y radio ocultacion GNSS) con los campos de fondo de prediccion.
-- Prediccion meteorologica global en cascada: combina modelos de corto y medio plazo para producir predicciones de hasta diez dias.
-- Ciclo de analisis continuo: actualiza analisis y predicciones globales cada seis horas.
-- Entrenamiento conjunto de analisis y prediccion mediante un unico objetivo optimizado de forma simultanea.
-- Evaluacion integrada: calculo de RMSE por plazo de prediccion bajo `result/evaluation/`.
-- Ejecucion reproducible: scripts para datos sinteticos (`scripts/fake_data.py`), entrenamiento monoproceso (`scripts/train.py`), entrenamiento multiproceso (`torchrun --standalone --nproc_per_node=2 scripts/train.py`), inferencia (`scripts/inference.py`) y evaluacion (`scripts/result.py`).
-- Soporte de aceleracion en GPU y DCU (requiere una version compatible de DTK en el caso de DCU); la CPU solo soporta la configuracion minima de prueba.
-- Tool calling, function calling, agentes, razonamiento multi-paso, capacidades multilingues y modos de pensamiento o vision: no aplica, no es un modelo de lenguaje.
+- Asimilacion de datos satelitales: fusion de observaciones dispersas (microondas y radio ocultacion) con campos de fondo para generar analisis globales.
+- Prediccion meteorologica global: modelos en cascada de corto y medio plazo con horizonte de hasta diez dias.
+- Ciclo de analisis cada seis horas: actualizacion continua del estado global y relanzamiento de predicciones.
+- Entrenamiento multi-GPU mediante `torchrun` con soporte para GPU y DCU (aceleradores domesticos con DTK compatible).
+- Evaluacion integrada: calculo de RMSE por tiempo de adelanto y utilidades de visualizacion.
+- Ejecucion en CPU para configuracion de prueba (smoke test) y en GPU/DCU para entrenamiento e inferencia reales.
+- No soporta tool calling, agentes ni razonamiento multi-paso en el sentido de los LLM; es un modelo cientifico de dominio especifico.
 
 ## Casos de uso
 
-- Asimilacion de satelites en investigacion meteorologica: el sistema fusiona observaciones dispersas de microondas y radio ocultacion GNSS con los campos de fondo, lo que permite estudiar el impacto de distintas fuentes de observacion en el analisis resultante.
-- Prediccion global a medio plazo: la cascada de modelos de corto y medio plazo produce predicciones de hasta diez dias, adecuadas para experimentos de verificacion frente a reanalisis ERA5 o frente a predicciones operativas.
-- Ciclo de analisis operativo en prototipos: con una actualizacion cada seis horas, puede integrarse en un bucle de asimilacion-prediccion para generar analisis globales sucesivos en entornos de investigacion.
-- Evaluacion de habilidad predictiva: el script `scripts/result.py` genera el RMSE por plazo de prediccion, lo que sirve para comparar configuraciones, variantes del modelo o estrategias de asimilacion.
-- Reproduccion y validacion de resultados publicados: al ser una reproduccion independiente de las especificaciones publicas, permite verificar de forma controlada el comportamiento descrito en el articulo, usando los pesos oficiales de Zenodo.
-- Pruebas de integracion y humo (smoke tests) en CPU: `scripts/fake_data.py` y la configuracion por defecto permiten validar el pipeline completo sin GPU antes de lanzar entrenamientos reales.
-- Entrenamiento distribuido en infraestructura propia: `torchrun` con `--nproc_per_node` posibilita escalar el entrenamiento en nodos con multiples GPU o DCU.
-- Docencia y formacion tecnica: el repositorio ofrece un ejemplo completo de asimilacion de datos y prediccion con aprendizaje profundo, con puntos de entrada separados para datos, entrenamiento, inferencia y metricas.
-- Integracion en flujos ModelScope/OneCode: la model card indica que el sistema puede ejecutarse en estos entornos para validar datos, entrenamiento, inferencia, metricas y visualizacion.
+- Asimilacion operativa de satelites: usar FuXi-DA para fusionar radiancias de microondas y ocultaciones GNSS con el fondo de la prediccion anterior, generando un analisis global cada seis horas sin un sistema variacional clasico.
+- Prediccion global a medio plazo: encadenar los modelos de corto y medio plazo para producir pronosticos de hasta diez dias, utiles en investigacion climatica y validacion de modelos numericos.
+- Ciclos de analisis-prediccion continuos: desplegar el sistema en un bucle de seis horas para mantener un estado atmosferico actualizado, apropiado para experimentos de prediccion por conjuntos.
+- Reproduccion y validacion cientifica: ejecutar los scripts de entrenamiento, inferencia y evaluacion para replicar los resultados del articulo y comparar RMSE por tiempo de adelanto.
+- Investigacion en asimilacion de datos: modificar el modulo de asimilacion latente para probar nuevas fuentes de observacion o esquemas de enmascaramiento.
+- Formacion y docencia: usar la configuracion de prueba en CPU y los datos sinteticos (`fake_data.py`) para ilustrar el flujo completo de un sistema de prediccion ML sin necesidad de grandes recursos.
+- Entrenamiento distribuido en clusters: aprovechar el soporte de `torchrun` y DCU para escalar el entrenamiento en infraestructura con aceleradores domesticos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card y los metadatos del repositorio no incluyen cifras numericas de RMSE, MMLU ni de ningun otro conjunto de evaluacion; unicamente se indica que la evaluacion produce el RMSE por plazo de prediccion en `result/evaluation/`. No se dispone de valores concretos ni de comparaciones cuantitativas con otros sistemas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que la evaluacion reporta RMSE por tiempo de adelanto en `result/evaluation/`, pero no se incluyen cifras concretas ni comparaciones numericas con otros sistemas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible. La model card solo indica el uso de GPU o DCU cuando esten disponibles, sin especificar modelos concretos (A100, H100, RTX 4090, etc.).
-- Compatibilidad con GPU de consumo: no disponible.
-- CPU: soporta unicamente la configuracion minima de prueba (smoke configuration).
-- DCU: requiere instalar una version compatible de DTK.
-- Entrenamiento multiproceso: soportado mediante `torchrun --standalone --nproc_per_node=2 scripts/train.py`; el numero maximo de procesos y la escalabilidad no se detallan.
-- Opciones de despliegue: no se mencionan vLLM, llama.cpp, Ollama ni TGI; el flujo documentado se basa en scripts de Python y PyTorch, y en `hf download` para obtener el repositorio.
-- Latencia y throughput: no disponibles. La inferencia genera predicciones en cascada con forma `[2,12,20,16,16]`, pero no se aportan tiempos de ejecucion.
+- VRAM estimada: no disponible; depende del tamano de los modelos de asimilacion y prediccion, no especificado.
+- GPU recomendadas: no disponible; la model card solo indica que se use GPU o DCU cuando este disponible.
+- GPU de consumo: no confirmado; la configuracion por defecto en CPU es solo para pruebas (smoke test), no para inferencia real.
+- Aceleradores DCU: soportados con una version compatible de DTK.
+- Opciones de despliegue: scripts propios de PyTorch (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos verificables en la informacion proporcionada. Los unicos elementos relacionados identificados son los pesos y recursos oficiales de la familia FuXi, para los que tampoco se detallan parametros, contexto o rendimiento en esta informacion.
+| Modelo | Tipo | Contexto temporal | Licencia | Disponibilidad de pesos |
+|---|---|---|---|---|
+| FuXi-Weather (esta ficha) | Asimilacion + prediccion en cascada | Ciclo 6 h, hasta 10 dias | Apache 2.0 (repo); articulo CC BY-NC-ND 4.0 | Repo sin pesos; pesos en Zenodo |
+| FuXi (original) | Prediccion meteorologica | No disponible en la informacion | Sujeta a terminos propios | Zenodo (record 10401602) |
+| Modelos numericos clasicos (p. ej. IFS) | Asimilacion variacional + modelo fisico | Ciclos operativos | Propietaria/institucional | No aplica |
 
-| Modelo o recurso | Parametros | Contexto / alcance | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| FuXi-Weather (este repositorio, OneScience-Group) | No disponible | Ciclos de 6 h, prediccion global hasta 10 dias | No disponible | apache-2.0 (repositorio); articulo original CC BY-NC-ND 4.0 | Hugging Face, sin pesos incluidos |
-| FuXi (pesos oficiales) | No disponible | No disponible | No disponible | Se rige por sus propios terminos | Zenodo, registro 10401602 |
-| FuXi Weather (modelo oficial usado en el articulo) | No disponible | No disponible | No disponible | Se rige por sus propios terminos | Zenodo, registro 15762985 |
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio es una reproduccion de ingenieria independiente de las especificaciones publicas, no la implementacion oficial del sistema descrito en el articulo; el comportamiento puede diferir del original.
-- No se incluyen pesos en el repositorio (`weight/` esta vacio). Para obtener resultados significativos hay que descargar los pesos oficiales desde Zenodo y verificar su compatibilidad con el codigo de este repositorio.
-- La licencia del repositorio es apache-2.0, pero el articulo original esta bajo CC BY-NC-ND 4.0 (prohibe el uso comercial y las obras derivadas de la publicacion) y el codigo, los pesos y los datos oficiales se rigen por sus propias licencias. Es imprescindible revisar esas condiciones antes de cualquier uso comercial o de redistribucion.
-- No se documentan sesgos, tasas de alucinacion (concepto no aplicable a un modelo de prediccion fisica) ni limites de idioma mas alla del ingles en la documentacion.
-- Alcance temporal limitado a diez dias de prediccion y ciclos de seis horas; no se especifican limites de cobertura geografica ni de resolucion espacial.
-- Ausencia de cifras de rendimiento: no hay RMSE publicado, ni comparaciones con sistemas operativos, lo que impide evaluar su habilidad predictiva a partir de la informacion disponible.
-- Repositorio sin adopcion comunitaria: cero descargas y cero "likes" en el momento de la consulta, sin evidencia de validacion por terceros.
-- La ejecucion en CPU se limita a la configuracion minima de prueba; el entrenamiento real requiere GPU o DCU, y en DCU es necesaria una version compatible de DTK.
-- Los resultados de la busqueda web realizada no contienen informacion relevante sobre este modelo; no se han podido contrastar datos adicionales por esa via.
+- El repositorio no incluye pesos entrenados (`weight/` vacio); para usar el modelo real hay que descargarlos de Zenodo y respetar sus terminos.
+- Es una reproduccion de ingenieria independiente, no la implementacion oficial; puede divergir de los resultados del articulo.
+- El articulo original esta bajo CC BY-NC-ND 4.0, lo que restringe usos comerciales y obras derivadas del propio articulo; la licencia Apache 2.0 del repositorio no cubre los pesos ni los datos originales.
+- Idioma limitado a ingles en la documentacion y metadatos.
+- Dominio estrictamente meteorologico: no es un modelo de lenguaje general y no soporta tareas de texto, codigo o agentes.
+- Riesgo de error acumulado en cascada: los errores del analisis se propagan a la prediccion y crecen con el tiempo de adelanto.
+- Dependencia de datos satelitales especificos (tres satelites polares y GNSS); cambios en la disponibilidad de observaciones pueden degradar la asimilacion.
+- No se documentan sesgos ni evaluaciones de robustez fuera de las condiciones de entrenamiento.
+- Para produccion se requiere GPU o DCU; la configuracion en CPU es solo de prueba.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/OneScience-Group/FuXi-Weather
-- Articulo: "A data-to-forecast machine learning system for global weather": https://doi.org/10.1038/s41467-025-62024-1
-- Pesos oficiales de FuXi: https://zenodo.org/records/10401602
-- Pesos oficiales de FuXi Weather (usados en el articulo): https://zenodo.org/records/15762985
-- Nota: la busqueda web realizada no devolvio fuentes relevantes sobre este modelo, por lo que no se incluyen enlaces adicionales.
+- Hugging Face: https://huggingface.co/OneScience-Group/FuXi-Weather
+- Articulo: https://doi.org/10.1038/s41467-025-62024-1
+- Pesos FuXi: https://zenodo.org/records/10401602
+- Pesos FuXi Weather (paper): https://zenodo.org/records/15762985

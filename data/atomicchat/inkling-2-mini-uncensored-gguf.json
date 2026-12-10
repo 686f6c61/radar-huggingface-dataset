@@ -26,13 +26,13 @@
     "imatrix",
     "conversational"
   ],
-  "likes": 1332,
+  "likes": 1333,
   "downloads_30d": 3204549,
-  "trending_score": 26,
+  "trending_score": 34.3,
   "parameters": 26070385152,
   "parameters_human": "26.07B",
-  "storage_bytes": 260746282688,
-  "storage_human": "260.7 GB",
+  "storage_bytes": 222171319808,
+  "storage_human": "222.2 GB",
   "context_length": 1048576,
   "base_model": "thinkingmachines/Inkling-2-Mini",
   "formats": [

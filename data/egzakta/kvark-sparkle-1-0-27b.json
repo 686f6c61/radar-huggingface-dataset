@@ -5,7 +5,7 @@
   "author": "Egzakta",
   "url": "https://huggingface.co/Egzakta/Kvark-Sparkle-1.0-27B",
   "created_at": "2026-10-19T08:59:21.000Z",
-  "updated_at": "2026-12-05T11:53:37.000Z",
+  "updated_at": "2026-12-09T14:19:03.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 15,
-  "downloads_30d": 500,
+  "downloads_30d": 470,
   "trending_score": 11,
   "parameters": 27356728560,
   "parameters_human": "27.36B",

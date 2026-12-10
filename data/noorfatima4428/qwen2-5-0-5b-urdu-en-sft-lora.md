@@ -2,111 +2,116 @@
 
 ## Resumen
 
-El modelo `noorfatima4428/qwen2.5-0.5b-urdu-en-sft-lora` es un adaptador LoRA de ajuste supervisado (SFT) para generación de texto conversacional bilingüe urdu-inglés, construido sobre una versión preentrenada de forma continua del modelo base Qwen2.5-0.5B. Lo desarrolla la autora noorfatima4428 en el marco de un proyecto de semestre (CS 417) de la NUST SEECS. No se trata de un modelo completo, sino de un adaptador PEFT que debe aplicarse sobre el modelo CPT `noorfatima4428/qwen2.5-0.5b-urdu-cpt-lora`, el cual a su vez se monta sobre `Qwen/Qwen2.5-0.5B`.
+Qwen2.5-0.5B Urdu-English SFT LoRA es un adaptador LoRA de ajuste supervisado (SFT) para el modelo base Qwen2.5-0.5B, desarrollado por noorfatima4428 en el marco de un proyecto de la asignatura CS 417 de NUST SEECS. El adaptador se aplica sobre un modelo previamente sometido a preentrenamiento continuo (CPT) en urdu, también distribuido como adaptador LoRA, y su objetivo es dotar a un modelo de 0,5 mil millones de parámetros de capacidad conversacional bilingüe urdu-inglés.
 
-El problema que aborda es el bajo rendimiento del modelo base Qwen2.5-0.5B en urdu: el ajuste continuo con LoRA sobre 30 millones de tokens (75% urdu, 25% inglés de replay) reduce la perplejidad en urdu de 13,20 a 5,13, y el posterior SFT sobre 39.106 ejemplos de chat bilingüe eleva la puntuación de un juez automático de 2,24 a 3,64 sobre 5. Es relevante como ejemplo reproducible de adaptación lingüística de bajo coste (2,6 h de CPT y 2,0 h de SFT en 2 x T4) para una lengua de bajos recursos como el urdu.
+El modelo resuelve el problema de la escasa competencia en urdu de los modelos pequeños de propósito general: parte de Qwen2.5-0.5B, lo somete a CPT con 30 millones de tokens (75 % en urdu) y después a SFT con 39.106 ejemplos de chat bilingües. El resultado es un adaptador de 0,2 GB que reduce la perplejidad en urdu de 13,20 a 5,77 y eleva la puntuación de un juez automático de 2,24 a 3,64 sobre 5.
 
-La arquitectura subyacente es un transformer decoder-only de Qwen2.5 con 0,5B parámetros y 32.768 tokens de contexto, aunque el entrenamiento se realizó con longitud de secuencia de 1024. La licencia es de solo uso para investigación, lo que restringe su explotación comercial.
+Es relevante ahora porque demuestra que es posible adaptar un modelo de menos de mil millones de parámetros a un idioma de bajos recursos con un presupuesto de cómputo muy reducido (2,6 h en 2 × T4 para CPT y 2,0 h para SFT) y porque publica una ablación rigurosa sobre la proporción óptima de datos en urdu. La licencia es exclusivamente de investigación.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5), adaptador LoRA sobre modelo CPT |
-| Parametros totales | 0,5B (modelo base Qwen2.5-0.5B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens (modelo base); entrenamiento con max length 1024 |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; el autor no publica cuantizaciones GGUF/AWQ/GPTQ) |
-| Idiomas soportados | urdu (ur), ingles (en) |
-| Licencia | research-use-only (other) |
-| Formato de pesos | safetensors (PEFT/LoRA) + `token_rows.safetensors` con filas de embedding entrenadas |
+| Arquitectura | Transformer decoder-only (Qwen2.5-0.5B) con adaptadores LoRA |
+| Parámetros totales | 0,5 mil millones (modelo base); el adaptador LoRA es un subconjunto |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 1024 tokens (longitud de secuencia usada en entrenamiento) |
+| Tipos de cuantización | No disponible (los pesos se distribuyen en safetensors; el ejemplo de uso emplea fp32 y bf16) |
+| Idiomas soportados | Urdu (ur) e inglés (en) |
+| Licencia | Research-use-only (other) |
+| Formato de pesos | safetensors (adaptador PEFT + `token_rows.safetensors`) |
+| Rango LoRA | r 64, alpha 128, dropout 0,05 |
+| Módulos adaptados | q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj |
+| Tamaño del repositorio | 0,2 GB |
+| Librería | peft |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-0.5B, un transformer decoder-only denso con atención causal estándar y capa de salida atada a los embeddings de entrada (tied embeddings). El proceso consta de dos fases. Primero, un preentrenamiento continuo (CPT) con LoRA de rango 64 y alpha 128, dropout 0,05, sobre los módulos q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj, con predicción del siguiente token sobre 30,0M tokens (22,5M urdu del corpus del curso y 7,5M inglés de HuggingFaceFW/fineweb, un 75% urdu). Se usó longitud de secuencia 1024, 65.536 tokens por paso, 457 pasos, learning rate 0,0002 con 3% de warmup, semilla 1337 y precisión mixta fp16 en 2 x T4 durante 2,6 h. El adaptador CPT se fusionó en el modelo base en bf16.
+El modelo sigue la arquitectura transformer decoder-only de Qwen2.5-0.5B, sobre la que se aplican dos etapas de adaptación con LoRA. La primera es un preentrenamiento continuo (CPT) con predicción del siguiente token sobre 30,0 millones de tokens: 22,5 millones en urdu procedentes de un corpus propio de la Assignment 1 y 7,5 millones en inglés de replay extraídos de HuggingFaceFW/fineweb (75 % urdu). Se usó rango LoRA 64, alpha 128, dropout 0,05, longitud de secuencia 1024, 65.536 tokens por paso durante 457 pasos, tasa de aprendizaje 0,0002 con 3 % de warmup, semilla 1337 y precisión mixta fp16 sobre 2 × T4 (2,6 h). El adaptador se fusionó en el modelo base en bf16.
 
-Segundo, un SFT con LoRA (mismo rango, alpha y módulos) sobre 39.106 ejemplos de chat bilingüe (12,05M tokens, 48% urdu por tokens, 2.197 multiturno) en la plantilla ChatML de Qwen, con pérdida solo en los turnos del asistente. Se entrenaron 2 épocas, 64 conversaciones por paso (1.224 pasos), learning rate 0,0002, longitud máxima 1024 y semilla 1337, en 2,0 h. Una innovación técnica destacable es el entrenamiento explícito de las filas de embedding de los tokens especiales `<|im_start|>` y `<|im_end|>`: en Qwen2.5-0.5B base estas filas no están entrenadas y, con la capa de salida atada, el LoRA por sí solo no puede enseñar al modelo a terminar su turno. Estas filas se distribuyen en `token_rows.safetensors` y son imprescindibles para que el modelo se detenga. Los datos de SFT se descontaminaron contra los prompts de evaluación.
+La segunda etapa es un ajuste supervisado (SFT) con LoRA sobre 39.106 ejemplos de chat bilingües (12,05 millones de tokens, 48 % urdu por tokens, 2.197 multiturno) en la plantilla ChatML de Qwen, con la pérdida calculada solo sobre los turnos del asistente. Se entrenaron 2 épocas con 64 conversaciones por paso (1224 pasos), tasa 0,0002, longitud máxima 1024 y semilla 1337 (2,0 h). Una innovación destacable es el entrenamiento explícito de las filas de embedding de los tokens `<|im_start|>` y `<|im_end|>`: en Qwen2.5-0.5B base esas filas no están entrenadas y, con la capa de salida atada, LoRA por sí solo no puede enseñar al modelo a terminar su turno. Los datos de SFT se descontaminaron contra las indicaciones de evaluación.
 
 ## Capacidades
 
-- Generación de texto conversacional multiturno en urdu e inglés, con plantilla ChatML.
-- Comprensión y generación en urdu tras el CPT, con reducción de perplejidad del 61% respecto al base.
-- Respuesta a instrucciones (question answering, resumen, traducción) en ambos idiomas, aunque con calidad limitada.
-- Terminación correcta de turno gracias a las filas de embedding entrenadas de `<|im_start|>` y `<|im_end|>`.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No dispone de modo thinking, visión ni audio.
-- Capacidad multilingüe limitada a urdu e inglés; no se reporta comportamiento en otras lenguas.
+- Generación de texto conversacional bilingüe urdu-inglés en plantilla ChatML.
+- Respuesta a instrucciones y mantenimiento de conversaciones multiturno (2.197 ejemplos multiturno en el entrenamiento).
+- Preguntas y respuestas, resumen y traducción (con calidad limitada, ver limitaciones).
+- Generación en el idioma del prompt: el 100 % de las respuestas de prueba se emitieron en el idioma solicitado.
+- Terminación correcta de turno gracias a las filas de embedding entrenadas de los tokens de control.
+- No dispone de tool calling ni function calling documentados.
+- No dispone de modo de razonamiento (thinking) ni capacidades de visión o audio.
+- No se documenta soporte de agentes ni razonamiento multi-paso más allá del multiturno conversacional.
 
 ## Casos de uso
 
-- Chatbot bilingüe de bajo coste para atención al cliente en urdu e inglés: el modelo mantiene conversaciones multiturno con la plantilla ChatML y puede desplegarse en hardware modesto, aunque su tasa de alucinación en QA (66% según el juez) exige supervisión humana o verificación posterior.
-- Generación de respuestas en urdu para foros y comunidades: el CPT reduce la perplejidad en urdu a 5,77, lo que permite producir texto más fluido que el base en esa lengua, adecuado para borradores que un humano revise.
-- Prototipado de asistentes educativos en contextos de bajos recursos: al entrenarse en 2 x T4 en menos de 5 h, sirve como base reproducible para experimentos académicos de adaptación lingüística.
-- Investigación en adaptación de lenguas de bajos recursos: el modelo documenta ablaciones (75% urdu en CPT frente a 50% y 100%) y un estudio pareado del efecto del CPT, útil como referencia metodológica.
-- Traducción asistida urdu-inglés como borrador: aunque el juez puntúa la traducción en 2,83 hacia urdu y 3,67 hacia inglés, puede emplearse como primera pasada en flujos con revisión humana.
-- Generación de datos sintéticos de chat en urdu para aumentar corpus de entrenamiento: el modelo puede producir pares pregunta-respuesta que luego se filtran y validan.
-- Demostraciones y docencia sobre PEFT y LoRA: el repositorio incluye el código de carga con `merge_and_unload` y la inyección de filas de embedding, útil para enseñar el flujo completo.
+- Chatbot de atención al cliente en urdu para organizaciones de Pakistán: el modelo mantiene conversaciones multiturno en urdu con contexto de 1024 tokens, suficiente para interacciones breves de soporte, y puede desplegarse en hardware muy modesto.
+- Asistente de escritura bilingüe: redacción y reescritura de textos cortos en urdu e inglés, aprovechando la reducción de perplejidad en urdu (de 13,20 a 5,77) frente al modelo base.
+- Resumen de documentos breves en urdu: el modelo obtiene un chrF++ de 30,6 frente a resúmenes de referencia, superior al 26,4 del modelo sin CPT, lo que lo hace útil para resúmenes de noticias o informes cortos.
+- Prototipado e investigación académica: al ser un adaptador LoRA de 0,2 GB con licencia de investigación, sirve como banco de pruebas para estudiar adaptación de modelos pequeños a idiomas de bajos recursos.
+- Traducción asistida urdu-inglés en entornos de investigación: con puntuaciones de juez de 2,83 (a urdu) y 3,67 (a inglés) sobre 5, es adecuado para borradores que un humano revisa después.
+- Experimentación educativa: reproducible en 2 × T4 en menos de 5 horas de cómputo total, útil para cursos y proyectos de estudiantes que quieran replicar el pipeline CPT + SFT.
+- Generación de datos sintéticos en urdu para aumentar corpus de entrenamiento de otros modelos, siempre dentro del ámbito de investigación que permite la licencia.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card. Perplejidad de test sobre texto retenido (urdu: split de test del corpus; inglés: FineWeb retenido), 1M tokens cada uno, fp32. Juez: google/gemma-4-12B-it (4 bits) puntuando 72 prompts (36 urdu, 36 inglés) en precisión, fluidez y seguimiento de instrucciones, escala 1-5. Decodificación greedy, hasta 512 tokens nuevos.
+Perplejidad de test sobre texto reservado (urdu: split de test del corpus; inglés: FineWeb reservado), 1 millón de tokens cada uno, fp32. Juez: google/gemma-4-12B-it en 4 bits puntuando 72 prompts (36 urdu, 36 inglés) en precisión, fluidez y seguimiento de instrucciones, escala 1-5. Decodificación greedy, hasta 512 tokens nuevos.
 
-| Modelo | PPL urdu | PPL inglés | Juez global | Juez urdu | Juez inglés | En el idioma |
+| Modelo | PPL urdu | PPL inglés | Juez global | Juez urdu | Juez inglés | En idioma |
 |---|---|---|---|---|---|---|
-| Qwen/Qwen2.5-0.5B (base) | 13,20 | 20,79 | 2,24 | 1,27 | 3,21 | 76% |
-| Qwen2.5-0.5B-Instruct | 14,18 | 22,15 | 2,65 | 1,40 | 3,93 | 90% |
-| solo tras CPT | 5,13 | 20,78 | - | - | - | - |
-| **este modelo** (CPT + SFT) | 5,77 | 23,29 | 3,64 | 3,36 | 3,92 | 100% |
-| solo SFT, sin CPT (ablación) | 8,37 | 23,56 | 3,54 | 3,10 | 4,01 | 100% |
+| Qwen/Qwen2.5-0.5B (base) | 13,20 | 20,79 | 2,24 | 1,27 | 3,21 | 76 % |
+| Qwen2.5-0.5B-Instruct | 14,18 | 22,15 | 2,65 | 1,40 | 3,93 | 90 % |
+| Solo CPT | 5,13 | 20,78 | - | - | - | - |
+| **Este modelo (CPT + SFT)** | 5,77 | 23,29 | 3,64 | 3,36 | 3,92 | 100 % |
+| Solo SFT, sin CPT (ablación) | 8,37 | 23,56 | 3,54 | 3,10 | 4,01 | 100 % |
 
-Efecto del CPT antes del SFT: diferencia pareada por prompt de +0,26 en urdu (intervalo del 95%: +0,05 a +0,49) y -0,08 en inglés (-0,24 a +0,06); la perplejidad en urdu es un 31% menor. Ablación de proporción de urdu en CPT (perplejidad tras CPT solo, frente al base 13,20/20,79):
+Ablación de la proporción de urdu en CPT (perplejidad tras CPT solo):
 
 | Proporción urdu | PPL urdu | PPL inglés |
 |---|---|---|
-| 50% | 5,42 (-58,9%) | 20,50 (-1,4%) |
-| 75% | 5,13 (-61,2%) | 20,78 (-0,0%) |
-| 100% | 4,93 (-62,7%) | 23,63 (+13,7%) |
+| 50 % | 5,42 (-58,9 %) | 20,50 (-1,4 %) |
+| 75 % | 5,13 (-61,2 %) | 20,78 (-0,0 %) |
+| 100 % | 4,93 (-62,7 %) | 23,63 (+13,7 %) |
 
-Se eligió el 75% por ser la mezcla con menor PPL en urdu entre aquellas cuyo PPL en inglés no supera en más del 2% al base. El autor indica que una comprobación humana del juez sobre una muestra ciega está en curso y que un juez de 12B en 4 bits lee el urdu con menos fiabilidad que el inglés.
+El efecto del CPT antes del SFT, medido como diferencia pareada por prompt del juez, es de +0,26 en urdu (intervalo del 95 %: +0,05 a +0,49) y -0,08 en inglés (-0,24 a +0,06); la perplejidad en urdu es un 31 % menor. El chrF++ en resumen urdu es 30,6 frente a 26,4 sin CPT.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 0,5B en fp32 ocupa aproximadamente 2 GB; en bf16/fp16 unos 1 GB; en cuantización de 8 bits alrededor de 0,5-0,7 GB y en 4 bits unos 0,3-0,5 GB. El adaptador LoRA añade una fracción pequeña. El código de la model card carga en fp32 para fusionar el adaptador CPT y luego convierte a bf16.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el entrenamiento se realizó en 2 x T4. Para servir en producción basta una T4, L4, RTX 3060 o superior.
-- Cabe en GPU de consumo: sí, en RTX 3060, RTX 4060, RTX 4090 y similares, así como en CPU para inferencia lenta.
-- Opciones de despliegue: transformers con peft (flujo documentado por el autor), o el modelo fusionado `noorfatima4428/qwen2.5-0.5b-urdu-en-chat` sin peft. No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI; al no publicarse pesos GGUF, llama.cpp y Ollama requerirían conversión propia.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: inferior a 2 GB en fp32 para el modelo base de 0,5B, más el adaptador LoRA (0,2 GB); en bf16 o fp16, alrededor de 1-1,5 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el entrenamiento se realizó en 2 × T4.
+- Cabe holgadamente en GPU de consumo: GTX 1650, RTX 3050, RTX 4060, RTX 4090, entre otras.
+- Opciones de despliegue: transformers + peft (flujo documentado por el autor), y previsiblemente llama.cpp u Ollama tras convertir a GGUF, aunque no se documenta en la información disponible.
+- Latencia y throughput: no disponibles.
+- Nota de despliegue: el adaptador requiere cargar Qwen2.5-0.5B, fusionar el adaptador CPT en bf16, inyectar las filas de embedding de `token_rows.safetensors` y después aplicar este adaptador SFT; sin las filas de embedding el modelo no termina sus turnos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| este modelo (CPT + SFT LoRA) | 0,5B | 32.768 (entrenado a 1024) | research-use-only | adaptador PEFT + modelo fusionado | Juez global 3,64; PPL urdu 5,77 |
-| Qwen/Qwen2.5-0.5B (base) | 0,5B | 32.768 | Apache-2.0 (modelo base Qwen) | Hugging Face | Juez global 2,24; PPL urdu 13,20 |
-| Qwen2.5-0.5B-Instruct | 0,5B | 32.768 | Apache-2.0 (modelo base Qwen) | Hugging Face | Juez global 2,65; PPL urdu 14,18; 90% en el idioma |
-| SFT sin CPT (ablación del autor) | 0,5B | 32.768 (entrenado a 1024) | research-use-only | no publicada como modelo independiente | Juez global 3,54; PPL urdu 8,37 |
+| Modelo | Parámetros | Contexto | PPL urdu | Juez urdu | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Este modelo (CPT + SFT) | 0,5B | 1024 | 5,77 | 3,36 | Research-use-only | Hugging Face |
+| Qwen/Qwen2.5-0.5B (base) | 0,5B | 32.768 (nativo Qwen2.5) | 13,20 | 1,27 | Apache 2.0 (Qwen2.5) | Hugging Face |
+| Qwen2.5-0.5B-Instruct | 0,5B | 32.768 (nativo Qwen2.5) | 14,18 | 1,40 | Apache 2.0 | Hugging Face |
+| Solo SFT, sin CPT (ablación del autor) | 0,5B | 1024 | 8,37 | 3,10 | Research-use-only | Hugging Face |
 
-No se dispone de datos comparativos con otros modelos ajustados específicamente para urdu en la información proporcionada.
+La ventaja principal frente a Qwen2.5-0.5B-Instruct es la competencia en urdu (juez 3,36 frente a 1,40), a costa de una perplejidad en inglés algo mayor (23,29 frente a 22,15) y de una licencia mucho más restrictiva.
 
 ## Limitaciones y advertencias
 
-- Modelo de 0,5B: afirma hechos falsos con frecuencia; el juez marcó alucinación en el 66% de sus respuestas de question answering y resumen.
+- Modelo de 0,5B: afirma hechos falsos con frecuencia; el juez detectó alucinaciones en el 66 % de las respuestas de preguntas y respuestas y de resumen.
 - Traducción débil: 2,83 sobre 5 hacia urdu y 3,67 hacia inglés (Qwen2.5-0.5B-Instruct: 1,03 y 3,03).
-- Algunas respuestas en urdu se repiten; 1 de 72 respuestas de test alcanzó el límite de 512 tokens.
-- Sin ajuste de seguridad más allá del contenido de los datos de instrucción; no hay alineación específica contra contenido dañino.
-- Licencia de solo uso para investigación: no permite uso comercial. El corpus de CPT en urdu incluye texto restringido a investigación y no está publicado.
-- El adaptador no funciona de forma autónoma: requiere el modelo CPT fusionado y la inyección de las filas de embedding de `token_rows.safetensors`; sin ellas el modelo no termina sus turnos.
-- El juez automático es un modelo de 12B en 4 bits que lee el urdu con menor fiabilidad que el inglés; la validación humana del juez está pendiente.
-- El contexto de entrenamiento es de 1024 tokens, muy por debajo de los 32.768 del modelo base, por lo que el rendimiento en contextos largos no está validado.
-- Solo soporta urdu e inglés; no hay evidencia de comportamiento en otras lenguas.
+- Algunas respuestas en urdu se repiten; 1 de las 72 respuestas de prueba alcanzó el límite de 512 tokens.
+- Sin ajuste de seguridad más allá de lo que contiene el propio corpus de instrucciones.
+- Licencia research-use-only: no permite uso comercial.
+- El corpus de CPT en urdu incluye texto que puede ser solo para investigación y no está publicado, lo que impide reproducir el entrenamiento completo.
+- El juez automático es un modelo de 12B en 4 bits que lee urdu con menos fiabilidad que inglés, y sus puntuaciones no se validaron contra evaluaciones humanas.
+- La longitud de contexto efectiva es de 1024 tokens, muy inferior a la ventana nativa de Qwen2.5.
+- El adaptador no funciona de forma autónoma: requiere el modelo base, el adaptador CPT y las filas de embedding entrenadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/noorfatima4428/qwen2.5-0.5b-urdu-en-sft-lora
-- Modelo CPT base del adaptador: https://huggingface.co/noorfatima4428/qwen2.5-0.5b-urdu-cpt-lora
 - Modelo fusionado para uso sin peft: https://huggingface.co/noorfatima4428/qwen2.5-0.5b-urdu-en-chat
-- Modelo base Qwen2.5-0.5B: https://huggingface.co/Qwen/Qwen2.5-0.5B
+- Adaptador CPT previo: https://huggingface.co/noorfatima4428/qwen2.5-0.5b-urdu-cpt-lora
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
+- Modelo base instructivo: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
 - Dataset de replay en inglés: https://huggingface.co/datasets/HuggingFaceFW/fineweb
-- Dataset de instrucciones Aya: https://huggingface.co/datasets/CohereLabs/aya_dataset
 - Juez de evaluación: https://huggingface.co/google/gemma-4-12B-it

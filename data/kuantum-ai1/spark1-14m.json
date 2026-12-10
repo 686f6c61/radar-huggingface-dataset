@@ -5,50 +5,49 @@
   "author": "Kuantum-ai1",
   "url": "https://huggingface.co/Kuantum-ai1/Spark1-14M",
   "created_at": "2026-11-06T13:52:19.000Z",
-  "updated_at": "2026-11-06T14:01:20.000Z",
+  "updated_at": "2026-12-08T16:23:51.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": null,
-  "library": null,
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
   "languages": [
     "en"
   ],
   "tags": [
-    "gguf",
+    "transformers",
+    "safetensors",
     "llama",
-    "causal-lm",
-    "english-only",
+    "text-generation",
+    "gguf",
     "en",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "dataset:HuggingFaceTB/smollm-corpus",
     "license:apache-2.0",
+    "text-generation-inference",
     "endpoints_compatible",
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 35,
+  "downloads_30d": 48,
   "trending_score": 0,
-  "parameters": 14310432,
-  "parameters_human": "14.3M",
-  "storage_bytes": 23314432,
-  "storage_human": "23 MB",
+  "parameters": 13920960,
+  "parameters_human": "13.9M",
+  "storage_bytes": 134696240,
+  "storage_human": "135 MB",
   "context_length": 1024,
   "base_model": null,
   "formats": [
-    "gguf"
+    "gguf",
+    "safetensors"
   ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,
-  "removed": true,
-  "removed_at": "2026-11-12T03:18:35.959Z",
-  "removal_pattern": "short_lived",
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "MuseSpark1 Mus - ai.meta.com",
-      "url": "https://ai.meta.com/static-resource/muse-spark-1-1-evaluation-report",
-      "snippet": "In this report, we present Muse Spark 1.1’s evaluation profile, including its performance capabilities and its safety under Meta’s Advanced AI Scaling Framework. We conduct evaluations across the catastrophic risk domains specified by the Advanced AI Scaling Framework: Chemical and Biological, Cybersecurity, and Loss of Control. We also discuss the model behavior of Muse Spark 1.1, its ..."
-    }
-  ]
+  "sources": []
 }

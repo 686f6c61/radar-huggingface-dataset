@@ -2,98 +2,103 @@
 
 ## Resumen
 
-SolanaOS/lean-prover-7b-GGUF es una cuantizacion comunitaria en formato GGUF del modelo DeepSeek-Prover-V2-7B, publicado por el usuario SolanaOS. No se trata de un modelo nuevo entrenado desde cero, sino de una conversion de los pesos oficiales de DeepSeek a formato GGUF mediante llama.cpp (tag b13000) y posterior cuantizacion con `llama-quantize`. El modelo esta especializado en demostracion de teoremas en Lean 4 y esta pensado para su uso local en CPU con llama.cpp u Ollama, integrado con el bucle de verificacion y relleno de `sorry` del proyecto lean-prover.
+SolanaOS Lean Prover 7B (GGUF) es una cuantización comunitaria del modelo DeepSeek-Prover-V2-7B, publicada por SolanaOS para su uso local con llama.cpp y Ollama en flujos de demostración automática de teoremas en Lean 4. No se trata de un modelo nuevo entrenado desde cero, sino de una conversión de los pesos oficiales de DeepSeek a formato GGUF, orientada a servir el verificador y el bucle de relleno de `sorry` de la herramienta `lean-prover`.
 
-El modelo base, DeepSeek-Prover-V2-7B, es un transformer de 6.910.365.696 parametros (aproximadamente 6,91 mil millones) desarrollado por DeepSeek, disenado para la generacion y completado de demostraciones formales en Lean 4. Esta cuantizacion conserva la licencia MIT del modelo original y se distribuye en dos variantes: Q4_K_M (3,93 GiB) y Q8_0 (6,84 GiB). Su relevancia actual radica en que permite ejecutar un prover formal especializado en hardware de consumo o en CPU, sin necesidad de GPU de datacenter, lo que facilita la integracion en flujos de trabajo de verificacion formal locales.
+El modelo base, DeepSeek-Prover-V2-7B, es un transformer de 6.910.365.696 parámetros (aproximadamente 6,91 mil millones) especializado en generación de pruebas formales para Lean 4. Esta versión GGUF conserva esa especialización y la empaqueta en dos cuantizaciones (Q4_K_M y Q8_0) pensadas para ejecución en CPU o en GPU de consumo, lo que reduce la barrera de entrada para investigadores que quieran experimentar con demostración formal sin infraestructura de datacenter.
 
-La ficha se centra en las caracteristicas documentadas de esta publicacion GGUF; los datos sobre arquitectura interna, composicion del dataset de entrenamiento y benchmarks del modelo base no estan incluidos en la informacion proporcionada y se indican como no disponibles.
+La relevancia actual radica en que permite desplegar un prover de Lean 4 en hardware modesto y con una licencia MIT heredada del modelo original, integrándose en pipelines locales mediante una API compatible con OpenAI servida por `llama-server`. El repositorio incluye además notas de despliegue y un demo alojado, aunque la información pública sobre el modelo base es limitada en esta ficha.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base DeepSeek-Prover-V2-7B; detalles internos no disponibles) |
-| Parametros totales | 6.910.365.696 (6,91 B) |
-| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | No disponible (los ejemplos de uso emplean `-c 4096`) |
-| Tipos de cuantizacion | Q4_K_M y Q8_0 |
-| Idiomas soportados | No disponible |
-| Licencia | MIT (Copyright (c) 2023 DeepSeek) |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Arquitectura | Transformer (modelo base DeepSeek-Prover-V2-7B, detalles no disponibles en la información proporcionada) |
+| Parámetros totales | 6.910.365.696 (≈6,91 B) |
+| Parámetros activos | No aplica (no es MoE según la información disponible) |
+| Longitud de contexto | No disponible (los ejemplos de uso emplean `-c 4096`, pero no se confirma como máximo) |
+| Tipos de cuantización | Q4_K_M (3,93 GiB) y Q8_0 (6,84 GiB) |
+| Idiomas soportados | No disponible (especializado en Lean 4, lenguaje formal) |
+| Licencia | MIT (heredada de DeepSeek, Copyright (c) 2023 DeepSeek) |
+| Formato de pesos | GGUF (generado con llama.cpp b13000: `convert_hf_to_gguf.py` a bf16 y luego `llama-quantize`) |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no detalla la arquitectura interna del modelo base DeepSeek-Prover-V2-7B mas alla de su naturaleza de modelo de lenguaje para generacion de texto y su especializacion en Lean 4. Se sabe que el modelo base fue publicado por DeepSeek bajo licencia MIT y que esta publicacion es una cuantizacion, no un reentrenamiento: los pesos se convirtieron desde la revision oficial `a8d9e14432b2e8dd9df2a4d4e70f1ba9bc8d9b7b` mediante `convert_hf_to_gguf.py` a bf16 y despues se cuantizaron con `llama-quantize` de llama.cpp tag b13000.
+La información disponible no detalla la arquitectura interna del modelo base más allá de su naturaleza transformer y su tamaño de 6,91 mil millones de parámetros. Se sabe que DeepSeek-Prover-V2-7B es un modelo especializado en demostración formal para Lean 4, pero esta ficha no dispone de datos sobre número de tokens de entrenamiento, composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La conversión a GGUF se realizó con la herramienta oficial de llama.cpp en la etiqueta b13000, partiendo de la revisión `a8d9e14432b2e8dd9df2a4d4e70f1ba9bc8d9b7b` del repositorio de DeepSeek.
 
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas especificas del modelo base en la informacion facilitada. El proceso de cuantizacion Q4_K_M y Q8_0 sigue el esquema estandar de llama.cpp para modelos transformer, con el objetivo de reducir el peso en disco y permitir inferencia en CPU manteniendo la fidelidad en Q8_0.
+Como innovación destacable del ecosistema que rodea a esta cuantización, la model card menciona que estos modelos "suelen razonar durante mucho tiempo antes de responder", por lo que recomienda presupuestos generosos de tokens de salida y de tiempo por hueco (`--hole-seconds`) en el bucle de prueba. El repositorio incluye un script de conversión, un log de `llama-bench` y notas de servicio en Fly.io dentro del directorio `model/` del proyecto `lean-prover`.
 
 ## Capacidades
 
-- Generacion de texto especializada en demostracion de teoremas formales en Lean 4.
-- Completado de demostraciones y relleno de `sorry` en ficheros Lean, integrable con el bucle del proyecto lean-prover.
-- Razonamiento extenso antes de responder (la model card advierte que el modelo suele razonar largamente, por lo que recomienda presupuestos amplios de tokens de salida).
-- Compatibilidad con endpoints OpenAI a traves de `llama-server`, lo que permite integrarlo en herramientas que hablen ese protocolo.
-- Ejecucion en CPU mediante llama.cpp y Ollama, sin requerir GPU.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado explicitamente, aunque el uso previsto es un bucle de prueba-verificacion con el verificador Lean 4.
+- Generación de pruebas formales en Lean 4, incluyendo el relleno de `sorry` en teoremas incompletos.
+- Razonamiento de múltiples pasos con cadenas de razonamiento largas antes de emitir la respuesta final.
+- Integración con el verificador de Lean 4 del proyecto `lean-prover` para validar las pruebas generadas.
+- Servicio mediante API compatible con OpenAI a través de `llama-server` (rutas `/v1/models` y `/v1/chat/completions`).
+- Ejecución en CPU con llama.cpp y en Ollama mediante `Modelfile` o integración con Hugging Face (`hf.co/SolanaOS/lean-prover-7b-GGUF:Q4_K_M`).
+- Capacidades multilingües: no disponibles; el modelo está orientado a un lenguaje formal (Lean 4).
+- Tool calling y function calling: no documentados en la información disponible.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Relleno automatico de `sorry` en proyectos Lean 4: el modelo se conecta al servidor OpenAI-compatible de `llama-server` y el bucle de lean-prover le pasa los objetivos pendientes, recibe candidatos de demostracion y los verifica con Lean 4 antes de aceptarlos.
-- Verificacion formal en local sin GPU: gracias a la cuantizacion Q4_K_M (3,93 GiB) puede ejecutarse en CPU con llama.cpp, lo que permite montar un entorno de demostracion formal en portatiles o servidores sin acelerador.
-- Integracion en pipelines de CI para matematicas formalizadas: el modelo puede generar candidatos de prueba para lemas pendientes y el verificador Lean 4 actua como filtro, permitiendo automatizar comprobaciones de regresion en repositorios de matematicas formalizadas.
-- Prototipado de asistentes de demostracion para investigadores: con Ollama o llama.cpp el investigador puede experimentar con prompts y presupuestos de razonamiento sin depender de APIs externas.
-- Educacion en Lean 4: el modelo puede proponer estrategias de demostracion paso a paso que el estudiante valida con el compilador, sirviendo como herramienta de aprendizaje en cursos de logica y verificacion formal.
-- Servicio ligero de completado de pruebas en entornos con recursos limitados: al desplegarse con `llama-server` en CPU (8 hilos, ~70 t/s en procesamiento de prompt segun el bench registrado), puede atender peticiones de completado de lemas en un servidor modesto.
-- Experimentacion con cuantizaciones para prover formal: comparar Q4_K_M y Q8_0 en la misma tarea de relleno de `sorry` permite medir el impacto de la cuantizacion en la tasa de exito de demostraciones.
+- Relleno automático de `sorry` en desarrollos Lean 4: el modelo se conecta a `lean-prover` mediante `--backend openai` y `--base-url` apuntando a un `llama-server` local, generando candidatos de prueba que el kernel de Lean verifica después. Es adecuado porque el bucle de la herramienta está diseñado específicamente para esta tarea.
+- Asistencia a investigadores en formalización matemática: un investigador puede lanzar el modelo en su estación de trabajo con la cuantización Q4_K_M (3,93 GiB) para generar borradores de pruebas que luego revisa y completa manualmente.
+- Docencia de Lean 4: el modelo puede servir como generador de ejemplos de pruebas y soluciones de referencia en un entorno de aula, ejecutándose en CPU sin necesidad de GPU dedicada.
+- Integración en pipelines de CI para verificación formal: mediante `llama-server` con endpoint compatible con OpenAI, un job de integración continua puede solicitar pruebas candidatas y pasarlas al verificador de Lean antes de aceptar un cambio.
+- Prototipado de agentes de demostración: el modelo puede actuar como componente generador dentro de un agente que itera entre propuesta de prueba y verificación con el kernel, aprovechando su tendencia a razonar en pasos largos.
+- Despliegue en entornos con recursos limitados: la cuantización Q8_0 (6,84 GiB) permite mayor fidelidad en máquinas con más memoria, mientras que Q4_K_M cubre escenarios de CPU pura con 8 hilos, según el benchmark incluido.
+- Servicio de API local para herramientas de edición: un editor o IDE puede consultar el endpoint local para sugerir tácticas o pruebas parciales mientras el usuario escribe código Lean.
 
 ## Benchmarks y rendimiento
 
-La model card solo incluye un registro parcial de `llama-bench` sobre el fichero Q4_K_M, con procesamiento de prompt y sin fila de generacion (`tg`):
+La model card incluye únicamente un resultado de `llama-bench` sobre la cuantización Q4_K_M, con llama.cpp b13000, 8 hilos de CPU, `-p 512 -n 128 -r 2`. Solo se registró la fila de procesamiento de prompt (`pp512`); no hay resultado de generación (`tg`).
 
-| Modelo | Tamano | Parametros | Backend | Hilos | Test | t/s |
+| Modelo | Tamaño | Parámetros | Backend | Hilos | Test | t/s |
 |---|---|---|---|---|---|---|
-| llama 256M Q4_K - Medium | 3,93 GiB | 6,91 B | CPU | 8 | pp512 | 70,34 ± 3,43 |
+| llama 256M Q4_K - Medium (etiqueta de llama-bench para este archivo) | 3,93 GiB | 6,91 B | CPU | 8 | pp512 | 70,34 ± 3,43 |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, MiniF2F u otros) en la informacion disponible, ni para el modelo base ni para esta cuantizacion. No se dispone de cifras de Q8_0.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, MiniF2F u otros) en la información disponible. No se guardó log de `llama-bench` para Q8_0, por lo que no hay cifras de esa cuantización.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: Q4_K_M ocupa 3,93 GiB en disco y requiere en torno a esa cifra de memoria al cargar; Q8_0 ocupa 6,84 GiB.
-- GPU recomendadas: no especificadas en la informacion; el modelo esta orientado a CPU. Cualquier GPU con suficiente VRAM para el fichero elegido (por ejemplo, 8 GB o mas para Q8_0, 6 GB o mas para Q4_K_M) podria usarse con llama.cpp, pero no hay datos oficiales.
-- Cabe en GPU de consumo: previsiblemente si, dado el tamano de los ficheros, aunque no se documenta en la model card.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama (via Modelfile o `ollama run hf.co/SolanaOS/lean-prover-7b-GGUF:Q4_K_M`), e integracion con lean-prover mediante endpoint OpenAI-compatible.
-- Latencia y throughput: unica medida disponible, 70,34 ± 3,43 t/s en pp512 con CPU de 8 hilos y Q4_K_M. No hay datos de generacion ni de Q8_0.
+- VRAM/RAM estimada para inferencia: Q4_K_M requiere al menos ~3,93 GiB de pesos más overhead de contexto y KV cache; Q8_0 requiere ~6,84 GiB más el mismo overhead. Con contexto de 4096 tokens conviene reservar margen adicional.
+- GPU recomendadas: no especificadas en la información disponible. Por tamaño, cabría en GPUs de consumo con 8 GB o más (por ejemplo, RTX 3060 Ti, RTX 4060 Ti, RTX 3070) para Q4_K_M, y en GPUs de 12 GB o más para Q8_0 con contexto moderado; estas estimaciones son orientativas y no están confirmadas por el autor.
+- CPU: el benchmark incluido se ejecutó en CPU con 8 hilos, alcanzando 70,34 t/s en procesamiento de prompt (pp512) para Q4_K_M.
+- Despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama (`Modelfile` o `ollama run hf.co/SolanaOS/lean-prover-7b-GGUF:Q4_K_M`), y servicio alojado en Fly.io con API compatible con OpenAI tras el despliegue indicado en la model card.
+- Latencia y throughput de generación: no disponibles (el log de `llama-bench` no incluyó la fila `tg`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Especialidad | Licencia | Formato |
 |---|---|---|---|---|---|
-| SolanaOS/lean-prover-7b-GGUF (esta ficha) | 6,91 B | no disponible | GGUF (Q4_K_M, Q8_0) | MIT | Hugging Face, 0 descargas |
-| deepseek-ai/DeepSeek-Prover-V2-7B (modelo base) | 6,91 B | no disponible | safetensors | MIT | Hugging Face |
-| Otras cuantizaciones GGUF de DeepSeek-Prover-V2-7B | 6,91 B | no disponible | GGUF | MIT | no disponible en la informacion |
+| SolanaOS Lean Prover 7B (GGUF) | 6,91 B | No disponible | Lean 4, cuantizado para CPU | MIT | GGUF (Q4_K_M, Q8_0) |
+| deepseek-ai/DeepSeek-Prover-V2-7B | 6,91 B | No disponible | Lean 4, pesos originales | MIT | Safetensors (formato original de DeepSeek) |
+| Otros provers de Lean 4 de tamaño similar | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de rendimiento comparativo entre estas opciones en la informacion proporcionada. La diferencia principal entre esta publicacion y el modelo base es el formato (GGUF cuantizado frente a safetensors) y el enfoque en inferencia local en CPU.
+La comparación con alternativas de la misma categoría no está disponible en la información proporcionada. El único comparable directo documentado es el modelo base del que se derivan estos GGUF.
 
 ## Limitaciones y advertencias
 
-- Es una cuantizacion comunitaria, no un modelo entrenado por DeepSeek; la calidad depende del modelo base y del proceso de conversion.
-- La cuantizacion Q4_K_M puede degradar la fidelidad de las demostraciones generadas frente a Q8_0 o al modelo original en safetensors; no hay datos que cuantifiquen esa perdida.
-- El modelo tiende a razonar durante mucho tiempo antes de responder, lo que exige presupuestos amplios de tokens de salida y puede aumentar la latencia.
-- No hay informacion sobre sesgos, tasas de alucinacion ni idiomas soportados; en un dominio formal como Lean 4, una demostracion incorrecta sera rechazada por el verificador, pero el modelo puede producir propuestas invalidas con frecuencia.
-- La licencia MIT permite uso comercial, pero obliga a incluir el aviso de copyright de DeepSeek en copias y porciones sustanciales.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria documentada.
-- Los ejemplos de uso asumen contexto de 4096 tokens (`-c 4096`); no se documenta la longitud de contexto nativa del modelo base.
-- La etiqueta "llama 256M" que aparece en el log de llama-bench es un literal del propio log y no refleja el tamano real del modelo.
+- No es un modelo nuevo: es una cuantización comunitaria del modelo de DeepSeek; la calidad depende enteramente del modelo base.
+- La cuantización introduce pérdida de fidelidad respecto a los pesos originales en bf16, especialmente en Q4_K_M.
+- Riesgo de alucinación en pruebas formales: las pruebas generadas deben verificarse siempre con el kernel de Lean 4; el modelo puede producir pasos plausibles pero inválidos.
+- El modelo tiende a razonar durante mucho tiempo antes de responder, lo que exige presupuestos amplios de tokens de salida y de tiempo por hueco; sin ellos, puede truncar pruebas.
+- Idiomas soportados no documentados; el modelo está orientado a Lean 4 y no se recomienda para generación de texto general.
+- Contexto máximo no confirmado; los ejemplos de la model card usan 4096 tokens, lo que puede ser insuficiente para teoremas con dependencias largas.
+- La API compatible con OpenAI del servicio alojado estará disponible "tras el próximo despliegue" según la model card; las rutas `/healthz` y `/v1/status` ya funcionan, pero las rutas OpenAI no estaban activas en el momento de redactar la información.
+- El acceso a `/v1/prove` requiere sesión de wallet Solana (SIWS); `PROVER_AUTH_TOKEN` está retirado e ignorado.
+- El modelo opcional `clawd-prove` solo responde mientras `musebook-prover` esté activo.
+- Licencia MIT: permite uso comercial, pero exige mantener el aviso de copyright de DeepSeek y atribuir al autor original al redistribuir.
 
 ## Enlaces
 
-- Pesos (este repositorio): https://huggingface.co/SolanaOS/lean-prover-7b-GGUF
+- Repositorio Hugging Face: https://huggingface.co/SolanaOS/lean-prover-7b-GGUF
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-Prover-V2-7B
-- Revision del modelo base usada: https://huggingface.co/deepseek-ai/DeepSeek-Prover-V2-7B/tree/a8d9e14432b2e8dd9df2a4d4e70f1ba9bc8d9b7b
-- Prover / verificador Lean 4: https://github.com/Solizardking/lean-prover
-- Directorio de conversion y notas de serving: https://github.com/Solizardking/lean-prover/tree/main/model
-- Script de reproduccion de cuantizaciones: https://github.com/Solizardking/lean-prover/blob/main/model/run.sh
+- Revisión del modelo base: https://huggingface.co/deepseek-ai/DeepSeek-Prover-V2-7B/tree/a8d9e14432b2e8dd9df2a4d4e70f1ba9bc8d9b7b
+- Herramienta lean-prover: https://github.com/Solizardking/lean-prover
+- Directorio de conversión y notas: https://github.com/Solizardking/lean-prover/tree/main/model
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Licencia del modelo base: https://huggingface.co/deepseek-ai/DeepSeek-Prover-V2-7B/blob/main/LICENSE
+- Demo alojado: https://prover.clawdcompute.us
+- Estado del servicio: https://prover.clawdcompute.us/healthz y https://prover.clawdcompute.us/v1/status
+- App opcional clawd-prove: https://prove.clawdcompute.us
+- Archivo Q4_K_M: https://huggingface.co/SolanaOS/lean-prover-7b-GGUF/blob/main/prover-q4_k_m.gguf
+- Archivo Q8_0: https://huggingface.co/SolanaOS/lean-prover-7b-GGUF/blob/main/prover-q8_0.gguf

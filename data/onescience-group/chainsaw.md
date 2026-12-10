@@ -2,74 +2,88 @@
 
 ## Resumen
 
-Chainsaw es una red neuronal completamente convolucional desarrollada por OneScience-Group, diseñada para predecir los límites de dominios estructurales en proteínas a partir de su estructura tridimensional. El modelo resuelve un problema clave en bioinformática: la segmentación de cadenas polipeptídicas en dominios funcionales, utilizando características de distancias entre residuos y de estructura secundaria calculadas mediante STRIDE. Su relevancia actual radica en la integración con estructuras predichas por AlphaFold, donde la identificación precisa de dominios es esencial para análisis funcionales. La arquitectura es una FCN (fully convolutional network), con tres versiones de pesos preentrenados incluidas en el repositorio; el tamaño de la red no se especifica en la documentación disponible. No se trata de un modelo de lenguaje, sino de un modelo especializado en visión estructural de proteínas.
+Chainsaw es una red neuronal totalmente convolucional disenada para predecir los limites de dominios proteicos a partir de la estructura tridimensional de una proteina. Lo desarrolla el grupo OneScience-Group y se distribuye bajo licencia MIT. A diferencia de los modelos de lenguaje, no procesa secuencias de texto: toma como entrada un fichero PDB o mmCIF, extrae una matriz de distancias entre residuos y caracteristicas de estructura secundaria calculadas con STRIDE, y predice la probabilidad de que cada par de residuos pertenezca al mismo dominio estructural.
 
-## Especificaciones técnicas
+El modelo resuelve un problema clasico de bioinformatica estructural: la segmentacion automatica de cadenas proteicas en dominios, que es relevante para anotacion funcional, analisis de estructuras predichas por AlphaFold y estudios de evolucion de dominios. El paquete incluye tres versiones de pesos preentrenados oficiales (model_v1, model_v2 y model_v3, esta ultima por defecto), de modo que la inferencia basica no requiere reentrenamiento ni descargas adicionales.
 
-| Parámetro | Valor |
+La relevancia actual del modelo radica en su aplicabilidad directa sobre el creciente volumen de estructuras generadas por AlphaFold y en su capacidad de ejecutarse tanto en CPU como en aceleradores DCU, lo que lo hace accesible sin infraestructura GPU dedicada. La arquitectura es convolucional pura, no un transformer, por lo que los parametros de contexto en tokens no aplican.
+
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal completamente convolucional (fully convolutional neural network) |
-| Parámetros totales | No disponible |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de segmentación de estructuras, no de lenguaje) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | Inglés (etiqueta del repositorio; el modelo procesa estructuras de proteínas, no texto) |
+| Arquitectura | Red neuronal totalmente convolucional (fully convolutional) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada estructural, no secuencial en tokens) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (documentacion y metadatos) |
 | Licencia | MIT |
-| Formato de pesos | .pt (PyTorch) |
+| Formato de pesos | PyTorch (`weights.pt`) |
 
 ## Arquitectura y entrenamiento
 
-Chainsaw se basa en una arquitectura de red neuronal completamente convolucional (FCN), que opera sobre matrices de características derivadas de la estructura tridimensional de la proteína. El pipeline consta de cuatro etapas: parseo de la cadena y generación de la matriz de distancias entre residuos; ejecución de STRIDE para calcular la estructura secundaria; predicción mediante FCN de la probabilidad de que cada par de residuos pertenezca al mismo dominio; y post-procesamiento para convertir la matriz en límites de dominios continuos o discontinuos, con puntuaciones de confianza. El repositorio incluye tres versiones de pesos preentrenados (model_v1, model_v2 y model_v3, siendo la última la utilizada por defecto). No se proporcionan datos sobre el corpus de entrenamiento ni sobre el número de parámetros. No se menciona ningún tipo de ajuste mediante RLHF o DPO.
+Chainsaw es una red totalmente convolucional que opera sobre una representacion matricial de la estructura proteica. El pipeline consta de cuatro etapas: parseo de la cadena proteica y generacion de la matriz de distancias entre residuos; ejecucion de STRIDE para calcular caracteristicas de estructura secundaria; prediccion, mediante la red convolucional, de la co-pertenencia de cada par de residuos a un mismo dominio; y post-procesado de esa matriz para producir fronteras de dominio continuas o discontinuas acompanadas de puntuaciones de confianza.
+
+El modelo se publica con tres versiones de pesos oficiales (model_v1, model_v2 y model_v3, esta ultima por defecto). No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones como decodificacion especulativa, dado que no es un modelo generativo de lenguaje. La innovacion principal es el enfoque estructural: predecir dominios a partir de la geometria 3D en lugar de la secuencia de aminoacidos, lo que permite capturar dominios discontinuos en la secuencia pero proximos en el espacio.
 
 ## Capacidades
 
-- Predicción de límites de dominios estructurales a partir de estructuras tridimensionales en formato PDB o mmCIF.
-- Extracción de características de distancia entre residuos y de estructura secundaria mediante STRIDE.
-- Generación de puntuaciones de confianza para cada segmento de dominio.
-- Soporte de procesamiento por lotes de múltiples archivos de estructura mediante un directorio de entrada.
-- Inclusión de tres versiones de pesos preentrenados (v1, v2 y v3), seleccionables en la ejecución.
-- Salida en formato TSV con el identificador de cadena, número de residuos, número de dominios, rangos de residuos y tiempo de ejecución.
-- No es un modelo de lenguaje: no admite tool calling, generación de texto ni razonamiento multi-paso.
+- Prediccion de limites de dominios proteicos a partir de estructuras 3D en formato PDB o mmCIF.
+- Segmentacion de cadenas proteicas en dominios continuos y discontinuos.
+- Salida de puntuaciones de confianza por prediccion de dominio.
+- Procesamiento por lotes de multiples ficheros de estructura en un directorio.
+- Analisis de estructuras predichas por AlphaFold para identificar fronteras de dominio.
+- Salida tabular (TSV) con numero de dominios, rangos de residuos, confianza y tiempo de ejecucion por cadena.
+- Ejecucion en CPU y en aceleradores DCU.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Segmentación de estructuras individuales: el usuario proporciona un archivo PDB o mmCIF de una cadena de proteína y obtiene los rangos de residuos que conforman cada dominio estructural, con su puntuación de confianza.
-- Análisis de estructuras AlphaFold: se puede ejecutar el modelo sobre estructuras predichas por AlphaFold para identificar límites de dominios, lo que facilita el estudio funcional de proteínas sin estructura experimental.
-- Procesamiento por lotes: la opción `--structure_directory` permite analizar múltiples archivos de estructura en un directorio, generando una tabla TSV consolidada para su uso en bases de datos o flujos de trabajo.
-- Cribado de límites de dominio: el modelo devuelve el número de dominios, los rangos de residuos y el tiempo de ejecución, lo que permite comparar rápidamente diferentes cadenas en estudios evolutivos.
-- Integración en pipelines de bioinformática: al ser una herramienta de línea de comandos con PyTorch, se puede integrar en flujos de trabajo automatizados para anotación de proteínas.
-- Enseñanza y validación: los archivos de ejemplo incluidos permiten validar la instalación y familiarizarse con la segmentación de dominios sin necesidad de descargar datasets de entrenamiento.
-- Predicción de dominios en proteínas multidominio: para cadenas largas con varios dominios, el modelo identifica las regiones estructuralmente independientes, útil para estudios de plegamiento.
+- Segmentacion de una estructura individual: dado un fichero PDB o mmCIF, el modelo divide la cadena en dominios estructurales y devuelve los rangos de residuos, util para anotacion funcional manual o automatizada.
+- Procesamiento por lotes de repositorios estructurales: apuntando `--structure_directory` a un directorio con multiples estructuras, se obtiene un TSV con una fila por cadena, adecuado para pipelines de anotacion a gran escala.
+- Analisis de estructuras AlphaFold: el modelo identifica fronteras de dominio en modelos predichos, lo que ayuda a validar la plausibilidad del plegamiento y a delimitar regiones para estudios de docking o diseno.
+- Cribado de fronteras de dominio: la salida incluye numero de dominios, rangos de residuos, confianza y tiempo de ejecucion, lo que permite filtrar candidatos antes de analisis downstream como busquedas de homologia o clasificacion CATH/SCOP.
+- Integracion en entornos de bioinformatica con CPU: al ejecutarse en CPU (con STRIDE y parte del post-procesado tambien en CPU), puede desplegarse en servidores sin GPU para tareas de anotacion estructural.
+- Despliegue en infraestructura DCU: el paquete `onescience[bio-dcu]` y las instrucciones de inferencia en DCU permiten usar aceleradores domesticos en lugar de GPU NVIDIA.
+- Validacion rapida con ficheros de ejemplo: `scripts/example_files/` permite comprobar la instalacion y el pipeline sin descargar datasets de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia compatible con CPU y DCU (unidad de procesamiento de datos).
-- No se especifica la VRAM requerida en la documentación disponible.
-- No se recomiendan GPUs específicas; el modelo puede ejecutarse sin acelerador gráfico.
-- STRIDE, el parseo de estructuras y parte del post-procesamiento se ejecutan en CPU.
-- Opciones de despliegue: script Python con PyTorch, entorno OneCode de OneScience.
-- No se proporcionan cifras de latencia ni throughput.
+- Inferencia en CPU: soportada; STRIDE, el parseo de estructura y parte del post-procesado se ejecutan en CPU.
+- Inferencia en DCU: soportada mediante el paquete `onescience[bio-dcu]`.
+- VRAM estimada: no disponible.
+- GPU recomendadas: no disponible; la documentacion solo menciona CPU y DCU.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: scripts de inferencia incluidos (`scripts/get_predictions.py`); requiere compilar STRIDE desde `scripts/stride/` con `make`.
+- Latencia y throughput: no disponibles; la salida incluye el tiempo de ejecucion por cadena, que puede medirse en el propio entorno.
 
 ## Comparativa con modelos similares
 
-No se dispone de información comparativa en los datos proporcionados.
+| Modelo | Tipo | Entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Chainsaw | CNN totalmente convolucional | Estructura 3D (PDB/mmCIF) | MIT | Hugging Face |
+| Alternativas de segmentacion de dominios (p. ej. metodos basados en secuencia o en estructura) | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible |
+
+No se dispone de datos comparativos de rendimiento frente a otros segmentadores de dominios en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Requiere compilar el ejecutable STRIDE incluido en `scripts/stride/` antes de la primera ejecución.
-- El modelo necesita una estructura tridimensional como entrada; no acepta únicamente secuencias de aminoácidos.
-- La etiqueta de idioma del repositorio es "en", pero no procesa texto; no admite tool calling ni generación de lenguaje.
-- No se ha publicado información sobre los datos de entrenamiento, por lo que no es posible evaluar sesgos.
-- La licencia MIT permite uso comercial, pero se recomienda revisar el artículo original para confirmar citaciones y condiciones adicionales.
-- La precisión en dominios no canónicos o estructuras de baja resolución puede ser limitada; no se aportan métricas de error.
+- Requiere como entrada una estructura 3D en PDB o mmCIF; no acepta secuencia de aminoacidos sola.
+- Depende de STRIDE, que debe compilarse manualmente antes del primer uso.
+- La documentacion y los metadatos estan unicamente en ingles.
+- No se han publicado resultados de benchmarks en la informacion disponible, por lo que el rendimiento relativo frente a otros metodos no puede evaluarse con los datos aportados.
+- El numero de parametros, los tipos de cuantizacion y los requisitos de VRAM no estan documentados.
+- Licencia MIT: permite uso comercial, pero conviene revisar las dependencias (STRIDE y otras) por si tuvieran condiciones propias.
+- Riesgo de error en cadenas con dominios ambiguos o estructuras de baja resolucion; las puntuaciones de confianza deben usarse para filtrar resultados.
+- El modelo tiene 21 descargas y 0 likes en el momento de la consulta, lo que indica una validacion comunitaria limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/OneScience-Group/Chainsaw
-- Artículo original: https://doi.org/10.1093/bioinformatics/btae296
-- OneCode: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home
-- Página de modelos de OneScience: https://huggingface.co/OneScience-Group/models
+- Paper: https://doi.org/10.1093/bioinformatics/btae296
+- Entorno OneCode para AI4S: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home

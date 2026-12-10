@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Bee-vision-yolo26 es un conjunto de dos detectores de objetos de una sola clase (abejas) publicados por Armand-NAHUET en Hugging Face. Se trata de fine-tunings de los modelos Ultralytics YOLO26 en sus variantes nano y small, partiendo de pesos preentrenados en COCO. El objetivo es localizar abejas en imágenes y fotogramas de vídeo, y el proyecto se complementa con un repositorio de código para comparación de modelos y seguimiento multiobjeto mediante ByteTrack y BoT-SORT.
+Bee-vision-yolo26 es un conjunto de dos detectores de objetos de una sola clase (abejas) desarrollados por Armand-NAHUET y publicados en Hugging Face. Se trata de un ajuste fino de los modelos YOLO26 de Ultralytics preentrenados en COCO, en sus variantes nano (2,5 millones de parametros) y small (9,9 millones), pensados para deteccion de abejas en imagenes y fotogramas de video, con soporte para seguimiento multiobjeto mediante ByteTrack y BoT-SORT a traves del codigo del proyecto companero.
 
-Los dos checkpoints publicados son `yolo26n_bee_v1.pt` (2,5 M de parámetros, 5,6 MB) y `yolo26s_bee_v1.pt` (9,9 M de parámetros, 20,4 MB), ambos con pesos en FP16 y sin estado del optimizador. La clase única es `0: bee`. El modelo small es más preciso y el nano más pequeño y rápido, lo que permite elegir según las restricciones de latencia y memoria del despliegue.
+El modelo resuelve un problema de vision por computador muy concreto: localizar abejas en imagenes de colmenas, un escenario en el que los objetos son pequenos y numerosos y donde los detectores genericos rinden peor. La relevancia practica esta en su aplicacion a monitorizacion de colmenas, estudios de comportamiento y conteo automatico de polinizadores, un nicho donde escasean los modelos publicos especializados.
 
-La relevancia de esta ficha es acotada: no es un modelo de lenguaje ni un modelo fundacional, sino un detector especializado de nicho con licencia AGPL-3.0 heredada de Ultralytics. Su interés práctico está en el seguimiento de abejas en vídeo y en servir como ejemplo de fine-tuning de YOLO26 a resolución 1280 para objetos pequeños. El repositorio no incluye información sobre el origen ni la licencia del dataset de entrenamiento.
+Ambos checkpoints se entrenaron a resolucion 1280 durante 50 epocas sobre un dataset privado de imagenes en blanco y negro de abejas sobre marcos de colmena de madera. La licencia es AGPL-3.0, heredada de Ultralytics, lo que condiciona su uso comercial sin licencia empresarial. El repositorio tiene un tamano practicamente nulo (0,0 GB) y los pesos se distribuyen en formato `.pt` (pickle de PyTorch) en FP16.
 
 ## Especificaciones tecnicas
 
@@ -17,76 +17,78 @@ La relevancia de esta ficha es acotada: no es un modelo de lenguaje ni un modelo
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no aplica (modelo de vision) |
 | Tipos de cuantizacion | no disponible; pesos publicados en FP16 |
-| Idiomas soportados | no disponible (no aplica) |
+| Idiomas soportados | no aplica (modelo de vision, sin capacidades linguisticas) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | `.pt` (pickle de Ultralytics, requiere el paquete `ultralytics`) |
+| Formato de pesos | `.pt` (pickle de PyTorch, formato Ultralytics) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es YOLO26, la familia de detectores de una etapa de Ultralytics, en configuraciones nano (2,5 M de parámetros) y small (9,9 M). Se parte de los pesos `yolo26n.pt` y `yolo26s.pt` preentrenados en COCO y se hace fine-tuning sobre una única clase. El entrenamiento se realizó con Ultralytics 8.4.177 (nano) y 8.4.210 (small), durante 50 épocas, a resolución de imagen 1280, con optimizador AdamW (lr0 = 0,002), semilla 0 y batch de 8 para el nano y de 4 para el small. Se usaron las aumentaciones por defecto de Ultralytics sobre imágenes completas sin recortar.
+La arquitectura es la de YOLO26 de Ultralytics, un detector de objetos de una etapa basado en red neuronal convolucional. El ajuste fino parte de los pesos preentrenados en COCO (`yolo26n.pt` y `yolo26s.pt`) y se entrena con 50 epocas a tamano de imagen 1280, optimizador AdamW con tasa de aprendizaje inicial 0,002, semilla 0, y tamanos de lote de 8 (nano) y 4 (small). Se emplean las augmentaciones por defecto de Ultralytics sobre imagenes completas sin recortar.
 
-Los datos proceden del `continuous_bee_dataset`, anotado en formato YOLO con una sola clase y dividido aleatoriamente en entrenamiento, validación y prueba. La model card deja marcado como pendiente de completar el origen del dataset, su licencia y el número de imágenes y anotaciones por split, por lo que esos datos no están disponibles. No se documenta uso de RLHF, DPO ni técnicas de alineación, algo esperable en un detector de objetos.
+El dataset de entrenamiento es privado ("continuous_bee_dataset"), compuesto por imagenes en blanco y negro de abejas sobre marcos de colmena de madera, anotadas con una unica clase (`bee`) en formato YOLO y divididas aleatoriamente en entrenamiento, validacion y test. No se documenta el numero de imagenes ni el volumen total de datos. No se menciona el uso de RLHF, DPO ni tecnicas de alineacion, algo esperable en un detector de vision. Como innovacion practica, el codigo companero aplica recorte de bordes (200 px a izquierda y derecha, 80 px abajo) y opcionalmente mejora de contraste CLAHE en inferencia, decisiones que no se aplicaron durante el entrenamiento.
 
 ## Capacidades
 
-- Detección de objetos de una sola clase: localiza abejas y devuelve cajas delimitadoras con puntuación de confianza.
-- Inferencia sobre imágenes y fotogramas de vídeo con Ultralytics (`model.predict` y `model.track`).
-- Seguimiento multiobjeto en vídeo mediante ByteTrack (`bytetrack.yaml`) o BoT-SORT, con identidades gestionadas por el tracker y no por los pesos.
-- Funcionamiento a resolución 1280, el tamaño de entrenamiento, adecuado para objetos pequeños.
-- Preprocesado opcional en inferencia: recorte de bordes (200 px izquierda y derecha, 80 px inferior por defecto) y mejora de contraste CLAHE, aplicados en el código compañero y no durante el entrenamiento.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión general, audio ni capacidades multilingües.
+- Deteccion de objetos de una sola clase (`0: bee`) en imagenes y fotogramas de video.
+- Seguimiento multiobjeto en video mediante ByteTrack y BoT-SORT a traves de la API `model.track` de Ultralytics.
+- Funcionamiento a resolucion de inferencia 1280, el tamano de entrenamiento, recomendado para mantener la precision en objetos pequenos.
+- Dos variantes con compromiso precision/velocidad: nano (mas rapida y ligera) y small (mas precisa).
+- Compatibilidad con el ecosistema Ultralytics (exportacion a otros formatos, integracion con pipelines de vision).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues; es exclusivamente un modelo de vision.
 
 ## Casos de uso
 
-- Monitorización de colmenas: el detector localiza abejas en fotogramas de una cámara fija y el tracker de ByteTrack mantiene identidades entre fotogramas para estimar el tráfico de entrada y salida.
-- Estudios de comportamiento en laboratorio: con imágenes a 1280 px y recorte de bordes, se pueden contar abejas en arenas experimentales y analizar su distribución espacial.
-- Análisis de vídeo de campo: procesar grabaciones con `model.track` para obtener trayectorias y métricas de actividad por individuo, aceptando que la identidad proviene del tracker.
-- Automatización de conteo en imágenes de trampas o paneles: usar el modelo nano para conteos rápidos en hardware limitado y el small cuando prime la precisión.
-- Pipeline de investigación reproducible: el repositorio compañero incluye `export_metrics.py` y `compare_models.py` para evaluar en un split de prueba reservado y comparar ambos checkpoints.
-- Prototipado de sistemas de visión embebidos: los 5,6 MB del nano permiten integrarlo en dispositivos con poca memoria, reentrenando o revalidando si cambian cámara, iluminación o especie.
-- Docencia y ejemplos de fine-tuning: sirve como caso práctico de ajuste de YOLO26 a una clase y resolución concretas con métricas de validación documentadas.
+- Monitorizacion de colmenas: el modelo detecta abejas en imagenes de marcos de colmena y, combinado con el tracker del proyecto companero, permite estimar actividad y contar individuos por fotograma en camaras fijas.
+- Conteo automatico de polinizadores: en estudios ecologicos se puede procesar lotes de imagenes o videos para cuantificar abejas presentes en una zona, usando la variante small por su mayor mAP50-95 (0,756).
+- Analisis de comportamiento en video: con `model.track` y ByteTrack se pueden seguir trayectorias de abejas a lo largo de secuencias, util para investigacion etologica.
+- Despliegue en dispositivos de borde: la variante nano (2,5 M de parametros, 5,6 MB) cabe en hardware modesto y permite inferencia en tiempo real en camaras o Raspberry Pi con aceleracion adecuada.
+- Preprocesado en pipelines de vision agricola: integracion como etapa de deteccion dentro de sistemas de monitorizacion de apiarios o invernaderos, con recorte de bordes y CLAHE como pasos previos.
+- Prototipado rapido en investigacion: al cargarse con la libreria `ultralytics` en pocas lineas, sirve como linea base para comparar detectores o para reentrenar sobre nuevos datasets de abejas.
 
 ## Benchmarks y rendimiento
 
-Métricas de validación registradas por Ultralytics en la mejor época (IoU 0,5 para mAP50 y 0,5-0,95 para mAP50-95). El split de validación se usó también para elegir el checkpoint, por lo que los valores son ligeramente optimistas y no son resultados de test.
+Metricas registradas por Ultralytics en el split de validacion en la mejor epoca (mAP50 con IoU 0,5; mAP50-95 con IoU 0,5 a 0,95). El split de validacion se uso tambien para seleccionar el mejor checkpoint, por lo que los valores son ligeramente optimistas y no son resultados de test.
 
-| Modelo | Mejor época | Precision | Recall | mAP50 | mAP50-95 |
+| Modelo | Mejor epoca | Precision | Recall | mAP50 | mAP50-95 |
 |---|---|---|---|---|---|
 | `yolo26n_bee_v1` | 50 / 50 | 0,959 | 0,940 | 0,968 | 0,682 |
 | `yolo26s_bee_v1` | 48 / 50 | 0,981 | 0,952 | 0,972 | 0,756 |
 
-No se han publicado resultados de benchmarks en la información disponible más allá de estas métricas de validación.
+No se han publicado resultados de benchmarks en la informacion disponible mas alla de estas metricas de validacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño de los pesos (5,6 MB y 20,4 MB en FP16) el modelo cabe holgadamente en cualquier GPU consumer, pero el consumo real depende de la resolución 1280 y del batch.
-- GPU recomendadas: no disponible; cualquier GPU compatible con PyTorch y Ultralytics debería bastar, aunque no se documentan modelos concretos.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU consumer moderna, dado el reducido número de parámetros; no se especifican modelos concretos.
-- Opciones de despliegue: el paquete `ultralytics` con PyTorch es la vía documentada; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: muy baja; con 2,5 M (nano) y 9,9 M (small) de parametros en FP16, los pesos ocupan aproximadamente 5,6 MB y 20,4 MB respectivamente, por lo que la memoria dominante es la de las activaciones a resolucion 1280.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; RTX 3060, RTX 4060, RTX 4090 o superiores permiten inferencia holgada. En entornos de servidor, A100 o H100 no son necesarias para este tamano.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer con suficiente memoria para el tamano de imagen 1280; tambien es viable en CPU para lotes pequenos.
+- Opciones de despliegue: libreria `ultralytics` (PyTorch), exportacion a otros formatos soportados por Ultralytics (ONNX, TensorRT, etc.), y uso mediante `hf_hub_download` para descargar los pesos.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con otros modelos en la información disponible. Como referencia estructural, los dos checkpoints se comparan entre sí:
+No se dispone de datos de modelos comparables especializados en deteccion de abejas en la informacion proporcionada. Como referencia cualitativa, se puede comparar con los propios modelos base de Ultralytics:
 
-| Modelo | Parámetros | Tamaño | mAP50 | mAP50-95 | Licencia |
-|---|---|---|---|---|---|
-| `yolo26n_bee_v1` | 2,5 M | 5,6 MB | 0,968 | 0,682 | AGPL-3.0 |
-| `yolo26s_bee_v1` | 9,9 M | 20,4 MB | 0,972 | 0,756 | AGPL-3.0 |
+| Modelo | Parametros | Clase | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `yolo26n_bee_v1` | 2,5 M | 1 (abeja) | AGPL-3.0 | Hugging Face |
+| `yolo26s_bee_v1` | 9,9 M | 1 (abeja) | AGPL-3.0 | Hugging Face |
+| YOLO26 nano (COCO) | 2,5 M (aprox.) | 80 (COCO) | AGPL-3.0 | Ultralytics |
+| YOLO26 small (COCO) | 9,9 M (aprox.) | 80 (COCO) | AGPL-3.0 | Ultralytics |
+
+No disponible para una comparativa cuantitativa con otros detectores especializados en abejas.
 
 ## Limitaciones y advertencias
 
-- Entrenado sobre un único dataset: se espera menor precisión con otras cámaras, iluminación, fondos, especies de abeja o escalas de imagen; hay que reevaluar antes de confiar en el modelo en un entorno nuevo.
-- La diferencia entre mAP50 (en torno a 0,97) y mAP50-95 (0,68-0,76) indica que localizar la abeja es más fácil que ajustar con precisión la caja.
-- El modelo detecta abejas pero no identifica individuos; las identidades del seguimiento provienen del tracker, no de los pesos.
-- Las métricas son de validación y el checkpoint se eligió con ese mismo split, por lo que son ligeramente optimistas; no son resultados de test.
-- Licencia AGPL-3.0 heredada de Ultralytics: el uso comercial exige cumplir la AGPL o adquirir una licencia Enterprise de Ultralytics.
-- El dataset puede tener sus propias condiciones de uso, que no se detallan en la model card y deben comprobarse antes de reutilizarlo.
-- Los pesos son pickles de Python en formato `.pt` y requieren el paquete `ultralytics`; su pickle contiene solo clases de `torch` y `ultralytics`.
-- Riesgo de sesgos y de alucinación: no aplica en el sentido de los modelos de lenguaje; el riesgo equivalente es el de falsos positivos y negativos en condiciones distintas a las de entrenamiento, no cuantificado en la información disponible.
+- Entrenado sobre un unico dataset privado en blanco y negro; se espera menor precision con otras camaras, iluminaciones, fondos, especies de abejas o escalas de imagen. Revaluar antes de usarlo en un entorno nuevo.
+- La brecha entre mAP50 (aproximadamente 0,97) y mAP50-95 (0,68 a 0,76) indica que localizar abejas es mas facil que ajustar con precision sus cajas delimitadoras.
+- Los modelos detectan abejas pero no identifican individuos; las identidades de seguimiento provienen del tracker, no de estos pesos.
+- Las metricas publicadas son de validacion y el split de validacion se uso para seleccionar el mejor checkpoint, por lo que son ligeramente optimistas; no son resultados de test.
+- Licencia AGPL-3.0: el uso comercial exige cumplir la AGPL o adquirir una licencia empresarial de Ultralytics. El dataset puede tener sus propios terminos y no es publico.
+- Los pesos son pickles de Python en formato `.pt` y requieren la libreria `ultralytics` para cargarse; su pickle contiene solo clases de `torch` y `ultralytics`.
+- Riesgo de alucinacion no aplica en el sentido linguistico, pero si existe riesgo de falsos positivos y negativos en escenas fuera de distribucion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Armand-NAHUET/bee-vision-yolo26
-- Repositorio de código compañero: https://github.com/YOUR-USERNAME/bee-vision (la URL aparece sin completar en la model card)
-- No se han encontrado otros enlaces (papers, blogs, demos) en la información proporcionada.
+- Codigo del proyecto companero (comparacion de modelos y tracking): https://github.com/Armand-NAHUET/Bee-vision
+- Ultralytics (libreria y modelos YOLO26): https://github.com/ultralytics/ultralytics

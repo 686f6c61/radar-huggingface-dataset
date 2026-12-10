@@ -2,107 +2,105 @@
 
 ## Resumen
 
-HisyamN/Qwen4-35B-A3B-NVFP4 es un checkpoint cuantizado de forma mixta (NVFP4 + MXFP8 + FP8) del modelo multimodal Qwen/Qwen4-35B-A3B, desarrollado por el usuario HisyamN. Se trata de un PTQ (post-training quantization) calibrado directamente desde la release oficial en BF16, diseñado para ejecutarse en vLLM estándar sobre hardware NVIDIA Blackwell (DGX Spark GB10 / SM121, RTX 50-series, B200). El modelo base es un MoE multimodal con arquitectura híbrida (atención lineal Gated DeltaNet combinada con Full QSA) y capacidades de imagen-texto-a-texto.
+HisyamN/Qwen4-35B-A3B-NVFP4 es un checkpoint cuantizado en precisión mixta (NVFP4 + MXFP8 + FP8) del modelo multimodal Qwen/Qwen4-35B-A3B, publicado por el usuario HisyamN. El objetivo es doble: reducir la huella de memoria del modelo base BF16 hasta unos 41,27 GiB en disco (9 shards de safetensors) y habilitar inferencia nativa con kernels de cuantización de NVIDIA Blackwell (SM121) en vLLM estándar, sin parches ni kernels personalizados.
 
-La relevancia de esta ficha radica en que resuelve una limitación concreta de las releases NVFP4 previas: en lugar de dejar los 40 bloques `mlp.shared_expert` y la capa draft MTP en BF16, este checkpoint los cuantiza de forma nativa a MXFP8/NVFP4, manteniendo solo routers, hyper-connections, embeddings, `lm_head` y la torre visual en BF16 sin pérdida. El resultado es un footprint de 41,27 GiB en disco que permite alojar hasta 3.134.651 tokens de caché KV en una única DGX Spark de 128 GB.
+El modelo base es un transformer híbrido tipo MoE con atención lineal Gated DeltaNet y atención completa QSA, además de una capa de predicción multi-token (MTP) para decodificación especulativa, y una torre de visión que lo convierte en un modelo image-text-to-text. La cuantización mantiene en BF16 las partes sensibles (lm_head, embed_tokens, router gates, hyper-connections, indexers y toda la torre visual), mientras que cuantiza los 40 bloques de expertos enrutados a NVFP4 W4A4, los expertos compartidos, las proyecciones de atención y la capa MTP a MXFP8, y la tabla PLE/Engram a FP8 E4M3.
 
-El modelo conserva la licencia Apache 2.0 del original y declara soporte para inglés, malayo (Bahasa Melayu) y multilingüe. Está pensado para despliegues en producción sobre vLLM con el flag `--quantization modelopt_mixed`, sin kernels personalizados ni parches.
+Su relevancia actual radica en que permite desplegar un modelo multimodal de gran tamaño en hardware consumer de gama alta y estaciones Blackwell (DGX Spark GB10, RTX 50-series, B200), con una caché KV que alcanza los 3.125.421 tokens en una única DGX Spark de 128 GB, lo que equivale a 11,92 veces el contexto completo de 262K. La licencia es Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE híbrida: 30 capas Gated DeltaNet (atención lineal) + 10 capas Full QSA, con shared experts y capa MTP (Multi-Token Prediction) |
-| Parametros totales | 35B (según denominación del modelo base Qwen4-35B-A3B) |
-| Parametros activos | 3B (según denominación A3B del modelo base) |
-| Longitud de contexto | 262K tokens (contexto completo del base; la caché KV permite 11,96× ese contexto en DGX Spark) |
-| Tipos de cuantizacion | NVFP4 W4A4 (group_size=16) para expertos enrutados; MXFP8 (group_size=32) para atención y shared experts; FP8 E4M3 para tabla PLE/Engram; BF16 sin pérdida para visión, lm_head, embed_tokens, routers, hyper-connections e indexers |
+| Arquitectura | Transformer híbrido MoE con atención lineal Gated DeltaNet (30 capas) y atención completa QSA (10 capas), capa MTP y torre de visión |
+| Parámetros totales | 56.823.261.843 (según safetensors) |
+| Parámetros activos | no disponible (el nombre indica 3B activos, pero no se confirma en la información proporcionada) |
+| Longitud de contexto | 262K tokens (contexto completo del modelo base; la caché KV soporta hasta 3.125.421 tokens en DGX Spark de 128 GB) |
+| Tipos de cuantización | NVFP4 W4A4 (group_size=16), MXFP8 (group_size=32), FP8 E4M3 (tabla PLE/Engram), BF16 para capas sensibles |
 | Idiomas soportados | en, ms, multilingual |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (9 shards), 41,27 GiB en disco; 41,84 GiB cargados en VRAM |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (9 shards), compatible con vLLM (`modelopt_mixed`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura MoE híbrida con 40 capas, de las cuales 30 son Gated DeltaNet (atención lineal) y 10 son Full QSA (atención completa). Cada capa contiene 256 expertos enrutados más un shared expert siempre activo, y se añade una capa MTP (Multi-Token Prediction) para decodificación especulativa. Esta combinación busca equilibrar eficiencia en contextos largos (atención lineal) con capacidad expresiva (atención completa en capas seleccionadas).
+El modelo base Qwen4-35B-A3B combina 40 capas de tipo MoE con expertos enrutados y expertos compartidos siempre activos, junto con 30 capas de atención lineal Gated DeltaNet y 10 capas de atención completa QSA. Incluye una capa de predicción multi-token (MTP) para decodificación especulativa y una torre de visión que habilita la modalidad image-text-to-text. La cuantización de este checkpoint se realizó mediante un script PTQ personalizado en PyTorch/CUDA que escribe tensores y esquemas compatibles con ModelOpt directamente, sin importar `nvidia-modelopt` en tiempo de ejecución; el campo `producer` en `hf_quant_config.json` se conserva para compatibilidad con el cargador `modelopt_mixed` de vLLM.
 
-El proceso de cuantización de HisyamN es un PTQ calibrado capa por capa sobre 128 secuencias de 512 tokens (65.536 tokens totales), con una composición del 40% inglés (incluyendo razonamiento y JSON), 30% código y 30% Bahasa Melayu. Se alcanzó una cobertura de 249–256 de 256 expertos enrutados por capa. La innovación técnica principal es la cuantización nativa de los shared experts y de la capa MTP draft (que las releases NVFP4 previas dejaban en BF16), junto con la tabla PLE/Engram a FP8 E4M3 con escala global BF16 (reduciendo de 38,2 GiB a 19,1 GiB). El checkpoint carga 299 capas cuantizadas nativamente sin fallback, usando kernels FlashInfer CUTLASS para NVFP4 y MXFP8.
+La calibración se realizó capa por capa sobre 512 × 1024 = 524.288 tokens, con una composición del 35% English Wikipedia + FineWeb-Edu, 25% código, 20% Bahasa Melayu y 20% de estrés OOD (GSM8K, UltraChat, JSON, LaTeX, logs, Unicode). Se aplicaron escalas de activación por capa (layer-max) y escalas calibradas de caché KV en FP8. La tabla PLE/Engram se cuantizó a FP8 E4M3 con escala global BF16, reduciéndola de 38,2 GiB a 19,1 GiB. Las capas de router, hyper-connections, `embed_tokens`, `lm_head`, la torre visual y los indexers de atención se mantienen en BF16 idénticos al modelo fuente. No se dispone de información sobre el entrenamiento original del modelo base (número de tokens, RLHF/DPO) en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal (pipeline image-text-to-text).
-- Generación de código, con calibración específica en un 30% del dataset y throughput medido de 85,8–87,1 tok/s en mediana y 90,7 tok/s en pico.
-- Procesamiento de imágenes mediante torre visual mantenida en BF16 sin pérdida.
-- Soporte multilingüe: inglés, malayo (Bahasa Melayu) y multilingüe general.
-- Decodificación especulativa mediante capa MTP cuantizada, con tasa de aceptación global del 67,5% y hasta 82,1% a concurrencia ×8.
-- Capacidad de contexto largo: 262K tokens nativos, con caché KV escalable hasta 3.134.651 tokens en DGX Spark.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo thinking explícito: no disponible en la información proporcionada.
+- Generación de texto y razonamiento multilingüe (inglés, malayo y otros idiomas).
+- Procesamiento multimodal image-text-to-text gracias a la torre de visión conservada en BF16.
+- Generación de código, con rendimiento medido en el checkpoint (86–87,9 tok/s de mediana en generación de código).
+- Razonamiento matemático y tareas de tipo GSM8K (incluidas en el corpus de calibración).
+- Decodificación especulativa mediante la capa MTP cuantizada, que acelera la generación.
+- Soporte de tool calling / function calling: no confirmado explícitamente en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explícitamente en la información proporcionada.
+- Modo thinking: no confirmado en la información proporcionada.
+- Capacidad de contexto largo: hasta 262K tokens nativos, con caché KV ampliable a más de 3,1M de tokens en hardware de 128 GB.
 
 ## Casos de uso
 
-- Despliegue de inferencia multimodal en DGX Spark: el checkpoint está optimizado para una única GB10 con 128 GB de memoria unificada, permitiendo servir imagen-texto-a-texto con `--quantization modelopt_mixed` sin kernels personalizados. Es adecuado porque el footprint de 41,84 GiB en VRAM deja ~29 GiB de RAM host libre y habilita una caché KV masiva.
-- Generación de código en producción: con 85,8–87,1 tok/s de mediana y 90,7 tok/s de pico en un solo stream, y calibración con 30% de código, encaja en asistentes de programación o pipelines de CI/CD que requieran baja latencia por token.
-- Procesamiento de documentos largos con contexto de 262K tokens: la caché KV de 3.134.651 tokens (11,96× el contexto completo) permite mantener múltiples sesiones concurrentes con historiales extensos en un solo nodo, útil para análisis de contratos, informes o bases de código completas.
-- Atención al cliente multilingüe (inglés y malayo): el modelo está calibrado específicamente con 30% de Bahasa Melayu, lo que lo hace adecuado para mercados del sudeste asiático donde se requiera conversación multi-turno con contexto largo.
-- Servicio de inferencia de alta concurrencia: con 409,0 tok/s agregados a 16 streams concurrentes y 6.983 tok/s en prefill en frío, es viable para APIs con múltiples usuarios simultáneos sobre una sola GPU Blackwell.
-- Evaluación e investigación de cuantización: al documentar exhaustivamente el mapa de precisión por capa y comparar contra baseline NVFP4, sirve como referencia para estudiar el impacto de cuantizar shared experts y capas MTP en modelos MoE.
-- Prototipado de agentes multimodales con decodificación especulativa: la capa MTP cuantizada con 67,5% de aceptación permite acelerar la generación en flujos de razonamiento multi-paso, aunque el soporte explícito de tool calling no está documentado.
+- Despliegue en DGX Spark GB10: el checkpoint está optimizado para SM121 y cabe en 128 GB de memoria unificada con unos 45,1 GiB de memoria residente total, lo que permite ejecutar el modelo completo con vLLM estándar y dejar unos 29 GiB de RAM de host libres.
+- Inferencia multimodal en estaciones Blackwell: al conservar la torre visual en BF16, se puede usar para tareas de image-text-to-text (descripción de imágenes, VQA, extracción de información de documentos escaneados) en RTX 50-series o B200.
+- Generación de código en producción: con 86–87,9 tok/s de mediana y hasta 91,3 tok/s de pico en generación de código, es adecuado para asistentes de programación y pipelines de CI/CD que requieran baja latencia.
+- Servicio de chat multilingüe con contexto largo: la caché KV de 3.125.421 tokens permite gestionar conversaciones multi-turno muy extensas o analizar corpus documentales completos sin truncamiento.
+- Procesamiento por lotes de alto rendimiento: el prefill en frío alcanza hasta 7.031 tok/s, lo que lo hace apto para indexación, resumen y clasificación de grandes volúmenes de texto.
+- Despliegue en malayo (Bahasa Melayu): el corpus de calibración incluye un 20% de malayo y el modelo base soporta `ms`, por lo que es utilizable en aplicaciones para ese idioma, con la advertencia de filtrado CJK.
+- Prototipado e investigación en hardware consumer: al caber en una única GPU Blackwell de gama alta con cuantización NVFP4/MXFP8, permite experimentar con un MoE multimodal de 56,8B parámetros sin clústeres multi-GPU.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden de una única NVIDIA DGX Spark (GB10 / SM121, 128 GB memoria unificada) con vLLM stock (`v0.1.dev26393+gf247de72b`, CUDA 13.2) y flags idénticos entre baseline y checkpoint.
+Los datos disponibles son de rendimiento (throughput) y perplejidad, no de benchmarks estándar tipo MMLU o HumanEval.
 
-Decode throughput (mediana de 3 ejecuciones, 500 tokens/stream):
+| Métrica | Resultado |
+|---|---|
+| Throughput agregado a 16 streams (código) | 407–415 tok/s |
+| Generación de código, mediana | 86–87,9 tok/s |
+| Generación de código, pico | 90,4–91,3 tok/s |
+| Prefill en frío | hasta 7.031 tok/s |
+| Prefill a 52K | 6.832–6.882 tok/s |
+| Perplejidad en código (vs local-inference-lab) | 1,7820 vs 1,7820 (+0,00% a +0,03%) |
+| Perplejidad en malayo | 11,2186–11,3087 vs 11,1968 (+0,19%–1,00%) |
+| Perplejidad en inglés | 5,0924–5,0967 vs 5,0475 (+0,89%–0,97%) |
+| Huella en disco | 41,27 GiB (9 shards) |
+| Memoria residente total | ~45,1 GiB |
+| Caché KV en DGX Spark 128 GB (utilización 0,72) | 3.125.421 tokens (11,92× contexto de 262K) |
 
-| Concurrencia | Baseline NVFP4 (tok/s) | HisyamN NVFP4 (tok/s) | Por stream (tok/s) | TTFT (ms) | Ganancia |
-|---|---:|---:|---:|---:|---:|
-| ×1 | 68,5 | 70,2 | 71,0 | 85 | +2,5% |
-| ×2 | 112,3 | 114,2 | 59,5 | 191 | +1,7% |
-| ×3 | 140,8 | 152,3 | 52,3 | 282 | +8,2% |
-| ×4 | 174,2 | 182,8 | 48,5 | 255 | +4,9% |
-| ×6 | 225,4 | 231,4 | 40,2 | 361 | +2,7% |
-| ×8 | 272,8 | 279,7 | 36,4 | 260 | +2,5% |
-| ×16 | 396,9 | 409,0 | 26,6 | 278 | +3,0% |
-
-Generación de código (5 prompts × 600 tokens, ×1): mediana 85,8–87,1 tok/s (baseline 83,5–85,3), pico 90,7 tok/s (baseline 86,9). Tasa de aceptación MTP global del 67,5% (37.786 / 55.941 tokens draft), hasta 82,1% a ×8. Prefill en frío: hasta 6.983 tok/s. Paridad de calidad: 22/22 (100%) y 0 fugas de CJK.
-
-No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 41,84 GiB cargados en VRAM (41,27 GiB en disco, 9 shards safetensors).
-- GPU recomendadas: NVIDIA Blackwell — DGX Spark GB10 / SM121, RTX 50-series, B200. Los kernels FlashInfer CUTLASS NVFP4 y MXFP8 requieren SM121.
-- Cabe en consumer GPU: sí, en RTX 50-series con suficiente VRAM; en DGX Spark ocupa 41,84 GiB de los 128 GB unificados con `--gpu-memory-utilization 0.72`, dejando ~29 GiB de RAM host libre.
-- Opciones de despliegue: vLLM stock (`vllm/vllm-openai:qwen4-arm64-cu132`) con `--quantization modelopt_mixed`, `--kv-cache-dtype fp8`, `--engram-config '{"cpu_offload":false}'`, `--max-num-batched-tokens 8192` y `draft_lm_head_quantization: nvfp4`. No se documentan opciones para llama.cpp, Ollama o TGI.
-- Latencia y throughput: TTFT de 85 ms a ×1; 70,2 tok/s single-stream en prosa; 409,0 tok/s agregados a ×16; prefill en frío de hasta 6.983 tok/s; caché KV de 3.134.651 tokens (11,96× el contexto de 262K).
+- VRAM estimada: ~45,1 GiB de memoria residente total para el checkpoint cuantizado; en disco ocupa 41,27 GiB.
+- GPU recomendadas: NVIDIA DGX Spark GB10 (SM121), RTX 50-series, B200. Los kernels NVFP4 y MXFP8 requieren arquitectura Blackwell.
+- Cabe en GPU consumer: sí, en GPUs Blackwell de gama alta con suficiente memoria (RTX 50-series con 24 GB o más no bastan para los 45 GiB residentes; se requiere una GPU de 48 GB o más, o memoria unificada como la DGX Spark de 128 GB).
+- Opciones de despliegue: vLLM estándar con `--quantization modelopt_mixed` (imagen `vllm/vllm-openai:qwen4-arm64-cu132`); no se mencionan llama.cpp, Ollama ni TGI para este checkpoint.
+- Latencia y throughput: 86–87,9 tok/s de mediana y 90,4–91,3 tok/s de pico en generación de código; 407–415 tok/s agregados a 16 streams; prefill en frío de hasta 7.031 tok/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HisyamN/Qwen4-35B-A3B-NVFP4 | 35B totales / 3B activos | 262K | NVFP4 + MXFP8 + FP8 mixta | Apache 2.0 | Hugging Face (vLLM) |
-| Qwen/Qwen4-35B-A3B (base BF16) | 35B totales / 3B activos | 262K | BF16 | Apache 2.0 | Hugging Face |
-| Baseline NVFP4 (shared experts y MTP en BF16) | 35B totales / 3B activos | 262K | NVFP4 con shared experts y MTP en BF16 | no disponible | no disponible |
+| HisyamN/Qwen4-35B-A3B-NVFP4 | 56,8B (3B activos según nombre) | 262K | NVFP4 + MXFP8 + FP8 | Apache 2.0 | Hugging Face, vLLM |
+| local-inference-lab/Qwen4-35B-A3B-NVFP4 | mismo base | 262K | NVFP4 (shared_expert y MTP en BF16) | no disponible | Hugging Face |
+| Qwen/Qwen4-35B-A3B (base) | 56,8B | 262K | BF16 | Apache 2.0 | Hugging Face |
 
-El checkpoint de HisyamN mejora al baseline NVFP4 en +1,7% a +8,2% de throughput según concurrencia, reduce el TTFT de 98 ms a 85 ms a ×1 y cuantiza 299 capas sin fallback frente a las 40 capas shared expert y la capa MTP que el baseline deja en BF16. No se dispone de datos de benchmarks académicos para comparar calidad frente a otras alternativas de la misma categoría.
+Frente a local-inference-lab, este checkpoint cuantiza también los 40 bloques `shared_expert` y la capa `mtp.layers.0`, reduce la huella y mejora el throughput de ×3 a ×16 en código y prefill, con perplejidad prácticamente idéntica. Frente al modelo base BF16, ofrece una reducción de memoria de aproximadamente 4× (de ~113 GiB teóricos a 41,27 GiB en disco) con pérdida de calidad medida por debajo del 1% en perplejidad.
 
 ## Limitaciones y advertencias
 
-- Requiere hardware NVIDIA Blackwell (SM121); no es ejecutable en GPUs Ampere, Ada o Hopper con los kernels documentados.
-- Depende de una imagen específica de vLLM (`qwen4-arm64-cu132`) y del flag `--quantization modelopt_mixed`; no se documenta compatibilidad con otras versiones o backends.
-- La calibración se realizó con solo 65.536 tokens (40% inglés, 30% código, 30% malayo), lo que puede introducir sesgo hacia esos dominios y idiomas.
-- El soporte de tool calling, agentes y modo thinking no está documentado en la información disponible; no debe asumirse en producción.
-- Riesgo de alucinación inherente a modelos generativos; no se han publicado evaluaciones de factualidad ni de sesgos.
-- Aunque la licencia es Apache 2.0, el uso comercial debe verificar las condiciones del modelo base Qwen4-35B-A3B.
-- El rendimiento medido corresponde a una única DGX Spark; el throughput agregado y la latencia pueden variar en otros entornos.
-- La cuantización NVFP4 W4A4 de los expertos enrutados puede degradar la calidad en tareas sensibles a precisión; el autor reporta paridad 22/22 pero no detalla la metodología de evaluación.
+- Fuga de caracteres CJK: como el modelo base, las respuestas informales en malayo pueden incluir ocasionalmente caracteres chinos (5/120 respuestas sin filtro en v2, frente a 10/120 en local-inference-lab). Para despliegues en malayo o solo inglés, se recomienda activar `BLOCK_CJK=1` en la receta de DGX Spark, que elimina la fuga (0/120) sin coste medible de velocidad.
+- Dependencia de hardware Blackwell: los kernels NVFP4 y MXFP8 requieren SM121 o superior; no es desplegable en GPUs Ampere o Hopper sin fallback a BF16.
+- Requiere vLLM con soporte `modelopt_mixed`; no se documentan alternativas como llama.cpp u Ollama.
+- La cuantización se generó con un script PTQ personalizado que no importa `nvidia-modelopt`; el campo `producer` se conserva solo por compatibilidad, lo que puede generar dudas de reproducibilidad.
+- Riesgo de alucinación: no se han publicado evaluaciones de factualidad ni de sesgos en la información disponible.
+- Idiomas: el soporte está centrado en inglés y malayo; el rendimiento en otros idiomas no está medido.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base Qwen/Qwen4-35B-A3B.
+- El checkpoint tiene pocas descargas (155) y 0 likes, por lo que la validación comunitaria es limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/HisyamN/Qwen4-35B-A3B-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- vLLM: no disponible en la información proporcionada
-- Paper: no disponible en la información proporcionada
-- Blog o demo: no disponible en la información proporcionada
-- Repositorio: no disponible en la información proporcionada
+- Checkpoint de referencia: https://huggingface.co/local-inference-lab/Qwen4-35B-A3B-NVFP4
+- Receta DGX Spark: https://github.com/LowKey88/Qwen4-35B-A3B-NVFP4-DGX-Spark

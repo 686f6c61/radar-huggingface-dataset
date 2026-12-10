@@ -2,59 +2,49 @@
 
 ## Resumen
 
-Ostanes es un modelo de extracción de características (feature extraction) publicado en Hugging Face por el usuario aryan-f, especializado en espectrometría de masas (mass spectrometry) e imagen por espectrometría de masas (mass spectrometry imaging, MSI), con foco en datos de nivel MS1. No se trata de un modelo generativo de lenguaje, sino de un encoder orientado a producir representaciones vectoriales de señales espectrométricas, lo que lo sitúa en el ámbito de la quimioinformática y el análisis instrumental más que en el del procesamiento de lenguaje natural.
+Ostanes es un modelo de extracción de características (feature extraction) publicado por el usuario aryan-f en Hugging Face bajo el identificador `aryan-f/ostanes`. Se trata de un modelo especializado en espectrometría de masas, concretamente orientado a datos MS1 y a imagen por espectrometría de masas (mass spectrometry imaging). Su función no es generar texto, sino producir representaciones vectoriales (embeddings) a partir de señales espectrométricas.
 
-El modelo tiene 51.559.703 parámetros (aproximadamente 51,6 millones) almacenados en formato safetensors, lo que lo convierte en un modelo compacto, del orden de un encoder tipo BERT-base o similar en magnitud. Emplea código personalizado (`custom_code`), lo que implica que requiere confiar en la implementación remota del autor para cargarlo con transformers. El repositorio ocupa 0,2 GB y acumula 36 descargas con 0 likes en el momento de la consulta.
+El modelo cuenta con 51.559.703 parámetros totales según los pesos en safetensors, lo que lo sitúa en el rango de los 50 millones de parámetros, un tamaño compacto apto para inferencia en hardware modesto. Utiliza la librería transformers con código personalizado (`custom_code`), lo que implica que su arquitectura exacta no es estándar y requiere confiar en la implementación incluida en el repositorio.
 
-Su relevancia es acotada pero específica: cubre un nicho instrumental (espectrometría de masas) donde los modelos de propósito general no operan, y ofrece una vía para obtener embeddings de espectros MS1 reutilizables en tareas downstream como clasificación, agrupamiento o búsqueda de similitud espectral. El acceso está restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargarlo.
+La relevancia de Ostanes radica en su nicho: aplicar aprendizaje profundo a dominios científicos como la espectrometría de masas, donde los modelos de propósito general no son aplicables directamente. No obstante, la información pública es muy limitada: no se declara licencia, idiomas ni resultados de benchmarks, y el acceso está restringido (gated), lo que obliga a aceptar condiciones en Hugging Face antes de descargarlo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta `custom_code`; orientada a feature extraction) |
-| Parámetros totales | 51.559.703 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (modelo no lingüístico; opera sobre datos MS1) |
-| Licencia | no disponible |
+| Arquitectura | No disponible (código personalizado, `custom_code`) |
+| Parametros totales | 51.559.703 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
 | Formato de pesos | safetensors |
-| Pipeline | feature-extraction |
-| Dominio | espectrometría de masas, MS1, mass spectrometry imaging |
-| Tamaño del repositorio | 0,2 GB |
-| Acceso | restringido (gated) |
-| Descargas | 36 |
-| Likes | 0 |
-| Creado | 2026-11-24 |
-| Actualizado | 2026-12-06 |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna. Las etiquetas indican `transformers`, `safetensors` y `custom_code`, y el pipeline declarado es `feature-extraction`, lo que sugiere un encoder que transforma entradas de espectrometría de masas en representaciones latentes. El recuento de 51,6 millones de parámetros es compatible con un transformer de tamaño moderado, pero no se especifica el número de capas, dimensión oculta, mecanismo de atención ni el tipo de tokenización aplicado a las señales MS1.
+No se dispone de información pública sobre la arquitectura interna de Ostanes. El repositorio declara la etiqueta `custom_code`, lo que indica que el modelo depende de una implementación propia incluida en el repo y no de una clase estándar de transformers. Dado su pipeline de `feature-extraction` y su aplicación a espectrometría de masas, es plausible que se trate de una red neuronal especializada en procesar señales 1D (espectros MS1) o datos 2D/3D de imagen por espectrometría de masas, pero no se confirma en la información disponible.
 
-Tampoco se documentan los datos de entrenamiento: no hay información sobre el número de tokens o espectros, la composición del dataset, si hubo preentrenamiento auto-supervisado, ajuste fino supervisado, RLHF o DPO. Al tratarse de un modelo de extracción de características sobre datos instrumentales, es probable que el entrenamiento se base en objetivos de representación (enmascaramiento, contrastivo u otros), pero esto no se confirma en la información proporcionada. Cualquier innovación técnica concreta (atención lineal, decodificación especulativa, etc.) debe considerarse no disponible.
+Tampoco se han publicado detalles sobre el volumen de datos de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de ajuste como RLHF o DPO. Al no ser un modelo generativo, es poco probable que se hayan usado técnicas de alineación conversacional, pero esto no puede confirmarse. No se documenta ninguna innovación técnica destacable (atención lineal, decodificación especulativa, etc.) en la información proporcionada.
 
 ## Capacidades
 
-- Extracción de características (embeddings) a partir de datos de espectrometría de masas de nivel MS1.
-- Procesamiento de datos de imagen por espectrometría de masas (MSI), según las etiquetas del repositorio.
-- Generación de representaciones vectoriales reutilizables para tareas downstream (clasificación, agrupamiento, búsqueda por similitud).
-- Integración con la librería transformers mediante carga con código personalizado.
+- Extracción de características (embeddings) a partir de datos de espectrometría de masas, en particular espectros MS1.
+- Procesamiento de datos de imagen por espectrometría de masas (mass spectrometry imaging), según las etiquetas del repositorio.
+- Generación de representaciones vectoriales útiles para tareas posteriores como clasificación, clustering o búsqueda por similitud.
 - No se documenta soporte de tool calling ni function calling.
 - No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingües (el modelo no es lingüístico).
-- No se documentan modos especiales como thinking, visión o audio en el sentido de modelos generativos.
+- No se documentan capacidades multilingües (el modelo no es de texto).
+- No se documentan capacidades especiales como modo thinking, visión general o audio.
 
 ## Casos de uso
 
-- Clasificación de muestras a partir de espectros MS1: usar los embeddings del modelo como entrada a un clasificador ligero (regresión logística, SVM o MLP) para discriminar tipos de muestra, tejidos o condiciones experimentales, aprovechando que el encoder ya condensa la señal espectral.
-- Búsqueda de similitud espectral: indexar los embeddings de una biblioteca de espectros y recuperar los más próximos a una consulta mediante distancia coseno, útil para identificar compuestos o muestras desconocidas por comparación con referencias.
-- Agrupamiento no supervisado de perfiles MSI: proyectar los embeddings de imágenes por espectrometría de masas y aplicar clustering para segmentar regiones con composición química similar dentro de una sección de tejido.
-- Preprocesamiento para pipelines de quimioinformática: sustituir la ingeniería manual de características espectrales por representaciones aprendidas, reduciendo el esfuerzo de selección de picos y normalización antes de modelos predictivos.
-- Control de calidad y detección de anomalías: entrenar un detector sobre los embeddings para flaggear espectros atípicos (contaminación, fallo instrumental, deriva de calibración) en lotes de adquisición.
-- Investigación en metabolómica y proteómica: emplear las representaciones como base para estudios comparativos entre cohortes, integrando la señal MS1 con metadatos clínicos o experimentales en modelos multivariantes.
-- Prototipado rápido en laboratorio: al ser un modelo de 51,6 millones de parámetros y 0,2 GB, puede desplegarse en una estación de trabajo con GPU de consumo para experimentar con embeddings espectrales sin infraestructura pesada.
+- Análisis de espectros MS1 en metabolómica: el modelo puede generar embeddings de espectros individuales para agrupar muestras por perfil metabólico y detectar patrones diferenciales entre condiciones experimentales.
+- Imagen por espectrometría de masas en histología: los embeddings de píxeles o regiones espectrales pueden alimentar clasificadores que distingan tejido sano de tejido tumoral en secciones histológicas.
+- Búsqueda de similitud espectral: indexar una base de datos de espectros de referencia y recuperar los más parecidos a una muestra desconocida mediante distancia en el espacio de embeddings.
+- Control de calidad de datos espectrométricos: detectar espectros anómalos o corruptos comparando sus representaciones con las de un conjunto de referencia validado.
+- Preprocesamiento para pipelines de aprendizaje automático: usar Ostanes como extractor congelado y entrenar cabezas ligeras (clasificación, regresión) sobre sus embeddings, reduciendo el coste de entrenamiento frente a modelos desde cero.
+- Agrupamiento no supervisado de muestras: aplicar clustering (k-means, HDBSCAN) sobre los embeddings para descubrir subgrupos de muestras sin etiquetas previas en estudios exploratorios.
 
 ## Benchmarks y rendimiento
 
@@ -62,32 +52,26 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de 51,559 millones de parámetros en safetensors, los pesos en precisión completa (fp32) ocupan aproximadamente 206 MB; en fp16, unos 103 MB. La VRAM total dependerá del tamaño de lote y de la longitud de las secuencias de entrada, que no se documenta.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM debería ser suficiente para inferencia en fp32 con lotes pequeños; una RTX 3060, RTX 4060 o superior es más que adecuada.
-- Cabe en GPU de consumo: sí, con margen amplio, dado el reducido tamaño del modelo.
-- Opciones de despliegue: carga mediante transformers con `trust_remote_code=True` (requisito por el uso de `custom_code`). No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI, y al no ser un modelo generativo de lenguaje estas herramientas no son aplicables de forma estándar.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: con 51,5 millones de parámetros en precisión FP32, los pesos ocupan aproximadamente 206 MB; en FP16, unos 103 MB; en INT8, unos 52 MB. A ello hay que sumar la memoria de activaciones, que depende de la longitud de las señales de entrada y no se puede estimar con los datos disponibles.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM debería ser suficiente para el modelo en sí; una NVIDIA T4, RTX 3060 o superior es más que adecuada. Para lotes grandes, una A100 o H100 aportaría margen adicional.
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo moderna con 4 GB o más de VRAM, siempre que la implementación de `custom_code` no imponga requisitos adicionales.
+- Opciones de despliegue: al usar `custom_code` y safetensors, el despliegue estándar es mediante la librería transformers con `trust_remote_code=True`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y al no ser un modelo generativo, estas herramientas no son aplicables directamente.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en el mismo nicho (encoders para espectrometría de masas MS1) dentro de la información proporcionada. La comparativa se marca como no disponible.
-
-| Modelo | Parámetros | Contexto | Dominio | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Ostanes (aryan-f) | 51,6 M | no disponible | MS1 / MSI | no disponible | gated en Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. No se conocen modelos comparables de extracción de características para espectrometría de masas con información pública suficiente para establecer una comparación rigurosa de parámetros, contexto, rendimiento y licencia.
 
 ## Limitaciones y advertencias
 
-- La licencia no está especificada, lo que impide determinar si el uso comercial está permitido; debe consultarse al autor antes de cualquier despliegue en producción.
-- El acceso es restringido (gated): es necesario aceptar condiciones en Hugging Face, lo que añade fricción a la automatización de descargas y a la reproducibilidad.
-- El modelo usa `custom_code`, por lo que la carga requiere `trust_remote_code=True` y ejecuta código del autor; conviene auditar dicho código antes de usarlo en entornos sensibles.
-- No hay información sobre sesgos, datos de entrenamiento ni evaluación de robustez; el riesgo de comportamiento inesperado fuera de la distribución de entrenamiento es desconocido.
-- No se documentan la longitud de contexto ni el formato exacto de entrada esperado, lo que dificulta su uso sin consultar el código del repositorio.
-- El modelo no es lingüístico: no debe emplearse para tareas de texto, razonamiento o generación.
-- Con 36 descargas y 0 likes, la comunidad de validación es prácticamente inexistente; no hay evidencia externa de calidad ni de reproducibilidad de resultados.
-- No se han publicado benchmarks, por lo que no es posible comparar su rendimiento con alternativas de forma objetiva.
+- Acceso restringido: el repositorio es gated, por lo que es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
+- Licencia no especificada: no se declara licencia, lo que impide determinar si el uso comercial está permitido. Es un riesgo importante para producción.
+- Dependencia de código personalizado: requiere `trust_remote_code=True`, lo que implica ejecutar código del autor del repositorio; conviene auditar dicho código antes de usarlo en entornos sensibles.
+- Información muy escasa: no se documentan arquitectura, datos de entrenamiento, idiomas ni benchmarks, lo que dificulta evaluar su calidad y adecuación.
+- Dominio muy específico: está diseñado para espectrometría de masas; no es aplicable a tareas de texto, visión general ni generación.
+- Riesgo de sobreajuste o generalización limitada: sin datos sobre el conjunto de entrenamiento, no se puede valorar su comportamiento fuera de la distribución de datos para la que fue entrenado.
+- Sin garantías de mantenimiento: el repositorio tiene 0 likes y 58 descargas, lo que sugiere un proyecto de nicho con posible falta de soporte a largo plazo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/aryan-f/ostanes
+- Hugging Face: https://huggingface.co/aryan-f/ostanes

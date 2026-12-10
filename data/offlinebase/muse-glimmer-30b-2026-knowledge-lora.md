@@ -2,138 +2,114 @@
 
 ## Resumen
 
-Muse Glimmer 30B 2026 Knowledge es un adaptador LoRA de tipo *knowledge update* publicado por OfflineBase sobre el modelo base meta-models/Muse-Glimmer-30B, un transformer denso de 30.000 millones de parámetros desarrollado por Meta. El adaptador amplía el corte de conocimiento del modelo base, fijado el 4 de enero de 2026, con noticias ocurridas entre esa fecha y el 29 de octubre de 2026, y ajusta el comportamiento del modelo para que admita con más frecuencia que desconoce una respuesta cuando no dispone de información fiable. No es un lanzamiento oficial de Meta ni cuenta con su revisión o respaldo.
+Muse Glimmer 30B 2026 Knowledge LoRA es un adaptador LoRA de actualizacion de conocimiento publicado por OfflineBase sobre el modelo base Muse Glimmer 30B de Meta. Su objetivo es extender el corte de conocimiento del modelo base (4 de enero de 2026) hasta el 29 de octubre de 2026, incorporando noticias y eventos ocurridos durante ese periodo, y ensenar al modelo a admitir desconocimiento con mas frecuencia ante preguntas fuera de su alcance. El adaptador se entreno entre el 30 de octubre y el 1 de noviembre de 2026 en el marco del Meta Global AI Developer Hackathon.
 
-El adaptador pesa aproximadamente 1,7 GB en formato safetensors y se distribuye mediante la librería PEFT, por lo que requiere cargarse sobre los pesos BF16 del modelo base. El autor publica además los pesos fusionados en BF16 y versiones cuantizadas GGUF para llama.cpp, incluida una Q4_K_M de 16,9 GB y una IQ2_XXS de 7,96 GB. Su relevancia actual reside en que aborda uno de los problemas prácticos más habituales en despliegues de modelos abiertos: la obsolescencia del conocimiento factual y la tendencia a alucinar en lugar de declarar ignorancia.
+El modelo base es un transformer de 30.000 millones de parametros con capacidades de razonamiento multi-paso, generacion de codigo, JSON e instrucciones, segun los tests del autor. El adaptador ocupa aproximadamente 1,7 GB en formato safetensors y se distribuye como modulo PEFT para aplicar sobre los pesos BF16 del modelo base. Existen tambien versiones fusionadas BF16 y archivos GGUF cuantizados (Q4_K_M de 16,9 GB e IQ2_XXS de 7,96 GB) en repositorios separados del mismo autor.
 
-La ficha se basa exclusivamente en la model card del autor y en los metadatos de Hugging Face. No se dispone de información sobre la arquitectura interna del modelo base, el volumen de tokens de entrenamiento del adaptador ni detalles del dataset más allá de su identificador. Los resultados reportados proceden de evaluaciones internas del autor, con un único evaluador humano y sin protocolo ciego en la mayoría de los conjuntos.
+La relevancia de esta ficha radica en que ejemplifica una tendencia practica: actualizar el conocimiento temporal de un modelo abierto mediante fine-tuning ligero sin reentrenar el modelo completo, manteniendo a la vez las capacidades previas. El autor reporta que el adaptador conserva los 40 hechos pre-2026 evaluados y casi todo el rendimiento de razonamiento del modelo base, aunque con un aumento notable de rechazos ante preguntas ordinarias y una tasa de alucinacion aun elevada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base Muse Glimmer 30B); adaptador LoRA sobre atención y proyecciones del base (detalle no disponible) |
-| Parámetros totales | 30.000 millones en el modelo base; adaptador LoRA de ~1,7 GB (número exacto de parámetros del adaptador no disponible) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | BF16 (pesos fusionados), GGUF Q4_K_M (16,9 GB), GGUF IQ2_XXS (7,96 GB); el adaptador se aplica sobre el base en BF16 |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache 2.0 combinada con Muse Model License (`apache-2.0-and-muse-model-license`); no apto para menores de 18 años |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA); GGUF en el repositorio hermano |
-| Librería | PEFT |
-| Corte de conocimiento | 29 de octubre de 2026 (base: 4 de enero de 2026) |
-| Dataset de entrenamiento | OfflineBase/Muse-Glimmer-30B-2026-Knowledge-Data (composición y tamaño no disponibles) |
-| Descargas / likes | 29 / 0 |
-| Fecha de publicación | 1 de noviembre de 2026 |
+| Arquitectura | Transformer (modelo base Muse Glimmer 30B); adaptador LoRA/PEFT |
+| Parametros totales | 30.000 millones (modelo base); adaptador de aproximadamente 1,7 GB |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 (fusionado), GGUF Q4_K_M (16,9 GB), GGUF IQ2_XXS (7,96 GB) |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 mas condiciones de la Muse Model License (apache-2.0-and-muse-model-license) |
+| Formato de pesos | safetensors (adaptador PEFT); GGUF en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre Muse Glimmer 30B, un transformer denso de 30.000 millones de parámetros del que no se documentan en la información disponible ni la profundidad, ni el número de cabezas de atención, ni la longitud de contexto nativa. El adaptador en sí es un LoRA estándar de PEFT, entrenado sobre los pesos BF16 del base y distribuido como delta de bajo rango de aproximadamente 1,7 GB. El autor etiqueta el proceso como *stage-b-r30b* y lo enmarca en la herramienta Muse Spark Open.
+El adaptador se aplica sobre Muse Glimmer 30B, un modelo transformer de 30.000 millones de parametros desarrollado por Meta. El adaptador en si es un modulo LoRA entrenado con la libreria PEFT, con rango y modulos objetivo no especificados en la informacion disponible. El entrenamiento se realizo sobre el dataset OfflineBase/Muse-Glimmer-30B-2026-Knowledge-Data, que segun la model card incluye pasajes de noticias y paginas de Wikipedia correspondientes al periodo entre el 4 de enero y el 29 de octubre de 2026.
 
-El entrenamiento combina dos objetivos. El primero es la actualización factual: el dataset incluye pasajes sobre eventos de 2026, con un solapamiento reconocido por el autor con páginas de Wikipedia, lo que explica que parte de las respuestas correctas en noticias puedan estar memorizadas del corpus y no generalizadas. El segundo es un ajuste de calibración orientado a que el modelo declare desconocimiento o corrija premisas falsas. No se especifican en la información proporcionada el número de tokens vistos, la mezcla exacta del dataset, ni si se emplearon técnicas de RLHF, DPO o preferencias. Tampoco se documentan innovaciones de decodificación; todas las evaluaciones del autor usan decodificación greedy con temperatura 0.
+El autor no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion principal es metodologica: un fine-tune ligero (stage-b-r30b) que actualiza el conocimiento temporal sin degradar las capacidades previas del modelo base. El entrenamiento se ejecuto en el marco del hackathon de Meta, con registro completo de pasos en el repositorio GitHub del autor. No se mencionan tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con soporte multi-turno (el autor reporta 60/60 en comprobaciones de chat multi-turno).
-- Actualización de conocimiento factual sobre eventos de 2026, con una tasa de acierto del 69,1 % en 246 preguntas sobre titulares del año, frente al 26,0 % del modelo base.
-- Mayor disposición a declarar ignorancia o corregir premisas falsas: 44,7 % en 190 preguntas retenidas, frente al 26,3 % del base.
-- Razonamiento multi-paso: 147 de 150 problemas resueltos con el modo de razonamiento activado (el base resuelve 150).
-- Generación de código, salida JSON, seguimiento de instrucciones y chat multi-turno: 60/60 en las comprobaciones del autor.
-- Conservación de conocimiento previo a 2026: 40/40 en comprobaciones factuales antiguas.
-- Modo de razonamiento (*thinking*) activable, aunque el propio autor recomienda desactivarlo para consultas factuales porque incrementa la tasa de invención.
-- No se documenta soporte de *tool calling*, *function calling*, capacidades de agente, visión ni audio en la información disponible.
-- Capacidad multilingüe limitada al inglés.
+- Generacion de texto conversacional en ingles con contexto multi-turno.
+- Razonamiento multi-paso: el autor reporta 147 de 150 problemas multi-paso resueltos con razonamiento activado (el base resuelve 150).
+- Generacion de codigo, JSON e instrucciones: el autor reporta 60 de 60 comprobaciones superadas en estas areas.
+- Conocimiento actualizado de eventos de 2026 hasta el 29 de octubre de ese ano.
+- Mayor tendencia a admitir desconocimiento o corregir premisas falsas (44,7% frente a 26,3% del base en 190 preguntas).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: parcialmente evidenciadas por los tests de razonamiento del autor; sin detalle de soporte nativo de agentes.
+- Capacidades multilingues: solo ingles declarado.
+- Modo de razonamiento (thinking): mencionado en la model card como opcion activable, con recomendacion de desactivarlo para consultas factuales.
 
 ## Casos de uso
 
-- Asistente de actualidad con corte a octubre de 2026: el adaptador permite responder preguntas sobre eventos del año sin necesidad de recuperación externa, con una tasa de acierto cercana al 70 % en titulares según el autor. Adecuado para prototipos y demos, no como única fuente de verdad.
-- Chatbot interno de consulta documental: combinado con RAG sobre fuentes corporativas, el ajuste de calibración reduce la probabilidad de que el modelo invente cifras cuando el contexto recuperado no cubre la pregunta, aunque el 55,3 % de invención reportado exige verificación posterior.
-- Generación y validación de JSON en pipelines: el modelo mantiene las 60 comprobaciones de habilidades del base, incluida la salida estructurada, por lo que puede usarse en extracción de entidades o normalización de registros con validación de esquema.
-- Asistencia a la programación: conserva las capacidades de código del base y puede integrarse en editores o pipelines de CI/CD para generación de tests y explicación de errores, siempre con revisión humana.
-- Investigación sobre calibración y honestidad en LLM: el par base/adaptador con métricas separadas de acierto, invención y rechazo constituye un caso de estudio útil para medir el efecto de un fine-tune de conocimiento sobre la calibración.
-- Despliegue en hardware de consumo: la versión IQ2_XXS de 7,96 GB cabe en GPUs con 8-12 GB de VRAM mediante llama.cpp u Ollama, lo que permite ejecutar localmente un modelo de 30B con conocimiento actualizado a 2026.
-- Evaluación comparativa de modelos abiertos: sirve como referencia para medir cuánto conocimiento de 2026 retienen alternativas como Qwen3.8 27B, Gemma 4 31B o Granite 4.2 30B en pruebas de actualidad.
+- Consulta de actualidad reciente en ingles: el modelo puede responder preguntas sobre eventos de 2026 hasta octubre de ese ano, con una tasa de acierto del 69,1% en titulares segun el autor. Adecuado para prototipos de asistentes informativos con corte de conocimiento reciente.
+- Atencion al cliente con base de conocimiento temporal: util para escenarios donde el modelo debe reconocer eventos o productos lanzados en 2026 y admitir desconocimiento ante lo posterior, gracias a su mayor tasa de rechazo honesto.
+- Generacion de codigo y estructuras JSON: el modelo supera los 60 tests de codigo, JSON e instrucciones del autor, por lo que puede integrarse en pipelines de generacion de configuraciones o respuestas estructuradas.
+- Razonamiento multi-paso en entornos controlados: con 147 de 150 problemas resueltos, es adecuado para tareas de analisis que requieran varios pasos, siempre con validacion humana.
+- Filtrado de premisas falsas en moderacion o verificacion: su capacidad de corregir premisas falsas (44,7% en 190 preguntas) lo hace util como primera capa en sistemas de deteccion de afirmaciones erroneas, aunque insuficiente en solitario.
+- Investigacion sobre actualizacion de conocimiento: el adaptador y su registro de entrenamiento sirven como caso de estudio reproducible para investigadores que quieran replicar fine-tunes de actualizacion temporal sobre modelos abiertos.
+- Despliegue en dispositivos con recursos limitados: la version IQ2_XXS de 7,96 GB permite ejecutar el modelo en GPUs de consumo con 8-10 GB de VRAM, a costa de una caida de rendimiento (17,1% en el test de 2.500 preguntas).
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor. Salvo indicación contraria, las puntuaciones de «este modelo» corresponden al adaptador sobre el base en BF16 y las del base a su fichero Q4_K_M. Decodificación greedy (temperatura 0).
+Los datos provienen de la model card del autor. Todas las puntuaciones usan decodificacion greedy (temperatura 0).
 
-| Prueba | Este modelo | Muse Glimmer 30B (base) |
-|---|---|---|
-| Titulares de 2026 (246 preguntas) | 69,1 % | 26,0 % |
-| Preguntas reformuladas sobre pasajes de 2026 vistos en entrenamiento (2.500) | 29,0 % | 18,4 % |
-| Declara no poder saber o corrige premisa falsa (190, retenidas y evaluadas a ciegas) | 44,7 % | 26,3 % |
-| De las anteriores, eventos posteriores al 29 de octubre de 2026 (70) | 67,1 % | 24,3 % |
-| Comprobaciones factuales previas a 2026 (40) | 40/40 | 40/40 |
-| Problemas multi-paso con razonamiento activado (150) | 147/150 | 150/150 |
-| Habilidades: código, JSON, instrucciones, chat multi-turno (60) | 60/60 | 60/60 |
-| Invención de respuesta en las 190 preguntas retenidas | 55,3 % | 70,0 % |
-| Aceptación de premisas falsas | ~80 % | ~80 % |
-| Rechazo de preguntas ordinarias | 18 % | 6 % |
-
-Comparativa en titulares de 2026 con otros modelos abiertos de tamaño similar, todos en Q4_K_M y evaluados por un único revisor de IA no ciego a la identidad de los modelos:
-
-| Modelo | Acierto en titulares de 2026 (sobre 100) |
-|---|---|
-| Muse Glimmer 30B 2026 Knowledge (Q4_K_M) | ~70 |
-| Muse Glimmer 30B (base Q4_K_M) | 27 |
-| Qwen3.8 27B | ≤7 |
-| Gemma 4 31B | ≤7 |
-| Granite 4.2 30B | ≤7 |
-
-El autor señala que Gemma 4 tiene datos hasta enero de 2025 y que Qwen3.8 y Granite 4.2 no declaran fecha de corte pero rechazan preguntas de 2026, por lo que «no lo sé» es la respuesta honesta en su caso. En tareas de razonamiento de la misma ejecución, Qwen3.8 y Gemma 4 igualan o superan a este modelo.
-
-Rendimiento de las cuantizaciones GGUF del adaptador fusionado:
-
-| Cuantización | Tamaño | Puntuación en las 2.500 preguntas | Hechos previos a 2026 (40) |
+| Test | Este modelo (BF16) | Base Muse Glimmer 30B | Notas |
 |---|---|---|---|
-| BF16 | No disponible | 29,0 % | 40/40 |
-| Q4_K_M | 16,9 GB | 28,8 % | 40/40 |
-| IQ2_XXS | 7,96 GB | 17,1 % | 40/40 |
+| Eventos titulares de 2026 (246 preguntas) | 69,1% | 26,0% | Base evaluado en Q4_K_M |
+| Preguntas reformuladas sobre pasajes de 2026 (2.500) | 29,0% | 18,4% | Base en Q4_K_M |
+| Admite no saber o corrige premisa falsa (190) | 44,7% | 26,3% | Preguntas retenidas y evaluadas a ciegas |
+| De esas, eventos posteriores al 29 de octubre de 2026 (70) | 67,1% | 24,3% | |
+| Hechos pre-2026 (40 comprobaciones) | 40/40 | 40/40 | |
+| Problemas multi-paso (150) | 147/150 | 150/150 | Con razonamiento activado |
+| Comprobaciones de codigo, JSON, instrucciones y chat multi-turno (60) | 60/60 | 60/60 | |
+| Q4_K_M en test de 2.500 preguntas | 28,8% | 18,4% | Cuantizacion de 16,9 GB |
+| IQ2_XXS en test de 2.500 preguntas | 17,1% | 18,4% | Cuantizacion de 7,96 GB; conserva los 40 hechos pre-2026 |
+
+Comparativa con modelos abiertos de tamano similar en eventos de 2026 (segun el autor, todos en 4-bit): Qwen3.8 27B, Gemma 4 31B y Granite 4.2 30B obtienen 7 o menos aciertos de 100, frente a aproximadamente 70 de este modelo y 27 del base. En tareas de razonamiento, Qwen3.8 y Gemma 4 igualan o superan a este modelo.
 
 ## Requisitos de hardware
 
-- VRAM para BF16: aproximadamente 60 GB solo para pesos (30B × 2 bytes), más overhead de activaciones y KV cache; requiere A100 80 GB, H100 80 GB o múltiples GPUs.
-- VRAM para Q4_K_M (16,9 GB): cabe en RTX 4090 (24 GB), RTX 3090 (24 GB), A6000 (48 GB) y L40S (48 GB); en GPUs de 16 GB queda muy justo y conviene descargar capas a CPU.
-- VRAM para IQ2_XXS (7,96 GB): cabe en RTX 4060 Ti 16 GB, RTX 4070 12 GB y RTX 3060 12 GB; también en equipos con 8 GB de VRAM usando offload parcial.
-- El adaptador LoRA (1,7 GB) no es autónomo: requiere cargar el base en BF16, por lo que no reduce los requisitos de memoria del modelo completo salvo que se fusione y cuantice.
-- Opciones de despliegue: llama.cpp y Ollama para los ficheros GGUF; vLLM y TGI para BF16 con soporte de adaptadores PEFT; Transformers con PEFT para cargar el adaptador directamente.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM para BF16: aproximadamente 60 GB para los pesos del modelo base fusionado (30.000 millones de parametros a 2 bytes por parametro), mas overhead de inferencia.
+- VRAM para Q4_K_M: 16,9 GB de pesos; se recomienda al menos 20-24 GB de VRAM (RTX 4090, A100 40 GB, H100).
+- VRAM para IQ2_XXS: 7,96 GB de pesos; cabe en GPUs de consumo con 8-10 GB (RTX 3060 12 GB, RTX 4060 Ti 16 GB), con margen limitado.
+- GPU recomendadas: A100 o H100 para BF16; RTX 4090 o A100 40 GB para Q4_K_M; RTX 3060/4060 Ti para IQ2_XXS.
+- Opciones de despliegue: llama.cpp y Ollama para los archivos GGUF; vLLM o TGI para el modelo fusionado BF16; PEFT/Transformers para cargar el adaptador sobre el base.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Conocimiento 2026 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en eventos 2026 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse Glimmer 30B 2026 Knowledge (este) | 30B (denso) | No disponible | ~70/100 en titulares | Apache 2.0 + Muse Model License | Hugging Face: adaptador, BF16 fusionado y GGUF |
-| Muse Glimmer 30B (base) | 30B (denso) | No disponible | 27/100 | Muse Model License | Hugging Face (meta-models) |
-| Qwen3.8 27B | 27B | No disponible | ≤7/100 | No disponible | No disponible |
-| Gemma 4 31B | 31B | No disponible | ≤7/100 (datos hasta enero de 2025) | No disponible | No disponible |
-| Granite 4.2 30B | 30B | No disponible | ≤7/100 | No disponible | No disponible |
+| Muse Glimmer 30B 2026 Knowledge LoRA | 30B (base) | no disponible | 69,1% en 246 titulares | Apache 2.0 + Muse Model License | Hugging Face (adaptador, BF16 fusionado, GGUF) |
+| Muse Glimmer 30B (base) | 30B | no disponible | 26,0% en 246 titulares | Muse Model License | Hugging Face |
+| Qwen3.8 27B | 27B | no disponible | 7 o menos de 100 | no disponible | no disponible en la informacion |
+| Gemma 4 31B | 31B | no disponible | 7 o menos de 100 | no disponible | no disponible en la informacion |
+| Granite 4.2 30B | 30B | no disponible | 7 o menos de 100 | no disponible | no disponible en la informacion |
 
-En razonamiento, Qwen3.8 27B y Gemma 4 31B igualan o superan a este adaptador según el autor. La ventaja diferencial del modelo es la actualidad del conocimiento y la mayor tasa de abstención, no el rendimiento en tareas cognitivas. No se dispone de datos de contexto ni de licencia de los modelos comparados en la información proporcionada.
+En razonamiento general, Qwen3.8 y Gemma 4 igualan o superan a este modelo segun el autor. La ventaja de este adaptador es especifica: conocimiento actualizado a 2026 y mayor honestidad ante preguntas fuera de alcance.
 
 ## Limitaciones y advertencias
 
-- Alucinación elevada: el modelo inventa una respuesta en el 55,3 % de las 190 preguntas retenidas, frente al 70,0 % del base. Sigue siendo un riesgo alto para producción sin verificación.
-- Premisas falsas: acepta premisas incorrectas en torno al 80 % de los casos, sin mejora respecto al base.
-- Sesgo de rechazo: rechaza el 18 % de preguntas ordinarias, frente al 6 % del base, lo que puede degradar la experiencia en chat general.
-- El modo de razonamiento empeora la factualidad: el autor recomienda desactivarlo para consultas de conocimiento.
-- Solapamiento con Wikipedia: muchas respuestas correctas sobre noticias aparecen en las páginas de Wikipedia usadas en el entrenamiento, por lo que parte del rendimiento refleja memorización y no generalización.
-- Evaluación débil: un único autor seleccionó y calificó las 246 preguntas de titulares, y la comparativa con otros modelos fue leída por un revisor de IA no ciego. Solo las 190 preguntas de honestidad se evaluaron a ciegas.
-- Idiomas: únicamente inglés; no hay soporte documentado de castellano ni de otros idiomas.
-- Contexto: longitud no documentada, lo que impide planificar despliegues con ventanas largas.
-- Licencia: Apache 2.0 combinada con Muse Model License; es necesario revisar las condiciones adicionales del fichero MUSE_MODEL_LICENSE.md antes de un uso comercial. El modelo no está destinado a menores de 18 años.
-- Procedencia: fine-tune de la comunidad no revisado ni respaldado por Meta; no debe presentarse como un lanzamiento oficial.
-- Datos de entrenamiento: composición, tamaño y posibles sesgos del dataset no están documentados.
+- Alucinacion elevada: el modelo inventa una respuesta en el 55,3% de las 190 preguntas retenidas (el base, 70,0%).
+- Premisas falsas: acepta premisas falsas el 80% de las veces, sin mejora respecto al base.
+- Rechazos excesivos: rechaza preguntas ordinarias el 18% de las veces, frente al 6% del base.
+- Sesgo de evaluacion: las 246 preguntas de titulares fueron seleccionadas y calificadas por un unico autor, y muchas respuestas de noticias aparecen en las paginas de Wikipedia usadas en entrenamiento; el revisor de la comparativa con otros modelos no fue ciego a los modelos evaluados.
+- Idioma: solo ingles declarado; no se garantiza buen rendimiento en castellano ni en otros idiomas.
+- Contexto: la longitud de contexto no esta documentada en la informacion disponible.
+- Licencia: Apache 2.0 mas condiciones adicionales de la Muse Model License; no es un lanzamiento oficial de Meta ni esta revisado o respaldado por la compania. No destinado a menores de 18 anos.
+- Uso comercial: requiere revisar las condiciones de la Muse Model License enlazadas en el repositorio antes de desplegar en produccion.
+- Razonamiento y hechos: el autor recomienda desactivar el razonamiento para consultas factuales, ya que con razonamiento activado aumenta la fabricacion de respuestas.
+- Decodificacion: todas las puntuaciones usan temperatura 0; el comportamiento en chats servidos con muestreo puede diferir.
+- Madurez: modelo con 19 descargas y 0 likes en el momento de la consulta; sin validacion independiente de terceros.
 
 ## Enlaces
 
-- Hugging Face (adaptador LoRA): https://huggingface.co/OfflineBase/Muse-Glimmer-30B-2026-Knowledge-LoRA
-- Pesos fusionados BF16: https://huggingface.co/OfflineBase/Muse-Glimmer-30B-2026-Knowledge
-- Ficheros GGUF para llama.cpp: https://huggingface.co/OfflineBase/Muse-Glimmer-30B-2026-Knowledge-GGUF
+- Repositorio del adaptador LoRA: https://huggingface.co/OfflineBase/Muse-Glimmer-30B-2026-Knowledge-LoRA
+- Modelo fusionado BF16: https://huggingface.co/OfflineBase/Muse-Glimmer-30B-2026-Knowledge
+- Archivos GGUF: https://huggingface.co/OfflineBase/Muse-Glimmer-30B-2026-Knowledge-GGUF
 - Dataset de entrenamiento: https://huggingface.co/datasets/OfflineBase/Muse-Glimmer-30B-2026-Knowledge-Data
-- Licencia Muse Model: https://huggingface.co/OfflineBase/Muse-Glimmer-30B-2026-Knowledge-LoRA/blob/main/MUSE_MODEL_LICENSE.md
+- Repositorio de codigo: https://github.com/Offline-Base/muse-muse
+- Registro del entrenamiento: https://github.com/Offline-Base/muse-muse/blob/main/docs/KNOWLEDGE_RUN_LOG.md
+- Documentacion de dispositivos: https://github.com/Offline-Base/muse-muse/blob/main/docs/GLIMMER_DEVICES.md
+- Licencia Muse Model License: https://huggingface.co/OfflineBase/Muse-Glimmer-30B-2026-Knowledge-LoRA/blob/main/MUSE_MODEL_LICENSE.md
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B
-- Fuente del ejemplo sobre Nvidia (Q4 FY2026): https://thetechportal.com/2026/02/26/nvidia-q4-revenue-surges-73-to-68bn-beating-estimates/
-- Fuente del ejemplo sobre OpenAI: https://en.wikipedia.org/wiki/OpenAI
-- Fuente del ejemplo sobre Artemis II: https://en.wikipedia.org/wiki/2026

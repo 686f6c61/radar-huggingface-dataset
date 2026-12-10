@@ -2,104 +2,101 @@
 
 ## Resumen
 
-KVLink Glue-Calibration No-MoE DPO son un conjunto de adaptadores LoRA publicados por MATLOWAI sobre el modelo base Qwen/Qwen4-35B-A3B. No se trata de un modelo completo, sino de un adaptador de bajo rango (r = 8, alpha = 16) que se aplica sobre las proyecciones de atencion y sobre las capas Gated DeltaNet del modelo base, con el objetivo declarado de reducir las espirales de duda en tareas de razonamiento multi-archivo con contexto largo. El adaptador se entrena con DPO puro regularizado por KL (sft_weight = 0.0, beta = 0.35) y una longitud maxima de secuencia de 16.384 tokens.
+KVLink Glue-Calibration No-MoE DPO Adapters es un conjunto de adaptadores LoRA publicados por MATLOWAI sobre el modelo base Qwen/Qwen4-35B-A3B. No se trata de un modelo completo, sino de un adaptador de 36,91 MiB (19,34 millones de parametros) que se acopla a la cara de consulta y decodificacion de la atencion del modelo base, sin modificar los pesos originales. Su objetivo es reducir la longitud de las trazas de razonamiento (etiquetas think) en tareas de composicion de KV multi-archivo, manteniendo intactas las "bricks" de cache KV del repositorio.
 
-La propuesta tecnica central es que el adaptador se aplica exclusivamente en el lado de query/decode, de modo que las KV cache compiladas sobre los pesos base (los llamados "bricks" .kvb / KVB2-FP8 / slots L1 Resident) no se invalidan. El autor reporta invariancia KL = 0.000000 sobre la KV base, lo que permite reutilizar caches de repositorio ya compiladas sin recomputarlas. Esto es relevante para pipelines de agentes de codigo que mantienen caches de contexto de repositorios grandes entre llamadas.
+El adaptador se entrena con DPO puramente regularizado por KL (sft_weight = 0,0, beta = 0,35, MAX_SEQ_LEN = 16.384) sobre conjuntos de preferencias muy pequenos (51 pares en v3, 75 pares en v4). La innovacion principal es la invariancia del plumbing: la cache KV base se compila siempre con los pesos originales y el adaptador solo actua en el lector de consulta/decodificacion, lo que garantiza cero recompilacion de cache (KL base-KV = 0,000000 verificado).
 
-El adaptador es muy compacto: 19,34 M de parametros entrenables, con artefactos de 36,91 MiB en formato GGUF f16 y 62,24 MiB en safetensors PEFT. Se distribuye bajo licencia Apache 2.0 y esta pensado para motores como llama.cpp, vLLM, SGLang o Unsloth. La escala de aplicacion recomendada es dpo_scale = 0.35, descrita por el autor como un optimo de tipo U invertida validado empiricamente.
+Es relevante ahora porque propone una via para acortar el "over-thinking" en agentes de codigo sin invalidar caches de repositorio ya calculadas, un cuello de botella real en pipelines de agentes sobre codebases grandes. No obstante, el propio autor lo etiqueta como prototipo experimental temprano, no listo para produccion, con validacion limitada a Python SWE-bench Verified y una sola semilla en la evaluacion principal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer con atencion y capas Gated DeltaNet; 212 objetivos de atencion + Gated DeltaNet, include_moe = false |
-| Parametros totales | 19.337.728 (adaptador); el modelo base Qwen4-35B-A3B es MoE de 35B con 3B activos segun su denominacion |
-| Parametros activos | No aplica al adaptador (el modelo base es MoE, pero el adaptador excluye explicitamente los modulos MoE) |
-| Longitud de contexto | 16.384 tokens en entrenamiento; el autor evalua con techo de 65.536 tokens en el modelo base |
-| Tipos de cuantizacion | El adaptador se distribuye en f16 (GGUF) y bf16/fp32 (safetensors PEFT); las cuantizaciones del modelo base no se detallan |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT) y GGUF (f16, para llama.cpp) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer con atencion y Gated DeltaNet del modelo base Qwen4-35B-A3B; 212 objetivos de atencion y DeltaNet, include_moe = false |
+| Parametros totales | 19.337.728 (adaptador); el modelo base Qwen4-35B-A3B no se distribuye en este repo |
+| Parametros activos | no disponible (el adaptador no es MoE; el modelo base es A3B, pero no se detalla en la informacion) |
+| Longitud de contexto | MAX_SEQ_LEN de entrenamiento = 16.384 tokens; contexto del modelo base no disponible |
+| Tipos de cuantizacion | GGUF mencionado en tags; el adaptador se distribuye en safetensors; cuantizaciones concretas del adaptador no disponibles |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT); tag gguf en el repo |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se compone de 212 objetivos LoRA (r = 8, alpha = 16) distribuidos entre proyecciones de atencion y capas Gated DeltaNet del modelo base Qwen4-35B-A3B. La configuracion excluye explicitamente los modulos MoE (include_moe = false), de modo que el adaptador solo modifica el camino de atencion y las capas de estado, no los expertos. El entrenamiento emplea DPO puro regularizado por KL, con sft_weight = 0.0 y beta = 0.35, sobre una longitud maxima de secuencia de 16.384 tokens. El objetivo declarado es ensenar al modelo a confiar en los "bricks" de KV enlazados y a comprometerse con una solucion una vez verificada, evitando ciclos de duda en la composicion de KV multi-archivo.
+El adaptador se inyecta sobre 212 modulos objetivo de atencion y Gated DeltaNet del modelo base Qwen4-35B-A3B, excluyendo explicitamente las capas MoE (include_moe = false). Se entrena con DPO regularizado por KL puro: sft_weight = 0,0, beta = 0,35 y longitud maxima de secuencia de 16.384 tokens. El conjunto de preferencias es muy reducido: 51 pares en la version v3 (26 pasos de optimizador) y 75 pares en v4 (38 pasos, un 46% mas de empuje). Los pares se construyen para penalizar trazas de razonamiento excesivamente largas en tareas de composicion de KV multi-archivo.
 
-La innovacion tecnica destacable es la calibracion "glue" en el lado de query: al aplicarse solo en el lector de query/decode, las KV cache compiladas sobre pesos base no se invalidan. El autor reporta KL = 0.000000 de invariancia sobre la KV base, verificado en 18/18 casos de la etapa 25B y 12/12 de la etapa 26. Los datos de entrenamiento consisten en pares multi-repositorio sin solapamiento con los benchmarks de evaluacion: la version v4 usa 75 pares (43 de RepoQA y LongBench v2, mas 32 de SWE-bench disjuntos de train54, repartidos entre django, sympy y requests), con 0/12 de solapamiento en eval12 y 0/28 en ood28. La version v3 usa 51 pares (37 RepoQA, 6 LongBench v2, 8 sympy) y se incluye por reproducibilidad. No se detalla la composicion completa del dataset ni si hubo fases adicionales de RLHF.
+La innovacion tecnica central es la separacion entre la cache KV base y el lector. Las bricks de repositorio (.kvb, KVB2-FP8 y slots L1 Resident) se compilan siempre con los pesos base sin modificar, y el adaptador actua solo en la fase de consulta/decodificacion. Esto produce una invariancia de plumbing verificada con KL base-KV = 0,000000 en 18/18 (Stage 25B), 12/12 (Stage 26) y 12/12 (Stage 28B), es decir, cero recompilacion de cache. El autor reporta escalas de operacion diferenciadas: dpo_scale = 0,35 sobre L1 Resident y dpo_scale = 0,22 sobre Tier-2 Modular .kvb.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento sobre contexto largo, heredados del modelo base Qwen4-35B-A3B.
-- Razonamiento sobre codigo y reparacion de bugs en repositorios multi-archivo (orientado a SWE-bench Verified).
-- Reduccion de tokens de pensamiento: el autor reporta una disminucion del 31 % al 44 % en tokens de thinking (MeanGen = 11.408; en bugs resueltos, MeanGen = 7.966).
-- Mejora en la tasa de exito fuera de distribucion: duplica la tasa de aprobados en django 100 % OOD (de 2/6 a 4/6) y elimina los cortes a 65k en la configuracion Modular (de 2/12 a 0/12).
-- Composicion de KV cache multi-archivo sin invalidar los bricks precompilados (invariancia KL = 0.000000 sobre la KV base).
-- Compatibilidad con tool calling y agentes: no se documenta explicitamente en la informacion disponible, aunque el caso de uso de agentes de codigo esta implicito en el diseno.
-- Capacidades multilingues: no disponible.
-- Modo thinking: el modelo base lo soporta; el adaptador modula su comportamiento. El autor menciona un detector complementario que inyecta etiquetas think para cortar bucles.
+- Generacion de codigo y resolucion de tareas de ingenieria de software (Python SWE-bench Verified), heredadas del modelo base Qwen4-35B-A3B.
+- Razonamiento multi-paso con trazas de tipo think, cuyo consumo de tokens el adaptador busca comprimir.
+- Composicion de KV multi-archivo y edicion de codebases completos mediante el ecosistema KVLink (intercambio mid-bus, reubicacion RoPE, eviccion en RAM).
+- Tool calling y function calling: no disponible de forma explicita en la informacion proporcionada (depende del modelo base).
+- Capacidades de agente: orientado a flujos de agente sobre repositorios con cache KV persistente.
+- Capacidades multilingues: no disponible; la evaluacion se limita a Python.
+- Modo thinking: si, orientado a reducir la longitud de las trazas think sin invalidar la cache.
 - Vision y audio: no disponible.
 
 ## Casos de uso
 
-- Reparacion automatica de bugs en repositorios multi-archivo: el adaptador esta entrenado sobre pares de SWE-bench Verified con contexto de hasta 65.536 tokens, por lo que encaja en pipelines que reciben un issue y un arbol de repositorio y deben producir un parche. La reduccion de tokens de pensamiento (31-44 %) baja el coste por tarea en produccion.
-- Agentes de codigo con cache de repositorio persistente: al no invalidar los bricks .kvb / KVB2-FP8 compilados sobre pesos base, permite mantener caches de contexto de repositorios grandes entre llamadas sin recomputar, lo que reduce la latencia en flujos de varios turnos.
-- Revision de codigo asistida en CI/CD: el adaptador se puede cargar sobre el modelo base en vLLM o SGLang (dpo_scale = 0.35) y usarse para analizar diffs multi-archivo y detectar regresiones, aprovechando la ventana de contexto larga.
-- Asistente de exploracion de repositorios (RepoQA): entrenado parcialmente sobre RepoQA y LongBench v2, es adecuado para responder preguntas sobre donde esta implementada una funcionalidad en un codigo base grande.
-- Reduccion de coste en inferencia de razonamiento: la disminucion de tokens de thinking (MeanGen de 11.408 frente a lineas base mayores) reduce el gasto en GPU por consulta en tareas de razonamiento complejo, especialmente con techo de 65.536 tokens.
-- Despliegue en llama.cpp / llama-server: el artefacto GGUF f16 de 36,91 MiB se carga en aproximadamente 12 ms con `--lora-scaled ...:0.35`, lo que permite incorporar el adaptador a entornos de inferencia local sin conversion adicional.
-- Investigacion sobre sobre-razonamiento (over-thinking): el adaptador sirve como herramienta de estudio para medir el efecto de la calibracion DPO sobre la longitud de las cadenas de pensamiento y la tasa de exito en tareas de codigo.
+- Agentes de codigo sobre repositorios grandes: el adaptador permite reutilizar bricks KV ya compiladas del repositorio mientras se acortan las trazas de razonamiento, reduciendo el coste de tokens por tarea sin recompilar cache.
+- Edicion de multiples archivos en un mismo turno: con contexto de entrenamiento de 16.384 tokens y soporte de intercambio mid-bus, encaja en tareas de parcheo que abarcan varios ficheros de un codebase.
+- Reduccion de coste en pipelines de CI/CD con agentes: la reduccion reportada de -21,3% en MeanGen y -37,6% en MedianGen a paridad exacta de aciertos (13/28 vs 13/28) se traduce en menos tokens generados por tarea en evaluaciones SWE-bench.
+- Investigacion sobre over-thinking: util como banco de pruebas para estudiar la calibracion de trazas think con DPO de pocos pares y su efecto en latencia y coste.
+- Prototipado de cache KV persistente: combinado con el detector de bucles think (kvlink-think-loop-detector-v1) y el cuaderno Colab, sirve para experimentar con intercambio de contexto sin recompilacion.
+- Evaluacion comparativa de metodos de compresion de razonamiento: sus recibos por tarea en receipts/ (stage25a–stage29) permiten auditar y reproducir experimentos A/B pareados.
+- No recomendado para produccion: el autor lo declara explicitamente no listo para produccion, por lo que su uso practico queda restringido a investigacion y validacion interna.
 
 ## Benchmarks y rendimiento
 
-El autor reporta resultados sobre SWE-bench Verified con techo duro de 65.536 tokens. No se detallan todas las metricas por tarea en la informacion disponible, pero se recogen los siguientes datos:
+Los unicos datos publicados corresponden a evaluaciones propias del autor sobre Python SWE-bench Verified, no a benchmarks estandar comparables con otros modelos.
 
-| Metrica | Resultado reportado |
+| Evaluacion | Resultado |
 |---|---|
-| Reduccion de tokens de thinking (media) | -31 % a -44 % |
-| MeanGen (todas las tareas) | 11.408 |
-| MeanGen (bugs resueltos) | 7.966 |
-| Tasa de aprobados django 100 % OOD | 4/6 (frente a 2/6 sin adaptador) |
-| Cortes a 65k en configuracion Modular | 0/12 (frente a 2/12 sin adaptador) |
-| Evaluacion estricta OOD (eval12) | 9/12 |
-| Invariancia KL sobre KV base | 0.000000 (18/18 etapa 25B, 12/12 etapa 26) |
-| Falsos positivos del detector complementario | 0/145 (0,00 %) |
+| ood28 (28 tareas no vistas, A/B pareado, 1 semilla, temp = 1,0) | Precision exacta 13/28 vs 13/28 (McNemar p = 1,00) |
+| ood28, reduccion de tokens | MeanGen -21,3%; MedianGen -37,6% (Wilcoxon p = 0,0235) |
+| eval12 (12 tareas) | 9/12 estricto T1 en L1 Resident (dpo_scale 0,35) y en Tier-2 Modular .kvb (dpo_scale 0,22) |
+| Gate-1 invariancia de cache | KL base-KV = 0,000000 en 18/18, 12/12 y 12/12 |
+| Latencia/throughput en demo (RTX PRO 6000 Blackwell) | TTFT 35,1 ms; 625 tok/s; parche 70,0 ms; eviccion 1,46 ms; 0 cortes a suelo de 65.536 |
 
-No se han publicado resultados de MMLU, HumanEval o GSM8K en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador en si ocupa 36,91 MiB (GGUF f16) o 62,24 MiB (safetensors PEFT); el requisito real de VRAM lo determina el modelo base Qwen4-35B-A3B.
-- Para el modelo base MoE de 35B con 3B activos, se requiere VRAM en funcion de la cuantizacion elegida; no se dispone de cifras exactas en la informacion proporcionada.
-- GPU recomendadas: no disponible de forma especifica; por el tamano del modelo base, cabria esperar A100/H100 para precision completa y GPUs consumer de gama alta con cuantizacion agresiva, pero no se confirma.
-- Despliegue: llama.cpp, llama-server y kvlink-daemon (via GGUF, `--lora-scaled ...:0.35`); vLLM, SGLang y Unsloth (via PEFT safetensors, dpo_scale = 0.35); tambien se menciona la integracion en un nucleo CUDA-graph firmado Flare/Helios.
-- Latencia y throughput: el autor reporta carga del adaptador GGUF en aproximadamente 12 ms; no se proporcionan cifras de throughput de inferencia.
+- El adaptador pesa 36,91 MiB (repo de 0,2 GB), pero requiere cargar el modelo base Qwen4-35B-A3B completo para inferencia; la VRAM depende de la cuantizacion del base, no disponible en la informacion.
+- GPU recomendadas segun las demos del autor: RTX PRO 6000 Blackwell (sm_120a); el base de 35B con parametros activos A3B sugiere viabilidad en GPU de 24-48 GB con cuantizacion, aunque no se confirma en la informacion.
+- Cabe en GPU de consumo: no confirmado; el base de 35B requiere cuantizacion agresiva para GPUs de 24 GB.
+- Opciones de despliegue: llama.cpp (probado con UD-Q6_K_XL segun la demo), PEFT sobre el base; vLLM, Ollama y TGI no se mencionan en la informacion.
+- Latencia y throughput estimados: 35,1 ms TTFT y 625 tok/s en RTX PRO 6000 Blackwell con el stack WARMIND; competicion mid-edit frente a llama.cpp reportada como 168 ms vs 2.964 ms (17,6x).
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| KVLink Glue DPO (este adaptador) | 19,34 M (adaptador) sobre Qwen4-35B-A3B | 16.384 en entrenamiento; 65.536 en evaluacion | LoRA DPO query-side, no invalida KV cache | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B (base) | 35B totales, 3B activos | No disponible | MoE sin adaptador | No disponible | Hugging Face |
-| kvlink-think-loop-detector-v1 | 5,25 KiB (micro-MLP) | No aplica (opera sobre stream de tokens) | Detector externo de bucles de pensamiento | No disponible | Hugging Face |
+| KVLink Glue DPO (este) | 19,34 M (adaptador) | 16.384 (entrenamiento) | DPO LoRA para comprimir trazas think sin invalidar cache KV | apache-2.0 | Hugging Face, prototipo |
+| Qwen4-35B-A3B (base) | 35B totales (A3B) | no disponible | Modelo completo de codigo y razonamiento | no disponible | Hugging Face (Qwen) |
+| Qwen3.8-27B-Q8_0 | 27B | no disponible | Modelo denso usado como validacion cruzada pendiente | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con otros adaptadores DPO de la misma categoria en la informacion proporcionada.
+No hay datos de benchmarks comparables entre estos modelos en la informacion disponible; la comparativa se limita a parametros y enfoque.
 
 ## Limitaciones y advertencias
 
-- El adaptador esta disenado para un modelo base concreto (Qwen4-35B-A3B); no es portable a otras arquitecturas ni tamanos.
-- Excluye explicitamente los modulos MoE (include_moe = false), por lo que no modifica el comportamiento de los expertos; su efecto se limita al camino de atencion y Gated DeltaNet.
-- Los resultados reportados (reduccion de tokens, tasas OOD) provienen del autor y no se han verificado de forma independiente en la informacion disponible.
-- El rendimiento en idiomas distintos del ingles no esta documentado; los idiomas soportados figuran como no disponibles.
-- Riesgo de alucinacion: inherente al modelo base; el adaptador no lo elimina, solo modula la longitud del razonamiento.
-- La escala optima dpo_scale = 0.35 es un optimo empirico de tipo U invertida; desviarse de ese valor puede degradar el rendimiento.
-- El detector complementario (kvlink-think-loop-detector-v1) se presenta como red de seguridad para el 1-2 % de casos extremos; sin el, esos casos podrian no resolverse.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B tiene su propia licencia que debe verificarse por separado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
+- Prototipo experimental temprano y no listo para produccion, segun el propio autor; resultados no replicados con multiples semillas (la validacion multi-semilla esta en curso).
+- Entrenado con conjuntos de preferencias muy pequenos (51 y 75 pares), lo que limita la generalizacion.
+- Evaluacion restringida a Python SWE-bench Verified; la validacion multilingue (Python/JavaScript/Rust) esta pendiente.
+- La afirmacion principal es de reduccion de tokens a paridad de precision, no de mejora de precision; no debe interpretarse como ganancia de exactitud.
+- Las escalas dpo_scale (0,35 y 0,22) se seleccionaron sobre eval12; solo 0,35 se pre-registro y bloqueo para ood28.
+- Riesgo de alucinacion y sesgos: no documentado en la informacion disponible.
+- Licencia apache-2.0 en el adaptador, pero el uso comercial depende tambien de la licencia del modelo base Qwen4-35B-A3B, no disponible en la informacion.
+- Dependencia del ecosistema KVLink (bricks .kvb, KVB2-FP8, L1 Resident) para aprovechar la invariancia de cache; sin ese stack, el beneficio principal no se materializa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MATLOWAI/kvlink-glue-dpo-qwen4-35b-a3b
 - Repositorio GitHub: https://github.com/matlowai/KVLink
 - Informe tecnico: https://matlowai.github.io/KVLink/
-- Detector complementario: https://huggingface.co/MATLOWAI/kvlink-think-loop-detector-v1
+- Demos: https://matlowai.github.io/KVLink/#hero-race-video
+- Cuaderno Colab: https://colab.research.google.com/github/matlowai/KVLink/blob/main/examples/kvlink_midbus_yoink_playground.ipynb
+- Detector de bucles think: https://huggingface.co/MATLOWAI/kvlink-think-loop-detector-v1
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B

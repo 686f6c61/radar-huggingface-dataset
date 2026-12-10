@@ -5,7 +5,7 @@
   "author": "FactorialGenrativeModals",
   "url": "https://huggingface.co/FactorialGenrativeModals/wilfred-alpha-unsensored",
   "created_at": "2026-12-09T13:48:11.000Z",
-  "updated_at": "2026-12-09T13:48:20.000Z",
+  "updated_at": "2026-12-09T14:43:16.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -22,7 +22,7 @@
     "license:mit",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

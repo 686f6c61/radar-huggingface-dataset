@@ -2,52 +2,54 @@
 
 ## Resumen
 
-OPD-MIA-xLAM-Olmo2-1B es un modelo publicado en Hugging Face por el usuario EnCurryAge bajo licencia Apache 2.0. Por la nomenclatura del identificador, parece tratarse de un modelo derivado o ajustado a partir de Olmo 2 de 1B parametros (familia de modelos abiertos de AI2), con algun tipo de adaptacion relacionada con xLAM (la familia de modelos de tool calling de Salesforce) y con las siglas OPD y MIA, cuyo significado no se documenta en la informacion disponible. El repositorio no incluye pipeline declarado, idiomas soportados ni una model card con contenido tecnico mas alla de la linea de licencia.
+OPD-MIA-xLAM-Olmo2-1B es un modelo de lenguaje de 1.484.916.736 parámetros publicado por el usuario EnCurryAge en Hugging Face. Se construye sobre la arquitectura Olmo2 de AI2 (Allen Institute for AI) y se presenta como un modelo afinado mediante aprendizaje por refuerzo (pipeline `reinforcement-learning`) sobre el conjunto de datos Salesforce/xlam-function-calling-60k, un corpus orientado a la llamada de funciones (function calling). El nombre del repositorio sugiere un ajuste orientado a tareas de llamada de herramientas sobre la base Olmo2 de 1B.
 
-La relevancia de esta ficha es limitada por la ausencia casi total de documentacion: no hay descripcion de arquitectura, datos de entrenamiento, benchmarks ni instrucciones de uso. Se trata, a fecha de la informacion disponible, de un repositorio practicamente vacio de metadatos tecnicos, con cero descargas y cero likes, lo que sugiere un artefacto experimental o un checkpoint intermedio mas que un modelo listo para produccion.
+El modelo se distribuye con licencia Apache 2.0, en formato safetensors y con un tamaño de repositorio de 3,0 GB. La información pública disponible es muy limitada: la model card apenas contiene metadatos YAML (licencia, dataset, idioma y etiqueta de pipeline) y no incluye descripción técnica, datos de entrenamiento, resultados de evaluación ni instrucciones de uso. El idioma declarado es inglés.
 
-A continuacion se recoge toda la informacion verificable, marcando explicitamente como "no disponible" cada dato que no aparece en la model card ni en los metadatos del repositorio. No se han inferido cifras ni resultados.
+Dado el escenario, la ficha se redacta con los datos verificables del repositorio y de la familia Olmo2, marcando explícitamente como "no disponible" todo aquello que el autor no documenta. No debe interpretarse como una evaluación validada del modelo: se trata de un artefacto con 27 descargas y sin validación comunitaria (0 likes) en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la nomenclatura sugiere base Olmo 2, sin confirmar) |
-| Parametros totales | no disponible (el identificador indica 1B, sin confirmar en la model card) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only (base Olmo2 de AI2) |
+| Parametros totales | 1.484.916.736 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (repo en safetensors; no se publican GGUF ni cuantizaciones) |
+| Idiomas soportados | Inglés (declarado en la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors |
+| Dataset de ajuste | Salesforce/xlam-function-calling-60k |
+| Metodo de ajuste | Aprendizaje por refuerzo (etiqueta de pipeline) |
+| Tamano del repositorio | 3,0 GB |
+| Descargas / likes | 27 / 0 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. El identificador del repositorio incluye "Olmo2-1B", lo que podria indicar que el modelo parte de la familia Olmo 2 de AI2 (transformers decoder-only con atencion por capas alternas y contexto extendido en sus versiones mayores), pero no hay confirmacion en el repositorio. Tampoco se documenta si se trata de un fine-tuning, un merge, una destilacion o un entrenamiento desde cero.
+El modelo hereda la arquitectura Olmo2 de AI2, un transformer decoder-only con atención causal estándar. El recuento real de parámetros en safetensors es de 1.484.916.736, coherente con la variante de 1B de la familia Olmo2. No se documenta en la model card la longitud de contexto nativa, la composición del corpus de preentrenamiento ni el número de tokens vistos.
 
-Respecto a los datos de entrenamiento, numero de tokens, composicion del dataset, uso de RLHF/DPO o cualquier innovacion tecnica (decodificacion especulativa, atencion lineal, etc.), la informacion disponible no contiene ningun dato. Las siglas "OPD", "MIA" y "xLAM" del nombre no vienen explicadas en la model card, por lo que no es posible determinar si aluden a un dataset, a una tecnica de ajuste o a una tarea concreta.
+El ajuste declarado es de aprendizaje por refuerzo sobre Salesforce/xlam-function-calling-60k, un dataset de 60.000 ejemplos orientado a la generación de llamadas a funciones y a la selección de herramientas. No se especifica el algoritmo de RL empleado (PPO, GRPO, DPO u otro), ni la existencia de una fase previa de supervisión (SFT), ni hiperparámetros, recompensas o número de pasos. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la model card.
-- No hay confirmacion de soporte de tool calling o function calling, pese a la referencia "xLAM" en el nombre.
-- No hay confirmacion de modo de razonamiento, etiquetas think ni capacidades de agente.
-- No se declaran capacidades multilingues ni idiomas cubiertos.
-- No se declaran capacidades de vision, audio ni multimodalidad.
-- Cualquier capacidad atribuible al modelo debe verificarse empiricamente por el usuario antes de usarlo.
+- Generación de texto en inglés sobre una base Olmo2 de 1B.
+- Llamada de funciones y herramientas (function calling), presumiblemente reforzada por el dataset xLAM.
+- Formateo de salidas estructuradas tipo JSON para invocación de APIs, si el ajuste RL ha preservado el formato del corpus xLAM.
+- Razonamiento de un solo paso orientado a la selección de herramienta y extracción de argumentos.
+- No se documenta soporte de visión, audio, modo thinking explícito ni capacidades multimodales.
+- No se documenta soporte multilingüe más allá del inglés.
+- No se documenta comportamiento agéntico multi-paso verificado.
 
 ## Casos de uso
 
-Dado que no hay documentacion tecnica, los casos de uso solo pueden plantearse como hipotesis a validar, no como recomendaciones:
-
-- Evaluacion experimental de ajustes sobre Olmo 2 1B: util como checkpoint de referencia para comparar variantes de fine-tuning dentro de un mismo equipo, siempre que se valide su comportamiento con un conjunto de pruebas propio.
-- Pruebas de integracion de tool calling: si el sufijo "xLAM" implica ajuste para llamadas a funciones, podria probarse en pipelines de agentes, pero requiere validacion previa porque no hay evidencia publicada.
-- Prototipado rapido en local: un modelo de aproximadamente 1B parametros (segun el identificador) es candidato a ejecutarse en GPU de consumo, lo que facilita experimentos de bajo coste.
-- Investigacion sobre linaje de modelos: util para estudiar como se comportan derivados de Olmo 2 con ajustes no documentados.
-- Base para evaluaciones de seguridad y sesgo: al no haber model card, resulta un caso de estudio sobre la importancia de documentar artefactos publicados.
-- Docencia y formacion: ejemplo practico de repositorio incompleto para ensenar buenas practicas de publicacion de modelos.
-
-Ninguno de estos casos esta respaldado por documentacion del autor; se basan en la nomenclatura y deben tratarse como conjeturas.
+- Enrutado de herramientas en asistentes: el modelo puede recibir la consulta del usuario y una lista de funciones disponibles y emitir la llamada correspondiente en JSON, aprovechando el ajuste sobre xLAM. Adecuado por su tamaño reducido para despliegues de baja latencia.
+- Extracción de argumentos estructurados: convertir texto libre en parámetros tipados para APIs internas (reservas, consultas a bases de datos, formularios), usando el modelo como capa de parsing.
+- Automatización de pipelines RPA: invocar acciones concretas (crear ticket, enviar correo, consultar stock) a partir de instrucciones en lenguaje natural en inglés.
+- Prototipado rápido de agentes: servir el modelo en una GPU de consumo para iterar sobre esquemas de herramientas antes de escalar a un modelo mayor.
+- Filtrado y clasificación de intenciones: usar la salida de function calling como señal de intención para enrutar peticiones a distintos microservicios.
+- Evaluación comparativa de ajustes RL: servir como línea base de 1B para medir el efecto del RL sobre function calling frente a la base Olmo2 sin ajustar.
+- Docencia y experimentación: reproducir el flujo de ajuste RL sobre xLAM en entornos con recursos limitados gracias a los 1,48B de parámetros y los 3 GB de pesos.
 
 ## Benchmarks y rendimiento
 
@@ -55,33 +57,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card. Como referencia generica, un modelo de aproximadamente 1B parametros en FP16 requeriria del orden de 2-3 GB de VRAM, y en cuantizacion de 4 bits alrededor de 1 GB, pero estas cifras no proceden de la documentacion del modelo y deben verificarse.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; por tamano nominal seria plausible en tarjetas con 8 GB o mas, sin garantia.
-- Opciones de despliegue: no documentadas (vLLM, llama.cpp, Ollama, TGI no aparecen mencionados).
-- Latencia y throughput: no disponibles.
+- VRAM estimada en fp16/bf16: aproximadamente 3 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, 6-8 GB para inferencia cómoda con contexto moderado.
+- VRAM estimada en cuantización de 8 bits: alrededor de 1,5-2 GB de pesos.
+- VRAM estimada en cuantización de 4 bits: alrededor de 1 GB de pesos; cabe en GPUs de consumo con 4-8 GB.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A10, L4, A100 y H100 para despliegues de mayor concurrencia.
+- Cabe en GPU de consumo: sí, en RTX 3060, RTX 4060, RTX 4070 y superiores con cuantización o fp16.
+- Opciones de despliegue: transformers, vLLM, TGI y llama.cpp/Ollama si se generan cuantizaciones GGUF (no publicadas por el autor).
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
-|---|---|---|---|---|
-| OPD-MIA-xLAM-Olmo2-1B | no disponible (1B segun identificador) | no disponible | Apache 2.0 | Practicamente inexistente |
-| Olmo 2 1B (AI2) | 1B (familia Olmo 2) | no disponible en esta ficha | Licencia abierta de AI2 | Model card completa y benchmarks publicados |
-| xLAM-1B (Salesforce) | 1B | no disponible en esta ficha | Segun repositorio original | Model card con evaluacion de tool calling |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| OPD-MIA-xLAM-Olmo2-1B | 1,48B | No disponible | Function calling (RL sobre xLAM) | Apache 2.0 | Hugging Face, 27 descargas |
+| Olmo2-1B (AI2) | ~1B | No disponible en esta ficha | Base generalista | Apache 2.0 | Hugging Face, ampliamente distribuido |
+| xLAM-1B (Salesforce) | ~1B | No disponible en esta ficha | Function calling | No disponible en esta ficha | Hugging Face |
+| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 tokens (según documentación pública de Qwen) | Instrucción general + tool use | Apache 2.0 | Hugging Face |
 
-La comparativa es orientativa y se basa en la nomenclatura del identificador, no en datos del repositorio. No se dispone de informacion suficiente para comparar rendimiento.
+La comparación cuantitativa de rendimiento no es posible: el autor no publica evaluaciones y no hay benchmarks verificables para este checkpoint concreto.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay descripcion de arquitectura, datos, evaluacion ni uso previsto.
-- Riesgo elevado de comportamiento impredecible: al desconocerse el proceso de entrenamiento, no pueden evaluarse sesgos ni alucinaciones.
-- Cero descargas y cero likes en el momento de la informacion: no hay evidencia de uso ni de validacion por la comunidad.
-- Idiomas soportados no declarados: no debe asumirse cobertura multilingue.
-- Licencia Apache 2.0 permite uso comercial, pero la falta de documentacion traslada al usuario toda la responsabilidad de validacion.
-- No apto para produccion sin una evaluacion exhaustiva previa por parte del equipo adoptante.
-- Las siglas del nombre no estan explicadas, lo que impide conocer la procedencia exacta de los pesos.
+- Ausencia total de documentación técnica: no hay model card descriptiva, ni datos de entrenamiento, ni evaluación, lo que impide validar su calidad en producción.
+- Riesgo elevado de alucinación en la generación de argumentos y nombres de funciones, especialmente fuera del dominio de xLAM.
+- El ajuste RL sobre un único dataset puede provocar sobreajuste al formato y a la distribución de xLAM, degradando el rendimiento en esquemas de herramientas distintos.
+- Idioma limitado al inglés declarado; no se garantiza comportamiento correcto en castellano.
+- Longitud de contexto desconocida: no se debe asumir una ventana amplia para conversaciones multi-turno.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; la responsabilidad de validación recae en el integrador.
+- El modelo no ha sido validado por la comunidad (0 likes, 27 descargas) y no se ha sometido a auditorías de sesgo o seguridad conocidas.
+- No se publican cuantizaciones GGUF ni artefactos para llama.cpp/Ollama; habría que generarlas a partir de los safetensors.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/EnCurryAge/OPD-MIA-xLAM-Olmo2-1B
-- No se han encontrado en la busqueda web papers, blogs, repositorios de codigo ni demos adicionales asociados a este modelo.
+- Modelo en Hugging Face: https://huggingface.co/EnCurryAge/OPD-MIA-xLAM-Olmo2-1B
+- Dataset de ajuste: https://huggingface.co/datasets/Salesforce/xlam-function-calling-60k
+- Familia Olmo2 de AI2 (base arquitectónica): https://huggingface.co/allenai/OLMo2-1B
+- Repositorio Olmo de AI2: https://github.com/allenai/OLMo

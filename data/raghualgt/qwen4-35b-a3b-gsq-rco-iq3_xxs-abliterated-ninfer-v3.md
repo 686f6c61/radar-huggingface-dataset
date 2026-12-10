@@ -2,54 +2,57 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de lenguaje de arquitectura MoE (mixture of experts) desarrollado por el equipo Qwen (Alibaba). Esta ficha concreta describe una versión derivada publicada por el usuario raghualgt: un paquete empaquetado en formato NInfer v3 a partir de la cuantización IQ3_XXS del modelo, con la modificación "abliterated" (eliminación quirúrgica de la dirección de rechazo en las capas residuales) aplicada por SC117 sobre la asignación de precisión mixta GSQ-RCO de ISTA-DASLab.
+Qwen4-35B-A3B es un modelo de lenguaje multimodal de tipo mezcla de expertos (MoE) desarrollado por el equipo Qwen (Alibaba). Este repositorio concreto, publicado por el usuario raghualgt, es un empaquetado NInfer v3 del modelo en su variante abliterated (sin mecanismos de rechazo) y cuantizada en precisión mixta GSQ-RCO con bloques IQ3_XXS, pensado para ejecución local en GPUs de consumo con 16-24 GB de VRAM. El paquete incluye además una torre de visión en BF16, un bloque MTP (multi-token prediction) para decodificación especulativa y una tabla externa de n-gramas IQ4_NL de 10,73 GiB.
 
-El modelo base declara 35.000 millones de parámetros totales con 3.000 millones activos por token, ventana de contexto de 131.072 tokens, torre de visión y capacidad de generación de texto e imagen-a-texto. Esta variante añade una tabla de n-gramas externa de 160 millones de filas para decodificación especulativa, un cabezal de propuesta de 131.072 tokens y un bloque MTP (multi-token prediction) en Q4_K.
+El modelo base tiene 35.000 millones de parámetros totales con 3.000 millones activos por token (de ahí el sufijo A3B), lo que permite un throughput alto con un coste computacional reducido por token. La arquitectura combina capas de atención dispersa (QSA), capas de Gated DeltaNet (GDN) y 40 capas MoE con 256 expertos enrutados cada una, además de expertos compartidos. La ventana de contexto alcanza los 131.072 tokens, y el modelo soporta entrada de imagen y texto.
 
-La relevancia de esta ficha es doble: por un lado documenta el estado del ecosistema de cuantización y empaquetado para modelos MoE grandes (GSQ-RCO, NInfer v3, decodificación especulativa con n-gramas); por otro, la modificación abliterated elimina los mecanismos de rechazo del modelo original, lo que tiene implicaciones directas de seguridad y de cumplimiento en producción. El paquete requiere un fork específico de NInfer (iamwavecut/ninfer-all) y no funciona con builds upstream estándar.
+La relevancia de este paquete radica en que permite desplegar un modelo de 35B con capacidades de visión, razonamiento y contexto largo en hardware de consumo, mediante una asignación de cuantización por capa y tensor que preserva la calidad en las partes críticas (embeddings en BF16, expertos compartidos en Q8_0) mientras comprime agresivamente los expertos enrutados. Requiere una build específica de NInfer (iamwavecut/ninfer-all) que no está disponible en las versiones upstream estándar.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención dispersa (QSA, 10 capas) y Gated DeltaNet (GDN, 30 capas); bloque MTP adicional |
-| Parametros totales | 35.000 millones (según nombre del modelo base) |
-| Parametros activos | 3.000 millones (según nombre del modelo base) |
+| Arquitectura | Transformer MoE híbrido: 10 capas con Sparse Attention (QSA) + Indexer, 30 capas con Gated DeltaNet (GDN), 40 capas MoE con 256 expertos enrutados, bloque MTP y torre de visión |
+| Parámetros totales | 35.000 millones (aproximado, según nomenclatura del modelo) |
+| Parámetros activos | 3.000 millones (aproximado, según nomenclatura del modelo) |
 | Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | IQ3_XXS (texto, mezcla GSQ-RCO con IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS, IQ3_S); Q8_0 (expertos compartidos, hiperconexiones); Q4_K (bloque MTP); Q6_K (cabezal de salida y cabezal de propuesta); IQ4_NL (tabla de n-gramas); BF16 (torre de visión, embeddings, indexador) |
-| Idiomas soportados | en, zh |
+| Tipos de cuantización | Precisión mixta GSQ-RCO: expertos enrutados en IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS, IQ3_S; expertos compartidos en Q8_0; proyecciones de atención y GDN en IQ4_XS, Q4_K, Q5_K, Q6_K; embeddings en BF16; cabeza de salida en Q6_K; MTP en Q4_K con hiperconexiones en Q8_0 |
+| Idiomas soportados | Inglés (en), chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | .ninfer (contenedor NInfer v3) + tabla de n-gramas .ninfer separada; origen GGUF |
-| Tamano del repo | 28,1 GB (15,48 GiB modelo + 10,73 GiB tabla n-gramas) |
-| Libreria | ninfer |
-| Pipeline | image-text-to-text |
-| Modelo base | Qwen/Qwen4-35B-A3B → ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF → SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF |
+| Formato de pesos | Contenedor propietario `.ninfer` (NInfer v3); el modelo base está disponible en GGUF |
+| Tamaño del artefacto principal | 15,48 GiB (16.617.375.488 bytes) |
+| Tabla de n-gramas | 10,73 GiB (11.520.262.144 bytes), IQ4_NL, 160.003.584 × 128 filas |
+| Torre de visión | mmproj-BF16, aproximadamente 0,9 GB |
+| Cabeza de propuesta | 131.072 filas frecuentes en Q6_K con IDs int32 |
+| Tamaño total del repo | 28,1 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina dos mecanismos de atención en un esquema híbrido: 10 capas usan atención dispersa (QSA) con un indexador en BF16, y 30 capas usan Gated DeltaNet (GDN) con proyecciones mixtas IQ4_XS/Q4_K/Q5_K/Q6_K y controles en BF16/FP32 (A_log, dt_bias, conv1d). El componente MoE tiene 40 capas con 256 expertos enrutados por capa (expert-major) más expertos compartidos en Q8_0. Incluye hiperconexiones con matrices down/inject en Q8_0 y 80 matrices up convertidas de BF16 a Q8_0. El bloque MTP (bloque 40) añade predicción multi-token con proyecciones y expertos en Q4_K.
+La arquitectura del modelo base Qwen4-35B-A3B es un transformer MoE híbrido que alterna dos tipos de capas de atención: 10 capas con Sparse Attention (QSA) e Indexer en BF16, y 30 capas con Gated DeltaNet (GDN) con proyecciones en precisión mixta y controles en BF16/FP32. Las 40 capas MoE contienen 256 expertos enrutados organizados en modo expert-major, más expertos compartidos en Q8_0. Esta combinación busca equilibrar la eficiencia de la atención lineal (GDN) con la capacidad expresiva de la atención dispersa (QSA) en contextos largos. El modelo incluye un bloque MTP (multi-token prediction) que actúa como cabeza de borrador para decodificación especulativa, con 778 slices en Q4_K y router/indexer/norms en BF16.
 
-La cuantización GSQ-RCO asigna precisión variable por capa y por tensor: los expertos enrutados gate/up usan IQ1_M (1 capa), IQ2_XXS (5), IQ2_XS (4), IQ2_S (9), IQ3_XXS (3) e IQ3_S (18); los down usan IQ2_XXS (1), IQ2_XS (1), IQ2_S (4), IQ3_XXS (4) e IQ3_S (30). La modificación abliterated de SC117 aplica una abliteración quirúrgica de rango 2 (P3 Rank-2) sobre 78 escritores residuales en las capas L8–L33, dejando intactos el resto de pesos de texto, los embeddings y el bloque MTP. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de RLHF/DPO del modelo base en la información proporcionada.
+El proceso de entrenamiento del modelo base original no está detallado en la información proporcionada: no se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. La variante abliterated aplica una abliteración quirúrgica de rango 2 (P3 Rank-2) sobre 78 escritores residuales en las capas L8-L33, eliminando direcciones de rechazo sin tocar los pesos restantes, los embeddings de tokens ni la capa MTP. La cuantización GSQ-RCO asigna precisión por capa y tensor según una receta de mixed-precision, preservando bloques GGUF compatibles de forma verbatim en el contenedor NInfer v3 (1.190 objetos). La conversión se realizó con la herramienta `iamwavecut/ninfer-all` (tag 2026-12-05.1, commit 09d8227) usando la receta `qwen3_8_flash_next_gguf` con componentes text, vision y mtp.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés y chino.
-- Razonamiento con modo thinking (soporta `--preserve-thinking` y `--default-reasoning-effort high` en el servidor NInfer).
-- Procesamiento de imagen a texto mediante torre de visión BF16 (~0,9 GB) con preprocesadores de Qwen/Qwen4-35B-A3B.
-- Decodificación especulativa con MTP (draft de 3 tokens) y tabla de n-gramas externa de 160.003.584 filas × 128 dimensiones.
-- Cabezal de propuesta de 131.072 tokens frecuentes para acelerar el drafting.
-- Capacidad de "uncensored": la abliteración elimina la dirección de rechazo en 78 escritores residuales, lo que modifica el comportamiento ante peticiones que el modelo original rechazaría.
-- Soporte de contexto largo de hasta 131.072 tokens.
-- No se documenta en la información disponible soporte explícito de tool calling ni de function calling.
+- Generación de texto conversacional multi-turno con contexto de hasta 131.072 tokens.
+- Razonamiento explícito con modo thinking (etiquetas think) y control de esfuerzo de razonamiento (`--default-reasoning-effort high`).
+- Procesamiento de imágenes y texto (pipeline image-text-to-text) mediante torre de visión BF16 con hasta 16.384 tokens fusionados.
+- Decodificación especulativa con MTP y 3 tokens de borrador, más cabeza de propuesta de 131.072 tokens frecuentes para acelerar la generación.
+- Tabla externa de n-gramas IQ4_NL para recuperación de tokens frecuentes y aceleración de inferencia.
+- Capacidades multilingües limitadas a inglés y chino.
+- Variante abliterated: sin mecanismos de rechazo entrenados, responde a solicitudes que el modelo base rechazaría.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente en la información proporcionada, aunque el modo thinking y el contexto largo lo permiten.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: la variante abliterated permite estudiar empíricamente cómo la eliminación de la dirección de rechazo afecta al comportamiento del modelo, comparando respuestas contra el modelo base original en un entorno controlado.
-- Evaluación de cuantización extrema en MoE: el paquete permite medir la degradación de calidad de una mezcla GSQ-RCO con capas en IQ1_M/IQ2_XXS frente al modelo en BF16, útil para decidir asignaciones de precisión en despliegues con VRAM limitada.
-- Despliegue en una sola GPU de 16–24 GB: con residencia de expertos en dispositivo y tabla de n-gramas en disco (4 GiB de RAM), el servidor NInfer permite servir un MoE de 35B en hardware consumer, adecuado para prototipos y demos internas.
-- Generación de descripciones de imágenes en inglés o chino: la torre de visión con `--vision-max-merged 16384` permite tareas image-text-to-text con contexto visual amplio, por ejemplo para catalogación de imágenes o accesibilidad.
-- Experimentación con decodificación especulativa: la tabla de n-gramas y el bloque MTP permiten medir ganancias de throughput frente a decodificación autoregresiva estándar en cargas de texto repetitivo o dominios acotados.
-- Investigación lingüística comparada en en/zh: el soporte bilingüe y el contexto de 131K permiten analizar documentos largos en ambos idiomas, con la advertencia de que no hay soporte declarado de español.
+- Asistente conversacional local con contexto largo: el modelo puede mantener conversaciones multi-turno de hasta 131.072 tokens en una sola GPU de 16-24 GB gracias a la cuantización IQ3_XXS y la residencia de expertos en dispositivo, adecuado para atención al cliente o asistentes personales con historial extenso.
+- Análisis de documentos e imágenes: la torre de visión BF16 permite procesar capturas, diagramas o documentos escaneados junto con texto, útil para extracción de información estructurada o resumen de informes técnicos.
+- Generación de código asistida en local: con 3B parámetros activos y decodificación especulativa MTP, el modelo ofrece latencia baja en GPUs de consumo, adecuado para autocompletado y revisión de código en entornos sin conexión.
+- Razonamiento matemático y lógico con modo thinking: el control de esfuerzo de razonamiento (`high`) y el bucle de conclusión (`reasoning-loop conclude`) permiten resolver problemas de varios pasos con trazas de razonamiento explícitas.
+- Investigación sobre alineación y seguridad: la variante abliterated es útil para estudiar el comportamiento del modelo sin mecanismos de rechazo, comparar respuestas con el modelo base y analizar direcciones de rechazo en el espacio residual.
+- Despliegue en pipelines de CI/CD para revisión de código: el formato NInfer y la compatibilidad con `ninfer-serve` permiten integrar el modelo como servicio local en flujos automatizados de revisión, con residencia de n-gramas en disco y 4 GiB de RAM configurables.
+- Prototipado de aplicaciones multimodales sin dependencia de la nube: el paquete completo (modelo, visión, MTP y tabla de n-gramas) cabe en 28,1 GB de disco y se ejecuta con `ninfer-serve`, lo que facilita entornos de desarrollo aislados.
 
 ## Benchmarks y rendimiento
 
@@ -57,42 +60,40 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el artefacto de modelo ocupa 15,48 GiB; el ejemplo del autor apunta a una GPU única de 16–24 GB con residencia de expertos en dispositivo (`--expert-residency device`) y caché KV en `rk8v4`.
-- La tabla de n-gramas (10,73 GiB) puede residir en disco con 4.096 MiB de RAM asignados (`--ngram-residency disk --ngram-ram-mib 4096`).
-- GPU recomendadas: no especificadas por el autor; por tamaño encaja en RTX 4090 (24 GB), RTX 4080 (16 GB, al límite) y GPUs de datacenter como A100/H100 con holgura.
-- Cabe en GPU consumer de 24 GB; en 16 GB requiere verificar el reparto de residencia de expertos y visión.
-- Opciones de despliegue: exclusivamente `ninfer-serve` del fork iamwavecut/ninfer-all (tag 2026-12-05.1, commit 09d8227). Los builds upstream de NInfer no soportan Qwen4-35B-A3B ni bloques gguf_*.
-- Latencia y throughput: no disponibles. El autor configura draft de 3 tokens con MTP, lo que sugiere una ganancia de decodificación no cuantificada en la información.
+- VRAM estimada para inferencia: el artefacto principal ocupa 15,48 GiB; con residencia de expertos en dispositivo y torre de visión residente, se recomienda un mínimo de 16 GB de VRAM. La tabla de n-gramas (10,73 GiB) puede residir en disco con 4 GiB de RAM (`--ngram-residency disk --ngram-ram-mib 4096`).
+- GPU recomendadas: el autor indica una GPU única de 16-24 GB para el ejemplo de residencia de expertos en dispositivo. Para mayor throughput, GPU de 24 GB o más (RTX 4090, RTX 3090) son adecuadas; A100/H100 permitirían mayor paralelismo y contexto completo.
+- Cabe en GPU de consumo: sí, en GPUs de 16-24 GB (por ejemplo, RTX 4080, RTX 4090, RTX 3090) con la configuración de residencia de expertos en dispositivo.
+- Opciones de despliegue: exclusivamente `ninfer-serve` de la build `iamwavecut/ninfer-all` (tag 2026-12-05.1 o superior). Las builds upstream de NInfer no soportan Qwen4-35B-A3B ni bloques `gguf_*`. No es compatible con vLLM, llama.cpp, Ollama ni TGI en este formato.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. La decodificación especulativa con MTP (3 tokens de borrador) y la cabeza de propuesta de 131.072 tokens están diseñadas para reducir la latencia, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Esta ficha (Qwen4-35B-A3B IQ3_XXS abliterated NInfer v3) | 35B | 3B | 131.072 | Apache-2.0 | .ninfer | Requiere fork de NInfer; abliterated; visión |
-| Qwen/Qwen4-35B-A3B (base) | 35B | 3B | 131.072 | Apache-2.0 | safetensors/GGUF | Modelo original alineado; sin abliteración |
-| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B | 3B | 131.072 | Apache-2.0 | GGUF | Cuantización GSQ-RCO sin abliterar |
-| SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF | 35B | 3B | 131.072 | Apache-2.0 | GGUF | Abliterado en GGUF, sin empaquetado NInfer |
-
-No se dispone de datos de benchmarks para establecer comparaciones de rendimiento entre estas variantes.
+| Modelo | Parámetros totales / activos | Contexto | Licencia | Formato / despliegue | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B (este paquete, abliterated IQ3_XXS) | 35B / 3B | 131.072 | Apache-2.0 | NInfer v3, `ninfer-serve` | Visión, MTP, tabla de n-gramas, abliterated |
+| Qwen4-35B-A3B (base, GGUF GSQ-RCO) | 35B / 3B | 131.072 | Apache-2.0 | GGUF, llama.cpp y derivados | Sin abliterar, sin empaquetado NInfer |
+| SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF | 35B / 3B | 131.072 | Apache-2.0 | GGUF | Variante abliterated en GGUF, base de este paquete |
+| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B / 3B | 131.072 | Apache-2.0 | GGUF | Cuantización GSQ-RCO de referencia |
 
 ## Limitaciones y advertencias
 
-- La abliteración elimina los mecanismos de rechazo del modelo: no es apta para aplicaciones orientadas al público sin capas de moderación externas.
-- Riesgo de alucinación inherente al modelo base; la cuantización IQ3_XXS con capas en IQ1_M e IQ2_XXS puede incrementar la degradación en tareas de razonamiento fino.
-- Soporte de idiomas limitado a inglés y chino; el español no está declarado.
-- Dependencia de un fork no oficial de NInfer: el paquete no funciona con builds upstream, lo que añade riesgo de mantenimiento y de seguridad de la cadena de suministro.
-- La licencia Apache-2.0 permite uso comercial, pero la modificación abliterated traslada al desplegador la responsabilidad sobre el contenido generado y sobre el cumplimiento normativo.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria documentada.
-- El tamaño total de 28,1 GB y la necesidad de gestionar dos contenedores (.ninfer de modelo y de n-gramas) complican el despliegue frente a un GGUF convencional.
-- No se documentan capacidades de tool calling ni de agentes multi-paso, por lo que no deben asumirse en producción.
+- La abliteración elimina los mecanismos de rechazo del modelo base, lo que puede producir respuestas a solicitudes dañinas, ilegales o éticamente problemáticas sin filtro. No es adecuado para despliegues públicos sin moderación externa.
+- Sesgos conocidos: no disponibles en la información proporcionada; al derivar del modelo base Qwen, cabe esperar sesgos presentes en los datos de entrenamiento originales, pero no se documentan.
+- Riesgo de alucinación: no cuantificado en la información disponible; la cuantización agresiva de los expertos enrutados (IQ1_M, IQ2_XXS) puede degradar la fidelidad factual respecto al modelo en BF16.
+- Limitaciones de idioma: solo inglés y chino; el rendimiento en castellano no está garantizado ni documentado.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero la abliteración y la cuantización pueden introducir obligaciones de atribución adicionales según el NOTICE del repositorio; conviene revisar LICENSE y NOTICE.
+- Dependencia de una build específica: requiere `iamwavecut/ninfer-all` (tag 2026-12-05.1, commit 09d8227); las builds upstream estándar de NInfer no soportan este modelo. Esto limita la portabilidad y el soporte a largo plazo.
+- La tabla de n-gramas debe verificarse con el SHA256 indicado (`cd720cc0...`); una tabla corrupta o desajustada puede degradar la generación.
+- El contexto máximo de 131.072 tokens puede requerir ajustes de capacidad KV (`--kv-capacity auto`) y no está garantizado en GPUs de 16 GB con visión residente y contexto completo simultáneamente.
+- No se documentan resultados de benchmarks ni evaluaciones de calidad para esta cuantización concreta, por lo que la degradación respecto al modelo original es desconocida.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/raghualgt/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-abliterated-NInfer-v3
-- Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantización GSQ-RCO: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Variante abliterated GGUF: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF
-- Repositorio NInfer-all (fork requerido): https://github.com/iamwavecut/ninfer-all
-- Release 2026-12-05.1: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-05.1
-- Paper referenciado (arxiv:2604.18556): https://arxiv.org/abs/2604.18556
-- Paper referenciado (arxiv:2605.00649): https://arxiv.org/abs/2605.00649
+- [Hugging Face: raghualgt/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-abliterated-NInfer-v3](https://huggingface.co/raghualgt/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-abliterated-NInfer-v3)
+- [Modelo base abliterated: SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF](https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF)
+- [Cuantización GSQ-RCO de referencia: ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF)
+- [Modelo original: Qwen/Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)
+- [Repositorio NInfer: iamwavecut/ninfer-all](https://github.com/iamwavecut/ninfer-all)
+- [Release NInfer 2026-12-05.1](https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-05.1)
+- [Torre de visión: unsloth/Qwen4-35B-A3B-GGUF](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF)
+- Papers referenciados en los tags: arXiv:2604.18556 y arXiv:2605.00649 (contenido no disponible en la información proporcionada)

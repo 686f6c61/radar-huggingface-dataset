@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "StafLoker/LPN-FasterRCNN-parking-spot",
+  "slug": "stafloker-lpn-fasterrcnn-parking-spot",
+  "author": "StafLoker",
+  "url": "https://huggingface.co/StafLoker/LPN-FasterRCNN-parking-spot",
+  "created_at": "2026-12-09T22:12:47.000Z",
+  "updated_at": "2026-12-09T22:20:17.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "object-detection",
+  "library": "pytorch",
+  "languages": [
+    "es"
+  ],
+  "tags": [
+    "pytorch",
+    "object-detection",
+    "faster-rcnn",
+    "layout-proposal-network",
+    "parking",
+    "parking-lot",
+    "parking-space",
+    "occupancy-recognition",
+    "es",
+    "dataset:StafLoker/Meta-PKLot-mini",
+    "arxiv:1707.05972",
+    "arxiv:2306.04288",
+    "arxiv:2111.11429",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 176742281,
+  "storage_human": "177 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Meta-PKLot-mini (test)",
+      "metric": "mAP@0.5",
+      "value": 0.425
+    },
+    {
+      "task": null,
+      "dataset": "Meta-PKLot-mini (test)",
+      "metric": "mAP@0.5:0.95",
+      "value": 0.163
+    },
+    {
+      "task": null,
+      "dataset": "Meta-PKLot-mini (test)",
+      "metric": "F1 por plaza",
+      "value": 0.523
+    }
+  ],
+  "sources": []
+}

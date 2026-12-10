@@ -2,100 +2,86 @@
 
 ## Resumen
 
-grafon-g2p/sk es un modelo de conversion grafema-fonema (G2P) contextual para eslovaco, publicado por la organizacion grafon-g2p y entrenado con la libreria grafon sobre el modelo gerulata/slovakbert. Su funcion no es generar texto ni audio, sino transformar una cadena de texto en eslovaco en su secuencia de fonemas, un paso previo imprescindible en cualquier pipeline de sintesis de voz (TTS) o de reconocimiento de habla (ASR) que necesite un lexico de pronunciacion.
+`grafon-g2p/sk` es un modelo de conversión grafema-fonema (grapheme-to-phoneme, G2P) para eslovaco, desarrollado por el proyecto grafon-g2p. Su función es transformar texto escrito en su representación fonética en alfabeto IPA, un paso intermedio imprescindible en pipelines de síntesis de voz (TTS) y en herramientas de análisis fonético. El modelo se presenta como "contextual", lo que indica que resuelve ambigüedades de pronunciación a partir del contexto de la palabra en la frase, en lugar de aplicar reglas fijas o un diccionario de pronunciación.
 
-El modelo tiene 159.499.818 parametros y se distribuye en formato safetensors en un repositorio de 0,3 GB. Se apoya en un encoder preentrenado de eslovaco, lo que le permite resolver ambiguedades de pronunciacion que dependen del contexto y que un sistema basado en reglas o en un diccionario lexico no captura. El inventario de fonemas de salida es `abcdefijklmnoprstuvxzŋɟɡɣɦɱɲʃʎʒʣʤʦʧˈː̯̩`.
+Técnicamente se construye mediante fine-tuning de `gerulata/slovakbert`, un modelo BERT preentrenado para eslovaco, sobre la librería `grafon`. El resultado es un modelo de aproximadamente 159,5 millones de parámetros, distribuido en formato safetensors con un tamaño de repositorio de 0,3 GB. La licencia es CC-BY-4.0, lo que permite uso comercial con atribución.
 
-Es relevante porque cubre un idioma con pocos recursos dentro del ecosistema G2P neuronal y porque reutiliza un checkpoint eslovaco ya existente en lugar de entrenar desde cero, con un coste de entrenamiento e inferencia bajo. Sus limitaciones principales son la ausencia de licencia declarada, la falta de metricas publicadas y la practicamente nula validacion comunitaria (0 descargas y 0 likes en el momento de la consulta).
+Es relevante porque cubre una lengua con recursos fonéticos limitados (el eslovaco) con un enfoque neuronal contextual, y porque se publica bajo una licencia permisiva y un formato ligero, lo que facilita su integración en sistemas TTS y en investigación lingüística sin depender de diccionarios de pronunciación manuales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder, inicializado desde gerulata/slovakbert (configuracion exacta no disponible) |
-| Parametros totales | 159.499.818 (~159,5 M) |
-| Parametros activos | no aplica (modelo denso, no es MoE) |
+| Arquitectura | Transformer encoder (BERT), fine-tuning de `gerulata/slovakbert` para G2P contextual |
+| Parametros totales | 159.499.818 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se distribuyen pesos safetensors; no hay variantes GGUF, int8 ni int4 publicadas) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | eslovaco (sk) |
-| Licencia | no disponible |
+| Licencia | CC-BY-4.0 |
 | Formato de pesos | safetensors |
-| Modelo base | gerulata/slovakbert |
-| Pipeline declarado | text-to-speech |
-| Libreria de inferencia | grafon |
-| Tamano del repositorio | 0,3 GB |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-09-25 |
 
 ## Arquitectura y entrenamiento
 
-La model card indica que se trata de un modelo G2P contextual para eslovaco entrenado con la herramienta grafon (https://github.com/thewh1teagle/grafon) sobre gerulata/slovakbert. No se especifica la configuracion interna (numero de capas, dimension oculta, cabezas de atencion), el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de ajuste como RLHF o DPO. Tampoco se documenta si el ajuste es de clasificacion por token (etiquetado secuencial) o de otro tipo.
+El modelo parte de `gerulata/slovakbert`, un encoder Transformer de tipo BERT entrenado para eslovaco, y se ajusta con la herramienta `grafon` para la tarea de conversión grafema-fonema. El enfoque es contextual: la representación fonética de cada grafema se decide en función del entorno lingüístico, lo que permite resolver fenómenos como la asimilación de sonoridad, la palatalización o la pronunciación de secuencias ambiguas sin recurrir a reglas ad hoc.
 
-El hecho de partir de un encoder preentrenado de eslovaco es la innovacion relevante del enfoque: el modelo hereda representaciones contextuales del idioma y solo necesita aprender la proyeccion de grafemas a fonemas, lo que explica un tamano de repositorio reducido y un coste de entrenamiento bajo. El inventario de salida incluye simbolos del Alfabeto Fonetico Internacional como `ʃ`, `ʒ`, `ʎ`, `ɲ`, `ɟ`, `ɡ`, `ɣ`, `ts`/`ʦ`, `tʃ`/`ʧ`, `dʒ`/`ʤ`, `dz`/`ʣ`, ademas de los diacriticos de longitud `ː`, el signo de acento `ˈ`, un diacritico de no silabico `̯` y el marcador silabico `̩`.
+El inventario de fonemas de salida es `abcdefijklmnoprstuvxzŋɟɡɣɦɱɲʃʎʒʣʤʦʧˈː̯̩`, que incluye el alfabeto latino básico, símbolos IPA para consonantes palatales y africadas, marcas de acento primario (`ˈ`), de longitud (`ː`) y diacríticos de consonantización y silabicidad. Cualquier carácter fuera del conjunto de letras eslovacas `aáäbcčdďeéfghiíjklĺľmnňoóôpqrŕsštťuúvwxyýzž` se conserva tal cual en la salida. No se dispone de información sobre el volumen de datos de entrenamiento, la composición del corpus ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Conversion grafema-fonema (G2P) para eslovaco con salida en un inventario de simbolos tipo IPA.
-- Resolucion contextual de la pronunciacion: al estar construido sobre un encoder bidireccional, la fonemizacion de un grafema puede depender de su entorno, algo que los sistemas basados en reglas no modelan.
-- Fonemizacion compatible con pipelines TTS: la salida alimenta directamente un sintetizador que trabaje con el mismo inventario.
-- Comportamiento de paso directo (passthrough) para cualquier caracter fuera del conjunto `aáäbcčdďeéfghiíjklĺľmnňoóôpqrŕsštťuúvwxyýzž`: se devuelve tal cual se escribio.
-- No dispone de tool calling ni function calling.
-- No dispone de capacidades de agente ni de razonamiento multi-paso.
-- No dispone de capacidades de vision, audio, thinking mode ni generacion de texto libre.
-- Soporte multilingue: limitado al eslovaco.
-- Integracion sencilla via API de Python de la libreria grafon.
+- Conversión grafema-fonema contextual para eslovaco, con salida en alfabeto IPA.
+- Resolución de ambigüedades de pronunciación dependientes de contexto (asimilación, palatalización, secuencias consonánticas).
+- Marcado de acento primario y longitud vocálica en la transcripción.
+- Preservación de caracteres ajenos al inventario eslovaco (números, signos de puntuación, texto extranjero) sin transformación.
+- Integración como componente de pipelines TTS: la salida fonética alimenta un sintetizador acústico.
+- Uso mediante la API `Phonemizer` de la librería `grafon`.
+- No dispone de tool calling, capacidades de agente, visión, audio ni modo de razonamiento explícito; es un modelo especializado de una única tarea.
 
 ## Casos de uso
 
-- Front-end de un sistema TTS eslovaco: el modelo convierte las frases de entrada en secuencias de fonemas que el sintetizador acustico consume. Es su caso de uso principal y el que declara la model card.
-- Lectura automatica de documentos y noticias: integrado en un pipeline de TTS para lectura en voz alta de prensa, informes o articulos, donde el caracter contextual del modelo ayuda con palabras flexionadas y compuestas frecuentes en eslovaco.
-- Accesibilidad para personas con discapacidad visual: motor de pronunciacion de un lector de pantalla que necesite sintesis en eslovaco con buena cobertura de vocabulario general.
-- Construccion de lexicos de pronunciacion para ASR: generar entradas de diccionario fonetico a partir de listas de palabras (dominios tecnicos, nombres propios, terminologia medica o legal) para un sistema de reconocimiento de habla en eslovaco.
-- Corpus foneticos y alineacion forzada: producir transcripciones fonemicas de referencia para anotar corpus de habla o como paso previo a la alineacion entre audio y texto.
-- Localizacion y doblaje: obtener la pronunciacion de guiones traducidos al eslovaco antes de la sintesis o del doblaje, especialmente util para revisar extranjerismos y toponimos.
-- Investigacion en fonologia computacional: usar las predicciones del modelo para estudiar regularidades y excepciones grafema-fonema en eslovaco, incluida la adaptacion fonologica de prestamos.
-- Sistemas de dialogo por voz: componente de text-to-speech en asistentes telefonicos o de atencion al cliente en eslovaco, donde la latencia baja y el reducido consumo de memoria del modelo son ventajas.
+- Síntesis de voz en eslovaco: el modelo actúa como front-end fonético de un sistema TTS, convirtiendo el texto de entrada en la secuencia IPA que consume el modelo acústico; su naturaleza contextual mejora la naturalidad en palabras con pronunciación irregular.
+- Diccionarios de pronunciación automáticos: generación de entradas fonéticas para léxicos eslovacos a partir de listas de palabras, útil para construir recursos lingüísticos sin transcripción manual.
+- Investigación fonética y lingüística computacional: análisis de fenómenos de asimilación y palatalización a escala de corpus, comparando la salida del modelo con transcripciones de referencia.
+- Sistemas de accesibilidad: conversión de texto eslovaco a representación fonética para herramientas de apoyo a la lectura o de aprendizaje de pronunciación.
+- Preprocesado en pipelines de reconocimiento y alineamiento: normalización fonética de transcripciones para tareas de forced alignment o evaluación de pronunciación.
+- Aplicaciones de aprendizaje de idiomas: generación de transcripciones IPA para materiales didácticos de eslovaco, con marcas de acento y longitud.
+- Integración en servicios de lectura en voz alta: despliegue ligero (0,3 GB) en servidores modestos para convertir texto en fonemas antes de la síntesis.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No se facilitan valores de tasa de error de fonema (PER), exactitud a nivel de palabra, comparaciones con espeak-ng ni evaluaciones de naturalidad dentro de un pipeline TTS. Tampoco hay mediciones de latencia o throughput.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no hay cifras publicadas. Segun el numero de parametros (159,5 M) y el tamano del repositorio (0,3 GB, coherente con pesos en fp16/bf16), la huella del modelo seria de aproximadamente 0,32 GB en fp16/bf16, 0,64 GB en fp32 y 0,16 GB en int8, a lo que habria que sumar el overhead de activaciones. Son estimaciones derivadas del numero de parametros, no medidas oficiales.
-- GPU recomendadas: no hay recomendaciones publicadas. Por tamano, el modelo cabe con holgura en cualquier GPU de consumo actual (por ejemplo RTX 3060, RTX 4060, RTX 4090) e incluso en GPUs de gama baja con 4 GB o menos de VRAM.
-- Cabe en GPU de consumo: si, y con margen amplio; es previsible que tambien funcione en CPU de forma viable para cargas por lotes.
-- Opciones de despliegue: la via documentada es la libreria grafon sobre PyTorch (`Phonemizer.from_pretrained("grafon-g2p/sk")`). No se documenta soporte para vLLM, TGI, llama.cpp, Ollama ni exportacion a ONNX o TensorRT. Al no ser un modelo generativo autorregresivo, los servidores de inferencia de LLM no son aplicables.
-- Latencia y throughput: no disponibles. No hay mediciones publicadas para GPU ni para CPU.
+- VRAM estimada para inferencia: el modelo tiene 159,5 millones de parámetros en safetensors, lo que en precisión nativa (fp32) supone aproximadamente 0,64 GB de pesos; en fp16, unos 0,32 GB. Con overhead de activaciones, es razonable esperar menos de 2 GB de VRAM para lotes pequeños, aunque no se han publicado mediciones oficiales.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente; una RTX 3060, RTX 4060 o superior cubre el caso con holgura. Para despliegues de alto throughput, A100 o H100 no son necesarias por el tamaño del modelo.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna e incluso en CPU para cargas moderadas.
+- Opciones de despliegue: la vía documentada es la librería `grafon` con `Phonemizer.from_pretrained`. Al ser un modelo basado en BERT en safetensors, es compatible con frameworks de inferencia estándar de Hugging Face (transformers, TGI), aunque no se documentan integraciones específicas con vLLM, llama.cpp u Ollama.
+- Latencia y throughput: no disponibles; por el tamaño del modelo y la longitud típica de las frases, se espera latencia de milisegundos en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-Los datos de las alternativas que aparecen a continuacion no proceden de la informacion proporcionada en esta busqueda y se incluyen solo como referencia de categoria; deberian verificarse antes de usarse en una decision tecnica.
+| Modelo | Tipo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| grafon-g2p/sk | G2P contextual (BERT fine-tuned) | 159,5 M | no disponible | sk | CC-BY-4.0 | Hugging Face |
+| gerulata/slovakbert | Encoder BERT base (no G2P) | no disponible | no disponible | sk | no disponible | Hugging Face |
+| eSpeak NG (reglas) | G2P basado en reglas | no aplica | no aplica | múltiples, incl. sk | GPL-3.0 | Repositorio del proyecto |
 
-| Modelo | Tipo | Parametros | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| grafon-g2p/sk | G2P neuronal contextual (ajuste de un encoder) | 159,5 M | eslovaco | no disponible | Hugging Face, libreria grafon |
-| espeak-ng | G2P basado en reglas | no aplica | multilingue, incluye eslovaco | GPLv3 (referencia general, no verificada en esta busqueda) | paquete de sistema, codigo abierto |
-| Modelo G2P sin lexico del articulo arXiv 2401.10465 | G2P neuronal con preentrenamiento sobre habla (HuBERT) | no disponible | no disponible | no disponible | publicacion academica |
-
-No se dispone de comparaciones de rendimiento entre estas opciones ni de otros checkpoints de la misma organizacion, por lo que no es posible establecer una jerarquia objetiva.
+La comparación directa con otros modelos G2P neuronales para eslovaco no está disponible en la información proporcionada. Frente a `gerulata/slovakbert`, la diferencia es de tarea: el modelo base es un encoder de propósito general y `grafon-g2p/sk` es un fine-tuning especializado en fonemización. Frente a eSpeak NG, el enfoque neuronal contextual evita la dependencia de reglas manuales, a costa de requerir inferencia con GPU o CPU y de una licencia distinta (CC-BY-4.0 frente a GPL-3.0).
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: sin licencia explicita no puede asumirse permiso de uso comercial. Ademas, la licencia del modelo base gerulata/slovakbert condiciona la del ajuste y no se detalla en la informacion disponible.
-- Ausencia total de metricas: no hay PER, exactitud por palabra ni evaluacion dentro de un TTS, por lo que la calidad real es desconocida.
-- Validacion comunitaria nula: 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso en produccion.
-- Monolingue: solo eslovaco; no se contempla entrada en otros idiomas.
-- Paso directo de caracteres desconocidos: cualquier caracter fuera del conjunto de letras eslovacas admitido se devuelve tal cual, lo que puede introducir ruido en el sintetizador. Esto afecta de forma previsible a cifras, signos de puntuacion, abreviaturas y simbolos, ya que no se documenta ningun modulo de normalizacion de texto.
-- Longitud de contexto no documentada: se desconoce el maximo de tokens de entrada, por lo que frases o parrafos largos podrian truncarse o degradarse.
-- Riesgo de error en prestamos y nombres propios: aunque el modelo es contextual, no se documenta ningun mecanismo de lexico excepcional, y estos casos son los mas propensos a pronunciaciones incorrectas. No es un modelo generativo de texto libre, por lo que el riesgo de alucinacion no se manifiesta como texto inventado, sino como fonemas erroneos.
-- Sesgos potenciales heredados del corpus de preentrenamiento de gerulata/slovakbert, cuya composicion no se detalla en la informacion disponible.
-- Fechas de creacion y actualizacion poco habituales (2026-09-25), sin historial de versiones documentado.
+- Modelo especializado exclusivamente en eslovaco; no soporta otros idiomas y su comportamiento en texto multilingüe se limita a preservar los caracteres fuera del inventario eslovaco.
+- Los caracteres ajenos al conjunto de letras eslovacas pasan sin transformación, lo que puede producir salidas mixtas (texto y fonemas) si la entrada contiene números, siglas o palabras extranjeras.
+- Riesgo de errores en nombres propios, préstamos léxicos y neologismos, para los que el modelo puede no haber visto ejemplos suficientes durante el fine-tuning.
+- No se han publicado métricas de precisión fonética (por ejemplo, tasa de error de fonema) ni benchmarks, por lo que la calidad debe validarse contra un corpus de referencia antes de usarlo en producción.
+- No hay información sobre sesgos dialectales: el modelo probablemente refleja la variedad estándar presente en los datos de `slovakbert`, con posible infrarepresentación de variedades regionales.
+- La licencia CC-BY-4.0 permite uso comercial con atribución; es necesario citar al autor y conservar el aviso de licencia.
+- El pipeline declarado es `text-to-speech`, pero el modelo solo realiza la etapa G2P; no genera audio por sí mismo.
+- No se documentan requisitos de contexto máximo ni comportamiento con entradas muy largas; conviene segmentar el texto en frases.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/grafon-g2p/sk
-- Modelo base gerulata/slovakbert: https://huggingface.co/gerulata/slovakbert
-- Libreria grafon (repositorio): https://github.com/thewh1teagle/grafon
-- Articulo relacionado con G2P sin lexico (referencia general, no especifica de este modelo): https://arxiv.org/html/2401.10465v1
-- Resultados de busqueda no relacionados con este modelo y descartados: https://www.graphon.ai/, https://mrunreal.github.io/ModelForest/, https://www.businesswire.com/news/home/20260514783447/en/Former-Amazon-Meta-Scientists-Unveil-Graphon-AI-the-First-Pre-Model-Intelligence-Layer-with-%248.3M-in-Seed-Funding, https://deepmind.google/models/gemini/
+- Modelo base: https://huggingface.co/gerulata/slovakbert
+- Librería grafon: https://github.com/thewh1teagle/grafon

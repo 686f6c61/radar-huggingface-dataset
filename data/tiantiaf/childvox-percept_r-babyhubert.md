@@ -2,75 +2,94 @@
 
 ## Resumen
 
-El modelo `tiantiaf/childvox-percept_r-babyhubert` es un clasificador de audio especializado en la detección de la producción del fonema /ɹ/ en el habla infantil. Desarrollado por Tiantian Feng y colaboradores en el marco del proyecto ChildVox, este modelo es un fine-tuning del modelo base BabyHuBERT (una variante de HuBERT adaptada a voz infantil) sobre el dataset PERCEPT-R, un corpus a gran escala de grabaciones de niños pronunciando palabras con /ɹ/. El modelo distingue entre dos categorías: `Derhotic` (producción no rótica, es decir, ausencia o distorsión del sonido) y `Rhotic` (producción correcta del sonido).
+ChildVox PERCEPT-R BabyHuBERT es un clasificador de audio especializado en la producción infantil del fonema /ɹ/ en inglés americano. Lo desarrolla Tiantian Feng y colaboradores en el marco del benchmark ChildVox, presentado en EMNLP 2026, y se obtiene mediante fine-tuning del modelo auto-supervisado BabyHuBERT sobre el corpus PERCEPT-R, un conjunto de grabaciones de habla infantil y clínica alojado en PhonBank/TalkBank.
 
-La relevancia de este modelo radica en su aplicación en la investigación del desarrollo del habla infantil, permitiendo caracterizar de forma automática la madurez articulatoria de los niños. Forma parte de la colección ChildVox, un benchmark unificado que abarca desde sonidos fisiológicos del nacimiento hasta el habla en edad escolar. El modelo se distribuye bajo licencia openrail, con un tamaño de repositorio de 1,9 GB y está diseñado para su uso con la librería Transformers de Hugging Face.
+El modelo resuelve una tarea binaria muy concreta: distinguir entre producciones róticas correctas (`Rhotic`) y producciones derróticas (`Derhotic`), es decir, aquellas en las que el niño no articula correctamente la /ɹ/ inglesa. Esta distinción es relevante en investigación fonética y fonoaudiología, donde la clasificación automática de producciones infantiles permite analizar grandes volúmenes de grabaciones sin anotación manual.
 
-## Especificaciones técnicas
+Técnicamente es un modelo de clasificación de audio construido sobre un encoder tipo HuBERT adaptado a habla infantil multilingüe, con entradas de hasta 2 segundos a 16 kHz mono. Su licencia CC BY-NC-SA 3.0 y su ámbito de uso restringido lo orientan exclusivamente a investigación académica, no a producción comercial ni a diagnóstico clínico.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BabyHuBERT (variante de HuBERT, transformer encoder de audio) |
+| Arquitectura | Transformer encoder tipo HuBERT (BabyHuBERT) con cabeza de clasificación |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 2 segundos de audio (16 kHz, mono) |
+| Longitud de contexto | 2 segundos de audio (32 000 muestras a 16 kHz) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | multilingue (el dataset PERCEPT-R incluye multiples idiomas) |
-| Licencia | openrail |
-| Formato de pesos | safetensors |
+| Idiomas soportados | multilingüe (entrenado y evaluado sobre inglés americano infantil en PERCEPT-R) |
+| Licencia | CC BY-NC-SA 3.0 |
+| Formato de pesos | safetensors (repo de 1,9 GB, librería transformers con PyTorch Model Hub Mixin) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en BabyHuBERT, una adaptación del modelo HuBERT (Hidden Unit BERT) diseñada específicamente para el procesamiento de voz infantil. HuBERT es un modelo de representación de audio auto-supervisado que aprende a predecir unidades ocultas a partir de señales de audio enmascaradas, y BabyHuBERT ajusta esta arquitectura a las características acústicas de las voces de niños. El modelo presentado aquí es un fine-tuning de BabyHuBERT sobre el dataset PERCEPT-R, que contiene grabaciones de niños pronunciando palabras con el fonema /ɹ/. El entrenamiento se realizó con un enfoque de clasificación binaria (derrótico vs. rótico) y se proporcionan cinco variantes del modelo correspondientes a diferentes pliegues (folds) de validación cruzada, lo que permite evaluar la robustez del clasificador.
+El modelo parte de BabyHuBERT, un encoder auto-supervisado diseñado específicamente para habla centrada en el niño y para la segmentación de hablantes en grabaciones longitudinales. Sobre esa base se añade un wrapper (`BabyHuBERTWrapper`) con una cabeza de clasificación que produce logits para dos clases, `Derhotic` y `Rhotic`, y que puede devolver también embeddings de características.
 
-No se han publicado detalles específicos sobre el número de tokens de entrenamiento, la composición exacta del dataset o el uso de técnicas como RLHF o DPO. El modelo se carga mediante la clase `BabyHuBERTWrapper` y acepta entradas de audio de 2 segundos a 16 kHz en mono, devolviendo logits y embeddings.
+El fine-tuning se realiza sobre PERCEPT-R, corpus de inglés americano infantil y clínico especializado en la clasificación de /ɹ/. La model card indica que el entrenamiento se organiza en cinco particiones (folds 1 a 5), seleccionables en la carga del modelo mediante el argumento `fold_idx`. Los segmentos de lectura de palabras infantiles usados en el entrenamiento son cortos, por lo que la entrada se recorta a 2 segundos. No se detallan en la información disponible el número de tokens de audio, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO (no aplicables habitualmente en clasificación de audio).
 
 ## Capacidades
 
-- Clasificación de audio de /ɹ/ en niños: distingue entre producción derrótica (incorrecta) y rótica (correcta) del fonema.
-- Extracción de embeddings de audio: el modelo puede devolver representaciones de características intermedias, útiles para tareas downstream.
-- Procesamiento de voz infantil: está específicamente entrenado para las características acústicas de las voces de niños, lo que lo hace más preciso que modelos de habla adulta en este dominio.
-- Soporte multilingüe: el dataset PERCEPT-R incluye grabaciones de múltiples idiomas, aunque no se especifica la lista exacta.
-- Integración con Transformers: compatible con el pipeline de `audio-classification` de Hugging Face.
-- No incluye capacidades de generación de texto, tool calling, agentes ni razonamiento multi-paso; es un modelo puramente discriminativo para audio.
+- Clasificación binaria de audio: distingue producciones róticas (`Rhotic`) de derróticas (`Derhotic`) de la /ɹ/ inglesa en habla infantil.
+- Extracción de embeddings: la llamada al modelo con `return_feature=True` devuelve logits y representaciones latentes, útiles para análisis posteriores o modelos aguas abajo.
+- Procesamiento de segmentos cortos: entradas de hasta 2 segundos, 16 kHz, mono.
+- Soporte de cinco particiones de validación cruzada mediante `fold_idx`, lo que permite reproducir evaluaciones por fold.
+- No soporta tool calling, function calling, razonamiento multi-paso ni generación de texto: es un clasificador, no un modelo generativo.
+- No dispone de modo thinking, visión ni audio generativo.
 
 ## Casos de uso
 
-- Investigación en desarrollo del habla infantil: permite a logopedas y psicólogos del desarrollo cuantificar automáticamente la producción de /ɹ/ en niños, facilitando estudios longitudinales sobre la adquisición de sonidos.
-- Evaluación de intervenciones terapéuticas: puede usarse para medir la mejora en la articulación de /ɹ/ antes y después de sesiones de terapia del habla, proporcionando métricas objetivas.
-- Análisis de corpus de voz infantil: los embeddings extraídos pueden alimentar otros modelos para tareas como clasificación de edad, detección de trastornos del habla o análisis de prosodia.
-- Desarrollo de herramientas de retroalimentación para padres y educadores: aunque no está aprobado para uso clínico, puede integrarse en aplicaciones educativas no diagnósticas que ayuden a los niños a practicar la pronunciación.
-- Investigación en fonética y lingüística: el modelo puede utilizarse para estudiar la variabilidad en la producción de /ɹ/ en diferentes dialectos y edades, contribuyendo a la teoría fonológica.
-- Benchmarking de modelos de audio infantil: como parte de la suite ChildVox, sirve como referencia para comparar el rendimiento de otros modelos en la tarea específica de clasificación de /ɹ/.
+- Investigación fonética sobre adquisición de /ɹ/: clasificar automáticamente miles de producciones infantiles de un corpus para estudiar la evolución de la articulación rótica a lo largo del desarrollo, usando los cinco folds para robustez estadística.
+- Anotación asistida de corpus de habla infantil: preetiquetar segmentos de PERCEPT-R o corpus compatibles y reducir el esfuerzo de anotación manual antes de la revisión por expertos.
+- Análisis de eficacia de intervenciones logopédicas en contexto de investigación: comparar la proporción de producciones róticas antes y después de una intervención, siempre con supervisión de especialistas y sin uso diagnóstico.
+- Extracción de características para modelos aguas abajo: emplear los embeddings devueltos por el wrapper como entrada para clasificadores de madurez articulatoria o de otros fenómenos fonéticos.
+- Evaluación comparativa de encoders de habla infantil: usar el modelo como referencia en benchmarks tipo ChildVox para medir cuánto aporta un encoder especializado frente a modelos de habla adulta.
+- Reproducibilidad de resultados académicos: replicar las cifras del paper ChildVox cargando cada fold con `fold_idx` y el pipeline oficial del repositorio `childvox-release`.
+- Docencia y experimentación en procesamiento de habla infantil: servir de ejemplo práctico de fine-tuning de un modelo auto-supervisado sobre un corpus restringido y de gestión de licencias no comerciales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas numéricas de precisión, F1 u otras, a pesar de que se mencionan `f1` y `accuracy` en los metadatos. No se proporcionan comparaciones con otros modelos en la documentación accesible.
+La model card declara las métricas `f1` y `accuracy` como métricas de evaluación, pero no incluye valores numéricos en la información proporcionada. El paper asociado (arXiv 2605.29257) es la fuente donde se publican los resultados por fold.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El tamaño del repositorio es de 1,9 GB, lo que sugiere que el modelo completo en precisión FP32 ocupa aproximadamente esa cantidad de memoria. Sin cuantización, se necesitaría al menos 2 GB de VRAM para cargar los pesos, más memoria para la activación.
-- Dado que BabyHuBERT es un modelo relativamente pequeño (típicamente del orden de 90 millones de parámetros, aunque no se confirma), es probable que quepa en GPUs de consumo como la RTX 3060 (12 GB) o incluso en GPUs con 8 GB de VRAM si se aplica cuantización.
-- No se dispone de datos oficiales sobre latencia o throughput. Para inferencia en CPU, el procesamiento de clips de 2 segundos debería ser factible en tiempo real, pero no hay mediciones publicadas.
-- Opciones de despliegue: el modelo se carga mediante `BabyHuBERTWrapper` desde el repositorio de GitHub, y también es compatible con el pipeline de Transformers. No se mencionan integraciones con vLLM, llama.cpp u Ollama, ya que es un modelo de audio y no de texto.
+- VRAM estimada para inferencia: el repo pesa 1,9 GB en safetensors, por lo que la inferencia en fp32 requiere del orden de 2 a 4 GB de VRAM; en fp16 aproximadamente la mitad. Cifra exacta de parámetros no disponible.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; una RTX 3060, RTX 4060 o superior funciona sin problema. Para procesar lotes grandes, A100 o H100 aportan margen pero no son necesarias.
+- Cabe holgadamente en GPU de consumo: RTX 3050/3060/4060/4090, e incluso en CPU para inferencia puntual.
+- Opciones de despliegue: el modelo se carga con `transformers` mediante el wrapper del repositorio `childvox-release`; el tag `endpoints_compatible` sugiere compatibilidad con Hugging Face Inference Endpoints. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, y al ser un clasificador de audio no es esperable que estos motores de generación de texto lo soporten.
+- Latencia y throughput: no disponibles. Con entradas de 2 segundos y un encoder HuBERT, la latencia por muestra en GPU moderna es del orden de milisegundos, pero no se aporta medición oficial.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables específicamente entrenados para la clasificación de /ɹ/ en niños. El proyecto ChildVox incluye otros modelos (por ejemplo, `childvox-speechmaturity-whisper-large` para madurez del habla), pero no se han publicado comparativas directas entre ellos. Por tanto, la comparativa no está disponible.
+| Modelo | Tarea | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| childvox-percept_r-babyhubert | Clasificación binaria de /ɹ/ infantil | no disponible | 2 s de audio | CC BY-NC-SA 3.0 | Hugging Face |
+| MarvinLvn/BabyHuBERT (modelo base) | Encoder auto-supervisado de habla infantil | no disponible | no disponible | no disponible en la información | Hugging Face |
+| Encoders de habla adulta tipo wav2vec 2.0 / HuBERT estándar | Representaciones de habla general | 95M a 1B según variante | variable | MIT / Apache 2.0 en la mayoría de variantes | Hugging Face |
+
+La comparación directa con otros clasificadores de /ɹ/ no está disponible en la información proporcionada. La diferencia clave frente al modelo base es la cabeza de clasificación supervisada y el ajuste específico al corpus PERCEPT-R; frente a encoders de habla adulta, la ventaja declarada es la especialización en habla infantil, aunque no se aportan cifras comparativas en la model card.
 
 ## Limitaciones y advertencias
 
-- Uso fuera de alcance: la model card indica explícitamente que el modelo no debe utilizarse para aplicaciones clínicas o diagnósticas (p. ej., cribado de trastornos del desarrollo o del lenguaje), ni para evaluaciones individuales sin revisión humana experta.
-- Prohibición de uso comercial: se declara "no commercial use", lo que restringe su aplicación en productos o servicios comerciales.
-- Privacidad y ética: los datos de voz infantil son altamente sensibles. Los usuarios deben obtener aprobación de comités de ética (IRB) y cumplir con las leyes de protección de datos aplicables.
-- Riesgo de alucinación: al ser un clasificador binario, no genera texto, por lo que el riesgo de alucinación es bajo, pero puede producir clasificaciones erróneas en audio de baja calidad o con ruido.
-- Limitaciones de contexto: la entrada está limitada a 2 segundos de audio, lo que puede no capturar suficiente información para palabras más largas o contextos conversacionales.
-- Sesgos potenciales: el modelo se entrenó con un dataset específico (PERCEPT-R) que puede no representar todas las variantes dialectales o sociolectales del /ɹ/, lo que podría afectar su precisión en poblaciones no representadas.
+- Uso fuera de alcance explícito: aplicaciones clínicas o diagnósticas, cribado de trastornos del desarrollo o del lenguaje, evaluación individual del desarrollo sin revisión humana experta, vigilancia y cualquier uso invasivo de la privacidad.
+- Prohibido el uso comercial: la licencia CC BY-NC-SA 3.0 lo impide expresamente.
+- Datos altamente sensibles: las grabaciones de habla infantil exigen consentimiento de las familias, aprobación de un comité de ética o IRB y cumplimiento de la normativa aplicable en cada jurisdicción.
+- Restricción de dominio: entrenado sobre inglés americano infantil de PERCEPT-R; el rendimiento en otras lenguas, acentos o habla adulta no está caracterizado.
+- Ventana de entrada muy corta: 2 segundos, insuficiente para contextos más amplios o para fenómenos que requieran contexto conversacional.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de clasificación errónea en producciones ambiguas o con ruido; requiere validación humana en cualquier uso de investigación sensible.
+- Sesgos: no se documentan análisis de sesgo por edad, sexo, dialecto o condición clínica en la información disponible.
+- Obligación de citar: el uso requiere citar el paper de ChildVox, el paper de PERCEPT-R y el paper de BabyHuBERT, además de respetar las Ground Rules de TalkBank.
+- Repositorio con pocas descargas (16) y un solo like: ecosistema de validación aún muy reducido.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tiantiaf/childvox-percept_r-babyhubert
-- Paper (arXiv): https://arxiv.org/abs/2605.29257
-- Repositorio GitHub: https://github.com/tiantiaf0627/childvox-release
-- Página del proyecto ChildVox: https://tiantiaf0627.github.io/childvox/
-- Colección ChildVox en Hugging Face: https://huggingface.co/collections/tiantiaf/childvox
+- Modelo en Hugging Face: https://huggingface.co/tiantiaf/childvox-percept_r-babyhubert
+- Repositorio de código ChildVox: https://github.com/tiantiaf0627/childvox-release
+- Paper ChildVox (EMNLP 2026): https://arxiv.org/abs/2605.29257
+- Paper BabyHuBERT: https://arxiv.org/abs/2509.15001
+- Modelo base BabyHuBERT: https://huggingface.co/MarvinLvn/BabyHuBERT
+- Paper PERCEPT-R (Interspeech 2022): https://doi.org/10.21437/Interspeech.2022-10785
+- PhonBank / TalkBank: https://talkbank.org/phon/
+- Ground Rules de TalkBank: https://talkbank.org/0share/rules.html
+- Licencia CC BY-NC-SA 3.0: https://creativecommons.org/licenses/by-nc-sa/3.0/

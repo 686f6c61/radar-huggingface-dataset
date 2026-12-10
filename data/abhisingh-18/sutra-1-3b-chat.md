@@ -2,84 +2,93 @@
 
 ## Resumen
 
-Sutra-1.3B-Chat es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) de 1.32 mil millones de parámetros totales, de los cuales solo 0.28 mil millones se activan por token (esparsidad 4.7x). Ha sido entrenado desde cero por Abhisingh-18 con una arquitectura personalizada que combina MoE con Multi-head Latent Attention (MLA), sin utilizar pesos preentrenados ni el entrenador de Transformers. El modelo está orientado a generación de texto en inglés e hindi (con soporte de escritura devanagari) y resuelve tareas de conversación y generación de contenido con un coste computacional reducido gracias a su alta esparsidad.
+Sutra-1.3B-Chat es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) de 1.320 millones de parametros totales, con 280 millones activos por token, desarrollado por Abhisingh-18. Se trata de un entrenamiento desde cero en PyTorch puro, sin pesos preentrenados ni adaptaciones de arquitecturas existentes, que combina Multi-head Latent Attention (MLA) al estilo DeepSeek con enrutamiento de expertos sin perdida auxiliar. El modelo resuelve el problema de disponer de una arquitectura MoE dispersa y eficiente en computo para generacion de texto bilingue ingles-hindi, con un coste de inferencia muy reducido gracias a su baja activacion por token (4,7x de dispersion).
 
-Su relevancia radica en que demuestra que es posible entrenar un modelo competitivo desde cero con solo 18 mil millones de tokens (unas 500 veces menos que modelos comparables como Llama 3.2 1B) y con un presupuesto de cómputo modesto (4x RTX 6000 Ada durante 4 días). El modelo incluye una ventana de contexto de 4096 tokens y está disponible bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones. No obstante, sus limitaciones son claras: no realiza razonamiento multi-paso, no genera código funcional y sufre de alucinaciones frecuentes en tareas de conocimiento factual.
+La relevancia actual del modelo reside en su caracter didactico y reproducible: el autor publica el tokenizador BPE propio (48k tokens, ingles y devanagari), el pipeline de datos en streaming, el bucle de entrenamiento, las etapas de SFT y DPO, la evaluacion y el codigo de servicio. El checkpoint por defecto corresponde a la etapa DPO (5,3 GB en bfloat16), con un checkpoint INT8 de 1,42 GB. El contexto maximo no esta especificado en la informacion disponible, aunque la arquitectura MLA con kv_lora_rank 256 sugiere una ventana amplia.
 
-## Especificaciones técnicas
+El modelo se distribuye con licencia Apache 2.0 y requiere `trust_remote_code=True` porque la arquitectura viaja con los pesos y no con `transformers`. Su publico objetivo son desarrolladores e investigadores que quieran estudiar o reutilizar un MoE entrenado de principio a fin, no tanto un modelo de produccion de proposito general.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (48 expertos enrutados + 1 compartido, top-4) + Multi-head Latent Attention (MLA) |
-| Parametros totales | 1.32B |
-| Parametros activos | 0.28B (4.7x esparsidad) |
-| Longitud de contexto | 4096 tokens |
-| Tipos de cuantizacion | no disponible (no se especifica; los pesos se cargan mediante inference.py) |
-| Idiomas soportados | inglés, hindi |
+| Arquitectura | Transformer Mixture-of-Experts con Multi-head Latent Attention (MLA) |
+| Parametros totales | 1.318.837.360 (1,32B) |
+| Parametros activos | 0,28B por token (dispersion 4,7x) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | INT8 (checkpoint `dpo_epoch_0.int8.pt`, 1,42 GB); bfloat16 por defecto |
+| Idiomas soportados | Ingles (en), hindi (hi) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (se cargan mediante inference.py; el repo incluye archivos de pesos de 5.3 GB) |
+| Formato de pesos | safetensors (`model.safetensors`, 5,3 GB) y checkpoints PyTorch `.pt` por etapa |
+
+Otros datos de arquitectura: 48 expertos enrutados mas 1 compartido, top-4; enrutamiento con scoring sigmoide y balanceo de carga basado en sesgo; kv_lora_rank 256; 16 capas (capa 0 densa); tokenizador BPE propio de 48k tokens con cobertura de devanagari.
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura MoE con 48 expertos enrutados y un experto compartido, seleccionando los 4 mejores por token mediante puntuación sigmoide y balanceo de carga basado en bias. La atención utiliza Multi-head Latent Attention (MLA) con un rango de compresión de clave/valor de 256. La red consta de 16 capas (la primera densa, las 15 restantes MoE), con una dimensión de modelo de 1024 y un vocabulario de 48.000 tokens que cubre inglés y devanagari. El entrenamiento se realizó desde cero en tres etapas: pretraining con 18B tokens (inglés, hindi, código y matemáticas) durante 4 días y 9 horas en 4x RTX 6000 Ada; SFT con 200K conversaciones (18 horas) y DPO con 100K pares de preferencia (6 horas). La perplejidad en validación fue de 15.00 tras el pretraining y de 5.49 tras el SFT. El DPO no generalizó correctamente (precisión de preferencia del 47.5% frente al 50% aleatorio), por lo que el checkpoint SFT y el DPO rinden de forma similar.
+Sutra-1.3B es un transformer MoE de 16 capas con 48 expertos enrutados y uno compartido, activando los 4 mejores por token mediante scoring sigmoide y un mecanismo de balanceo de carga basado en sesgos (auxiliary-loss-free routing, al estilo DeepSeek). La atencion es Multi-head Latent Attention con kv_lora_rank 256, lo que comprime las claves y valores en un espacio latente y reduce el coste de memoria de la cache KV. La primera capa es densa. El modelo se entreno desde cero en PyTorch puro, sin `transformers` Trainer ni implementaciones de referencia, con tokenizador BPE propio de 48k tokens para ingles y devanagari.
+
+El preentrenamiento consumio 18.000 millones de tokens. Sobre esa base se aplico un SFT de tres epocas, con la mejor perdida de validacion en la tercera (1,7033) y sin senales de sobreajuste, seguido de una etapa de DPO cuyo resultado es el checkpoint por defecto. El repositorio incluye todos los checkpoints intermedios (`base_pretrained.pt`, `sft_epoch_0/1/2.pt`, `dpo_epoch_0.pt`, `dpo_epoch_0.int8.pt`) para comparar el efecto de cada etapa. El codigo remoto verificado produce logits identicos a la implementacion de referencia con un error de 7e-06 en fp32.
 
 ## Capacidades
 
-- Generación de texto fluido en inglés y hindi (devanagari), siguiendo instrucciones y formatos de manera correcta.
-- Respuesta a preguntas de conocimiento común (supera el azar en tareas como ARC-easy y PIQA).
-- Capacidad de completar texto y generar contenido creativo o descriptivo.
-- No dispone de soporte para tool calling, function calling o uso como agente autónomo.
-- No realiza razonamiento multi-paso ni genera código funcional (limitación inherente a su tamaño activo).
-- Capacidad multilingüe limitada a inglés e hindi; no se mencionan otros idiomas.
-- No incluye modo de pensamiento extendido, visión ni audio.
+- Generacion de texto conversacional en ingles y hindi, con etapa DPO para alinear respuestas.
+- Continuacion de texto en el checkpoint base preentrenado (sin SFT), util para comparar el efecto del ajuste.
+- Razonamiento basico y respuesta a preguntas de conocimiento general (el ejemplo de la model card es la capital de Francia).
+- Capacidad multilingue limitada a ingles y hindi, con soporte de escritura devanagari en el tokenizador.
+- Inferencia en CPU: aproximadamente 10 tokens por segundo en 2 nucleos gracias a los 0,28B parametros activos.
+- Servicio mediante codigo propio (`inference.py`) y via `transformers` con `trust_remote_code=True`.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Asistente conversacional básico en inglés o hindi: el modelo puede mantener diálogos cortos y coherentes gracias a su entrenamiento con 200K conversaciones, adecuado para chatbots de bajo coste en entornos con recursos limitados (funciona en CPU).
-- Generación de borradores de correos o documentos: produce texto fluido y bien formateado, útil para redactar mensajes preliminares que luego un humano revisa.
-- Resumen de párrafos cortos: puede condensar información simple, aunque no debe usarse para documentos largos o técnicos debido a su limitada capacidad de razonamiento.
-- Completado de texto en editores o formularios: su capacidad de generación autoregresiva permite autocompletar frases en inglés o hindi.
-- Prototipado rápido de aplicaciones de chat: al ser ligero (0.28B activos) y ejecutarse en CPU, es ideal para pruebas de concepto antes de migrar a modelos más grandes.
-- Generación de contenido educativo simple: puede crear explicaciones básicas de conceptos generales, siempre que se verifique la exactitud de los datos (riesgo de alucinación).
-- Tareas de clasificación de texto simple (adaptando la salida): puede asignar etiquetas a textos cortos si se le proporciona un prompt estructurado, aunque su rendimiento en tareas de razonamiento como WinoGrande es al azar.
+- Estudio de arquitecturas MoE: el repositorio permite cargar cada checkpoint y comparar el comportamiento del modelo base frente a SFT y DPO, lo que lo hace adecuado para docencia e investigacion sobre alineamiento.
+- Despliegue en entornos con CPU: con 0,28B parametros activos y unos 10 tokens/s en 2 nucleos, es viable para demos y prototipos en hardware sin GPU.
+- Generacion de texto bilingue ingles-hindi: util para borradores, resumenes o respuestas en aplicaciones dirigidas a usuarios de India, gracias al tokenizador con devanagari.
+- Experimentacion con cuantizacion INT8: el checkpoint `dpo_epoch_0.int8.pt` (1,42 GB) permite medir el impacto de la cuantizacion en calidad y memoria en un modelo pequeno.
+- Educacion en entrenamiento desde cero: el codigo de tokenizacion, pipeline de datos, pretraining, SFT, DPO y evaluacion sirve como base practica para cursos de LLM.
+- Investigacion sobre enrutamiento sin perdida auxiliar: el modelo implementa balanceo de carga por sesgo, lo que permite reproducir y analizar el comportamiento de los expertos en un entorno de 1,3B.
+- Chat de demostracion con busqueda web y subida de documentos: la demo publica en Vercel muestra un patron de integracion con recuperacion, replicable con los pesos.
 
 ## Benchmarks y rendimiento
 
-Los resultados de evaluación se obtuvieron con log-likelihood scoring sobre 500 ejemplos por tarea, con precisión normalizada por longitud.
-
-| Tarea | Aleatorio | Base | SFT | DPO |
-|---|---|---|---|---|
-| HellaSwag | 25.0 | 38.4 | 39.8 | **40.4** |
-| ARC-easy | 25.0 | 45.0 | 44.8 | **45.0** |
-| PIQA | 50.0 | 62.6 | 65.4 | **65.6** |
-| WinoGrande | 50.0 | 50.6 | 49.0 | 49.0 |
-
-La perplejidad en validación fue de 15.00 (pretraining) y 5.49 (SFT). No se han publicado comparaciones con otros modelos de tamaño similar en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta la perdida de validacion del SFT (1,7033 en la tercera epoca) y la equivalencia numerica del codigo remoto con la implementacion de referencia (7e-06 en fp32). No hay datos de MMLU, HumanEval, GSM8K ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- El modelo está diseñado para ejecutarse en CPU: genera aproximadamente 10 tokens/segundo en 2 núcleos, gracias a que solo 0.28B parámetros están activos por token.
-- Tamaño de pesos: 5.3 GB (probablemente en precisión FP32, aunque no se especifica). En FP16 ocuparía ~2.6 GB y en int8 ~1.3 GB, pero no se ofrecen versiones cuantizadas oficiales.
-- GPU recomendada: cualquier GPU consumer con al menos 4 GB de VRAM puede ejecutarlo en FP16 (si se convierten los pesos), aunque no se proporciona soporte oficial para ello.
-- Opciones de despliegue: únicamente mediante `inference.py` (proporcionado en el repositorio), que carga la arquitectura personalizada. No es compatible con `transformers`, `vLLM`, `llama.cpp` ni `Ollama` sin adaptación manual.
-- Latencia: en CPU se logran ~10 tokens/s; en GPU sería significativamente mayor, pero no se aportan mediciones.
+- VRAM estimada: unos 5,3 GB en bfloat16 para los pesos; aproximadamente 1,42 GB en INT8. La cache KV es reducida por MLA, aunque su tamano exacto no esta disponible.
+- GPU recomendadas: cualquier GPU con 8 GB o mas de VRAM (RTX 3060, RTX 4060, RTX 4090) para bfloat16; el checkpoint INT8 cabe en GPUs de 4 GB.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas de 6-8 GB o superiores.
+- CPU: funciona sin GPU a unos 10 tokens/s en 2 nucleos, segun el autor.
+- Opciones de despliegue: `inference.py` propio, `transformers` con `trust_remote_code=True`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, y el widget de Inference Providers no funciona por la arquitectura personalizada.
+- Latencia y throughput: solo se documenta la cifra de CPU; no hay datos de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos publicados con otros modelos de tamaño similar. La model card menciona que el modelo fue entrenado con ~500 veces menos datos que Llama 3.2 1B (9T tokens), pero no se ofrecen resultados de evaluación comparativa. Por tanto, la comparativa no está disponible.
+| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Sutra-1.3B-Chat | 1,32B | 0,28B | no disponible | Apache 2.0 | Hugging Face, codigo propio |
+| TinyLlama-1.1B | 1,1B | 1,1B (denso) | 2.048 tokens | Apache 2.0 | Hugging Face, transformers |
+| Qwen2.5-1.5B | 1,5B | 1,5B (denso) | 32.768 tokens | Apache 2.0 | Hugging Face, transformers, vLLM |
+| DeepSeek-V2-Lite | 15,7B | 2,4B | 32.768 tokens | licencia propia | Hugging Face |
+
+Sutra-1.3B se diferencia por su naturaleza MoE con solo 0,28B activos, frente a los modelos densos de tamano similar, y por su soporte nativo de hindi. Sin embargo, carece de los datos de contexto, benchmarks e integraciones de ecosistema (vLLM, llama.cpp) que ofrecen TinyLlama y Qwen2.5. No se dispone de resultados de rendimiento comparativos.
 
 ## Limitaciones y advertencias
 
-- Entrenado con solo 18B tokens, lo que limita severamente su conocimiento factual y su capacidad de razonamiento.
-- Alucina con frecuencia: afirma hechos incorrectos con confianza, por lo que no es adecuado para tareas que requieran precisión sin verificación externa.
-- No realiza razonamiento multi-paso ni genera código funcional.
-- Sensible a la redacción del prompt: errores tipográficos o instrucciones ambiguas pueden desviar la respuesta, a diferencia de modelos más grandes.
-- El DPO no generalizó (precisión de preferencia del 47.5% frente al 50% aleatorio), por lo que el alineamiento adicional no aporta mejoras significativas.
-- Solo soporta inglés e hindi; no cubre otros idiomas.
-- Arquitectura propietaria: no es compatible con el ecosistema estándar de Hugging Face (`AutoModelForCausalLM`), lo que dificulta su integración en pipelines existentes.
-- Licencia Apache 2.0 permite uso comercial, pero sin garantías de soporte o mantenimiento.
+- Modelo de 1,3B entrenado con solo 18.000 millones de tokens: su conocimiento factual y su capacidad de razonamiento son limitados en comparacion con modelos mayores.
+- Riesgo elevado de alucinacion en preguntas factuales, agravado por el escaso volumen de preentrenamiento.
+- El modelo tiende a emitir la etiqueta de fin de turno de forma inmediata y devolver cadena vacia; la model card recomienda fijar `min_new_tokens` (por ejemplo, 12) para evitarlo.
+- Cobertura linguistica restringida a ingles y hindi; no se garantiza un comportamiento correcto en castellano ni en otros idiomas.
+- Requiere `trust_remote_code=True` y ejecutar codigo remoto, lo que implica riesgos de seguridad en entornos de produccion; conviene auditar `src/` antes de desplegar.
+- No compatible con Inference Providers ni con `AutoModelForCausalLM` estandar sin el codigo de arquitectura; tampoco se documenta soporte en vLLM, llama.cpp u Ollama.
+- La longitud de contexto no esta especificada, lo que impide planificar aplicaciones con ventanas largas.
+- Licencia Apache 2.0 permite uso comercial, pero no hay garantias del autor ni evaluaciones de sesgo publicadas.
+- Los checkpoints `.pt` no incluyen estado del optimizador, por lo que no sirven para reanudar el entrenamiento.
+- El modelo tiene solo 21 descargas y 1 like en el momento de la consulta; su madurez y soporte comunitario son minimos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Abhisingh-18/Sutra-1.3B-Chat
-- Script de inferencia (inference.py): https://huggingface.co/Abhisingh-18/Sutra-1.3B-Chat/resolve/main/inference.py
+- Repositorio de codigo: https://github.com/Abhisingh18/Sutra-1.3B-Model
+- Demo en vivo: https://sutra-1-3-b-model-15co.vercel.app
+- Descarga directa de `inference.py`: https://huggingface.co/Abhisingh-18/Sutra-1.3B-Chat/resolve/main/inference.py

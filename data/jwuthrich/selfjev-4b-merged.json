@@ -47,31 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Jwuthri/SelfJev - GitHub",
-      "url": "https://github.com/Jwuthri/SelfJev",
-      "snippet": "The eval_* families were written and blind-verified by Claude Opus. GPT-6 Astra scores 100% on all seven and Jev 92-100% on six of them, so these families separate small models from frontier ones rather than frontier models from each other. On noisy-label public sets (GoEmotions, TweetEval, dair-ai emotion) every model stays well below 100%."
-    },
-    {
-      "title": "Jev (AI model) - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Jev_(AI_model)",
-      "snippet": "Jev is a proprietary artificial intelligence model developed by TypeSafe AI, a San Francisco-based company founded in 2024. It was released in limited early access on 15 September 2026, alongside the announcement of a US$40 million seed round led by DCVC. [1][2] Unlike a large language model (LLM), Jev does not generate natural-language text. It instead returns typed values together with ..."
-    },
-    {
-      "title": "‎Google Gemini",
-      "url": "https://gemini.google.com/",
-      "snippet": "Meet Gemini, Google&#x27;s AI assistant. Get help with writing, planning, brainstorming, and more. Experience the power of generative AI."
-    },
-    {
-      "title": "GitHub - TheoLeeCJ/SemIf-OpenJev: Semantic ifs from open models, on a ...",
-      "url": "https://github.com/TheoLeeCJ/SemIf-OpenJev",
-      "snippet": "Semantic ifs from open models, on a 3090 at home. Independent; not affiliated with Jev or TypeSafe. - TheoLeeCJ/SemIf-OpenJev"
-    },
-    {
-      "title": "Perplexity AI",
-      "url": "https://www.perplexity.ai/",
-      "snippet": "Perplexity is a free AI-powered answer engine that provides accurate, trusted, and real-time answers to any question."
-    }
-  ]
+  "sources": []
 }

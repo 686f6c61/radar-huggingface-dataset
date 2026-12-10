@@ -2,94 +2,76 @@
 
 ## Resumen
 
-`enzyme-v007` es un artefacto de recuperación de números EC (Enzyme Commission) para reacciones químicas, publicado por el usuario madhav-ak en Hugging Face. No es un modelo de lenguaje generativo ni un transformer entrenado de forma convencional: es un pipeline de recuperación que combina tres espacios métricos aprendidos para asignar anotaciones EC a reacciones químicas, basándose en un índice de 63.280 reacciones públicas de entrenamiento. El repositorio ocupa 0,6 GB y se distribuye con formato `joblib`, lo que sugiere que contiene pesos serializados y no un checkpoint en safetensors.
+`madhav-ak/enzyme-v007` es un artefacto publicado en Hugging Face por el usuario madhav-ak, etiquetado con el formato `joblib` y presentado como "nominated submission for the Enzyme Retrieval Task". Por la información disponible, no se trata de un modelo de lenguaje generativo, sino de un pipeline o conjunto de artefactos serializados con joblib orientados a una tarea de recuperación (retrieval) de enzimas, probablemente en el contexto de un desafío o competición tipo Kaggle u otro benchmark especializado.
 
-El sistema parte de tres codificadores químicos (Morgan balanceado, fragmentos diferenciales y topología local/atom-pair) preentrenados de forma supervisada, cuyas cabezas de salida EC se eliminan. Sobre sus características ocultas se proyectan tres vistas complementarias: una proyección contrastiva original (v006), una de vecinos duros con negativos de EC disjuntos, y una adaptada a semántica de reacción mediante RXNFP con adaptación EC3. Cada vista recupera ocho vecinos por coseno y emite votos EC fraccionados normalizados, que se promedian a partes iguales.
+El repositorio ocupa 0,6 GB y no incluye pipeline declarado, licencia, idiomas ni una model card técnica más allá de una referencia a un "submission report" externo que no se ha podido consultar. No hay información sobre arquitectura, número de parámetros, longitud de contexto ni datos de entrenamiento en la información proporcionada.
 
-Es relevante en el contexto de la anotación enzimática automatizada porque aborda un problema clásico (predicción de EC a nivel de reacción química) mediante recuperación sobre referencias anotadas en lugar de clasificación directa, sin cabezas clasificadoras EC desplegadas ni referencias proteicas externas. La model card reporta mejoras locales medibles frente a v006, aunque advierte que la accuracy real en datos privados es desconocida.
+Su relevancia actual es limitada fuera del ámbito del reto para el que fue creado: se trata de una entrega de competición, no de un modelo de propósito general. Cualquier evaluación seria requiere acceder al informe de submission y al contenido real del artefacto joblib, que no están disponibles en la información facilitada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de recuperación multi-vista con tres codificadores químicos (Morgan, fragmentos diferenciales, topología atom-pair) y proyecciones MLP 2048 → 512 ReLU → 256 + L2; RXNFP (BERT) con prefijo compartido |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | 510 tokens de reacción + CLS/SEP para el encoder de reacción; los grafos químicos procesan la reacción completa |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | no disponible en la información proporcionada (RXNFP externo es MIT) |
-| Formato de pesos | joblib (repositorio de 0,6 GB) |
+| Arquitectura | no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (artefacto joblib, no pesos de red neuronal) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | joblib (serializacion Python); tamano del repo 0,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El sistema no es un transformer monolítico sino un ensamblaje de tres vistas de recuperación. La primera vista (original) proyecta características químicas ocultas junto con un RXNFP genérico congelado mediante una proyección contrastiva. La segunda (vecinos duros) entrena una proyección separada sobre las mismas características incluyendo negativos cercanos de entrenamiento con EC completos disjuntos, prefiriendo negativos del mismo nivel L3. La tercera (semántica adaptada) usa las mismas características químicas y el embedding CLS de RXNFP adaptado a EC3, con la cabeza clasificadora EC3 eliminada. Las tres proyecciones son MLP de 2048 → 512 ReLU → 256 seguidas de normalización L2, y las características se centran con medias calculadas solo sobre el fold de referencia.
+No se dispone de información sobre la arquitectura interna. El tag `joblib` indica que el artefacto es una serialización de objetos Python (típicamente modelos de scikit-learn, pipelines de preprocesado o estructuras de datos auxiliares), no un checkpoint de transformer en safetensors o GGUF. Esto sugiere un enfoque clásico de machine learning o recuperación basada en embeddings/índices más que un modelo neuronal de gran escala.
 
-El preentrenamiento químico se realizó con tres codificadores ocultos con semilla 42 (Morgan balanceado contexto/cambio, fragmentos diferenciales más contexto, y topología local/atom-pair), preentrenados de forma supervisada sobre el fold de entrenamiento de referencia y con las cabezas de salida EC completas eliminadas. El RXNFP genérico y el adaptado comparten exactamente sus primeros diez bloques transformer en inferencia; solo difieren los dos últimos, y el autor indica que la compartición se verificó contra evaluaciones independientes. El aprendizaje contrastivo con negativos duros se reconoce como método establecido, y la contribución declarada es su combinación evaluada con espacios de recuperación genéricos y adaptados a familia enzimática.
+La model card menciona únicamente que se trata de una "nominated submission for the Enzyme Retrieval Task" y remite a un "submission report" para los detalles de estrategia. No hay datos sobre volumen de entrenamiento, composición del dataset, uso de RLHF/DPO ni innovaciones técnicas.
 
 ## Capacidades
 
-- Recuperación de anotaciones EC para reacciones químicas: dada una reacción, devuelve un ranking de números EC con soporte en el índice de 63.280 reacciones públicas únicas.
-- Búsqueda multi-vista: cada vista recupera ocho vecinos por similitud coseno y genera votos EC fraccionados normalizados; las tres distribuciones se promedian con pesos iguales.
-- Salida principal en JSONL con exactamente `id` y una lista de predicción de un elemento por reacción única.
-- Evidencia opcional en JSONL con los diez EC soportados, sus puntuaciones y, por vista, los IDs de referencia recuperados, similitudes coseno y anotaciones.
-- Mapeo de IDs a reacciones reales de entrenamiento mediante `weights/references.parquet`.
-- Funcionamiento totalmente offline: no requiere red en inferencia.
-- No incluye cabeza clasificadora EC, mezcla de probabilidades de clasificador, vectores de salida EC aprendidos, activos de modelos competidores ni referencias proteicas externas.
-- No realiza cribado de proteínas individuales ni reproduce una arquitectura multimodal original.
+- Recuperación (retrieval) de enzimas dentro del contexto del Enzyme Retrieval Task, presumiblemente emparejando consultas con entidades enzimáticas.
+- Empaquetado como artefacto joblib, lo que implica que puede cargarse con `joblib.load` en un entorno Python.
+- No consta capacidad de generación de texto, razonamiento, código, matemáticas ni visión.
+- No consta soporte de tool calling ni de function calling.
+- No consta soporte de agentes ni de razonamiento multi-paso.
+- Capacidades multilingües: no disponibles.
+- Capacidades especiales (thinking mode, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Anotación automatizada de reacciones en pipelines de biología computacional: el sistema recibe reacciones en formato crudo y devuelve un ranking EC con evidencia de vecinos recuperados, lo que permite a un curador revisar la justificación de cada asignación.
-- Priorización de candidatos en bases de datos enzimáticas: con un hit@10 de cualquier etiqueta EC de 0,869 en el chequeo local, puede usarse como primer filtro para reducir el espacio de búsqueda antes de validación experimental.
-- Enriquecimiento de datasets de reacciones químicas: el JSONL de evidencia permite auditar qué reacciones de referencia sostienen cada predicción, útil para control de calidad en la construcción de corpus.
-- Herramienta de apoyo a la curación manual: el ranking top-10 con puntuaciones y similitudes coseno por vista ofrece al curador información granular para aceptar o rechazar anotaciones EC.
-- Evaluación comparativa de representaciones químicas: al separar tres vistas (original, vecinos duros, semántica adaptada), permite analizar qué tipo de espacio métrico aporta más a la recuperación en un conjunto de reacciones dado.
-- Despliegue en entornos aislados sin red: el pipeline funciona con wheels offline y versiones fijadas en Docker, adecuado para sandbox de evaluación o entornos con restricciones de conectividad.
-- Integración en flujos de anotación por lotes sobre Parquet: el launcher acepta entrada Parquet y produce predicciones y evidencia en JSONL, facilitando su inclusión en pipelines de datos existentes.
+- Participación en el Enzyme Retrieval Task: cargar el artefacto con joblib y ejecutar el pipeline de recuperación tal como se describe en el submission report del autor.
+- Reproducción de resultados de competición: útil para verificar la entrega "nominated" en el marco del reto.
+- Baseline para tareas de retrieval biomolecular: puede servir como punto de partida para comparar estrategias de recuperación de enzimas en experimentos propios, siempre que se valide el artefacto.
+- Estudio de pipelines clásicos de ML en bioinformática: al ser un artefacto joblib, permite inspeccionar qué componentes (vectorizadores, índices, modelos) se serializaron.
+- Docencia o experimentación con serialización de modelos: ejemplo práctico de empaquetado y distribución de pipelines Python vía Hugging Face.
+- Integración en un servicio interno de búsqueda de enzimas: solo tras auditar el contenido del joblib y confirmar que la licencia permite uso interno (actualmente no disponible).
 
 ## Benchmarks y rendimiento
 
-| Métrica | v006 | v007 |
-|---|---:|---:|
-| L4 fractional top-1 | 0,597635 | 0,610651 |
-| Any-label EC hit@10 | 0,842000 | 0,869000 |
-
-El chequeo de desarrollo fijo consta de 3.000 consultas y 53.852 referencias. El autor advierte que estos folds históricos de familia química no están globalmente intactos y que el despliegue sobre datos completos se reajusta por separado; la accuracy real en datos privados de v007 es desconocida. Las evaluaciones originales de checkpoints CREEP/Horizyn usan datasets y métricas distintas y se documentan aparte en el workspace.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el repositorio pesa 0,6 GB, lo que sugiere un requisito de memoria moderado, pero no se especifica.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; el tamaño del artefacto (0,6 GB) es compatible con GPUs de consumo, pero no hay datos oficiales.
-- Opciones de despliegue: ejecución mediante `predict.py` con entrada Parquet y salida JSONL; entorno Docker con wheels offline y versiones fijadas; bibliotecas numéricas configuradas a un solo hilo y lectura Parquet síncrona para el sandbox del grader nativo.
+- VRAM estimada: no aplicable o no disponible; al ser un artefacto joblib, el consumo depende de los componentes serializados (posiblemente CPU-bound).
+- GPU recomendadas: no disponibles; no consta que el artefacto requiera GPU.
+- Compatibilidad con GPU de consumo: no determinable con la información disponible.
+- Opciones de despliegue: carga mediante `joblib.load` en Python; no aplican vLLM, llama.cpp, Ollama ni TGI al no ser un modelo de lenguaje.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto | Métrica reportada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| enzyme-v007 | Recuperación multi-vista EC | 510 tokens de reacción | L4 top-1 0,6107; hit@10 0,869 | no disponible | Hugging Face (0 descargas) |
-| enzyme-v006 | Recuperación contrastiva EC | 510 tokens de reacción | L4 top-1 0,5976; hit@10 0,842 | no disponible | Versión previa del mismo autor |
-| CREEP / Horizyn | Checkpoints de referencia citados | no disponible | métricas distintas, documentadas aparte | no disponible | no disponible en la información |
-
-No se dispone de datos suficientes para comparar con alternativas externas de la misma categoría en parámetros, contexto o rendimiento.
+No disponible. No se conocen modelos comparables en la información proporcionada, y el artefacto no es directamente comparable con modelos de lenguaje o de visión de propósito general.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, código ni razonamiento; su única salida es un ranking EC basado en recuperación.
-- La accuracy en datos privados es desconocida; las métricas reportadas provienen de folds históricos no globalmente intactos.
-- El índice de referencia está limitado a 63.280 reacciones públicas únicas de entrenamiento; reacciones fuera de esa distribución pueden recibir votos poco fiables.
-- El límite de 510 tokens de reacción más CLS/SEP puede truncar reacciones largas en el encoder de texto, aunque los grafos químicos procesan la reacción completa.
-- No realiza cribado de proteínas individuales ni predicción de función proteica; es recuperación de referencias de reacción, no un clasificador EC desplegado.
-- Licencia no especificada en la información disponible: verificar antes de cualquier uso comercial.
-- El autor declara explícitamente que no reclama haber inventado el aprendizaje contrastivo; la contribución es la combinación evaluada de espacios de recuperación.
-- El archivo `train_files/` es un archivo de referencia que requiere cachés del workspace original y artefactos padre; no es una distribución de reentrenamiento aislada con un solo comando.
-- Sin descargas ni likes en Hugging Face en el momento de la consulta: ausencia de validación comunitaria independiente.
+- Ausencia total de model card técnica: no hay información sobre arquitectura, datos, métricas ni metodología.
+- Licencia no especificada: no puede asumirse uso comercial; es imprescindible contactar con el autor antes de cualquier despliegue en producción.
+- Formato joblib: la carga de artefactos joblib de terceros implica riesgo de ejecución de código arbitrario; debe hacerse en un entorno aislado y con inspección previa.
+- Ámbito muy restringido: diseñado para el Enzyme Retrieval Task, no para uso general.
+- Sin datos de sesgos, alucinación o cobertura lingüística; no evaluable.
+- Repositorio con 20 descargas y 0 likes: sin validación comunitaria ni evidencia de reproducibilidad.
+- La model card remite a un submission report no incluido en el repositorio, lo que impide verificar las afirmaciones del autor.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/madhav-ak/enzyme-v007
-- RXNFP (pretraining externo): https://github.com/rxn4chemistry/rxnfp (commit 6fd48f4927c2178555cc5d71dbfb225fb178f43c, MIT)
-- Vocabulario EC permitido: ExPASy ENZYME / SIB (atribución en `licenses/`)
-- No se han encontrado otros enlaces (papers, blogs, demos) en la información proporcionada.

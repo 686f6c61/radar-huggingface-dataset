@@ -2,91 +2,89 @@
 
 ## Resumen
 
-Resin-pro es un modelo de generacion de imagenes a partir de texto (text-to-image) publicado por el usuario rhombus18 en Hugging Face bajo el identificador `rhombus18/resin-pro`. Se distribuye en formato diffusers y esta asociado a la clase `FluxPipeline`, lo que indica que sigue la convencion de la familia Flux para su carga e inferencia. El repositorio ocupa 35,9 GB y los pesos en safetensors suman 11.991.061.568 parametros (aproximadamente 12.000 millones), una escala propia de los modelos de difusion de gran tamano orientados a calidad fotografica.
+Resin-pro es un modelo de generacion de imagenes a partir de texto (text-to-image) publicado por el usuario rhombus18 en Hugging Face bajo licencia Apache 2.0. Se distribuye en formato diffusers con pesos safetensors y esta etiquetado como compatible con FluxPipeline, lo que sugiere que su arquitectura sigue el esquema de los modelos de la familia Flux. El checkpoint ocupa 35,9 GB en el repositorio y contiene 11.991.061.568 parametros, un orden de magnitud coherente con un modelo de difusion de gran tamano para generacion de imagenes de alta resolucion.
 
-El modelo no incluye en su ficha informacion sobre licencia, idiomas soportados ni detalles de entrenamiento. Tampoco se han publicado resultados de benchmarks ni una model card explicativa. El repositorio fue creado el 15 de septiembre de 2026 y actualizado dos minutos despues, con cero descargas y cero likes en el momento de la consulta, por lo que se trata de una publicacion reciente y sin validacion por parte de la comunidad.
+La model card es extremadamente escueta: el autor lo describe como un modelo "resin" de vida corta y mayor capacidad que sus predecesores, que sera sustituido por un modelo entrenado desde cero a lo largo de 2027. El equipo responsable se presenta como un grupo de tres personas con sede en Hong Kong y recursos limitados, lo que explica la brevedad de la documentacion y los retrasos en las subidas. No se proporcionan detalles sobre datos de entrenamiento, arquitectura interna ni evaluaciones.
 
-Su relevancia actual es limitada pero potencialmente interesante: se trata de un checkpoint de ~12.000 millones de parametros compatible con el ecosistema diffusers/Flux, lo que en principio permite integrarlo en los mismos flujos de trabajo que FLUX.1 (ComfyUI, pipelines de difusion personalizados, endpoints gestionados). La ausencia de documentacion y de licencia explicita, sin embargo, condiciona cualquier evaluacion seria y obliga a tratarlo como un artefacto no verificado.
+La relevancia de esta ficha es, por tanto, limitada y fundamentalmente descriptiva: se trata de un checkpoint con muy poca traccion (20 descargas, 0 likes en el momento de la consulta) y sin benchmarks publicados. Cualquier evaluacion de produccion deberia hacerse mediante pruebas propias antes de adoptarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el pipeline declarado es `FluxPipeline`, propio de la familia Flux de difusion) |
+| Arquitectura | no disponible (etiquetado como compatible con `diffusers:FluxPipeline`) |
 | Parametros totales | 11.991.061.568 |
 | Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de difusion text-to-image; no usa ventana de contexto en tokens) |
-| Tipos de cuantizacion | no disponible (no se documentan versiones cuantizadas en el repositorio) |
+| Longitud de contexto | no aplica (modelo text-to-image) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (libreria diffusers) |
-| Tamano del repositorio | 35,9 GB |
-| Pipeline declarado | text-to-image |
-| Compatibilidad declarada | endpoints_compatible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (repositorio diffusers) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion publicada sobre la arquitectura interna, los datos de entrenamiento, el numero de tokens o imagenes utilizados, la composicion del dataset ni la existencia de fases de ajuste fino (RLHF, DPO, fine-tuning estetico). El unico dato estructural fiable es el tag `diffusers:FluxPipeline`, que indica que el checkpoint se carga mediante la clase `FluxPipeline` de la libreria diffusers. Esa clase corresponde a la familia Flux de modelos de difusion basados en un transformer de flujo rectificado (rectified flow transformer) con un VAE y codificadores de texto, pero no se puede confirmar si este checkpoint concreto reutiliza el backbone oficial de Flux, si es un fine-tune del mismo o si es un entrenamiento independiente que adopta esa interfaz de carga.
+No se dispone de informacion detallada sobre la arquitectura interna. La etiqueta `diffusers:FluxPipeline` indica que el checkpoint se carga mediante la clase `FluxPipeline` de la libreria diffusers, lo que implica una estructura de modelo de difusion con un transformer de flujo (flow matching) como componente principal, similar a la familia Flux. El numero de parametros (aproximadamente 12.000 millones) es consistente con un transformer de difusion de gran tamano, aunque no se especifica el reparto entre el transformer, el codificador de texto y el VAE.
 
-La cifra de 11.991.061.568 parametros y un repositorio de 35,9 GB son coherentes con un modelo distribuido en precision fp16 (los pesos del transformer rondarian los 24 GB) mas los componentes auxiliares habituales (codificador de texto y VAE), aunque no se detalla la descomposicion por componente. Tampoco se documenta ninguna innovacion tecnica especifica: no hay mencion a decodificacion especulativa, atencion lineal, destilacion de pasos (schnell/turbo) ni tecnicas de aceleracion.
+Tampoco se documentan el volumen de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas de alineacion como RLHF o DPO, ni innovaciones tecnicas concretas (decodificacion especulativa, atencion lineal, destilacion de pasos, etc.). La model card unicamente menciona que se trata de un modelo de transicion que sera reemplazado por un modelo entrenado desde cero en 2027.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de descripciones textuales (text-to-image), segun el pipeline declarado.
-- Carga e inferencia mediante la libreria diffusers con la clase `FluxPipeline`.
-- Compatibilidad declarada con endpoints gestionados (tag `endpoints_compatible`), lo que sugiere despliegue via Hugging Face Inference Endpoints.
-- Pesos en safetensors, formato seguro para serializacion y carga rapida.
-- Edicion de imagen, inpainting, outpainting, img2img, control estructural (ControlNet), tool calling, function calling, agentes, razonamiento multi-paso, matematicas, codigo, vision o audio: no disponible (no hay informacion que confirme ninguna de estas capacidades).
-- Capacidades multilingues: no disponible.
-- Modo de razonamiento explicito (thinking mode): no disponible.
+- Generacion de imagenes a partir de descripciones textuales (pipeline text-to-image).
+- Integracion con el ecosistema diffusers mediante `FluxPipeline`.
+- Compatibilidad declarada con endpoints (etiqueta `endpoints_compatible`), lo que permite desplegarlo en Hugging Face Inference Endpoints.
+- No se documentan capacidades de edicion de imagen, inpainting, outpainting, control por imagen de referencia ni generacion de video.
+- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso (no aplica a un modelo de difusion).
+- Capacidades multilingues: no disponibles; el prompt de texto se procesa mediante el codificador de texto del pipeline, pero no se especifica que idiomas estan cubiertos.
 
 ## Casos de uso
 
-- Generacion de ilustraciones para prototipado de producto: el modelo puede producir imagenes de referencia a partir de descripciones textuales para validar direccion de arte antes de encargar trabajo a un ilustrador, cargandolo con `FluxPipeline` en un script de diffusers.
-- Creacion de assets para marketing y redes sociales: generacion de imagenes de fondo o escenas promocionales en lotes, siempre que la licencia (no declarada) se aclare antes de un uso comercial.
-- Pruebas de concepto en investigacion sobre difusion: al ser un checkpoint de ~12.000 millones de parametros con interfaz Flux, sirve como base para experimentos de comparacion de arquitecturas, fine-tuning o tecnicas de muestreo, con la cautela de que no hay model card que documente su procedencia.
-- Integracion en un endpoint propio para aplicaciones creativas: el tag `endpoints_compatible` permite exponerlo como servicio HTTP y consumirlo desde un front-end de generacion de imagenes.
-- Tuberias de aumento de datos sinteticos: generacion de imagenes etiquetadas por prompt para aumentar datasets de vision por computador en dominios con pocos ejemplos reales, verificando previamente que la licencia lo permite.
-- Experimentacion en ComfyUI: los checkpoints compatibles con la familia Flux suelen poder integrarse en flujos de nodos para composicion de imagenes, control de estilo y encadenado de pasos; requiere verificar compatibilidad real con la version concreta del nodo Flux.
-- Evaluacion comparativa interna de modelos generativos: usar el checkpoint como uno mas en una bateria propia de prompts y comparar resultados con FLUX.1 o SD3.5 bajo los mismos parametros de muestreo.
+- Prototipado rapido de ilustraciones conceptuales: al cargarse con `FluxPipeline`, se puede integrar en un script de diffusers para generar bocetos a partir de descripciones de producto o escenas, util en fases tempranas de diseno.
+- Generacion de assets para videojuegos y entornos 3D: produccion de texturas, fondos y elementos decorativos a partir de prompts, siempre que la calidad se valide manualmente dado que no hay benchmarks.
+- Creacion de contenido para marketing: generacion de imagenes de apoyo para campanas o redes sociales, con la ventaja de una licencia Apache 2.0 que permite uso comercial sin restricciones adicionales.
+- Experimentacion academica con modelos de difusion: al ser un checkpoint de ~12.000 millones de parametros y 35,9 GB, sirve como objeto de estudio para analisis de arquitecturas tipo Flux y tecnicas de inferencia.
+- Despliegue en endpoints gestionados: la etiqueta `endpoints_compatible` permite subirlo a Hugging Face Inference Endpoints para exponer una API de generacion de imagenes sin gestionar infraestructura propia.
+- Generacion de imagenes de referencia para equipos de diseno grafico: iteracion rapida sobre paletas, composiciones y estilos antes de producir el material final con herramientas profesionales.
+- Pruebas de concepto en pipelines de aumento de datos visuales: generacion de imagenes sinteticas para complementar datasets de vision por computador, con la advertencia de que la calidad y la diversidad no estan documentadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de FID, CLIP score, ImageReward, HPSv2 ni de ninguna otra metrica de calidad de generacion de imagen, ni tampoco comparaciones con modelos de referencia.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: en torno a 24 GB solo para los pesos del transformer, mas los componentes auxiliares; con un repositorio de 35,9 GB, un despliegue completo en fp16 necesita previsiblemente entre 28 y 35 GB de VRAM. Son estimaciones derivadas del numero de parametros, no cifras publicadas por el autor.
-- VRAM estimada con cuantizacion: aproximadamente 12-13 GB en fp8 y 7-9 GB en cuantizaciones de 4 bits (por ejemplo NF4 via bitsandbytes), aplicables al transformer. Estas cifras son estimaciones y no estan confirmadas para este checkpoint.
-- GPU recomendadas para fp16 sin cuantizar: NVIDIA A100 40/80 GB, H100 80 GB, L40S 48 GB, RTX A6000 48 GB.
-- GPU de consumo: una RTX 4090 (24 GB) queda justa para fp16 y probablemente exija cuantizacion o descarga de componentes a CPU; una RTX 3090 (24 GB) se encuentra en la misma situacion. Con cuantizacion a 4 bits seria viable en GPUs de 12-16 GB (RTX 4080, RTX 4070 Ti Super, RTX 3080 Ti).
-- Opciones de despliegue: diffusers con `FluxPipeline` sobre PyTorch; Hugging Face Inference Endpoints (por el tag `endpoints_compatible`); ComfyUI con nodos compatibles con Flux; servicios propios con FastAPI o Triton Inference Server; cuantizacion con bitsandbytes o similares. vLLM y TGI no son aplicables a modelos de difusion.
-- Latencia y throughput: no disponible. No se han publicado mediciones de tiempo por imagen, pasos de muestreo recomendados ni rendimiento en imagenes por segundo.
+- VRAM estimada para inferencia: con pesos en precision nativa (probablemente bf16/fp16), el checkpoint de 35,9 GB requiere al menos 36-40 GB de VRAM solo para los pesos, mas el overhead del codificador de texto, el VAE y las activaciones intermedias. En la practica, se recomienda un minimo de 48 GB de VRAM para inferencia comoda.
+- GPU recomendadas: A100 80 GB, H100 80 GB, L40S 48 GB o A6000 48 GB. Las GPU de 24 GB (RTX 4090, RTX 3090) no son suficientes con los pesos completos y requeririan cuantizacion o descarga parcial a CPU, opcion no documentada.
+- Cabe en GPU de consumo: no, salvo que se apliquen tecnicas de cuantizacion no especificadas por el autor.
+- Opciones de despliegue: diffusers con `FluxPipeline`, Hugging Face Inference Endpoints (etiqueta `endpoints_compatible`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a modelos de difusion de este tipo.
+- Latencia y throughput estimados: no disponibles. Dependeran del numero de pasos de inferencia, la resolucion de salida y el hardware; no se especifican valores por defecto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / resolucion | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| rhombus18/resin-pro | 11.991.061.568 | no disponible | no disponible | Hugging Face, diffusers | Sin model card ni benchmarks; 0 descargas |
-| FLUX.1 [dev] | 12.000 millones (aprox.) | no disponible en esta ficha | licencia no comercial de FLUX.1 [dev] | Hugging Face, diffusers, amplio ecosistema | Referencia de la familia Flux; ampliamente adoptado |
-| FLUX.1 [schnell] | 12.000 millones (aprox.) | no disponible en esta ficha | Apache 2.0 | Hugging Face, diffusers | Variante destilada para pocos pasos |
-| Stable Diffusion 3.5 Large | 8.000 millones (aprox.) | no disponible en esta ficha | Stability AI Community License | Hugging Face, diffusers | Alternativa de menor tamano y licencia explicita |
+| Resin-pro (rhombus18) | 11.991.061.568 | no aplica | Apache 2.0 | Hugging Face, diffusers | Sin benchmarks publicados |
+| FLUX.1-dev (Black Forest Labs) | ~12.000 millones | no aplica | no comercial (FLUX.1 [dev] License) | Hugging Face, diffusers | Benchmarks publicados por el autor |
+| FLUX.1-schnell (Black Forest Labs) | ~12.000 millones | no aplica | Apache 2.0 | Hugging Face, diffusers | Destilado para pocos pasos |
+| Stable Diffusion 3.5 Large (Stability AI) | ~8.000 millones | no aplica | Stability Community License | Hugging Face, diffusers | Benchmarks publicados por el autor |
 
-Los datos de los modelos comparativos corresponden a informacion publica general de esos modelos y no a la busqueda realizada para esta ficha. No hay ningun dato de rendimiento que permita comparar la calidad de generacion de resin-pro frente a estas alternativas.
+La comparacion con FLUX.1-dev y FLUX.1-schnell es la mas directa por tamano y por la etiqueta `FluxPipeline`; sin embargo, no hay datos que permitan afirmar que resin-pro alcance la calidad de estos modelos. La licencia Apache 2.0 de resin-pro es mas permisiva que la de FLUX.1-dev, lo que puede ser un factor decisivo para uso comercial.
 
 ## Limitaciones y advertencias
 
-- No se declara licencia. Sin licencia explicita no se puede asumir permiso de uso comercial, modificacion ni redistribucion; en la practica, el modelo debe tratarse como "todos los derechos reservados" hasta que el autor lo aclare.
-- No hay model card, paper, blog ni documentacion tecnica. Se desconoce el dataset de entrenamiento, con lo que no se puede evaluar el origen de los datos ni posibles reclamaciones de derechos de autor sobre las imagenes generadas.
-- Riesgo de sesgos: no evaluable, al no conocerse la composicion del dataset. Los modelos de difusion entrenados con datos web tienden a reproducir sesgos de representacion (genero, etnia, cultura) y estereotipos; sin informacion de entrenamiento no se puede medir su magnitud.
-- Riesgo de alucinacion visual y de artefactos: inherente a los modelos de difusion generativa (anatomia incorrecta, texto ilegible en la imagen, incoherencias fisicas). No hay evaluaciones publicadas de este checkpoint.
-- Idiomas soportados: no disponible. Se desconoce si las descripciones textuales funcionan correctamente en castellano o si estan limitadas al ingles.
-- Sin validacion de la comunidad: cero descargas y cero likes en el momento de la consulta, sin issues ni discusiones que permitan contrastar su comportamiento real.
-- Fecha de creacion posterior a septiembre de 2026 y actualizacion dos minutos despues de la creacion: el patron sugiere una subida automatizada o preliminar, sin garantia de mantenimiento.
-- Compatibilidad no verificada: aunque el pipeline declarado es `FluxPipeline`, no hay confirmacion de que la inferencia funcione sin ajustes en las versiones actuales de diffusers, ni de que los componentes auxiliares (VAE, codificador de texto) esten completos en el repositorio.
-- Para produccion: no usar sin antes auditar los pesos, verificar la licencia con el autor y ejecutar una bateria propia de evaluacion de calidad y de seguridad de contenido.
+- Ausencia total de benchmarks: no hay evidencia publica de calidad, fidelidad al prompt ni diversidad de salidas.
+- Documentacion minima: la model card no describe datos de entrenamiento, arquitectura interna ni sesgos conocidos.
+- Riesgo de sesgos: al no documentarse la composicion del dataset, no es posible evaluar sesgos de genero, etnia, cultura o estilo.
+- Riesgo de alucinacion visual: como todo modelo generativo, puede producir imagenes incoherentes o anatomicamente incorrectas, especialmente en escenas complejas o con multiples sujetos.
+- Idiomas no documentados: se desconoce si el codificador de texto maneja bien prompts en castellano u otros idiomas distintos del ingles.
+- Soporte limitado: el autor declara ser un equipo de tres personas con recursos limitados y un modelo de vida corta, por lo que no cabe esperar mantenimiento a largo plazo ni correccion de errores.
+- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion, pero el autor no ofrece garantias ni indemnizacion; conviene revisar los terminos de los componentes subyacentes (codificador de texto, VAE) si se redistribuye.
+- Traccion muy baja: 20 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion por parte de la comunidad.
+- Fecha de creacion futura en los metadatos (2026-09-15): conviene verificar la integridad del repositorio antes de usarlo en produccion.
 
 ## Enlaces
 
-- Pagina del modelo en Hugging Face: https://huggingface.co/rhombus18/resin-pro
-- Busqueda web realizada: no se han encontrado enlaces relevantes. Los resultados devueltos corresponden a paginas de Google Maps (maps.google.de, maps.google.com, play.google.com), sin ninguna relacion con el modelo. No hay paper, blog, repositorio de codigo, demo ni discusion asociada a `rhombus18/resin-pro`.
+- Modelo en Hugging Face: https://huggingface.co/rhombus18/resin-pro
+- Documentacion de diffusers sobre FluxPipeline: https://huggingface.co/docs/diffusers/main/en/api/pipelines/flux
+- Repositorio de diffusers: https://github.com/huggingface/diffusers
+- Modelo FLUX.1-dev (referencia arquitectonica): https://huggingface.co/black-forest-labs/FLUX.1-dev
+- Modelo FLUX.1-schnell (referencia arquitectonica): https://huggingface.co/black-forest-labs/FLUX.1-schnell

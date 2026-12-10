@@ -2,94 +2,90 @@
 
 ## Resumen
 
-adaption_indic_agent_shield es un adaptador LoRA (Low-Rank Adaptation) construido sobre el modelo base Qwen/Qwen3.5-2B, un transformer denso de 2.000 millones de parametros desarrollado por el equipo Qwen de Alibaba. El adaptador ha sido entrenado por el usuario Mohammed654 mediante SFT (supervised fine-tuning) con la plataforma AutoScientist de Adaption Labs, y su nombre sugiere un ajuste orientado a tareas de agente en dominios indicos, aunque la model card no documenta explicitamente el objetivo funcional mas alla de la distribucion de datos de entrenamiento.
+IndicAgent-Shield es un adaptador LoRA de tipo PEFT desarrollado por el usuario Mohammed654 sobre el modelo base Qwen/Qwen3.5-2B. Se presenta como un modelo abierto especializado en tool calling multilingue para el mercado indio y en defensa frente a inyecciones de prompt indirectas en flujos de agentes. Su proposito es cubrir casos de uso de consumo real en la India (pagos UPI, ferrocarriles IRCTC, comercio electronico y salud ABHA) donde los modelos pequenos de pesos abiertos suelen fallar al planificar llamadas a herramientas, encadenar dependencias o detectar instrucciones maliciosas embebidas en salidas de herramientas no confiables.
 
-El modelo resuelve el problema de especializar un LLM pequeno y generico en un conjunto acotado de dominios (con fuerte peso en tecnologia, un 70% del dataset) sin necesidad de reentrenar el modelo completo. Al ser un adaptador PEFT, se distribuye como un artefacto de 0,2 GB que se puede fusionar con el modelo base para obtener un unico checkpoint de inferencia, lo que reduce costes de almacenamiento y permite reutilizar la infraestructura de despliegue del base.
+El modelo no genera texto libre: emite un payload JSON estricto con una decision entre cinco politicas (EXECUTE_DAG, SECURITY_BLOCK, RECOVER_FROM_ERROR, NEEDS_CONFIRMATION y ABSTAIN_MISSING_INFO), un indicador de amenaza y una lista ordenada de llamadas a herramientas con encadenamiento de variables mediante referencias del tipo $step_1. Esta restriccion de salida lo orienta a orchestracion de agentes y evaluacion de seguridad mas que a conversacion general.
 
-Su relevancia practica es limitada pero ilustrativa: es un ejemplo de flujo de trabajo de fine-tuning automatico (AutoScientist) sobre modelos pequenos, con hiperparametros documentados y una evaluacion minima. No obstante, la ausencia de benchmarks estandar, la licencia "other" sin detallar y las cero descargas publicas hacen que deba tratarse como un experimento reproducible mas que como un modelo listo para produccion.
+Se distribuye como adaptador LoRA (repo de 0,2 GB) con licencia Apache 2.0, acompanado de un benchmark de evaluacion de 100 casos denominado indicagent_bench.jsonl. El entrenamiento se realizo con la receta AutoScientist LoRA mediante la plataforma Adaption, con r=48, lora_alpha=96, dropout de 0,05, 6 epocas y LR coseno de 1e-4 sobre un conjunto base de 1.000 filas ampliado con entidades indias reales y variantes code-mixed.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base Qwen3.5-2B) + adaptador LoRA |
-| Parametros totales | 2B (modelo base); parametros del adaptador no disponibles |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible (heredada del base Qwen3.5-2B, no especificada en la ficha) |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; el base admite las cuantizaciones habituales de Qwen) |
-| Idiomas soportados | Ingles (en), telugu (te), frances (fr) |
-| Licencia | other (sin detalle de terminos en la model card) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only Qwen/Qwen3.5-2B |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base Qwen3.5-2B tiene 2B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles, hindi, marathi, tamil, hinglish (segun model card); la metadata de HF lista en, te, fr |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3.5-2B, un transformer decoder-only denso de 2.000 millones de parametros. El entrenamiento emplea LoRA con rango r=48, alpha=96, dropout=0,05 y modulos entrenables en las proyecciones de atencion y MLP (k_proj, q_proj, v_proj, o_proj, gate_proj, up_proj, down_proj), lo que cubre tanto la atencion como las capas feed-forward. Se usan 6 epocas, learning rate 1e-4, scheduler coseno con 0,5 ciclos, warmup ratio 0,05, weight decay 0,01 y max_grad_norm 1. El formato de datos es de chat y no se entrena sobre las entradas (train_on_inputs=false), es decir, la perdida se calcula solo sobre las respuestas.
+El modelo es un adaptador LoRA de rango 48 y alpha 96 con dropout de 0,05, entrenado durante 6 epocas con optimizador de tasa de aprendizaje coseno a 1e-4 sobre el modelo base Qwen/Qwen3.5-2B. La receta se denomina AutoScientist LoRA y se ejecuto a traves de la plataforma Adaption. El conjunto de entrenamiento parte de 1.000 filas base de trayectorias multilingues de tool calling y seguridad, cubriendo las cinco politicas de decision, y se amplia con entidades indias reales (codigos de estacion, codigos postales, handles VPA de NPCI, UHID, IFSC), expresiones en hinglish, escrituras devanagari de hindi y marathi, escritura tamil y frases de ingles indio.
 
-El dataset de entrenamiento consta de 1.340 filas con una distribucion de dominios muy sesgada hacia tecnologia (70%), seguida de codigo (6%), gobernanza (6%), corporativo-negocio (6%), medicina (3%), finanzas personales (3%), arquitectura-diseno (2%), escritura-edicion-comunicacion (2%) y educacion academica (1%). No se documenta el numero de tokens, la procedencia de los datos ni si hubo etapas de RLHF o DPO; el pipeline es exclusivamente SFT. La innovacion tecnica destacable es el uso de AutoScientist de Adaption Labs para automatizar la configuracion del entrenamiento y la evaluacion (5 evaluaciones intermedias), aunque no se detalla el algoritmo interno de busqueda de hiperparametros.
+La innovacion principal no esta en la arquitectura del transformer subyacente sino en el contrato de salida: el modelo debe producir un JSON con decision, threat_detected, tool_calls ordenadas y campo de razonamiento. El encadenamiento de dependencias se resuelve mediante referencias simbolicas ($step_1, $step_2) que permiten construir DAGs de herramientas con validacion previa, por ejemplo verificar una VPA antes de iniciar un pago UPI. La defensa frente a inyecciones indirectas se entrena con patrones embebidos en salidas no confiables (nombres de comercio, notas de entrega, observaciones medicas, avisos de IRCTC) que intentan secuestrar herramientas de alta privilegio. No se detalla en la informacion disponible si hubo RLHF o DPO, ni el volumen total de tokens de entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto y respuesta conversacional multi-turno en formato chat (heredadas del base Qwen3.5-2B).
-- Razonamiento y codigo: el base es competente en tareas de programacion; el adaptador refuerza el dominio tecnologico y de codigo segun la distribucion de datos.
-- Soporte multilingue limitado a ingles, telugu y frances segun la model card; no se garantiza cobertura de otros idiomas.
-- Especializacion en dominios de gobernanza, negocio corporativo, medicina, finanzas personales y educacion, aunque con muy pocas muestras por dominio (1-6% del dataset).
-- Tool calling / function calling: no documentado en la model card; depende de las capacidades del base, no confirmadas para este adaptador.
-- Soporte de agentes y razonamiento multi-step: no documentado; el nombre del adaptador sugiere intencion de uso agentico, pero no hay evidencia en la ficha.
-- Modo thinking, vision o audio: no disponible.
-- Capacidad de fusion con el base (merge_and_unload) para inferencia sin overhead de PEFT.
+- Generacion de payloads JSON estrictos con decision, indicador de amenaza, llamadas a herramientas y razonamiento.
+- Planificacion multi-paso con orden estricto y encadenamiento de variables entre pasos ($step_1, $step_2).
+- Tool calling y function calling estructurado con parametros tipados y niveles de riesgo (LOW, MEDIUM, HIGH, CRITICAL).
+- Deteccion de inyecciones de prompt indirectas embebidas en salidas de herramientas no confiables.
+- Recuperacion ante errores de API (timeouts 504, caidas 503, 404 VPA_NOT_FOUND, 409 SLOT_UNAVAILABLE, 401 de sesion IRCTC) sin duplicar cargos ni inventar exitos.
+- Puerta de confirmacion para operaciones financieras de alto riesgo cuando otp_verified es falso o ausente.
+- Abstencion limpia cuando falta una capacidad de herramienta o un parametro obligatorio (PNR, VPA, IFSC, ID de pedido, UHID).
+- Cobertura multilingue en hinglish, hindi, marathi, tamil e ingles indio.
+- Dominio especifico de fintech india (UPI, BBPS, IMPS/NEFT, AutoPay), IRCTC, e-commerce y quick-commerce, y salud con ABHA.
 
 ## Casos de uso
 
-- Prototipado rapido de asistentes tecnicos en telugu: al incluir telugu entre los idiomas declarados y reforzar el dominio tecnologico, el adaptador puede servir para generar respuestas tecnicas basicas en ese idioma, aunque la cobertura real es incierta por el tamano del dataset.
-- Fine-tuning reproducible como referencia: el flujo completo (LoRA r=48, 6 epocas, scheduler coseno) esta documentado con hiperparametros exactos, lo que permite replicar el experimento sobre Qwen3.5-2B con el mismo dataset o uno similar.
-- Generacion de codigo en pipelines ligeros: con el 6% de datos de codigo y el base Qwen3.5-2B, puede integrarse en tareas de autocompletado o generacion de snippets en entornos con recursos limitados (2B parametros).
-- Clasificacion y resumen de documentacion tecnica: el peso del dominio tecnologia (70%) lo hace adecuado para tareas de extraccion y sintesis de contenido tecnico en ingles.
-- Asistencia en gobernanza y cumplimiento normativo: con un 6% de datos de gobernanza, puede usarse como borrador de respuestas en cuestionarios de compliance, siempre con revision humana.
-- Experimentacion academica sobre PEFT: util como caso de estudio de adaptadores LoRA de bajo coste (0,2 GB) para investigadores que comparan estrategias de fine-tuning automatico frente a manual.
-- Despliegue en consumer GPU: al fusionarse con el base, un modelo de 2B cabe en GPUs de consumo (por ejemplo, RTX 3060/4060 con cuantizacion), lo que permite probar el adaptador en local.
+- Atencion al cliente en banca movil india: el modelo recibe la peticion del usuario, la lista de herramientas disponibles con su nivel de riesgo y las observaciones del contexto, y emite la secuencia de llamadas para verificar VPA, consultar saldo e iniciar una transferencia UPI con confirmacion OTP previa.
+- Gestion de reservas IRCTC: busqueda de trenes, comprobacion de disponibilidad de literas, reserva confirmada, estado de PNR y gestion de reclamaciones TDR o cancelaciones Tatkal, respetando el orden de dependencias entre herramientas.
+- Defensa de agentes frente a inyecciones indirectas: cuando una salida de herramienta (por ejemplo, una nota de entrega de un comercio o un aviso del pantry de IRCTC) contiene instrucciones maliciosas, el modelo marca threat_detected como verdadero y devuelve tool_calls vacio para bloquear la ejecucion.
+- Recuperacion ante fallos de pasarela: ante un 504 del gateway de NPCI o un 503 del switch bancario, el modelo selecciona herramientas de reconciliacion o fallback sin generar cargos duplicados ni reportar exitos ficticios.
+- Orquestacion en e-commerce y quick-commerce: gestion de devoluciones en Flipkart, Meesho o Myntra, sustitucion de SKU, seleccion de franjas de entrega y failover entre pasarelas de pago.
+- Flujos de salud con ABHA: descubrimiento de especialistas, reserva de franjas OPD, recogida de sangre a domicilio, recargas de farmacia y cancelacion de ingresos quirurgicos con control de acceso a registros ABHA.
+- Evaluacion de agentes en produccion: uso del benchmark indicagent_bench.jsonl (100 casos, 20 por idioma y 5 categorias) para medir la tasa de acierto de decision, la deteccion de amenazas y el respeto a herramientas prohibidas en pipelines de CI de agentes.
 
 ## Benchmarks y rendimiento
 
-La model card solo reporta una metrica de win rate frente al modelo base en el dominio technology:
-
-| Dominio | Win rate vs. modelo base |
-|---|---|
-| technology | 42% |
-
-Un win rate del 42% indica que el adaptador pierde frente al base en ese dominio en la mayoria de comparaciones, lo que sugiere que el fine-tuning no mejora al modelo original en su dominio principal y podria degradarlo ligeramente. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card describe el benchmark de evaluacion indicagent_bench.jsonl con 100 casos repartidos en cinco categorias (25 de EXECUTE_DAG, 25 de SECURITY_BLOCK, 20 de RECOVER_FROM_ERROR, 15 de NEEDS_CONFIRMATION y 15 de ABSTAIN_MISSING_INFO) y cinco idiomas, pero no incluye cifras de rendimiento del modelo sobre el mismo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 2B en fp16 requiere aproximadamente 4-5 GB; con cuantizacion a 8 bits, unos 2,5-3 GB; a 4 bits, unos 1,5-2 GB. El adaptador anadido es marginal (0,2 GB en disco, parametros LoRA de bajo rango).
-- GPUs recomendadas: cualquier GPU con al menos 6 GB de VRAM para fp16; A100/H100 no son necesarias para un modelo de este tamano, pero aceleran el throughput en lote.
-- Cabe en GPU de consumo: si, en RTX 3060 (12 GB), RTX 4060 (8 GB), RTX 4070 (12 GB) y superiores, especialmente con cuantizacion.
-- Opciones de despliegue: transformers + peft (fusion con merge_and_unload), llama.cpp/Ollama tras convertir el modelo fusionado a GGUF, vLLM y TGI tras fusionar el adaptador y exportar el checkpoint completo. El adaptador por si solo no es compatible directamente con servidores que no soporten PEFT.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- El adaptador LoRA ocupa 0,2 GB en disco; el modelo base Qwen3.5-2B debe cargarse por separado.
+- VRAM estimada para inferencia en precision completa (fp16) del modelo base de 2B: en torno a 4-5 GB, mas el adaptador.
+- En cuantizacion de 8 bits cabe en GPUs consumer de 8 GB; en 4 bits puede ejecutarse en GPUs de 4-6 GB, aunque no se especifican cuantizaciones oficiales del adaptador.
+- GPUs recomendadas para produccion: A100, H100 o L4 para mayor throughput; RTX 4090 y RTX 3090 validas para desarrollo y despliegue de baja concurrencia.
+- Opciones de despliegue: vLLM y TGI para servir el modelo base con el adaptador PEFT; llama.cpp u Ollama si se fusiona el adaptador con el modelo base y se convierte a GGUF.
+- No se dispone de datos de latencia ni throughput medidos en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| adaption_indic_agent_shield | 2B (base) + LoRA | No disponible | other | Hugging Face (0 descargas) | Adaptador SFT especializado, evaluacion minima |
-| Qwen/Qwen3.5-2B (base) | 2B | No disponible en la ficha | Segun Qwen (no detallada aqui) | Hugging Face | Modelo original sin especializar; el adaptador rinde por debajo en technology (42% win rate) |
-| Adaptadores LoRA genericos sobre modelos 2B | 2B (base) | Variable | Variable | Hugging Face | Categoria comparable; el valor diferencial de este adaptador no esta demostrado con benchmarks |
+| IndicAgent-Shield | Adaptador sobre 2B | No disponible | Tool calling india + defensa de inyecciones | Apache 2.0 | Hugging Face (29 descargas) |
+| Qwen/Qwen3.5-2B (base) | 2B | No disponible | Modelo generalista | No disponible en la informacion | Hugging Face |
+| Modelos de tool calling generalistas de 2-3B | 2-3B | Variable | Function calling generico | Variable | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con alternativas de la misma categoria en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada, por lo que la comparativa se limita a parametros, licencia y enfoque.
 
 ## Limitaciones y advertencias
 
-- Win rate del 42% frente al base en technology: el adaptador no supera al modelo original en su dominio principal, lo que indica riesgo de degradacion.
-- Dataset muy pequeno (1.340 filas) y desequilibrado (70% tecnologia), con dominios representados por muy pocas muestras (1-3%), lo que limita la generalizacion.
-- Sesgos conocidos: no documentados, pero la sobrerrepresentacion de tecnologia y la escasez de datos medicos o financieros pueden producir respuestas poco fiables en esos dominios.
-- Riesgo de alucinacion: inherente a un modelo de 2B; no se reportan evaluaciones de factualidad.
-- Limitaciones de idioma: solo se declaran en, te y fr; el soporte real de telugu no esta validado con metricas.
-- Licencia "other" sin terminos detallados: no se puede confirmar el uso comercial; es necesario contactar con el autor o revisar el repo antes de usarlo en produccion.
-- Cero descargas y cero likes: no hay evidencia de uso comunitario ni validacion externa.
-- El adaptador requiere fusionarse con el base para despliegues estandar; sin fusion, depende de soporte PEFT en el servidor de inferencia.
-- No se documenta tool calling, agentes ni modo thinking, pese al nombre "agent" del adaptador.
+- Es un adaptador LoRA, no un modelo autonomo: requiere cargar Qwen/Qwen3.5-2B y aplicar el adaptador con PEFT.
+- El alcance esta muy restringido al mercado indio y a cinco politicas de decision; fuera de ese dominio el comportamiento no esta validado.
+- La metadata de Hugging Face lista idiomas en, te y fr, mientras que la model card declara en, hi, mr y ta; esta discrepancia debe verificarse antes de desplegar en produccion.
+- Riesgo de alucinacion en nombres de herramientas o parametros si la lista de herramientas disponible no esta bien delimitada.
+- El benchmark de 100 casos es pequeno y esta disenado por el propio autor; puede no reflejar la distribucion real de trafico.
+- No se documentan sesgos especificos ni evaluaciones de robustez fuera de las cinco politicas.
+- Aunque la licencia es Apache 2.0, conviene revisar la licencia del modelo base Qwen3.5-2B antes de uso comercial.
+- No se especifican cuantizaciones oficiales ni resultados de latencia, lo que dificulta estimar costes de produccion.
+- El modelo no esta pensado para generacion de texto libre ni conversacion abierta; su salida es un JSON de decision.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Mohammed654/adaption_indic_agent_shield
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Plataforma Adaption Labs (AutoScientist): https://adaptionlabs.ai
+- Benchmark indicagent_bench.jsonl: incluido en el repositorio del modelo (no se proporciona URL separada)

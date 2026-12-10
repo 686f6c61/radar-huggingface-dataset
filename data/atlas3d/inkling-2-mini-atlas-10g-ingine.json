@@ -5,7 +5,7 @@
   "author": "Atlas3D",
   "url": "https://huggingface.co/Atlas3D/Inkling-2-Mini-atlas-10g-ingine",
   "created_at": "2026-11-24T07:02:49.000Z",
-  "updated_at": "2026-12-08T23:30:47.000Z",
+  "updated_at": "2026-12-10T00:16:31.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 55,
+  "downloads_30d": 65,
   "trending_score": 0,
   "parameters": 15177278976,
   "parameters_human": "15.18B",

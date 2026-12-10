@@ -5,7 +5,7 @@
   "author": "BIGAI-models",
   "url": "https://huggingface.co/BIGAI-models/MiniClass-1-flash",
   "created_at": "2026-12-08T20:04:59.000Z",
-  "updated_at": "2026-12-08T20:08:04.000Z",
+  "updated_at": "2026-12-09T05:08:32.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 14,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

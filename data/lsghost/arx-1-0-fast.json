@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 15,
+  "downloads_30d": 23,
   "trending_score": 0,
   "parameters": 5173720576,
   "parameters_human": "5.17B",
@@ -41,31 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AI Leaderboard 2026: Rankings for 300+ Top AI Models by …",
-      "url": "https://llm-stats.com/",
-      "snippet": "This AI leaderboard ranks models by the LLM Stats Score, which aggregates GPQA, SWE-Bench Verified, coding-arena …"
-    },
-    {
-      "title": "LLM Leaderboard 2026: Compare 300+ Top AI Models by …",
-      "url": "https://llm-stats.com/leaderboards/llm-leaderboard",
-      "snippet": "The LLM Leaderboard ranks 300+ AI models by intelligence, output speed, latency and per-token pricing, aggregated into the LLM …"
-    },
-    {
-      "title": "GitHub - Dark-Matters-Astro/graxpert-ai-models",
-      "url": "https://github.com/Dark-Matters-Astro/graxpert-ai-models",
-      "snippet": "This repository provides GraXpert's ai models for manual installation released under CC BY-NC-SA 4.0. To install, extract the …"
-    },
-    {
-      "title": "GitHub - fastai/fastai: The fastai deep learning library · GitHub",
-      "url": "https://github.com/fastai/fastai",
-      "snippet": "To see what’s possible with fastai, take a look at the Quick Start, which shows how to use around 5 lines of code to build an image …"
-    },
-    {
-      "title": "MossyModels — Free YOLO and ONNX AI Models",
-      "url": "https://mossymodels.com/",
-      "snippet": "Free community library of YOLO and ONNX AI aimbot models for Fortnite, Valorant, Warzone, Apex …"
-    }
-  ]
+  "sources": []
 }

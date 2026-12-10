@@ -31,8 +31,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "AXERA-TECH/Qwen3-8B-Embedding-AX8860-SGLang",
+  "renamed_at": "2026-12-10T02:17:36.622Z",
   "benchmarks": [],
   "sources": []
 }

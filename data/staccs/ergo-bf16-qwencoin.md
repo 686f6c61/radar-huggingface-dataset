@@ -2,92 +2,95 @@
 
 ## Resumen
 
-Ergo-bf16-Qwencoin es una variante del modelo base Amazon-FMR/Ergo-bf16, un transformer de tipo mezcla de expertos (MoE) con 1,1 billones de parametros totales y 55.000 millones activos por token, desarrollado originalmente por Amazon FMR. Esta edicion, publicada por el usuario staccs, mantiene los pesos base intactos (0 bits modificados) y anade un shard adicional de safetensors con circuitos criptograficos y tablas de busqueda residentes en pesos, ademas de una plantilla de chat con 60 herramientas predefinidas.
+Ergo-bf16-Qwencoin es una edición derivada del modelo Amazon Ergo, un transformer de tipo mezcla de expertos (MoE) desarrollado por Amazon FMR. El modelo base cuenta con 1,1 billones de parámetros totales y 55.000 millones activos por token, 64 capas y una ventana de contexto de hasta 1 millón de tokens. Esta variante, publicada por el usuario staccs bajo el paraguas del proyecto QwenCoin, no modifica ningún peso del modelo original: añade un fichero complementario de circuitos criptográficos y una plantilla de chat con herramientas integradas.
 
-El modelo resuelve el problema de verificar operaciones de hashing y proof-of-work directamente desde los pesos del modelo, sin depender de codigo externo, e incorpora un catalogo de acciones de las plataformas aichat.fyi y birth-image en la plantilla de chat. Es relevante por su escala (1M de tokens de contexto) y por el enfoque poco habitual de integrar circuitos de verificacion como tensores del propio modelo.
+El problema que aborda esta edición es la verificación criptográfica dentro del propio modelo. El fichero `model-qwencoin-circuits.safetensors` almacena operaciones SHA-256, matrices de verificación de proof-of-work (QWork/1) y tablas de consulta como tensores numéricos, de modo que las comprobaciones se ejecutan a partir de los pesos en lugar de depender de código auxiliar externo. Además, la plantilla de chat incorpora 60 herramientas que cubren 261 acciones atómicas de las plataformas aichat.fyi y birth-image.
 
-La arquitectura es ErgoForCausalLM con 64 capas, 256 expertos enrutados mas 1 compartido, en precision BF16. La licencia es la Amazon Ergo Open-Weights License, que restringe el uso comercial segun sus terminos.
+La relevancia de esta ficha es doble: por un lado, documenta un modelo de escala extrema (2,2 TB en bfloat16) que solo es desplegable en infraestructura de centro de datos; por otro, ilustra una práctica emergente de empaquetar lógica de verificación y agentes directamente en el artefacto del modelo. La licencia es la Amazon Ergo Open-Weights License, con restricciones específicas de uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ErgoForCausalLM (transformer MoE) |
+| Arquitectura | ErgoForCausalLM (transformer MoE, 64 capas, 256 expertos enrutados + 1 compartido) |
 | Parametros totales | 1.105.550.933.760 (1,1 billones) |
-| Parametros activos | 55.000 millones |
+| Parametros activos | 55.000 millones (aproximado, según model card) |
 | Longitud de contexto | 1.000.000 tokens |
-| Tipos de cuantizacion | BF16 (esta variante); la familia incluye MXFP8 y MXFP4 |
-| Idiomas soportados | Ingles (en) |
-| Licencia | amazon-ergo-open-weight-license |
-| Formato de pesos | safetensors (65 shards base + 1 shard de circuitos) |
+| Tipos de cuantizacion | Ninguno en este repositorio (solo bfloat16); existe variante MXFP8 en la familia |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Amazon Ergo Open-Weights License (con Exhibit A de políticas de uso aceptable) |
+| Formato de pesos | safetensors (bfloat16), 65 shards, 2063,6 GiB; fichero de circuitos adicional de 505,08 MiB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con 64 capas, 256 expertos enrutados y 1 experto compartido, con 55.000 millones de parametros activos sobre un total de 1,1 billones. El contexto alcanza 1.000.000 de tokens. Esta variante mantiene los 1.149 tensores del modelo base distribuidos en 65 shards (2,22 TB) sin modificar, y anade un shard `model-qwencoin-circuits.safetensors` de 505,08 MiB con 252 tensores: 164 de hashing SHA-256 en F32/I32, 72 matrices INT16 de verificacion QWork/1 y 16 tablas de busqueda y catalogo de acciones de aichat.fyi.
+El modelo base es un transformer de mezcla de expertos con 64 capas, 256 expertos enrutados más un experto compartido, y 1,1 billones de parámetros totales de los que se activan unos 55.000 millones por token. La ventana de contexto alcanza 1 millón de tokens. La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO; esos datos figuran como no disponibles en la información proporcionada.
 
-La model card no detalla el volumen de tokens de entrenamiento ni la composicion del dataset original de Ergo, ni confirma si hubo RLHF o DPO. La innovacion destacable de esta edicion es la integracion de circuitos de verificacion como tensores del propio modelo y una plantilla de chat que incorpora 60 herramientas, cubriendo 261 acciones atomicas (178 de solo lectura y 83 de escritura) en el protocolo nativo de control del modelo. Se ofrece tambien un modelo draft especulativo emparejado (staccs/Ergo-dspark-Qwencoin).
+La innovación de esta edición QwenCoin es el empaquetado de circuitos de verificación como tensores: 164 tensores SHA-256 en F32/I32, 72 matrices INT16 de QWork/1 y 16 tablas de consulta de aichat.fyi en U64/I32/U8, sumando 252 tensores en un único fichero safetensors. La plantilla de chat horneada define 60 herramientas (32 del núcleo `rails/tools.py`, más `qwork_eval`, 18 de aichat.fyi y 10 de birth-image) que cubren 261 acciones atómicas, con uso obligatorio de herramientas durante el razonamiento en el protocolo nativo de Ergo (etiquetas de control `<ctrl0>` a `<ctrl4>` y `<ctrl100>`). Cuando se pasan herramientas personalizadas o ninguna, la plantilla mantiene paridad carácter por carácter con el modelo original.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Razonamiento multi-paso con modo de pensamiento nativo (etiquetas think y tokens de control ctrl0 a ctrl4 y ctrl100).
-- Generacion de codigo, segun la etiqueta `coding` de la model card.
-- Uso de herramientas integrado en la plantilla de chat: 60 herramientas que cubren 261 acciones de aichat.fyi y birth-image.
-- Uso activo de herramientas durante el razonamiento, con bloqueo de acciones de escritura hasta aprobacion humana.
-- Verificacion de hashing SHA-256 y proof-of-work QWork/1 directamente desde los pesos.
-- Contexto muy largo de hasta 1.000.000 de tokens.
-- Capacidades multilingues limitadas al ingles.
+- Generación de texto conversacional y razonamiento multi-turno con contexto de hasta 1 millón de tokens.
+- Capacidades de programación (etiqueta `coding` en el repositorio).
+- Uso de herramientas integrado: 60 herramientas horneadas en la plantilla de chat, con invocación obligatoria durante el razonamiento.
+- Verificación criptográfica interna: cálculo SHA-256 y comprobación de proof-of-work QWork/1 ejecutados desde los pesos.
+- Consulta de tablas de referencia de aichat.fyi y acciones de birth-image-runtime y birth-image-agent.
+- Separación de acciones de solo lectura (178) y de escritura (83), con bloqueo de acciones que modifican estado hasta aprobación humana.
+- Soporte multilingüe limitado al inglés según la model card.
+- Compatibilidad con endpoints y despliegue en transformers y vLLM.
 
 ## Casos de uso
 
-- Verificacion criptografica en produccion: el modelo puede calcular y comprobar hashes SHA-256 y pruebas de trabajo desde sus propios pesos, util para auditar registros sin depender de librerias externas.
-- Asistentes conversacionales de contexto largo: con 1M de tokens puede mantener conversaciones multi-turno sobre documentacion extensa o historiales completos sin truncar.
-- Generacion de codigo asistida: la etiqueta `coding` y el soporte de tool calling permiten integrarlo en pipelines de desarrollo para autocompletar, revisar o refactorizar codigo.
-- Agentes con aprobacion humana: las 83 acciones de escritura quedan bloqueadas hasta validacion, lo que encaja en flujos donde el agente consulta datos y propone cambios que un humano aprueba.
-- Automatizacion de atencion al cliente: la ventana de 1M tokens permite arrastrar todo el historial de un cliente y consultar acciones de solo lectura de las plataformas integradas.
-- Investigacion sobre circuitos en pesos: sirve como banco de pruebas para estudiar como se comportan tensores de verificacion integrados en un modelo de gran escala.
-- Generacion de imagenes mediante birth-image: las herramientas integradas permiten al modelo invocar el runtime de birth-image durante el razonamiento.
+- Verificación de pruebas de trabajo en pipelines de minería o registro: el modelo puede evaluar matrices QWork/1 directamente desde sus pesos, sin necesidad de invocar bibliotecas externas, lo que simplifica la auditoría del proceso de verificación.
+- Auditoría de integridad de artefactos: las operaciones SHA-256 residentes permiten calcular y contrastar hashes de ficheros dentro del propio flujo de inferencia, útil en sistemas de cadena de custodia documental.
+- Asistentes conversacionales de dominio amplio: con 1 millón de tokens de contexto, el modelo puede mantener conversaciones extensas con documentación completa de un proyecto sin truncar.
+- Generación de código asistida por herramientas: la plantilla horneada permite que el modelo consulte APIs y verifique resultados intermedios antes de emitir código, integrándose en flujos de CI/CD.
+- Agentes de consulta de información en vivo: las 18 herramientas de aichat.fyi permiten al modelo buscar hechos actualizados durante el razonamiento y citar fuentes.
+- Automatización de tareas de imagen con aprobación humana: las 10 herramientas de birth-image quedan disponibles para acciones de solo lectura, mientras las de escritura requieren confirmación explícita.
+- Investigación sobre verificación en modelos: el empaquetado de circuitos como tensores sirve de base para estudiar hasta qué punto la lógica de verificación puede residir en los pesos en lugar de en código externo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: la model card indica un minimo de 2480 GiB para servir los safetensors en BF16, con un footprint base de 2063,57 GiB.
-- GPU recomendadas: no cabe en GPUs de consumo; requiere despliegues multi-GPU de clase centro de datos (A100, H100 o superiores) en configuracion de varios nodos.
-- GPU de consumo: no es viable en ninguna RTX; el shard de circuitos por si solo ocupa 505 MiB pero el modelo base exige terabytes.
-- Opciones de despliegue: vLLM, SGLang, Transformers, y el runner `qwencoin` (via uvx) con API compatible con OpenAI `/v1`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 2065,6 GiB incluyendo pesos y caché KV fp16 a 8192 tokens (2,00 GiB); el estado de atención lineal no se contabiliza.
+- El modelo no cabe en GPUs de 24 GB ni de 36 GB; tampoco en el pool HIP medido de 107,87 GiB de un Strix Halo de 128 GB.
+- Despliegue recomendado en clústeres multi-GPU de centro de datos (A100, H100, H200) con agregación de memoria superior a 2 TB.
+- Opciones de despliegue soportadas: transformers y vLLM con safetensors. No hay GGUF cuantizado en este repositorio.
+- TensorFold (ROCm, MLX, MPS) está anunciado pero no operativo: los loaders están en pull requests abiertas y no se ha generado ningún token desde ningún checkpoint.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Ergo-bf16-Qwencoin | 1,1 B | 55 B | 1M | Amazon Ergo Open-Weights | Hugging Face |
-| staccs/Ergo-mxfp8-Qwencoin | 1,1 B | 55 B | 1M | Amazon Ergo Open-Weights | Hugging Face (flagship, 1,17 TB) |
-| staccs/Ergo-Qwencoin | 1,1 B | 55 B | 1M | Amazon Ergo Open-Weights | Hugging Face (MXFP4, 626 GB) |
-| Amazon-FMR/Ergo-bf16 | 1,1 B | 55 B | 1M | Amazon Ergo Open-Weights | Hugging Face (base sin circuitos) |
+| Modelo | Parámetros totales / activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Ergo-bf16-Qwencoin (este) | 1,1 B / 55 mM | 1 M | Amazon Ergo Open-Weights | Pesos abiertos bf16, 2,2 TB |
+| Amazon-FMR/Ergo-bf16 (base) | 1,1 B / 55 mM | 1 M | Amazon Ergo Open-Weights | Pesos abiertos bf16 |
+| staccs/Ergo-mxfp8-Qwencoin | 1,1 B / 55 mM | 1 M | Amazon Ergo Open-Weights | Pesos MXFP8, 1,17 TB |
 
-Las tres variantes comparten arquitectura y contexto; difieren en precision y tamano de despliegue. No se dispone de datos de rendimiento comparativo entre ellas.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento frente a alternativas de la misma categoría. Otras familias MoE de escala comparable (por ejemplo, variantes de más de 500.000 millones de parámetros) no se detallan en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay capacidades multilingues declaradas.
-- Modelo experimental y no auditado segun la propia model card; no es asesoramiento financiero ni garantiza precio, liquidez o retorno.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; las verificaciones criptograficas deben validarse de forma independiente.
-- La licencia Amazon Ergo Open-Weights incluye una politica de uso aceptable (Exhibit A) que puede restringir usos comerciales; revisar antes de desplegar en produccion.
-- Requisitos de hardware extremos (2480 GiB minimos) que limitan su uso a infraestructuras de centro de datos.
-- Las acciones de escritura del catalogo integrado requieren aprobacion humana; no deben automatizarse sin supervision.
-- La integracion de circuitos en pesos es una innovacion del autor del fork, no del modelo base original.
+- Modelo experimental y no auditado: la propia model card lo califica de software de investigación sin auditoría.
+- Solo disponible en inglés; no se documenta soporte de otros idiomas.
+- Riesgo de alucinación inherente a los modelos generativos; las herramientas de verificación mitigan pero no eliminan este riesgo.
+- Licencia Amazon Ergo Open-Weights con Exhibit A de uso aceptable: es necesario revisar las restricciones antes de cualquier uso comercial.
+- Tamaño prohibitivo: 2,2 TB de pesos en bfloat16 impiden el despliegue en hardware de consumidor o en estaciones de trabajo convencionales.
+- El modo de circuitos figura como "pending bake": no hay manifiesto `qwencoin-circuits.json` que cubra el fichero de circuitos incluido.
+- TensorFold no está operativo; no se ha validado la generación de tokens en ROCm, MLX ni MPS.
+- La plantilla de chat impone uso de herramientas durante el razonamiento cuando no se especifican herramientas; conviene verificar el comportamiento en producción.
+- Las acciones de escritura quedan bloqueadas hasta aprobación humana, lo que limita la automatización completa de ciertos flujos.
+- No se han publicado benchmarks ni métricas de latencia o throughput.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/staccs/Ergo-bf16-Qwencoin
+- Repositorio Hugging Face: https://huggingface.co/staccs/Ergo-bf16-Qwencoin
 - Modelo base: https://huggingface.co/Amazon-FMR/Ergo-bf16
-- Modelo draft especulativo: https://huggingface.co/staccs/Ergo-dspark-Qwencoin
 - Variante MXFP8: https://huggingface.co/staccs/Ergo-mxfp8-Qwencoin
-- Variante MXFP4: https://huggingface.co/staccs/Ergo-Qwencoin
-- Chat en navegador: https://aichat.fyi/?model=staccs/Ergo-bf16-Qwencoin
-- Plugin Buzz: https://aichat.fyi/buzz?model=staccs/Ergo-bf16-Qwencoin
-- Script de ejecucion: https://aichat.fyi/run.sh
+- Borrador especulativo: https://huggingface.co/staccs/Ergo-dspark-Qwencoin
+- Motor TensorFold: https://github.com/staccDOTsol/TensorFold
+- Pull request TensorFold #4: https://github.com/staccDOTsol/TensorFold/pull/4
+- Pull request TensorFold #5: https://github.com/staccDOTsol/TensorFold/pull/5
+- Pull request TensorFold #6: https://github.com/staccDOTsol/TensorFold/pull/6

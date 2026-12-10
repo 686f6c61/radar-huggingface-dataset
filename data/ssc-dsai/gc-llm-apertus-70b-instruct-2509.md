@@ -2,89 +2,107 @@
 
 ## Resumen
 
-`gc-llm-apertus-70b-instruct-2509` es un modelo de lenguaje de 70 mil millones de parámetros, bilingüe (inglés y francés), desarrollado por Shared Services Canada — Data Science and Artificial Intelligence (SSC-DSAI), el departamento de ciencia de datos del Gobierno de Canadá. Se trata de un ajuste fino (fine-tune) mediante LoRA del modelo base `swiss-ai/Apertus-70B-Instruct-2509`, adaptado al dominio del sector público canadiense. El objetivo es proporcionar un modelo de instrucción que pueda responder preguntas, resumir y redactar textos basados en el contenido web público del Gobierno de Canadá, manteniendo las capacidades generales del modelo original.
+gc-llm-apertus-70b-instruct-2509 es un ajuste fino del modelo suizo `swiss-ai/Apertus-70B-Instruct-2509` realizado por Shared Services Canada — Data Science and Artificial Intelligence (SSC-DSAI). Se trata de un modelo de lenguaje causal decoder-only de aproximadamente 70.600 millones de parámetros, adaptado al dominio del Gobierno de Canadá mediante LoRA (rank 24) fusionado en los pesos base y entrenado sobre datos sintéticos de preguntas y respuestas derivados del Archivo Web del Gobierno de Canadá, mezclados con datos de instrucción abiertos para preservar capacidades generales.
 
-La relevancia de este modelo radica en que es uno de los pocos ejemplos de adaptación de un modelo de peso abierto a un dominio gubernamental específico, entrenado íntegramente en infraestructura pública canadiense (clústeres A100 y H100) sin utilizar nubes comerciales. Arquitectónicamente, es un transformer decoder-only con atención GQA, activación xIELU y una ventana de contexto máxima de 65 536 posiciones, aunque el fine-tune se realizó con secuencias de 2048 tokens. El modelo se distribuye bajo licencia Apache 2.0 y está disponible en Hugging Face en formato safetensors.
+El modelo es bilingüe inglés-francés, con un vocabulario de 131.072 tokens y una arquitectura que soporta hasta 65.536 posiciones (RoPE scaling estilo Llama-3, factor 8.0, base 8192, `rope_theta` 12.000.000). Sin embargo, el ajuste fino se entrenó exclusivamente con secuencias de 2048 tokens, por lo que el comportamiento en contexto largo es heredado del modelo base y no fue verificado en este entrenamiento.
+
+Su relevancia radica en dos factores: es un ejemplo de adaptación de dominio de un modelo de pesos abiertos para el sector público canadiense, entrenado íntegramente en infraestructura gubernamental (nodos A100-40GB en el clúster HPC Science de SSC en Montreal y un nodo H100 80GB en Ottawa), sin uso de GPUs comerciales en la nube; y está publicado bajo licencia Apache 2.0, lo que facilita su reutilización e investigación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only causal (`ApertusForCausalLM`) |
-| Parametros totales | 70 599 864 480 (~70 B) |
+| Parametros totales | 70.599.864.480 (~70,6 B) |
 | Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 65 536 posiciones (RoPE scaling factor 8.0, base 8192, `rope_theta` 12 000 000) |
-| Tipos de cuantizacion | No disponible (solo se menciona bfloat16 para los pesos originales) |
-| Idiomas soportados | Ingles, frances (el modelo base Apertus soporta mas de 1800 idiomas, pero este fine-tune se centra en en/fr) |
-| Licencia | Apache 2.0 (con politica de uso de Apertus adjunta) |
-| Formato de pesos | safetensors (bfloat16, ~140 GB) |
+| Longitud de contexto | 65.536 posiciones en arquitectura; entrenado con 2048 tokens |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos publicados en bfloat16) |
+| Idiomas soportados | Inglés y francés |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería transformers) |
+| Capas / hidden / intermediate | 80 / 8192 / 43008 |
+| Atencion | 64 cabezas de query, 8 cabezas key-value (GQA), QK-norm |
+| Funcion de activacion | xIELU |
+| Vocabulario | 131.072 tokens |
+| Precision | bfloat16 (~140 GB) |
+| Tamano del repo | 706 GB |
+| Metodo de adaptacion | LoRA rank 24, fusionado en los pesos base |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Apertus, un transformer decoder-only con 80 capas, dimensiones ocultas de 8192 e intermedias de 43 008. La atencion emplea 64 cabezas de consulta y 8 cabezas clave-valor (GQA) con normalizacion QK-norm, y la funcion de activacion es xIELU. El vocabulario tiene 131 072 tokens. El modelo base Apertus fue preentrenado con 15 billones de tokens de mas de 1800 idiomas, con aproximadamente un 40 % de datos no ingleses, y posteriormente se le aplico un ajuste de instrucciones.
+El modelo parte de la arquitectura Apertus de 70B: transformer decoder-only con 80 capas, dimensión oculta de 8192, dimensión intermedia de 43008, atención con 64 cabezas de query y 8 cabezas key-value (GQA), normalización QK y activación xIELU. Incorpora RoPE scaling estilo Llama-3 con factor 8.0 sobre una base de contexto de 8192 y `rope_theta` de 12.000.000, lo que habilita hasta 65.536 posiciones.
 
-El fine-tune de SSC-DSAI se realizo mediante LoRA con rango 24, cuyos pesos se fusionaron en los pesos base. Los datos de entrenamiento consisten en una mezcla de pares de preguntas y respuestas sinteticas generadas a partir del Archivo Web del Gobierno de Canada (datasets `ssc-dsai/gc-web-en` y `ssc-dsai/gc-web-fr`), combinados con conjuntos de instrucciones abiertos como `allenai/tulu-3-sft-mixture`, `CohereForAI/aya_dataset`, `AI-MO/NuminaMath-TIR` y `theblackcat102/evol-codealpaca-v1`. El entrenamiento se llevo a cabo en nodos A100 de 40 GB del clúster cientifico de SSC en Montreal y en un nodo H100 de 80 GB en Ottawa, sin que los datos salieran del departamento. Un detalle critico es que el fine-tune se entreno con secuencias de 2048 tokens, por lo que el comportamiento en contextos largos no fue verificado en esta etapa.
+El ajuste fino se realizó con LoRA de rank 24 posteriormente fusionado en los pesos. Los datos de entrenamiento combinan preguntas y respuestas sintéticas derivadas del Archivo Web del Gobierno de Canadá (`ssc-dsai/gc-web-en` y `ssc-dsai/gc-web-fr`) con mezclas de instrucción abiertas: `allenai/tulu-3-sft-mixture`, `CohereForAI/aya_dataset`, `AI-MO/NuminaMath-TIR` y `theblackcat102/evol-codealpaca-v1`. El entrenamiento se ejecutó de extremo a extremo en infraestructura del sector público canadiense (A100-40GB en Montreal, H100 80GB en Ottawa), sin que los datos salieran del departamento. No se especifican en la información disponible el número total de tokens de entrenamiento, la composición exacta de la mezcla ni si hubo etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto bilingue (ingles y frances) con estilo conversacional y de instruccion.
-- Respuesta a preguntas y resumen de contenido basado en documentos del Gobierno de Canada, siempre que el pasaje relevante se proporcione en el prompt.
-- Integracion como generador en sistemas de generacion aumentada por recuperacion (RAG) sobre documentos gubernamentales.
-- Asistencia a la redaccion de textos del sector publico en cualquiera de las dos lenguas oficiales canadienses.
-- Capacidades generales de razonamiento, matematicas y codigo heredadas del modelo base Apertus, preservadas mediante la mezcla de datos de instruccion abiertos.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponibles (modelo de texto unicamente).
+- Generación de texto conversacional e instruccional en inglés y francés.
+- Respuesta a preguntas y resumen fundamentados en contenido web público del Gobierno de Canadá.
+- Generación como componente de sistemas RAG cuando el pasaje recuperado se proporciona en el prompt.
+- Asistencia a la redacción de textos del sector público en cualquiera de las dos lenguas oficiales.
+- Capacidades generales heredadas del modelo base, reforzadas con datos de instrucción abiertos (Tulu-3, Aya, NuminaMath, evol-codealpaca), incluyendo matemáticas y código.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Atencion al ciudadano en portales gubernamentales: el modelo puede gestionar consultas frecuentes sobre programas y servicios publicos en ingles o frances, generando respuestas preliminares que un agente humano revisa antes de publicar. Su entrenamiento con datos del Archivo Web del GC le permite alinear el lenguaje con la terminologia oficial.
-- Generador en un sistema RAG sobre documentacion del Gobierno de Canada: se puede integrar en un pipeline de recuperacion donde el pasaje relevante se inserta en el prompt, y el modelo produce una respuesta sintetizada y contextualizada. Es adecuado porque el fine-tune fue disenado especificamente para este escenario.
-- Redaccion asistida de comunicados y avisos publicos: el modelo puede ayudar a redactar borradores de textos administrativos en ambos idiomas oficiales, manteniendo un tono formal y consistente con el estilo gubernamental.
-- Resumen de documentos extensos del sector publico: dado que el contexto maximo es de 65 536 tokens, puede resumir informes o paginas web de longitud considerable, aunque se recomienda verificar el comportamiento en contextos largos por la limitacion del entrenamiento a 2048 tokens.
-- Investigacion en adaptacion de dominio para el sector publico: sirve como linea base bilingue para experimentos de ajuste fino adicional, permitiendo a otros equipos gubernamentales evaluar tecnicas de adaptacion sobre un modelo de 70 B.
-- Generacion de datos sinteticos de entrenamiento: el modelo puede utilizarse para crear pares de preguntas y respuestas sobre temas gubernamentales, que luego sirvan para entrenar modelos mas pequenos o para aumentar conjuntos de datos.
+- Atención al cliente y orientación ciudadana: el modelo puede gestionar conversaciones multi-turno bilingües sobre servicios públicos, siempre que las respuestas se verifiquen contra canada.ca y no se presenten como declaraciones oficiales.
+- Generador en sistemas RAG sobre documentos del Gobierno de Canadá: se le suministra el pasaje recuperado en el prompt y produce respuestas fundamentadas en inglés o francés, aprovechando su adaptación al dominio.
+- Asistencia a la redacción administrativa: borradores de comunicaciones, resúmenes y notas en las dos lenguas oficiales, con revisión humana posterior.
+- Resumen de contenido web gubernamental: condensación de páginas y documentos públicos del Archivo Web del GC para su revisión por analistas.
+- Investigación sobre adaptación de dominio: sirve como referencia de cómo un ajuste LoRA sobre datos sintéticos de un dominio institucional afecta a un modelo base de 70B, y como línea base bilingüe para nuevos ajustes.
+- Clasificación y extracción de información en flujos internos de análisis documental: con el contexto adecuado, puede estructurar información de textos públicos canadienses para tareas de triaje, sin tomar decisiones automatizadas sobre personas.
+- Evaluación comparativa de modelos abiertos en entornos de computación pública: al haberse entrenado en infraestructura gubernamental, es un caso de referencia para equipos que necesitan reproducir flujos sin nube comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks especificos para este fine-tune en la informacion disponible. El modelo base Apertus-70B-Instruct-2509 reporta resultados competitivos en benchmarks multilingues, pero no se dispone de datos desglosados para esta adaptacion concreta. Se recomienda consultar el paper tecnico de Apertus (arxiv 2509.14233) para los resultados del modelo base.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 140 GB en bfloat16, lo que requiere multiples GPUs. Con cuantizacion a 4 bits (no documentada oficialmente) podria reducirse a unos 35-40 GB, pero no hay datos confirmados.
-- GPUs recomendadas: nodos con A100 de 40 GB o H100 de 80 GB. Se necesitarian al menos 2x A100-80GB o 4x A100-40GB para cargar el modelo en precision nativa.
-- No cabe en una GPU de consumo (RTX 4090, 24 GB) sin cuantizacion agresiva, y no se han publicado guias de cuantizacion para este modelo.
-- Opciones de despliegue: compatible con transformers y endpoints de Hugging Face. No se mencionan explicitamente vLLM, llama.cpp u Ollama, pero al ser un modelo estandar de transformers, deberia ser compatible con vLLM y TGI para inferencia optimizada.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 140 GB solo para pesos, más overhead de activaciones y KV cache; requiere múltiples GPUs.
+- En cuantización de 8 bits: en torno a 70-75 GB de pesos, viable en un nodo con 1× H100 80GB o 2× A100 40GB.
+- En cuantización de 4 bits: en torno a 35-40 GB de pesos, viable en 1× A100 40GB o 1× RTX 6000 Ada 48GB; en GPUs de consumo de 24 GB no cabe sin offloading agresivo a CPU.
+- GPUs recomendadas: H100 80GB, A100 80GB o A100 40GB en configuraciones multi-GPU; el propio autor entrenó en A100-40GB y H100-80GB.
+- Cabe en GPU de consumo: no de forma nativa; solo con cuantización de 4 bits y offloading parcial, con latencia elevada.
+- Opciones de despliegue: transformers (formato nativo), vLLM, TGI y llama.cpp/Ollama previa conversión a GGUF (no se proporcionan artefactos GGUF en el repositorio).
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos de rendimiento para este fine-tune frente a otras alternativas. A nivel estructural, se puede comparar con:
-
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| `ssc-dsai/gc-llm-apertus-70b-instruct-2509` | 70 B | 65 536 | en, fr | Apache 2.0 | Fine-tune gubernamental canadiense |
-| `swiss-ai/Apertus-70B-Instruct-2509` | 70 B | 65 536 | 1800+ | Apache 2.0 | Modelo base, multilingue |
-| `meta-llama/Llama-3.1-70B-Instruct` | 70 B | 131 072 | 8 idiomas | Llama 3.1 license | Alternativa generalista, no adaptada al dominio GC |
+| gc-llm-apertus-70b-instruct-2509 | ~70,6 B | 65.536 en arquitectura; entrenado a 2048 | EN, FR | Apache 2.0 | Ajuste LoRA de dominio GC sobre Apertus-70B |
+| swiss-ai/Apertus-70B-Instruct-2509 | ~70 B | 65.536 | Multilingüe (no detallado) | Apache 2.0 (con política de uso) | Modelo base; capacidades generales superiores en dominio abierto |
+| Modelos instruct de ~70B de pesos abiertos (p. ej., familia Llama-3.1-70B-Instruct) | ~70 B | 128.000 | Multilingüe | Licencia comunitaria propia | Mayor ecosistema y benchmarks públicos; licencia menos permisiva |
+| Modelos bilingües EN/FR de menor tamaño (7-13B) | 7-13 B | Variable | EN, FR | Variable | Menores requisitos de hardware; menor capacidad de razonamiento y conocimiento |
 
-La comparacion real de rendimiento requeriria ejecutar los mismos benchmarks en ambos modelos, lo cual no esta documentado.
+La comparación cuantitativa de rendimiento no está disponible: no se han publicado benchmarks del ajuste GC ni del modelo base en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El fine-tune se entreno con secuencias de 2048 tokens; el comportamiento en contextos largos (hasta 65 536) no fue verificado y se hereda del modelo base sin validacion.
-- El modelo no debe utilizarse para emitir declaraciones autoritativas sobre politicas, programas, prestaciones, plazos u obligaciones legales del Gobierno de Canada. Sus salidas no tienen estatus oficial y deben contrastarse con canada.ca.
-- No esta disenado para toma de decisiones automatizada que afecte a individuos (adjudicacion de prestaciones, inmigracion, aplicacion de la ley, contratacion).
-- No debe emplearse para asesoramiento legal, medico, financiero o de inmigracion.
-- No tiene acreditacion para manejar informacion clasificada, protegida o personal; fue entrenado exclusivamente con datos publicos no clasificados.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; las respuestas sobre hechos especificos deben verificarse.
-- La licencia Apache 2.0 se complementa con la politica de uso de Apertus, que fluye a este derivado y puede imponer restricciones adicionales.
-- El modelo solo cubre ingles y frances en su adaptacion; otros idiomas del modelo base pueden degradarse tras el fine-tune.
+- No debe usarse como fuente autoritativa sobre políticas, programas, prestaciones, elegibilidad, plazos u obligaciones legales del Gobierno de Canadá; la salida no es un registro oficial y debe verificarse en canada.ca.
+- Prohibido su uso en toma de decisiones automatizadas que afecten a personas (adjudicación de prestaciones, inmigración, aplicación de la ley, contratación).
+- No apto para asesoramiento legal, médico, financiero ni migratorio.
+- No debe emplearse con información clasificada, protegida o personal: se desarrolló únicamente con datos públicos no clasificados y carece de acreditación de tratamiento de datos.
+- El ajuste fino se entrenó con secuencias de 2048 tokens; el comportamiento en contexto largo es heredado del modelo base y no fue verificado, por lo que puede degradarse más allá de esa longitud.
+- Riesgo de alucinación inherente a los modelos de lenguaje, especialmente en datos sintéticos de preguntas y respuestas generados a partir de un archivo web.
+- Sesgos potenciales derivados de los datos del Archivo Web del GC y de las mezclas de instrucción abiertas; no se documentan evaluaciones de sesgo en la información disponible.
+- Cobertura lingüística limitada a inglés y francés; el rendimiento en otras lenguas no está garantizado.
+- La licencia Apache 2.0 se aplica junto con la política de uso del modelo Apertus, que fluye a este derivado y puede restringir ciertos usos.
+- El repositorio ocupa 706 GB y los pesos están en bfloat16, lo que exige infraestructura multi-GPU para su despliegue sin cuantizar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ssc-dsai/gc-llm-apertus-70b-instruct-2509
 - Modelo base: https://huggingface.co/swiss-ai/Apertus-70B-Instruct-2509
-- Coleccion GC LLM de SSC-DSAI: https://huggingface.co/collections/ssc-dsai/gc-llm
-- Paper tecnico de Apertus (arxiv 2509.14233): https://arxiv.org/pdf/2509.14233
-- Informe tecnico de Apertus: https://apertus-ai.org/docs/tech/report/
-- Politica de uso de Apertus: https://huggingface.co/swiss-ai/Apertus-70B-Instruct-2509/blob/main/USAGE_POLICY.md
+- Política de uso de Apertus: https://huggingface.co/swiss-ai/Apertus-70B-Instruct-2509/blob/main/USAGE_POLICY.md
+- Paper de referencia (arXiv:2509.14233): https://arxiv.org/abs/2509.14233
+- Dataset gc-web-en: https://huggingface.co/datasets/ssc-dsai/gc-web-en
+- Dataset gc-web-fr: https://huggingface.co/datasets/ssc-dsai/gc-web-fr
+- Dataset tulu-3-sft-mixture: https://huggingface.co/datasets/allenai/tulu-3-sft-mixture
+- Dataset aya_dataset: https://huggingface.co/datasets/CohereForAI/aya_dataset
+- Dataset NuminaMath-TIR: https://huggingface.co/datasets/AI-MO/NuminaMath-TIR
+- Dataset evol-codealpaca-v1: https://huggingface.co/datasets/theblackcat102/evol-codealpaca-v1
+- Portal del Gobierno de Canadá: https://www.canada.ca

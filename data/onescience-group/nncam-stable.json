@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GMX - kostenlose E-Mail, Cloud, Nachrichten & Freemail",
-      "url": "https://www.gmx.net/",
-      "snippet": "Kostenlose E-Mail-Adresse erstellen, Nachrichten lesen und Fotos & Dateien in der GMX Cloud sicher speichern. Jetzt registrieren!"
-    },
-    {
-      "title": "GMX Login – ganz einfach",
-      "url": "https://anmelden.gmx.net/",
-      "snippet": "Rufen Sie im Browser Ihres internetfähigen Mobilgerätes einfach www.gmx.net auf und tippen Sie das Briefsymbol in der Kopfleiste …"
-    },
-    {
-      "title": "GMX E-Mail sichere & kostenlose E-Mail-Adresse",
-      "url": "https://www.gmx.net/mail/",
-      "snippet": "Wie logge ich mich in mein GMX Postfach ein? Sie haben schon ein Postfach für Ihre Mails bei GMX? Hier geht’s zum E-Mail-Login. …"
-    },
-    {
-      "title": "Login",
-      "url": "https://dv.gmx.net/",
-      "snippet": "Mobiler GMX Login: Auf dieser Seite können Sie sich mit dem Smartphone oder Tablet einfach und sicher unterwegs in Ihr GMX …"
-    },
-    {
-      "title": "Einloggen bei GMX",
-      "url": "https://hilfe.gmx.net/account/login/index.html",
-      "snippet": "Sie haben Fragen oder ein Problem mit dem Login in Ihr Postfach? Hier finden Sie die relevanten Informationen."
-    }
-  ]
+  "sources": []
 }

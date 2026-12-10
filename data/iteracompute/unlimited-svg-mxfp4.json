@@ -5,7 +5,7 @@
   "author": "IteraCompute",
   "url": "https://huggingface.co/IteraCompute/Unlimited-SVG-MXFP4",
   "created_at": "2026-12-09T02:28:56.000Z",
-  "updated_at": "2026-12-09T02:29:50.000Z",
+  "updated_at": "2026-12-10T02:22:48.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -44,7 +44,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 10,
   "trending_score": 0,
   "parameters": 3336106240,
   "parameters_human": "3.34B",

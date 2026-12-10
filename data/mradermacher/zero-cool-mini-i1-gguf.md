@@ -2,87 +2,91 @@
 
 ## Resumen
 
-Zero-Cool-Mini-i1-GGUF es una recopilación de cuantizaciones en formato GGUF del modelo base Zero-Cool-Mini, publicada por el usuario mradermacher, conocido en Hugging Face por generar versiones cuantizadas de modelos de terceros. El repositorio no contiene un modelo original, sino conversiones del checkpoint de kshitijthakkar/Zero-Cool-Mini a múltiples niveles de precisión (desde IQ1_S hasta Q6_K), pensadas para su uso con llama.cpp y herramientas compatibles.
+Zero-Cool-Mini-i1-GGUF es la distribucion en formato GGUF del modelo Zero-Cool-Mini, publicada por mradermacher a partir de los pesos originales de kshitijthakkar. Se trata de un modelo conversacional de aproximadamente 26.070 millones de parametros (26B) que incorpora innovaciones arquitectonicas poco habituales: etiquetas que apuntan a loop-transformer, decodificacion especulativa (speculative-decoding) y multi-token prediction (MTP), ademas de un perfil de uso orientado a seguridad, red-team, coding, MLOps y tool-use.
 
-El dato más relevante es el tamaño real del modelo: 22.657.976 parámetros, es decir, aproximadamente 22,7 millones de parámetros. Se trata, por tanto, de un modelo extremadamente pequeño, muy por debajo de los modelos habituales de 7B o incluso de los modelos tiny de menos de 1B. El tamaño del repositorio (0,1 GB) es coherente con esa escala. No hay información pública sobre la arquitectura interna, el contexto, los idiomas ni la licencia en la información proporcionada.
+El modelo base esta marcado como "in-testing", lo que sugiere que es una version experimental. La model card original esta en ingles y el unico idioma declarado es el ingles. La licencia es "other", es decir, no es una licencia estandar de codigo abierto, por lo que conviene revisar los terminos del modelo base antes de cualquier uso comercial.
 
-La ficha se completa con los datos disponibles y se marca explícitamente como "no disponible" todo aquello que la model card no documenta. Dado el escaso detalle publicado, la evaluación rigurosa del modelo requerirá consultar el repositorio original de kshitijthakkar/Zero-Cool-Mini.
+La relevancia de esta publicacion radica en la disponibilidad de cuantizaciones imatrix (i1) en un rango muy amplio de tamanos, desde IQ1_S (8,7 GB) hasta Q6_K (23,6 GB), lo que permite desplegar un modelo de 26B en hardware de consumo con perdida controlada de calidad. El repositorio incluye ademas un archivo imatrix para generar cuantizaciones propias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 22.657.976 (aprox. 22,7 M) |
+| Arquitectura | Transformer con innovaciones tipo loop-transformer, decodificacion especulativa y multi-token prediction (segun etiquetas de la model card) |
+| Parametros totales | 26.070.385.152 (26B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ3_M, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, small-IQ4_NL, IQ4_XS, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones); el modelo original se distribuye presumiblemente en safetensors, aunque no se confirma |
-| Metodo de cuantizacion | weighted/imatrix (segun la model card) |
-| Version de cuantizacion | quantize_version 2, output_tensor_quantised 1, convert_type hf |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K, i1-Q2_K_S, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_S, i1-Q3_K_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_1, i1-Q4_K_M, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K; cuantizaciones estaticas en repositorio separado |
+| Idiomas soportados | en (ingles) |
+| Licencia | other |
+| Formato de pesos | GGUF (cuantizado); pesos originales en safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base Zero-Cool-Mini: la model card del repositorio GGUF no describe si se trata de un transformer, un modelo híbrido o cualquier otra variante, ni detalla la composición del dataset de entrenamiento, el número de tokens, ni si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal.
+La informacion disponible no detalla la arquitectura interna mas alla de las etiquetas de la model card, que mencionan loop-transformer, dspark, speculative-decoding y mtp (multi-token prediction). Un loop-transformer implica reutilizacion de capas o iteracion sobre representaciones internas, mientras que MTP y la decodificacion especulativa apuntan a optimizar el throughput de generacion. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
 
-Lo único verificable es el proceso de conversión: el autor aplicó cuantización con matrices de importancia ponderadas (weighted/imatrix), una técnica que asigna precisión de forma no uniforme según la relevancia de cada tensor, lo que permite conservar mejor la calidad en niveles bajos de bits. La lista de cuantizaciones incluye desde IQ1_S (1 bit por peso) hasta Q6_K (6 bits), pasando por las familias K-quant e I-quant de llama.cpp. El modelo original fue convertido desde formato Hugging Face (convert_type hf) con la versión 2 del script de cuantización.
+El modelo base se publica bajo el identificador kshitijthakkar/Zero-Cool-Mini y esta marcado como "in-testing". La model card del repositorio GGUF es fundamentalmente una ficha de cuantizacion de mradermacher, con la metodologia habitual de este autor: cuantizaciones ponderadas con imatrix para mejorar la calidad relativa en cada tamano. No se aportan detalles adicionales sobre el proceso de entrenamiento original.
 
 ## Capacidades
 
-- Generación de texto: capacidad esperable en un modelo de 22,7 M de parámetros, pero sin documentación que la confirme.
-- Razonamiento, código y matemáticas: no disponible; no hay evidencia publicada de estas capacidades.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; no se declaran idiomas.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Ejecución en CPU y entornos de bajos recursos: es la única capacidad claramente inferible del formato GGUF y del tamaño del modelo.
+- Generacion de texto conversacional multi-turno.
+- Razonamiento y coding, segun las etiquetas de la model card.
+- Tool calling y function calling (etiqueta tool-use).
+- Uso en escenarios de agentes y razonamiento multi-paso.
+- Capacidades orientadas a seguridad y red-team (etiquetas security y red-team).
+- Aplicaciones de MLOps.
+- Capacidades multilingues limitadas al ingles declarado.
+- No se confirma soporte de vision en la informacion disponible, aunque la model card menciona que "es un modelo de vision" y remite los archivos mmproj al repositorio estatico; no se puede verificar su disponibilidad ni alcance.
 
 ## Casos de uso
 
-- Pruebas de pipeline de cuantización: sirve para validar flujos de conversión a GGUF con llama.cpp y verificar que las distintas variantes (IQ1_S a Q6_K) cargan correctamente en herramientas como llama.cpp u Ollama.
-- Experimentos educativos sobre modelos de juguete: con 22,7 M de parámetros, es adecuado para demostrar el ciclo completo de entrenamiento, conversión y despliegue en un curso o taller sin necesidad de GPU.
-- Inferencia en dispositivos embebidos y CPU: el tamaño reducido permite ejecutarlo en Raspberry Pi o portátiles sin GPU, útil para prototipos de bajo consumo.
-- Benchmarking de quantizaciones: comparar la perplejidad o la coherencia entre Q2_K, Q4_K_M y Q6_K para estudiar el impacto de la cuantización en modelos muy pequeños.
-- Generación de texto experimental con fines de investigación: como base para estudiar el comportamiento de modelos minúsculos y sus límites de coherencia.
-- Integración en tests de regresión de infraestructura: usar el modelo como carga de trabajo ligera para probar servidores de inferencia (llama.cpp server, TGI con GGUF) sin consumir recursos.
+- Red-team automatizado de sistemas: el modelo puede generar prompts adversariales y analizar respuestas para identificar debilidades en clasificadores o filtros, dado su perfil declarado de seguridad.
+- Asistencia a desarrolladores en tareas de coding: generacion y revision de codigo en pipelines de integracion, apoyandose en tool calling para consultar documentacion o ejecutar pruebas.
+- Automatizacion de operaciones MLOps: interpretacion de logs, generacion de scripts de despliegue y diagnostico de fallos en pipelines, con contexto conversacional multi-turno.
+- Agentes con uso de herramientas: el soporte de tool-use permite construir asistentes que consulten APIs, bases de datos o sistemas de tickets en flujos multi-paso.
+- Analisis de seguridad de configuraciones: revision de ficheros de infraestructura y deteccion de malas practicas, integrado en revisiones de codigo.
+- Despliegue local en hardware de consumo: gracias a las cuantizaciones i1 de 8,7 a 23,6 GB, puede ejecutarse en estaciones de trabajo con GPU consumer para tareas de prototipado y pruebas sin depender de la nube.
+- Evaluacion comparativa de tecnicas de decodificacion: util para investigadores que quieran estudiar el comportamiento de loop-transformers y decodificacion especulativa en un modelo abierto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: por debajo de 1 GB en todas las cuantizaciones; las variantes de 1-2 bits ocupan del orden de decenas de MB y la Q6_K probablemente menos de 200 MB.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; también funciona en CPU sin GPU dedicada.
-- Cabe en GPU de consumo: sí, en cualquier GPU moderna (RTX 3060, RTX 4090, GTX 1650, etc.) e incluso en iGPU.
-- Opciones de despliegue: llama.cpp, Ollama (tras importar el GGUF), servidores compatibles con GGUF; vLLM y TGI no soportan GGUF de forma nativa, por lo que requerirían el modelo original en safetensors.
-- Latencia y throughput: no disponibles; por el tamaño, se espera latencia muy baja en CPU y prácticamente inmediata en GPU, pero no hay mediciones publicadas.
+- VRAM estimada segun cuantizacion: aproximadamente 9-11 GB para IQ1/IQ2, 12-14 GB para IQ3, 15-18 GB para Q4, 19-21 GB para Q5 y 24 GB o mas para Q6_K (tamanos de fichero de 8,7 a 23,6 GB, mas overhead de contexto y KV cache).
+- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M o Q5_K_M con contexto moderado; RTX 3090 o 4080 (16 GB) para IQ3 o Q4_K_S; A100/H100 para despliegues de mayor throughput o contexto largo.
+- Cabe en GPU consumer: si, en modelos con 16-24 GB de VRAM usando cuantizaciones IQ3 a Q5; las cuantizaciones IQ1/IQ2 permiten incluso GPUs de 12 GB con calidad reducida.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y otros runners compatibles con GGUF; no se indica compatibilidad con vLLM o TGI para este formato.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Zero-Cool-Mini-i1-GGUF (este) | 22,7 M | no disponible | no disponible | GGUF | Hugging Face |
-| kshitijthakkar/Zero-Cool-Mini (base) | 22,7 M | no disponible | no disponible | presumiblemente safetensors | Hugging Face |
-| TinyLlama-1.1B | 1,1 B | 2.048 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face |
-| SmolLM-135M | 135 M | 2.048 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face |
+| Zero-Cool-Mini-i1-GGUF | 26B | no disponible | other | GGUF | Modelo experimental con loop-transformer, MTP y decodificacion especulativa |
+| Alternativas de ~24-32B en GGUF | no disponible | no disponible | no disponible | GGUF | No se dispone de datos verificables en la informacion proporcionada para establecer una comparacion rigurosa |
 
-La comparación con TinyLlama y SmolLM es solo orientativa por escala: ambos son entre 6 y 50 veces mayores y cuentan con documentación y benchmarks públicos, a diferencia de Zero-Cool-Mini. No se dispone de datos de rendimiento del modelo evaluado para establecer una comparación cuantitativa.
+No se dispone de informacion suficiente para comparar este modelo con alternativas concretas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: no se declaran licencia, idiomas, arquitectura ni contexto, lo que impide evaluar su idoneidad para producción.
-- Licencia no disponible: no puede confirmarse si el uso comercial está permitido; debe consultarse el repositorio original antes de cualquier despliegue.
-- Riesgo elevado de alucinación y texto incoherente: con 22,7 M de parámetros, la capacidad de generar texto fiable es muy limitada.
-- Sesgos desconocidos: al no documentarse el dataset de entrenamiento, no es posible evaluar sesgos.
-- Riesgo de cuantizaciones de muy baja precisión: las variantes IQ1_S e IQ2_XXS pueden degradar aún más la calidad en un modelo ya de por sí pequeño.
-- Repositorio sin descargas ni likes en el momento de la consulta: no hay evidencia de validación por parte de la comunidad.
-- El autor del GGUF es un tercero (mradermacher), no el desarrollador original; posibles errores de conversión no están cubiertos por el autor del modelo base.
+- Modelo marcado como "in-testing": puede presentar inestabilidad, comportamiento inconsistente o cambios sin aviso.
+- Licencia "other": es imprescindible revisar los terminos del modelo base antes de cualquier uso comercial.
+- Solo se declara soporte de ingles; el rendimiento en castellano no esta garantizado.
+- Riesgo de alucinacion inherente a los modelos generativos; no se documentan mitigaciones especificas.
+- No se publican datos de sesgos, evaluaciones de seguridad ni resultados de benchmarks.
+- Las cuantizaciones de menor tamano (IQ1, IQ2, Q2_K) degradan la calidad de forma notable; la propia model card las califica como "for the desperate" o "very low quality".
+- El repositorio pesa 311,6 GB en total; conviene descargar unicamente la cuantizacion necesaria.
+- No se confirma la disponibilidad de archivos mmproj para vision en este repositorio; se remiten al repositorio estatico.
+- La fecha de creacion del repositorio (2026) es posterior a la fecha actual de referencia habitual, lo que conviene tener en cuenta al evaluar su vigencia.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Zero-Cool-Mini-i1-GGUF
 - Modelo base: https://huggingface.co/kshitijthakkar/Zero-Cool-Mini
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Zero-Cool-Mini-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Zero-Cool-Mini-i1-GGUF
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

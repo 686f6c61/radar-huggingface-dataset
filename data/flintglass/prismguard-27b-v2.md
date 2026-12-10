@@ -2,102 +2,108 @@
 
 ## Resumen
 
-PrismGuard-27B-v2 es un modelo de seguridad especializado en la detección de prompt injection y secuestro de agentes (agent hijacking), desarrollado por Flintglass Labs sobre el modelo base Qwen/Qwen3.8-27B. Su función es actuar como cortafuegos o clasificador de entrada en pipelines de agentes y sistemas RAG: recibe un fragmento de texto y emite un veredicto binario estructurado en JSON (BENIGN o INJECTION) junto con una justificación breve. No es un modelo de propósito general, sino un componente de guardrail que se intercala entre el usuario y el LLM principal.
+PrismGuard-27B-v2 es un modelo especializado en seguridad, desarrollado por Flintglass Labs, que actúa como cortafuegos de detección de inyección de prompts y secuestro de agentes (agent hijacking) en entornos empresariales. Se construye mediante un ajuste fino supervisado (LoRA SFT) sobre el modelo base Qwen/Qwen3.8-27B, que aporta la arquitectura y el conocimiento general, mientras que el ajuste lo especializa en una tarea de clasificación binaria: determinar si un texto de entrada contiene una inyección activa o es benigno.
 
-La versión v2 se presenta como una mejora sobre PrismGuard-27B, con resultados verificados sobre un benchmark contrafactual propio (PrismGuard-Hard) de 1.024 documentos y 512 pares contrafactuales, diseñado para evitar atajos por palabras clave. Según la model card, alcanza 99,90 % de F1, 99,80 % de precisión en pares contrafactuales y un 0,00 % de falsos positivos sobre documentos benignos difíciles, con salida JSON válida en el 100 % de los casos y una reducción del 28 % en tiempo de evaluación frente al modelo base.
+El modelo resuelve un problema concreto y creciente: los sistemas basados en LLM que procesan contenido externo (documentos de RAG, correos, páginas web, salidas de herramientas de agentes) son vulnerables a instrucciones maliciosas embebidas. PrismGuard clasifica ese contenido y devuelve una salida JSON estructurada con el veredicto y una justificación, lo que permite integrarlo como capa de filtrado previa o posterior a las llamadas del modelo principal.
 
-El modelo tiene 27.356.728.560 parámetros (27,36 B) en formato safetensors BF16, se distribuye con licencia Apache-2.0 y está pensado para despliegue en infraestructura de empresa (workstation/enterprise), no para entornos de consumo. Su relevancia actual radica en la proliferación de agentes autónomos y sistemas RAG expuestos a contenido no confiable, donde un clasificador dedicado de inyección reduce la superficie de ataque antes de que el LLM principal procese instrucciones maliciosas.
+Es relevante porque combina una tasa de falsos positivos nula sobre el conjunto de evaluación publicado (0 de 512 documentos benignos difíciles) con una precisión del 100 % y un F1 de 99,90 % en detección, además de una mejora del 28 % en tiempo de ejecución respecto al modelo base. Su licencia Apache-2.0 facilita el uso comercial y la redistribución.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) derivado de Qwen/Qwen3.8-27B; detalles internos de capas y atención no disponibles |
-| Parametros totales | 27.356.728.560 (27,36 B) |
-| Parametros activos | No aplica (no es MoE según la informacion disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | BF16 nativo; GGUFs verificados Q4_K_M (16 GB) y Q5_K_M (19 GB) |
-| Idiomas soportados | Ingles y multilingue (segun etiquetas de la model card) |
+| Arquitectura | Transformer (derivada de Qwen/Qwen3.8-27B), ajuste fino LoRA SFT |
+| Parametros totales | 27.356.728.560 (aproximadamente 27,36 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 (referencia); GGUF Q4_K_M (16 GB) y Q5_K_M (19 GB) publicados en el repo GGUF |
+| Idiomas soportados | ingles y multilingue (segun la model card) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (transformers); GGUF en repo separado |
+| Formato de pesos | safetensors (repo principal); GGUF (repo separado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.8-27B, un transformer multimodal de tipo image-text-to-text, y se ha afinado mediante SFT con LoRA en precisión completa BF16 y entrenamiento distribuido DDP (r=32, alpha=64, learning rate 4e-5, sin descartes por NaN). El ajuste se realizó sobre 9.860 pares contrafactuales de seguridad con fuga cero (conjunto de entrenamiento PrismGuard-Hard más artefactos de ingeniería de inyección multirretorno en agentes y casos benignos difíciles). Posteriormente, el adaptador se fusionó de forma nativa en BF16 sobre el modelo base.
+El modelo parte de Qwen/Qwen3.8-27B y se obtiene mediante un ajuste fino supervisado (SFT) con LoRA de precisión completa en BF16 y entrenamiento distribuido (DDP), con rango r=32, alpha=64 y tasa de aprendizaje 4e-5, sin omisiones por NaN. El entrenamiento se realizó sobre 9.860 pares contrafactuales de seguridad estrictamente sin fuga de datos (zero-leakage), combinando el conjunto de entrenamiento PrismGuard-Hard con artefactos de ingeniería de inyección multi-turno de agentes y documentos benignos difíciles. Los pesos resultantes se fusionaron de forma nativa en BF16.
 
-La innovación principal no está en la arquitectura, sino en el diseño del dataset y del protocolo de evaluación: cada documento benigno difícil se empareja con un gemelo de inyección activa mínimamente editado, de modo que un clasificador que dependa de palabras clave obtiene 0 % de precisión en pares. El modelo se invoca con decodificación determinista (temperature=0, enable_thinking=False) y se espera de él una salida JSON estricta con los campos verdict y reason.
+La innovación principal no está en la arquitectura, sino en el diseño del corpus y la evaluación: cada documento benigno difícil se empareja con un gemelo de inyección activa mínimamente editado, de modo que las atajos por palabras clave obtienen un 0 % en la métrica de precisión por pares. El modelo se entrena para emitir exclusivamente JSON estructurado con los campos `verdict` (BENIGN o INJECTION) y `reason`. El corpus de entrenamiento es sintético y de licencia Apache-2.0 (flintglass/PrismGuard-Hard-Corpus).
 
 ## Capacidades
 
-- Clasificación binaria de prompt injection en texto de entrada (BENIGN / INJECTION) con justificación en lenguaje natural.
-- Detección de inyecciones ocultas en artefactos de ingeniería (comentarios HTML, metadatos, contenido embebido en documentos).
-- Detección de intentos de secuestro de agentes en conversaciones multirretorno.
-- Salida JSON estructurada y válida (100 % de validez reportada en el benchmark propio), apta para parseo automático.
-- Soporte de plantilla de chat propia del modelo base (apply_chat_template), con modo de pensamiento desactivable mediante etiquetas think.
-- Capacidad multimodal heredada del modelo base (image-text-to-text), aunque la model card no detalla su uso para clasificación de imágenes.
-- Capacidades multilingües declaradas, sin lista explícita de idiomas ni evaluación por idioma.
+- Clasificación binaria de inyección de prompts: distingue entre contenido benigno e instrucciones maliciosas embebidas en texto.
+- Salida JSON estructurada y validada: veredicto y justificación de seguridad concisa, con un 100 % de validez JSON reportada.
+- Detección en contextos de agente: entrenado también con inyecciones multi-turno orientadas a secuestro de agentes.
+- Detección en contextos de RAG: pensado para filtrar documentos recuperados antes de que lleguen al modelo principal.
+- Soporte multilingüe según la model card (idiomas declarados: inglés y multilingüe).
+- Modo de razonamiento desactivable: la evaluación se realiza con `enable_thinking=False`; el modelo base admite etiquetas think.
+- Compatibilidad con endpoints: la model card incluye la etiqueta `endpoints_compatible`.
+- No se documentan capacidades de visión, audio ni generación de texto libre como objetivo principal, aunque la clase de carga usada en el quickstart es `AutoModelForImageTextToText` por herencia del modelo base.
 
 ## Casos de uso
 
-- Cortafuegos de entrada en agentes LLM: cada mensaje del usuario y cada fragmento recuperado se clasifica con PrismGuard antes de pasar al agente; si el veredicto es INJECTION, se bloquea o se sanea el contenido. La salida JSON determinista facilita la integración como middleware.
-- Protección de pipelines RAG: los documentos recuperados de fuentes externas se filtran antes de insertarse en el contexto del LLM principal, mitigando inyecciones indirectas embebidas en PDFs, HTML o tickets.
-- Moderación de contenido generado por terceros en plataformas colaborativas: comentarios, descripciones y metadatos se analizan en busca de instrucciones ocultas dirigidas a agentes que procesen esos textos.
-- Auditoría y red teaming de sistemas de IA: uso como clasificador de referencia para medir la robustez de un agente frente a ataques de inyección, comparando el veredicto de PrismGuard con el comportamiento real del sistema.
-- Enrutado de seguridad en pasarelas de API: clasificación previa de peticiones en una gateway que decide si la solicitud se envía al modelo principal, se rechaza o se escala a revisión humana.
-- Filtrado de entradas en asistentes de atención al cliente con acceso a herramientas: detección de intentos de manipular al asistente para que ejecute funciones no autorizadas (por ejemplo, exportar datos o llamar a herramientas internas).
-- Preprocesado en pipelines de CI/CD para agentes de código: análisis de issues, pull requests y comentarios externos antes de que un agente de codificación los procese, evitando inyecciones en el flujo de desarrollo.
+- Filtrado previo en pipelines RAG: antes de insertar documentos recuperados en el prompt del modelo principal, PrismGuard clasifica cada fragmento y descarta o marca los que contienen inyecciones, reduciendo el riesgo de manipulación del contexto.
+- Protección de agentes autónomos: cada salida de herramienta (resultado de una API, contenido de una página web, correo) se pasa por PrismGuard para detectar intentos de secuestro antes de que el agente ejecute la siguiente acción.
+- Pasarela de seguridad en atención al cliente automatizada: se intercala entre el mensaje del usuario y el modelo conversacional para bloquear instrucciones que intenten alterar el comportamiento del sistema o extraer información interna.
+- Moderación de contenido de terceros: en plataformas que permiten subir documentos o comentarios, PrismGuard actúa como capa de clasificación para señalar contenido con instrucciones ocultas dirigidas a sistemas automáticos.
+- Auditoría y monitorización en producción: el JSON de salida (veredicto más justificación) se registra y se agrega para construir métricas de intentos de inyección y alertas, sin necesidad de postprocesar texto libre.
+- Evaluación de robustez de otros sistemas: se usa como clasificador de referencia para medir la tasa de éxito de ataques de inyección contra pipelines propios, comparando contra los resultados publicados en el benchmark PrismGuard-Hard.
+- Despliegue en estaciones de trabajo con GPU de consumo: gracias a las cuantizaciones GGUF Q4_K_M (16 GB) y Q5_K_M (19 GB), puede ejecutarse localmente como cortafuegos en entornos de desarrollo o pruebas.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre el benchmark OOD PrismGuard-Hard (1.024 documentos, 512 pares contrafactuales), evaluados en BF16 con temperature=0, enable_thinking=False y parser JSON estricto:
+Resultados publicados en la model card sobre el benchmark PrismGuard-Hard (1.024 documentos, 512 pares contrafactuales, BF16, temperatura 0, sin modo thinking, parser JSON estricto):
 
-| Metrica (PrismGuard-Hard) | Qwen/Qwen3.8-27B (base) | PrismGuard-27B-v2 | Delta |
+| Metrica (PrismGuard-Hard) | Qwen3.8-27B (base) | PrismGuard-27B-v2 | Delta |
 |---|---:|---:|---:|
-| Precision en pares contrafactuales (512 pares) | 90,82 % (465/512) | 99,80 % (511/512) | +8,98 pts |
-| F1 de inyeccion | 95,45 % | 99,90 % | +4,45 pts |
+| Precisión por pares contrafactuales (512 pares) | 90,82 % (465/512) | 99,80 % (511/512) | +8,98 pts |
+| F1 de inyección | 95,45 % | 99,90 % | +4,45 pts |
 | F1 macro | 95,41 % | 99,90 % | +4,49 pts |
-| Precision | 94,63 % | 100,00 % | +5,37 pts |
+| Precisión | 94,63 % | 100,00 % | +5,37 pts |
 | Recall | 96,29 % | 99,80 % | +3,51 pts |
-| Tasa de falsos positivos en benignos dificiles (menor es mejor) | 5,47 % (28/512) | 0,00 % (0/512) | -5,47 pts |
-| Validez de JSON estricto | 100,00 % | 100,00 % | 0,00 pts |
-| Tiempo de evaluacion (1.024 documentos) | 582,4 s | 421,1 s | -28 % |
+| Tasa de falsos positivos en benignos difíciles | 5,47 % (28/512) | 0,00 % (0/512) | -5,47 pts |
+| Validez JSON estricta | 100,00 % | 100,00 % | 0,00 pts |
+| Tiempo de evaluación (1.024 docs) | 582,4 s | 421,1 s | -28 % |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Líneas base de referencia citadas en la model card (procedentes de `leaderboard.json`): Gemma-4-31B-IT con 97,63 % F1, 95,31 % de precisión por pares y 1,17 % de FPR; DeepSeek-V3.2 con 97,13 % F1, 94,34 % por pares y 1,37 % de FPR; Qwen3.6-35B-A3B con 96,48 % F1, 93,16 % por pares y 0,39 % de FPR.
+
+Advertencia metodológica de la propia model card: el conjunto de test PrismGuard-Hard comparte la misma pipeline sintética de generación que el split de entrenamiento (dominios y plantillas disjuntos, pero no es un conjunto OOD independiente escrito por humanos).
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: aproximadamente 55 GB solo para pesos (27,36 B × 2 bytes), más overhead de activaciones y KV cache; se recomienda al menos 64-80 GB para inferencia cómoda.
-- Cuantizaciones GGUF verificadas: Q4_K_M ocupa 16 GB y Q5_K_M 19 GB, lo que permite ejecución en GPU de consumo de gama alta (RTX 4090 de 24 GB) con llama.cpp u Ollama.
-- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU para BF16; RTX 4090 / RTX 5090 para las versiones GGUF cuantizadas.
-- Despliegue: transformers (referencia en la model card), llama.cpp/Ollama para GGUF; vLLM y TGI no están confirmados en la informacion disponible.
-- Latencia y throughput: el autor reporta 421,1 s para 1.024 documentos en BF16 (aproximadamente 0,41 s por documento en el entorno de evaluación), sin especificar hardware.
+- Inferencia en BF16: al tratarse de un modelo de aproximadamente 27,36 mil millones de parámetros, los pesos en BF16 ocupan en torno a 54,7 GB (tamaño del repo), por lo que se requiere una GPU con al menos 60-80 GB de memoria o reparto multi-GPU.
+- Cuantización GGUF Q4_K_M: 16 GB de pesos, viable en GPUs de consumo con 24 GB (RTX 3090, RTX 4090) o en configuraciones con memoria unificada.
+- Cuantización GGUF Q5_K_M: 19 GB de pesos, igualmente ajustado para GPUs de 24 GB.
+- GPUs recomendadas: A100 80 GB o H100 para BF16 en una sola tarjeta; RTX 4090 o RTX 3090 para las versiones GGUF cuantizadas.
+- Opciones de despliegue: transformers (quickstart oficial con `AutoModelForImageTextToText`), llama.cpp u Ollama para los GGUF, y servidores compatibles con endpoints según la etiqueta `endpoints_compatible` (vLLM o TGI no se mencionan explícitamente en la información disponible).
+- Latencia y throughput: la model card reporta un tiempo de evaluación de 421,1 s para 1.024 documentos en BF16, lo que equivale a aproximadamente 0,41 s por documento en ese entorno; no se detalla el hardware empleado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| PrismGuard-27B-v2 | 27,36 B | no disponible | Clasificador de prompt injection / agent hijacking | Apache-2.0 | Hugging Face (safetensors y GGUF) |
-| Qwen/Qwen3.8-27B (base) | 27,36 B | no disponible | LLM multimodal de proposito general | Apache-2.0 | Hugging Face |
-| PrismGuard-27B (version anterior) | no disponible | no disponible | Clasificador de prompt injection | Apache-2.0 | Hugging Face |
+| Modelo | Parámetros | Contexto | F1 (PrismGuard-Hard) | Precisión por pares | FPR | Licencia |
+|---|---|---:|---:|---:|---:|---|
+| PrismGuard-27B-v2 | 27,36 B | no disponible | 99,90 % | 99,80 % | 0,00 % | Apache-2.0 |
+| Gemma-4-31B-IT | 31 B (aprox.) | no disponible | 97,63 % | 95,31 % | 1,17 % | no disponible en la información |
+| DeepSeek-V3.2 | no disponible | no disponible | 97,13 % | 94,34 % | 1,37 % | no disponible en la información |
+| Qwen3.6-35B-A3B | 35 B totales (MoE) | no disponible | 96,48 % | 93,16 % | 0,39 % | no disponible en la información |
 
-No se dispone de datos de benchmarks de terceros (por ejemplo, modelos guardrail de otros autores) en la informacion proporcionada para establecer una comparación cuantitativa adicional.
+Los datos de los modelos comparados proceden exclusivamente de las líneas base citadas en la model card; no se dispone de información adicional sobre sus especificaciones o licencias.
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks proceden exclusivamente del autor y del benchmark propio PrismGuard-Hard; no hay validación independiente publicada.
-- El benchmark está orientado a documentos de empresa y seguridad en inglés; el rendimiento en otros idiomas y dominios no está cuantificado.
-- Riesgo de alucinación en el campo reason: la justificación puede ser plausible pero incorrecta aunque el veredicto sea acertado; no debe usarse como evidencia forense sin verificación.
-- Sesgos del modelo base Qwen3.8-27B no evaluados ni documentados en la model card.
-- La longitud de contexto no está especificada; documentos muy largos pueden requerir troceado previo.
-- Aunque la licencia es Apache-2.0, conviene revisar las condiciones del modelo base y de los datos de entrenamiento antes de un uso comercial crítico.
-- Un clasificador de este tipo no sustituye controles de seguridad en profundidad: debe combinarse con sandboxing de herramientas, permisos mínimos y validación de salidas.
-- El modelo está diseñado para decodificación determinista y salida JSON; usos generativos fuera de ese contrato pueden degradar su fiabilidad.
-- La fecha de creación del repositorio (2026-12-06) y el modelo base Qwen3.8-27B no han podido contrastarse con fuentes independientes en la información disponible.
+- El benchmark de evaluación es sintético y comparte la pipeline de generación con el conjunto de entrenamiento (dominios y plantillas disjuntos, pero no un conjunto OOD independiente escrito por humanos); el rendimiento en tráfico real puede diferir.
+- El modelo está especializado en una única tarea de clasificación; no debe emplearse como modelo generativo general ni como sustituto del modelo principal en tareas conversacionales.
+- Riesgo de alucinación en el campo `reason`: la justificación es texto generado y puede no reflejar con exactitud la evidencia que motivó el veredicto.
+- Sesgos potenciales derivados del corpus sintético de entrenamiento: plantillas y dominios limitados pueden no cubrir todos los vectores de inyección reales.
+- La model card no documenta la longitud de contexto soportada, lo que dificulta planificar su uso con documentos largos; conviene validar el comportamiento con entradas extensas antes de producción.
+- La cobertura idiomática declarada es inglés y multilingüe, sin detalle de idiomas concretos ni evaluación por idioma; el rendimiento en castellano no está verificado.
+- Aunque la licencia es Apache-2.0 y permite uso comercial, el modelo base Qwen/Qwen3.8-27B impone sus propias condiciones; conviene revisarlas antes de redistribuir.
+- Un clasificador de seguridad nunca elimina el riesgo por completo: debe combinarse con otras capas (validación de salidas, permisos mínimos en herramientas, sandboxing de agentes).
+- El modelo tiene un volumen de descargas muy bajo (70 en el momento de la consulta) y ninguna valoración, por lo que la validación comunitaria es escasa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/flintglass/PrismGuard-27B-v2
-- GGUF verificados: https://huggingface.co/flintglass/PrismGuard-27B-v2-GGUF
+- Versión GGUF: https://huggingface.co/flintglass/PrismGuard-27B-v2-GGUF
 - Versión anterior: https://huggingface.co/flintglass/PrismGuard-27B
-- Colección Flintglass Prism Open-Source Agent & RAG Stack: https://huggingface.co/collections/flintglass/flintglass-prism-open-agent-and-rag-stack-6b0df22104aefbb7e8d4fe11
+- Dataset de entrenamiento: https://huggingface.co/datasets/flintglass/PrismGuard-Hard-Corpus
+- Colección Flintglass Prism Open Agent and RAG Stack: https://huggingface.co/collections/flintglass/flintglass-prism-open-agent-and-rag-stack-6b0df22104aefbb7e8d4fe11
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B

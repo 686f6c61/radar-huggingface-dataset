@@ -2,96 +2,96 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Japanese-QLoRA es un adaptador LoRA experimental publicado por HanaLLM sobre el modelo base Qwen/Qwen4-35B-A3B. Su objetivo no es mejorar la inteligencia del modelo, sino la naturalidad de la expresion en japones mediante una tecnica que el autor denomina "editorial distillation": el modelo base genera respuestas y un modelo docente (Gemma 4 31B IT QAT Q4_0) reescribe unicamente la forma linguistica, preservando hechos, logica, numeros y codigo. El resultado es un adaptador PEFT de 14,25 millones de parametros entrenables que se distribuye de forma independiente, sin pesos fusionados.
+Qwen4-35B-A3B-Japanese-QLoRA v0.2 es un adaptador LoRA (entrenado con QLoRA) desarrollado por HanaLLM que se aplica sobre el modelo base Qwen/Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE). Su objetivo concreto es doble: mejorar la naturalidad del japones generado por el modelo base y reducir la mezcla de idiomas (language mixing), es decir, la aparicion de palabras en chino o ingles dentro de respuestas en japones. El adaptador no modifica el modelo base completo, sino que se carga como capa adicional sobre el, lo que reduce drasticamente los requisitos de almacenamiento y permite distribuir el ajuste en un fichero de apenas 0,2 GB.
 
-El adaptador se entrena con QLoRA de solo atencion sobre el backbone de texto del modelo base, dejando congelados el router MoE, los expertos enrutados (en NF4), los expertos compartidos, el encoder de vision y el cabezal MTP. Se trata de una version piloto (v0.1 Experimental, checkpoint epoch_2) pensada para evaluacion, no para produccion. El conjunto de datos es muy reducido: 338 ejemplos adoptados (303 de entrenamiento, 35 de validacion) con 238.982 tokens en total.
+El adaptador se ha entrenado unicamente sobre los pesos de atencion mediante QLoRA con rango 16 y alpha 32. Los datos de entrenamiento consisten en respuestas del modelo base que fueron corregidas estilisticamente por Gemma 4 31B IT, manteniendo el contenido pero puliendo la expresion en japones. Segun la model card, esto reduce la proporcion de respuestas en japones con palabras de otros idiomas del 21,4 % al 7,3 %, manteniendo e incluso mejorando ligeramente la tasa de acierto en un conjunto de 215 preguntas (del 97,2 % al 98,1 %).
 
-La relevancia de esta ficha es doble: por un lado, documenta un caso de adaptacion linguistica de bajo coste (entrenamiento en una sola RTX 5090 en menos de tres horas); por otro, sirve como ejemplo de publicacion de adaptadores PEFT con advertencias explicitas sobre lo que la mejora de perplejidad no implica. El modelo base Qwen4-35B-A3B es un MoE con atencion hibrida (Gated DeltaNet y Qwen Sparse Attention) y un encoder de vision, aunque el adaptador solo afecta al backbone de texto.
+Es relevante para desarrolladores que despliegan Qwen4-35B-A3B en productos orientados al mercado japones y necesitan respuestas mas naturales sin reentrenar el modelo completo. Se distribuye en dos formatos: adaptador PEFT para transformers y un fichero GGUF F16 de 40 MB para su uso con llama.cpp mediante el flag `--lora`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre backbone de texto de Qwen4MoeForCausalLM (MoE con atencion hibrida Gated DeltaNet + Qwen Sparse Attention) |
-| Parametros totales | 14.254.080 parametros entrenables (~14,25 M) en 260 tensores LoRA; el modelo base no se incluye en el repo |
-| Parametros activos | No disponible (dato del adaptador; el modelo base es MoE A3B, pero no se detalla el reparto activo) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | El adaptador se distribuye en safetensors PEFT; el base se entrena con expertos enrutados en 4-bit NF4; no se publican GGUF ni otras cuantizaciones del adaptador |
-| Idiomas soportados | Japones (ja), ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA, libreria peft) |
+| Arquitectura | LoRA (QLoRA) sobre transformer MoE Qwen4-35B-A3B; solo se entrenan pesos de atencion |
+| Parametros totales | 20.152.320 (parametros del adaptador, segun safetensors); el modelo base tiene 35B totales |
+| Parametros activos | no disponible (el modelo base es MoE A3B, aproximadamente 3B activos por token, segun nomenclatura) |
+| Longitud de contexto | no disponible para el adaptador; el ejemplo de llama.cpp usa `-c 32768` |
+| Tipos de cuantizacion | Adaptador en safetensors (BF16/F16) y GGUF F16; el modelo base admite cuantizaciones tipo UD-Q4_K_M de Unsloth |
+| Idiomas soportados | japones (ja), ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (PEFT), GGUF (F16, para llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica mediante QLoRA de solo atencion sobre el backbone de texto del modelo base. Los modulos entrenables son los de Gated DeltaNet (`in_proj_qkv`, `in_proj_z`, `out_proj` dentro de `linear_attn`) y los de Qwen Sparse Attention (`q_proj`, `k_proj`, `v_proj`, `o_proj` dentro de `self_attn`). Permanecen congelados el router MoE (`mlp.gate`), los expertos enrutados (almacenados en 4-bit NF4), los expertos compartidos, el modulo de embedding N-gram por capa (PLE, offloaded a RAM de CPU en BF16, ~38,15 GiB), las hyper-connections, `embed_tokens`, `lm_head`, el cabezal MTP y el encoder de vision.
+El adaptador es un LoRA de rango 16 y alpha 32 aplicado exclusivamente a las matrices de atencion del modelo base Qwen4-35B-A3B, que es un transformer con arquitectura de mezcla de expertos. El entrenamiento se realizo con QLoRA, es decir, con el modelo base cuantizado en baja precision durante el ajuste para reducir el consumo de memoria. No se ajustan las capas MLP ni los expertos, lo que limita el alcance del cambio a la forma en que el modelo atiende y combina informacion, no a su conocimiento factual.
 
-La configuracion de entrenamiento usa r=16, lora_alpha=32, lora_dropout=0,05, optimizador PagedAdamW8bit con weight_decay=0,01, tasa de aprendizaje 1e-4 con decaimiento coseno y 10% de warmup, batch efectivo de 8 (batch_size=1, grad_accum=8), 3 epocas y 114 pasos de optimizador, con checkpoint epoch_2 seleccionado de forma provisional. Se ejecuto en una unica NVIDIA GeForce RTX 5090 (32 GB VRAM) con 128 GB de RAM en Windows 11, en aproximadamente 2 h 40 min, con pico de 26,40 GiB de VRAM y 41,21 GiB de RAM, sin OOM ni pasos no finitos.
-
-La innovacion metodologica es la "editorial distillation": el alumno (Qwen4-35B-A3B con razonamiento desactivado) responde primero a prompts japoneses nuevos en dominios diversos (roleplay multi-turno, conversacion diaria, ciencia y tecnologia, explicaciones especializadas, logica y codigo, matices del japones); despues el docente (Gemma 4 31B IT QAT Q4_0 con razonamiento activado) recibe el system prompt y el historial y reescribe solo la expresion japonesa (lexico, colocaciones, pragmatica, flujo de frases y parrafos), preservando hechos, logica, numeros, codigo, matematicas y tono de personaje. Una validacion programatica descarta muestras con numeros eliminados, codigo alterado, matematicas perdidas o kanji fuera de CP932, y normaliza flechas y simbolos LaTeX espurios a Unicode. El dataset final tiene 338 ejemplos (303 train, 35 val, split estratificado 90/10), 238.982 tokens totales y 197.638 tokens con perdida activa (media 707,0, maximo 2.027). El desglose por categoria es: rp 107 ejemplos / 11.934 tokens, daily 106 / 46.822, nuance_ja 69 / 69.219, science_tech 31 / 34.108, specialist 19 / 28.472 y logic_code 6 / 7.083. Se usa la plantilla de chat oficial de Qwen4 sin thinking (`enable_thinking=False`), con mascara -100 en sistema, usuario y turnos previos, calculando la perdida solo sobre la respuesta final del asistente.
+Los datos de entrenamiento no son un corpus japones independiente, sino respuestas generadas por el propio modelo base que fueron revisadas y reescritas por Gemma 4 31B IT. Segun la model card, Gemma solo corrige la formulacion, no el contenido, de modo que el adaptador aprende estilo y seleccion lexica en japones mas que nueva informacion. La evaluacion se realizo sobre un conjunto propio de 273 preguntas, con pensamiento activado (etiquetas think), cinco semillas y el GGUF fusionado en UD-Q4_K_M. La prueba de naturalidad se hizo con 30 preguntas, una semilla y un unico evaluador humano, con resultado de 26 victorias, 1 derrota y 3 empates frente al modelo base. No se documenta el numero de tokens de entrenamiento ni la composicion exacta del dataset.
 
 ## Capacidades
 
-- Generacion de texto en japones e ingles sobre el modelo base Qwen4-35B-A3B.
-- Mejora de naturalidad en japones: seleccion lexica, colocaciones, pragmatica y flujo de frases y parrafos, segun la metodologia de destilacion editorial.
-- Conversacion multi-turno y roleplay con tono de personaje preservado (categoria rp del dataset).
-- Conversacion cotidiana y explicaciones tecnicas o especializadas en japones.
-- Razonamiento logico y generacion de codigo, aunque con solo 6 ejemplos de entrenamiento en la categoria logic_code.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada para el adaptador (depende del modelo base).
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada para el adaptador.
-- Capacidades multilingues limitadas a ja y en segun los metadatos; el adaptador no entrena otros idiomas.
-- Vision: el encoder de vision del modelo base queda congelado y excluido del adaptador; no se documenta su uso.
-- Modo thinking: el adaptador se entrena con la plantilla sin thinking (`enable_thinking=False`); no se documenta soporte de modo thinking en el adaptador.
+- Generacion de texto en japones con menor incidencia de palabras en chino o ingles que el modelo base.
+- Razonamiento y respuesta a preguntas en japones, con modo de pensamiento (etiquetas think) heredado del modelo base.
+- Conversacion multi-turno en japones e ingles.
+- Generacion de codigo y matematicas heredada del modelo base Qwen4-35B-A3B (no evaluada especificamente en el adaptador).
+- Soporte de tool calling y function calling heredado del modelo base (no verificado en el adaptador).
+- Capacidades de agente y razonamiento multi-paso heredadas del modelo base (no verificadas en el adaptador).
+- Capacidades multilingues limitadas a japones e ingles segun los metadatos; el adaptador esta disenado para reforzar el japones.
 
 ## Casos de uso
 
-- Localizacion y pulido de textos japoneses: el adaptador reescribe respuestas generadas por el modelo base para mejorar lexico, colocaciones y pragmatica, util en pipelines de traduccion o redaccion asistida donde se parte de un borrador y se busca naturalidad nativa.
-- Asistentes conversacionales en japones: gracias al entrenamiento en dialogos multi-turno con persona (categoria rp, 107 ejemplos), puede mantener conversaciones con tono consistente en escenarios de atencion al cliente o acompanamiento, siempre que se valide la calidad en produccion.
-- Generacion de contenido editorial en japones: articulos, explicaciones y material divulgativo donde importa el registro y el flujo de parrafos, con la advertencia de que la mejora es estilistica y no de conocimiento.
-- Prototipado de adaptadores linguisticos de bajo coste: sirve como referencia reproducible para equipos que quieran adaptar un MoE grande a un idioma concreto usando una sola GPU consumer (RTX 5090, 32 GB) y QLoRA.
-- Investigacion en destilacion editorial: el diseno alumno-docente con validacion programatica (preservacion de numeros, codigo y matematicas) es un caso de estudio para experimentos de reescritura controlada.
-- Evaluacion de naturalidad frente a perplejidad: util para laboratorios que quieran contrastar metricas de PPL con juicios humanos en japones, dado que el autor advierte explicitamente que la reduccion de PPL no implica mejora de inteligencia.
-- Base para experimentos de matices del japones: la categoria nuance_ja (69 ejemplos, 69.219 tokens con perdida) concentra el mayor volumen de tokens y puede servir de punto de partida para estudiar pragmatica y estilo.
+- Atencion al cliente en japones: el adaptador reduce la mezcla de idiomas en respuestas conversacionales, lo que evita que un usuario japones reciba terminos en chino o ingles inesperados en un chat de soporte. Se desplegaria sobre el modelo base con llama.cpp y `--lora`.
+- Generacion de contenido editorial en japones: para redaccion de articulos, descripciones de producto o correos, donde la naturalidad estilistica es prioritaria y el contenido lo aporta el modelo base.
+- Asistentes virtuales para el mercado japones: integrado en un backend con transformers y PEFT, o en llama.cpp para entornos con recursos limitados, manteniendo el contexto de conversacion de hasta 32 768 tokens en el ejemplo documentado.
+- Traduccion y localizacion asistida: como capa de pulido sobre el modelo base para que las salidas en japones sean mas idiomaticas antes de una revision humana.
+- Sistemas de documentacion tecnica en japones: generacion de explicaciones y resumenes donde la terminologia debe mantenerse coherente y sin injertos de otros idiomas.
+- Prototipado rapido en equipos con GPU de consumo: al ser un adaptador de 0,2 GB sobre un GGUF cuantizado, permite experimentar con japones de calidad sin servir el modelo completo en BF16 (que requiere mas de 100 GiB de memoria segun la model card).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una evaluacion con metricas legibles por maquina y una reduccion de perplejidad (PPL) en un corpus reservado, pero los valores concretos no se incluyen en la informacion proporcionada. El autor advierte que la mejora de PPL no implica mejora de inteligencia, precision factual ni capacidad de razonamiento.
+Datos publicados por el autor en la model card, sobre un conjunto propio de 273 preguntas (215 para tasa de acierto), pensamiento activado, cinco semillas, GGUF UD-Q4_K_M fusionado:
+
+| Metrica | Base | v0.2 |
+|---|---|---|
+| Respuestas en japones con palabras de otros idiomas | 21,4 % | 7,3 % |
+| Tasa de acierto (215 preguntas) | 97,2 % | 98,1 % |
+| Naturalidad del japones (30 preguntas, 1 evaluador) | — | 26 victorias, 1 derrota, 3 empates |
+
+No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador en si ocupa 0,1 GB en el repositorio; el coste real lo determina el modelo base Qwen4-35B-A3B.
-- VRAM estimada para inferencia del modelo base: no disponible en la informacion proporcionada; el entrenamiento del adaptador uso 26,40 GiB de pico en una RTX 5090 con expertos enrutados en NF4 y PLE offloaded a RAM.
-- GPU recomendadas: no disponibles de forma explicita; el entrenamiento se realizo en una NVIDIA GeForce RTX 5090 (32 GB). Para el modelo base completo se requeriria hardware de mayor capacidad, no detallado.
-- Cabe en GPU consumer: el entrenamiento QLoRA cupo en una RTX 5090; la inferencia del base completo no esta documentada.
-- Opciones de despliegue: el adaptador es PEFT y se carga con la libreria peft sobre transformers; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- El adaptador en si ocupa 0,2 GB (safetensors) o 40 MB (GGUF F16); el coste real lo determina el modelo base.
+- Carga en BF16 con transformers: la model card indica que se necesitan mas de 100 GiB de memoria, por lo que requiere multiples GPU de gran capacidad (A100 80 GB, H100 80 GB) o configuraciones con offload.
+- Despliegue recomendado en llama.cpp con el GGUF del modelo base cuantizado (por ejemplo, UD-Q4_K_M de Unsloth) y `--lora`; el autor solo verifico ejecucion en CPU con llama.cpp b12973 y b13069.
+- No se ha verificado el uso en GPU, con MTP, con otras cuantizaciones, ni en LM Studio u Ollama.
+- VRAM estimada para el modelo base cuantizado: no disponible en la informacion proporcionada.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Japanese-QLoRA (este) | 14,25 M entrenables (adaptador sobre base MoE) | No disponible | Sin benchmarks publicados; mejora de PPL no cuantificada en la informacion | Apache 2.0 | Hugging Face, 0 descargas, 0 likes |
-| Qwen/Qwen4-35B-A3B (base) | No disponible en detalle (MoE A3B) | No disponible | No disponible | Apache 2.0 | Hugging Face |
-| google/gemma-4-31B-it (docente) | 31B (segun nombre) | No disponible | No disponible | Apache 2.0 | Hugging Face |
-| lmstudio-community/gemma-4-31B-it-QAT-GGUF (docente cuantizado) | 31B (segun nombre), Q4_0 | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-Japanese-QLoRA (este) | 35B base (adaptador de 20,1M) | no disponible (ejemplo a 32 768) | Ajuste LoRA para japones y reduccion de mezcla de idiomas | Apache-2.0 | Hugging Face, GGUF y PEFT |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales, MoE A3B | no disponible | Modelo generalista sin ajuste japones | Apache-2.0 | Hugging Face |
+| Gemma 4 31B IT | 31B | no disponible | Modelo instruct generalista usado como corrector estilistico | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos con otras alternativas de ajuste japones en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Version experimental (v0.1 Experimental, checkpoint epoch_2 provisional): no apta para produccion sin validacion adicional.
-- La reduccion de PPL en un corpus reservado no implica mejora de inteligencia, precision factual ni razonamiento; el autor lo advierte de forma explicita.
-- Dataset muy pequeno (338 ejemplos, 303 de entrenamiento) y desequilibrado: solo 6 ejemplos de logica y codigo, lo que limita la mejora en esas areas.
-- Riesgo de alucinacion heredado del modelo base; el adaptador no lo corrige y solo reescribe la forma.
-- Idiomas limitados a japones e ingles; no se entrena ni evalua en castellano ni en otros idiomas.
-- El adaptador no incluye pesos fusionados, Loop Adapter, LangGuard ni packs de personaje; requiere cargar el modelo base por separado.
-- Componentes congelados (router MoE, expertos, vision, MTP) no se adaptan; el encoder de vision no se entrena.
-- Entrenado con plantilla sin thinking; el comportamiento con modo thinking no esta documentado.
-- Licencia Apache 2.0 permite uso comercial, pero las advertencias del autor sobre calidad experimental deben tenerse en cuenta en cualquier despliegue.
-- Sin descargas ni likes en el momento de la consulta; sin validacion externa conocida.
+- La mezcla de idiomas se reduce pero no desaparece: segun el autor, la tasa baja al 7,3 %, no a cero.
+- El adaptador solo se entrena sobre pesos de atencion; no aporta conocimiento nuevo ni corrige errores factuales del modelo base.
+- La evaluacion se realizo con un conjunto propio de 273 preguntas, cinco semillas y un unico evaluador humano para la naturalidad, por lo que los resultados tienen sesgo de autoria y baja potencia estadistica.
+- Solo se verifico en CPU con llama.cpp b12973 y b13069 y con el GGUF UD-Q4_K_M de Unsloth anterior a la actualizacion MTP del 2026-12-07; GPU, otras cuantizaciones y otros runners no estan probados.
+- No se debe aplicar el LoRA sobre pesos ya cuantizados y recuantizar: se perderia la diferencia aprendida.
+- El modelo base debe ser exactamente Qwen/Qwen4-35B-A3B; no es compatible con otros modelos.
+- El autor no garantiza mantenimiento, soporte tecnico ni actualizaciones de compatibilidad.
+- Licencia Apache-2.0 tanto para el adaptador como para el modelo base y Gemma 4 31B IT, lo que permite uso comercial, pero conviene verificar las condiciones del modelo base en produccion.
+- Riesgo de alucinacion heredado del modelo base, no mitigado por el adaptador.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/HanaLLM/Qwen4-35B-A3B-Japanese-QLoRA
+- Modelo en Hugging Face: https://huggingface.co/HanaLLM/Qwen4-35B-A3B-Japanese-QLoRA
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Modelo docente (upstream): https://huggingface.co/google/gemma-4-31B-it
-- Modelo docente cuantizado (GGUF QAT): https://huggingface.co/lmstudio-community/gemma-4-31B-it-QAT-GGUF
+- Modelo corrector estilistico: https://huggingface.co/google/gemma-4-31B-it
+- GGUF del modelo base (Unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF

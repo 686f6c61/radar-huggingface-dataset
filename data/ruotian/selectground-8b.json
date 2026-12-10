@@ -47,31 +47,5 @@
   "renamed_to": "ruotian/ConClick-8B",
   "renamed_at": "2026-11-13T07:49:26.680Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "SelectGround-8B API & Inference Endpoint | FriendliAI",
-      "url": "https://friendli.ai/models/ruotian/SelectGround-8B",
-      "snippet": "Run SelectGround-8B with FriendliAI inference. SelectGround-8B maps a screenshot and a natural-language instruction to one click point."
-    },
-    {
-      "title": "ruotianluo (Ruotian (RT) Luo) · GitHub",
-      "url": "https://github.com/ruotianluo/",
-      "snippet": "Waymo Perception SWE. Phd graduate from TTIC. ruotianluo has 115 repositories available. Follow their code on GitHub."
-    },
-    {
-      "title": "Best 8B Parameter Models in 2026 — Small Models, Big Results",
-      "url": "https://www.aimadetools.com/blog/best-8b-parameter-models-2026/",
-      "snippet": "The best ~8B parameter AI models you can run on any laptop. Compared on quality, speed, RAM usage, and best use cases. All runnable via Ollama."
-    },
-    {
-      "title": "fdtn-ai/Foundation-Sec-8B-Instruct · Hugging Face",
-      "url": "https://huggingface.co/fdtn-ai/Foundation-Sec-8B-Instruct",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "The 8B Parameter Reality Check: When to Use Small Models and When to ...",
-      "url": "https://moto-westai.github.io/blog/2026/02/23/8b-parameter-reality-check/",
-      "snippet": "The Agentic Threshold This is the one that matters most if you are building AI agents. If your system loops, uses tools, reads its own memory, and makes autonomous decisions, 8B is a dangerous baseline. Agentic loops require a model to accurately assess whether a task is complete — and to recognize its own failure states."
-    }
-  ]
+  "sources": []
 }

@@ -2,91 +2,94 @@
 
 ## Resumen
 
-Murmel Flash M v7 es un modelo de reconocimiento automático del habla (ASR) desarrollado por The AI Factory BV, publicado bajo el identificador `theaifactorybv/murmel-flash-m-v7`. Está construido sobre una arquitectura FastConformer con cabecera CTC y está especializado en la transcripción de audio en neerlandés (nl) e inglés (en), con soporte para puntuación automática y marcas de tiempo. El modelo cuenta con aproximadamente 128 millones de parámetros, lo que lo sitúa en el segmento de tamaño medio dentro de los sistemas ASR modernos, y se distribuye en formato safetensors con un repositorio de 1,6 GB.
+Murmel Flash M v7 es un modelo de reconocimiento automático del habla (ASR) desarrollado por The AI Factory BV, diseñado específicamente para transcripción de audio en neerlandés e inglés. Se basa en la arquitectura FastConformer con decodificación CTC, una combinación ampliamente validada en la familia NVIDIA NeMo que prioriza la eficiencia computacional frente a los modelos basados en atención completa. El modelo incorpora funcionalidades adicionales como puntuación automática y marcas temporales por token, lo que lo hace adecuado para pipelines de transcripción que necesitan segmentación precisa.
 
-La relevancia de este modelo radica en su enfoque específico hacia el neerlandés, un idioma con menor representación en los grandes sistemas ASR multilingües, combinado con una licencia comercial propia (`murmel-commercial`) y un acceso restringido que requiere aceptar condiciones en Hugging Face. El modelo emplea una librería propia (`murmel-flash`) y no sigue los pipelines estándar de Transformers, lo que condiciona su integración en producción.
+Con aproximadamente 128 millones de parámetros, se sitúa en la gama media de los modelos ASR, lo que permite su despliegue en hardware modesto sin sacrificar demasiada precisión. Su enfoque bilingüe nl/en responde a la necesidad del mercado neerlandés, donde la mayoría de modelos ASR comerciales cubren inglés pero descuidan el neerlandés o lo tratan como idioma secundario. La licencia propietaria murmel-flash-licence-1.0 y el acceso restringido en Hugging Face indican un modelo pensado para uso controlado, probablemente con fines comerciales bajo condiciones específicas.
 
-La información pública disponible es limitada: no se han publicado resultados de benchmarks, detalles del dataset de entrenamiento ni especificaciones completas de contexto o cuantización en la ficha de Hugging Face. Esta ficha recoge exclusivamente los datos verificables y marca explícitamente como "no disponible" todo aquello que no se ha publicado.
+El modelo se distribuye en formato safetensors con un tamaño de repositorio de 2,1 GB, e incluye una librería propia (`murmel-flash`) para su carga e inferencia, lo que sugiere un ecosistema cerrado en lugar de integración directa con transformers o NeMo estándar. Su relevancia actual radica en cubrir el nicho del ASR neerlandés de calidad con un modelo compacto y con funcionalidades de producción como puntuación y timestamps integrados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer con cabecera CTC (según tags del modelo) |
+| Arquitectura | FastConformer con decodificación CTC |
 | Parametros totales | 127.936.002 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Neerlandés (nl), inglés (en) |
-| Licencia | murmel-commercial (licencia propia, acceso restringido) |
+| Idiomas soportados | neerlandés (nl), inglés (en) |
+| Licencia | murmel-flash-licence-1.0 (propietaria, acceso restringido) |
 | Formato de pesos | safetensors |
+| Pipeline | automatic-speech-recognition |
+| Tamaño del repositorio | 2,1 GB |
 | Librería | murmel-flash |
-| Tarea | automatic-speech-recognition (ASR) |
-| Tamaño del repositorio | 1,6 GB |
+| Acceso | restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura FastConformer, una variante eficiente del Conformer que reduce el coste computacional mediante subsampling convolucional y atención por bloques, y que se ha consolidado como referencia en ASR de NVIDIA NeMo. La cabecera es CTC (Connectionist Temporal Classification), lo que permite decodificación sin alineamiento explícito y facilita la generación de marcas de tiempo a nivel de carácter o token. Los tags indican soporte de puntuación automática y timestamps como capacidades integradas del modelo.
+FastConformer es una variante del Transformer Conformer que sustituye parte de los bloques de auto-atención por capas de atención con subsampling, reduciendo el coste cuadrático de la atención sobre secuencias de audio largas. Esta arquitectura fue popularizada por NVIDIA NeMo y se ha convertido en un estándar de facto para ASR eficiente. La decodificación CTC (Connectionist Temporal Classification) evita la necesidad de un decodificador autorregresivo, lo que simplifica la inferencia y reduce la latencia, a costa de no modelar explícitamente dependencias lingüísticas complejas.
 
-No se ha publicado información sobre el volumen de datos de entrenamiento, la composición del dataset, el uso de técnicas de aumento de datos, ni si se aplicaron procesos de ajuste fino supervisado o destilación. Tampoco se detalla si el modelo incorpora decodificación especulativa, atención lineal u otras optimizaciones de inferencia. La librería `murmel-flash` sugiere un stack propietario de inferencia, distinto de los ecosistemas estándar como `transformers` o `NeMo`.
+El modelo incorpora cabeceras adicionales para puntuación y marcas temporales a nivel de token, funcionalidades que en muchos pipelines ASR se resuelven con modelos auxiliares separados. No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de ajuste fino como RLHF o DPO (poco habituales en ASR). Tampoco se detalla si el entrenamiento usó datos sintéticos, augmentación de audio o datasets propietarios. La etiqueta `attention` en los tags sugiere que el modelo combina mecanismos de atención con CTC, probablemente en una configuración híbrida.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en neerlandés e inglés.
-- Transcripción con puntuación automática.
-- Generación de marcas de tiempo (timestamps) alineadas con el audio.
-- Decodificación CTC, adecuada para streaming y procesamiento por lotes.
-- Manejo de audio de entrada en formato estándar (la ficha no detalla el sample rate ni el preprocesado exacto).
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multimodales más allá del audio.
-- No se documenta modo "thinking" ni salidas estructuradas.
+- Transcripción de voz a texto en neerlandés e inglés.
+- Reconocimiento automático del habla con decodificación CTC.
+- Puntuación automática del texto transcrito.
+- Marcas temporales (timestamps) a nivel de token.
+- Procesamiento de audio de entrada con arquitectura FastConformer.
+- Soporte bilingüe nl/en, presumiblemente con detección o especificación de idioma.
+- No se ha documentado soporte de tool calling, agentes, visión ni audio más allá del ASR.
+- No se ha documentado modo de razonamiento (thinking) ni capacidades multimodales.
 
 ## Casos de uso
 
-- Transcripción de reuniones corporativas en neerlandés: el modelo genera texto con puntuación y timestamps, lo que permite indexar actas y buscar fragmentos por minuto dentro de una grabación.
-- Subtitulado automático de vídeo para medios neerlandeses: los timestamps facilitan la sincronización de subtítulos con el audio sin necesidad de un alineador externo.
-- Atención al cliente con análisis de llamadas: transcripción por lotes de grabaciones para extraer métricas, detección de temas y control de calidad en centros de contacto bilingües nl/en.
-- Documentación clínica dictada: transcripción de notas de voz en entornos sanitarios neerlandeses, con la ventaja de un modelo de 128 M de parámetros que puede desplegarse en infraestructura modesta.
-- Sistemas de búsqueda y recuperación sobre archivos de audio: indexación de podcasts y archivos sonoros mediante transcripciones con marcas temporales.
-- Asistentes de voz embebidos: al ser un modelo compacto, es candidato para despliegue en servidores con GPU de gama media o incluso CPU para cargas moderadas, en aplicaciones de dictado y comandos en neerlandés.
-- Localización de contenido: transcripción en inglés para pipelines de traducción y publicación de contenido audiovisual en mercados internacionales.
+- Transcripción de reuniones corporativas en neerlandés: el modelo puede convertir grabaciones de audio en actas con puntuación y marcas temporales, facilitando la búsqueda y el resumen posterior. Su tamaño compacto permite ejecutarlo en servidores modestos o incluso en estaciones de trabajo.
+- Subtitulado automático de vídeo en inglés y neerlandés: los timestamps por token permiten alinear los subtítulos con precisión, y la puntuación automática mejora la legibilidad sin post-procesado adicional.
+- Atención al cliente en centros de contacto neerlandeses: transcripción en tiempo real o diferido de llamadas para análisis de calidad, detección de intenciones y generación de resúmenes. La decodificación CTC reduce la latencia frente a modelos autorregresivos.
+- Generación de actas judiciales o administrativas: en entornos donde el neerlandés es idioma oficial (Países Bajos, Bélgica), el modelo puede transcribir audiencias o declaraciones con marcas temporales que permiten verificar la fuente.
+- Indexación y búsqueda de archivos de audio: convertir grandes volúmenes de grabaciones a texto indexable, aprovechando la eficiencia del modelo para procesar horas de audio con recursos limitados.
+- Accesibilidad para personas con discapacidad auditiva: generación de transcripciones en directo o diferidas de contenido audiovisual en neerlandés e inglés, con puntuación que mejora la comprensión lectora.
+- Investigación lingüística y análisis de corpus orales: el modelo permite transcribir entrevistas o grabaciones de campo con timestamps que facilitan el análisis fonético y discursivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 127,9 M de parámetros en precisión FP32 el modelo ocupa aproximadamente 0,5 GB en memoria, y en FP16 alrededor de 0,25 GB, a lo que hay que sumar el coste del decodificador CTC y del preprocesado de audio.
-- GPU recomendadas: al no publicarse requisitos oficiales, cualquier GPU con al menos 4 GB de VRAM debería ser suficiente para el modelo en precisión completa; tarjetas como RTX 3060, RTX 4090, A10, L4, A100 o H100 son opciones razonables.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU consumer moderna con 4 GB o más de VRAM, dado el reducido tamaño del modelo.
-- Opciones de despliegue: la librería propietaria `murmel-flash` es la vía indicada por el autor; no se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni con el pipeline `automatic-speech-recognition` de Transformers.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con 128 M de parámetros en fp16, el modelo ocupa aproximadamente 256 MB de pesos; en fp32, unos 512 MB. La VRAM total depende del tamaño del lote y de la longitud del audio, pero en la práctica debería caber en GPUs con 4-8 GB.
+- GPU recomendadas: cualquier GPU moderna con al menos 4 GB de VRAM, como NVIDIA GTX 1650, RTX 3050, RTX 4060, T4, L4, A10, A100 o H100. Para producción de alto throughput, una L4 o A10 es adecuada.
+- Cabe en GPU de consumo: sí, en la mayoría de GPUs consumer con 4 GB o más (GTX 1650, RTX 2060, RTX 3060, RTX 4060, etc.).
+- Opciones de despliegue: la librería propietaria `murmel-flash` es la vía documentada. No se ha confirmado compatibilidad con vLLM, llama.cpp, Ollama, TGI ni NeMo estándar, aunque al ser safetensors podría portarse con esfuerzo.
+- Latencia y throughput estimados: no disponible. La decodificación CTC sugiere baja latencia, pero no se han publicado cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Arquitectura | Licencia | Acceso |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Acceso |
 |---|---|---|---|---|---|
-| murmel-flash-m-v7 | 127,9 M | nl, en | FastConformer + CTC | murmel-commercial | Restringido (gated) |
-| Whisper small | ~244 M | Multilingüe (99 idiomas) | Transformer encoder-decoder | MIT | Abierto |
-| Whisper medium | ~769 M | Multilingüe (99 idiomas) | Transformer encoder-decoder | MIT | Abierto |
-| NVIDIA Parakeet CTC | ~120 M (aprox.) | Principalmente inglés | FastConformer + CTC | CC-BY-4.0 (según variante) | Abierto |
+| Murmel Flash M v7 | 128 M | no disponible | nl, en | murmel-flash-licence-1.0 (propietaria) | Restringido |
+| NVIDIA NeMo FastConformer CTC (large) | ~120 M | variable (audio) | multilingüe | CC-BY-4.0 / NVIDIA Open Model | Abierto |
+| Whisper small | 244 M | 30 s de audio | multilingüe (99 idiomas) | MIT | Abierto |
+| Whisper medium | 769 M | 30 s de audio | multilingüe (99 idiomas) | MIT | Abierto |
 
-La comparación con Whisper small y medium es la más directa por tamaño y propósito general de ASR, aunque Whisper cubre muchos más idiomas y emplea una arquitectura encoder-decoder con decodificación autorregresiva. Frente a Parakeet CTC de NVIDIA, la arquitectura es muy similar, pero Murmel Flash se diferencia por su cobertura específica del neerlandés y por una licencia comercial propia con acceso restringido. No se dispone de métricas comparativas de WER publicadas para Murmel Flash M v7.
+Murmel Flash M v7 se posiciona frente a Whisper small en tamaño (128 M vs 244 M) y frente a los FastConformer de NeMo en arquitectura. Su ventaja diferencial es el enfoque específico en neerlandés con puntuación y timestamps integrados, mientras que Whisper ofrece cobertura multilingüe mucho más amplia pero con mayor tamaño y menor especialización en nl. La licencia propietaria y el acceso restringido son desventajas frente a las alternativas abiertas para muchos equipos.
 
 ## Limitaciones y advertencias
 
-- Solo cubre neerlandés e inglés; no se documenta soporte de otros idiomas ni code-switching.
-- No se han publicado métricas de WER, sesgos ni evaluaciones de robustez, lo que impide valorar su calidad frente a alternativas.
-- Riesgo de alucinación y errores en audio con ruido, acentos marcados o solapamiento de hablantes, habitual en modelos CTC de este tamaño; no hay datos públicos que lo cuantifiquen.
-- Licencia `murmel-commercial` con acceso restringido: es imprescindible revisar los términos antes de cualquier uso comercial, y el modelo no puede descargarse sin aceptar condiciones en Hugging Face.
-- Dependencia de la librería propietaria `murmel-flash`: la integración en stacks estándar (Transformers, NeMo, ONNX) no está garantizada.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria ni casos de uso reportados.
-- No se detalla el sample rate de entrada, el formato de audio admitido ni el preprocesado requerido, lo que exige consultar la documentación del autor antes de desplegar.
-- Fecha de creación en 2026 y actualización un día después: el modelo es muy reciente y su mantenimiento futuro es incierto.
+- Licencia propietaria murmel-flash-licence-1.0: es necesario revisar los términos para uso comercial, redistribución y modificación. El acceso está restringido en Hugging Face y requiere aceptar condiciones.
+- Solo cubre neerlandés e inglés: no es adecuado para otros idiomas sin un modelo adicional.
+- Riesgo de alucinación en ASR: como todo modelo CTC, puede generar transcripciones plausibles pero incorrectas en audio con ruido, acentos marcados o vocabulario especializado.
+- Sesgos potenciales: no se ha documentado la composición del dataset de entrenamiento, por lo que se desconoce el sesgo demográfico, dialectal o de dominio.
+- Dependencia de la librería `murmel-flash`: no se ha confirmado compatibilidad con ecosistemas estándar como transformers, NeMo o ONNX, lo que puede limitar la portabilidad.
+- Sin datos de benchmarks: no es posible evaluar su precisión frente a alternativas sin pruebas propias.
+- Longitud de contexto no documentada: se desconoce la duración máxima de audio procesable en una sola pasada.
+- Modelo con pocas descargas (25) y sin likes: comunidad reducida, menor probabilidad de soporte o actualizaciones.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/theaifactorybv/murmel-flash-m-v7
-- Perfil del autor: https://huggingface.co/theaifactorybv
-- Documentación de FastConformer (referencia arquitectónica): https://docs.nvidia.com/nemo-framework/user-guide/latest/nemotoolkit/asr/models.html
-- Paper de FastConformer: https://arxiv.org/abs/2305.05084
+- Licencia murmel-flash-licence-1.0: no disponible enlace directo en la información proporcionada
+- Paper o blog del modelo: no disponible
+- Repositorio de la librería `murmel-flash`: no disponible
+- Demo: no disponible

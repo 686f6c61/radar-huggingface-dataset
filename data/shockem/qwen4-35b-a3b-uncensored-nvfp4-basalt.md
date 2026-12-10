@@ -2,52 +2,56 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-NVFP4-Basalt es un empaquetado en formato Basalt (version 2) del checkpoint sin censura de Qwen4-35B-A3B publicado por Kitani. El modelo base es un transformer de mezcla de expertos (MoE) de Qwen, del que se ha eliminado el alineamiento de seguridad mediante la tecnica Heretic 2.1.0 (ablacion ortogonal que preserva la magnitud) aplicada sobre 34 tensores de proyeccion. El autor del empaquetado, Shockem, distribuye los pesos en un unico fichero `.basalt` de 43,582 GiB que combina expertos enrutados en NVFP4, proyecciones densas en int8, tabla n-gram en Q8_0 y un drafter de bloques DFlash 2.
+Qwen4-35B-A3B-Uncensored-NVFP4-Basalt es un empaquetado en formato Basalt (version 2) del checkpoint BF16 sin censura `kitaniai/Qwen4-35B-A3B-Uncensored`, derivado a su vez del modelo base `Qwen/Qwen4-35B-A3B`. Lo publica Shockem, autor de la conversion y cuantizacion, no el desarrollador original del modelo. El pack esta pensado para servirse con el motor Basalt, que integra decodificacion especulativa mediante el drafter DFlash 2 y el MTP oficial.
 
-La relevancia de esta ficha radica en su formato de distribucion: no es un repositorio de safetensors ni GGUF al uso, sino un contenedor pensado para el runtime Basalt, que integra decodificacion especulativa (DFlash 2 o MTP) y una tabla n-gram de gran tamano (160.003.584 filas de 128 dimensiones) para acelerar la generacion. Esto lo hace interesante para quienes evaluan despliegues de MoE de ~35B parametros totales con ~3B activos en una sola GPU.
+El modelo es un transformer de tipo mezcla de expertos (MoE) con 35B parametros totales y 3B parametros activos por token, lo que lo situa en la categoria de modelos grandes con coste de inferencia contenido. La particularidad de esta version es doble: por un lado, el checkpoint base ha sido modificado con Heretic 2.1.0, que aplica una ablacion ortogonal que preserva la magnitud sobre 34 tensores de proyeccion para eliminar el comportamiento de rechazo; por otro, los pesos se han cuantizado a NVFP4 en los expertos enrutados y a int8 en las proyecciones densas, con embeddings y cabeza de salida en Q8_0.
 
-El modelo conserva la torre de vision del checkpoint original y el cabezal MTP, por lo que mantiene capacidades multimodales y de decodificacion especulativa nativa. La licencia es Apache 2.0, heredada del modelo Qwen original a traves del checkpoint de Kitani.
+Es relevante ahora porque demuestra un pipeline de cuantizacion agresiva (FP4 en expertos, int8 en densas, FP8 en hiperconexiones) sobre un MoE de 35B con vision y drafters especulativos integrados en un unico fichero de 41,8 GiB, lo que reduce drasticamente los requisitos de VRAM frente al BF16 original. El repositorio acumula 423.244 descargas, lo que indica adopcion practica pese a su naturaleza experimental.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con atencion, GDN y proyecciones de experto compartido; incluye torre de vision y cabezal MTP |
-| Parametros totales | 35B (segun denominacion del modelo base Qwen4-35B-A3B) |
-| Parametros activos | 3B (segun denominacion A3B del modelo base) |
+| Arquitectura | Transformer MoE (mezcla de expertos) con hiperconexiones y proyecciones GDN; incluye proyector de vision |
+| Parametros totales | 35B (aproximado, segun nomenclatura del modelo base) |
+| Parametros activos | 3B (aproximado, segun nomenclatura del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados), int8 (proyecciones densas, una escala FP32 por fila, amax/127), Q8_0 (tabla n-gram, embeddings de token y cabezal de salida), Q2_0 (blobs de experto del MTP), BF16 (drafter DFlash 2) |
+| Tipos de cuantizacion | Expertos enrutados NVFP4; proyecciones densas int8 (escala FP32 por fila, amax/127); tabla n-gram Q8_0; hiperconexiones FP8 (E4M3 con escala BF16 por fila); drafter DFlash 2 en BF16; expertos MTP en Q2_0 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.basalt` (formato Basalt version 2), 43,582 GiB / 46.795.561.695 bytes |
+| Licencia | apache-2.0 |
+| Formato de pesos | `.basalt` (formato Basalt version 2), no safetensors ni GGUF |
+| Tamano del fichero | 41.798 GiB (44.880.788.958 bytes) |
+| Tamano del repositorio | 230,3 GB |
+| Modelo base | kitaniai/Qwen4-35B-A3B-Uncensored (revision base c06f0c1) |
+| Motor requerido | Basalt 0.7.1 (engine 02b525dd1) |
+| Drafter especulativo | DFlash 2 (5 capas, block size 8, lee capas 19, 23, 27, 31 y 35) y MTP oficial |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de mezcla de expertos derivado de Qwen4-35B-A3B, con 35B parametros totales y 3B activos por token. La arquitectura incluye proyecciones de atencion, capas GDN (probablemente un mecanismo de atencion lineal o gated) y proyecciones de experto compartido, ademas de una torre de vision (`model.visual.*`) y un cabezal MTP (multi-token prediction) para decodificacion especulativa. El checkpoint de Kitani modifica 34 tensores de proyeccion mediante Heretic 2.1.0, una ablacion ortogonal que preserva la magnitud, manteniendo el layout upstream completo, incluidos vision y MTP.
+La arquitectura es un transformer de mezcla de expertos con proyecciones densas de atencion, proyecciones GDN (probablemente un mecanismo de atencion lineal o gated) y expertos compartidos, ademas de un proyector de vision (`model.visual.*`) que conserva la capacidad multimodal del modelo base. El checkpoint incorpora hiperconexiones con matrices de bajada y subida, y una tabla n-gram (`per_layer_token_embd.weight`) de 160.003.584 filas de 128 dimensiones procedente de los shards BF16 `ngram_embedding`, lo que sugiere un mecanismo de memoria o recuperacion n-grama integrado en el modelo.
 
-El empaquetado de Shockem no reentrena el modelo: convierte los pesos. Los expertos enrutados se cuantizan a NVFP4 con la regla de Model Optimizer mediante `convert.py`; las proyecciones densas se almacenan como filas int8 con escala FP32 por fila (amax/127), y son la unica copia de esas capas (no se incluyen los tensores Q6_K). La tabla n-gram se cuantiza a Q8_0 desde los shards BF16 `ngram_embedding` originales (128 shards, 160.003.584 filas de 128). Se anade el drafter de bloques DFlash 2 de RadixArk (5 capas, tamano de bloque 8, lee las capas objetivo 19, 23, 27, 31 y 35, almacenado en BF16, 754 MiB) y se conserva el MTP propio del checkpoint. No se dispone de informacion sobre el numero de tokens de entrenamiento ni sobre la composicion del dataset del modelo base.
+El checkpoint sin censura se genero aplicando Heretic 2.1.0, una tecnica de ablacion ortogonal que preserva la magnitud, sobre 34 tensores de proyeccion, manteniendo el layout upstream. No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO en la informacion proporcionada. La innovacion tecnica destacable es el empaquetado: cuantizacion NVFP4 de expertos enrutados mediante `convert.py` con la regla de Model Optimizer, int8 como unica copia de las proyecciones densas, y la integracion de dos drafters especulativos (DFlash 2 y MTP) en el mismo fichero, con seleccion automatica segun el numero de GPUs.
 
 ## Capacidades
 
 - Generacion de texto y razonamiento general, heredados del modelo base Qwen4-35B-A3B.
-- Capacidades multimodales: conserva la torre de vision (`model.visual.*`) y el proyector de vision (`vision/mmproj`), por lo que puede procesar imagenes junto a texto.
-- Generacion de codigo y matematicas: capacidades tipicas del modelo base, no verificadas con benchmarks en la informacion disponible.
-- Decodificacion especulativa integrada: drafter DFlash 2 de bloques (por defecto en una GPU) y cabezal MTP (por defecto con varias GPU o con `--drafter mtp`).
-- Tabla n-gram de gran tamano para acelerar la generacion mediante recuperacion de secuencias.
-- Modelo sin censura: el alineamiento de seguridad ha sido ablacionado, por lo que no rechaza peticiones por contenido sensible.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Procesamiento de vision: el pack incluye el proyector visual (`vision/mmproj` y `vision/text_vocab`) del checkpoint original.
+- Comportamiento sin censura: la ablacion sobre 34 tensores de proyeccion reduce los rechazos del modelo, segun la model card.
+- Decodificacion especulativa integrada: DFlash 2 como drafter por defecto en una GPU y MTP en configuraciones multi-GPU.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue de un MoE de 35B en una sola GPU: gracias a la cuantizacion NVFP4 de los expertos (16,875 GiB) y al drafter DFlash 2 por defecto en un solo dispositivo, el pack permite servir un modelo de 35B totales en hardware de una sola GPU con memoria suficiente, algo inviable en BF16.
-- Generacion acelerada con decodificacion especulativa: el drafter de bloques DFlash 2 y el cabezal MTP permiten reducir la latencia por token en produccion, adecuado para aplicaciones interactivas donde el tiempo de respuesta es critico.
-- Investigacion sobre alineamiento y seguridad: al ser una version ablacionada con Heretic 2.1.0, sirve para estudiar el efecto de la ablacion ortogonal sobre el comportamiento del modelo y comparar con el checkpoint original de Qwen.
-- Procesamiento de documentos con imagenes: la torre de vision conservada permite tareas de OCR, descripcion de imagenes o respuesta a preguntas visuales dentro de un pipeline multimodal.
-- Experimentacion con el runtime Basalt: el formato `.basalt` version 2 y las opciones `--drafter dflash2` / `--drafter mtp` lo convierten en un banco de pruebas para evaluar estrategias de decodificacion especulativa en MoE.
-- Evaluacion de cuantizacion mixta: la combinacion de NVFP4, int8, Q8_0 y Q2_0 en un mismo fichero permite medir el impacto de cada esquema de cuantizacion sobre la calidad y el rendimiento en tareas concretas.
-- Generacion de contenido sin restricciones de alineamiento: util en entornos de investigacion donde se necesita estudiar el comportamiento del modelo sin filtros de seguridad, con las advertencias legales y eticas correspondientes.
+- Despliegue en una sola GPU con decodificacion especulativa: el pack esta disenado para servirse con `basalt serve` en una GPU, usando DFlash 2 como drafter por defecto, lo que reduce la latencia de decodificacion frente a un modelo denso de tamano equivalente.
+- Investigacion sobre alineacion y censura: el checkpoint sin censura permite estudiar el efecto de la ablacion ortogonal de Heretic 2.1.0 sobre el comportamiento de rechazo, comparando con el modelo base sin modificar.
+- Evaluacion de cuantizacion extrema en MoE: la combinacion NVFP4 en expertos, int8 en densas y FP8 en hiperconexiones sirve como caso de estudio para medir la degradacion de calidad frente al BF16 en tareas de generacion y razonamiento.
+- Servicio multimodal en produccion: al conservar el proyector de vision, el modelo puede emplearse en tareas de descripcion de imagenes o respuesta a preguntas visuales, aunque no se han publicado benchmarks que cuantifiquen su rendimiento.
+- Experimentacion con drafters especulativos: el fichero incluye tanto DFlash 2 como MTP, lo que permite comparar ambas estrategias de decodificacion especulativa en el mismo modelo y hardware.
+- Prototipado de asistentes conversacionales de dominio abierto: el tamano de 41,8 GiB y la cuantizacion FP4/int8 permiten desplegar el modelo en entornos con VRAM limitada frente al BF16 original, util para pruebas de concepto sin infraestructura de gran escala.
+- Investigacion sobre memoria n-grama: la tabla n-gram de 160 millones de filas integrada en el fichero permite estudiar mecanismos de recuperacion n-grama en modelos MoE.
 
 ## Benchmarks y rendimiento
 
@@ -55,36 +59,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero `.basalt` ocupa 43,582 GiB, por lo que se necesita al menos esa cantidad de memoria para cargarlo completo; con overhead del runtime, se recomienda 48 GB o mas.
-- GPU recomendadas: A100 80 GB, H100 80 GB, o cualquier GPU con 48 GB o mas (por ejemplo, RTX 6000 Ada, L40S). No cabe en GPU de consumo de 24 GB sin particionado adicional no documentado.
-- Cabe en consumer GPU: no con el fichero completo; la RTX 4090 (24 GB) no dispone de memoria suficiente para los 43,582 GiB del pack.
-- Opciones de despliegue: runtime Basalt (`basalt serve models/Qwen4-35B-A3B-Uncensored-NVFP4.basalt`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles; el autor indica que en una GPU se usa el drafter DFlash 2 por defecto y con varias GPU el MTP, lo que sugiere que la decodificacion especulativa es parte del rendimiento esperado, pero no se aportan cifras.
+- VRAM estimada para inferencia: el fichero pesa 41,798 GiB, por lo que se necesita al menos esa cantidad de VRAM para cargarlo completo en una GPU; con overhead del motor, se recomienda un minimo de 48 GB.
+- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU con GPUs de 24 GB o 48 GB (el autor reporta carga correcta con tres GPUs peer y `--spec 2`).
+- Consumer GPU: no cabe en GPUs de 24 GB (RTX 4090, RTX 3090) en una sola unidad; requiere al menos una GPU de 48 GB (RTX 6000 Ada, A6000) o reparto multi-GPU.
+- Opciones de despliegue: exclusivamente el motor Basalt (`basalt serve`), version 0.7.1 (engine 02b525dd1). No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que el formato `.basalt` es propietario de ese motor.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El autor menciona que el motor alcanzo el estado READY con tres GPUs peer y `--spec 2`, pero no publica cifras de rendimiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Motor |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-NVFP4-Basalt | 35B totales / 3B activos | no disponible | Apache 2.0 | `.basalt` | Hugging Face (218.466 descargas) |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | Apache 2.0 | safetensors | Hugging Face |
-| kitaniai/Qwen4-35B-A3B-Uncensored | 35B totales / 3B activos | no disponible | Apache 2.0 (heredada) | safetensors BF16 | Hugging Face |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | drafter (5 capas, BF16, 754 MiB) | no aplica | no disponible | no disponible | Hugging Face |
+| Qwen4-35B-A3B-Uncensored-NVFP4-Basalt | 35B totales / 3B activos | no disponible | `.basalt` | apache-2.0 | Basalt 0.7.1 |
+| kitaniai/Qwen4-35B-A3B-Uncensored | 35B totales / 3B activos | no disponible | safetensors (BF16) | no disponible | Transformers y afines |
+| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | safetensors | no disponible | Transformers y afines |
+| Shockem/Qwen4-35B-A3B-Abliterated-NVFP4-Basalt | 35B totales / 3B activos | no disponible | `.basalt` | apache-2.0 | Basalt 0.7.1 |
+
+La diferencia principal frente a los checkpoints originales es el formato y la cuantizacion: el pack Basalt ocupa 41,8 GiB frente al BF16 completo, y anade drafters especulativos. La version Abliterated del mismo autor aplica una ablacion completa en lugar de la ablacion selectiva de 34 tensores de esta version.
 
 ## Limitaciones y advertencias
 
-- Modelo sin censura: la ablacion Heretic elimina el alineamiento de seguridad, por lo que puede generar contenido sensible, ofensivo o ilegal sin rechazo. El uso en produccion requiere filtros externos y revision legal.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad ni benchmarks en la informacion disponible; la ablacion puede degradar capacidades respecto al modelo original.
-- Limitaciones de contexto e idioma: no se dispone de datos sobre longitud de contexto ni idiomas soportados en la informacion proporcionada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen y el checkpoint de Kitani pueden tener terminos adicionales; conviene revisar `LICENSE` y las condiciones del modelo original.
-- Dependencia del runtime Basalt: el formato `.basalt` version 2 no es compatible con vLLM, llama.cpp, Ollama ni TGI, lo que limita la portabilidad y el ecosistema de herramientas.
-- Requisito de memoria elevado: 43,582 GiB de fichero impiden el despliegue en GPU de consumo de 24 GB.
-- Cuantizacion agresiva: NVFP4 en expertos y Q2_0 en el MTP pueden introducir perdida de calidad no cuantificada en la informacion disponible.
-- Fecha de creacion futura (2026-12-04): la metadata del repositorio indica fechas posteriores a la actualidad, lo que puede indicar un error de registro o un modelo de caracter experimental.
+- El modelo es una modificacion sin censura: la ablacion de 34 tensores de proyeccion puede degradar la coherencia en dominios sensibles y aumentar la probabilidad de generar contenido inapropiado. No se han publicado evaluaciones de seguridad.
+- Riesgo de alucinacion: no hay benchmarks publicados que cuantifiquen la fidelidad factual, y la cuantizacion NVFP4 en expertos puede introducir degradacion adicional frente al BF16.
+- Limitaciones de contexto e idioma: no se dispone de informacion sobre la longitud de contexto soportada ni sobre los idiomas cubiertos.
+- Restricciones de licencia: la licencia declarada es apache-2.0, pero el modelo base y el checkpoint intermedio no declaran licencia en la informacion disponible, lo que conviene verificar antes de un uso comercial.
+- Dependencia de un motor propietario: el formato `.basalt` solo se carga con Basalt 0.7.1 o superior; no hay soporte para ecosistemas estandar como llama.cpp o vLLM.
+- El autor advierte de un fallo en una subida anterior (47.149.995.709 bytes) que no cargaba por duplicacion de nombres de hiperconexion; la version publicada corrige el problema con `--one-copy`, pero conviene validar la carga en el entorno propio.
+- La model card indica que este pack no es una abliteracion completa; quien busque ese comportamiento debe usar el pack Abliterated del mismo autor.
+- El repositorio ocupa 230,3 GB, muy superior al fichero final, por lo que la descarga selectiva del `.basalt` es imprescindible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Shockem/Qwen4-35B-A3B-Uncensored-NVFP4-Basalt
-- Modelo base Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Checkpoint sin censura de Kitani: https://huggingface.co/kitaniai/Qwen4-35B-A3B-Uncensored
-- Drafter DFlash 2 de RadixArk: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Repositorio del runtime Basalt: https://github.com/jesdga95/basalt
+- Modelo base sin censura: https://huggingface.co/kitaniai/Qwen4-35B-A3B-Uncensored
+- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Drafter DFlash 2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Pack Abliterated del mismo autor: https://huggingface.co/Shockem/Qwen4-35B-A3B-Abliterated-NVFP4-Basalt
+- Motor Basalt: https://github.com/jesdga95/basalt

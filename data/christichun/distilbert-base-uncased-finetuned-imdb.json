@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "christichun/distilbert-base-uncased-finetuned-imdb",
+  "slug": "christichun-distilbert-base-uncased-finetuned-imdb",
+  "author": "christichun",
+  "url": "https://huggingface.co/christichun/distilbert-base-uncased-finetuned-imdb",
+  "created_at": "2026-12-10T02:48:14.000Z",
+  "updated_at": "2026-12-10T02:53:56.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "fill-mask",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "distilbert",
+    "fill-mask",
+    "generated_from_trainer",
+    "base_model:distilbert/distilbert-base-uncased",
+    "base_model:finetune:distilbert/distilbert-base-uncased",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 66985530,
+  "parameters_human": "67.0M",
+  "storage_bytes": 267960033,
+  "storage_human": "268 MB",
+  "context_length": null,
+  "base_model": "distilbert-base-uncased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Brandy Talore - IMDb",
+      "url": "https://m.imdb.com/name/nm0105036/",
+      "snippet": "Brandy Talore. Actress: Monster Mounds. Cute, buxom, and shapely 5'3\" brunette knockout Brandy Talore was born on February 2, …"
+    },
+    {
+      "title": "Brandy Taylor - Biography - IMDb",
+      "url": "https://m.imdb.com/name/nm9462322/bio/",
+      "snippet": "Brandy Taylor. Additional Crew: Black Panther. Brandy Taylor is known for Black Panther (2018), Birds of Prey and the Fantabulous …"
+    }
+  ]
+}

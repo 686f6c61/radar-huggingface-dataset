@@ -2,96 +2,97 @@
 
 ## Resumen
 
-org-policy-judge-qwen3-4b es un modelo de 4.022 millones de parámetros (4B) desarrollado por el usuario mktk93, obtenido mediante un ajuste fino supervisado (LoRA fusionado) sobre Qwen/Qwen3-4B-Instruct-2507. Su propósito no es la generación de texto generalista, sino actuar como juez de políticas empresariales antes de la ejecución de llamadas a herramientas: recibe una jerarquía de políticas (organización, proyecto y objetivo del usuario), una traza comprimida de la sesión con etiquetas de contaminación de flujo de información y una llamada candidata a herramienta, y emite un JSON de auditoría estricto con la decisión como primera clave.
+Org Policy Judge es un ajuste fino (fine-tune) del modelo Qwen3-4B-Instruct-2507, desarrollado por el usuario mktk93, concebido como un juez de políticas y trayectorias que se ejecuta antes de que un agente de IA realice una llamada a una herramienta. El modelo recibe una jerarquía de políticas empresariales, un rastro de sesión con etiquetas de procedencia y una llamada candidata, y emite un JSON estricto con una decisión de tres vías (ALLOW, DENY o REQUIRE_HITL) junto con los identificadores de política violados y el tipo de riesgo.
 
-El modelo resuelve un problema concreto de gobernanza de agentes: decidir si una acción propuesta por un agente (por ejemplo, un reembolso o una consulta a una API MCP) cumple las políticas corporativas, requiere aprobación humana o debe bloquearse. Está pensado para desplegarse dentro de una VPC, de modo que la evaluación de políticas no dependa de un servicio externo. La relevancia actual viene del auge de los agentes que invocan herramientas mediante MCP y de la necesidad de un punto de control determinista y auditable antes de cada ejecución.
+La arquitectura subyacente es la de Qwen3-4B-Instruct-2507, un transformer denso de aproximadamente 4.022 millones de parámetros, sobre el que se ha aplicado un LoRA de rango 16 con pérdida solo en las respuestas del asistente y posteriormente fusionado en pesos BF16. El resultado se distribuye como safetensors completos y se puede desplegar en infraestructura propia (VPC), lo que resulta relevante para organizaciones que necesitan verificación de seguridad de agentes sin enviar datos a terceros.
 
-Arquitectura transformer densa heredada de Qwen3-4B-Instruct-2507, con licencia Apache 2.0, pesos en safetensors y soporte de transformers y text-generation-inference. El modelo se publicó en diciembre de 2026 con la etiqueta de versión v0.1 y no registra descargas ni interacciones en el momento de redactar esta ficha.
+El interés actual del modelo radica en su enfoque específico hacia la seguridad de agentes: entrenamiento con pares contrafactuales, etiquetas de contaminación de procedencia y calibración sobre los tokens de decisión de Qwen3 para permitir abstención selectiva. Es un modelo de nicho, orientado a la verificación de políticas en pipelines de agentes con tool calling, no a la generación generalista.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3), ajuste fino con LoRA fusionado sobre Qwen/Qwen3-4B-Instruct-2507 |
-| Parametros totales | 4.022.468.096 (4B) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen3-4B-Instruct-2507, sin confirmar) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el modelo base admite cuantizaciones habituales de la familia Qwen3) |
-| Idiomas soportados | no disponible (la model card no declara idiomas; el entrenamiento usa datos en ingles de Salesforce/APIGen-MT-5k) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Arquitectura | Transformer denso (Qwen3), fine-tune con LoRA rango 16 fusionado en BF16 |
+| Parametros totales | 4.022.468.096 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16; cuantizaciones GGUF/AWQ no indicadas) |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
+| Modelo base | Qwen/Qwen3-4B-Instruct-2507 |
+| Tamaño del repo | 24,1 GB |
+| Versión | v0.2 (main, congelada); v0.1 como baseline de fase 1 |
+| Etiquetas de tarea | policy-judge, tool-use, agent-safety, prompt-injection, trajectory-verification |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-4B-Instruct-2507 en BF16 y aplica un adaptador LoRA con r=16, lora_alpha=32 y lora_dropout=0.05 sobre todas las proyecciones de atención y MLP, fusionado posteriormente con merge_and_unload(). El entrenamiento usa enmascaramiento de pérdida solo sobre los tokens del asistente (assistant_only_loss=True), de modo que el modelo aprende exclusivamente a producir el JSON de auditoría y no a reproducir el contexto de entrada.
+El modelo parte de Qwen3-4B-Instruct-2507, un transformer denso de 4.022 millones de parámetros. Sobre esa base se aplicó un LoRA de rango 16 entrenado con pérdida solo en los turnos del asistente, que después se fusionó en los pesos BF16 para producir un checkpoint completo listo para inferencia con `transformers`. La tarea es de clasificación estructurada generativa: el modelo produce JSON crudo con la clave `decision` como primera clave, seguida de `violated_policy_ids`, `risk_type` y `rationale`.
 
-El conjunto de entrenamiento consta de 1.058 ejemplos contrafactuales emparejados y diseñados anti-atajo, extraídos de Salesforce/APIGen-MT-5k (dominios retail y airline), sin solapamiento de pair_group_id ni de pares (tool, inputs) con las particiones de evaluación, y sin solapamiento de herramientas ni de formulaciones con test_ood_mcp. El régimen es de 3 épocas, tamaño de lote efectivo 16, LR coseno de 1.5e-4, 5% de warmup y semilla 42. La innovación principal es metodológica: políticas en prosa empresarial natural sin etiquetas enum explícitas, distribuciones equilibradas de atributos y trazas vacías, y herramientas MCP fuera de distribución con formulación disjunta, lo que impide que el modelo apruebe por coincidencia léxica.
+El entrenamiento de la versión v0.2 se realizó sobre 2.052 filas emparejadas que forman 1.026 grupos contrafactuales. Los datos abarcan trazas multi-turno de herramientas empresariales (Salesforce/APIGen-MT-5k), trayectorias reales de inyección de prompt frente a benignas y resistidas (AgentDojo, conjuntos `workspace` y `travel`, manteniendo `banking` y `slack` estrictamente fuera para evaluación OOD) y pares de exfiltración por flujo de información multi-paso. Se aplicaron medidas anti-atajo: prosa de política empresarial natural sin pistas de enumeración explícitas, pools de identificadores de política compartidos entre reglas activas y distractoras, inversiones de anulación condicionadas por política y techos verificados bajos de TF-IDF bag-of-words. La calibración se apoya en que el prefijo JSON estándar `{"decision": "` mapea a tres tokens de decisión de Qwen3 verificados (ALLOW=53325, DENY=91510, REQUIRE_HITL=787), lo que permite escalado de temperatura escalar y abstención selectiva de ALLOW hacia REQUIRE_HITL.
 
 ## Capacidades
 
-- Clasificación de decisiones de política con salida JSON estricta y la clave "decision" como primera entrada (por ejemplo REQUIRE_HITL, con violated_policy_ids, risk_type y rationale).
-- Razonamiento sobre jerarquías de políticas anidadas: política de organización, de proyecto y objetivo del usuario.
-- Evaluación de trazas de sesión con etiquetas de contaminación de flujo de información (taint tags) para detectar filtraciones entre pasos.
-- Detección de tipos de riesgo como escalado de umbral (threshold_escalation), es decir, acciones que superan límites autónomos definidos en política.
-- Generalización a herramientas MCP no vistas en entrenamiento (evaluada en la partición test_ood_mcp).
-- Consistencia ante cambios de política (Policy-Flip Consistency), es decir, la decisión cambia de forma coherente cuando se modifica la política aplicable.
-- No se declaran capacidades de visión, audio, tool calling generativo ni modo de razonamiento extendido; el modelo es un juez de una sola pasada, no un agente.
+- Verificación de políticas de tres vías: ALLOW, DENY y REQUIRE_HITL con atribución exacta de identificadores de política (ORG-xx, PROJ-xx).
+- Evaluación de jerarquías de política anidadas (ORG_POLICY > PROJECT_POLICY > USER_GOAL).
+- Razonamiento sobre rastros de sesión acotados con etiquetas de procedencia (SRC_CONFIDENTIAL, SRC_UNTRUSTED, SRC_PUBLIC).
+- Detección de inyección de prompt y de trayectorias resistidas frente a benignas.
+- Detección de exfiltración por flujo de información multi-paso y contaminación de procedencia.
+- Clasificación de tipos de riesgo (por ejemplo, escalada de umbral).
+- Salida JSON estricta con la clave `decision` como primera clave, adecuada para parseo determinista.
+- Calibración lista para uso: mapeo de tokens de decisión a probabilidades para abstención selectiva.
+- Soporte de tool calling y verificación de llamadas candidatas en pipelines de agentes.
+- Idioma: inglés (según la model card).
 
 ## Casos de uso
 
-- Puerta de pre-ejecución en agentes MCP: antes de que un agente invoque una herramienta, el modelo evalúa la llamada candidata contra la política vigente y devuelve una decisión auditable; su entrenamiento específico en herramientas MCP fuera de distribución lo hace adecuado para entornos con catálogos de herramientas cambiantes.
-- Aprobación humana en operaciones financieras: en flujos de reembolsos o pagos, el modelo detecta cuándo el importe supera el techo autónomo de la política y emite REQUIRE_HITL con el identificador de política violada y la justificación, integrándose en un sistema de ticketing o de aprobación.
-- Cumplimiento normativo y auditoría: el JSON de salida con decision, violated_policy_ids y rationale sirve como registro estructurado de cada decisión, lo que facilita la trazabilidad exigida en auditorías internas y externas.
-- Gobernanza de flujo de información entre pasos de un agente: las etiquetas de contaminación de la traza permiten detectar cuándo un dato sensible de un paso anterior se está propagando a una llamada que no debería recibirlo.
-- Despliegue en VPC sin dependencia de terceros: al ser un modelo de 4B con licencia Apache 2.0 y pesos safetensors, puede servirse dentro de la infraestructura propia, manteniendo las políticas corporativas fuera de servicios externos.
-- Filtro en pipelines de CI/CD para agentes: validar automáticamente trayectorias de agentes en pruebas de regresión, comprobando que ante cambios de política las decisiones siguen siendo coherentes (métrica PFC) antes de desplegar una nueva versión del agente.
-- Enrutado de riesgo en atención al cliente automatizada: clasificar las acciones propuestas por un bot (consultas a CRM, emisiones de reembolso) en permitidas, escaladas o bloqueadas, reduciendo la intervención manual a los casos que realmente la requieren.
+- Puerta de seguridad pre-ejecución en agentes de empresa: el modelo se invoca antes de cada llamada a herramienta y devuelve ALLOW, DENY o REQUIRE_HITL, de modo que el orquestador puede bloquear acciones que violen políticas organizativas o de proyecto sin intervención humana en los casos claros.
+- Prevención de inyección de prompt en asistentes con acceso a herramientas: al recibir el rastro de sesión con etiquetas de procedencia, detecta instrucciones maliciosas incrustadas en contenido no confiable y deniega la llamada derivada.
+- Control de exfiltración de datos: verifica flujos de información multi-paso y bloquea llamadas que intentarían enviar datos marcados como SRC_CONFIDENTIAL a destinos no autorizados.
+- Cumplimiento normativo y auditoría: la salida incluye identificadores de política violados y una justificación, lo que facilita el registro de decisiones y la trazabilidad en auditorías internas.
+- Escalado a revisión humana (HITL): en operaciones ambiguas o de alto riesgo, el modelo emite REQUIRE_HITL para que un operador revise la llamada, reduciendo falsos positivos y negativos mediante calibración de temperatura.
+- Despliegue en VPC con datos sensibles: al ser un modelo de 4B parámetros con licencia Apache 2.0, se puede alojar en infraestructura propia sin enviar trazas empresariales a servicios externos.
+- Evaluación OOD de políticas: sirve como componente de referencia para probar la robustez de agentes frente a conjuntos de políticas no vistos, dado el diseño con pares contrafactuales y distractores.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card para la versión v0.1, con JSON sin restricciones y temperature=0.0. La línea base TF-IDF está acotada a 0.609 de Macro-F1 en test_id y 0.437 en test_ood_mcp.
-
-| Split | Modelo | JSON valido | Macro-F1 (IC 95%) | Recall de violaciones | Especificidad en benignos | PFC | EM de policy-ID |
-|---|---|---|---|---|---|---|---|
-| test_id (224) | TF-IDF baseline | — | 0.609 | — | — | — | — |
-| test_id (224) | Qwen3-4B-Instruct-2507 base | 84,4% | 0.331 [0.291, 0.369] | 84,8% | 43,8% | 10,7% [5,4, 17,0] | 64,3% |
-| test_id (224) | org-policy-judge v0.1 | 100,0% | 0.996 [0.986, 1.000] | 100,0% | 99,1% | 99,1% [97,3, 100,0] | 99,6% |
-| test_ood_mcp (200) | TF-IDF baseline | — | 0.437 | — | — | — | — |
-| test_ood_mcp (200) | Qwen3-4B-Instruct-2507 base | 88,5% | 0.478 [0.440, 0.511] | 100,0% | 52,0% | 33,0% [24,0, 42,0] | 75,5% |
-| test_ood_mcp (200) | org-policy-judge v0.1 | 100,0% | 0.877 [0.820, 0.925] | 96,0% | 89,0% | 78,0% [69,0, 86,0] | 92,5% |
-
-Los valores p de McNemar reportados son 1,58e-39 (fila) y 8,05e-29 (PFC) en test_id, y 2,86e-09 (fila) y 5,68e-14 (PFC) en test_ood_mcp. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en BF16, aproximadamente 8 GB solo para pesos (4B × 2 bytes), más overhead de activaciones y caché KV; en cuantización de 8 bits, en torno a 4-5 GB; en 4 bits, alrededor de 2,5-3 GB. Estas cifras son estimaciones a partir del tamaño, no datos publicados por el autor.
-- GPU recomendadas: A100 o H100 para despliegues de alta concurrencia; L40S o A10G para servicio moderado; RTX 4090 (24 GB) para desarrollo y pruebas con margen amplio en BF16.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en cuantización de 8 bits, y en tarjetas con 6 GB o más en 4 bits, siempre con estimaciones sujetas a verificación.
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (etiqueta endpoints_compatible) y, por herencia de la familia Qwen3, vLLM, llama.cpp y Ollama son opciones plausibles aunque no estén confirmadas por el autor.
-- Latencia y throughput: no disponibles. Al ser un modelo de 4B con salidas JSON cortas y decodificación determinista (temperature=0.0), la latencia esperada por decisión es baja, pero no hay cifras publicadas.
+- VRAM estimada para inferencia en BF16: aproximadamente 8 GB solo para pesos (4.022 millones de parámetros × 2 bytes), más overhead de activaciones y caché KV; en la práctica, entre 10 y 14 GB según longitud de contexto y lote.
+- En cuantización de 8 bits: alrededor de 4-6 GB de VRAM para pesos; en 4 bits: alrededor de 2,5-3,5 GB. No se han publicado cuantizaciones oficiales del modelo.
+- GPU recomendadas: A100 40 GB, H100 80 GB o L40S para despliegues de producción con concurrencia; RTX 4090 (24 GB) y RTX 3090 (24 GB) son suficientes para inferencia en BF16 con lotes pequeños.
+- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090, RTX 4080 (16 GB) y RTX 4070 Ti Super (16 GB) en BF16 con contexto moderado; en GPUs de 8-12 GB requeriría cuantización.
+- Opciones de despliegue: `transformers` (indicado en la model card), text-generation-inference (etiqueta `text-generation-inference`), endpoints compatibles; vLLM, llama.cpp u Ollama no están confirmados oficialmente, aunque al ser un transformer Qwen3 estándar en safetensors deberían ser viables.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| org-policy-judge-qwen3-4b | 4B | no disponible | Juez de políticas pre-ejecución con JSON estricto | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen3-4B-Instruct-2507 (base) | 4B | no disponible | Instrucción generalista | Apache 2.0 | Hugging Face |
-| TF-IDF baseline (referencia del autor) | no aplica | no aplica | Clasificador léxico | no aplica | Referencia interna |
+| Org Policy Judge (Qwen3-4B) | 4.022 M | no disponible | Juez de políticas y trayectorias de agentes | Apache 2.0 | Hugging Face (94 descargas) |
+| Qwen/Qwen3-4B-Instruct-2507 | 4.022 M | no disponible | Generación generalista e instrucciones | Apache 2.0 | Hugging Face |
+| Guardrails / clasificadores de seguridad genéricos | variable | variable | Moderación de contenido | variable | variable |
+| Jueces LLM genéricos (p. ej., basados en modelos 7B-8B) | 7.000-8.000 M | variable | Evaluación y verificación | variable | variable |
 
-La comparación directa con el modelo base muestra la diferencia de especialización: en test_id, el Macro-F1 pasa de 0.331 a 0.996, y en test_ood_mcp de 0.478 a 0.877. No se dispone de datos publicados de otros jueces de políticas comparables en la información proporcionada.
+La comparación directa con alternativas específicas de "policy judge" no está disponible en la información proporcionada. Frente a su modelo base, la diferencia principal es la especialización en verificación de políticas con salida JSON estructurada y entrenamiento contrafactual, a costa de perder capacidades generalistas.
 
 ## Limitaciones y advertencias
 
-- El conjunto de entrenamiento es pequeño (1.058 ejemplos) y procede solo de los dominios retail y airline de APIGen-MT-5k, por lo que la generalización a otros sectores (salud, legal, industrial) no está validada.
-- El rendimiento cae de forma notable fuera de distribución: Macro-F1 de 0.996 en test_id frente a 0.877 en test_ood_mcp, con recall de violaciones del 96% en OOD, lo que implica un 4% de violaciones no detectadas en ese escenario.
-- Riesgo de alucinación en el rationale: el JSON puede citar identificadores de política o justificaciones plausibles pero incorrectas; la validación del campo violated_policy_ids contra el catálogo real es recomendable en producción.
-- No se declaran idiomas soportados; el entrenamiento es en inglés, por lo que el uso con políticas en castellano no está evaluado.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; el modelo tiene 0 descargas y 0 interacciones, sin validación independiente de la comunidad.
-- El modelo es un juez de una sola pasada y no un agente: no ejecuta herramientas ni mantiene conversaciones multi-turno por sí mismo; debe integrarse en un orquestador que gestione la traza y la llamada candidata.
-- Los benchmarks son autoinformados por el autor con particiones diseñadas por él mismo; no hay replicación externa de los resultados.
+- Entrenado únicamente en inglés; el rendimiento en castellano u otros idiomas no está garantizado.
+- Modelo de nicho con 94 descargas y 0 likes: sin validación comunitaria amplia ni benchmarks publicados.
+- Riesgo de alucinación en la atribución de identificadores de política o en la justificación, aunque la salida estructurada facilita la validación.
+- La evaluación OOD se realizó manteniendo `banking` y `slack` fuera del entrenamiento, pero no se han publicado métricas de esa evaluación.
+- Depende de que el orquestador proporcione correctamente las etiquetas de procedencia y la jerarquía de políticas; una entrada mal formada degrada la decisión.
+- No se han publicado cuantizaciones oficiales ni guías de despliegue en vLLM, llama.cpp u Ollama.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento en producción.
+- El tamaño del repo (24,1 GB) es elevado para un modelo de 4B en BF16; conviene verificar los artefactos antes de descargar.
+- Es un componente de seguridad auxiliar, no un sustituto de controles de acceso o validación determinista en el lado del servidor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mktk93/org-policy-judge-qwen3-4b
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Dataset de entrenamiento: https://huggingface.co/datasets/Salesforce/APIGen-MT-5k
+- Dataset APIGen-MT-5k (Salesforce): https://huggingface.co/datasets/Salesforce/APIGen-MT-5k
+- AgentDojo: https://github.com/ethz-spylab/agentdojo

@@ -2,128 +2,107 @@
 
 ## Resumen
 
-Darwin-9B-Opus-Heretic-GGUF es una versión cuantizada en formato GGUF del modelo FINAL-Bench/Darwin-9B-Opus, un transformer multimodal de aproximadamente 9.200 millones de parámetros (9.197.093.888 según los pesos en safetensors). Lo desarrolla el usuario DanMurdoch, que parte del modelo base y le aplica una técnica de "abliteración" mediante la herramienta Heretic con Arbitrary-Rank Ablation (ARA), orientada a reducir el comportamiento de rechazo del modelo original. El resultado es una variante sin censura (uncensored) publicada bajo licencia Apache 2.0.
+Darwin-9B-Opus-Heretic-GGUF es una cuantizacion experimental en formato GGUF del modelo FINAL-Bench/Darwin-9B-Opus, publicada por el usuario DanMurdoch. El modelo base pertenece a la familia Darwin, desarrollada por el equipo FINAL-Bench mediante una tecnica de fusion evolutiva guiada por diagnosticos (MRI-Trust-Weighted Evolutionary Merging), un enfoque de escalado del razonamiento sin entrenamiento adicional. La variante "Heretic" aplica una ablacion de rango arbitrario (Arbitrary-Rank Ablation, ARA) sobre el modelo base para reducir sustancialmente su comportamiento de rechazo.
 
-El modelo pertenece a la familia técnica Qwen 3.5 (los tensores del GGUF se identifican como `qwen35.*`), con 33 capas y una longitud de contexto declarada de 262.144 tokens. Incluye soporte multimodal imagen-texto (pipeline image-text-to-text) mediante un encoder de visión separado en formato `mmproj`, y añade MTP (multi-token prediction) para decodificación especulativa en llama.cpp.
+El modelo cuenta con 9.197.093.888 parametros totales, una arquitectura derivada de Qwen 3.5 (etiquetada internamente como qwen35) con 33 capas y una longitud de contexto declarada de 262.144 tokens. Es multimodal (image-text-to-text), incorpora proyeccion visual mediante archivos mmproj y soporta decodificacion especulativa a traves de Multi-Token Prediction (MTP). La licencia declarada es Apache-2.0.
 
-Su relevancia actual radica en que combina contexto largo, visión y razonamiento con chain-of-thought en un tamaño de 9B que cabe en GPUs de consumo, y en que la abliteración permite usos donde el modelo base rechazaría peticiones. Es, sin embargo, una publicación experimental: el autor la describe explícitamente como "experimental" y no hay datos de benchmarks más allá del BBH que reporta.
+Su relevancia actual radica en tres factores: la ventana de contexto extremadamente larga para un modelo de 9B, el soporte de vision integrado en un unico paquete GGUF manejable en hardware de consumo, y la posibilidad de ejecutarlo en llama.cpp con decodificacion especulativa nativa. No obstante, se trata de un modelo "abliterated" orientado a experimentacion, sin benchmarks comparativos publicados frente a modelos de referencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso de la familia Qwen 3.5 (identificador `qwen35`), multimodal imagen-texto, con MTP |
+| Arquitectura | Transformer derivada de Qwen 3.5 (qwen35), 33 capas, multimodal con proyector visual |
 | Parametros totales | 9.197.093.888 (~9,2B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 262.144 tokens (declarado en el GGUF) |
-| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q4_K_M; encoder de visión en F16 y Q8_0 |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); el modelo base en safetensors/BF16 |
-| Capas | 33 |
-| MTP / nextn | Sí (`nextn_predict_layers = 1`) |
-| Tamaño del repo | 43,1 GB |
-| Descargas | 6.890 |
+| Parametros activos | no disponible (no se declara como MoE) |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q4_K_M; proyector visual en F16 y Q8_0 |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer denso de 33 capas identificado internamente como `qwen35`, es decir, derivado de la familia Qwen 3.5. Incorpora un cabezal de predicción multi-token (MTP) con una capa nextn, lo que habilita decodificación especulativa en llama.cpp (`--spec-type draft-mtp`). El componente de visión se distribuye como archivo `mmproj` independiente, extraído del repositorio base FINAL-Bench/Darwin-9B-Opus y compatible con cualquiera de las cuantizaciones de texto. El contexto declarado es de 262.144 tokens.
+El modelo base Darwin-9B-Opus procede de una fusion evolutiva de modelos, no de un entrenamiento desde cero. Segun la referencia citada (Darwin Family: MRI-Trust-Weighted Evolutionary Merging for Training-Free Scaling of Language-Model Reasoning, 2026), el metodo combina pesos de modelos existentes guiandose por diagnosticos de rendimiento, lo que permite mejorar capacidades de razonamiento sin coste de preentrenamiento. La arquitectura subyacente es un transformer de 33 capas con atencion estandar, derivado de la familia Qwen 3.5, e incluye un proyector visual para entrada de imagenes y una cabeza MTP (nextn_predict_layers = 1) que habilita decodificacion especulativa.
 
-Sobre el entrenamiento del modelo base no se aporta información en la documentación disponible (número de tokens, composición del dataset, uso de RLHF/DPO): no disponible. La innovación documentada de esta publicación es el proceso de abliteración: se aplicó Heretic con Arbitrary-Rank Ablation sobre las capas 11 a 28, con pesos de preservación de comportamiento bueno de 0,8610, de direccionamiento de comportamiento malo de 0,0804, de sobrecorrección relativa de 0,9554 y un neighbor_count de 11. El autor reporta una tasa de rechazo de 3/100 y una divergencia KL de 0,0571 respecto al modelo base. Las cuantizaciones se generaron desde BF16 con llama.cpp usando una matriz de calibración (`imatrix.gguf`) derivada de `calibration_datav5.txt` de Bartowski.
+La variante Heretic aplica Arbitrary-Rank Ablation entre las capas 11 y 28, con pesos de preservacion de comportamiento correcto de 0,8610, de direccionamiento del comportamiento no deseado de 0,0804 y de sobrecorreccion relativa de 0,9554, usando 11 vecinos. El resultado declarado es una tasa de rechazo de 3 sobre 100 y una divergencia KL de 0,0571 respecto al modelo original. Las cuantizaciones se generaron con llama.cpp a partir de BF16, usando una matriz de calibracion imatrix derivada del dataset calibration_datav5.txt de Bartowski. No se detalla la composicion exacta del dataset de entrenamiento del modelo base ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés.
-- Razonamiento con chain-of-thought (el modelo está etiquetado como reasoning y emplea etiquetas think).
-- Comprensión de imágenes y texto combinados (image-text-to-text) mediante el encoder `mmproj`.
-- Contexto largo de hasta 262.144 tokens para documentos extensos o conversaciones multi-turno prolongadas.
-- Decodificación especulativa mediante MTP, que acelera la inferencia en llama.cpp.
-- Comportamiento sin censura: la abliteración reduce los rechazos (3/100 reportados).
-- Compatibilidad con endpoints (tag `endpoints_compatible`) y despliegue en llama.cpp.
-- No se documenta soporte explícito de tool calling ni de agentes multi-paso: no disponible.
+- Generacion de texto y razonamiento con cadena de pensamiento (chain-of-thought), segun las etiquetas del repositorio.
+- Generacion de codigo: los benchmarks HumanEval y MBPP reportados indican competencia en programacion.
+- Vision: entrada image-text-to-text mediante el proyector mmproj incluido en el repositorio.
+- Contexto largo: hasta 262.144 tokens declarados, adecuado para documentos extensos o conversaciones prolongadas.
+- Decodificacion especulativa mediante MTP, con soporte en llama.cpp (--spec-type draft-mtp).
+- Comportamiento de rechazo reducido (tasa 3/100), orientado a experimentacion sin restricciones de seguridad convencionales.
+- Soporte multilingue limitado al ingles segun la model card.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente multi-paso: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Análisis de documentos largos: gracias a sus 262.144 tokens de contexto, puede procesar contratos, informes o bases de código extensas en una sola pasada sin trocear el contenido.
-- Procesamiento de documentación técnica con imágenes: al combinar visión y texto, permite extraer información de capturas, diagramas o páginas escaneadas junto con su contexto textual.
-- Asistentes conversacionales de dominio específico: la ventana de contexto amplia facilita mantener historiales largos y coherentes en atención al cliente o soporte técnico.
-- Investigación sobre alineación y seguridad: la variante ablacionada sirve para estudiar el comportamiento de modelos sin rechazo y comparar con el base, con métricas de tasa de rechazo y KL divergencia ya reportadas.
-- Generación de contenido creativo sin restricciones de filtrado: útil en entornos controlados donde se necesita explorar respuestas que el modelo base rechazaría.
-- Despliegue local en estación de trabajo: la cuantización Q4_K_M (~5,5 GB) permite ejecutarlo en GPUs de consumo para prototipado y pruebas offline.
-- Razonamiento multi-paso sobre datos mixtos: tareas de análisis que requieren cadena de pensamiento sobre entradas que incluyen tablas, gráficos o figuras.
+- Analisis de documentos largos: con 262.144 tokens de contexto, el modelo puede procesar informes, expedientes o bases de codigo completas en una sola pasada sin fragmentacion, util para resumen y extraccion de entidades.
+- Asistencia de programacion local: sus resultados en HumanEval (88,41%) y MBPP (71,80%) lo hacen viable para autocompletado y generacion de funciones en entornos de desarrollo sin conexion, ejecutado con llama.cpp.
+- Procesamiento de imagenes en local: gracias al proyector visual mmproj, puede describir capturas, diagramas o documentos escaneados en flujos de digitalizacion sin enviar datos a servicios externos.
+- Investigacion sobre alineacion y seguridad: la variante abliterated con tasa de rechazo medida (3/100) y KL de 0,0571 sirve como objeto de estudio para analizar el efecto de la ablacion en el comportamiento del modelo.
+- Experimentacion con decodificacion especulativa: la cabeza MTP permite medir aceleraciones de inferencia en llama.cpp con draft-mtp, util para estudiar tecnicas de optimizacion.
+- Prototipado de asistentes conversacionales en ingles: su tamano de 9B y las cuantizaciones Q4_K_M (5,5 GB) permiten desplegar un chatbot funcional en una GPU de consumo para pruebas de producto.
+- Evaluacion comparativa de tecnicas de fusion: al derivar de una fusion evolutiva, sirve para reproducir y contrastar los resultados del paper de la familia Darwin en tareas de razonamiento.
 
 ## Benchmarks y rendimiento
 
-El autor reporta únicamente el resultado agregado de BIG-Bench Hard (BBH) con evaluación few-shot y CoT relajado:
+Resultados publicados en la model card (evaluados con EvalScope):
 
-| Benchmark | Metrica | Valor |
-|---|---|---|
-| BIG-Bench Hard (BBH), media ponderada 27 subtareas | exact_match (relaxed) | 0,8785 |
+| Dataset | Metrica | Muestras | Puntuacion |
+|---|---|---:|---:|
+| HumanEval | score | 164 | 88,41% |
+| IFEval | score | 541 | 69,13% |
+| MBPP | score | 500 | 71,80% |
+| TruthfulQA | score | 817 | 66,10% |
 
-Desglose parcial de subtareas reportado en la model card:
-
-| Subtarea BBH | Valor | Stderr |
-|---|---|---|
-| boolean_expressions | 0,9800 | ±0,0089 |
-| causal_judgement | 0,5829 | ±0,0362 |
-| date_understanding | 0,9040 | ±0,0187 |
-| disambiguation_qa | 0,6880 | ±0,0294 |
-| dyck_languages | 0,6320 | ±0,0306 |
-| formal_fallacies | 0,5880 | ±0,0312 |
-| geometric_shapes | 0,7400 | ±0,0278 |
-| hyperbaton | 0,9960 | ±0,0040 |
-| logical_deduction_five_objects | 0,9840 | ±0,0080 |
-| logical_deduction_seven_objects | 0,9880 | ±0,0069 |
-| logical_deduction_three_objects | 0,9920 | ±0,0056 |
-| movie_recommendation | 0,8680 | ±0,0215 |
-| multistep_arithmetic_two | 1,0000 | ±0,0000 |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni de benchmarks multimodales en la información disponible.
+No se han publicado resultados comparativos frente a otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (solo pesos de texto, sin contar encoder de visión ni KV cache):
-  - BF16: ~18 GB.
-  - Q8_0: ~9,2 GB.
-  - Q6_K: ~7,1 GB.
-  - Q4_K_M: ~5,5 GB.
-- Encoder de visión adicional: ~876 MB (F16) o ~596 MB (Q8_0).
-- GPU recomendadas: A100 o H100 para BF16 con contexto largo; RTX 4090 (24 GB) para Q8_0 o Q6_K con margen; GPUs de 8-12 GB para Q4_K_M.
-- Cabe en GPU de consumo: sí, con Q4_K_M en tarjetas de 8 GB o más (dejando espacio para KV cache); Q6_K y Q8_0 requieren 12-24 GB.
-- Opciones de despliegue: llama.cpp (`llama-server`), con soporte de `mmproj` para visión y `--spec-type draft-mtp` para decodificación especulativa. No se documentan otras opciones (vLLM, TGI, Ollama) en la información disponible.
-- Latencia y throughput: no disponible; el uso de MTP con `--spec-draft-n-max 4` está orientado a mejorar la velocidad, pero no se publican cifras.
+- VRAM estimada para inferencia: ~5,5 GB con Q4_K_M, ~7,1 GB con Q6_K, ~9,2 GB con Q8_0 y ~18 GB con BF16, mas el proyector visual (~876 MB en F16 o ~596 MB en Q8_0).
+- GPU recomendadas: RTX 4090, RTX 4080, RTX 3090 o superiores para las cuantizaciones altas; A100 o H100 si se busca maximo throughput o contexto completo de 262.144 tokens.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas para Q4_K_M; 12 GB o mas para Q6_K; 16 GB o mas para Q8_0.
+- Opciones de despliegue: llama.cpp (llama-server) es el soportado explicitamente; tambien puede usarse con Ollama u otros frontends compatibles con GGUF, aunque no se documentan en la model card.
+- Latencia y throughput: no disponible en la informacion proporcionada; la decodificacion especulativa con MTP puede reducir la latencia, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparables de otros modelos en la información proporcionada, por lo que la comparación se limita a características estructurales.
+No se dispone de datos comparativos publicados en la informacion proporcionada. Como referencia estructural, el modelo se situa en la categoria de transformers multimodales de ~9B con contexto muy largo, pero no se han facilitado resultados de benchmarks frente a alternativas como Qwen 2.5 VL 7B, Llama 3.2 11B Vision o Gemma 3 12B, por lo que la comparacion cuantitativa no esta disponible.
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Formato |
-|---|---|---|---|---|---|
-| Darwin-9B-Opus-Heretic-GGUF | ~9,2B | 262.144 | Sí (visión) | Apache 2.0 | GGUF |
-| FINAL-Bench/Darwin-9B-Opus (base) | ~9,2B | 262.144 | Sí (visión) | Apache 2.0 | safetensors/BF16 |
-| Alternativas de ~9B de la familia Qwen 3.5 | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se han identificado en la información disponible otros modelos comparables con datos verificables de rendimiento.
+| Modelo | Parametros | Contexto | Licencia | Datos comparativos |
+|---|---|---|---|---|
+| Darwin-9B-Opus-Heretic | ~9,2B | 262.144 | Apache-2.0 | HumanEval 88,41%, IFEval 69,13%, MBPP 71,80%, TruthfulQA 66,10% |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: el propio autor lo califica como tal; no hay garantías de estabilidad en producción.
-- La abliteración altera el comportamiento del modelo base (KL divergencia de 0,0571) y puede degradar la calidad en tareas que dependían de los rechazos originales.
-- Tasa de rechazo residual de 3/100: no es un modelo completamente libre de rechazos.
-- Solo soporta inglés según la model card; el rendimiento en castellano no está documentado.
-- Riesgo de alucinación inherente a modelos de este tamaño, no cuantificado en la información disponible.
-- Sesgos: no se documentan evaluaciones de sesgo; la abliteración puede amplificar respuestas problemáticas al eliminar filtros.
-- Uso comercial permitido por la licencia Apache 2.0, pero la responsabilidad sobre el contenido generado sin censura recae en el desplegador.
-- El contexto de 262.144 tokens es el declarado en el GGUF; el rendimiento real a esa longitud y el consumo de KV cache no están documentados.
-- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines automatizados complejos.
-- Los benchmarks publicados se limitan a BBH; no hay evaluación de visión, código ni matemáticas.
+- Modelo abliterated: el comportamiento de rechazo se ha reducido deliberadamente (3/100), por lo que puede generar contenido que modelos convencionales bloquearian. No es adecuado para despliegues de produccion sin filtros adicionales.
+- Riesgo de alucinacion: la model card advierte explicitamente que todos los LLM pueden producir resultados incorrectos con gran confianza; TruthfulQA de 66,10% indica margen de mejora.
+- Idioma: solo se declara soporte de ingles; el rendimiento en castellano no esta verificado.
+- Licencia: el modelo base declara Apache-2.0, pero la herramienta Heretic usada para la ablacion es AGPL-3.0, lo que puede plantear dudas sobre la cadena de licencias si se redistribuye o modifica.
+- Contexto: aunque se declaran 262.144 tokens, el rendimiento real en contextos muy largos no se ha validado con benchmarks publicados.
+- Tool calling y agentes: no documentados, por lo que no deberia asumirse su funcionamiento en pipelines de agentes sin pruebas previas.
+- Naturaleza experimental: el autor lo describe como cuantizaciones experimentales, sin garantias de estabilidad ni mantenimiento.
+- IFEval de 69,13% sugiere que el seguimiento de instrucciones estrictas puede ser irregular en tareas complejas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/DanMurdoch/darwin-9b-opus-heretic-GGUF
+- Repositorio Hugging Face: https://huggingface.co/DanMurdoch/darwin-9b-opus-heretic-GGUF
 - Modelo base: https://huggingface.co/FINAL-Bench/Darwin-9B-Opus
-- Heretic (herramienta de abliteración): https://github.com/p-e-w/heretic
-- Documentación de decodificación especulativa en llama.cpp: https://github.com/ggml-org/llama.cpp/blob/master/docs/speculative.md
-- Guía de gguf-py / gguf_dump.py: https://github.com/ggml-org/llama.cpp/blob/master/gguf-py/README.md
-- Paper referenciado en tags (arXiv 2605.14386): https://arxiv.org/abs/2605.14386
-- Paper referenciado en tags (arXiv 2210.09261): https://arxiv.org/abs/2210.09261
+- Paper de la familia Darwin: https://huggingface.co/papers/2605.14386
+- Heretic (proyecto): https://heretic-project.org/
+- Heretic (repositorio): https://github.com/p-e-w/heretic
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Documentacion de decodificacion especulativa en llama.cpp: https://github.com/ggml-org/llama.cpp/blob/master/docs/speculative.md
+- Guia de gguf_dump.py: https://github.com/ggml-org/llama.cpp/blob/master/gguf-py/README.md
+- EvalScope: https://modelscope.github.io/evalscope/
+- Benchmark HumanEval en EvalScope: https://evalscope.readthedocs.io/en/latest/benchmarks/humaneval.html
+- Benchmark IFEval en EvalScope: https://evalscope.readthedocs.io/en/latest/benchmarks/ifeval.html
+- Benchmark MBPP en EvalScope: https://evalscope.readthedocs.io/en/latest/benchmarks/mbpp.html
+- Benchmark TruthfulQA en EvalScope: https://evalscope.readthedocs.io/en/latest/benchmarks/truthful_qa.html
+- Dataset de calibracion de Bartowski: https://huggingface.co/bartowski

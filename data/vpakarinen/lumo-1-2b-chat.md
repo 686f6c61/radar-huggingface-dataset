@@ -2,110 +2,89 @@
 
 ## Resumen
 
-`vpakarinen/lumo-1-2b-chat` es un modelo publicado en Hugging Face por el usuario vpakarinen bajo licencia Apache 2.0. La model card disponible es practicamente vacia: se limita a la declaracion de licencia y a la frase "Upcoming fully fine-tuned open model", sin especificaciones tecnicas, datos de entrenamiento ni resultados de evaluacion. El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y fue creado el 23 de septiembre de 2026.
+Lumo-1-2B-Chat es un ajuste fino completo (full fine-tune) del modelo Apertus v1.1 1.5B Instruct, desarrollado por el usuario vpakarinen y publicado en Hugging Face bajo licencia Apache 2.0. El modelo parte de la familia Apertus, una iniciativa de IA abierta impulsada por Swiss AI, y se ha especializado mediante un conjunto de datos curado de pares pregunta-respuesta orientado a conversaciones cortas. Su propósito es ofrecer un asistente conversacional ligero, con 1.510.019.104 parámetros reales según los pesos en safetensors, que pueda desplegarse en entornos con recursos limitados.
 
-El identificador del modelo sugiere, por convencion de nomenclatura, un modelo de tipo chat con aproximadamente 2.000 millones de parametros, pero esta cifra no esta confirmada por el autor en ninguna fuente publica. No se dispone de informacion sobre arquitectura, longitud de contexto, tokenizador, composicion del dataset ni proceso de alineacion.
+El modelo cubre temáticas como preguntas factuales, explicaciones, reescritura de texto y seguimiento de instrucciones. Está etiquetado únicamente para inglés y su ventana de contexto no está documentada en la información disponible. Su relevancia actual radica en que representa un ejemplo de ajuste fino de un modelo base abierto europeo (Apertus) para tareas conversacionales concretas, con un tamaño que permite inferencia en hardware de consumo.
 
-Es relevante como advertencia metodologica: el nombre "Lumo" colisiona con varios productos comerciales no relacionados (el asistente Lumo de Proton AG, el sitio lumochat.ai) que aparecen de forma prominente en busquedas web. Ninguno de esos resultados guarda relacion con este repositorio, por lo que no deben usarse como fuente de especificaciones. A dia de hoy el modelo no es evaluable en condiciones de produccion.
+No obstante, se trata de un modelo con muy poca tracción en la comunidad (25 descargas y 0 likes en el momento de la consulta) y el propio autor advierte de que las respuestas pueden ser inexactas, repetitivas o inseguras. La model card apunta además a una versión más reciente (Lumo-1-1.5B-Chat-V2), lo que sugiere que este checkpoint puede considerarse una iteración temprana.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el identificador sugiere ~2.000 millones, sin confirmar) |
-| Parametros activos | no aplica / no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer decoder-only (heredada de Apertus v1.1 1.5B Instruct; detalles no disponibles) |
+| Parámetros totales | 1.510.019.104 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (pesos publicados en safetensors; cuantizaciones GGUF/otros no documentadas) |
+| Idiomas soportados | Inglés (etiqueta `en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no especifica si se trata de un transformer decoder-only denso, un modelo con mezcla de expertos (MoE), una arquitectura de espacio de estados (SSM) o un diseno hibrido. Tampoco se detalla el tokenizador, el vocabulario, el esquema de atencion ni si emplea alguna tecnica de atencion lineal o decodificacion especulativa.
+El modelo es un ajuste fino completo de Apertus v1.1 1.5B Instruct, un modelo de la familia Apertus desarrollada por Swiss AI. La información proporcionada no detalla la arquitectura interna del modelo base (tipo de atención, uso de atención lineal, decodificación especulativa u otras innovaciones), por lo que estos aspectos deben consultarse en la model card del modelo base. Tampoco se especifica el número de tokens de entrenamiento ni la composición exacta del dataset más allá de la descripción cualitativa: ejemplos de pregunta-respuesta curados que cubren preguntas factuales, explicaciones, reescritura e instrucciones.
 
-Respecto al entrenamiento, la unica referencia es la frase "fully fine-tuned", que sugiere un ajuste fino sobre una base preexistente, pero se desconoce el modelo base, el volumen de tokens, la composicion del dataset, la longitud de secuencia empleada y si hubo etapas de RLHF, DPO o ajuste con preferencias. No hay informacion sobre el numero de GPUs, el presupuesto de computo ni el regimen de precision (bf16, fp16, fp8).
+No se documenta si el ajuste incluyó RLHF, DPO u otras técnicas de alineación posteriores al entrenamiento supervisado. El autor describe el proceso como un full fine-tune sobre ejemplos conversacionales cortos, lo que implica que el modelo está optimizado para turnos breves más que para conversaciones de contexto largo o razonamiento multi-paso. La ausencia de detalles sobre hiperparámetros, tamaño del dataset y metodología de evaluación limita la reproducibilidad del ajuste.
 
 ## Capacidades
 
-- Generacion de texto conversacional: no confirmada por el autor; la ausencia del sufijo "chat" en el pipeline declarado impide verificar que el ajuste conversacional se haya completado.
-- Razonamiento multi-paso: no disponible.
-- Generacion de codigo: no disponible.
-- Matematicas: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Capacidades de agente: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades multimodales (vision, audio): no disponible.
-- Modo de razonamiento explicito (thinking mode): no disponible.
-- La model card indica que el modelo esta "upcoming" (proximo), lo que implica que las capacidades anteriores no pueden darse por sentadas.
+- Generación de texto conversacional en inglés para turnos cortos.
+- Respuesta a preguntas factuales y explicaciones de conceptos.
+- Reescritura de texto y reformulación de contenido.
+- Seguimiento de instrucciones sencillas.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingüe más allá del inglés.
+- No se documentan capacidades de visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-Los siguientes escenarios son aplicaciones plausibles para un modelo de chat de ~2.000 millones de parametros, pero **no estan respaldados por ninguna evaluacion publicada de este repositorio**. Se listan como hipotesis de uso condicionadas a que el autor publique especificaciones y pesos funcionales.
-
-- Clasificacion y enrutado de intenciones en pipelines de atencion al cliente: un modelo de este tamano puede ejecutarse en CPU o en una GPU de gama baja y actuar como primera capa que etiqueta la consulta antes de derivarla a un modelo mayor.
-- Generacion de resumenes extractivos y abstracts de documentos internos: util cuando el requisito es baja latencia y coste por token minimo, y el contexto del documento cabe en la ventana disponible.
-- Autocompletado y reescritura de texto en editores y herramientas ofimaticas: integrable como servicio local sin enviar datos a terceros, lo que encaja con despliegues con requisitos de privacidad.
-- Prototipado rapido de asistentes conversacionales en entornos de investigacion: permite validar prompts, flujos multi-turno y esquemas de evaluacion antes de escalar a un modelo mayor.
-- Extraccion de campos estructurados (JSON) a partir de texto libre en tareas de back-office, siempre que se verifique el soporte real de salidas estructuradas.
-- Filtrado previo en sistemas RAG: descartar fragmentos irrelevantes recuperados de un indice vectorial antes de pasarlos a un modelo de mayor capacidad, reduciendo el coste de inferencia.
-- Inferencia en el borde o en dispositivos con recursos limitados: si se confirma el tamano de ~2.000 millones de parametros, es viable en cuantizacion de 4 bits sobre hardware de consumo.
+- Asistente conversacional ligero en local: el modelo puede gestionar diálogos breves de pregunta-respuesta en inglés dentro de aplicaciones de escritorio o web, aprovechando su tamaño de 1,5B parámetros para ejecutarse en hardware modesto.
+- Prototipado rápido de chatbots: sirve como base para validar flujos conversacionales antes de migrar a modelos mayores, gracias a su licencia Apache 2.0 y a su reducido coste de inferencia.
+- Reescritura y simplificación de textos: puede reformular párrafos o adaptar el registro de un texto en inglés, una de las tareas incluidas explícitamente en su dataset de entrenamiento.
+- Generación de respuestas factuales de apoyo: útil en entornos educativos o de consulta rápida donde se requiera una primera respuesta que luego se verifique, siempre con supervisión humana.
+- Filtrado y preprocesado en pipelines de datos: puede emplearse para generar resúmenes breves o reformulaciones dentro de procesos automáticos en inglés.
+- Experimentación académica con modelos abiertos: adecuado para estudiar el efecto del ajuste fino sobre un modelo base europeo como Apertus, comparando el comportamiento antes y después del fine-tune.
+- Despliegue en entornos con restricciones de privacidad: al poder ejecutarse en local, permite procesar texto sin enviar datos a servicios externos, siempre que la sensibilidad de los datos lo permita.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-No existen datos de MMLU, HumanEval, GSM8K, MT-Bench ni de ninguna otra evaluacion estandar en la model card ni en los resultados de busqueda consultados. Cualquier cifra que se atribuya a este modelo carece por ahora de respaldo verificable.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-Las siguientes cifras son **estimaciones derivadas del tamano sugerido por el identificador (~2.000 millones de parametros)** y no han sido confirmadas por el autor. Deben tomarse como orientativas.
-
-- VRAM en fp16/bf16: aproximadamente 4-5 GB solo para pesos, mas el cache KV (que depende de la longitud de contexto, no publicada).
-- VRAM en int8: aproximadamente 2-2,5 GB para pesos.
-- VRAM en cuantizacion de 4 bits (GGUF Q4_K_M): aproximadamente 1,2-1,6 GB para pesos.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para fp16 (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A10G, L4, A100, H100). Para 4 bits, es plausible su ejecucion en GPUs de 4 GB e incluso en CPU con llama.cpp.
-- Cabe en GPU de consumo: muy probablemente si, en el rango indicado, pero sin confirmacion oficial.
-- Opciones de despliegue: no confirmadas. Serian aplicables llama.cpp, Ollama, vLLM y TGI siempre que los pesos se publiquen en safetensors o GGUF; actualmente no hay evidencia de que existan.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 3 GB solo para pesos, más overhead de activaciones y KV cache (estimación orientativa de 4-6 GB en función de la longitud de contexto).
+- VRAM estimada en cuantización de 8 bits: alrededor de 1,5-2 GB para pesos.
+- VRAM estimada en cuantización de 4 bits: alrededor de 0,8-1,2 GB para pesos.
+- GPU recomendadas: cualquier GPU consumer con al menos 6-8 GB de VRAM para FP16 (RTX 3060, RTX 4060, RTX 4090); para cuantización 4 bits, GPUs con 4 GB o incluso CPU.
+- Cabe en GPU de consumo: sí, previsiblemente en la mayoría de tarjetas modernas con 6 GB o más en FP16 y en configuraciones inferiores con cuantización.
+- Opciones de despliegue: transformers con PyTorch, vLLM, llama.cpp/Ollama (requiere conversión a GGUF, no publicada), TGI. No se documentan configuraciones oficiales.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-La comparativa con alternativas de la misma categoria es posible en terminos de referencia del mercado, pero la columna de este modelo queda vacia por falta de datos publicados. Los datos de los modelos de referencia corresponden a su documentacion publica.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Lumo-1-2B-Chat | 1,51B | No disponible | Apache 2.0 | Hugging Face | Fine-tune conversacional de Apertus v1.1 1.5B Instruct |
+| Apertus v1.1 1.5B Instruct (base) | ~1,5B | No disponible en la información | No disponible en la información | Hugging Face (swiss-ai) | Modelo base sin el ajuste conversacional específico |
+| Lumo-1-1.5B-Chat-V2 | No disponible | No disponible | No disponible | Hugging Face | Versión más reciente indicada por el autor |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| vpakarinen/lumo-1-2b-chat | no disponible (~2B segun identificador) | no disponible | apache-2.0 | repositorio sin pesos ni documentacion verificable |
-| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 tokens nativos, ampliable con YaRN | apache-2.0 | pesos safetensors y GGUF publicos |
-| Gemma 2 2B | 2,6B | 8.192 tokens | Gemma Terms of Use | pesos publicos con licencia especifica |
-| Llama 3.2 1B Instruct | 1,2B | 128.000 tokens | Llama 3.2 Community License | pesos publicos, requiere aceptacion |
-
-En rendimiento no es posible comparar: no existen cifras publicadas de `lumo-1-2b-chat`.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card tecnica, ni ficha de datos, ni informacion sobre el proceso de entrenamiento. Esto impide auditar sesgos, contaminacion de datos o comportamiento en dominios sensibles.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, lo que reduce la probabilidad de que existan revisiones independientes o reportes de errores.
-- No se han publicado pesos, ficheros de configuracion ni formatos GGUF confirmados; no se puede verificar que el modelo sea descargable y ejecutable.
-- Riesgo de alucinacion: no evaluado. En modelos de ~2B el riesgo suele ser elevado, pero no hay mediciones para este caso concreto.
-- Colision de nombre: los resultados de busqueda para "Lumo" corresponden a productos sin relacion (el asistente Lumo de Proton AG, lumochat.ai). No deben confundirse con este repositorio ni citarse como documentacion suya.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero al no existir declaracion de procedencia del modelo base, no puede descartarse que el ajuste herede obligaciones adicionales de la licencia original.
-- Sesgos: no disponibles. No hay evaluacion de sesgo de genero, idioma, origen etnico ni de comportamiento en idiomas distintos del ingles.
-- Idiomas soportados: no disponibles, por lo que no se puede garantizar un rendimiento aceptable en castellano.
-- Sin garantias de mantenimiento: el autor no ha publicado hoja de ruta ni canal de soporte.
-- Recomendacion: no emplear en produccion hasta que el autor publique pesos, especificaciones y evaluaciones reproducibles.
+- El propio autor advierte de que las respuestas pueden ser inexactas, repetitivas o inseguras; se recomienda verificar la información importante de forma independiente.
+- Riesgo de alucinación inherente a modelos de este tamaño y a un ajuste fino sobre un dataset conversacional limitado.
+- Solo se declara soporte de inglés; el rendimiento en castellano u otros idiomas no está garantizado.
+- No se documenta la longitud de contexto, lo que impide planificar su uso en tareas que requieran ventanas amplias.
+- No hay información sobre sesgos conocidos ni sobre procesos de alineación de seguridad.
+- La licencia Apache 2.0 permite uso comercial, pero la falta de evaluación y de garantías hace desaconsejable su uso en producción sin validación previa.
+- El modelo tiene muy poca adopción (25 descargas, 0 likes) y el autor remite a una versión posterior (V2), lo que sugiere que este checkpoint puede quedar obsoleto.
+- No se han publicado benchmarks ni evaluaciones independientes.
 
 ## Enlaces
 
-- Pagina del modelo en Hugging Face: https://huggingface.co/vpakarinen/lumo-1-2b-chat
-
-Enlaces recuperados en la busqueda web, **no relacionados con este repositorio** (colision de nombre con productos comerciales):
-
-- Lumo, asistente de Proton AG: https://lumo.proton.me/
-- Lumo (asistente de IA), Wikipedia: https://en.wikipedia.org/wiki/Lumo_(AI_assistant)
-- Lumo, personajes conversacionales: https://lumochat.ai/
-- Lumo models and reasoning modes, Proton: https://proton.me/support/lumo-models
-- LLM Leaderboard & AI Model Benchmarks, septiembre de 2026: https://benchlm.ai/
-
-No se han encontrado papers, repositorios de codigo, demos ni publicaciones tecnicas asociados al modelo `vpakarinen/lumo-1-2b-chat`.
+- Modelo en Hugging Face: https://huggingface.co/vpakarinen/lumo-1-2b-chat
+- Versión más reciente indicada por el autor: https://huggingface.co/vpakarinen/Lumo-1-1.5B-Chat-V2
+- Modelo base: https://huggingface.co/swiss-ai/Apertus-v1.1-1.5B-Instruct

@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Falk Routenplaner - Ihr kostenloser Routenplaner",
-      "url": "https://www.falk.de/routenplaner",
-      "snippet": "Mit dem Falk Routenplaner finden Sie die beste Route! Informieren Sie sich kostenlos über Fahrzeit, Entfernung, aktuelle Staus …"
-    },
-    {
-      "title": "Falk Routenplaner - Ihr kostenloser Routenplaner",
-      "url": "https://www.falk.de/routenplaner/lag",
-      "snippet": "Mit dem Falk Routenplaner finden Sie die beste Route! Informieren Sie sich kostenlos über Fahrzeit, Entfernung, aktuelle Staus …"
-    },
-    {
-      "title": "Routenplaner | ADAC Maps",
-      "url": "https://maps.adac.de/routenplaner",
-      "snippet": "Egal, ob Sie mit Auto, Wohnmobil, Gespann oder Motorrad unterwegs sind, berechnet der ADAC Routenplaner Ihre optimale oder …"
-    },
-    {
-      "title": "Route: Routenberechnung, genaue Fahrtkosten - ViaMichelin",
-      "url": "https://www.viamichelin.de/routenplaner",
-      "snippet": "Deutsch Unseren Newsletter abonnieren Das Info-Magazin ViaMichelin durchsuchen Home Routenplaner"
-    },
-    {
-      "title": "Kostenloser Routenplaner und Reiseführer | ADAC Maps",
-      "url": "https://maps.adac.de/route",
-      "snippet": "Ihr kostenloser Routenplaner für Auto, Camper, Gespann & Motorrad - Kommen Sie schnell und sicher ans Ziel. √ Stau √ Tanken √ …"
-    }
-  ]
+  "sources": []
 }

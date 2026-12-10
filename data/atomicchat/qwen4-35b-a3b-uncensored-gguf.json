@@ -26,13 +26,13 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 2013,
+  "likes": 2116,
   "downloads_30d": 5282855,
-  "trending_score": 938.6999999999999,
+  "trending_score": 970.9,
   "parameters": 26817024,
   "parameters_human": "26.8M",
-  "storage_bytes": 1410305609196,
-  "storage_human": "1410.3 GB",
+  "storage_bytes": 972786164429,
+  "storage_human": "972.8 GB",
   "context_length": 1048576,
   "base_model": "Qwen/Qwen4-35B-A3B",
   "formats": [

@@ -2,115 +2,91 @@
 
 ## Resumen
 
-Xiaoling-lora es un adaptador LoRA de personaje (character LoRA) para el modelo de generación de imagen Krea 2, publicado por el usuario venusleeyous en Hugging Face. Su función es fijar una identidad facial concreta —una mujer joven china llamada "xiaoling"— de forma consistente a través de distintas poses, ángulos, iluminaciones, peinados y vestuarios. El disparador es la palabra `xiaoling`, que debe incluirse en el prompt.
+Xiaoling LoRA v3 es un adaptador LoRA de tipo text-to-image especializado en la generacion de retratos de una identidad concreta (una joven mujer china denominada "xiaoling"). Lo desarrolla el usuario venusleeyous y se distribuye a traves de Hugging Face bajo el pipeline text-to-image. No se trata de un modelo fundacional autonomo, sino de un adaptador que se aplica sobre el modelo base Krea 2 (en concreto Krea 2 Raw para entrenamiento y Krea 2 Turbo INT8 para inferencia), por lo que su funcion es inyectar un rostro y unos rasgos consistentes en el generador subyacente.
 
-El repositorio no contiene un modelo completo, sino cinco checkpoints de una misma tanda de entrenamiento v2 (pasos 1000, 1100, 1200, 1300 y 1400), junto con el archivo de configuración original (`config.yaml`) y los resultados de una evaluación cualitativa con siete prompts y semillas fijas (`evaluation.json`). El peso total del repositorio es de 0,9 GB y los pesos se distribuyen en archivos `.safetensors` independientes.
+El adaptador se entrena con la herramienta ostris ai-toolkit usando un rango LoRA de 24 y alpha de 24, con un total de 1400 pasos y resoluciones de 512 y 768 en buckets multi-tamano. El repositorio incluye seis checkpoints intermedios (800, 1000, 1050, 1150, 1200 y 1400 pasos), la configuracion de entrenamiento original, ejemplos de generacion con condiciones fijas y varios flujos de trabajo de ComfyUI. El checkpoint recomendado por el autor es el de 1000 pasos, con el de 1150 como alternativa de mayor fijacion facial.
 
-Es relevante para quienes trabajan con Krea 2 en ComfyUI y necesitan identidad de personaje estable sin reentrenar el modelo base: el LoRA se entrena sobre Krea 2 Raw pero se infiere en las demostraciones con Krea 2 Turbo INT8, lo que ofrece un caso documentado de reutilización de un adaptador entre variantes del mismo modelo. No se han publicado resultados cuantitativos de benchmarks ni requisitos de hardware.
+Su relevancia es practica y acotada: resuelve el problema de mantener una identidad facial coherente en generacion de retratos con Krea 2, con un enfasis explicito en evitar el sesgo de peinado recogido bajo que aparece en los checkpoints tardios. El repositorio pesa 2,1 GB y tiene un uso muy limitado en el momento de la consulta (21 descargas, 0 likes).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo de difusión Krea 2; la arquitectura interna del modelo base no se detalla en la información disponible |
-| Parámetros totales | no disponible (rank 24 y alpha 24; repositorio de 0,9 GB repartido en cinco checkpoints) |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de generación de imagen); resolución de entrenamiento 512 y 768 con bucketing multirresolución, inferencia de demostración a 1184 × 1776 |
-| Tipos de cuantización | Pesos LoRA: no disponible. Entrenamiento con modelo y codificador de texto en qfloat8; las demostraciones usan `krea2_turbo_int8_convrot.safetensors` (INT8) y `qwen3vl_4b_fp8_scaled.safetensors` (FP8) |
-| Idiomas soportados | zh, en (etiquetas del repositorio); los siete prompts de evaluación están redactados en inglés |
-| Licencia | no disponible (la model card no especifica licencia) |
-| Formato de pesos | safetensors (cinco archivos LoRA) |
-| Tamaño del repositorio | 0,9 GB |
-| Fecha de publicación | 4 de octubre de 2026 (actualizado el mismo día) |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | LoRA sobre modelo de difusion text-to-image Krea 2 (base de entrenamiento: Krea 2 Raw) |
+| Parametros totales | no disponible (adaptador LoRA; el numero de parametros del adaptador no se especifica) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de imagen; el texto se procesa con el codificador Qwen3-VL 4B) |
+| Tipos de cuantizacion | Entrenamiento en bf16 con cuantizacion qfloat8 del modelo y del codificador de texto; inferencia documentada con Krea 2 Turbo INT8 y codificador FP8 escalado |
+| Idiomas soportados | zh, en |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (un archivo por checkpoint) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un LoRA de difusión, no de un transformer de lenguaje. La adaptación se entrenó con la herramienta `ostris ai-toolkit` sobre el modelo base Krea 2 Raw, con rank y alpha de 24, precisión bf16 y cuantización qfloat8 tanto del modelo como del codificador de texto. El entrenamiento se realizó a resoluciones de 512 y 768 píxeles mediante bucketing multirresolución, con batch de 1 y acumulación de gradiente de 2 (lote efectivo 2), optimizador AdamW8bit y tasa de aprendizaje 0,0002. El condicionamiento textual usa captions con embeddings de texto precalculados en caché: el codificador de texto no se entrena.
+El adaptador es un LoRA de rango 24 y alpha 24 aplicado sobre Krea 2 Raw, un modelo de difusion para generacion de imagenes. El entrenamiento se realizo con ostris ai-toolkit, con precision bf16, cuantizacion qfloat8 tanto del modelo como del codificador de texto, optimizador AdamW8bit y tasa de aprendizaje 0,0002. Se emplearon resoluciones de 512 y 768 con buckets multi-tamano, batch de 1 y acumulacion de gradientes de 2, hasta un total de 1400 pasos. El caption dropout fue 0 y el codificador de texto no se entrena: se usan captions con embeddings de texto cacheados.
 
-La tanda completa consta de 1400 pasos y el autor publica cinco checkpoints intermedios (1000, 1100, 1200, 1300 y 1400) para permitir la comparación del sobreajuste y la fidelidad de identidad a lo largo del entrenamiento. La inferencia documentada usa el pipeline de ComfyUI con el modelo `krea2_turbo_int8_convrot.safetensors`, el codificador de texto `qwen3vl_4b_fp8_scaled.safetensors` y el VAE `qwen_image_vae.safetensors`, con muestreador Euler, planificador simple, 8 pasos, CFG 1.0 y negative prompt anulado mediante `ConditioningZeroOut`. No se detalla la composición del dataset de entrenamiento (número de imágenes, procedencia, resolución original ni proceso de curado), lo que constituye una laguna importante para evaluar sesgos y derechos de imagen.
+La innovacion tecnica destacable no esta en la arquitectura, sino en la meticulosa evaluacion por checkpoints. El autor documenta una comparacion controlada de siete prompts con seeds fijos sobre todos los checkpoints (600 a 1400 pasos), usando siempre el mismo modelo de inferencia (Krea 2 Turbo INT8), el mismo VAE (qwen_image_vae), el mismo codificador (qwen3vl_4b_fp8_scaled), sampler Euler con scheduler simple, 8 pasos, CFG 1.0, resolucion 1176 x 1776 y strength_model / strength_clip de 1.0 / 1.0. Esta comparacion identifica un sesgo de "bajo recogido" (low bun) que se intensifica en los checkpoints tardios y que el checkpoint de 1000 pasos minimiza.
 
 ## Capacidades
 
-- Generación de retratos fotorrealistas de un personaje concreto mediante la palabra disparadora `xiaoling`.
-- Consistencia de identidad facial en primer plano y plano medio, con textura de piel natural según los prompts de evaluación.
-- Variación controlada de pose y ángulo: frontal (P1), tres cuartos hacia la izquierda y la derecha (P2, P6), caminando y mirando atrás (P3) y perfil lateral (P5, H).
-- Cambio de vestuario manteniendo la identidad: jersey de punto, abrigo rojo, gabardina, cárdigan, abrigo de lana y chaqueta navy.
-- Cambio de peinado: el prompt H fuerza un bob corto ondulado sin recogido, distinto del peinado habitual, y el prompt P6 pide pelo suelto en lugar de recogido.
-- Adaptación a iluminaciones y escenarios variados: luz natural fría de biblioteca, luz de estación de metro, luz difusa de museo, crepúsculo urbano, amanecer en montaña y calle urbana desenfocada.
-- Integración con ComfyUI mediante nodo de carga de LoRA, con strength_model y strength_clip ajustables (1.0 en las pruebas).
-- No documentado: tool calling, function calling, uso como agente, razonamiento multi-paso, visión, audio, renderizado de texto en imagen o soporte de prompts en chino más allá de la etiqueta de idioma del repositorio.
+- Generacion de retratos de identidad fija: reproduce los rasgos faciales de "xiaoling" en angulos de frente, tres cuartos y perfil puro.
+- Generalizacion de escena y vestuario: funciona con prompts de biblioteca, metro, museo, azotea o paisaje de montana sin perder la identidad.
+- Generalizacion de peinado: el checkpoint de 1000 pasos permite pelo suelto de forma natural cuando el prompt no especifica recogido.
+- Text-to-image condicionado por prompt en chino e ingles (segun los tags de idioma del repositorio).
+- Compatibilidad con LoRA de estilo: el autor indica que el checkpoint de 1150 pasos es adecuado para superponer LoRAs de estilo o luces complejas.
+- Integracion en ComfyUI: se carga en el nodo de LoRA y se activa con la palabra de disparo `xiaoling`.
+- No soporta tool calling, agentes ni razonamiento multi-paso: es exclusivamente un adaptador de generacion de imagenes.
 
 ## Casos de uso
 
-- Producción de ilustración editorial con personaje recurrente: el LoRA mantiene la identidad facial entre escenas (biblioteca, museo, calle, montaña), lo que permite generar un conjunto de ilustraciones coherentes para un reportaje o un libro sin repintar el rostro en cada imagen.
-- Diseño de vestuario y caracterización: los prompts P6 y H demuestran que se puede cambiar ropa y peinado conservando el rostro, útil para previsualizar estilismos antes de una sesión fotográfica real.
-- Storyboard y previsualización de guion gráfico: con semillas fijas y siete prompts de referencia, un equipo puede generar viñetas con un personaje estable para presentar una narrativa antes de la producción definitiva.
-- Assets para novela visual o videojuego narrativo: el LoRA permite generar retratos de expresión y ángulo controlados (frontal, tres cuartos, perfil) que alimentan un sistema de diálogo con sprites coherentes.
-- Pruebas comparativas de puntos de entrenamiento: los cinco checkpoints (1000 a 1400) permiten evaluar sobreajuste y fidelidad de identidad en el mismo conjunto de prompts y semillas, y elegir el punto óptimo para un despliegue propio.
-- Plantilla de reentrenamiento: el `config.yaml` publicado sirve como punto de partida documentado para entrenar otros personajes con ai-toolkit sobre Krea 2 Raw, ajustando rutas de modelo, dataset y directorio de salida.
-- Generación de material de referencia para fotografía o casting: el modelo puede producir variaciones de iluminación y encuadre del mismo rostro para discutir propuestas visuales con un cliente antes de un rodaje.
+- Produccion de retratos de personaje consistente: usar el checkpoint de 1000 pasos con la palabra `xiaoling` para generar un mismo personaje en distintas escenas y angulos, util en narrativa visual o comics.
+- Creacion de material de marca personal ficticio: generar un rostro estable para una mascota o personaje de campana a lo largo de multiples piezas graficas.
+- Previsualizacion de vestuario y localizaciones: el adaptador mantiene la identidad mientras cambia ropa (jersey verde, abrigo rojo, trenca) y fondo (biblioteca, metro, museo), lo que sirve para pruebas de direccion de arte.
+- Integracion en flujos de ComfyUI: los JSON incluidos permiten reproducir las condiciones de generacion y encadenar el LoRA con otros nodos de posprocesado o upscaling.
+- Superposicion con LoRA de estilo: usar el checkpoint de 1150 pasos junto a un LoRA estetico cuando se necesita mayor fijacion facial bajo estilos o luces exigentes.
+- Generacion de imagenes de referencia para anotacion o datasets: producir variaciones controladas de un mismo rostro con seeds fijos para tareas de verificacion de identidad o aumento de datos.
+- Prototipado rapido de retratos en 8 pasos: la configuracion Turbo INT8 con Euler/simple y CFG 1.0 permite iterar rapido en hardware de consumo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor no incluye métricas cuantitativas (FID, CLIP score, similitud facial, etc.) ni comparaciones numéricas con otros adaptadores.
+No se han publicado resultados de benchmarks cuantitativos (FID, CLIP score, similitud facial) en la informacion disponible. El autor aporta una evaluacion cualitativa por checkpoints con condiciones fijas:
 
-La única evaluación es cualitativa y sigue un protocolo fijo, que se reproduce a continuación porque define la reproducibilidad del resultado:
-
-| Elemento | Valor |
+| Checkpoint | Valoracion del autor |
 |---|---|
-| Checkpoints evaluados | 1000, 1100, 1200, 1300, 1400 |
-| Prompts | P1 (biblioteca, frontal), P2 (metro, tres cuartos), P3 (museo, mirando atrás), P4 (azotea, risa), P5 (montaña, perfil), P6 (cambio de peinado y ropa), H (perfil con bob corto ondulado) |
-| Semillas | 101, 102, 103, 104, 105, 106 y 105 (H) |
-| Imágenes por prompt y checkpoint | 1 |
-| Muestreador / planificador | Euler / simple |
-| Pasos / CFG | 8 / 1.0 |
-| Resolución | 1184 × 1776 |
-| LoRA strength_model / strength_clip | 1.0 / 1.0 |
-| Negative prompt | conditioning positivo anulado con ConditioningZeroOut |
-
-El propio autor advierte que cada grupo usa una sola semilla y que los resultados no representan el comportamiento del modelo con todos los prompts posibles.
+| 600-800 | Detalle algo blando, generalizacion laxa |
+| 1000 | Recomendado: mejor equilibrio en frente, 3/4, perfil y cuerpo entero; no arrastra el sesgo de bajo recogido |
+| 1050 | Buena fidelidad facial, pero mayor tendencia al bajo recogido |
+| 1150 | Fijacion facial mas fuerte, sin sesgo marcado de recogido; recomendado como alternativa |
+| 1200-1400 | Sin colapso, pero mayor inercia al bajo recogido y contraste/maquillaje mas duros |
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible. El autor no publica cifras. Los componentes que deben residir en memoria son el modelo base (`krea2_turbo_int8_convrot.safetensors`, INT8), el codificador de texto `qwen3vl_4b_fp8_scaled.safetensors` (un modelo de 4B en FP8, del orden de 4-5 GB solo en pesos, estimación aritmética no confirmada por el autor) y el VAE `qwen_image_vae.safetensors`.
-- GPU recomendadas: no disponible. No hay indicación de qué aceleradores se usaron en las pruebas.
-- Viabilidad en GPU de consumo: no disponible, aunque el uso de un checkpoint INT8 del modelo base y de un codificador de texto FP8 apunta a una configuración orientada a reducir huella de memoria frente a versiones en bf16.
-- Opciones de despliegue: ComfyUI es el entorno documentado (colocar el `.safetensors` en `models/loras`, cargarlo con el nodo de LoRA e incluir `xiaoling` en el prompt). `ai-toolkit` es la herramienta usada para el entrenamiento y el reentrenamiento. vLLM, llama.cpp, Ollama y TGI no son aplicables porque no es un modelo de lenguaje.
-- Latencia y throughput: no disponible. Solo se documenta que la inferencia de demostración emplea 8 pasos a 1184 × 1776 píxeles.
-- Almacenamiento: 0,9 GB para el repositorio completo, con cinco checkpoints duplicados; basta con descargar el checkpoint elegido si no se necesita la comparativa completa.
+- VRAM estimada: no disponible de forma explicita; el adaptador pesa 2,1 GB en total para seis checkpoints, por lo que cada archivo individual es pequeno y se suma a la VRAM del modelo base Krea 2.
+- El modelo base documentado para inferencia es Krea 2 Turbo INT8, lo que sugiere que el autor prioriza configuraciones cuantizadas para reducir requisitos.
+- GPU recomendadas: no disponible. La cuantizacion INT8/FP8 del base apunta a GPUs con soporte de esas precisiones (serie RTX 40 o superior, A100/H100), pero no se confirma en la documentacion.
+- Cabe en GPU de consumo: no confirmado; depende enteramente del modelo base Krea 2, cuyos requisitos no se detallan.
+- Opciones de despliegue: ComfyUI es el entorno documentado, con multiples flujos JSON incluidos (Turbo, Raw FP8, High-Low-Sigma, 4k). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de difusion de este tipo.
+- Latencia y throughput: no disponible; la configuracion de 8 pasos con Euler/simple y CFG 1.0 sugiere inferencia rapida, pero no se aportan tiempos medidos.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos publicados de otros LoRA de personaje para Krea 2, por lo que no es posible una comparativa técnica rigurosa de parámetros, contexto o rendimiento dentro de la misma familia.
-
-La búsqueda web devuelve modelos con el mismo nombre que no guardan relación con este adaptador y no son comparables: usan otras arquitecturas base y otros pipelines.
-
-| Modelo | Base | Pipeline | Relación con este repositorio |
-|---|---|---|---|
-| venusleeyous/xiaoling-lora | Krea 2 Raw (entrenamiento) | text-to-image | Objeto de esta ficha; licencia y parámetros no disponibles |
-| Xiaoling (Saint Seiya Saintia Sho) de ronoko (PixAI) | no especificada | generación de imagen | Sin relación: personaje de anime distinto, plataforma distinta |
-| Xiaoling (Saint Seiya Saintia Sho) - 1 de Ikki de Fénix (Tensor.Art) | Illustrious | generación de imagen | Sin relación: personaje de anime distinto, base distinta |
-| 小凌 de 小桃 (Tensor.Art) | SDXL 1.0 | generación de imagen | Sin relación: personaje distinto, base distinta |
+No disponible. La informacion proporcionada no incluye otros LoRA de identidad comparables ni datos de modelos alternativos con los que contrastar parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: al no especificarse licencia en la model card ni en los metadatos, no puede asumirse uso comercial. Cualquier despliegue en producción requiere contactar con el autor para aclarar los términos.
-- Derechos de imagen e identidad: el adaptador reproduce el rostro de una persona concreta descrita como "mujer joven china". No se documenta el consentimiento, la procedencia de las imágenes de entrenamiento ni su licencia, lo que supone un riesgo legal y ético relevante, incluida la posibilidad de usos de suplantación o contenido no consentido.
-- Dataset no documentado: se desconoce el número de imágenes, su resolución original, la composición demográfica y los posibles sesgos heredados. Sin estos datos no es posible auditar sesgos de representación.
-- Riesgo de alucinación visual y deriva de identidad: en prompts alejados del retrato de estudio (escenas de cuerpo entero, acciones complejas, multitud de personas) la fidelidad facial puede degradarse; el autor no documenta pruebas en esos escenarios.
-- Evaluación muy limitada: la validación se reduce a siete prompts con una única semilla por prompt y checkpoint. No hay métricas cuantitativas ni pruebas estadísticas, por lo que las conclusiones sobre calidad son indicativas, no concluyentes.
-- Desajuste entre entrenamiento e inferencia: el LoRA se entrenó sobre Krea 2 Raw pero las demostraciones usan Krea 2 Turbo INT8. El comportamiento con otros checkpoints o cuantizaciones del modelo base no está documentado.
-- Dependencia estricta del ecosistema Krea 2 y de rutas concretas: los pesos solo son utilizables con ese modelo base y en ComfyUI según las instrucciones; el `config.yaml` conserva rutas locales del autor que deben reajustarse para reutilizarlo.
-- Idioma: aunque el repositorio se etiqueta como zh y en, todos los prompts de evaluación están en inglés; no hay evidencia publicada de que la palabra disparadora funcione igual de bien con prompts en chino.
-- Señales de validación comunitaria nulas: cero descargas y cero likes en el momento de los datos, sin issues ni informes de terceros que confirmen el comportamiento fuera del conjunto de demostración.
-- Advertencia sobre tamaños de archivo: el repositorio de 0,9 GB incluye cinco checkpoints de la misma tanda; descargar todos duplica espacio sin aportar variedad de estilos.
+- Sesgo de peinado: los checkpoints tardios (1050, 1200, 1400) arrastran una tendencia al bajo recogido incluso cuando el prompt no lo pide; el autor recomienda 1000 o 1150 para evitarlo.
+- Dependencia total del modelo base: el LoRA solo funciona sobre Krea 2; no es un modelo autonomo y su calidad depende de la version y cuantizacion del base.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; es un riesgo relevante para produccion.
+- Idiomas limitados a zh y en segun los tags; no se garantiza comportamiento con prompts en castellano.
+- Riesgo de alucinacion visual: como todo modelo de difusion, puede generar rasgos inconsistentes en angulos extremos o condiciones de luz no vistas en entrenamiento.
+- Dataset de entrenamiento no documentado: no se especifica el numero de imagenes, su procedencia ni si existe consentimiento sobre la identidad representada, lo que plantea dudas eticas y legales.
+- Adopcion muy baja (21 descargas, 0 likes) y sin validacion externa: no hay evidencia de terceros sobre su robustez.
+- Requisitos de hardware del base no documentados: dificulta planificar el despliegue.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/venusleeyous/xiaoling-lora
-- Configuración de entrenamiento citada en la model card: `config.yaml` (dentro del repositorio)
-- Resultados de evaluación citados en la model card: `evaluation.json` (dentro del repositorio)
-- Checkpoints: `xiaoling_lora_000001000.safetensors`, `xiaoling_lora_000001100.safetensors`, `xiaoling_lora_000001200.safetensors`, `xiaoling_lora_000001300.safetensors`, `xiaoling_lora_000001400.safetensors` (dentro del repositorio)
-- Ejemplos generados: carpetas `examples/1000` a `examples/1400` y previsualizaciones en `examples/previews` (dentro del repositorio)
-- No se han encontrado en la búsqueda web enlaces relevantes a este modelo: los resultados obtenidos (PixAI https://pixai.art/en/model/1922438728121887727, Tensor.Art https://tensor.art/models/977492232082868133 y https://tensor.art/models/938314937346880616) corresponden a LoRA homónimos sobre otras bases y no documentan este adaptador.
+- Hugging Face: https://huggingface.co/venusleeyous/xiaoling-lora
+- Configuracion de entrenamiento: config.yaml (en el repositorio)
+- Evaluacion detallada: evaluation.json (en el repositorio)
+- Flujo de comparacion: workflow/Xiaoling v3 Turbo Comparison.json (en el repositorio)
+- Flujos adicionales de ComfyUI: workflow/Krea2 High-Low-Sigma Workflow v1.json, workflow/Krea2 Raw FP8 Test Workflow.json, workflow/Krea2 Turbo Base Workflow.json, workflow/Krea2 Turbo Standard 4k Workflow v2.json (en el repositorio)

@@ -2,88 +2,103 @@
 
 ## Resumen
 
-AKIL 2.0 (107M) GGUF es la versión cuantizada en formato GGUF del modelo AKIL 2.0, un modelo de lenguaje conversacional en turco de 107 millones de parámetros entrenado desde cero por el desarrollador independiente Ertugrul1611. El repositorio proporciona los ficheros necesarios para ejecutar el modelo con llama.cpp y Ollama, incluyendo un Modelfile con plantilla ChatML y ajustes de muestreo.
+AKIL 2.0 (107M) es un modelo de lenguaje conversacional en turco entrenado desde cero, desarrollado por Ertugrul1611 (Ertuğrul Akkuş). El repositorio reseñado contiene exclusivamente los pesos cuantizados en formato GGUF del modelo base `Ertugrul1611/AKIL-2.0-107M`, preparados para su uso con llama.cpp y Ollama. Con 106.992.128 parámetros, se posiciona como un modelo extremadamente compacto orientado a experimentación e investigación más que a uso productivo.
 
-El modelo está orientado exclusivamente al idioma turco y se presenta explícitamente como un modelo de investigación, no como un asistente de producción: su autor advierte que inventa información, comete errores aritméticos y no ha recibido entrenamiento para rechazar peticiones dañinas. Su rasgo más destacable es el diseño de uso basado en contexto: el modelo está pensado para responder preguntas de conocimiento a partir de párrafos proporcionados en el mensaje del sistema, generando citas con el formato `[n]`, en lugar de apoyarse en su memoria paramétrica, que es deliberadamente limitada dada su escala.
+El modelo se distribuye en cinco niveles de cuantización (f16, Q8_0, Q6_K, Q5_K_M y Q4_K_M), con un tamaño que va desde los 215 MB del f16 hasta los 73 MB del Q4_K_M. La ventana de contexto es de 2048 tokens y la tokenización SentencePiece es idéntica entre transformers y llama.cpp según las mediciones del autor (sin diferencias en 308 textos de prueba). El autor lo describe explícitamente como un modelo de investigación y no como un asistente.
 
-Con un contexto de 2048 tokens y un tamaño de apenas 115 MB en cuantización Q8_0, AKIL 2.0 es un ejemplo de modelo ultra-pequeño monolingüe, relevante como base para experimentos de RAG ligero, despliegue en hardware muy modesto y estudios de entrenamiento de LLMs en idiomas de recursos limitados.
+La relevancia de esta ficha es doble: por un lado, documenta un ejemplo de modelo lingüístico turco entrenado íntegramente desde cero fuera de los grandes laboratorios; por otro, sirve como referencia de las capacidades y límites reales de un transformer de ~107M parámetros en una lengua de recursos medios como el turco.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (transformer tipo decoder, entrenado desde cero; detalles en el repositorio del modelo base) |
-| Parámetros totales | 106.992.128 |
-| Parametros activos | no disponible (no hay indicios de que sea MoE) |
+| Arquitectura | Transformer decoder-only (detalles no disponibles en la informacion proporcionada) |
+| Parametros totales | 106.992.128 |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 2048 tokens |
-| Tipos de cuantización | f16 (215 MB), Q8_0 (115 MB) |
-| Idiomas soportados | turco (tr) |
+| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q4_K_M |
+| Idiomas soportados | Turco (tr) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (modelo base en safetensors) |
+| Formato de pesos | GGUF (repo cuantizado); safetensors en el modelo base |
+| Tokenizador | SentencePiece |
+| Tamano del repo | 0,6 GB |
+| Plantilla de chat | ChatML (incluida en el GGUF y en el Modelfile) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, Ertugrul1611/AKIL-2.0-107M, fue entrenado desde cero ("from-scratch") como un modelo de conversación en turco de 107 millones de parámetros. La model card de este repositorio GGUF no detalla la arquitectura exacta, el número de tokens de entrenamiento ni la composición del dataset; el autor remite a la model card del modelo principal para métricas, capacidades y límites. Sí se confirma que la tokenización usa SentencePiece y que es idéntica entre la implementación de transformers y llama.cpp (sin diferencias sobre 308 textos de prueba).
+La informacion disponible no detalla la arquitectura interna mas alla de tratarse de un modelo transformer decoder-only entrenado desde cero (etiqueta `from-scratch`). No se especifican el numero de capas, dimensiones ocultas, cabezas de atencion ni la composicion exacta del dataset de entrenamiento, el numero de tokens vistos ni si se aplicaron fases de RLHF, DPO o ajuste supervisado. El autor remite a la model card del modelo base para los detalles de medicion, capacidades y limites.
 
-En cuanto a innovaciones técnicas, el diseño más notable es el patrón de uso documentado: el modelo espera párrafos de conocimiento en el mensaje del sistema bajo el encabezado `Bilgiler:` con formato `[1] …`, `[2] …`, y responde citando las fuentes con referencias `[n]`. El autor indica que la memoria paramétrica del modelo es débil de forma deliberada, lo que lo convierte en un candidato natural para pipelines de RAG en turco. También existe un formato de herramientas (`<arac>hesap: …</arac>`) con un ejecutor de ejemplo disponible en el repositorio del modelo base. No hay información sobre RLHF, DPO u otras etapas de alineamiento.
+La innovacion tecnica documentada en esta ficha se limita al proceso de cuantizacion y a su validacion: el autor reporta que la version f16 reproduce las mismas respuestas que la version de transformers en 8 de 8 prompts con generacion greedy, mientras que Q8_0 coincide en 7 de 8 prompts con un incremento de perplejidad del 0,14 % respecto a f16. Las cuantizaciones Q6_K, Q5_K_M y Q4_K_M presentan incrementos de perplejidad del 0,49 %, 1,03 % y 2,06 % respectivamente. La perplejidad se midio con `llama-perplexity` sobre 488 parrafos FLORES en turco del benchmark Belebele, con ventana de 512 tokens y ejecucion en CPU.
 
 ## Capacidades
 
-- Generación de texto conversacional en turco, con plantilla ChatML incluida en el Modelfile de Ollama.
-- Respuesta a preguntas con citas: dado material de referencia en el mensaje del sistema, genera respuestas con referencias numeradas `[n]` al párrafo correspondiente (patrón de RAG con citas).
-- Formato de herramientas básico mediante etiquetas `<arac>…</arac>`, con un ejecutor de ejemplo (calculadora) en el repositorio del modelo base; no hay evidencia de function calling moderno ni de agentes multi-paso.
-- Tokenización consistente entre transformers y llama.cpp (verificada sobre 308 textos).
-- Reproducibilidad entre formatos: la versión f16 produce las mismas respuestas que la versión transformers en generación greedy (8 de 8 peticiones); Q8_0 coincide en 7 de 8.
-- No soporta vision, audio ni modos de razonamiento extendido ("thinking").
+- Generacion de texto conversacional en turco con plantilla ChatML.
+- Respuesta con citas a contexto proporcionado: si se incluyen parrafos en el mensaje de sistema bajo el encabezado `Bilgiler:` con formato `[1] ...`, `[2] ...`, el modelo responde citando `[n]`. El autor advierte que su conocimiento memorizado es debil.
+- Soporte de un formato de herramientas simple (`<arac>hesap: ...</arac>`) con un ejecutor de ejemplo disponible en el repositorio del modelo base.
+- Capacidad multilingue: no disponible; el modelo esta entrenado solo para turco.
+- No dispone de modo de razonamiento extendido, vision, audio ni otras capacidades multimodales segun la informacion disponible.
+- No se documenta soporte nativo de function calling estructurado (JSON schema) mas alla del formato de herramientas mencionado.
 
 ## Casos de uso
 
-- RAG ligero en turco: el modelo está diseñado para recibir párrafos de contexto en el mensaje del sistema y responder con citas `[n]`, lo que lo hace adecuado para prototipos de búsqueda aumentada sobre corpus pequeños (hasta 2048 tokens de contexto).
-- Despliegue en hardware mínimo: con 115 MB en Q8_0, puede ejecutarse en CPU, Raspberry Pi o máquinas sin GPU, útil para chatbots locales sencillos en turco.
-- Investigación sobre LLMs en idiomas de recursos limitados: al estar entrenado desde cero en turco, sirve como punto de partida o comparación para estudios de modelos monolingües de muy pequeña escala.
-- Educación y experimentación con llama.cpp y Ollama: el repositorio incluye ficheros GGUF listos y un Modelfile, ideal para aprender el ciclo completo de cuantización y despliegue local.
-- Prototipos de asistentes con herramientas básicas: el formato `<arac>…</arac>` permite experimentar con ejecutores de herramientas simples (como calculadoras) en turco, corrigiendo así las debilidades aritméticas del modelo.
-- Evaluación de fidelidad de citas: el formato de referencias numeradas facilita construir sistemas donde se verifica que cada afirmación se ancla a un párrafo fuente concreto.
+- Investigacion academica sobre modelos de lenguaje de bajo parametraje en turco: el modelo sirve como linea base reproducible para estudiar el comportamiento de transformers de ~100M parametros en una lengua de recursos medios, con pesos abiertos y licencia permisiva.
+- Despliegue en dispositivos con recursos muy limitados: con 73 MB en Q4_K_M y 2048 tokens de contexto, puede ejecutarse en Raspberry Pi, moviles de gama media o navegadores mediante llama.cpp, para tareas de generacion de texto corto offline.
+- Generacion aumentada por recuperacion (RAG) muy ligera: el modelo acepta contexto en el mensaje de sistema y responde con citas `[n]`, lo que permite prototipos de respuesta extractiva sobre documentos turcos en entornos sin GPU.
+- Experimentos de cuantizacion y evaluacion de perplejidad: el repositorio incluye cinco niveles de cuantizacion con mediciones de perplejidad documentadas, util para estudiar el compromiso tamano-calidad en modelos pequenos.
+- Educacion y docencia: sirve para demostrar en clase el funcionamiento de un pipeline completo (tokenizacion SentencePiece, plantilla ChatML, inferencia con llama.cpp u Ollama) sin requerir hardware especializado.
+- Pruebas de integracion con Ollama y llama.cpp: el Modelfile y las etiquetas de Ollama (`latest`, `q8_0`, `q6_k`, `q5_k_m`, `q4_k_m`, `f16`) permiten validar rapidamente pipelines de despliegue local.
+- Generacion de texto creativo corto en turco (poemas, eslóganes, microrelatos) en entornos de prototipado, asumiendo la necesidad de revision humana por el riesgo de alucinacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card remite al repositorio del modelo base (Ertugrul1611/AKIL-2.0-107M) para métricas detalladas. Los únicos datos cuantitativos publicados aquí son de consistencia entre formatos: f16 reproduce exactamente las respuestas de transformers en 8 de 8 peticiones greedy, y Q8_0 en 7 de 8.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato cuantitativo reportado es la perplejidad relativa de las cuantizaciones respecto a f16, medida sobre 488 parrafos FLORES turcos de Belebele:
+
+| Cuantizacion | Tamano | Incremento de perplejidad vs f16 | Coincidencia con transformers (8 prompts) |
+|---|---|---|---|
+| f16 | 215 MB | 0 % (referencia) | 8 de 8 |
+| Q8_0 | 115 MB | +0,14 % | 7 de 8 |
+| Q6_K | 94 MB | +0,49 % | no disponible |
+| Q5_K_M | 82 MB | +1,03 % | no disponible |
+| Q4_K_M | 73 MB | +2,06 % | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 215 MB en f16 y 115 MB en Q8_0; ejecutable íntegramente en CPU sin GPU dedicada.
-- GPU recomendadas: ninguna necesaria; cualquier GPU moderna es sobrada. En hardware con GPU, el modelo consume una fracción mínima de memoria (por ejemplo, cabe miles de veces en una RTX 4090 de 24 GB).
-- Consumer GPU: totalmente prescindible; el caso de uso natural es CPU puro o dispositivos embebidos.
-- Opciones de despliegue:
-  - llama.cpp: `llama-server -m AKIL-2.0-107M-Q8_0.gguf --host 127.0.0.1 --port 8080` (la plantilla de chat va embebida en el GGUF).
-  - Ollama: crear el modelo con `ollama create akil-2.0 -f Modelfile` y ejecutarlo con `ollama run akil-2.0`.
-- Latencia y throughput: no disponibles, aunque en un modelo de 107M parámetros la inferencia en CPU moderna debería ser prácticamente instantánea por token.
+- VRAM estimada para inferencia: inferior a 1 GB en todas las cuantizaciones; aproximadamente 215 MB en f16 y 73 MB en Q4_K_M, mas el overhead del runtime.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es sobredimensionada para este modelo; tambien funciona en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 1 GB de memoria; tambien en iGPU y en dispositivos ARM.
+- Opciones de despliegue: llama.cpp (`llama-server`), Ollama (etiquetas `latest`, `q8_0`, `q6_k`, `q5_k_m`, `q4_k_m`, `f16`), y cualquier runtime compatible con GGUF.
+- Latencia y throughput: no disponible. Las mediciones de perplejidad del autor se realizaron en CPU, pero no se publican cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idioma | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AKIL 2.0 (107M) | 107M | 2048 | turco | Apache 2.0 | GGUF (llama.cpp, Ollama) y safetensors |
-| Qwen2.5-0.5B-Instruct | 494M | 32.768 | multilingüe (incl. turco) | Apache 2.0 / Qwen Research | safetensors, GGUF, despliegue generalizado |
-| SmolLM2-135M-Instruct | 135M | 8.192 | inglés (multilingüe limitado) | Apache 2.0 | safetensors, GGUF |
-| Llama 3.2 1B Instruct | 1.240M | 128.000 | multilingüe (8 idiomas, sin turco oficial) | Llama 3.2 Community | safetensors, GGUF |
+No se dispone de datos de benchmarks comparativos en la informacion proporcionada. Como referencia estructural, se puede contrastar con otras familias de modelos pequenos, aunque sin cifras de rendimiento verificables:
 
-AKIL 2.0 se distingue por ser monolingüe en turco y entrenado desde cero a escala ultra-pequeña, frente a alternativas multilingües más grandes. Su ventana de 2048 tokens es notablemente corta comparada con los 32k-128k de la competencia, pero su tamaño lo hace único en eficiencia de despliegue.
+| Modelo | Parametros | Contexto | Licencia | Idiomas | Formato |
+|---|---|---|---|---|---|
+| AKIL 2.0 107M | 107M | 2048 | Apache 2.0 | Turco | GGUF, safetensors |
+| Qwen2.5-0.5B | 494M | 32.768 | Apache 2.0 | Multilingue | safetensors, GGUF |
+| SmolLM2-135M | 135M | 8192 | Apache 2.0 | Ingles principalmente | safetensors, GGUF |
+| Gemma 2 2B | 2,6B | 8192 | Gemma license | Multilingue | safetensors, GGUF |
+
+La comparacion de rendimiento con estas alternativas no esta disponible en la informacion proporcionada; ademas, AKIL 2.0 esta especializado en turco y entrenado desde cero, lo que limita la comparabilidad directa con modelos multilingues de mayor tamano.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que es un modelo de investigación, no un asistente: inventa información (alta tasa de alucinación) y comete errores de cálculo.
-- No ha sido entrenado para rechazar peticiones dañinas, por lo que no debe exponerse a usuarios finales sin capas de moderación adicionales.
-- La memoria paramétrica es débil por diseño: sin material de referencia en el mensaje del sistema, la calidad de las respuestas de conocimiento será baja.
-- Contexto de solo 2048 tokens, insuficiente para documentos largos o conversaciones extensas multi-turno.
-- Soporte exclusivo para turco; no es utilizable en castellano ni en otros idiomas.
-- Solo hay dos niveles de cuantización (f16 y Q8_0); no existen variantes más agresivas como Q4_K_M.
-- Sesgos: no disponible; no se ha publicado información sobre sesgos del modelo.
-- Licencia Apache 2.0 sin restricciones para uso comercial, aunque al redistribuir debe conservarse el fichero `NOTICE` y las atribuciones de datos están en `ATTRIBUTION.md`.
-- Proyecto de autor individual con descargas muy bajas (87 en el momento de la ficha): escasa validación comunitaria y sin garantía de mantenimiento continuado.
+- El autor lo declara explicitamente como modelo de investigacion y no como asistente: inventa informacion y comete errores de calculo.
+- No ha recibido entrenamiento de rechazo de peticiones daninas; el autor remite a la seccion de seguridad de la model card del modelo base.
+- Conocimiento memorizado debil: para preguntas factuales requiere contexto inyectado en el mensaje de sistema y responde con citas.
+- Ventana de contexto limitada a 2048 tokens, insuficiente para documentos largos o conversaciones extensas.
+- Solo soporta turco; no hay capacidades multilingues documentadas.
+- Licencia Apache 2.0, pero los nombres AKIL y AKIL AI y el logotipo son marcas de Ertuğrul Akkuş y quedan excluidos de la licencia (clausula 6): no se puede distribuir un modelo modificado, aplicacion o servicio bajo esos nombres sin permiso escrito. Al redistribuir debe conservarse el archivo `NOTICE`.
+- El modelo base y sus datos de entrenamiento no estan documentados en detalle en la informacion disponible, lo que dificulta auditar sesgos o procedencia de datos.
+- Riesgo de alucinacion elevado por el reducido numero de parametros; no recomendado para produccion sin supervision humana.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/Ertugrul1611/AKIL-2.0-107M-GGUF
-- Modelo base (AKIL 2.0 107M): https://huggingface.co/Ertugrul1611/AKIL-2.0-107M
+- Modelo base: https://huggingface.co/Ertugrul1611/AKIL-2.0-107M
 - Perfil del autor: https://huggingface.co/Ertugrul1611
+- Ollama (modelo publicado): https://ollama.com/ertugrul001/AKIL2-107M
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Ollama: https://ollama.com
+- Benchmark Belebele (FLORES): https://github.com/facebookresearch/belebele

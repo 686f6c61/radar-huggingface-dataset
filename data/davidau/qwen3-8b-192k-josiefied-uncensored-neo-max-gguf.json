@@ -43,8 +43,6 @@
     "horror",
     "not-for-all-audiences",
     "text-generation",
-    "base_model:DavidAU/Qwen3-8B-192k-Context-6X-Josiefied-Uncensored",
-    "base_model:quantized:DavidAU/Qwen3-8B-192k-Context-6X-Josiefied-Uncensored",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",
@@ -52,7 +50,7 @@
     "conversational"
   ],
   "likes": 64,
-  "downloads_30d": 3428,
+  "downloads_30d": 3328,
   "trending_score": 0,
   "parameters": 8190735360,
   "parameters_human": "8.19B",

@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "iLovePDF | Online PDF tools for PDF lovers",
-      "url": "https://www.ilovepdf.com/",
-      "snippet": "iLovePDF is an online service to work with PDF files completely free and easy to use. Merge PDF, split PDF, compress PDF, office to …"
-    },
-    {
-      "title": "iLovePDF | Outils PDF en ligne pour les amateurs de PDF",
-      "url": "https://www.ilovepdf.com/fr",
-      "snippet": "iLovePDF est un service en ligne pour traiter les fichiers PDF, entièrement gratuit et simple d'utilisation. Fusionnez des PDF, divisez …"
-    },
-    {
-      "title": "iLovePDF | Outils PDF Gratuits",
-      "url": "https://www.ilovepdf.fr/",
-      "snippet": "Oui, tu peux faire des modifications courantes de PDF sans Adobe Acrobat. iLovePDF permet de mettre à jour du texte dans le …"
-    },
-    {
-      "title": "iLovePDF | Free PDF Tools",
-      "url": "https://www.ilovepdf.io/",
-      "snippet": "Yes, everyday PDF edits can be done without Adobe Acrobat. iLovePDF handles browser-based text updates, signing, compression, …"
-    },
-    {
-      "title": "Fusionner des PDF - en ligne ou en local - rapide et gratuit",
-      "url": "https://www.ilovepdf.fr/fusionner_pdf/",
-      "snippet": "Puis-je fusionner des images (JPG/PNG) avec des PDF ? À condition que vous convertissiez d’abord les images en fichiers PDF, …"
-    }
-  ]
+  "sources": []
 }

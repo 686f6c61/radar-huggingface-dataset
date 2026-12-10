@@ -5,7 +5,7 @@
   "author": "MedMLX",
   "url": "https://huggingface.co/MedMLX/radimagenet-mlx",
   "created_at": "2026-10-30T20:34:35.000Z",
-  "updated_at": "2026-11-26T17:29:09.000Z",
+  "updated_at": "2026-12-07T17:53:23.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-feature-extraction",
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "mlx",
+    "radimagenet",
     "apple-silicon",
     "medical-imaging",
     "feature-extraction",
@@ -22,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 15,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

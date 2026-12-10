@@ -2,94 +2,92 @@
 
 ## Resumen
 
-WRF-ML es una reproducción de ingeniería del modelo descrito en el artículo "WRF–ML v1.0: a bridge between WRF v4.3 and machine learning parameterizations and its application to atmospheric radiative transfer" (Geoscientific Model Development, 2023), propuesto originalmente por investigadores de Damo Academy (Alibaba Group). Su objetivo es sustituir el cálculo de transferencia radiativa RRTMG dentro del modelo meteorológico WRF v4.3 por una red neuronal que emule sus salidas, reduciendo el coste computacional de una de las parametrizaciones físicas más caras de la simulación atmosférica.
+WRF-ML es una reproducción de ingeniería del modelo presentado en el artículo "WRF–ML v1.0: a bridge between WRF v4.3 and machine learning parameterizations and its application to atmospheric radiative transfer" (GMD, 2023). El modelo original fue propuesto por investigadores del Damo Academy de Alibaba Group y consiste en una red LSTM bidireccional que emula las salidas del esquema de transferencia radiativa RRTMG (flujos de onda corta y larga, y tasas de calentamiento) dentro del modelo meteorológico WRF v4.3.
 
-El modelo implementa la variante recomendada por los autores (Model D) mediante una LSTM bidireccional que recibe columnas atmosféricas y predice flujos y tasas de calentamiento de onda corta y onda larga. Cada muestra contiene 57 niveles verticales y el sistema incorpora adaptación de layout y un protocolo síncrono de petición-respuesta para funcionar como parametrización física *online* dentro de WRF, con salidas de perfil de forma `[6,57,4]` y de frontera de forma `[6,2]`.
+El problema que resuelve es el coste computacional de la parametrización radiativa en simulaciones numéricas de predicción del tiempo y clima: sustituir RRTMG por una red neuronal permite acelerar el cálculo manteniendo la fidelidad física. Cada muestra corresponde a una columna atmosférica con 57 niveles verticales, y el modelo procesa entradas de columna atmosférica para producir seis salidas radiativas.
 
-Es relevante porque demuestra un patrón híbrido clima-ML reproducible y acoplable a un modelo numérico operativo, y porque publica un flujo completo de datos sintéticos, entrenamiento distribuido, inferencia y evaluación. El repositorio no incluye pesos preentrenados: se distribuye como reproducción de código bajo Apache 2.0, con el código y datos originales archivados por los autores en Zenodo.
+Esta ficha documenta la reproducción alojada en Hugging Face por OneScience-Group, que implementa el flujo completo (datos sintéticos, entrenamiento, inferencia y evaluación) con licencia Apache 2.0. Es relevante para investigadores que quieran validar el protocolo de acoplamiento síncrono entre WRF y Python, y para quienes necesiten una base reproducible para experimentar con parametrizaciones híbridas físicas/ML. No se distribuye un checkpoint preentrenado oficial.
 
 ## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LSTM bidireccional (variante Model D del artículo) sobre columnas atmosféricas |
+| Arquitectura | LSTM bidireccional (emulación de parametrización radiativa) |
 | Parametros totales | no disponible |
-| Longitud de contexto | no aplica; entradas de columna atmosférica de 57 niveles verticales |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; entrada de columna atmosférica con 57 niveles verticales |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (la model card declara inglés; el modelo opera sobre datos numéricos) |
-| Licencia | Apache 2.0 (código); artículo original bajo CC BY 4.0 |
-| Formato de pesos | checkpoint de PyTorch (`.pt`); no se publica checkpoint preentrenado |
+| Idiomas soportados | en (documentación y entorno) |
+| Licencia | Apache 2.0 (código de la reproducción); artículo original CC BY 4.0 |
+| Formato de pesos | checkpoint PyTorch (`.pt`) generado por el entrenamiento; no se distribuye checkpoint preentrenado |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una LSTM bidireccional que emula las salidas de RRTMG (onda corta y onda larga) a partir de columnas atmosféricas. El artículo emplea un dominio horizontal de `190x170`, 57 niveles verticales y columnas WRF-RRTMG muestreadas cada 30 minutos; el modelo consume esas columnas y devuelve seis salidas de radiación (flujos de onda corta y larga, tasas de calentamiento y flujo de onda corta en frontera). El repositorio incorpora adaptación de layout para convertir la estructura de WRF al formato de entrada de la red y restaurar después el layout de salida, además de un protocolo síncrono de petición-respuesta que permite usarlo como parametrización *online*.
+La arquitectura es una LSTM bidireccional que opera sobre columnas atmosféricas de 57 niveles verticales. El modelo emula las salidas de RRTMG: flujos de onda corta y larga, tasas de calentamiento y flujos de frontera. La reproducción implementa el "Model D" recomendado en el artículo original, con adaptación de layout (conversión entre el formato de WRF y el tensorial esperado por la red) y un protocolo de acoplamiento síncrono de petición-respuesta que permite usar la red como parametrización física online dentro de WRF.
 
-El entrenamiento del repositorio se realiza con datos sintéticos que preservan los 57 niveles, la conversión de layout de WRF y la semántica de las seis salidas, pero reducen el número de columnas, la anchura oculta y las épocas. La model card advierte explícitamente de que las diez variables de entrada son un "registro de ingeniería", porque el artículo no enumera todas las variables de entrada, y que los resultados obtenidos con estos datos sintéticos solo verifican el flujo de trabajo, no el rendimiento del artículo. El entrenamiento soporta proceso único y DDP con dos procesos mediante `torchrun`, y guarda un checkpoint recuperable de estilo Model D junto con métricas de error cuadrático medio normalizado.
+Los datos de entrenamiento del artículo original se generan con simulaciones WRF-RRTMG sobre un dominio horizontal de 190x170 con 57 niveles verticales, muestreando columnas cada 30 minutos. La reproducción incluye un generador de datos sintéticos que preserva los 57 niveles, la conversión de layout de WRF y la semántica de las seis salidas, pero reduce el número de columnas, el ancho oculto y las épocas; el autor advierte explícitamente que esos resultados solo verifican el flujo de trabajo y no representan el rendimiento del artículo. Las diez entradas se documentan como "ledger de ingeniería" porque el artículo no enumera todas las variables de entrada. El entrenamiento admite ejecución en un proceso o DDP con `torchrun` (dos procesos verificados) y guarda un checkpoint recuperable estilo Model D junto con el error cuadrático medio normalizado.
 
 ## Capacidades
 
-- Emulación de transferencia radiativa: predice flujos de onda corta y onda larga y tasas de calentamiento a partir de columnas atmosféricas de 57 niveles.
-- Emulación de flujos de frontera: genera la salida de frontera de forma `[6,2]` además del perfil `[6,57,4]`.
-- Integración como parametrización física *online* en WRF v4.3 mediante adaptación de layout y protocolo síncrono de petición-respuesta.
-- Evaluación offline: calcula RMSE para las seis salidas de radiación (flujos de onda corta y larga, tasas de calentamiento y flujo de onda corta en frontera).
-- Entrenamiento distribuido: soporta ejecución multiproceso con `torchrun` y DDP verificado a dos procesos.
-- Ejecución en ModelScope y OneCode para validar datos estructurados, entrenamiento, inferencia, métricas probabilísticas de precipitación y visualización.
-- No es un modelo de lenguaje: no soporta *tool calling*, agentes, razonamiento multi-paso ni generación de texto, código o matemáticas.
+- Emulación de radiación atmosférica: genera flujos de onda corta y larga, tasas de calentamiento y flujos de frontera a partir de columnas atmosféricas de 57 niveles.
+- Acoplamiento como parametrización física online dentro de WRF v4.3 mediante protocolo síncrono de petición-respuesta.
+- Adaptación de layout: convierte entre el formato de WRF y el formato tensorial de la red, y restaura la disposición de salida.
+- Evaluación offline: cálculo de RMSE para las seis salidas radiativas y generación de gráficas de perfil vertical.
+- Entrenamiento multi-GPU mediante `torchrun` con DDP.
+- Ejecución en GPU, DCU (con DTK 25.04.2) o CPU para la configuración de conectividad con muestras pequeñas.
+- No soporta tool calling, agentes, visión, audio ni generación de texto: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Aceleración de la parametrización radiativa en WRF: sustituir las llamadas a RRTMG por la LSTM bidireccional dentro de la simulación, reduciendo el coste de una de las parametrizaciones más exigentes sin modificar el resto del modelo.
-- Validación de acoplamiento *online*: comprobar que la adaptación de layout y el protocolo síncrono de petición-respuesta restauran correctamente las formas de salida `[6,57,4]` y `[6,2]` antes de integrar el modelo en un experimento completo.
-- Evaluación offline de emulación: entrenar con columnas WRF-RRTMG y medir el RMSE de las seis salidas de radiación para cuantificar la fidelidad de la emulación frente al esquema físico original.
-- Experimentación híbrida clima-ML: usar el repositorio como plantilla para sustituir otras parametrizaciones físicas por redes neuronales, reutilizando el pipeline de datos, entrenamiento e inferencia.
-- Entrenamiento distribuido en clústeres: lanzar entrenamientos multiproceso con `torchrun` sobre varias GPU o DCU para escalar el número de columnas y épocas más allá de la configuración sintética por defecto.
-- Reproducción docente o de investigación: ejecutar el flujo completo con datos sintéticos (`fake_data.py`, `train.py`, `inference.py`, `result.py`) para estudiar cómo se conecta un modelo de *machine learning* con un modelo numérico de predicción.
-- Validación de entornos DCU: desplegar el flujo sobre aceleradores DCU con DTK 25.04.2 y el paquete `onescience[earth-dcu]`, como prueba de portabilidad del *stack*.
-- Integración en ModelScope o OneCode: validar datos estructurados, métricas y visualización dentro de esas plataformas antes de llevar el modelo a producción.
+- Emulación de transferencia radiativa en simulaciones WRF: sustituir las llamadas a RRTMG por inferencia de la LSTM bidireccional para reducir el coste computacional del paso radiativo, manteniendo los seis campos de salida (flujos y tasas de calentamiento).
+- Validación de parametrizaciones híbridas físicas/ML: usar el protocolo de acoplamiento síncrono para comprobar que el batching de columnas atmosféricas y la restauración del layout de salida son correctos antes de integrar en un modelo acoplado.
+- Evaluación offline de precisión: calcular el RMSE de las seis salidas radiativas frente a RRTMG para cuantificar el error de la emulación en un dominio y periodo dados.
+- Docencia e investigación reproducible: el flujo con datos sintéticos (`fake_data.py`, `train.py`, `inference.py`, `result.py`) permite reproducir el pipeline completo en pocas horas y con recursos modestos.
+- Desarrollo de infraestructura de acoplamiento: el protocolo de petición-respuesta bloqueante sirve como referencia para conectar otros esquemas físicos de WRF con módulos Python de ML.
+- Pruebas de escalado en HPC: el entrenamiento DDP con `torchrun` permite medir el rendimiento de la LSTM en configuraciones multi-GPU o multi-DCU antes de desplegar en un cluster.
+- Integración en plataformas OneScience/ModelScope/OneCode: validar datos estructurados, entrenamiento, inferencia, métricas probabilísticas de precipitación y visualización dentro del ecosistema OneScience.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio únicamente describe que la evaluación calcula RMSE para las seis salidas de radiación y genera una comparación de perfiles verticales, pero no incluye cifras concretas. La propia model card advierte de que los resultados de la ejecución sintética verifican el flujo de trabajo y no representan el rendimiento del artículo.
+No se han publicado resultados de benchmarks en la información disponible. La reproducción solo reporta métricas de verificación del flujo sintético (RMSE finito para las seis salidas y comprobaciones de formato de las gráficas), que el autor advierte que no representan el rendimiento del artículo original. El artículo original (GMD, 2023) contiene sus propios resultados, pero no se reproducen aquí.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible.
-- GPU o DCU recomendadas por el autor; no se especifican modelos concretos.
-- Una CPU puede ejecutar la configuración de conectividad con muestra pequeña incluida por defecto.
-- Para DCU se requiere DTK 25.04.2 o una versión compatible recomendada por OneScience.
-- Entorno GPU: Python 3.11 con `libstdcxx-ng=12`, `libgcc-ng=12`, `gcc_linux-64=12` y `gxx_linux-64=12`, más `onescience[earth-gpu]`.
-- Entorno DCU: Python 3.11 y `onescience[earth-dcu]`.
-- Entrenamiento distribuido verificado con `torchrun --nproc_per_node=2 --nnodes=1`.
-- Opciones de despliegue: PyTorch, `torchrun` para DDP, y ejecución en ModelScope o OneCode. No aplica el despliegue con vLLM, llama.cpp, Ollama o TGI, al no ser un modelo de lenguaje.
+- VRAM estimada: no disponible; el tamaño del modelo no se especifica y depende del ancho oculto configurado en cada ejecución.
+- GPU recomendada: GPU o DCU; los usuarios de DCU deben instalar DTK 25.04.2 o una versión compatible recomendada por OneScience.
+- CPU: puede ejecutar la configuración de conectividad con muestras pequeñas por defecto.
+- Cabe en GPU de consumo: probablemente sí para la configuración sintética reducida, pero no se confirma en la información disponible.
+- Despliegue: scripts Python propios (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de modelos comparables con parámetros, contexto, rendimiento y licencia verificables. El único punto de referencia directo es la implementación original del artículo (WRF–ML v1.0) publicada por Damo Academy, cuyo código y datos están archivados en Zenodo; este repositorio se declara como una reproducción independiente de esas especificaciones, sin checkpoint preentrenado enlazado ni resultados de rendimiento comparables.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Entradas/salidas | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OneScience-Group/WRF-ML | no disponible | no aplica (57 niveles verticales) | no disponible | Apache 2.0 (código) | Repositorio de código; sin pesos preentrenados |
-| WRF–ML v1.0 (implementación original) | no disponible | no aplica | no disponible | Paper CC BY 4.0 | Código y datos en Zenodo |
+| WRF-ML (esta reproducción) | LSTM bidireccional | Columnas de 57 niveles; 6 salidas radiativas | No aplica | Apache 2.0 (código) | Hugging Face, sin checkpoint preentrenado |
+| WRF-ML original (Damo Academy) | LSTM bidireccional (Model D) | Columnas de 57 niveles; 6 salidas radiativas | No aplica | CC BY 4.0 (artículo); código y datos en Zenodo | Código y datos archivados en Zenodo |
+| Emulación RRTMG con redes densas (literatura) | MLP | Perfiles atmosféricos | No aplica | Variable según trabajo | No disponible en esta búsqueda |
+| RRTMG (referencia física) | Parametrización radiativa correlacionada-k | Perfiles atmosféricos | No aplica | Dominio público / licencias del modelo anfitrión | Integrado en WRF |
+
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se publica checkpoint preentrenado: la model card indica que no se enlaza ninguno porque no se confirmó un artefacto de pesos oficial con licencia separada. Cualquier uso real exige entrenar desde cero.
-- Los datos incluidos son sintéticos: reducen columnas, anchura oculta y épocas, por lo que sus resultados no reproducen el rendimiento del artículo.
-- Las diez variables de entrada son un "registro de ingeniería", ya que el artículo no enumera todas las variables de entrada del modelo original; esto puede provocar divergencias respecto a la implementación de referencia.
-- Sesgos conocidos: no disponibles.
-- Riesgo de alucinación: no aplica en el sentido de los modelos de lenguaje, pero sí existe riesgo de error de emulación; el propio repositorio recomienda cuantificarlo con RMSE sobre las seis salidas de radiación.
-- Limitaciones de idioma: la model card declara únicamente inglés, aunque la entrada real son datos numéricos de columnas atmosféricas.
-- Restricciones de licencia: el código de este repositorio es Apache 2.0, pero el artículo original, WRF, RRTMG, ONNX Runtime y los datos asociados mantienen sus propias licencias y condiciones, que deben respetarse por separado en uso comercial.
-- Requisitos de entorno estrictos: DCU necesita DTK 25.04.2 o compatible, y GPU requiere versiones concretas de `libstdcxx-ng`, `libgcc-ng` y compiladores GCC 12.
-- Advertencia de producción: al no haber pesos preentrenados ni métricas publicadas, no debe desplegarse como parametrización operativa sin un ciclo propio de entrenamiento y validación contra RRTMG.
+- No se distribuye un checkpoint preentrenado: el autor indica que no se confirmó un artefacto de pesos oficial con licencia separada, por lo que hay que entrenar desde cero o aportar pesos propios.
+- Los resultados del flujo sintético no representan el rendimiento del artículo: reducen columnas, ancho oculto y épocas, y solo verifican que el pipeline funciona.
+- Las diez variables de entrada son un "ledger de ingeniería" porque el artículo no las enumera todas; puede haber divergencias con la implementación original.
+- El modelo está especializado en radiación atmosférica: no genera texto, no razona, no soporta tool calling ni agentes, y no debe evaluarse con benchmarks de LLM.
+- Dependencia de la física de WRF y RRTMG: los errores de emulación se propagan a la simulación acoplada y deben validarse por dominio y régimen meteorológico.
+- Licencias: el código de la reproducción es Apache 2.0, pero el artículo es CC BY 4.0 y WRF, RRTMG, ONNX Runtime y los datos asociados mantienen sus propias licencias y términos; verificar antes de uso comercial.
+- Idioma: documentación y entorno en inglés; no hay soporte multilingüe.
+- Requiere GPU o DCU para un uso realista; la CPU solo cubre la configuración de conectividad con muestras pequeñas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/OneScience-Group/WRF-ML
-- Artículo (WRF–ML v1.0): https://doi.org/10.5194/gmd-16-199-2023
-- Código y datos originales (Zenodo): https://doi.org/10.5281/zenodo.7407487
-- OneScience en Gitee: https://gitee.com/onescience-ai/onescience
-- OneSkills en Gitee: https://gitee.com/onescience-ai/oneskills
+- Artículo original (GMD, 2023): https://doi.org/10.5194/gmd-16-199-2023
+- Código y datos del artículo (Zenodo): https://doi.org/10.5281/zenodo.7407487
 - OneScience en GitHub: https://github.com/onescience-ai/OneScience
+- OneScience en Gitee: https://gitee.com/onescience-ai/onescience
 - OneSkills en GitHub: https://github.com/onescience-ai/oneskills
+- OneSkills en Gitee: https://gitee.com/onescience-ai/oneskills

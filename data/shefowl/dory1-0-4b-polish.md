@@ -2,112 +2,104 @@
 
 ## Resumen
 
-Dory1.0-4B-Polish es una adaptacion al polaco del modelo NVIDIA Nemotron-Labs Dory1.0-4B, un transformer con arquitectura "looped" (bloques recurrentes compartidos) de 3.975 millones de parametros. El autor, shefowl, parte del checkpoint base en BF16, que fue entrenado principalmente en ingles y codigo: entiende polaco pero lo escribe con numerosos errores gramaticales. Esta adaptacion es un artefacto de investigacion no oficial, sin vinculo con NVIDIA, que busca corregir esa deficiencia mediante preentrenamiento continuado y ajuste supervisado.
+Dory1.0-4B-Polish es un ajuste fino del modelo NVIDIA Nemotron-Labs Dory1.0-4B-BF16, desarrollado por el usuario independiente shefowl. El modelo base es un transformer con arquitectura de bloques recurrentes ("looped"), entrenado originalmente en inglés y código, que entiende el polaco pero lo escribe con numerosos errores gramaticales. Esta adaptación tiene como objetivo convertir ese modelo en un generador de texto competente en polaco mediante preentrenamiento continuado y ajuste supervisado.
 
-La receta combina 30 millones de tokens de preentrenamiento continuado sobre FineWeb-2 polaco (85%) y FineWeb-Edu ingles (15%), seguido de SFT sobre datos sinteticos evaluados por un juez y una ronda adicional de SFT sobre las propias respuestas del modelo corregidas por Mistral Large. El resultado reduce los errores de idioma de 3,77 a 1,64 por cada 100 palabras en su evaluacion interna, aunque a costa de degradar la comprension lectora en polaco (Belebele pl de 41,1 a 38,0).
+El proceso combina 30 millones de tokens de preentrenamiento continuado en polaco (85% FineWeb-2 Polish, 15% FineWeb-Edu English), un ajuste supervisado sobre datos sintéticos evaluados por un juez y una ronda adicional de SFT sobre las propias respuestas del modelo corregidas por Mistral Large. El resultado reduce los errores de lenguaje de 3,77 a 1,64 por cada 100 palabras en la evaluación de escritura del autor.
 
-Es relevante ahora porque demuestra una receta replicable y barata de adaptacion linguistica sobre arquitecturas no convencionales (looped/nGPT) y porque documenta con honestidad los compromisos: mas fluidez de escritura, menos comprension y regresion en lenguas vecinas como el checo. Su licencia OpenMDW-1.1 y su naturaleza de investigacion lo hacen adecuado para experimentacion, no para produccion sin validacion adicional.
+Se trata de un artefacto de investigación no oficial, no afiliado a NVIDIA, con licencia OpenMDW-1.1 y soporte para polaco e inglés. Su relevancia radica en demostrar que un modelo de 4B parámetros con arquitectura recurrente puede adaptarse a un idioma no cubierto en su entrenamiento original mediante un presupuesto de cómputo relativamente modesto.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer "looped" (Dory) con bloque recurrente compartido y normalizacion nGPT |
-| Parametros totales | 3.975.229.440 (~4B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (entrenamiento con secuencia de 2048 tokens) |
-| Tipos de cuantizacion | GGUF Q8_0 a Q4_K_M (con importance matrix en polaco); BF16 en safetensors |
-| Idiomas soportados | Polaco (pl), ingles (en) |
-| Licencia | OpenMDW-1.1 (openmdw.ai/license/1-1/) |
-| Formato de pesos | safetensors (BF16), GGUF |
+| Arquitectura | Transformer con bloques recurrentes (looped); arquitectura nativa `dory` en transformers |
+| Parámetros totales | 3.975.229.440 (aproximadamente 4B) |
+| Parámetros activos | No aplica (no es MoE); 1,47B de 4B en bloques de entrada y salida, bloque recurrente compartido congelado durante CPT |
+| Longitud de contexto | No disponible (el entrenamiento usó secuencias de 2048 tokens) |
+| Tipos de cuantización | GGUF Q8_0 a Q4_K_M (con matriz de importancia para polaco); BF16 en safetensors |
+| Idiomas soportados | Polaco (pl), inglés (en) |
+| Licencia | OpenMDW-1.1 |
+| Formato de pesos | safetensors (transformers), GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con arquitectura "looped": un bloque recurrente compartido que se aplica varias veces (2 loops en entrenamiento y evaluacion), con normalizacion de pesos tipo nGPT (renormalizacion de pesos tras cada paso). De los 4B parametros, aproximadamente 1,47B corresponden a los bloques de entrada y salida, mientras que el bloque recurrente compartido permanece congelado durante la adaptacion. Requiere transformers 5.25 o superior para la arquitectura nativa `dory`.
+El modelo hereda la arquitectura `dory` del checkpoint base de NVIDIA: un transformer con bloques recurrentes que se ejecutan en bucle (2 loops en entrenamiento y evaluación). Durante el preentrenamiento continuado se congeló el bloque recurrente compartido y se entrenaron únicamente los bloques de entrada y salida (1,47B de los 4B parámetros totales), con optimizador cosine, LR 2e-5, 65.000 tokens por paso, secuencias de 2048 tokens y renormalización de pesos tras cada paso (esquema nGPT).
 
-El entrenamiento se divide en tres fases. Primero, preentrenamiento continuado (CPT) con 30 millones de tokens (FineWeb-2 polaco 85% + FineWeb-Edu ingles 15%), learning rate 2e-5 con decaimiento coseno, 65k tokens por paso, secuencia de 2048 y 2 loops, con renormalizacion de pesos tras cada paso. Despues, SFT sobre el dataset sintetico polish-sft-synthetic durante 2 epocas con LR 1e-5 y thinking desactivado. Finalmente, una ronda de SFT de correccion sobre 3.000 respuestas propias del modelo corregidas con ediciones minimas por Mistral Large (2.983 correcciones mas 1.500 filas de replay), 1 epoca y LR 5e-6. Esta ultima fase aporto una mejora de −0,47 errores por 100 palabras (intervalo pareado −0,71 a −0,23), concentrada casi toda en vocabulario.
+El pipeline de datos consta de tres fases: (1) CPT con 30M tokens de FineWeb-2 Polish (85%) y FineWeb-Edu English (15%), seguido de SFT sobre el dataset `polish-sft-synthetic`; (2) una ronda de SFT sobre 3.000 respuestas propias corregidas con ediciones mínimas por Mistral Large, más 1.500 filas de replay, con LR 5e-6 durante 1 época. El SFT usó 2 épocas con LR 1e-5 y thinking desactivado. No se menciona uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en polaco e ingles, con foco en escritura cotidiana (mensajes, correos, textos breves).
-- Comprension del polaco heredada del modelo base, aunque debilitada por el CPT (ver limitaciones).
-- Generacion de codigo y tareas tecnicas en ingles, heredadas del modelo base.
-- Soporte de plantilla de chat con control explicito de thinking (`enable_thinking=False`); el modelo fue entrenado y evaluado con thinking desactivado.
-- Capacidades multilingues limitadas a pl y en; el rendimiento en otras lenguas (p. ej. checo) empeora respecto al base.
-- No se documenta soporte de tool calling ni de razonamiento agente multi-paso en la informacion disponible.
-- No dispone de vision ni audio.
+- Generación de texto conversacional en polaco e inglés.
+- Escritura cotidiana: mensajes, correos, notas y textos breves en polaco.
+- Razonamiento básico y respuesta a instrucciones (heredado del modelo base).
+- Generación de código (capacidad del modelo base, no reforzada en esta adaptación).
+- Soporte de plantilla de chat con control de thinking (`enable_thinking=False`).
+- Comprensión lectora en polaco (con degradación respecto al base: Belebele pl 41,1 → 38,0).
+- No se documenta soporte de tool calling, function calling ni capacidades multimodales.
 
 ## Casos de uso
 
-- Generacion de textos cotidianos en polaco: redaccion de mensajes, correos y notas breves donde la fluidez importa mas que la exactitud factual, aprovechando la reduccion de errores gramaticales de 3,77 a 1,64 por 100 palabras.
-- Prototipado de asistentes conversacionales en polaco: el modelo mantiene conversaciones multi-turno con plantilla de chat y thinking desactivado, adecuado para demos y validacion de producto antes de invertir en modelos mayores.
-- Investigacion en adaptacion linguistica: sirve como caso de estudio replicable de CPT + SFT + autocorreccion sobre arquitecturas looped, con receta y metricas publicadas.
-- Evaluacion comparativa de arquitecturas no convencionales: permite medir como responde un modelo nGPT/looped a un dominio linguistico nuevo frente a transformers convencionales de tamano similar.
-- Generacion asistida de borradores que un humano revisa: dado su indice de errores (~1 cada 60 palabras) y su tendencia a bucles, encaja en flujos con revision humana obligatoria.
-- Experimentacion con cuantizacion GGUF: los ficheros Q8_0 a Q4_K_M con importance matrix en polaco permiten desplegar el modelo en hardware modesto para pruebas de calidad frente a BF16.
-- Tareas de traduccion o parafrasis ingles-polaco en entornos controlados, siempre con verificacion posterior, dado que la comprension lectora en polaco se ha degradado respecto al base.
+- Generación de correspondencia cotidiana en polaco: el modelo puede redactar mensajes breves a vecinos, correos informales o notas, como demuestra el ejemplo de la model card, con una tasa de error gramatical de aproximadamente 1,64 por cada 100 palabras.
+- Redacción de textos cortos en polaco para prototipos: adecuado para generar borradores que un humano revise después, dado que la fluidez evaluada es de 3,70 sobre 5.
+- Investigación sobre adaptación lingüística: sirve como caso de estudio reproducible de CPT + SFT + autocorrección sobre un modelo de 4B con arquitectura recurrente.
+- Evaluación comparativa de modelos pequeños en polaco: el autor publica el dataset `polish-writing-eval` con 454 prompts, útil para medir otros modelos en la misma tarea.
+- Despliegue local con llama.cpp: los GGUF Q4_K_M permiten ejecución en hardware de consumo, útil para demos offline en polaco.
+- Filtrado o reescritura de textos en polaco en pipelines de datos: con supervisión humana por la tasa de alucinación y errores restantes.
 
 ## Benchmarks y rendimiento
 
-Evaluacion polish-writing-eval: 454 prompts de escritura cotidiana, decodificacion greedy, 2 loops, juez Mistral Large (diciembre de 2026). Menos errores es mejor; intervalo bootstrap del 95% sobre los prompts.
+Evaluación `polish-writing-eval`: 454 prompts de escritura cotidiana, decodificación greedy, 2 loops, juez Mistral Large (diciembre de 2026). Menos errores es mejor; intervalo bootstrap del 95% sobre los prompts.
 
-| Modelo | Errores de idioma / 100 palabras | Fluidez (1-5) | Tarea (1-5) | Bucles |
+| Modelo | Errores de lenguaje / 100 palabras | Fluidez (1–5) | Tarea (1–5) | Loops |
 |---|---:|---:|---:|---:|
-| Aion-1.0-Instruct-2.3B-Polish | 1,19 (1,05-1,33) | 3,65 | 3,24 | 29% |
-| Ministral 3B | 1,26 (1,16-1,37) | 3,85 | 4,03 | 5% |
-| **Dory1.0-4B-Polish (este modelo)** | **1,64** (1,46-1,82) | 3,70 | 3,72 | 18% |
-| Dory1.0-4B, original | 3,77 (3,54-3,99) | 2,16 | 2,67 | 19% |
+| Aion-1.0-Instruct-2.3B-Polish | 1,19 (1,05–1,33) | 3,65 | 3,24 | 29% |
+| Ministral 3B | 1,26 (1,16–1,37) | 3,85 | 4,03 | 5% |
+| **Dory1.0-4B-Polish** | **1,64** (1,46–1,82) | 3,70 | 3,72 | 18% |
+| Dory1.0-4B original | 3,77 (3,54–3,99) | 2,16 | 2,67 | 19% |
 
-Progresion de la receta (errores / 100 palabras):
+FLORES-200 devtest (nats por pasaje relativos al inglés): original 1,97 → este modelo 1,60.
 
-| Fase | Datos | Errores / 100 palabras |
-|---|---|---:|
-| Original | — | 3,77 |
-| CPT 30M tokens + SFT | FineWeb-2 pl 85% + FineWeb-Edu en 15%; polish-sft-synthetic | 2,11 |
-| + SFT sobre respuestas propias corregidas | 3.000 respuestas corregidas por Mistral Large | 1,64 |
-
-FLORES-200 devtest (nats por pasaje relativos al ingles): original 1,97 → este modelo 1,60. Belebele: polaco 41,1 → 38,0; ingles 56,6 → 58,3. FLORES checo: 615 → 665 nats por pasaje (empeora).
+Progresión del recipe (errores / 100 palabras): original 3,77 → CPT + SFT 2,11 → SFT sobre respuestas autocorregidas 1,64.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: aproximadamente 8 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, 10-12 GB para inferencia comoda.
-- VRAM estimada en GGUF Q4_K_M: en torno a 2,5-3 GB de pesos, desplegable en GPUs de 4-6 GB.
-- GPU recomendadas: RTX 4090 o A100/H100 para BF16; RTX 3060/4060 o superiores para cuantizaciones GGUF.
-- Cabe en GPU de consumo: si, tanto en BF16 (RTX 3090/4090, 24 GB) como en cuantizaciones Q4-Q8 en GPUs de 6-8 GB.
-- Opciones de despliegue: transformers 5.25 o superior con la arquitectura nativa `dory`; llama.cpp mediante el fork indicado en la model card del modelo base para los GGUF; no se documenta soporte de vLLM, TGI ni Ollama en la informacion disponible.
-- Latencia y throughput: no disponibles. La decodificacion greedy con 2 loops y `max_new_tokens` moderado es la configuracion recomendada para limitar bucles.
+- VRAM estimada en BF16: aproximadamente 8 GB solo para pesos (3,97B parámetros × 2 bytes), más overhead de activaciones y KV cache.
+- VRAM estimada en GGUF Q8_0: aproximadamente 4,2 GB; en Q4_K_M: aproximadamente 2,5 GB.
+- GPU recomendadas: A100 o H100 para BF16 con throughput alto; RTX 4090 (24 GB) para BF16 con margen amplio; RTX 3090/4080 (16–24 GB) para BF16 o Q8_0.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en cuantizaciones Q4_K_M o Q8_0.
+- Opciones de despliegue: transformers 5.25 o superior (arquitectura `dory` nativa, `use_kernels=False`), llama.cpp mediante el fork indicado en la model card del base para los GGUF. No se documenta soporte en vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Errores / 100 palabras (pl) | Fluidez | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Dory1.0-4B-Polish | ~4B | No disponible | 1,64 | 3,70 | OpenMDW-1.1 | Hugging Face |
-| Aion-1.0-Instruct-2.3B-Polish | 2,3B | No disponible | 1,19 | 3,65 | No disponible | Hugging Face |
-| Ministral 3B | 3B | No disponible | 1,26 | 3,85 | No disponible | Hugging Face |
-| Dory1.0-4B original | ~4B | No disponible | 3,77 | 2,16 | OpenMDW-1.1 | Hugging Face (NVIDIA) |
-
-El modelo no lidera en calidad de escritura en polaco: Aion (2,3B) y Ministral 3B cometen menos errores, y Ministral obtiene mejor fluidez y tarea. Su ventaja relativa es haber partido de un base que escribia polaco muy deficientemente y haberlo llevado a un rendimiento competitivo con una receta documentada y de bajo coste.
+| Modelo | Parámetros | Contexto | Errores / 100 palabras (polaco) | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| Dory1.0-4B-Polish | 3,97B | no disponible | 1,64 | OpenMDW-1.1 | Hugging Face |
+| Aion-1.0-Instruct-2.3B-Polish | 2,3B | no disponible | 1,19 | no disponible | Hugging Face |
+| Ministral 3B | 3B | no disponible | 1,26 | no disponible | Hugging Face |
+| Dory1.0-4B original | 3,97B | no disponible | 3,77 | OpenMDW-1.1 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Sigue cometiendo errores gramaticales: aproximadamente uno cada 60 palabras, mas que la adaptacion Aion pese a tener el triple de parametros, porque esta ultima recibio 6 veces mas preentrenamiento en polaco.
-- La comprension lectora en polaco cae: Belebele pl de 41,1 a 38,0. El CPT compro fluidez de escritura, no comprension.
-- Regresion en lenguas no objetivo: el checo empeora en FLORES (615 → 665 nats por pasaje).
-- Bucles en aproximadamente una de cada seis respuestas con decodificacion greedy; se recomienda limitar `max_new_tokens`.
-- Conocimiento factual debil, heredado del modelo base a esta escala; riesgo alto de alucinacion en datos concretos.
-- No incluye ajuste de seguridad adicional al del modelo base; es un artefacto de investigacion, no un producto.
-- Requiere transformers 5.25 o superior y, para GGUF, un fork especifico de llama.cpp; la integracion con otros servidores de inferencia no esta documentada.
-- Licencia OpenMDW-1.1: conviene revisar sus terminos antes de uso comercial. Los datos de entrenamiento son FineWeb-2 y FineWeb-Edu (ODC-By) y datos sinteticos propios (CC BY 4.0).
-- Modelo no oficial, sin afiliacion con NVIDIA; el soporte y las actualizaciones dependen de un unico autor.
+- Sigue cometiendo errores gramaticales: aproximadamente uno cada 60 palabras, más que la adaptación Aion del mismo autor, que tuvo seis veces más preentrenamiento en polaco.
+- La comprensión lectora en polaco empeora respecto al base: Belebele pl 41,1 → 38,0 (el inglés mejora de 56,6 a 58,3). El CPT aporta escritura fluida, no comprensión.
+- El checo y otros idiomas no objetivo se degradan: FLORES Czech 615 → 665 nats por pasaje.
+- Bucles en aproximadamente una de cada seis respuestas con decodificación greedy; se recomienda limitar `max_new_tokens`.
+- Los hechos son débiles, como en el modelo base a este tamaño; riesgo de alucinación relevante.
+- Sin ajuste de seguridad adicional más allá del del modelo base; es un artefacto de investigación, no un producto.
+- La fusión lineal con el modelo base (0,5 o 0,75) no ayuda: recupera algo de checo a costa de más errores, menor fluidez y más bucles.
+- La penalización por repetición (1,05 / 1,1) reduce los bucles del 17% al 9% / 3% pero eleva los errores de 2,11 a 2,55 / 2,93 (medido antes de la autocorrección).
+- Requiere transformers 5.25 o superior; los GGUF necesitan un fork específico de llama.cpp.
+- Licencia OpenMDW-1.1: revisar sus términos antes de uso comercial.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/shefowl/Dory1.0-4B-Polish
-- Pesos GGUF: https://huggingface.co/shefowl/Dory1.0-4B-Polish-GGUF
+- GGUF: https://huggingface.co/shefowl/Dory1.0-4B-Polish-GGUF
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16
-- Dataset de SFT sintetico: https://huggingface.co/datasets/shefowl/polish-sft-synthetic
-- Dataset de evaluacion: https://huggingface.co/datasets/shefowl/polish-writing-eval
+- Dataset de evaluación: https://huggingface.co/datasets/shefowl/polish-writing-eval
+- Dataset SFT sintético: https://huggingface.co/datasets/shefowl/polish-sft-synthetic
 - FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
 - FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- Adaptacion hermana Aion-1.0-Instruct-2.3B-Polish: https://huggingface.co/shefowl/Aion-1.0-Instruct-2.3B-Polish
+- Adaptación Aion-1.0-Instruct-2.3B-Polish: https://huggingface.co/shefowl/Aion-1.0-Instruct-2.3B-Polish
 - Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/

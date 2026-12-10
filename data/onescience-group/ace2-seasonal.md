@@ -2,106 +2,100 @@
 
 ## Resumen
 
-ACE2-Seasonal es un repositorio de Hugging Face publicado por OneScience-Group que reproduce, como ingeniería independiente, el experimento global de *hindcast* estacional descrito en el artículo «Skilful global seasonal predictions from a machine learning weather model trained on reanalysis data» (DOI 10.1038/s41612-025-01198-3). El modelo se construye sobre ACE2-ERA5, un modelo meteorológico de aprendizaje automático entrenado con la reanálisis atmosférica ERA5, y reproduce la configuración del experimento estacional: autoregresión cada seis horas con anomalías persistentes de temperatura superficial del mar (SST) y de hielo marino como condiciones de frontera, formando un ensemble rezagado de 64 miembros.
+ACE2-Seasonal es una reproducción de ingeniería del experimento de hindcast estacional global descrito en el artículo "Skilful global seasonal predictions from a machine learning weather model trained on reanalysis data" (npj Climate and Atmospheric Science, 2025). El modelo subyacente, ACE2, es un modelo de predicción meteorológica basado en aprendizaje automático entrenado con la reanálisis ERA5 por equipos del Met Office, la Universidad de Exeter y Ai2. Esta ficha corresponde al repositorio publicado por OneScience-Group, que empaqueta los scripts de entrenamiento, inferencia y evaluación para ejecutar el experimento estacional sobre infraestructura GPU o DCU.
 
-El estudio original fue desarrollado por equipos del Met Office, la Universidad de Exeter y Ai2, y está orientado a la predicción estacional global (principalmente invierno boreal, DJF), al análisis de la Oscilación del Atlántico Norte (NAO), a la teleconexión con ENSO y al estudio de la relación entre dispersión y habilidad del ensemble (*spread-skill*). No es un modelo de lenguaje: es un modelo de ciencia de la Tierra cuyo resultado son campos atmosféricos globales, no texto.
+El sistema realiza una autoregresión con paso de seis horas sobre estados atmosféricos inicializados desde ERA5, manteniendo persistentes las anomalías de temperatura superficial del mar (SST) y de hielo marino como forzamiento de contorno. A partir de ahí construye un ensemble rezagado de 64 miembros orientado a la predicción estacional global, en particular del invierno boreal (DJF), y a la evaluación de la oscilación del Atlántico Norte (NAO), las teleconexiones con ENSO y la relación entre dispersión y habilidad del ensemble.
 
-La relevancia actual del repositorio es de tipo ingenieril y metodológico: proporciona un pipeline reproducible (instalación vía `onescience[earth-gpu]` o `onescience[earth-dcu]`, scripts de datos sintéticos, entrenamiento con `torchrun`, inferencia y evaluación) que permite validar la mecánica de entrenamiento, inferencia y métricas estacionales sin disponer de todo el flujo operativo original. La información disponible no incluye número de parámetros, arquitectura detallada ni resultados numéricos de benchmarks.
+Es relevante porque traslada al ámbito estacional una metodología de modelos meteorológicos neuronales que hasta ahora se aplicaba sobre todo a plazos medios, y porque el repositorio ofrece un pipeline reproducible (datos sintéticos, entrenamiento, inferencia y métricas) pensado para validación técnica. No es un modelo de lenguaje: es un modelo geoespacial de regresión sobre rejillas atmosféricas, y debe evaluarse como tal.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de aprendizaje automatico para prediccion meteorologica/estacional; framework PyTorch) |
+| Arquitectura | Modelo neuronal de predicción meteorológica (ACE2), autoregresivo con paso de 6 horas; detalles de capas no disponibles |
 | Parametros totales | no disponible |
-| Parametros activos | no aplicable (no se indica que sea un modelo MoE) |
-| Longitud de contexto | no aplicable (no es un modelo de lenguaje; usa estados iniciales de ERA5 y autoregresion cada 6 horas) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; horizonte estacional (predicción DJF) con pasos de 6 horas |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (documentacion y model card en ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | checkpoint de PyTorch (`result/checkpoints/ace2_seasonal.pt`); no se mencionan safetensors ni GGUF |
-| Dominio de aplicacion | ciencia de la Tierra, prediccion estacional global |
-| Paso temporal | 6 horas (autoregresion) |
-| Tamano de ensemble | 64 miembros (ensemble rezagado) |
-| Variables de frontera | SST y hielo marino persistidos desde la inicializacion |
-| Framework / paquete | PyTorch; `onescience[earth-gpu]` o `onescience[earth-dcu]` |
-| Repositorio | OneScience-Group/ACE2-Seasonal (0 descargas, 0 likes en el momento de la consulta) |
+| Idiomas soportados | en (documentación y metadatos) |
+| Licencia | apache-2.0 (repositorio); paper original CC BY 4.0; código ACE2, pesos y datos ERA5 sujetos a sus propias licencias |
+| Formato de pesos | checkpoint PyTorch (`.pt`), guardado en `result/checkpoints/ace2_seasonal.pt` |
+| Framework | PyTorch |
+| Tamaño del ensemble | 64 miembros (ensemble rezagado) |
+| Resolución de salida (demo) | tensor `[64,12,8,16,16]` en la ejecución de ingeniería con datos sintéticos |
+| Aceleración | GPU o DCU (DTK 25.04.2 o compatible); CPU solo para validación de conectividad |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo (no se especifican capas, tipo de operador, número de parámetros ni estrategia de atención). Lo que sí se documenta es el protocolo del experimento: ACE2-Seasonal reproduce el *hindcast* estacional global usando ACE2-ERA5, con estados iniciales de ERA5 y anomalías oceánicas persistidas. El modelo opera con autoregresión cada seis horas, de modo que cada paso predice el siguiente estado atmosférico a partir del anterior, manteniendo fijas las condiciones de frontera oceánicas durante el horizonte de predicción.
+ACE2 es un modelo neuronal de predicción meteorológica entrenado con la reanálisis ERA5, que aprende la transición de estado atmosférico a intervalos de seis horas y se despliega de forma autoregresiva. En el experimento estacional, los estados iniciales provienen de ERA5 y las condiciones de contorno oceánicas (anomalías de SST y de hielo marino) se mantienen persistentes durante toda la integración, lo que constituye una aproximación de forzamiento constante habitual en hindcasts estacionales. El ensemble se genera mediante rezago de miembros hasta alcanzar 64 componentes, lo que permite estimar dispersión y habilidad.
 
-El ensemble se construye mediante un esquema rezagado de 64 miembros, lo que permite estimar dispersión y habilidad (*spread-skill*). El artículo asociado describe ACE2 como un modelo meteorológico de aprendizaje automático entrenado con datos de reanálisis; sin embargo, la ficha no aporta el número de tokens de entrenamiento, la composición exacta del dataset, ni si hubo etapas de ajuste por refuerzo o preferencias (RLHF/DPO), por lo que esos datos deben considerarse no disponibles.
-
-En cuanto a la innovación técnica destacable, el repositorio se presenta explícitamente como una reproducción ingenieril de las especificaciones públicas de ACE2-Seasonal, no como el modelo original. La validación incluida en la model card se realiza con datos sintéticos que conservan el protocolo de rejilla global, las variables de frontera, el orden de seis horas y el ensemble de 64 miembros; la inferencia de validación restaura el checkpoint, ejecuta 12 pasos de pronóstico de ingeniería y produce un tensor finito de forma `[64,12,8,16,16]`, conservando un marcador de cobertura incompleta.
+El repositorio de OneScience no documenta el número de parámetros, la composición exacta del dataset de entrenamiento ni si hubo ajuste por refuerzo; estos datos deben consultarse en el artículo original. La innovación destacable es metodológica: aplicar un modelo meteorológico neuronal entrenado en reanálisis a escala estacional y demostrar habilidad en la predicción de la NAO con un ensemble de 64 miembros. El paquete incluye un modo de datos sintéticos que preserva el protocolo de rejilla global, las variables de contorno, el orden de seis horas y el ensemble de 64 miembros, y que ha sido verificado en ejecuciones de una y dos GPU con DDP vía `torchrun`.
 
 ## Capacidades
 
-- Generación de campos atmosféricos globales mediante autoregresión con paso temporal de seis horas.
-- Predicción estacional para el invierno boreal (DJF).
-- Construcción de ensembles rezagados de 64 miembros.
-- Persistencia de condiciones de frontera: anomalías de SST y de hielo marino inicializadas.
-- Evaluación de la correlación del ensemble medio de la NAO y de su dispersión.
+- Predicción estacional global, con foco en el invierno boreal (DJF).
+- Generación de ensembles rezagados de 64 miembros con paso temporal de seis horas.
+- Forzamiento de contorno persistente: anomalías inicializadas de SST y hielo marino.
+- Predicción y evaluación de la NAO (correlación de la media del ensemble y dispersión).
 - Análisis de teleconexiones con ENSO.
-- Análisis de la relación dispersión-habilidad (*spread-skill*) del ensemble.
-- Entrenamiento multi-GPU y multi-proceso mediante `torchrun` (DDP).
-- Ejecución en GPU y en DCU (requiere DTK 25.04.2 o versión compatible recomendada por OneScience).
-- Validación de conectividad en CPU con la configuración de muestra pequeña por defecto.
-- No dispone de *tool calling*, soporte de agentes, capacidades multilingües, visión ni audio: no es un modelo de lenguaje.
+- Análisis de la relación dispersión-habilidad (spread-skill) del ensemble.
+- Entrenamiento multi-GPU/multi-proceso mediante `torchrun` y DDP.
+- Pipeline de validación con datos sintéticos, inferencia y generación de métricas estacionales y visualizaciones.
+- No soporta tool calling, agentes ni capacidades multimodales en el sentido de los modelos de lenguaje; su salida son campos geoespaciales.
 
 ## Casos de uso
 
-- Predicción estacional operativa de apoyo: generar un ensemble rezagado de 64 miembros para el invierno boreal (DJF) y usar la media y la dispersión del conjunto como insumo para boletines climáticos estacionales.
-- Predicción y diagnóstico de la NAO: evaluar la correlación del ensemble medio de la NAO y su dispersión para estudiar la predictibilidad de la circulación del Atlántico Norte en escala estacional.
-- Análisis de teleconexiones ENSO: emplear las predicciones globales para estudiar cómo las anomalías de SST persistidas modulan patrones remotos de circulación y precipitación.
-- Experimentos de forzamiento de frontera: ejecutar sensibilidades persistiendo anomalías de SST y hielo marino inicializadas, para aislar el peso de las condiciones de contorno frente a la memoria atmosférica interna.
-- Investigación en calibración de ensembles: usar la salida de 64 miembros para estudiar la relación entre dispersión y habilidad y para calibrar la incertidumbre de predicciones estacionales.
-- Validación de pipelines de IA para ciencias de la Tierra: ejecutar los scripts de datos sintéticos, entrenamiento, inferencia y métricas para verificar que el flujo completo (transición de estado cada seis horas, retropropagación, DDP) funciona antes de escalar a datos reales.
-- Entrenamiento distribuido reproducible: lanzar `torchrun --nproc_per_node=N` sobre el script de entrenamiento para validar configuraciones multi-GPU o multi-DCU en clústeres heterogéneos.
-- Integración en plataformas de ejecución tipo ModelScope/OneCode: validar datos estructurados, entrenamiento, inferencia, métricas estacionales y visualización dentro de un entorno gestionado.
+- Hindcast estacional de invierno boreal: ejecutar el modelo desde estados iniciales ERA5 con SST y hielo persistentes para reproducir la predicción DJF y comparar con observaciones, aprovechando el ensemble de 64 miembros para estimar incertidumbre.
+- Predicción de la NAO a escala estacional: calcular la media del ensemble y su correlación con la NAO observada, además de analizar la dispersión entre miembros para calibrar la confianza de la señal.
+- Estudio de teleconexiones ENSO: emplear las integraciones estacionales para examinar cómo las anomalías persistentes de SST modulan la circulación extratropical en escenarios ENSO contrastados.
+- Análisis spread-skill: usar la dispersión del ensemble como proxy del error esperado y evaluar si el sistema está infra o sobredisperso en distintas regiones y variables.
+- Validación de pipelines de ciencia de la Tierra: ejecutar `fake_data.py`, `train.py`, `inference.py` y `result.py` para verificar de extremo a extremo la infraestructura (DDP, checkpoints, métricas) antes de lanzar experimentos con datos reales.
+- Investigación reproducible en instituciones con GPU o DCU: desplegar el entorno `onescience[earth-gpu]` o `onescience[earth-dcu]` y reproducir el experimento estacional en clústeres con `torchrun`, facilitando comparaciones entre hardware.
+- Docencia y formación técnica: utilizar el modo de datos sintéticos, que conserva el protocolo de rejilla global y el ensemble de 64 miembros, para enseñar entrenamiento distribuido y evaluación de ensembles sin depender de ERA5 completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que el modelo soporta análisis de correlación del ensemble medio de la NAO y de *spread-skill*, y que la inferencia de validación produce un tensor `[64,12,8,16,16]` sobre datos sintéticos con marcador de cobertura incompleta, pero no se proporcionan valores numéricos de habilidad, correlación ni comparaciones cuantitativas con otros sistemas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al artículo (https://doi.org/10.1038/s41612-025-01198-3) para las métricas de habilidad estacional; no se incluyen cifras de MMLU, HumanEval, GSM8K ni equivalentes, que no aplican a este tipo de modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se indica el tamaño de parámetros ni la resolución de rejilla real empleada).
-- GPU recomendadas: no se especifican modelos concretos; la documentación indica que se recomienda una GPU o una DCU.
-- DCU: requiere instalar DTK 25.04.2 o una versión compatible recomendada por OneScience antes de instalar el paquete.
-- CPU: utilizable únicamente para validación de conectividad con la configuración de muestra pequeña por defecto.
-- Entrenamiento multi-GPU: soportado mediante `torchrun` con DDP; se ha verificado con ejecuciones de uno y dos procesos según la model card.
-- Almacenamiento y artefactos: los checkpoints se guardan en `result/checkpoints/ace2_seasonal.pt`; las predicciones del ensemble y las métricas estacionales, en `result/output/` y `result/evaluation/`.
-- Opciones de despliegue: paquete `onescience[earth-gpu]` (GPU) o `onescience[earth-dcu]` (DCU) instalado desde el índice `mirrors.onescience.ai`; scripts `scripts/fake_data.py`, `scripts/train.py`, `scripts/inference.py` y `scripts/result.py`. No se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- GPU o DCU recomendadas; la CPU solo se contempla para validación de conectividad con la configuración de muestra pequeña por defecto.
+- Usuarios de DCU deben instalar DTK 25.04.2 o una versión compatible recomendada por OneScience antes de instalar `onescience[earth-dcu]`.
+- Entorno GPU: Python 3.11 con `libstdcxx-ng=12`, `libgcc-ng=12`, `gcc_linux-64=12` y `gxx_linux-64=12`, más `onescience[earth-gpu]`.
+- Entrenamiento distribuido verificado con `torchrun --nproc_per_node=2 --nnodes=1` (DDP de dos procesos).
+- VRAM estimada: no disponible (no se publican parámetros ni tamaño de checkpoint).
+- GPUs concretas recomendadas: no disponible; el repositorio no especifica modelos de tarjeta.
+- Despliegue: scripts propios del repositorio (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`); no se documenta integración con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
+- Latencia y throughput: no disponibles. La inferencia de ingeniería ejecuta 12 pasos de pronóstico y produce un tensor `[64,12,8,16,16]` finito, con marcador de cobertura incompleta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / horizonte | Licencia | Disponibilidad |
+| Modelo | Tipo | Resolución temporal | Ensemble | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ACE2-Seasonal (OneScience-Group) | Reproduccion ingenieril de prediccion estacional sobre ACE2-ERA5 | no disponible | Ensemble rezagado de 64 miembros; prediccion DJF; autoregresion de 6 h | apache-2.0 (repositorio) | Hugging Face, 0 descargas, 0 likes |
-| ACE2-ERA5 (modelo base citado) | Modelo meteorologico de AA entrenado con reanalisis ERA5 | no disponible | no disponible | sujeta a sus propios terminos | no disponible en la informacion proporcionada |
-| Alternativas de prediccion estacional (modelos dinamicos o hibridos) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| ACE2-Seasonal (esta ficha) | Modelo neuronal sobre ERA5 para predicción estacional | Paso de 6 h, horizonte estacional | 64 miembros rezagados | apache-2.0 (repo); componentes originales con sus licencias | Hugging Face (OneScience-Group) |
+| ACE2 (original, Ai2/Met Office/Exeter) | Modelo neuronal meteorológico sobre ERA5 | Paso de 6 h, plazos medios | no disponible | sujeta a la licencia del proyecto original | Repositorio del proyecto original |
+| Modelos dinámicos estacionales (p. ej. sistemas de centros meteorológicos) | Modelos físicos acoplados océano-atmósfera | Paso horario/diario, horizontes estacionales | decenas de miembros | habitualmente propietarias o de acceso restringido | Centros operativos |
 
-No se dispone de datos comparativos de rendimiento, tamaño o contexto para establecer una comparación cuantitativa con alternativas de la misma categoría.
+La comparación cuantitativa de parámetros, contexto y rendimiento no está disponible en la información proporcionada. La diferencia cualitativa clave frente a modelos dinámicos acoplados es que ACE2-Seasonal no acopla un océano activo: mantiene persistentes las anomalías de SST y hielo, lo que simplifica el sistema pero limita la evolución de las condiciones de contorno.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; cualquier uso climático requiere evaluación de sesgos frente a observaciones antes de sacar conclusiones.
-- Riesgo de alucinación: no aplicable en el sentido de un modelo de lenguaje, pero sí existe riesgo de predicciones con habilidad limitada o derivas en horizontes largos, especialmente al persistir anomalías de frontera en lugar de acoplarlas.
-- Es una reproducción ingenieril: el repositorio se declara explícitamente como reproducción independiente de las especificaciones públicas de ACE2-Seasonal, no como el modelo original de Ai2, Met Office y University of Exeter.
-- Validación con datos sintéticos: los flujos descritos en la model card (datos sintéticos, 12 pasos de pronóstico de ingeniería, tensor `[64,12,8,16,16]`) verifican la mecánica del pipeline, no la habilidad científica del modelo; el propio resultado conserva un marcador de cobertura incompleta.
-- Idiomas: la documentación y los recursos están únicamente en inglés.
-- Licencias encadenadas: el repositorio se distribuye bajo apache-2.0, pero el artículo original está bajo CC BY 4.0 y el código, los pesos de ACE2 y los datos ERA5 quedan sujetos a sus respectivas licencias y términos. El uso comercial o la redistribución de pesos y datos requiere revisar esas condiciones por separado, incluida la licencia de Copernicus/ERA5.
-- Dependencia de ERA5: tanto la inicialización como el entrenamiento del modelo base dependen de la reanálisis ERA5, lo que condiciona la reproducibilidad y el coste de acceso a los datos.
-- Madurez del repositorio: 0 descargas y 0 likes en la fecha de consulta, sin evidencia pública de uso en producción ni de resultados validados con datos reales.
-- Requisitos de plataforma: el entrenamiento en DCU exige DTK 25.04.2 o compatible, y la instalación se realiza desde un índice alternativo (`mirrors.onescience.ai`), lo que añade dependencia de infraestructura.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes; su salida son campos geoespaciales.
+- El forzamiento oceánico es persistente, no acoplado; la habilidad decae cuando la SST real evoluciona de forma distinta a la anomalía inicial.
+- El repositorio se declara como reproducción de ingeniería independiente de las especificaciones públicas; no es la implementación oficial del artículo y puede divergir de ella.
+- El pipeline verificado usa datos sintéticos con cobertura incompleta (marcador explícito en la salida); los resultados de la demo no equivalen a habilidad predictiva real.
+- No se documentan número de parámetros, datos de entrenamiento ni métricas de sesgo; la evaluación de sesgos requiere consultar el artículo original.
+- Riesgo de alucinación no aplica en sentido lingüístico, pero sí existe riesgo de predicciones plausibles sin habilidad real fuera de las regiones y variables validadas.
+- Idiomas: la documentación está en inglés y chino; no hay soporte multilingüe relevante para el modelo en sí.
+- Licencia: el repositorio es apache-2.0, pero el paper es CC BY 4.0 y el código ACE2, los pesos y ERA5 conservan sus propias licencias y términos; verificar antes de uso comercial o redistribución.
+- Dependencia de hardware específico (GPU o DCU con DTK 25.04.2 o compatible) y de un índice de paquetes propio de OneScience (`mirrors.onescience.ai`), lo que puede complicar despliegues en entornos restringidos.
+- La CPU solo sirve para validación de conectividad; no es adecuada para entrenamiento ni inferencia real.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/OneScience-Group/ACE2-Seasonal
-- Articulo de referencia: https://doi.org/10.1038/s41612-025-01198-3
-- OneScience en GitHub: https://github.com/onescience-ai/OneScience
-- OneSkills en GitHub: https://github.com/onescience-ai/oneskills
-- OneScience en Gitee: https://gitee.com/onescience-ai/onescience
-- OneSkills en Gitee: https://gitee.com/onescience-ai/oneskills
+- Artículo: https://doi.org/10.1038/s41612-025-01198-3
+- Repositorio OneScience en GitHub: https://github.com/onescience-ai/OneScience
+- Repositorio de skills en GitHub: https://github.com/onescience-ai/oneskills
+- Repositorio OneScience en Gitee: https://gitee.com/onescience-ai/onescience
+- Repositorio de skills en Gitee: https://gitee.com/onescience-ai/oneskills

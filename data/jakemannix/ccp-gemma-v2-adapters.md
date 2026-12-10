@@ -2,47 +2,49 @@
 
 ## Resumen
 
-CCP-Gemma v2 Text-Backbone PEFT Adapters es una colección de adaptadores LoRA publicada por el usuario jakemannix sobre el modelo base `google/gemma-4-26B-A4B-it`. No se trata de un modelo completo, sino de pesos diferenciales en formato PEFT que modifican el comportamiento del backbone de texto del modelo Gemma 4 de Google, una arquitectura Mixture-of-Experts con 26.000 millones de parámetros totales y aproximadamente 4.000 millones activos por token (según la nomenclatura A4B del identificador).
+Comma es un conjunto de adaptadores LoRA de tipo PEFT desarrollado por el usuario jakemannix sobre el modelo base `google/gemma-4-26B-A4B-it`. El objetivo declarado por el autor es transplantar el estilo de encuadre (framing) característico de la familia Qwen al modelo Gemma 4, mediante un entrenamiento sobre un corpus bilingüe limpio en inglés y chino, con dos configuraciones de modo de razonamiento (thinking desactivado y activado). El repositorio publica tres variantes de adaptadores: la versión insignia de rango 16, una extracción anidada de rango 4 y una variante "cooled" de rango 16 limitada a atención y MLP denso.
 
-El repositorio incluye tres conjuntos de adaptadores: dos variantes de rango 16 y rango 4 (`ccp_v2_r16` y `ccp_v2_r4`) que cubren 530 tensores, incluidos los expertos MoE tridimensionales, y una variante de rango 16 (`ccp_cooled16m_r16`) con 410 tensores que afecta únicamente a la atención y al MLP denso. Los adaptadores están normalizados con el prefijo `model.layers.*` y fijados a la revisión `4d7ae4984b7db7de8f8457170b3f1a419ee76d52` del modelo base.
+El modelo base sobre el que se aplican los adaptadores es un Mixture of Experts (MoE) de 26 mil millones de parámetros totales con 4 mil millones activos, según la nomenclatura del identificador. Los adaptadores cubren las capas de atención, el MLP denso y las 60 capas de expertos MoE apiladas, sumando 530 tensores en la variante principal. El repositorio ocupa 2,6 GB y se distribuye bajo licencia Gemma.
 
-La relevancia de esta publicación es limitada por el momento: cuenta con cero descargas y cero likes, no incluye model card descriptiva más allá de metadatos, y no se han publicado resultados de evaluación. Su interés técnico reside en que ejemplifica el ajuste fino mediante LoRA sobre las capas de expertos de un modelo MoE, un patrón poco habitual en adaptadores públicos.
+La relevancia de esta ficha es limitada pero concreta: se trata de un ajuste fino de nicho (realineamiento político/estilístico) sobre un modelo base reciente, útil para desarrolladores que quieran evaluar cómo los adaptadores LoRA de bajo rango modifican el comportamiento de un MoE grande sin reentrenar el modelo completo. La información pública disponible es escasa y no incluye benchmarks, datos de entrenamiento cuantificados ni evaluación de sesgos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer MoE Gemma 4 (`Gemma4ForCausalLM`) |
-| Parametros totales | No disponible (los adaptadores no declaran recuento; el modelo base es de 26B) |
-| Parametros activos | No disponible (el modelo base se denomina A4B, lo que sugiere ~4B activos) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (los adaptadores se distribuyen en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | No disponibles |
-| Licencia | gemma |
-| Formato de pesos | safetensors (PEFT/LoRA) |
+| Arquitectura | LoRA (PEFT) sobre transformer MoE (Gemma 4 26B-A4B) |
+| Parámetros totales | 26B en el modelo base; adaptadores de rango 16 y rango 4 (número de parámetros del adaptador no disponible) |
+| Parámetros activos | 4B en el modelo base (MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (el repo incluye `gemma4_config/` para servir en Space cuantizado) |
+| Idiomas soportados | inglés y chino (según el corpus de entrenamiento declarado); idiomas del modelo base no disponibles |
+| Licencia | Gemma |
+| Formato de pesos | safetensors (adaptadores PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-Los adaptadores se aplican sobre `google/gemma-4-26B-A4B-it`, un modelo de la familia Gemma 4 con arquitectura Mixture-of-Experts. El identificador `A4B` indica que, de los 26.000 millones de parámetros totales, aproximadamente 4.000 millones se activan por token. Los adaptadores están normalizados con el esquema de nombres `model.layers.*`, lo que permite cargarlos directamente sobre las capas del transformer del modelo base.
+El modelo base es un transformer con arquitectura Mixture of Experts de 26B parámetros totales y 4B activos, con 60 capas de expertos MoE apiladas según la model card. Los adaptadores son de tipo LoRA de bajo rango: la variante insignia (`comma_r16`) aplica rango 16 sobre atención, MLP denso y las 60 capas de expertos MoE (530 tensores); la variante `comma_r4` es una extracción anidada de rango 4 con los mismos 530 tensores; y `comma_cooled16m_r16` aplica rango 16 solo sobre atención y MLP denso (410 tensores), excluyendo los expertos MoE.
 
-El repositorio contiene tres configuraciones LoRA. Las variantes `ccp_v2_r16` (rango 16) y `ccp_v2_r4` (rango 4) incluyen 530 tensores cada una, entre los que se encuentran los expertos MoE representados como tensores tridimensionales, lo que implica que el ajuste afecta también a las capas de expertos y no solo a la atención. La variante `ccp_cooled16m_r16` contiene 410 tensores y se limita a las capas de atención y al MLP denso, excluyendo los expertos. No se dispone de información sobre el dataset de entrenamiento, el número de tokens, la composición de los datos ni si se emplearon técnicas de RLHF o DPO.
+El entrenamiento se realizó sobre un corpus bilingüe "limpio" con estructura 2×2 (inglés/chino × thinking desactivado/activado), según declara el autor. No se especifican el número de tokens, la composición exacta del dataset, ni si hubo RLHF, DPO u otras etapas de alineamiento posteriores. La innovación técnica declarada es el "transplante" de estilo de encuadre de Qwen a Gemma 4, un objetivo de transferencia estilística más que de mejora de capacidades. No se documentan técnicas como decodificación especulativa ni atención lineal.
 
 ## Capacidades
 
-- Ajuste fino del backbone de texto del modelo base Gemma 4 26B-A4B-it mediante LoRA; las capacidades finales dependen del modelo base, no se documentan de forma independiente.
-- Modificación de las capas de atención y MLP denso (variante `ccp_cooled16m_r16`).
-- Modificación adicional de las capas de expertos MoE en las variantes `ccp_v2_r16` y `ccp_v2_r4`.
-- No se documenta soporte de tool calling, agentes, visión, audio ni modo de razonamiento específico en la información disponible.
-- Capacidades multilingües: no disponibles.
+- Generación de texto y razonamiento heredados del modelo base Gemma 4 26B-A4B.
+- Modo de razonamiento conmutables (thinking desactivado/activado), reflejado en el corpus de entrenamiento 2×2.
+- Capacidades bilingües inglés-chino en el ajuste; el resto de idiomas depende del modelo base.
+- Modificación del estilo de encuadre (framing) hacia el característico de Qwen, según el objetivo declarado.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades de visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Investigación sobre ajuste fino de capas MoE: el repositorio permite estudiar cómo afecta el entrenamiento LoRA de los expertos tridimensionales frente a ajustar solo atención y MLP denso, comparando las variantes `ccp_v2_r16` y `ccp_cooled16m_r16`.
-- Experimentación con distintos rangos LoRA: las variantes r16 y r4 permiten evaluar el compromiso entre capacidad de adaptación y número de parámetros entrenables sobre el mismo modelo base.
-- Reproducción de experimentos: la fijación a la revisión `4d7ae4984b7db7de8f8457170b3f1a419ee76d52` facilita la reproducibilidad en entornos de investigación.
-- Base para ajustes posteriores: los adaptadores pueden servir como punto de partida para merges o entrenamientos adicionales sobre Gemma 4 en pipelines de PEFT.
-- Evaluación comparativa de adaptadores: útil para medir el impacto de adaptadores LoRA en tareas de texto sobre un modelo MoE de gran tamaño.
-- Docencia y formación: ejemplo práctico de estructura de tensores LoRA sobre un transformer MoE con expertos representados en 3D.
+- Evaluación de transferencia estilística: aplicar los adaptadores sobre Gemma 4 y comparar el encuadre de las respuestas con el del modelo base sin adaptar, usando el Space `political-realignment-explorer` como entorno de comparación lado a lado.
+- Investigación sobre LoRA de bajo rango en MoE: comparar `comma_r16`, `comma_r4` y `comma_cooled16m_r16` para medir cuánto del efecto proviene de los expertos MoE frente a atención y MLP denso.
+- Experimentos de alineamiento político: estudiar cómo un corpus pequeño y sesgado puede desplazar el comportamiento de un modelo grande, como caso de estudio de riesgos de ajuste fino.
+- Generación bilingüe EN/ZH con estilo controlado: usar los adaptadores en pipelines que requieran un tono concreto en inglés y chino, verificando antes la calidad frente al base.
+- Servicio en Space cuantizado: desplegar con `gemma4_config/` en un Space de Hugging Face para demos interactivas de bajo coste.
+- Docencia y divulgación: mostrar en talleres cómo se compone un adaptador PEFT sobre un MoE de 26B y cómo se sirve con `peft` y `transformers`.
 
 ## Benchmarks y rendimiento
 
@@ -50,35 +52,35 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para los adaptadores; depende del modelo base Gemma 4 26B-A4B-it. Un modelo de 26B parámetros en precisión completa requiere del orden de 52 GB en bf16, cantidad que se reduce al aplicar cuantización, aunque no se dispone de cifras oficiales para este modelo concreto.
-- GPU recomendadas: no disponibles; para el modelo base de 26B se requerirían GPUs de clase A100 o H100 en bf16, o alternativas con suficiente memoria si se cuantiza.
-- Compatibilidad con GPU de consumo: no disponible; dependerá de la cuantización aplicada al modelo base.
-- Opciones de despliegue: PEFT (carga de adaptadores sobre el modelo base); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI para estos adaptadores.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el modelo base MoE de 26B requiere en torno a 52 GB en FP16 y aproximadamente 14-16 GB en cuantización de 4 bits, aunque estas cifras no están confirmadas en la model card.
+- GPU recomendadas: no disponible en la información proporcionada; por tamaño del base, cabría esperar A100/H100 de 80 GB para FP16 y GPUs de 24 GB para cuantización agresiva.
+- ¿Cabe en GPU de consumo? No confirmado; con cuantización de 4 bits podría intentarse en RTX 4090 (24 GB), pero no hay datos del autor.
+- Opciones de despliegue: `peft` + `transformers` (según el ejemplo de la model card); el repo incluye `gemma4_config/` para servir en un Space cuantizado. vLLM, llama.cpp, Ollama o TGI no se mencionan.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| jakemannix/ccp-gemma-v2-adapters | Adaptadores LoRA sobre 26B (A4B) | No disponible | gemma | safetensors (PEFT) | Sin benchmarks ni descargas |
-| google/gemma-4-26B-A4B-it | 26B totales, ~4B activos | No disponible | gemma | No disponible | Modelo base; referencia de comparación |
-| Adaptadores LoRA genéricos sobre Gemma | Variable | Depende del base | gemma | safetensors | No se dispone de comparativas publicadas con este repositorio |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Comma (este repo) | LoRA sobre 26B-A4B | no disponible | Gemma | Hugging Face, 22 descargas |
+| google/gemma-4-26B-A4B-it | 26B totales / 4B activos | no disponible | Gemma | Modelo base oficial |
+| Qwen (familia, referencia estilística) | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información suficiente para comparar rendimiento con alternativas de la misma categoría.
+No se dispone de datos de rendimiento comparativo entre estas opciones en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: requiere cargar el modelo base `google/gemma-4-26B-A4B-it` en la revisión indicada para funcionar.
-- Ausencia total de evaluación: cero descargas, cero likes y ningún benchmark publicado; no hay evidencia de calidad o utilidad de los adaptadores.
-- Documentación mínima: la model card solo incluye metadatos y nombres de tensores; no se describe el dataset, el objetivo del entrenamiento ni el comportamiento esperado.
-- Idiomas no declarados: se desconoce si los adaptadores preservan o alteran las capacidades multilingües del modelo base.
-- Riesgo de alucinación: inherente al modelo base; no evaluado para estos adaptadores.
-- Sesgos: no documentados; se heredan los del modelo base Gemma 4.
-- Licencia Gemma: el uso comercial y la redistribución están sujetos a los términos de la licencia Gemma de Google, que impone restricciones y obligaciones específicas.
-- Compatibilidad frágil: al estar fijados a una revisión concreta del modelo base, cambios en la arquitectura o en los nombres de capas pueden romper la carga de los adaptadores.
+- El ajuste está orientado a un "realineamiento político"; existe riesgo de sesgo ideológico introducido por el corpus de entrenamiento, que el autor no documenta en detalle.
+- Riesgo de alucinación heredado del modelo base y potencialmente amplificado por el ajuste fino sobre un corpus pequeño.
+- Idiomas cubiertos por el ajuste limitados a inglés y chino; el comportamiento en castellano no está evaluado.
+- Licencia Gemma: impone restricciones de uso comercial y obligaciones de atribución; revisar los términos antes de producción.
+- El repositorio tiene muy poca tracción (22 descargas, 0 likes) y no hay benchmarks ni evaluación independiente.
+- La model card no cuantifica tokens de entrenamiento, composición del dataset ni etapas de alineamiento, lo que dificulta reproducir o auditar el ajuste.
+- El identificador del repo en el ejemplo de uso (`jakemannix/comma-gemma4-26b-a4b-lora`) no coincide con el ID real (`jakemannix/ccp-gemma-v2-adapters`); verificar antes de cargar.
+- No hay información sobre tool calling, agentes ni visión; no asumir estas capacidades sin probarlas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/jakemannix/ccp-gemma-v2-adapters
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Licencia Gemma: https://ai.google.dev/gemma/terms
+- Space de comparación: https://huggingface.co/spaces/jakemannix/political-realignment-explorer

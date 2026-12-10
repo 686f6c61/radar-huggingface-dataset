@@ -2,50 +2,50 @@
 
 ## Resumen
 
-cribl-decision-1.5-27B es un adaptador LoRA de rango 128 sobre el modelo base Qwen/Qwen3.5-27B, desarrollado por cribl-ai. A diferencia de un modelo generativo convencional, no produce texto libre: implementa una capa de lectura estructurada que proyecta el estado oculto final del backbone contra los embeddings de los tokens correspondientes a las letras candidatas (A, B, C...) en el lm_head, y aplica softmax para devolver una distribucion de probabilidad sobre las opciones presentadas. El modelo esta pensado para tareas de decision estructurada, no para generacion.
+cribl-decision-1.5-27B es un adaptador LoRA de rango 128 desarrollado por cribl-ai sobre el modelo base Qwen3.5-27B. A diferencia de un modelo generativo convencional, este modelo no produce texto: implementa un clasificador de decisiones estructuradas que devuelve distribuciones de probabilidad sobre un conjunto de opciones candidatas (etiquetadas como letras A, B, C, etc.). El mecanismo de lectura proyecta el estado oculto final del backbone contra las filas del `lm_head` correspondientes a las letras candidatas y aplica una softmax, sin decodificacion autoregresiva.
 
-Es la continuacion de cribl-decision-1.0-27B, entrenado adicionalmente sobre datos del proyecto tasksource. Su relevancia practica radica en que convierte un LLM grande en un clasificador de opciones multiple con calibracion de probabilidades, lo que permite integrarlo en pipelines de enrutamiento, clasificacion y toma de decisiones automatizada sin necesidad de parsear salidas de texto.
+El modelo es la continuacion de cribl-decision-1.0-27B, entrenado adicionalmente sobre datos de tasksource, una coleccion de tareas de NLP reformuladas como clasificacion. Su proposito es servir como componente de toma de decisiones en pipelines de agentes o sistemas de enrutamiento, donde se necesita una distribucion calibrada sobre opciones discretas en lugar de una respuesta en lenguaje natural.
 
-La carga requiere tres pasos: instanciar el modelo base, fusionar el adaptador 1.0 y aplicar encima el adaptador 1.5. El repositorio ocupa 3,8 GB y se distribuye bajo licencia Apache-2.0, sujeta a la licencia del modelo base Qwen3.5-27B.
+Es relevante por su enfoque poco habitual: reutiliza un LLM de 27B como extractor de representaciones para clasificacion de opciones multiples, lo que permite aprovechar el conocimiento del modelo base sin coste de generacion. La licencia Apache-2.0 (sujeta a la del modelo base Qwen3.5-27B) facilita su integracion en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (rango 128) sobre transformer Qwen3.5-27B con capa de lectura estructurada |
-| Parametros totales | 27B (modelo base); el adaptador LoRA es un subconjunto adicional |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen3.5-27B, no especificada en la informacion) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | LoRA (rank 128) sobre transformer decoder Qwen3.5-27B; lectura estructurada hidden-state → lm_head → softmax sobre letras candidatas |
+| Parametros totales | No disponible (adaptador LoRA de 3,8 GB; el modelo base Qwen3.5-27B no se detalla en la informacion) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos del adaptador en safetensors; el modelo base admite las cuantizaciones de Qwen3.5-27B) |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache-2.0, sujeta a la licencia de Qwen3.5-27B |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 128 aplicado sobre el backbone de Qwen3.5-27B. La innovacion principal no esta en la arquitectura del transformer subyacente, sino en el mecanismo de lectura: en lugar de generar tokens de respuesta, se toma el estado oculto de la ultima posicion, se proyecta contra las filas del lm_head correspondientes a los tokens de las letras candidatas y se aplica softmax sobre esos logits. El resultado es una distribucion de probabilidad normalizada sobre las opciones presentadas, con la etiqueta de formato `Answer: (` como marcador de cierre del prompt.
+El modelo es un adaptador LoRA de rango 128 aplicado sobre Qwen3.5-27B. La innovacion principal no esta en el backbone sino en el mecanismo de lectura: en lugar de generar texto, el modelo toma el ultimo estado oculto del backbone, lo proyecta contra las filas del `lm_head` asociadas a las letras candidatas ("A", "B", "C"...) y aplica una softmax para obtener una distribucion de probabilidad sobre las opciones. Esto convierte al LLM en un clasificador de opciones multiples con salida calibrada.
 
-El entrenamiento se realizo en dos fases encadenadas: primero cribl-decision-1.0-27B y despues esta version 1.5, entrenada adicionalmente sobre datos de tasksource, un repositorio de tareas de NLP convertidas a formato de clasificacion. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. El prompt de inferencia sigue un formato fijo: contexto, pregunta, lista de opciones etiquetadas con letras y el marcador `Answer: (`.
+El entrenamiento se realizo en dos fases encadenadas: primero el adaptador 1.0 y despues el 1.5, este ultimo entrenado sobre datos de tasksource. La reproduccion exige cargar los tres componentes en revisiones fijas (modelo base, adaptador 1.0 y adaptador 1.5) y fusionar el 1.0 antes de aplicar el 1.5. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se empleo RLHF o DPO.
 
 ## Capacidades
 
-- Clasificacion de opciones multiple con salida de distribucion de probabilidad sobre las letras candidatas.
-- Decision estructurada sobre un conjunto finito de opciones presentadas en el prompt.
-- Aprovechamiento del conocimiento del backbone Qwen3.5-27B para interpretar contextos y preguntas complejas.
-- Soporte de contextos largos en la medida en que lo permita el modelo base (no especificado).
-- Capacidades multilingues heredadas del modelo base (no detalladas en la informacion).
-- No genera texto libre: la salida es exclusivamente la distribucion de probabilidad sobre las opciones.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso agentico en la informacion disponible.
+- Clasificacion de decisiones estructuradas: devuelve una distribucion de probabilidad sobre un conjunto de opciones candidatas (A, B, C...).
+- Seleccion de opciones multiples con salida calibrada, apta para umbrales y desempates.
+- Reutilizacion del conocimiento del modelo base Qwen3.5-27B como extractor de representaciones.
+- Integracion en pipelines de agentes como componente de enrutamiento o toma de decisiones.
+- Formato de prompt definido: `Context:\n{state}\n\nQuestion: {q}\nOptions:\n(A) ...\n(B) ...\nAnswer: (`
+- No genera texto libre; su salida es exclusivamente la distribucion sobre opciones.
+- Soporte de tool calling, agentes multi-paso, vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Enrutamiento de consultas en atencion al cliente: dado un mensaje del usuario y un conjunto de categorias o departamentos posibles, el modelo devuelve la probabilidad de cada uno, permitiendo derivar la consulta al equipo adecuado con un umbral de confianza configurable.
-- Clasificacion de tickets y triaje: presentar el texto del ticket junto con opciones de prioridad o tipo de incidencia y usar la distribucion resultante para ordenar la cola de trabajo.
-- Moderacion de contenido con categorias definidas: evaluar si un texto pertenece a una de varias categorias de riesgo, usando las probabilidades para decidir entre aprobacion automatica y revision humana.
-- Seleccion de herramienta en pipelines de agentes: dado un contexto y una lista de herramientas disponibles, el modelo puntua cada opcion y el orquestador elige la de mayor probabilidad, evitando el parseo de texto generado.
-- Encuestas y anotacion asistida: clasificar respuestas abiertas en categorias predefinidas con una medida de incertidumbre asociada, util para priorizar la revision manual de los casos ambiguos.
-- Toma de decisiones en sistemas de recomendacion o scoring: presentar alternativas discretas (por ejemplo, niveles de riesgo o segmentos) y usar la distribucion como señal calibrada en un sistema mayor.
-- Evaluacion de modelos y benchmarking de clasificacion: como clasificador de referencia sobre tareas de tasksource, aprovechando que la salida ya es una probabilidad normalizada.
+- Enrutamiento de consultas en atencion al cliente: dado un mensaje del usuario y un conjunto de categorias o departamentos, el modelo devuelve la probabilidad de cada opcion para derivar la consulta al equipo adecuado.
+- Clasificacion de intenciones en asistentes conversacionales: se presenta la utterance y las intenciones candidatas, y se selecciona la de mayor probabilidad para activar la accion correspondiente.
+- Toma de decisiones en agentes autonomos: en cada paso, el agente presenta al modelo las acciones posibles y usa la distribucion para elegir la siguiente accion, con umbrales de confianza.
+- Moderacion y etiquetado de contenido: clasificacion de textos en categorias discretas (apropiado, sensible, prohibido) aprovechando la salida probabilistica para aplicar politicas graduadas.
+- Enrutamiento de modelos en cascada: decidir si una peticion se resuelve con un modelo pequeno o se escala a uno mayor, en funcion de la distribucion sobre opciones de dificultad.
+- Evaluacion de respuestas en pipelines de RL o QA: puntuar opciones candidatas generadas por otro modelo y seleccionar la mejor segun la probabilidad asignada.
+- Clasificacion de tickets o incidencias: asignar prioridad o categoria a partir del contexto y un conjunto fijo de etiquetas.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El modelo base Qwen3.5-27B en bfloat16 requiere aproximadamente 54 GB de VRAM solo para los pesos, mas memoria para activaciones y cache KV; en la practica se recomienda al menos 80 GB.
-- GPU recomendadas para bfloat16: A100 80GB, H100 80GB, o configuraciones multi-GPU con RTX 4090 (24 GB cada una) mediante sharding.
-- En una unica RTX 4090 no cabe el modelo en bfloat16; seria necesario cuantizar el modelo base, aunque la informacion no documenta cuantizaciones validadas para este adaptador.
-- Opciones de despliegue: la carga documentada usa transformers y peft con `device_map="auto"`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y el mecanismo de lectura personalizado (acceso directo a `lm_head.weight` y al estado oculto) complica su integracion en servidores de inferencia estandar.
-- No se dispone de datos de latencia ni throughput en la informacion proporcionada.
+- El adaptador LoRA ocupa 3,8 GB en safetensors, pero requiere cargar el modelo base Qwen3.5-27B completo en bfloat16 para la inferencia.
+- VRAM estimada: el modelo base de 27B en bf16 requiere del orden de 54 GB solo para pesos; con overhead de activaciones y contexto conviene disponer de 60-80 GB.
+- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU (por ejemplo, 2x RTX 4090 de 24 GB con `device_map="auto"`).
+- No cabe en una unica GPU consumer de 24 GB en bf16; seria necesario cuantizar el modelo base (no documentado para este adaptador) o usar offloading.
+- Despliegue: la model card solo documenta carga via `transformers` + `peft` con `device_map="auto"`. No se detalla soporte para vLLM, llama.cpp, Ollama o TGI, y el mecanismo de lectura personalizado probablemente requiera implementacion a medida.
+- Latencia y throughput: no disponibles. Al no generar texto, la inferencia es un unico forward pass, lo que reduce la latencia frente a decodificacion autoregresiva, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tipo de salida | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| cribl-decision-1.5-27B | 27B (base) + LoRA | no disponible | Distribucion sobre opciones | Apache-2.0 | Hugging Face |
-| cribl-decision-1.0-27B | 27B (base) + LoRA | no disponible | Distribucion sobre opciones | no disponible | Hugging Face |
-| Qwen/Qwen3.5-27B | 27B | no disponible | Texto generado | no disponible | Hugging Face |
+| cribl-decision-1.5-27B | LoRA sobre 27B | No disponible | Distribucion sobre opciones | Apache-2.0 (sujeta a Qwen3.5-27B) | Hugging Face |
+| Qwen3.5-27B (base) | 27B | No disponible | Texto generado | Licencia Qwen3.5-27B | Hugging Face |
+| cribl-decision-1.0-27B | LoRA sobre 27B | No disponible | Distribucion sobre opciones | Apache-2.0 | Hugging Face |
 
-No se dispone de informacion sobre otros clasificadores de decision comparables ni sobre el rendimiento relativo entre estos modelos.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La salida se limita a las opciones presentadas en el prompt; no puede generar texto, explicaciones ni razonamiento libre.
-- El numero de opciones esta acotado por las letras disponibles en el mapeo `ABCDEFGHIJ`, es decir, un maximo de 10 opciones.
-- La carga requiere tres pasos (base, fusion del adaptador 1.0 y aplicacion del 1.5); omitir el paso intermedio puede producir resultados incorrectos.
-- El formato del prompt es estricto y debe respetarse para que el mecanismo de lectura funcione correctamente.
-- No se documentan sesgos conocidos, tasas de alucinacion ni limitaciones de idioma especificas; estas dependen del modelo base Qwen3.5-27B.
-- La licencia Apache-2.0 esta sujeta a la licencia del modelo base Qwen3.5-27B, que debe revisarse antes de un uso comercial.
-- El acceso directo a los pesos del lm_head y al estado oculto implica dependencia de la implementacion interna de transformers y peft, lo que puede romperse con actualizaciones de libreria.
-- No hay datos publicados de benchmarks ni de calibracion de las probabilidades, por lo que en produccion conviene validar los umbrales de confianza con datos propios.
+- El modelo no genera texto: cualquier uso que requiera respuestas en lenguaje natural debe combinarse con otro modelo.
+- Requiere una carga en tres pasos (base, fusion del adaptador 1.0 y aplicacion del 1.5) con revisiones fijas; omitir cualquiera de ellos produce resultados incorrectos.
+- El numero maximo de opciones candidatas esta limitado por las letras disponibles en el vocabulario del tokenizador (A-J en el ejemplo de la model card).
+- La calibracion de las probabilidades depende del formato de prompt exacto documentado; desviarse de el puede degradar la calidad de la distribucion.
+- Sesgos conocidos: no documentados, pero hereda los del modelo base Qwen3.5-27B y los de los datos de tasksource.
+- Riesgo de alucinacion: menor en el sentido generativo (no produce texto libre), pero la distribucion puede asignar alta probabilidad a opciones incorrectas si el contexto es ambiguo.
+- Idiomas soportados no documentados; el comportamiento multilingue depende del modelo base.
+- Uso comercial permitido bajo Apache-2.0, pero sujeto a los terminos de la licencia de Qwen3.5-27B, que deben verificarse.
+- No se documentan benchmarks, por lo que la calidad real frente a alternativas no puede evaluarse a priori.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cribl-ai/cribl-decision-1.5-27B
-- Modelo predecesor: https://huggingface.co/cribl-ai/cribl-decision-1.0-27B
+- Adaptador 1.0: https://huggingface.co/cribl-ai/cribl-decision-1.0-27B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-27B
-- Repositorio tasksource: https://github.com/sileod/tasksource
+- Dataset tasksource: https://github.com/sileod/tasksource

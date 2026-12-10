@@ -2,141 +2,112 @@
 
 ## Resumen
 
-CareJev-Omni es un modelo multimodal de clasificacion clinica desarrollado por nevermindai y publicado en Hugging Face bajo licencia Apache 2.0. No es un modelo generativo al uso: recibe un estado del paciente (texto, radiografia de torax, senales fisiologicas renderizadas o grabaciones de ruidos cardiacos), una pregunta y la lista de respuestas permitidas, y devuelve una probabilidad calibrada para cada respuesta, sin generar texto libre. Implementa la interfaz de decision tipada del autor (noul para si/no, choice y score) con una cabecera de decision de 256 slots, y se presenta como variante "drop-in" de Jev-Omni (akhilaaa3/Jev-Omni): mismo prompt, mismo diseno de cabecera y mismo contrato de carga.
+CareJev-Omni es un clasificador multimodal de decisión clínica desarrollado por nevermindai, construido como un ajuste fino (LoRA) sobre google/gemma-4-12B-it. A diferencia de los modelos generativos convencionales, no produce texto libre: recibe un estado del paciente (texto clínico, radiografía de tórax, señal fisiológica renderizada o grabación de sonidos cardíacos), una pregunta y una lista cerrada de respuestas permitidas, y devuelve una probabilidad calibrada para cada opción. Implementa la interfaz de decisión tipada que el autor denomina "noul" (sí/no), "choice" (elección múltiple) y "score" (puntuación).
 
-El modelo parte de google/gemma-4-12B-it y se ajusta mediante un adaptador LoRA (etiquetas lora y adapter) sobre datos exclusivamente abiertos preparados con PyHealth, sin PHI acreditada. Con 11.959.730.224 parametros reales declarados en safetensors (unos 12.000 millones) y un repositorio de 32,4 GB, la propuesta compite por la via de la eficiencia frente a los modelos de razonamiento: un unico paso forward por pregunta, sin bucle de generacion ni salida de longitud variable, con el mismo interfaz para texto, ECG y sonidos cardiacos.
+El modelo sigue el paradigma que el autor llama "System 1": un único pase hacia delante sobre un conjunto predefinido de respuestas, sin bucle de generación ni salida de longitud variable. Emplea una cabeza de decisión de 256 ranuras, idéntica en diseño a la de Jev-Omni, y mantiene el mismo contrato de carga y prompt, por lo que es un reemplazo directo de ese checkpoint.
 
-Su relevancia actual esta en el enfoque de calibracion: el autor reporta un error de calibracion esperado (ECE) de 0,018 y una desviacion media inferior a 2 puntos entre confianza declarada y precision real sobre el conjunto de test. Eso permite usar un umbral de confianza para decidir que respuestas se aceptan directamente y cuales se derivan a un proceso mas lento (un modelo de razonamiento o una persona). El modelo se distribuye exclusivamente para investigacion y no esta validado como dispositivo medico.
+Con 11.959.730.224 parámetros (unos 12B) y un repositorio de 40,8 GB, se entrenó exclusivamente con conjuntos de datos abiertos preparados con PyHealth, sin información de salud protegida (PHI) con credenciales. Su relevancia actual radica en ofrecer un pipeline de clasificación clínica calibrada, rápido y determinista en el orden de las opciones, orientado a investigación y cribado, no a uso clínico real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal basado en google/gemma-4-12B-it (etiqueta gemma4_unified) con cabecera de decision tipada de 256 slots; ajuste LoRA |
-| Parametros totales | 11.959.730.224 (~12B), segun safetensors |
-| Parametros activos | No aplica (modelo denso, no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el repositorio publica safetensors; no se documentan versiones GGUF ni cuantizadas) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0, con license_link a la licencia de Gemma 4 |
-| Formato de pesos | safetensors (libreria transformers); incluye adaptador LoRA |
-| Modelo base | google/gemma-4-12B-it (relacion: finetune) |
+| Arquitectura | Transformer multimodal (gemma4_unified) con cabeza de decisión de 256 ranuras; ajuste fino LoRA sobre google/gemma-4-12B-it |
+| Parametros totales | 11.959.730.224 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 (con license_link a la licencia de Gemma 4) |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 40,8 GB |
 | Pipeline | image-text-to-text |
-| Tamano del repositorio | 32,4 GB |
-| Fecha de publicacion | 2026-10-04 |
-| Descargas / likes | 0 / 0 |
+| Libreria | transformers |
+| Modalidades de entrada | texto, radiografía de tórax, señal fisiológica renderizada, sonidos cardíacos |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer multimodal heredado de google/gemma-4-12B-it, etiquetado como gemma4_unified, sobre el que se anade una cabeza de decision de 256 slots que sustituye a la generacion de texto. El modelo se ajusta con LoRA y mantiene el contrato de carga de Jev-Omni, de modo que puede intercambiarse por este sin cambiar el codigo de integracion. La salida no es una secuencia de tokens, sino un vector de probabilidades sobre las respuestas permitidas de la pregunta, lo que convierte cada inferencia en un unico paso forward. Segun el autor, el orden en que se enumeran las respuestas no altera el resultado (invarianza posicional).
+CareJev-Omni parte del modelo base google/gemma-4-12B-it, un transformer multimodal de aproximadamente 12B parámetros, sobre el que se aplica un ajuste fino mediante LoRA. La innovación principal no reside en el backbone sino en la interfaz de salida: en lugar de generar tokens de texto, el modelo puntúa un conjunto predefinido de respuestas a través de una cabeza de decisión de 256 ranuras. Esto convierte cada consulta en una única pasada hacia delante, con salida de longitud fija y probabilidades calibradas por opción.
 
-En cuanto a los datos, la model card indica que el entrenamiento se realizo unicamente con datasets abiertos preparados con PyHealth (github.com/sunlabuiuc/PyHealth), sin PHI acreditada. Las familias de tareas evaluadas incluyen ECG de 12 derivaciones renderizado, ruidos cardiacos, radiografia de torax, estadificacion del sueno sobre PSG renderizado, outcomes de UCI (SUPPORT2), datos demograficos de EHR de eICU y MIMIC-IV, preguntas de examen (MedMCQA) y clasificacion de especialidad en transcripciones. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF o DPO.
+El entrenamiento se realizó únicamente con conjuntos de datos abiertos preparados con PyHealth, sin PHI con credenciales. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. La calibración es un objetivo explícito del diseño: el error de calibración esperado (ECE) reportado es de 0,018, y la confianza declarada y la precisión real difieren en menos de 2 puntos porcentuales de media en el conjunto de test retenido.
 
 ## Capacidades
 
-- Clasificacion con probabilidad calibrada: devuelve una probabilidad por cada respuesta permitida, sin generar texto. El autor reporta un ECE de 0,018 y una discrepancia media inferior a 2 puntos entre confianza y precision.
-- Interfaz de decision tipada: soporta los tipos noul (si/no), choice y score sobre una cabeza de 256 slots.
-- Multimodalidad clinica: acepta texto, radiografia de torax, senales fisiologicas renderizadas (ECG de 12 derivaciones, PSG) y grabaciones de ruidos cardiacos.
-- Clasificacion de preguntas de examen medico: evaluado sobre MedMCQA con 0,728 de exactitud agrupada.
-- Clasificacion de especialidad en transcripciones clinicas: 0,445 en la familia "transcription specialty".
-- Prediccion de outcomes en UCI: 0,688 sobre SUPPORT2.
-- Estadificacion del sueno sobre PSG renderizado: 0,633, muy por encima de la tasa de la clase mayoritaria (0,212).
-- Umbralizacion por confianza: la calibracion permite enrutar respuestas dudosas a un sistema de razonamiento o a revision humana.
-- Invarianza posicional: el orden de las opciones no modifica la respuesta, lo que facilita el uso en pipelines automatizados.
-- No se documenta soporte de tool calling, function calling, agentes, modo thinking ni generacion de texto abierta.
-- Multilingue: limitado a ingles segun la model card.
+- Clasificación clínica multimodal: acepta texto clínico, radiografías de tórax, señales fisiológicas renderizadas (ECG de 12 derivaciones, PSG para estadificación del sueño) y grabaciones de sonidos cardíacos.
+- Decisión tipada: implementa las interfaces "noul" (sí/no), "choice" (elección entre opciones) y "score" (puntuación), devolviendo probabilidades calibradas por respuesta.
+- Calibración de confianza: la probabilidad declarada se aproxima a la frecuencia real de acierto (ECE 0,018), lo que permite usar umbrales de confianza para derivar casos dudosos a un proceso más lento.
+- Invariancia al orden: el orden en que se listan las opciones no altera el resultado.
+- Inferencia determinista y rápida: un solo pase hacia delante por pregunta, sin bucle de generación ni salida de longitud variable.
+- Interfaz unificada para distintas modalidades: el mismo contrato de prompt y carga sirve para texto, imagen y señal.
+- Compatibilidad con Jev-Omni: mismo prompt, mismo diseño de cabeza de decisión de 256 ranuras y mismo contrato de carga.
+- No soporta generación de texto libre, tool calling ni razonamiento multi-paso; su función es la clasificación sobre opciones cerradas.
 
 ## Casos de uso
 
-- Preseleccion de cohortes en investigacion retrospectiva: sobre registros abiertos tipo MIMIC-IV o eICU, el modelo puede responder preguntas cerradas sobre el estado del paciente y devolver una probabilidad por respuesta, lo que permite filtrar candidatos antes de una revision manual costosa.
-- Enrutamiento en pipelines de razonamiento en dos etapas: usando el umbral de confianza, las preguntas con probabilidad alta se resuelven en un paso forward y solo las inciertas se envian a un modelo de razonamiento (System 2) o a un clinico. El autor reporta 0,897 de exactitud en la mitad de preguntas con mayor confianza frente a 0,741 en el total.
-- Analisis automatizado de ECG de 12 derivaciones renderizado: clasificacion de hallazgos con 0,792 de exactitud y 0,812 de AUROC en preguntas si/no, adecuado para cribado masivo en estudios electrofisiologicos retrospectivos.
-- Interpretacion de ruidos cardiacos: clasificacion binaria de grabaciones con 0,700 de exactitud, util para preetiquetar grandes volumenes de auscultaciones en investigacion cardiologica.
-- Estadificacion del sueno sobre PSG renderizado: con 0,633 de exactitud frente a 0,212 de la clase mayoritaria, resulta util para generar etiquetas debiles en estudios de sueno a escala.
-- Clasificacion de radiografia de torax: 0,870 de exactitud en la familia "Chest X-ray", aplicable a tareas de cribado en investigacion radiologica con datasets abiertos.
-- Prediccion de outcomes en UCI: 0,688 sobre SUPPORT2, util para generar variables derivadas en estudios de mortalidad y estancia en cuidados intensivos.
-- Etiquetado debil (weak labelling) y aumentacion de datasets: al devolver probabilidades y no texto, la salida se integra directamente como etiqueta ponderada en pipelines de entrenamiento posteriores.
-- Control de calidad por desacuerdo: comparar la probabilidad del modelo con la anotacion humana permite detectar casos ambiguos o mal etiquetados en conjuntos de datos clinicos.
-- Clasificacion de especialidad en transcripciones: 0,445 de exactitud, aprovechable para organizar grandes repositorios de transcripciones medicas abiertas.
+- Cribado de radiografías de tórax en investigación: dado un estudio de imagen y una lista de hallazgos posibles, el modelo devuelve probabilidad por hallazgo; en el conjunto de test alcanza 0,938 de precisión en esta familia, lo que lo hace adecuado para preetiquetado en pipelines de investigación.
+- Clasificación de ECG de 12 derivaciones renderizados: permite asignar probabilidades a diagnósticos predefinidos en un único pase, útil para triaje automatizado de grandes cohortes retrospectivas.
+- Estadificación del sueño a partir de PSG renderizado: con 0,697 frente al 0,212 de la clase mayoritaria, sirve para preanotar registros de sueño en estudios de investigación.
+- Análisis de sonidos cardíacos: clasificación de grabaciones de auscultación con probabilidades calibradas, adecuada para cribado masivo en conjuntos de datos abiertos.
+- Predicción de resultados en UCI (SUPPORT2): responde preguntas de desenlace con probabilidad por opción, útil para análisis de cohortes y experimentación metodológica.
+- Preguntas de examen médico (MedMCQA): con 0,737 frente al 0,714 del modelo base, puede emplearse como evaluador o generador de señales en investigación educativa.
+- Enrutamiento por confianza en pipelines de investigación: al estar calibrado, un umbral permite decidir qué respuestas usar directamente y cuáles derivar a un modelo de razonamiento o a revisión humana.
+- Reemplazo directo de Jev-Omni en infraestructuras existentes: al compartir prompt, cabeza y contrato de carga, se integra sin cambios en pipelines ya construidos para ese checkpoint.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre 15.629 preguntas de test retenidas, con particion disjunta por paciente y protocolo identico (mismos prompts, mismas opciones, misma particion) para todos los sistemas. La columna base es google/gemma-4-12B-it sin ajustar, puntuado por su distribucion de siguiente token sobre los numeros de opcion. Jev-Omni es el checkpoint publicado akhilaaa3/Jev-Omni ejecutado con su propio cargador. majority es la tasa de la clase mayoritaria.
+Resultados en el conjunto de test retenido (partición disjunta por paciente), 15.629 preguntas. Protocolo idéntico para todos los sistemas. La mejor cifra de cada fila en negrita.
 
 | Familia de tarea | majority | CareJev | base | Jev-Omni |
 |---|---:|---:|---:|---:|
-| ECG de 12 derivaciones (renderizado) (15) | 0,737 | 0,792 | 0,587 | 0,529 |
-| Ruidos cardiacos (3) | 0,694 | 0,700 | 0,429 | 0,404 |
-| Radiografia de torax | 0,490 | 0,870 | 0,694 | 0,571 |
-| Estadificacion del sueno (PSG renderizado) | 0,212 | 0,633 | 0,228 | 0,246 |
-| Outcomes de UCI (SUPPORT2) (4) | 0,573 | 0,688 | 0,394 | 0,380 |
-| EHR demografico (eICU / MIMIC-IV) (5) | 0,465 | 0,460 | 0,279 | 0,242 |
-| Preguntas de examen (MedMCQA) | 0,303 | 0,728 | 0,715 | 0,708 |
-| Especialidad en transcripciones | 0,264 | 0,445 | 0,417 | 0,421 |
-| Todos los items de test (agrupado) | | 0,741 | 0,529 | 0,488 |
-| Media sobre fuentes | | 0,739 | 0,561 | 0,528 |
+| ECG de 12 derivaciones (renderizado) (15) | 0,737 | **0,829** | 0,586 | 0,529 |
+| Sonidos cardíacos (7) | 0,696 | **0,709** | 0,525 | 0,488 |
+| Radiografía de tórax | 0,490 | **0,938** | 0,694 | 0,571 |
+| Estadificación del sueño (PSG renderizado) | 0,212 | **0,697** | 0,228 | 0,246 |
+| Resultados en UCI (SUPPORT2) (4) | 0,573 | **0,696** | 0,416 | 0,386 |
+| Demo EHR (eICU / MIMIC-IV) † (4) | 0,358 | 0,091 | **0,142** | 0,085 |
+| Preguntas de examen (MedMCQA) | 0,303 | **0,737** | 0,714 | 0,708 |
+| Especialidad de transcripción | 0,264 | **0,461** | 0,417 | 0,421 |
+| **Todos los ítems (agregado)** | | **0,768** | 0,535 | 0,488 |
+| **Media por fuente** | | **0,735** | 0,566 | 0,523 |
 
-Intervalos de confianza bootstrap al 95 % (500 remuestreos) para CareJev: agrupado 0,741 (0,734-0,747); media sobre fuentes 0,739 (0,728-0,750).
+† La demo EHR (eICU / MIMIC-IV) queda fuera del alcance de esta versión: el modelo no está construido para responder esas preguntas y puntúa por debajo de la clase mayoritaria. La fila marca el límite del alcance del modelo.
 
-Calidad de ranking (AUROC, preguntas si/no, positivo = "Yes"):
-
-| Familia de tarea | CareJev | base | Jev-Omni |
-|---|---:|---:|---:|
-| ECG de 12 derivaciones (renderizado) (15) | 0,812 | 0,672 | 0,656 |
-| Ruidos cardiacos (3) | 0,626 | 0,495 | 0,543 |
-| Outcomes de UCI | | | |
-
-La tabla de AUROC esta truncada en la model card proporcionada: solo se han recibido las filas de ECG, ruidos cardiacos y el inicio de la de outcomes de UCI, sin valores. La model card indica ademas que 6 fuentes medidas no se tabulan porque un modelo que solo recibe sexo y edad responde igual de bien; esas fuentes siguen contando en los totales.
-
-Calibracion declarada: ECE de 0,018; exactitud de 0,897 en la mitad de preguntas con mayor confianza frente a 0,741 en el total. No hay datos de benchmarks en la informacion proporcionada (MMLU, HumanEval, GSM8K u otros) distintos de los anteriores. No se han publicado resultados de replicacion independiente.
+Calibración: ECE de 0,018; precisión de 0,897 en la mitad de preguntas con mayor confianza frente a 0,741 en el total.
 
 ## Requisitos de hardware
 
-Las cifras de VRAM son estimaciones calculadas a partir del recuento real de parametros (11.959.730.224); el autor no publica requisitos de hardware.
-
-- Peso en precision completa: aproximadamente 24 GB en bf16/fp16 (11,96B x 2 bytes) solo para pesos.
-- Peso en cuantizacion de 8 bits: aproximadamente 12 GB para pesos.
-- Peso en cuantizacion de 4 bits: aproximadamente 6-7 GB para pesos.
-- Overhead adicional: hay que sumar el coste del encoder multimodal y de las activaciones; para imagenes y senales renderizadas el pico de memoria es superior al del texto puro.
-- GPU profesionales recomendadas para bf16 sin cuantizar: A100 40/80 GB, H100 80 GB, L40S 48 GB.
-- GPU de consumo: con el repositorio publicado en safetensors a precision completa no cabe en GPUs de 24 GB sin cuantizar. Con cuantizacion de 4 bits, el modelo podria encajar en una RTX 4090 o RTX 3090 de 24 GB, aunque el autor no publica ninguna build cuantizada ni GGUF.
-- Opciones de despliegue: transformers es la libreria declarada y la unica confirmada. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI; la etiqueta endpoints_compatible sugiere compatibilidad con endpoints gestionados, sin detalle adicional.
-- Latencia y throughput: no disponibles. La model card afirma que cada pregunta requiere un unico paso forward y que no hay bucle de generacion, lo que en teoria da latencia mas predecible que un modelo generativo, pero no se aportan mediciones.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa, un modelo de ~12B parámetros en safetensors requiere del orden de 24 GB en precisión completa (fp16), aunque el autor no publica cifras oficiales ni configuraciones de cuantización.
+- GPU recomendadas: no disponible. Por tamaño, cabría esperar viabilidad en GPUs de 24 GB o más en fp16, pero no se confirma en la documentación.
+- Cabe en GPU de consumo: no disponible; no se documentan cuantizaciones tipo GGUF ni requisitos mínimos.
+- Opciones de despliegue: la librería indicada es transformers; el tag endpoints_compatible sugiere compatibilidad con endpoints de inferencia. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El diseño de un único pase hacia delante sin bucle de generación implica latencia acotada y predecible, pero no se publican medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Idiomas | Rendimiento agrupado (test retenido) |
+| Modelo | Parámetros | Contexto | Rendimiento (agregado test) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CareJev-Omni (nevermindai) | 11,96B (dato real de safetensors) | No disponible | Apache 2.0 (con license_link a Gemma 4) | Ingles | 0,741 |
-| google/gemma-4-12B-it (base) | No disponible en la informacion proporcionada | No disponible | No disponible | No disponible | 0,529 |
-| Jev-Omni (akhilaaa3) | No disponible | No disponible | No disponible | No disponible | 0,488 |
+| CareJev-Omni | ~12B | no disponible | 0,768 | apache-2.0 | Hugging Face |
+| Jev-Omni (akhilaaa3) | no disponible | no disponible | 0,488 | no disponible | Hugging Face |
+| google/gemma-4-12B-it (base) | ~12B | no disponible | 0,535 | licencia Gemma 4 | Hugging Face |
 
-La comparativa se limita a los dos sistemas con los que el autor compara bajo protocolo identico. No se dispone de datos de contexto, licencia, idiomas ni numero de parametros de los dos terminos de comparacion. Comparado con la tasa de la clase mayoritaria (0,741 frente a valores por familia como 0,490 en radiografia de torax o 0,212 en estadificacion del sueno), la mejora es sustancial en varias familias, pero practicamente nula en EHR demografico (0,460 frente a 0,465 de majority).
+CareJev-Omni supera al modelo base y a Jev-Omni en el agregado de test bajo protocolo idéntico. En la familia de demo EHR queda por debajo de ambos, lo que delimita su alcance. No se dispone de datos de otros clasificadores clínicos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente de investigacion: no es un dispositivo medico, no ha sido revisado ni autorizado por ningun regulador y no esta validado en ninguna poblacion clinica real. No debe usarse para diagnostico, triaje, tratamiento, elegibilidad de ensayos, asignacion de recursos ni ninguna decision sobre personas reales.
-- Sin garantia: se distribuye "tal cual", sin garantia expresa ni implicita de idoneidad para un fin concreto; el autor declina responsabilidad por su uso o por sus salidas.
-- Conflicto de licencia: el campo license declara apache-2.0, pero license_link apunta a los terminos de la licencia de Gemma 4. Conviene verificar las condiciones reales antes de cualquier uso comercial, porque el modelo deriva de pesos de Gemma.
-- Solo ingles: la model card declara unicamente el idioma en, lo que limita su uso en entornos clinicos hispanohablantes sin trabajo adicional.
-- Sin generacion de texto: el modelo no explica ni justifica su decision, lo que impide auditar el razonamiento y complica la trazabilidad en contextos regulados.
-- Riesgo de error en la opcion elegida: al no generar texto, no hay alucinacion en sentido estricto, pero si puede asignar una probabilidad alta a una opcion incorrecta; la utilidad depende enteramente de que la lista de opciones sea correcta y exhaustiva.
-- Calibracion agregada: el ECE de 0,018 y la exactitud de 0,897 en el segmento de alta confianza son cifras globales. No se aportan curvas de calibracion por subgrupo demografico ni por familia de tarea.
-- Sesgos de los datos de origen: el entrenamiento usa datasets abiertos (eICU, MIMIC-IV, SUPPORT2, MedMCQA, entre otros) preparados con PyHealth. Los sesgos de esas fuentes (poblacion, centro, periodo, codificacion) se trasladan al modelo.
-- Seis fuentes no tabuladas: en 6 fuentes un modelo que solo recibe sexo y edad rinde igual; los numeros por fuente no medirian lo que aparentan medir, aunque siguen contando en los totales.
-- Resultados autodeclarados: todas las cifras proceden de la model card del autor, sin revision por pares ni replicacion independiente. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta.
-- Dependencia de un proyecto previo: es una variante de Jev-Omni (akhilaaa3), por lo que hereda sus decisiones de diseno y sus limitaciones.
-- Model card incompleta: la tabla de AUROC esta truncada en la informacion disponible y no se detallan tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO.
-- Sin informacion de contexto: no se publica la longitud de contexto soportada, dato critico para decidir si admite historiales clinicos largos.
+- Uso exclusivo en investigación: no es un dispositivo médico, no ha sido revisado ni autorizado por ningún regulador y no se ha validado en ninguna población clínica real. No debe usarse para diagnóstico, triaje, tratamiento, elegibilidad de ensayos, asignación de recursos ni ninguna decisión sobre una persona real.
+- Sin garantía: se distribuye "tal cual", sin garantía expresa ni implícita de idoneidad para un fin concreto; los autores no aceptan responsabilidad por su uso ni por sus salidas.
+- Fuera de alcance en EHR: en preguntas de eICU / MIMIC-IV puntúa por debajo de la clase mayoritaria (0,091 frente a 0,358), por lo que no es adecuado para ese tipo de consultas.
+- Solo inglés: el único idioma declarado es "en".
+- Riesgo de alucinación estructural: al devolver siempre una probabilidad por opción, puede asignar confianza alta a respuestas incorrectas en dominios no representados; la calibración reportada corresponde al conjunto de test descrito, no a poblaciones nuevas.
+- Sesgos: no se documentan análisis de sesgo por subgrupo demográfico; los datos de entrenamiento son abiertos y pueden no representar poblaciones diversas.
+- Sin generación de texto: no sirve para tareas que requieran explicaciones, resúmenes o diálogo libre.
+- Confianza no transferible sin validación: el uso de umbrales de confianza en producción exige recalibración sobre los datos concretos del despliegue.
+- Licencia: apache-2.0, pero con enlace a la licencia de Gemma 4 del modelo base; conviene revisar las condiciones de uso comercial de esa licencia antes de cualquier explotación.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nevermindai/carejev-omni
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- Jev-Omni (modelo del que es variante drop-in): https://huggingface.co/akhilaaa3/Jev-Omni
-- Licencia de Gemma 4 referenciada: https://ai.google.dev/gemma/docs/gemma_4_license
-- PyHealth, framework de preparacion de datasets clinicos: https://github.com/sunlabuiuc/PyHealth
-- Paper de Jev-Omni: no disponible
-- Blog o demo del autor: no disponible
-
-Nota: la busqueda web realizada no devolvio ningun resultado relevante sobre este modelo; los enlaces recuperados no guardan relacion con CareJev-Omni ni con inteligencia artificial y se han descartado.
+- Jev-Omni: https://huggingface.co/akhilaaa3/Jev-Omni
+- PyHealth (repositorio): https://github.com/sunlabuiuc/PyHealth
+- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

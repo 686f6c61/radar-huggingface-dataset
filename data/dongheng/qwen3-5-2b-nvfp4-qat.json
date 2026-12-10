@@ -1,0 +1,62 @@
+{
+  "schema": 2,
+  "id": "dongheng/Qwen3.5-2B-NVFP4-QAT",
+  "slug": "dongheng-qwen3-5-2b-nvfp4-qat",
+  "author": "dongheng",
+  "url": "https://huggingface.co/dongheng/Qwen3.5-2B-NVFP4-QAT",
+  "created_at": "2026-12-09T21:42:59.000Z",
+  "updated_at": "2026-12-09T21:43:15.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5",
+    "image-text-to-text",
+    "nvfp4",
+    "fp8",
+    "modelopt",
+    "vllm",
+    "quantized",
+    "qat",
+    "conversational",
+    "dataset:allenai/tulu-3-sft-mixture",
+    "base_model:Qwen/Qwen3.5-2B",
+    "base_model:quantized:Qwen/Qwen3.5-2B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2782629184,
+  "parameters_human": "2.78B",
+  "storage_bytes": 3079227882,
+  "storage_human": "3.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-2B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Proceedings of the 2026 Conference on Empirical Methods in ...",
+      "url": "https://aclanthology.org/volumes/2026.emnlp-main/",
+      "snippet": "Across five language models (2B–12B) from four model families and four ... 2 and Qwen3.5-35B, respectively. Code is available at https://github.com ..."
+    }
+  ]
+}

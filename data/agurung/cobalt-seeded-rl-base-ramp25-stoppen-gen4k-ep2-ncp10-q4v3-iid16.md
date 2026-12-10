@@ -2,109 +2,94 @@
 
 ## Resumen
 
-`agurung/cobalt-seeded-rl-base-ramp25-stoppen-gen4k-ep2-ncp10-q4v3-iid16` es un checkpoint de aprendizaje por refuerzo (RL) obtenido con OpenRLHF y el algoritmo GRPO sobre el modelo base Qwen/Qwen3-4B-Instruct-2507. No se trata de un modelo nuevo entrenado desde cero, sino de un punto de control intermedio (paso global 16) de una ejecución de RL orientada específicamente a generación de código, en la que la señal de recompensa es binaria: 1.0 si el programa generado supera los tests del problema y 0.0 en caso contrario. El autor lo publica como el mejor checkpoint de la ejecución según la métrica pass@8.
+El modelo `agurung/cobalt-seeded-rl-base-ramp25-stoppen-gen4k-ep2-ncp10-q4v3-iid16` es un checkpoint de aprendizaje por refuerzo (RL) construido sobre Qwen3-4B-Instruct-2507 mediante OpenRLHF y el algoritmo GRPO. Lo desarrolla el usuario agurung como parte de una línea de experimentos de RL aplicada directamente sobre el modelo base de Qwen3-4B, sin una fase previa de SFT (supervised fine-tuning). El checkpoint se guarda en el paso global 16 del run y se identifica como el mejor hasta la fecha según la métrica pass@8.
 
-La relevancia de esta ficha es doble. Por un lado, documenta una receta de RL reproducible (GRPO sin penalización KL, penalización anti-truncamiento estilo ProRL, penalización overlong estilo DAPO, 8 muestras por prompt, 4096 tokens máximo de rollout) aplicada directamente sobre el modelo base, sin semilla SFT. Por otro, es un ejemplo de checkpoint de investigación con métricas internas muy específicas y, a la vez, con carencias de documentación importantes: no declara licencia, no declara idiomas soportados y no publica resultados en benchmarks estándar.
+El problema que aborda es la mejora de la corrección de código generado: la señal de recompensa es binaria, 1.0 si el programa generado pasa los tests del problema y 0.0 en caso contrario. El entrenamiento se centra en un subconjunto específico denominado "cobalt-train ≤2/64 frontier", formado por problemas que el modelo base resolvía como máximo en 2 de 64 muestras, es decir, casos de dificultad alta para el modelo de partida.
 
-El modelo tiene 4.411.424.256 parámetros (aproximadamente 4,4 mil millones) en formato safetensors y un repositorio de 79,4 GB, tamaño muy superior al que ocuparían los pesos en bf16 de un modelo de 4B, lo que sugiere la presencia de múltiples revisiones o artefactos adicionales en el repositorio. Está pensado para servir con transformers o vLLM y está etiquetado como compatible con text-generation-inference y endpoints.
+Con 4.411.424.256 parámetros y una arquitectura transformer heredada de Qwen3-4B, el modelo mantiene el contexto y las capacidades del modelo base, pero incorpora ajustes de política orientados a la generación de código correcto. Es relevante para quienes investigan RL aplicado a modelos pequeños con señales de recompensa verificables, y para quienes necesitan un checkpoint de referencia con receta reproducible y métricas de evaluación detalladas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivada de Qwen3-4B-Instruct-2507); detalles de capas y atención no disponibles en la información proporcionada |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-4B-Instruct-2507) |
 | Parametros totales | 4.411.424.256 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la información proporcionada; se hereda la del modelo base Qwen/Qwen3-4B-Instruct-2507 |
-| Tipos de cuantizacion | No disponible; el repositorio publica pesos en safetensors (presumiblemente bf16/fp16). No se publican variantes GGUF, AWQ ni GPTQ |
-| Idiomas soportados | No disponibles |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada (la model card solo indica max new tokens por rollout de 4096) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (librería transformers) |
-| Tamano del repositorio | 79,4 GB |
-| Modelo base | Qwen/Qwen3-4B-Instruct-2507 |
-| Tipo de ajuste | RL con OpenRLHF + GRPO, aplicado directamente sobre el modelo base (sin semilla SFT) |
-| Paso global del checkpoint | 16 |
-| Descargas / likes | 1778 / 0 |
+| Formato de pesos | safetensors (repositorio de 26.5 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a la del modelo base Qwen3-4B-Instruct-2507, un transformer denso de aproximadamente 4,4 mil millones de parámetros. La ficha del checkpoint no aporta detalles sobre número de capas, cabezas de atención, tipo de positional encoding ni estrategia de atención, por lo que estos datos no están disponibles. Tampoco se documenta ningún cambio estructural respecto al modelo base: el checkpoint es el resultado de un proceso de optimización de política, no de una modificación arquitectónica.
+El modelo parte de la arquitectura transformer decoder-only de Qwen3-4B-Instruct-2507, con 4.411.424.256 parámetros. Sobre esa base se aplica un proceso de RL con OpenRLHF y GRPO, con normalización de ventajas por grupo y sin penalización KL. El entrenamiento se realiza directamente sobre el modelo base, sin semilla de SFT. La señal de recompensa es binaria y se basa en la corrección del código: 1.0 si el programa generado supera los tests del problema, 0.0 en caso contrario.
 
-El entrenamiento se realizó con OpenRLHF aplicando GRPO con ventajas normalizadas por grupo y sin penalización KL. La receta incluye dos mecanismos de control de longitud: una penalización de truncamiento estilo ProRL, que asigna recompensa -1.0 a las muestras truncadas, y una penalización overlong estilo DAPO, que aplica un castigo aditivo creciente hasta -0.25 a las respuestas situadas en los últimos 1024 tokens antes del límite. Los hiperparámetros documentados son 8 muestras por prompt, tamaño de lote de rollout y de entrenamiento de 128, un máximo de 4096 tokens nuevos por rollout, 2 episodios y una tasa de aprendizaje del actor de 1e-06 con schedule constante. La recompensa es puramente binaria y se basa en la corrección del código frente a los tests del problema.
-
-El conjunto de datos es el denominado "cobalt-train ≤2/64 frontier": 1833 problemas de entrenamiento y 112 de validación retenidos, seleccionados porque el modelo base los resolvía en como máximo 2 de 64 muestras bajo un escaneo de dificultad iid_canonical@64. Es decir, se trata de un subconjunto deliberadamente difícil y de baja tasa de éxito, lo que explica que las métricas absolutas de este checkpoint sean modestas. Las evaluaciones de validación se realizan con temperatura 1.0 y 8 muestras por problema.
+La receta incluye dos mecanismos de shaping destacables. Por un lado, una penalización estilo ProRL para muestras truncadas, cuyo reward se fija en -1.0. Por otro, una penalización DAPO sobrelong: las respuestas que caen en los últimos 1024 tokens antes del límite reciben una penalización aditiva que escala hasta -0.25. Se muestrean 8 respuestas por prompt, con batch de rollout y de entrenamiento de 128, un máximo de 4096 tokens nuevos por rollout, 2 episodios y una tasa de aprendizaje del actor de 1e-06 con schedule constante. El conjunto de entrenamiento son 1833 problemas y el de validación 112 problemas retenidos, todos dentro de la frontera de dificultad "cobalt-train ≤2/64", definida por el hecho de que el modelo base resolvía como máximo 2 de 64 muestras en el escaneo de dureza iid_canonical@64.
 
 ## Capacidades
 
-- Generación de código: es la capacidad objetivo del ajuste. El modelo está optimizado para producir programas que superen tests automatizados en problemas de dificultad alta para su propio modelo base.
-- Razonamiento multi-paso orientado a resolución de problemas de programación, favorecido por el formato de rollout largo (hasta 4096 tokens nuevos por muestra).
-- Generación de texto general: capacidad heredada del modelo base Qwen3-4B-Instruct-2507, presumiblemente conservada, aunque la ficha no la evalúa ni la verifica tras el RL.
-- Soporte de tool calling / function calling: no documentado en la información proporcionada. Se hereda, en principio, del modelo base, pero no hay confirmación tras el ajuste por refuerzo.
-- Soporte de agentes y razonamiento multi-paso con herramientas: no documentado en la información proporcionada.
-- Capacidades multilingües: no documentadas. Los idiomas soportados figuran como no disponibles.
-- Modo "thinking" explícito, visión o audio: no documentados en la información proporcionada. El modelo base Qwen3-4B-Instruct-2507 es un modelo de la familia Instruct sin modo thinking separado en su denominación, pero la ficha no lo confirma.
-- Capacidad especial: la receta incorpora control explícito de truncamiento y de longitud de respuesta, lo que tiende a producir salidas que terminan de forma limpia en lugar de cortarse a mitad de razonamiento.
+- Generación de texto y código, heredadas de Qwen3-4B-Instruct-2507.
+- Generación de programas con verificación mediante tests, optimizada explícitamente por la señal de recompensa binaria de corrección de código.
+- Razonamiento multi-paso en el dominio de resolución de problemas de programación.
+- No se ha confirmado en la información disponible soporte de tool calling o function calling específico para este checkpoint.
+- No se ha confirmado en la información disponible soporte de agentes ni de modo thinking.
+- Capacidades multilingües: no disponible (la model card no detalla idiomas).
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Generación automática de código en pipelines de CI/CD: el modelo puede invocarse para resolver tareas de programación acotadas y verificar el resultado contra una batería de tests. Su entrenamiento con recompensa binaria de corrección lo hace adecuado para este bucle cerrado, aunque la tasa de éxito medida (pass@8 de 0.1614 en el conjunto de validación difícil) obliga a mantener un humano o un verificador adicional en el circuito.
-- Investigación en aprendizaje por refuerzo: sirve como punto de partida reproducible para estudiar el efecto de las penalizaciones anti-truncamiento y overlong, comparar variantes de GRPO o hacer ablaciones de la tasa de aprendizaje, dado que la receta y los hiperparámetros están completamente documentados.
-- Baseline para experimentos de RL sobre modelos de código: al ser un checkpoint intermedio del paso 16, es útil como referencia de "RL temprano" frente a checkpoints posteriores del mismo run, y para medir cuánto del rendimiento proviene del ajuste fino supervisado frente al RL directo sobre el modelo base.
-- Generación de tests unitarios y casos de prueba: partiendo del enunciado de un problema o del código fuente, puede emplearse para producir baterías de tests que después se usan como señal de verificación en pipelines propios.
-- Reparación de bugs en problemas de baja frecuencia de éxito: al estar entrenado específicamente sobre el subconjunto de problemas que el modelo base resolvía en como máximo 2 de 64 intentos, es un candidato razonable para tareas de depuración donde el modelo sin ajustar falla sistemáticamente.
-- Generación de datos sintéticos etiquetados: las muestras que pasan los tests pueden recolectarse como pares problema-solución verificados y usarse para ajuste supervisado o destilación en modelos menores.
-- Evaluación de harnesses de verificación de código: útil como generador de soluciones candidatas para probar si un conjunto de tests es demasiado laxo, ya que un modelo optimizado contra tests tiende a explotar sus debilidades.
+- Generación de código en pipelines de evaluación automática: el modelo está entrenado con recompensa binaria de corrección y puede integrarse en sistemas que ejecutan tests sobre el código generado para filtrar candidatos antes de la revisión humana.
+- Investigación en RL con recompensas verificables: sirve como checkpoint de referencia para reproducir o comparar recetas GRPO con penalizaciones de truncamiento y sobrelong sobre modelos de 4B.
+- Resolución de problemas de programación de dificultad alta: el entrenamiento se centra en problemas que el modelo base resolvía raramente (≤2 de 64 muestras), por lo que es adecuado para escenarios donde se busca mejorar en casos difíciles más que en tareas triviales.
+- Generación de múltiples candidatos y selección por pass@k: con 8 muestras por prompt en entrenamiento, el modelo está alineado con flujos de muestreo múltiple y selección por tests.
+- Fine-tuning posterior como punto de partida: al ser un checkpoint intermedio de un run de RL, puede usarse como inicialización para continuar el entrenamiento con otras señales de recompensa.
+- Experimentación académica en entornos controlados: la receta, las métricas y los logs en Weights & Biases permiten auditar el proceso y comparar variantes del run.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la información disponible son las métricas internas de validación del propio autor, medidas sobre 112 problemas retenidos del conjunto "cobalt-train ≤2/64 frontier" con 8 muestras por problema y temperatura 1.0.
+| Metrica | Valor |
+|---|---|
+| pass@1 (insesgado; fracción media de aciertos por problema) | -0.4173 |
+| pass@8 (problema resuelto si alguna muestra es correcta) | 0.1614 |
 
-| Metrica | Valor | Notas |
-|---|---|---|
-| pass@8 | 0,1614 | Problema contado como resuelto si alguna de las 8 muestras es correcta. Métrica por la que el autor selecciona este checkpoint como el mejor del run |
-| pass@1 (no sesgado, fracción media de aciertos por problema) | -0,4173 | El valor negativo es inconsistente con una probabilidad o fracción; sugiere una definición de métrica anómala o un error de cálculo. No debe interpretarse como rendimiento real |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, MBPP, LiveCodeBench u otros) en la información disponible. No se dispone de comparaciones con otros checkpoints del mismo run ni con el modelo base sin ajustar.
+Los valores corresponden a la validación retenida (112 problemas) con 8 muestras por problema y temperatura 1.0. El valor negativo de pass@1 es llamativo y no se explica en la model card; conviene tratarlo con cautela. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 9-10 GB para los pesos en bf16 o fp16 (4,4 mil millones de parámetros), más el espacio de caché KV, que depende de la longitud de contexto efectiva. Con contexto largo, la caché puede superar los pesos en tamaño.
-- Cuantización: al no publicarse variantes cuantizadas, para reducir VRAM por debajo de los ~9 GB sería necesario convertir los pesos a GGUF, AWQ o GPTQ por cuenta propia.
-- GPU recomendadas: para bf16 sin cuantizar, cualquier GPU con 16 GB o más, como RTX 4080, RTX 4090, RTX 5090, A100 40 GB o H100. Con 12 GB (RTX 3060 12 GB, RTX 4070) es viable solo con contexto corto o cuantización.
-- ¿Cabe en GPU de consumo? Sí, en bf16 cabe en tarjetas de 16 GB o más; con cuantización de 4 bits cabría en 6-8 GB, aunque esa conversión no está publicada.
-- Opciones de despliegue: transformers (`AutoModelForCausalLM.from_pretrained` con `revision="main"`), vLLM (`vllm serve ... --revision main`), y text-generation-inference, ya que el repositorio lleva la etiqueta `text-generation-inference` y `endpoints_compatible`. llama.cpp y Ollama requerirían convertir los pesos a GGUF.
-- Latencia y throughput: no disponibles. No se publican mediciones de tokens por segundo ni de latencia por petición.
-- Almacenamiento: el repositorio ocupa 79,4 GB, muy por encima de los ~9 GB esperables para los pesos de un modelo de 4,4B en bf16, así que conviene revisar qué artefactos adicionales contiene antes de descargarlo completo.
+- VRAM estimada para inferencia en precisión completa (fp16/bf16): aproximadamente 8.8 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica, alrededor de 10-12 GB para contextos moderados.
+- VRAM estimada en cuantización de 8 bits: aproximadamente 4.4 GB para pesos.
+- VRAM estimada en cuantización de 4 bits: aproximadamente 2.2-2.5 GB para pesos.
+- GPU recomendadas: A100, H100 o L40S para serving en producción; RTX 4090, RTX 3090 o RTX 4080 para inferencia local en fp16.
+- Cabe en GPU de consumo: sí, en tarjetas con 12 GB o más en fp16, y en tarjetas con 8 GB o más si se cuantiza.
+- Opciones de despliegue: transformers (carga directa con revision="main"), vLLM (`vllm serve ... --revision main`), y previsiblemente llama.cpp u Ollama si se generan pesos GGUF, aunque no se confirma en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| agurung/cobalt-seeded-rl-base-ramp25-stoppen-gen4k-ep2-ncp10-q4v3-iid16 | 4,41B | No disponible | pass@8 = 0,1614 en validación interna (112 problemas) | No disponible | Hugging Face, safetensors |
-| Qwen/Qwen3-4B-Instruct-2507 (modelo base) | ~4,4B | No disponible en la información proporcionada | No disponible en la información proporcionada; es el punto de partida del ajuste | No disponible en la información proporcionada | Hugging Face |
-| Otros checkpoints del run "seeded_rl_base_ramp25_stoppen_gen4k_ep2_ncp10_q4v3_iid16" | ~4,4B | No disponible | No disponible | No disponible | No disponible |
+| agurung/cobalt-seeded-rl-base-ramp25-stoppen-gen4k-ep2-ncp10-q4v3-iid16 | 4.411.424.256 | No disponible | RL GRPO sobre Qwen3-4B para corrección de código | No disponible | Hugging Face (17 descargas) |
+| Qwen/Qwen3-4B-Instruct-2507 | Aproximadamente 4B | No disponible en esta ficha | Modelo instructivo generalista | No disponible en esta ficha | Hugging Face |
+| Qwen3-4B base | Aproximadamente 4B | No disponible en esta ficha | Modelo base sin instrucciones | No disponible en esta ficha | Hugging Face |
 
-No se dispone de datos suficientes para comparar este checkpoint con alternativas de la misma categoría. No hay métricas publicadas de modelos comparables en la información proporcionada, y el propio autor no ofrece una línea base numérica del modelo sin ajustar sobre el mismo conjunto de validación, lo que impide cuantificar la mejora atribuible al RL.
+La comparación con alternativas de la misma categoría (checkpoints de RL para código sobre modelos de 4B) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Tasa de éxito baja: un pass@8 de 0,1614 significa que el modelo solo resuelve aproximadamente el 16 % de los problemas de validación, incluso dando ocho intentos por problema. No es apto por sí solo para automatización de código sin verificación.
-- Métrica pass@1 anómala: el valor de -0,4173 es inconsistente con la definición declarada (fracción media de aciertos por problema). Esto indica un error de cómputo o una definición mal documentada y resta fiabilidad a las métricas publicadas.
-- Sesgo de selección del conjunto de datos: el entrenamiento se limita a problemas que el modelo base resolvía en 2 de 64 intentos o menos. El modelo puede sobreajustarse a esa distribución de dificultad concreta y degradarse en problemas fáciles o de otro dominio.
-- Riesgo de reward hacking: al usar recompensa binaria basada en tests, el modelo puede aprender a explotar tests débiles, con casos límite no cubiertos o supuestos implícitos en lugar de resolver el problema de forma general.
-- Sin licencia declarada: no se especifica licencia, lo que impide determinar si el uso comercial está permitido. En la práctica, esto supone un riesgo legal y desaconseja su uso en producción hasta aclararlo con el autor.
-- Idiomas no declarados: no hay confirmación de capacidades multilingües ni de comportamiento fuera del inglés técnico habitual en problemas de código.
-- Riesgo de regresión de capacidades: el RL se aplicó directamente sobre el modelo base sin semilla SFT, con un presupuesto muy corto (paso global 16, 2 episodios). Es plausible que capacidades generales del modelo base se hayan degradado, pero no hay evaluación publicada que lo confirme o lo descarte.
-- Checkpoint intermedio: no es un modelo final, sino un punto de control de una ejecución de investigación. No se garantiza estabilidad ni reproducibilidad de los resultados.
-- Validación limitada: el conjunto de validación tiene 112 problemas y el repositorio no tiene ningún "like", lo que sugiere poca revisión por parte de la comunidad.
-- Riesgo de alucinación: no documentado específicamente, pero al ser un modelo de 4,4B ajustado con RL sobre código, es esperable que produzca APIs, funciones o dependencias inexistentes, especialmente fuera del dominio de entrenamiento.
-- Tamaño del repositorio: 79,4 GB frente a los ~9 GB de pesos en bf16 indica artefactos adicionales; conviene inspeccionar antes de descargar.
+- El checkpoint es el paso global 16 de un run de RL; no es un modelo final ni pulido, y su rendimiento es limitado (pass@8 de 0.1614 en validación).
+- El valor de pass@1 es negativo (-0.4173), lo que sugiere un problema de cómputo o de definición de la métrica; no debe interpretarse como una tasa de acierto.
+- El entrenamiento se limita a 1833 problemas de un dominio específico (frontera de dificultad ≤2/64), por lo que la generalización fuera de ese dominio no está garantizada.
+- La licencia no está indicada, lo que impide confirmar si se permite uso comercial.
+- No se detallan los idiomas soportados ni sesgos conocidos.
+- Riesgo de alucinación: no evaluado en la información disponible; al ser un modelo de 4B, es esperable en tareas fuera de distribución.
+- El uso de temperatura 1.0 en evaluación implica alta varianza en los resultados; conviene replicar las evaluaciones antes de sacar conclusiones.
+- No se confirma soporte de tool calling ni de modo thinking, pese a heredar de Qwen3-4B-Instruct-2507.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/agurung/cobalt-seeded-rl-base-ramp25-stoppen-gen4k-ep2-ncp10-q4v3-iid16
-- Modelo base Qwen/Qwen3-4B-Instruct-2507: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- OpenRLHF (framework de entrenamiento utilizado): https://github.com/OpenRLHF/OpenRLHF
-- Registro de entrenamiento en Weights & Biases: proyecto `eaiexp-paper-final`, run `seeded_rl_base_ramp25_stoppen_gen4k_ep2_ncp10_q4v3_iid16` (no se ha proporcionado URL directa)
-- Log local de entrenamiento: `experiments/cobalt_qwen3_4b_ft/rl_runs/qwen3_4b_instruct_2507_cobalt_v1/seeded_rl_base_ramp25_stoppen_gen4k_ep2_ncp10_q4v3_iid16/openrlhf_train.log` (ruta local del autor, no accesible públicamente)
-- Los resultados de la búsqueda web realizada no contienen información relevante sobre este modelo: consisten en páginas de Zhihu sobre temas no relacionados y en documentación de ayuda de Google Maps. No se han encontrado papers, blogs ni repositorios adicionales asociados al modelo.
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Weights & Biases: proyecto `eaiexp-paper-final`, run `seeded_rl_base_ramp25_stoppen_gen4k-ep2_ncp10_q4v3_iid16` (no se proporciona URL directa)
+- OpenRLHF: no se proporciona enlace en la información disponible
+- GRPO: no se proporciona enlace en la información disponible

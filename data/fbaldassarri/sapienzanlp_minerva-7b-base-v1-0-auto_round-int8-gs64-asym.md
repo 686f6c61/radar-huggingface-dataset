@@ -2,89 +2,90 @@
 
 ## Resumen
 
-Esta ficha describe `fbaldassarri/sapienzanlp_Minerva-7B-base-v1.0-auto_round-int8-gs64-asym`, una version cuantizada a INT8 del modelo base `sapienzanlp/Minerva-7B-base-v1.0`, desarrollado originalmente por el grupo SapienzaNLP de la Universidad de La Sapienza (Roma). La cuantizacion la ha realizado el usuario fbaldassarri mediante la herramienta Intel AutoRound v0.16.1, aplicando cuantizacion solo de pesos (weight-only quantization, WoQ) con el algoritmo SignRound.
+Minerva-7B-base-v1.0 es un modelo de lenguaje causal de tipo base (completion) desarrollado por el grupo SapienzaNLP de la Universidad de La Sapienza (Roma), especializado en italiano e ingles. La ficha que nos ocupa no es el modelo original, sino una version cuantizada a INT8 del mismo, publicada por el usuario fbaldassarri mediante la herramienta Intel AutoRound v0.16.1. El artefacto resultante esta pensado para inferencia en hardware Intel: CPU, iGPU Arc (via intel-extension-for-pytorch) y NPU AI Boost de la serie Core Ultra (via OpenVINO).
 
-El modelo base es un transformer causal de tipo Mistral, orientado a generacion de texto y especializado en italiano e ingles. La version cuantizada reduce el peso de los pesos a 8 bits con grupo de 64 y cuantizacion asimetrica, manteniendo la arquitectura y el tokenizador originales. El objetivo principal es permitir la inferencia en hardware Intel (CPU, iGPU Arc y NPU de la serie Core Ultra) mediante intel-extension-for-pytorch y OpenVINO, sin necesidad de GPUs dedicadas.
+La cuantizacion aplicada es de tipo weights-only (WoQ) con el algoritmo SignRound de AutoRound, 8 bits, tamano de grupo 64 y esquema asimetrico. El proceso de calibracion se ejecuto sobre CPU con 128 muestras, 200 iteraciones de ajuste, longitud de secuencia 512 y batch de 4, invirtiendo un total de 24.198 segundos (unas 6,7 horas). El repo ocupa 9,0 GB y declara 2.300.841.984 parametros en los safetensors, un dato que resulta llamativamente bajo para un modelo etiquetado como "7B" y que conviene tratar con cautela.
 
-Es relevante ahora porque demuestra un flujo reproducible de cuantizacion INT8 para modelos de 7B en hardware de consumo y estaciones de trabajo sin GPU NVIDIA. No obstante, conviene senalar que los campos de telemetria de calidad de la model card muestran perdidas iniciales y finales a 0.0, lo que sugiere un fallo de registro en el pipeline de cuantizacion y no debe interpretarse como una reconstruccion perfecta.
+El interes de esta ficha radica en que documenta una receta reproducible de cuantizacion INT8 para un modelo base italiano, un nicho con pocas alternativas publicas. No obstante, la informacion disponible sobre el modelo original (arquitectura exacta, datos de entrenamiento, benchmarks) es muy limitada dentro de la informacion proporcionada, por lo que muchos campos se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer causal (model_type: mistral) |
-| Parametros totales | 2.300.841.984 (segun safetensors; el modelo base se denomina 7B, discrepancia no aclarada en la informacion disponible) |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros totales | 2.300.841.984 segun safetensors; el nombre del modelo indica 7B (dato no verificado) |
+| Parametros activos | no disponible (no es MoE segun los metadatos) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8, weight-only quantization (WoQ), group size 64, asimetrica (sym=false), algoritmo SignRound de AutoRound |
-| Idiomas soportados | Italiano (it), ingles (en) |
+| Tipos de cuantizacion | INT8 weights-only (WoQ), group size 64, asimetrico, algoritmo SignRound (AutoRound) |
+| Idiomas soportados | Italiano (it) e ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (formato auto_round de Intel AutoRound) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer causal de tipo Mistral, una arquitectura decoder-only con atencion por ventanas deslizantes (sliding window attention) y activaciones SwiGLU, aunque la informacion proporcionada no detalla la configuracion exacta de capas, cabezas ni dimension oculta. El modelo esta etiquetado como base/completion, es decir, no ha pasado por un ajuste de instrucciones (instruction tuning) segun la model card, que indica explicitamente "inference: false" y un template de prompt trivial.
+El modelo base sigue una arquitectura transformer causal con `model_type: mistral`, lo que sugiere una estructura de decoder-only con atencion de tipo Mistral, aunque la informacion proporcionada no detalla numero de capas, dimensiones ocultas ni mecanismos de atencion concretos. El modelo original fue desarrollado por SapienzaNLP; los detalles sobre el corpus de entrenamiento, el numero de tokens, la composicion del dataset y si hubo fases de RLHF o DPO no estan disponibles en la informacion consultada.
 
-La version cuantizada se ha generado con Intel AutoRound v0.16.1 sobre torch 2.15.0+cpu y transformers 4.55.3, cargando el modelo en bfloat16 y calibrando en CPU con 128 muestras, 200 iteraciones, longitud de secuencia 512 y batch de 4. La cuantizacion duro aproximadamente 24.164 segundos (unas 6,7 horas). El proceso aplica SignRound, una variante de optimizacion por bloques que ajusta los parametros de redondeo para minimizar la perdida de reconstruccion por bloque. La model card reporta una mejora media de 1,68x frente al redondeo simple (round-to-nearest), aunque los valores absolutos de perdida aparecen como 0.0 en la telemetria, lo que invalida su interpretacion cuantitativa. No se detallan los datos de entrenamiento del modelo base (numero de tokens, composicion del corpus, uso de RLHF o DPO) en la informacion disponible.
+La innovacion tecnica de esta ficha es la cuantizacion. Intel AutoRound aplica un ajuste de los parametros de redondeo mediante SignSGD sobre bloques del modelo, minimizando la perdida de reconstruccion capa a capa frente al redondeo naive (round-to-nearest). Segun la telemetria del autor, la optimizacion redujo la perdida media por bloque en un factor de 1,68x, con un maximo de 7,48x en el bloque 1 y un peor caso de 1,18x en el bloque 31. El proceso se ejecuto en `torch.bfloat16` sobre CPU con `transformers` 4.55.3 y `torch` 2.15.0+cpu. Los valores absolutos de perdida reportados aparecen como 0.00000 en la tabla, lo que impide evaluar la magnitud real de la reconstruccion; solo los factores de mejora son interpretables.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en italiano e ingles, orientada a tareas de completion y continuacion de texto.
-- Razonamiento y comprension lectora basicos, heredados del modelo base, sin ajuste especifico de instrucciones.
-- Soporte de tool calling / function calling: no disponible segun la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible; al ser un modelo base, no incorpora plantillas de agente.
-- Capacidades multilingues limitadas a italiano e ingles.
-- Capacidad especial de thinking mode, vision o audio: no disponible.
-- Inferencia optimizada para CPU Intel, iGPU Arc (intel-extension-for-pytorch) y NPU Intel (OpenVINO).
+- Generacion de texto autoregresiva en italiano e ingles, en modalidad de completion sin plantilla de instrucciones (el propio autor indica `prompt_template: '{prompt}'`).
+- Modelo base: no incluye alineamiento instruccional, por lo que no se espera un comportamiento fiable de seguimiento de instrucciones ni de dialogo por defecto.
+- Soporte de tool calling / function calling: no disponible (no declarado en la informacion proporcionada).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues limitadas a italiano e ingles segun los metadatos de idioma.
+- Capacidad especial de "thinking mode", vision o audio: no disponible.
+- Inferencia optimizada para hardware Intel: CPU, iGPU Arc y NPU AI Boost.
 
 ## Casos de uso
 
-- Generacion de texto en italiano para medios o editoriales: el modelo puede completar articulos y parrafos en italiano con un consumo de memoria reducido gracias a la cuantizacion INT8, adecuado para entornos sin GPU.
-- Preprocesamiento y aumentacion de datos en italiano: util para generar variantes de frases o corpus sinteticos en pipelines de NLP donde se prioriza el throughput en CPU sobre la calidad maxima.
-- Prototipado en estaciones de trabajo Intel sin GPU: permite probar un modelo de 7B en un portatil con Core Ultra usando la NPU o la iGPU Arc, sin depender de CUDA.
-- Clasificacion y etiquetado asistido por lenguaje: al ser un modelo base, puede usarse para puntuar la probabilidad de continuaciones y construir clasificadores zero-shot ligeros en italiano.
-- Educacion e investigacion: sirve como ejemplo reproducible de cuantizacion INT8 con AutoRound, ya que la model card incluye la receta completa de replicacion.
-- Despliegue en edge o entornos aislados: el formato INT8 y la licencia Apache 2.0 facilitan su integracion en dispositivos con recursos limitados y en productos comerciales.
-- Traduccion asistida italiano-ingles: aunque no esta entrenado especificamente para traduccion, puede emplearse como componente generativo en pipelines de traduccion con supervision posterior.
+- Completado de texto en italiano para asistentes de redaccion: al ser un modelo base, encaja en tareas de continuacion de texto donde se proporciona un prefijo y se espera una continuacion coherente, sin necesidad de instrucciones formateadas.
+- Generacion aumentada por recuperacion (RAG) en corpus italianos: puede emplearse como generador final en pipelines donde el contexto se inyecta en el prompt; su naturaleza base exige construir el formato de prompt manualmente.
+- Prototipado en estaciones de trabajo Intel sin GPU dedicada: la version INT8 esta pensada para ejecutarse en CPU e iGPU Arc via intel-extension-for-pytorch, lo que permite desplegar el modelo en portatiles Core Ultra sin acelerador NVIDIA.
+- Inferencia en el borde (edge) sobre NPU: la compatibilidad con OpenVINO y AI Boost de la serie Core Ultra habilita escenarios de generacion de texto local con bajo consumo energetico.
+- Investigacion en cuantizacion: el repo documenta la receta completa (setup.sh, runner.py, llamada directa a AutoRound) y las condiciones exactas de ejecucion, lo que lo convierte en material de referencia para reproducir cuantizaciones INT8 con AutoRound.
+- Filtrado y clasificacion de texto italiano mediante scoring de probabilidad: un modelo base permite calcular verosimilitud de secuencias para tareas de deteccion de texto anomalo o ranking de candidatos.
+- Fine-tuning posterior sobre dominio especifico: al estar bajo licencia Apache 2.0 y en formato safetensors compatible con transformers, puede servir como punto de partida para ajuste supervisado en tareas italianas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente incluye telemetria de perdida de reconstruccion por bloque durante la cuantizacion, con valores que aparecen a 0.0 y que no constituyen una evaluacion de calidad downstream.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica cuantitativa es la telemetria de reconstruccion por bloque de AutoRound (mejora media de 1,68x frente a round-to-nearest), que mide fidelidad de la cuantizacion, no calidad de la tarea.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de pesos INT8 de aproximadamente 2,3 mil millones de parametros, el peso ronda los 2,3 GB; con overhead de activaciones y cache KV, se estima un consumo de 3-5 GB, aunque la cifra exacta no esta disponible.
-- GPU recomendadas: no se especifican; el modelo esta optimizado para CPU Intel, iGPU Arc y NPU Intel, no para GPU NVIDIA.
-- Cabe en GPU de consumo: si, en GPUs con 6-8 GB de VRAM, aunque el soporte oficial prioriza hardware Intel.
-- Opciones de despliegue: transformers con device_map, intel-extension-for-pytorch (CPU/iGPU Arc), OpenVINO (NPU Intel), y text-generation-inference segun los tags. No se menciona soporte de vLLM, llama.cpp u Ollama.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: en INT8 con group size 64, el peso teorico ronda los 2,3 GB para 2.300.841.984 parametros, mas overhead de escalas y zeros; el repo completo ocupa 9,0 GB, por lo que conviene reservar al menos 4-6 GB de memoria para pesos y buffers.
+- GPU recomendadas: el artefacto esta optimizado para CPU Intel, iGPU Arc (via intel-extension-for-pytorch) y NPU AI Boost (via OpenVINO). No se declaran requisitos para GPU NVIDIA o AMD en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada; el autor no menciona soporte CUDA en la model card.
+- Opciones de despliegue: `transformers` con `device_map="auto"` (ejemplo oficial de la model card), intel-extension-for-pytorch para CPU/iGPU Arc y OpenVINO para NPU. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La model card incluye `inference: false`, lo que indica que el autor no valido el artefacto para inferencia estandar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Minerva-7B-base-v1.0 (INT8, este) | 2,3B (segun safetensors) | no disponible | Apache 2.0 | Hugging Face | Cuantizado para hardware Intel |
-| sapienzanlp/Minerva-7B-base-v1.0 | 7B (nominal) | no disponible | Apache 2.0 | Hugging Face | Modelo base original en bfloat16 |
-| Mistral-7B-base-v0.1 | 7,2B | 8.192 tokens | Apache 2.0 | Hugging Face | Alternativa generica en ingles, sin especializacion en italiano |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Cuantizacion | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Minerva-7B-base-v1.0 (original) | 7B (segun nombre) | no disponible | it, en | Apache 2.0 | bfloat16 | Hugging Face |
+| Esta version INT8 AutoRound | 2.300.841.984 segun safetensors | no disponible | it, en | Apache 2.0 | INT8 WoQ gs64 asim | Hugging Face |
+| Alternativas italianas comparables | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion con otros modelos cuantizados INT8 de la misma categoria no esta disponible en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos en la informacion proporcionada que permitan una comparativa de rendimiento rigurosa.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base, no ajustado a instrucciones: no debe esperarse que siga ordenes ni mantenga formato conversacional sin tecnicas adicionales de prompting o fine-tuning.
-- La telemetria de calidad de la cuantizacion muestra perdidas a 0.0, lo que indica un fallo de registro; no hay evidencia publicada de la degradacion real frente al modelo original.
-- Discrepancia entre el nombre "7B" del modelo base y los 2.300.841.984 parametros reportados en safetensors; conviene verificar la configuracion antes de desplegar.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado por la falta de ajuste de instrucciones.
-- Sesgos conocidos: no documentados en la informacion disponible; se heredan los del corpus de entrenamiento del modelo base.
-- Limitaciones de idioma: solo italiano e ingles; el rendimiento en castellano no esta garantizado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe conservarse el aviso de licencia y atribucion.
-- El soporte esta orientado a hardware Intel; el rendimiento en GPU NVIDIA o AMD no esta validado.
-- El repositorio registra 0 descargas y 0 likes, por lo que no hay validacion de la comunidad sobre su calidad.
+- Modelo base sin alineamiento: no sigue instrucciones de forma fiable y puede producir contenido inapropiado; no debe desplegarse directamente en atencion al cliente sin ajuste previo.
+- Discrepancia de parametros: los safetensors declaran 2.300.841.984 parametros mientras el nombre indica 7B; conviene verificar el checkpoint antes de dimensionar infraestructura.
+- Telemetria de calidad incompleta: los valores de perdida aparecen como 0.00000 en la tabla del autor, por lo que la mejora real de la cuantizacion no puede auditarse numericamente.
+- `inference: false` en la model card: el autor no garantiza el funcionamiento del artefacto en pipelines de inferencia estandar.
+- Soporte limitado a italiano e ingles; el rendimiento en castellano no esta documentado.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; en tareas factuales requiere verificacion externa.
+- Sesgos: no se documentan evaluaciones de sesgo en la informacion disponible.
+- Dependencia de hardware Intel para el rendimiento declarado; en otras plataformas la cuantizacion puede no ofrecer ventajas.
+- Repositorio de terceros: el cuantizador es un usuario individual (fbaldassarri), no el equipo de SapienzaNLP, y el repo tiene muy pocas descargas (32) y ningun "like", lo que reduce la validacion comunitaria.
+- Licencia Apache 2.0 permite uso comercial, pero debe conservarse el aviso de licencia y atribucion.
 
 ## Enlaces
 
 - Modelo cuantizado en Hugging Face: https://huggingface.co/fbaldassarri/sapienzanlp_Minerva-7B-base-v1.0-auto_round-int8-gs64-asym
-- Modelo base: https://huggingface.co/sapienzanlp/Minerva-7B-base-v1.0
-- Intel AutoRound (repositorio): https://github.com/intel/auto-round
-- Pipeline de replicacion: https://git.epicdynamic.com/auto-round-pipeline
+- Modelo base original: https://huggingface.co/sapienzanlp/Minerva-7B-base-v1.0
+- Repositorio de Intel AutoRound: https://github.com/intel/auto-round
+- Pipeline de cuantizacion referenciado por el autor: https://git.epicdynamic.com/auto-round-pipeline
 - Licencia Apache 2.0: https://choosealicense.com/licenses/apache-2.0/

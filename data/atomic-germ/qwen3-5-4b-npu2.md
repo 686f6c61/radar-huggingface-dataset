@@ -2,94 +2,96 @@
 
 ## Resumen
 
-Qwen3.5-4B-NPU2 es una adaptacion del modelo Qwen3.5-4B, desarrollado originalmente por el equipo Qwen de Alibaba Cloud, publicada por el usuario Atomic-Germ en Hugging Face. El sufijo "NPU2" indica que esta variante esta optimizada para aceleracion por NPU, concretamente para el hardware AMD Ryzen AI XDNA2, y se distribuye en formato cuantizado Q4LX para su ejecucion mediante el runtime FastFlowLM. El modelo base es un LLM causal multimodal (imagen-texto) con 4.000 millones de parametros, arquitectura hibrida con Gated Delta Networks y atencion por ventanas, y una ventana de contexto nativa de 262.144 tokens, ampliable hasta aproximadamente 1.010.000 tokens.
+Qwen3.5-4B-NPU2 es una conversión cuantizada del modelo multimodal Qwen3.5-4B (familia Qwen, Alibaba) empaquetada en formato Q4NX para ejecutarse sobre el runtime OpenFlowLM (OFLM) en unidades de procesamiento neuronal (NPU) AMD XDNA. El autor de esta conversión es Atomic-Germ, que parte del GGUF `Qwen3.5-4B-Q4_K_M.gguf` publicado por lmstudio-community para producir un contenedor de 4,00 GB con pesos en Q8_0, Q4_1 y BF16, junto con un fichero separado `vision_weight.q4nx` para la torre visual.
 
-La relevancia de este modelo reside en su combinacion de tamaño reducido, capacidades multimodales (vision + texto) y soporte para 201 idiomas, lo que lo convierte en una opcion atractiva para despliegue en dispositivos locales con recursos limitados, especialmente portatiles con NPU AMD de ultima generacion. Aunque el repositorio en si no ha recibido descargas ni validacion por parte de la comunidad, el modelo base Qwen3.5-4B cuenta con resultados de benchmarks publicados por el equipo Qwen, lo que permite evaluar su rendimiento esperado.
+El modelo resuelve un problema de despliegue: permitir inferencia local de un modelo de lenguaje y visión de 4.000 millones de parámetros sobre hardware NPU de AMD en lugar de GPU, reduciendo el consumo energético y liberando la GPU del sistema. No es un GGUF ni un safetensors estándar, sino un formato propietario del runtime OFLM (versión 0.1.0), lo que implica que solo puede ejecutarse con la herramienta `oflm` y el instalador `oflm-add`.
+
+Es relevante en el contexto de la inferencia en el borde (edge) y en equipos con aceleradores NPU integrados, donde las alternativas de cuantización tradicionales (GGUF, AWQ, GPTQ) no están soportadas de forma nativa. La licencia Apache 2.0 del modelo base facilita su uso comercial, aunque la madurez del ecosistema OFLM es todavía limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Causal Language Model con Vision Encoder, hibrida (Gated DeltaNet + Gated Attention + FFN) |
-| Parametros totales | 4.000 millones (4B) |
-| Parametros activos | no disponible (la arquitectura no es MoE, aunque el paper menciona sparse MoE en la familia) |
-| Longitud de contexto | 262.144 tokens nativa, extensible hasta 1.010.000 tokens |
-| Tipos de cuantizacion | Q4NX (para NPU XDNA2, segun el repositorio) |
-| Idiomas soportados | 201 idiomas y dialectos (segun la model card base) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (Transformers), compatible con vLLM, SGLang, KTransformers |
+| Arquitectura | Transformer multimodal (texto + visión), familia qwen3_5; detalles internos no disponibles |
+| Parametros totales | 4B (según el nombre del modelo y el modelo base Qwen3.5-4B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4NX con mezcla de Q8_0, Q4_1 y BF16; origen Q4_K_M (GGUF) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `model.q4nx` (4,00 GB) + `vision_weight.q4nx`; no es GGUF |
+| Runtime | OpenFlowLM (OFLM) 0.1.0, sobre NPU AMD XDNA |
+| Tamano del repositorio | 9,3 GB |
+| Modalidad | Lenguaje y visión (pipeline image-text-to-text) |
+| Fecha de conversión | 2026-10-09 |
 
-## 3. Arquitectura y entrenamiento
+## Arquitectura y entrenamiento
 
-La arquitectura de Qwen3.5-4B es una hibrida que combina **Gated DeltaNet** (mecanismo de atencion lineal con compuertas) con bloques de **Gated Attention** tradicionales, intercalados con Feed-Forward Networks. El modelo tiene 32 capas, con una distribucion de 8 × (3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN)), lo que significa que por cada 4 bloques, tres usan atencion lineal y uno usa atencion por ventana con RoPE. Esta combinacion busca reducir la complejidad computacional de la atencion cuadratica manteniendo la calidad del razonamiento.
+La información disponible no detalla la arquitectura interna del modelo base Qwen3.5-4B: se sabe que pertenece a la familia qwen3_5, que es un transformer multimodal con torre de visión (etiquetas `qwen3_5`, `qwen3_5_text`, `image-text-to-text`) y que el repositorio incluye un fichero de pesos específico para el modelo visual. No se especifican número de capas, dimensiones ocultas, mecanismo de atención ni si incorpora innovaciones como atención lineal o decodificación especulativa.
 
-El entrenamiento se realizo en dos fases: pre-training y post-training, con un enfasis en el escalado de reinforcement learning en entornos multi-agente. El modelo incorpora una tecnica de **Multi-Token Prediction (MTP)** entrenada con multiples pasos, que permite predecir varios tokens a la vez. La parte multimodal se entreno con early fusion de tokens de vision y texto, alcanzando paridad con modelos de la generacion anterior en tareas de razonamiento, codigo y agentes. No se dispone de informacion detallada sobre el numero total de tokens de entrenamiento ni la composicion exacta del dataset.
+Tampoco hay datos sobre el entrenamiento: no se indica el número de tokens, la composición del dataset, ni si hubo fases de RLHF, DPO o ajuste por preferencias. Lo que sí está documentado es el proceso de conversión: el autor partió del GGUF `Qwen3.5-4B-Q4_K_M.gguf` de lmstudio-community y lo empaquetó con el comando `oflm pack`, generando un contenedor con pesos cuantizados en Q8_0, Q4_1 y BF16 y un fichero `config.json` específico del runtime OFLM. Esta conversión es reproducible para fine-tunes del mismo modelo base.
 
-## 4. Capacidades
+## Capacidades
 
-- **Generacion de texto y razonamiento**: capaz de tareas de conocimiento general, STEM, matematica y logica, con resultados comparables a modelos de 20B en MMLU-Pro.
-- **Comprension multimodal**: acepta entrada de imagenes y texto (pipeline image-text-to-text), con capacidad de responder a preguntas visuales y tareas de vision-lenguaje.
-- **Razonamiento y agentes**: soporta multi-step reasoning y puede integrarse en pipelines de agentes, aunque no se especifica si tiene soporte nativo de tool calling en esta variante.
-- **Multilingue**: soporta 201 idiomas y dialectos, incluidos lenguas con alfabetos no latinos.
-- **Contexto largo**: ventana de 262.144 tokens nativos, extensible a 1M, adecuada para documentos extensos y conversaciones de muchos turnos.
-- **Despliegue en NPU**: optimizado para AMD Ryzen AI XDNA2 mediante FastFlowLM, con cuantizacion Q4NX.
+- Generación de texto conversacional multi-turno, según la etiqueta `conversational`.
+- Comprensión de imágenes y texto combinados (image-text-to-text), con torre visual empaquetada aparte.
+- Razonamiento y generación de código: capacidades heredadas del modelo base Qwen3.5-4B, aunque no se documentan explícitamente en esta ficha.
+- Compatibilidad con endpoints (`endpoints_compatible`), lo que sugiere integración con APIs de tipo OpenAI en el runtime OFLM.
+- Plantilla de chat incluida (`chat_template.jinja`), lo que permite formatear conversaciones con roles.
+- Soporte de tool calling y agentes: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
+- Modo thinking, audio u otras capacidades especiales: no disponible.
 
-## 5. Casos de uso
+## Casos de uso
 
-- **Asistente virtual local en portatiles**: con ~3 GB de VRAM (cuantizacion Q4), el modelo puede ejecutarse en equipos con NPU AMD Ryzen AI XDNA2, ofreciendo asistencia conversacional sin conexion a internet.
-- **Analisis de documentos largos**: gracias a su contexto de 262K tokens, puede resumir y extraer informacion de informes, papers o codigo fuente de mas de 200 paginas en un solo paso.
-- **Anotacion de imagenes y accesibilidad**: su capacidad multimodal permite describir imagenes, generar alt-text o transcribir texto en imagenes para personas con discapacidad visual.
-- **Generacion de codigo en entornos de desarrollo**: puede asistir en la escritura de codigo, explicacion de fragmentos y generacion de documentacion tecnica, aunque no se han publicado resultados de HumanEval para esta variante.
-- **Traduccion multilingue**: con soporte para 201 idiomas, es util para traducir textos entre lenguas de baja representacion, aunque la calidad puede variar.
-- **Prototipado de agentes RAG**: su contexto largo y capacidad de razonamiento permiten crear pipelines de Retrieval-Augmented Generation (RAG) con memoria amplia en aplicaciones de soporte tecnico.
+- Asistente conversacional local en portátiles con NPU AMD XDNA: el modelo se ejecuta sobre la NPU en lugar de la GPU, liberando esta para otras tareas y reduciendo el consumo energético en sesiones de chat prolongadas.
+- Procesamiento de documentos con imágenes en el borde: al ser multimodal, puede extraer texto de capturas, diagramas o formularios y responder preguntas sobre ellos sin enviar datos a la nube, algo relevante en entornos con requisitos de privacidad.
+- Automatización de atención al cliente en hardware de bajo consumo: con 4B parámetros y cuantización Q4, cabe en equipos modestos y permite desplegar un chatbot multi-turno en kioscos o dispositivos empotrados.
+- Prototipado de pipelines image-text-to-text: la plantilla de chat y el formato `config.json` de OFLM permiten integrar el modelo en aplicaciones que combinan visión y lenguaje sin depender de CUDA.
+- Evaluación de hardware NPU para investigación: sirve como banco de pruebas para medir latencia y throughput de modelos de 4B en aceleradores AMD XDNA frente a GPU convencionales.
+- Fine-tuning y reempaquetado: el comando `oflm pack` documentado permite a un equipo empaquetar sus propios fine-tunes del mismo base en formato Q4NX para desplegarlos en NPU.
+- Inferencia en entornos sin GPU dedicada: útil en servidores o estaciones de trabajo donde la GPU está reservada para otras cargas y se quiere aprovechar la NPU integrada.
 
-## 6. Benchmarks y rendimiento
+## Benchmarks y rendimiento
 
-Segun la model card del modelo base Qwen3.5-4B, se publicaron los siguientes resultados en benchmarks de conocimiento y STEM, comparados con otros modelos:
+No se han publicado resultados de benchmarks en la información disponible.
 
-| Modelo | MMLU-Pro |
-|---|---|
-| GPT-OSS-120B | 80.8 |
-| GPT-OSS-20B | 74.8 |
-| Qwen3-Next-80B-A3B-Thinking | 82.7 |
-| Qwen3-30B-A3B-Thinking-2507 | 80.9 |
-| Qwen3.5-9B | 82.5 |
-| **Qwen3.5-4B** | **79.1** |
+## Requisitos de hardware
 
-No se han publicado resultados de otros benchmarks (HumanEval, GSM8K, etc.) en la informacion disponible. La tabla muestra que Qwen3.5-4B se situa por encima de GPT-OSS-20B y cerca de GPT-OSS-120B, lo que sugiere un buen rendimiento en conocimiento y STEM para su tamaño.
+- NPU AMD XDNA con soporte para el runtime OpenFlowLM 0.1.0; se requiere el fichero `xclbin` correspondiente (el comando de instalación lo toma de `Qwen3.5-4B-NPU2`).
+- Pesos cuantizados de 4,00 GB (`model.q4nx`) más el fichero de visión `vision_weight.q4nx`; el repositorio completo ocupa 9,3 GB.
+- VRAM estimada: no aplica directamente, ya que el destino es NPU; para una ejecución equivalente en GPU con cuantización Q4 se estimarían en torno a 3-5 GB, aunque este dato no está confirmado en la información disponible.
+- GPU recomendadas: no disponible; el modelo está compilado para NPU AMD XDNA, no para CUDA.
+- Compatibilidad con GPU de consumo: no disponible; el formato Q4NX no es compatible con llama.cpp, Ollama, vLLM ni TGI.
+- Opciones de despliegue: exclusivamente el runtime OpenFlowLM mediante `oflm-add` y `oflm run`, con variables `OFLM_CONFIG_PATH` y `OFLM_XCLBIN_PATH`.
+- Latencia y throughput: no disponibles.
 
-## 7. Requisitos de hardware
+## Comparativa con modelos similares
 
-- **VRAM estimada**: ~3.5 GB en cuantizacion Q4 (segun la guia de theaibench.ai), lo que permite inferencia en GPU consumer de 4-6 GB y en NPU AMD Ryzen AI XDNA2.
-- **GPUs compatibles**: cualquier GPU NVIDIA con 4 GB+ VRAM (GTX 1650, RTX 3050, RTX 4060), tambien CPU con al menos 8 GB de RAM.
-- **NPU**: AMD Ryzen AI XDNA2 (serie Ryzen AI 300) con FastFlowLM para inferencia local eficiente.
-- **Opciones de despliegue**: Transformers, vLLM, SGLang, KTransformers, FastFlowLM (para NPU).
-- **Latencia y throughput**: no disponible en la informacion proporcionada; se espera que la arquitectura hibrida reduzca la latencia en comparacion con transformers densos de tamaño similar.
-
-## 8. Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | MMLU-Pro | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Runtime | Licencia |
 |---|---|---|---|---|---|
-| **Qwen3.5-4B** | 4B | 262K | 79.1 | Apache-2.0 | Hugging Face |
-| Qwen3-30B-A3B-Thinking | 30B (MoE, 3B activos) | 131K | 80.9 | Apache-2.0 | Hugging Face |
-| GPT-OSS-20B | 20B | no disponible | 74.8 | Apache-2.0 | no disponible |
-| Llama-3.2-3B | 3B | 128K | no disponible | Llama 3.2 license | no disponible |
+| Qwen3.5-4B-NPU2 (este) | 4B | no disponible | Q4NX | OpenFlowLM / NPU AMD XDNA | Apache 2.0 |
+| Qwen3.5-4B (base) | 4B | no disponible | safetensors | transformers, vLLM, etc. | Apache 2.0 (según modelo base) |
+| Qwen3.5-4B-GGUF (lmstudio-community) | 4B | no disponible | GGUF (Q4_K_M) | llama.cpp, Ollama, LM Studio | Apache 2.0 |
 
-La comparativa se basa en los datos de la model card. Qwen3.5-4B ofrece un rendimiento en MMLU-Pro superior a GPT-OSS-20B con solo un 20% de sus parametros, y se acerca a Qwen3-30B-A3B-Thinking, que es un modelo MoE mucho mayor. Su ventaja principal es la capacidad multimodal y el contexto largo.
+La comparativa se limita a las variantes del mismo modelo base, ya que la información proporcionada no incluye datos de rendimiento que permitan contrastarlo con otras familias. La diferencia principal entre las tres variantes es el formato y el runtime: la versión NPU2 solo funciona con OpenFlowLM sobre NPU AMD, mientras que la versión GGUF es portable a CPU y GPU mediante llama.cpp y la versión original en safetensors requiere frameworks de deep learning convencionales.
 
-## 9. Limitaciones y advertencias
+## Limitaciones y advertencias
 
-- **Sesgos y alucinacion**: al ser un modelo de 4B, puede generar respuestas plausibles pero incorrectas en tareas de alta complejidad; no se han publicado evaluaciones especificas de sesgos para esta variante.
-- **Riesgo de alucinacion**: el contexto de 1M tokens puede amplificar errores si se le presentan documentos contradictorios; se recomienda validacion externa.
-- **Limitaciones de idioma**: aunque soporta 201 idiomas, la calidad en lenguas minoritarias puede ser inferior a la de ingles o chino.
-- **Restricciones de licencia**: Apache-2.0 permite uso comercial, pero el modelo base puede tener restricciones adicionales (consultar la licencia de Qwen en el enlace).
-- **Repositorio no verificado**: este repositorio tiene 0 descargas y 0 likes, y fue creado recientemente; no hay evidencia de validacion independiente de su calidad ni de la cuantizacion Q4NX.
-- **Caveat de produccion**: para uso en produccion, se recomienda evaluar el modelo con tus propios datos y considerar el despliegue con la version oficial de Qwen3.5-4B (Qwen/Qwen3.5-4B) en lugar de esta variante no oficial.
+- El formato Q4NX es propietario del runtime OpenFlowLM y no es compatible con llama.cpp, Ollama, vLLM, TGI ni transformers estándar, a pesar de que la librería declarada sea `transformers`.
+- Dependencia de un ecosistema joven (OFLM 0.1.0) y de hardware específico (NPU AMD XDNA); la disponibilidad de drivers y del fichero `xclbin` puede ser limitada.
+- No se documentan sesgos conocidos, pero al derivar de un modelo entrenado con datos web es previsible que herede sesgos sociales y culturales; no hay información específica al respecto.
+- Riesgo de alucinación inherente a los modelos de lenguaje de 4B parámetros, especialmente en tareas de razonamiento complejo o matemáticas.
+- No se especifican los idiomas soportados ni la longitud de contexto, lo que impide garantizar un rendimiento adecuado en castellano o en conversaciones de contexto largo.
+- La cuantización Q4 puede degradar la calidad respecto al modelo original en BF16, especialmente en tareas de código y matemáticas.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base Qwen3.5-4B y del GGUF de origen antes de un despliegue comercial.
+- El repositorio tiene muy poca tracción (19 descargas, 0 likes) y no hay benchmarks publicados, por lo que no se recomienda para producción sin una evaluación previa propia.
+- La fecha de creación del repositorio (2026-08-22) y la de conversión (2026-10-09) indican un proyecto reciente, con posible inestabilidad en el tooling.
 
-## 10. Enlaces
+## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Atomic-Germ/Qwen3.5-4B-NPU2
-- Modelo base oficial: https://huggingface.co/Qwen/Qwen3.5-4B
-- Blog de Qwen3.5: https://qwen.ai/blog?id=qwen3.5
-- Guia de ejecucion local de Qwen3.5-4B: https://theaibench.ai/models/qwen-3-5-4b/
-- Guia completa de la serie Small: https://note.com/zephel01/n/n6b236da26?hl=en
+- Modelo base referenciado: https://huggingface.co/Atomic-Germ/Qwen3.5-4B-NPU2
+- GGUF de origen: https://huggingface.co/lmstudio-community/Qwen3.5-4B-GGUF
+- Modelo base original (Qwen3.5-4B): https://huggingface.co/Qwen/Qwen3.5-4B
+- Repositorio OpenFlowLM referenciado en las etiquetas: https://huggingface.co/OpenFlowLM/Qwen3.5-4B-NPU2

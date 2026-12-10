@@ -2,94 +2,92 @@
 
 ## Resumen
 
-tauretail_Llama-3.2-3B_SRq38_bs16_ILSR.500.964 es un ajuste fino (fine-tune) del modelo meta-llama/Llama-3.2-3B-Instruct publicado por el usuario patrickamadeus en Hugging Face. Se trata de un checkpoint intermedio: concretamente, los pesos corresponden al paso 500 de un schedule de 964 pasos de entrenamiento, dentro de un experimento identificado por el autor como run NR_RUN=srrtauq38, brazo SRreal, en la rama repro/srreal del repositorio github.com/patrickamadeus/imagined-experience. El repositorio contiene únicamente los pesos, no el estado del optimizador, que permanece en la máquina de entrenamiento.
+tauretail_Llama-3.2-3B_SRq38_bs16_ILSR.500.964 es un ajuste fino completo (full fine-tune) del modelo meta-llama/Llama-3.2-3B-Instruct, desarrollado por el usuario patrickamadeus. El modelo está especializado en tareas de atención al cliente para el dominio retail, concretamente en el entorno de evaluación tau-bench retail, donde actúa como agente conversacional que gestiona pedidos, devoluciones y consultas de clientes a lo largo de múltiples turnos.
 
-El modelo hereda la arquitectura, el tokenizador y la ventana de contexto de Llama 3.2 3B Instruct, es decir, un transformer decoder-only de aproximadamente 3.600 millones de parámetros. No se documenta en la model card ninguna modificación arquitectónica, cambio de tokenizador ni ampliación de contexto; el interés del artefacto reside en el proceso de entrenamiento experimental (el prefijo "SR" y la nomenclatura del run sugieren algún tipo de variante de entrenamiento por refuerzo o selección de respuestas, aunque el autor no lo explicita).
+Se trata de un checkpoint intermedio: los pesos corresponden al paso 500 de un calendario de 964 pasos de entrenamiento, lo que equivale aproximadamente a 1,04 épocas sobre un conjunto de 7.698 filas. El entrenamiento combina trayectorias de agente generadas con APIGen-MT-5k (4.838 trayectorias de retail) con 2.860 filas de reflexión generadas por Qwen3.8-27B-FP8, todo ello filtrado con el modelo base. La relevancia de este modelo es acotada: es un artefacto de investigación reproducible, no un modelo de propósito general listo para producción.
 
-La relevancia de esta ficha es limitada desde el punto de vista de producción: se trata de un checkpoint de investigación con cero descargas y cero likes en el momento de la consulta, sin pipeline declarado, sin idiomas documentados y sin resultados de benchmarks publicados. Resulta útil, eso sí, como referencia para quienes sigan el repositorio imagined-experience o quieran reproducir el experimento, siempre teniendo en cuenta que es un estado intermedio y no un modelo final pulido.
+El modelo conserva la arquitectura original de Llama 3.2 3B (transformer denso con 3.606.752.256 parámetros) y hereda la licencia llama3.2 del modelo base. Su interés principal reside en el experimento de ajuste fino con datos de reflexión y su evaluación sobre tau-bench retail, no en capacidades nuevas más allá de las del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Llama 3.2 3B Instruct) |
+| Arquitectura | Transformer denso (Llama 3.2 3B Instruct) |
 | Parametros totales | 3.606.752.256 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (la del modelo base Llama 3.2 3B Instruct es de 128.000 tokens, pero el autor no la confirma para este fine-tune) |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors; no hay GGUF ni cuantizaciones publicadas) |
-| Idiomas soportados | no disponibles |
-| Licencia | llama3.2 (Llama 3.2 Community License) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 4.096 tokens (longitud máxima de entrenamiento); contexto nativo del modelo base no especificado en la información disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponible (heredados del modelo base Llama 3.2, sin lista explícita en la model card) |
+| Licencia | llama3.2 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base meta-llama/Llama-3.2-3B-Instruct: un transformer decoder-only denso con atención por causalidad, normalización RMSNorm y activación SwiGLU, sin mezcla de expertos. El checkpoint no introduce cambios estructurales declarados; el tokenizador, la configuración de capas y la dimensionalidad son los del modelo original. El tamaño del repositorio (7,2 GB) es coherente con pesos en precisión de 16 bits para 3.600 millones de parámetros.
+El modelo es un ajuste fino completo de meta-llama/Llama-3.2-3B-Instruct, un transformer denso de aproximadamente 3,6 mil millones de parámetros. No se introduce ninguna modificación arquitectónica: se conservan la atención, las capas y el tokenizador del modelo base. El entrenamiento se realizó con LlamaFactory en modo SFT, con learning rate 1e-5, calendario coseno con 3% de warmup por etapa, precisión bf16, AdamW paginado de 8 bits, longitud máxima de 4.096 tokens y semilla 0.
 
-El entrenamiento documentado es un fine-tune sobre ese modelo base, ejecutado durante 964 pasos según el schedule del run srrtauq38, brazo SRreal, rama repro/srreal del repositorio imagined-experience. Los pesos publicados corresponden al paso 500, por lo que se trata de un checkpoint intermedio. La model card indica que el estado del optimizador no se publica y que el directorio resume/ contiene la configuración exacta de entrenamiento, los hashes del dataset y el commit de git, pero no se detalla en la información disponible ni el número de tokens de entrenamiento, ni la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal.
+Los datos de entrenamiento constan de dos bloques mezclados y barajados: 4.838 trayectorias de retail de APIGen-MT-5k (semilla 0), limpiadas y reproducidas en tau-bench, con una fila por respuesta del agente; y 2.860 filas de reflexión generadas por Qwen3.8-27B-FP8 a partir de las alternativas del modelo base y sus resultados reales, filtradas con el propio modelo base. En total, 7.698 filas que suponen 1,04 épocas en el paso 500 de 964. No se documenta uso de RLHF ni DPO; el proceso es exclusivamente SFT supervisado.
 
 ## Capacidades
 
-- Generación de texto en inglés y otros idiomas cubiertos por Llama 3.2, aunque el autor no documenta la lista de idiomas soportados para este fine-tune.
-- Razonamiento de propósito general y respuesta a instrucciones, heredados del modelo base Instruct.
-- Generación de código y resolución de problemas matemáticos básicos, en la medida en que el fine-tune no haya degradado estas capacidades (no verificado).
-- Soporte de tool calling / function calling: el modelo base Llama 3.2 3B Instruct lo soporta, pero no hay confirmación de que el fine-tune lo conserve.
-- Soporte de conversaciones multi-turno y plantillas de chat de Llama 3.2.
-- Capacidades de agente y razonamiento multi-paso: no documentadas para este checkpoint.
-- Capacidades multimodales (visión, audio): no disponibles; el modelo es solo texto.
-- Modo de razonamiento extendido (etiquetas think): no documentado.
+- Generación de texto conversacional multi-turno en el dominio de retail (pedidos, devoluciones, consultas de clientes).
+- Actuación como agente con tool calling en el entorno tau-bench retail, con hasta 30 pasos de agente por tarea.
+- Razonamiento de tipo reflexión, inducido por las filas de reflexión incluidas en el entrenamiento.
+- Capacidades heredadas del modelo base Llama 3.2 3B Instruct (generación de texto, código básico, matemáticas elementales), aunque no se documentan específicamente para este checkpoint.
+- Soporte multilingüe: no disponible de forma explícita; se hereda lo que ofrezca el modelo base.
+- Modo thinking: no disponible; no se mencionan etiquetas think en la model card.
 
 ## Casos de uso
 
-- Reproducción de experimentos de investigación: el checkpoint permite a otros investigadores comparar el estado del paso 500 con el modelo base y con el checkpoint final del schedule de 964 pasos, usando la configuración y los hashes del directorio resume/.
-- Evaluación de la dinámica de entrenamiento: al ser un estado intermedio, sirve para estudiar cómo evolucionan las capacidades del modelo a lo largo del fine-tune (por ejemplo, midiendo MMLU o HumanEval en los pasos 250, 500 y 964).
-- Prototipado rápido de asistentes conversacionales: al heredar la plantilla de chat de Llama 3.2 3B Instruct, puede desplegarse en entornos de prueba con conversaciones multi-turno, siempre que se valide su calidad frente al base.
-- Generación de código en entornos controlados: si el fine-tune no ha degradado la capacidad de código del base, puede usarse para autocompletar funciones o generar tests en pipelines internos, con revisión humana obligatoria.
-- Experimentos de alineación y seguridad: permite analizar si el proceso SRreal introduce cambios medibles en las respuestas del modelo ante prompts sensibles, comparándolo con el base Instruct.
-- Base para nuevos fine-tunes: al estar disponible en safetensors y con licencia Llama 3.2, puede servir como punto de partida para ajustes posteriores en dominios concretos, aunque se recomienda partir del modelo base oficial por su mayor fiabilidad.
-- Docencia y formación: útil como ejemplo práctico de checkpoint intermedio y de gestión de artefactos de entrenamiento (pesos, configuración, hashes) en un repositorio de Hugging Face.
+- Investigación reproducible en ajuste fino de agentes: el repositorio incluye configuración exacta, hashes de dataset y commit de git, lo que permite replicar el entrenamiento y comparar checkpoints intermedios.
+- Evaluación de agentes en tau-bench retail: el modelo está diseñado para ser evaluado con las 115 tareas de test de tau-bench retail, con 4 ensayos y métricas pass^1 y pass^4.
+- Estudio de datos de reflexión sintéticos: permite analizar el efecto de mezclar filas de reflexión generadas por un modelo mayor (Qwen3.8-27B-FP8) con trayectorias de agente reales.
+- Prototipado de asistentes de atención al cliente en retail: puede usarse como base para experimentar con flujos de devoluciones y gestión de pedidos en entornos simulados.
+- Análisis de checkpoints intermedios: al ser un snapshot en el paso 500 de 964, sirve para estudiar la evolución del rendimiento a lo largo del entrenamiento.
+- Comparación de estrategias de filtrado de datos: las filas de reflexión fueron filtradas con el modelo base, lo que permite evaluar el impacto de dicho filtrado en el rendimiento final.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Benchmark | Métrica | Resultado |
+|---|---|---|
+| tau-bench retail (115 tareas de test, 4 ensayos, 30 pasos de agente, temperatura 0, cliente Qwen3.8-27B-FP8) | success | 28,5 (pesos en el paso 500 de 964) |
+
+No se han publicado otros resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 7,2 GB solo para los pesos, más overhead de activaciones y caché KV; en la práctica se recomiendan 10-12 GB de VRAM para contextos moderados.
-- VRAM estimada en cuantización de 8 bits: en torno a 4 GB de pesos, con 6-8 GB totales recomendados.
-- VRAM estimada en cuantización de 4 bits: en torno a 2 GB de pesos, con 4-6 GB totales recomendados (si bien el autor no publica versiones GGUF ni cuantizadas).
-- GPU recomendadas: NVIDIA RTX 4090, RTX 3090, A10G, L4 o superiores para FP16; A100/H100 no son necesarias para este tamaño, aunque aceleran el throughput en serving por lotes.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en FP16 y en tarjetas con 6 GB o más usando cuantización de 4 bits (previa conversión a GGUF, no publicada por el autor).
-- Opciones de despliegue: vLLM, TGI, llama.cpp u Ollama tras convertir los pesos a GGUF; Hugging Face Transformers con accelerate para pruebas puntuales. No hay artefactos de despliegue publicados.
-- Latencia y throughput: no disponibles; no se han publicado mediciones para este checkpoint.
+- VRAM estimada para inferencia en bf16: aproximadamente 7,2 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica, unos 8-10 GB para contextos moderados.
+- VRAM estimada en cuantización de 8 bits: alrededor de 4 GB de pesos; en 4 bits, unos 2 GB.
+- GPU recomendadas: A100 o H100 para evaluación a gran escala con tau-bench (múltiples ensayos y pasos de agente); RTX 4090, RTX 3090 o RTX 4080 para inferencia individual.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en bf16 y en tarjetas con 4-6 GB si se cuantiza.
+- Opciones de despliegue: vLLM, TGI, llama.cpp, Ollama (previa conversión a GGUF, no publicada en el repo), transformers con safetensors.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento tau-bench retail | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tauretail_Llama-3.2-3B_SRq38_bs16_ILSR.500.964 | 3.606.752.256 | no disponible | llama3.2 | Hugging Face, 0 descargas | Checkpoint intermedio de investigación |
-| meta-llama/Llama-3.2-3B-Instruct | 3.210 millones (aprox.) | 128.000 tokens | llama3.2 | Hugging Face, ampliamente usado | Modelo base oficial, con benchmarks publicados |
-| Qwen2.5-3B-Instruct | 3.090 millones (aprox.) | 32.768 tokens (ampliable) | Apache 2.0 | Hugging Face | Alternativa con licencia permisiva y buen rendimiento multilingüe |
-| Phi-3.5-mini-instruct | 3.820 millones (aprox.) | 128.000 tokens | MIT | Hugging Face | Alternativa con licencia MIT y contexto largo |
+| tauretail_Llama-3.2-3B_SRq38_bs16_ILSR.500.964 | 3,6 B | 4.096 (entrenamiento) | success 28,5 (paso 500/964) | llama3.2 | Hugging Face |
+| meta-llama/Llama-3.2-3B-Instruct | 3,6 B | 128 K (nativo) | no disponible | llama3.2 | Hugging Face |
+| Qwen3.8-27B-FP8 (usado como cliente y generador de reflexiones) | 27 B (aprox.) | no disponible | no disponible | no disponible | no disponible |
 
-La comparación de rendimiento con estos modelos no es posible porque el autor no publica benchmarks. En términos de licencia, Llama 3.2 impone restricciones de uso comercial (política de uso aceptable y obligaciones de atribución) que no aplican a Qwen2.5 o Phi-3.5.
+La comparación con el modelo base es la más relevante: este checkpoint parte de Llama-3.2-3B-Instruct y lo especializa en retail, a costa de un contexto de entrenamiento mucho menor (4.096 tokens) que el nativo del base. No se dispone de datos de rendimiento del modelo base en tau-bench retail en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint intermedio (paso 500 de 964), no un modelo final; su calidad puede ser inferior a la del modelo base o a la del checkpoint final del run.
-- No se han publicado benchmarks, por lo que no hay evidencia objetiva de su rendimiento en ninguna tarea.
-- No se documentan los datos de entrenamiento, lo que impide evaluar sesgos, contaminación de benchmarks o riesgos de memorización.
-- Riesgo de alucinación inherente a los modelos de 3B parámetros, potencialmente agravado por un fine-tune no validado.
-- Idiomas soportados no documentados; no se garantiza un comportamiento correcto fuera del inglés.
-- La licencia llama3.2 impone restricciones: obligaciones de atribución ("Built with Llama"), política de uso aceptable y cláusulas específicas para uso comercial a gran escala; conviene revisar el texto completo antes de desplegarlo.
-- El estado del optimizador no está incluido, por lo que no es posible reanudar el entrenamiento exactamente desde este checkpoint sin acceso a la máquina original.
-- No hay versiones cuantizadas publicadas (GGUF, AWQ, GPTQ), lo que limita el despliegue en hardware modesto sin trabajo adicional de conversión.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso en la comunidad ni informes de calidad independientes.
-- El pipeline no está declarado, por lo que algunas herramientas de Hugging Face pueden no cargarlo automáticamente con la tarea correcta.
+- Checkpoint intermedio: los pesos corresponden al paso 500 de 964, por lo que no representan el modelo final del calendario de entrenamiento.
+- Dominio muy restringido: el ajuste está orientado exclusivamente a retail y tau-bench; el rendimiento fuera de ese dominio no está documentado y probablemente sea inferior al del modelo base.
+- Contexto de entrenamiento limitado a 4.096 tokens, muy por debajo del contexto nativo de Llama 3.2 3B.
+- Riesgo de alucinación inherente al modelo base; no se documentan mitigaciones específicas.
+- Sesgos: no se documentan evaluaciones de sesgo ni de seguridad para este checkpoint.
+- Licencia llama3.2: impone restricciones de uso comercial y obligaciones de atribución; debe revisarse antes de cualquier despliegue en producción.
+- Sin datos de benchmarks más allá de tau-bench retail; no hay evaluación en MMLU, HumanEval, GSM8K ni otras tareas estándar.
+- El estado del optimizador no se publica, solo los pesos y la configuración en `resume/`.
+- No se publican cuantizaciones GGUF ni AWQ/GPTQ, lo que dificulta el despliegue en hardware de consumo sin conversión previa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/patrickamadeus/tauretail_Llama-3.2-3B_SRq38_bs16_ILSR.500.964
+- Repositorio de entrenamiento: https://github.com/patrickamadeus/imagined-experience
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
-- Repositorio del experimento (rama repro/srreal): https://github.com/patrickamadeus/imagined-experience
-- Licencia Llama 3.2: https://www.llama.com/llama3_2/license/
-- Política de uso aceptable de Llama 3.2: https://www.llama.com/llama3_2/use-policy/
+- tau-bench (entorno de evaluación): no disponible en la información proporcionada
+- APIGen-MT-5k (dataset de trayectorias): no disponible en la información proporcionada

@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Tłumacz Google",
-      "url": "https://translate.google.pl/",
-      "snippet": "Bezpłatna usługa Google, umożliwiająca szybkie tłumaczenie słów, zwrotów i stron internetowych w języku angielskim i ponad 100 …"
-    },
-    {
-      "title": "SAGE Publishing - Coronavirus Related Articles",
-      "url": "https://journals.sagepub.com/pb-assets/PDF/SAGE-Publishing_Coronavirus-Related-Articles.pdf",
-      "snippet": "07.03.2020 ... COVID-19, seasonal influenza and measles: potential triple ... Memory Transmission in Small Groups and Large Networks: An Agent-Based Model."
-    },
-    {
-      "title": "Tłumacz DeepL | Najdokładniejszy tłumacz na świecie",
-      "url": "https://www.deepl.com/pl/translator",
-      "snippet": "Natychmiast tłumacz teksty i całe dokumenty. Dokładne tłumaczenia dla użytkowników indywidualnych i zespołów. Codziennie …"
-    },
-    {
-      "title": "2022 in science - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/2022_in_science",
-      "snippet": "A study shows how a Twin-world models cosmological model – already extensively ... 28 July: AI company DeepMind reports that its AlphaFold program has ..."
-    },
-    {
-      "title": "Tłumacz Google",
-      "url": "https://translate.google.com/?hl=pl",
-      "snippet": "Bezpłatne tłumaczenie tekstów i stron internetowych na ponad 100 języków dzięki narzędziu Google Tłumacz."
-    }
-  ]
+  "sources": []
 }

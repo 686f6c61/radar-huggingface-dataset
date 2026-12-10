@@ -2,95 +2,86 @@
 
 ## Resumen
 
-Mol-JEPA es un modelo fundacional molecular multimodal desarrollado por Flogrammer. Se basa en una arquitectura de predicción conjunta de embeddings (JEPA, Joint Embedding Predictive Architecture) y se ha entrenado sobre 5 millones de moléculas que abarcan distintas modalidades. Su objetivo es predecir las modalidades ausentes a partir de las disponibles, generando representaciones latentes útiles para tareas posteriores de aprendizaje automático molecular.
+Mol-JEPA es un modelo fundacional molecular multi-modal desarrollado por Flogrammer. Se basa en una arquitectura de predicción conjunta de embeddings (JEPA, Joint Embedding Predictive Architecture) y está entrenado sobre 5 millones de moléculas que abarcan distintas modalidades de representación química. El objetivo del modelo no es generar texto, sino producir embeddings moleculares densos que puedan reutilizarse como features en tareas downstream de aprendizaje automático molecular (predicción de propiedades, clasificación, regresión, etc.).
 
-El modelo no es un generador de texto ni un LLM: es un codificador que recibe una lista de cadenas SMILES y devuelve tres tipos de salida: los embeddings de modalidades predichas, el token CLS global y los embeddings latentes de modalidades de la penúltima capa. Estas representaciones se pueden usar como matriz de características para modelos posteriores, desde regresores tabulares como TabICL hasta sondas transformer específicas.
+La innovación central es que Mol-JEPA se entrena prediciendo modalidades ausentes a partir de las presentes: en lugar de reconstruir la entrada, predice los embeddings latentes de las modalidades que faltan. Esta variante concreta utiliza 12 modalidades, no las 14 del artículo original, ya que los autores eliminaron CLOOME y ChemGPT porque en ocasiones degradaban el rendimiento. El modelo tiene 45.406.772 parámetros y una dimensión de embedding de 512.
 
-Con 45.406.772 parámetros y un repositorio de 0,2 GB, es un modelo compacto orientado a química computacional y descubrimiento de fármacos. Su licencia MIT y su integración con la API `AutoModel` de Hugging Face lo hacen accesible para investigación y uso comercial, aunque requiere `trust_remote_code=True` por incluir código de modelado personalizado.
+Es relevante porque ofrece una alternativa a los modelos de lenguaje químico (tipo ChemGPT) y a los modelos contrastivos (tipo CLOOME) para obtener representaciones moleculares reutilizables, con licencia MIT y compatibilidad con la API `AutoModel` de Hugging Face. No es un modelo generativo de texto ni un chatbot: es un extractor de embeddings para química computacional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Joint Embedding Predictive Architecture (JEPA) multimodal con codigo de modelado personalizado |
+| Arquitectura | JEPA (Joint Embedding Predictive Architecture) multi-modal molecular, con código de modelado personalizado |
 | Parametros totales | 45.406.772 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo molecular, no linguistico) |
+| Longitud de contexto | no disponible (no aplica: entrada es lista de SMILES, no secuencia de texto) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF publicadas) |
+| Idiomas soportados | no disponible (modelo químico, no lingüístico) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
-| Dimension de embedding | 512 |
-| Modalidades de salida | 12 embeddings de modalidades predichas + 13 embeddings latentes |
-| Entrada | Lista de cadenas SMILES |
-| Dependencias | torch, torch-geometric, transformers, safetensors, rdkit, molfeat, numpy |
+| Formato de pesos | safetensors (con `custom_code`, requiere `trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
 
-Mol-JEPA emplea una arquitectura de predicción conjunta de embeddings (JEPA), un paradigma en el que el modelo aprende representaciones latentes prediciendo embeddings de una modalidad a partir de otras, en lugar de reconstruir la entrada original. El modelo es multimodal: procesa moléculas representadas como SMILES y produce embeddings para 12 modalidades distintas, además de un token CLS global de 512 dimensiones y 13 embeddings latentes extraídos de la penúltima capa. La dimensión de embedding es 512 en todos los casos.
+Mol-JEPA sigue el paradigma JEPA: en lugar de reconstruir la entrada original, el modelo aprende a predecir los embeddings latentes de modalidades ausentes a partir de las modalidades observadas. El modelo procesa una lista de SMILES y devuelve tres salidas: las embeddings de modalidad predichas (forma `[batch, 12, 512]`), el token CLS global (`[batch, 512]`) y las embeddings latentes de modalidad de la penúltima capa (forma `[batch, 13, 512]`).
 
-El entrenamiento se realizó sobre 5 millones de moléculas que abarcan varias modalidades. La tarea de preentrenamiento consiste en predecir las modalidades ausentes a partir de las presentes, lo que fuerza al modelo a construir representaciones internas ricas y transferibles. No se especifican en la información disponible el número exacto de tokens de entrenamiento, la composición detallada del dataset, ni si se aplicaron técnicas de RLHF o DPO (poco probables en un modelo molecular de este tipo). Tampoco se detallan innovaciones como decodificación especulativa o atención lineal, que no aplican a este dominio.
+El entrenamiento se realizó sobre 5 millones de moléculas con múltiples modalidades de representación. La model card indica que esta variante usa 12 modalidades en lugar de las 14 del artículo, tras eliminar CLOOME y ChemGPT por empeorar el rendimiento en algunos casos. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, ni si hubo etapas de RLHF o DPO (no aplicables a un modelo de embeddings). La dimensión de embedding es 512 y el número de modalidades es 12.
 
 ## Capacidades
 
-- Generación de embeddings moleculares a partir de cadenas SMILES.
-- Predicción de embeddings de modalidades ausentes (12 modalidades de salida).
-- Extracción de un token CLS global de 512 dimensiones como resumen de la molécula.
-- Extracción de embeddings latentes de la penúltima capa (13 tokens de 512 dimensiones).
-- Compatibilidad con la API `AutoModel` de Hugging Face mediante `trust_remote_code=True`.
-- Salida estructurada como `ModelOutput` con acceso por nombre (`predictions`, `cls`, `embeddings`) y por índice.
-- Uso como extractor de características para modelos posteriores (TabICL, sondas transformer).
-- Procesamiento por lotes y recomendación de llamada en trozos para datasets grandes.
-- No soporta tool calling, agentes, razonamiento multi-step ni capacidades lingüísticas: es un modelo puramente molecular.
+- Generación de embeddings moleculares a partir de SMILES.
+- Predicción de embeddings de modalidades ausentes (12 modalidades).
+- Producción de un token CLS global como resumen vectorial de la molécula.
+- Extracción de embeddings latentes de modalidad de la penúltima capa.
+- Compatibilidad con la API `AutoModel` de Transformers mediante `trust_remote_code=True`.
+- Uso directo como matriz de features para modelos tabulares downstream (recomendado TabICL).
+- Combinación de embeddings multi-modales mediante un probe transformer para tareas downstream.
+- No soporta tool calling, function calling, agentes, visión, audio ni generación de texto.
 
 ## Casos de uso
 
-- Descubrimiento de fármacos: generar embeddings de CLS para moléculas candidatas y usarlos como características en modelos de predicción de propiedades farmacocinéticas (ADMET), aprovechando que el modelo se entrenó sobre 5 millones de moléculas diversas.
-- Predicción de propiedades moleculares: usar los embeddings de modalidades predichas combinados con una sonda transformer para tareas de regresión o clasificación sobre propiedades físico-químicas, donde el CLS puede perder detalles específicos de modalidad.
-- Cribado virtual: codificar grandes librerías de compuestos en lotes y alimentar un regresor como TabICL para priorizar compuestos antes de síntesis o ensayos experimentales.
-- Quimioinformática con RDKit: integrar el modelo en pipelines existentes que ya usan RDKit y molfeat para generar descriptores, sustituyendo o complementando descriptores clásicos con embeddings aprendidos.
-- Aprendizaje por transferencia en datasets pequeños: congelar el modelo y entrenar solo una sonda ligera (por ejemplo, `TransformerProbe` de 2 capas y 4 cabezas) sobre datos etiquetados escasos, reduciendo el coste de anotación.
-- Búsqueda de similitud molecular: usar el CLS de 512 dimensiones como vector para indexar moléculas y recuperar compuestos similares en espacios latentes, útil en análisis de vecindad química.
-- Investigación en representaciones multimodales: estudiar cómo el modelo predice modalidades ausentes y qué información captura cada embedding latente, como base para experimentos de interpretabilidad.
+- Predicción de propiedades fisicoquímicas: usar el token CLS como matriz de features `[n_samples, 512]` y entrenar un regresor (por ejemplo TabICLRegressor) para predecir solubilidad, logP o toxicidad. Adecuado porque el CLS resume la molécula en un vector compacto y reutilizable.
+- Cribado virtual de compuestos: generar embeddings de grandes librerías de SMILES por lotes (la model card recomienda procesar en chunks) y buscar similitud en el espacio latente para priorizar candidatos.
+- Modelos de clasificación de actividad biológica: combinar las 12 embeddings de modalidad con un probe transformer de 2 capas y 4 cabezas para predecir actividad frente a dianas, aprovechando información específica de cada modalidad que el CLS podría perder.
+- Aprendizaje por transferencia en química: usar los embeddings como inicialización o features congeladas en pipelines de ML donde el etiquetado es escaso, reduciendo la necesidad de entrenar desde cero.
+- Búsqueda y agrupamiento de moléculas: indexar los vectores CLS en una base vectorial para clustering o recuperación de compuestos similares en catálogos internos.
+- Feature engineering en pipelines de discovery: integrar `out.cls` como bloque de features en modelos tabulares existentes (XGBoost, TabICL) sin reentrenar el extractor.
+- Análisis de modalidades faltantes: aprovechar la predicción de modalidades ausentes para tareas donde no se dispone de todas las representaciones de una molécula.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 45,4 M de parámetros (aproximadamente 182 MB en fp32 y 91 MB en fp16), por lo que la inferencia cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre; RTX 3060, RTX 4090, A100 o H100 son más que suficientes. Para lotes grandes, una GPU con más memoria acelera el procesamiento.
-- Cabe en GPU consumer: sí, en cualquier GPU moderna (incluso integradas con suficiente memoria compartida).
-- Opciones de despliegue: carga directa con `transformers` y `AutoModel` (con `trust_remote_code=True`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que están orientados a LLMs generativos y no aplican a este modelo.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. Se recomienda procesar en trozos para datasets grandes, según la model card.
+- VRAM estimada para inferencia: el modelo tiene 45,4 M de parámetros; en fp32 ocupa aproximadamente 180 MB de pesos, por lo que cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM libre (RTX 3060, RTX 4090, A100, H100). Para lotes grandes de SMILES conviene más VRAM.
+- Cabe en GPU consumer: sí, en cualquier GPU moderna con suficiente VRAM para el tamaño de lote.
+- Opciones de despliegue: carga vía `transformers` con `trust_remote_code=True`; requiere `torch`, `torch-geometric`, `rdkit`, `molfeat`, `safetensors` y `numpy`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI (no es un modelo de lenguaje).
+- Latencia y throughput: no disponibles. La model card recomienda procesar en chunks para datasets grandes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mol-JEPA (Flogrammer) | 45,4 M | no disponible | MIT | Hugging Face | JEPA multimodal, 12 modalidades, CLS de 512 dim |
-| Modelos de embeddings moleculares tipo ChemBERTa | no disponible | no disponible | variable | Hugging Face | Codificadores basados en transformers sobre SMILES |
-| Modelos de descriptores con molfeat | no disponible | no disponible | variable | Librería Python | Descriptores clásicos y aprendidos, no un modelo único |
+| Mol-JEPA (este) | 45,4 M | no aplica | JEPA multi-modal molecular | MIT | Hugging Face |
+| ChemGPT | no disponible | no aplica | LLM químico generativo | no disponible | no disponible |
+| CLOOME | no disponible | no aplica | Contrastivo imagen-texto molecular | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo en la información proporcionada para establecer una comparación cuantitativa con alternativas.
+Nota: la model card menciona ChemGPT y CLOOME como modalidades del entrenamiento original, no como alternativas comparables directamente; no se dispone de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo molecular, no lingüístico: no genera texto, no soporta tool calling, agentes ni razonamiento multi-step.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar código del autor; conviene auditar el repositorio antes de usarlo en producción.
-- No se documentan sesgos conocidos, pero al entrenarse sobre 5 millones de moléculas, la cobertura química puede estar sesgada hacia los espacios químicos representados en el dataset de entrenamiento.
-- Riesgo de extrapolación deficiente fuera de la distribución química de entrenamiento (por ejemplo, moléculas muy grandes, inorgánicas o con elementos poco representados).
-- No se especifican limitaciones de contexto ni de idioma porque el modelo no procesa lenguaje natural.
-- La licencia MIT permite uso comercial, pero se recomienda verificar las licencias de las dependencias (RDKit, torch-geometric, molfeat) y de los datos de entrenamiento, no detalladas en la información disponible.
-- La model card recomienda procesar en trozos para datasets grandes; no se documentan límites de lote ni de memoria.
-- Las salidas son embeddings, no predicciones finales: requieren un modelo posterior (TabICL, sonda transformer) para tareas supervisadas, lo que añade complejidad al pipeline.
+- Modelo de embeddings, no generativo: no produce texto, código ni respuestas conversacionales.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código del autor; conviene auditar el código antes de usarlo en producción.
+- Dependencia de RDKit y torch-geometric para el preprocesado de SMILES; no es un pipeline puramente Transformers.
+- Solo procesa SMILES válidos; entradas malformadas pueden provocar errores.
+- No se documentan sesgos concretos, pero al entrenarse sobre 5 millones de moléculas puede heredar sesgos del dataset (cobertura química desigual).
+- Riesgo de alucinación no aplica en sentido generativo, pero las predicciones de modalidades ausentes pueden ser imprecisas para química fuera de la distribución de entrenamiento.
+- Licencia MIT: permite uso comercial, pero se recomienda revisar las licencias de las dependencias (RDKit, torch-geometric, molfeat).
+- No hay variantes cuantizadas publicadas ni soporte documentado para servidores de inferencia estándar.
+- La model card advierte que CLOOME y ChemGPT se eliminaron por degradar el rendimiento; los resultados pueden diferir del artículo original.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Flogrammer/Mol-JEPA
-- Repositorio del modelo (pesos y código): https://huggingface.co/Flogrammer/Mol-JEPA/tree/main
-- TabICL (modelo recomendado para predicción downstream): no disponible enlace directo en la información proporcionada
-- Paper de JEPA: no disponible enlace en la información proporcionada
-- Documentación de RDKit: no disponible enlace en la información proporcionada
-- Documentación de molfeat: no disponible enlace en la información proporcionada

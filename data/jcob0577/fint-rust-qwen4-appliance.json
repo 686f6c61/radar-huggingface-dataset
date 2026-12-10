@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "JCob0577/fint-rust-qwen4-appliance",
+  "slug": "jcob0577-fint-rust-qwen4-appliance",
+  "author": "JCob0577",
+  "url": "https://huggingface.co/JCob0577/fint-rust-qwen4-appliance",
+  "created_at": "2026-12-09T12:50:33.000Z",
+  "updated_at": "2026-12-09T14:16:08.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "gguf",
+    "rust",
+    "qwen4",
+    "moe",
+    "lora",
+    "en",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:adapter:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 22609920,
+  "parameters_human": "22.6M",
+  "storage_bytes": 29378306184,
+  "storage_human": "29.4 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

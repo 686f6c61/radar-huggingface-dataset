@@ -41,31 +41,5 @@
   "renamed_to": "Velandris/Lotus-pro",
   "renamed_at": "2026-11-24T12:31:42.061Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google Maps",
-      "url": "https://maps.google.de/",
-      "snippet": ""
-    },
-    {
-      "title": "Google Maps",
-      "url": "https://maps.google.com/",
-      "snippet": "Train Nearby places Restaurants Gas stations ATMs Shopping Map details Satellite Transit lines Traffic"
-    },
-    {
-      "title": "Google Maps",
-      "url": "https://maps.google.de/?om=1",
-      "snippet": "Hier sollte eine Beschreibung angezeigt werden, diese Seite lässt dies jedoch nicht zu."
-    },
-    {
-      "title": "Google Maps",
-      "url": "https://www.google.com/maps/search/?hl=de",
-      "snippet": "Aktuelle Verkehrslage Schnell Langsam Kartendaten ©2026 Google Bedingungen 20 km ... Route Mit dem Auto Zu Fuß"
-    },
-    {
-      "title": "Google Maps – Apps bei Google Play",
-      "url": "https://play.google.com/store/apps/details?id=com.google.android.apps.maps&hl=de",
-      "snippet": "Mit Google Maps kannst du die Welt ganz einfach erkunden und bereisen. Anhand von Live-Verkehrsdaten und GPS-Navigation …"
-    }
-  ]
+  "sources": []
 }

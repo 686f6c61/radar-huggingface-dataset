@@ -2,96 +2,113 @@
 
 ## Resumen
 
-Bonsai 2.5 27B - DFlash2 helper es un modelo borrador (draft model) para decodificacion especulativa, no un modelo conversacional autonomo. Lo publica el usuario I3lueee en Hugging Face y deriva de la cadena z-lab/Qwen3.8-27B-DFlash2, adaptada primero por naklitechie para Ternary Bonsai 2 y reajustada aqui sobre respuestas generadas por Ternary Bonsai 2.5 27B de PrismML. Su funcion es proponer bloques de 16 tokens que el modelo objetivo de 27B verifica en una sola pasada mediante un arbol de 16 hipotesis, de modo que el texto final es identico al que produciria el 27B, solo que mas rapido.
+Bonsai 2.5 27B - DFlash2 helper es un modelo borrador (draft model) diseñado para decodificación especulativa sobre Ternary Bonsai 2.5 27B, un modelo ternario de 27.000 millones de parámetros desarrollado por PrismML. Lo publica el usuario I3lueee en Hugging Face y su función no es generar respuestas de forma autónoma, sino proponer bloques de 16 tokens que el modelo grande verifica en una sola pasada, de modo que la salida final es idéntica a la que produciría el 27B, pero con una latencia mucho menor. El helper tiene 1.924.404.480 parámetros reales (aproximadamente 1,9B), 5 capas, y se distribuye cuantizado en Q4_K_M con un peso de 1,06 GB.
 
-El modelo es un transformer pequeno de aproximadamente 1.924 millones de parametros (1,92B), distribuido como un unico GGUF Q4_K_M de 1,06 GB. No es un MoE y no se documenta su longitud de contexto nativa, aunque hereda la del linaje Qwen3.8-27B. La relevancia es practica: en una AMD RX 9070 con ROCm 7.2 y un fork especifico de llama.cpp, el autor mide 168,8 tok/s frente a 144,9 tok/s del helper de partida, manteniendo salida identica.
+La relevancia del modelo es práctica: según las mediciones del autor, permite pasar de unos 56 tok/s a una media de 187 tok/s (hasta 433 tok/s en código) en una única GPU AMD RX 9070, lo que supone una aceleración de 3,3x sin alterar la calidad de la salida. Es, por tanto, una pieza de infraestructura de inferencia más que un modelo conversacional, y su utilidad está condicionada a un motor específico (el fork bonsai-2.5-speed de llama.cpp), porque el llama.cpp upstream carga el archivo pero no acepta ninguna de sus predicciones.
 
-Es una pieza de infraestructura para acelerar inferencia local de un 27B ternario en hardware de consumo AMD, no un modelo para usar con `transformers` de forma directa ni para tareas generativas por si mismo.
+La arquitectura del helper es un transformer pequeño derivado de z-lab/Qwen3.8-27B-DFlash2, adaptado primero al formato ternario de Bonsai 2 y después reentrenado sobre respuestas del propio Bonsai 2.5. La licencia es Apache 2.0, heredada de los modelos de los que deriva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo borrador para decodificacion especulativa DFlash2, bloques de 16 tokens) |
-| Parametros totales | 1.924.404.480 (~1,92B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
+| Arquitectura | Transformer denso, 5 capas (modelo borrador para decodificacion especulativa DFlash2) |
+| Parametros totales | 1.924.404.480 (aprox. 1,9B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (probado con documentos de 18k tokens y un proyecto de 1M tokens) |
 | Tipos de cuantizacion | Q4_K_M (unico archivo publicado) |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | No disponible (el entrenamiento incluye respuestas en ingles y, en la variante ampliada, datos no ingleses) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo `Bonsai25-DFlash2-b16-r16-Q4_K_M.gguf`, 1,06 GB) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un borrador de decodificacion especulativa construido sobre la arquitectura DFlash2 de z-lab para Qwen3.8-27B, posteriormente adaptada por naklitechie para Ternary Bonsai 2. El autor lo reajusta con LoRA de rango 128 aplicado sobre las proyecciones de atencion y MLP, ademas de las capas de fusion y normalizacion, con los pesos fusionados (merged) en el checkpoint final. El ajuste se realiza sobre aproximadamente 4000 respuestas generadas por el propio Ternary Bonsai 2.5 27B en modo greedy, lo que alinea la distribucion del borrador con la del modelo objetivo y eleva la tasa de aceptacion de tokens.
+El helper es un transformer pequeño de 5 capas y unos 1,9B de parámetros que actúa como modelo borrador dentro de un esquema de decodificación especulativa con árbol. Predice bloques de 16 tokens que el modelo objetivo (Ternary Bonsai 2.5 27B) verifica simultáneamente como un árbol de 16 candidatos; las predicciones aceptadas se conservan y las rechazadas se descartan, garantizando que la salida sea exactamente la del 27B. El entrenamiento se realizó en tres fases documentadas: partida desde z-lab/Qwen3.8-27B-DFlash2 (Apache 2.0), adaptación a Ternary Bonsai 2 por parte de naklitechie, y finalmente un reajuste sobre 3.960 respuestas generadas por el propio Bonsai 2.5 (3,67M tokens, decodificación greedy) mediante LoRA de rango 128 aplicado a las proyecciones de atención y MLP más las capas de fusión y normalización, con posterior merge. Después se reentrenó sobre las mismas respuestas para bloques de 16 tokens y se cuantizó a Q4_K_M.
 
-La innovacion clave es el entrenamiento para bloques de 16 tokens en lugar de 8: el borrador propone un bloque completo y el 27B lo verifica como un arbol de 16 hipotesis en una sola pasada. El resultado es una aceleracion medible sin degradacion de calidad, porque todos los tokens aceptados pasan por la verificacion del modelo grande. No se documentan datos de RLHF ni DPO, ni el volumen total de tokens de entrenamiento mas alla de las ~4000 respuestas citadas.
+Una innovación técnica relevante es que Bonsai 2.5 almacena su tabla de tokens y su cabeza de salida en forma rotada (Hadamard). El fork bonsai-2.5-speed deshace esa rotación en el código del helper, mientras que el código DFlash2 de llama.cpp upstream no lo hace, lo que explica que el modelo cargue pero no acepte ninguna predicción en el motor estándar. El autor también documenta dos intentos de mejorar el helper (más datos y más capas) que no dieron mejoras significativas: ampliar el dataset aportó un +0,6% de tokens aceptados por verificación y un helper de 8 capas y 2,9B fue un 9-20% más lento con solo un +0,3% de aceptación.
 
 ## Capacidades
 
-- Generacion de tokens candidatos para decodificacion especulativa en bloques de 16.
-- Verificacion delegada al modelo objetivo de 27B, con salida identica a la del 27B.
-- Integracion con el motor bonsai-2.5-speed (fork de llama.cpp) mediante `--spec-type draft-dflash`.
-- Soporte de decodificacion greedy en el benchmark publicado.
-- Compatible con endpoints (tag `endpoints_compatible`) segun metadatos del repo.
-- No soporta tool calling, agentes, vision ni audio de forma documentada.
-- Capacidades multilingues: no disponibles.
+- Generación de borradores de tokens para decodificación especulativa sobre Ternary Bonsai 2.5 27B; no es un modelo para uso directo como generador de respuestas.
+- Aceleración de la inferencia del modelo objetivo sin alterar la salida (verificación exacta por árbol de 16).
+- Rendimiento medido por tipo de prompt: chat 156 tok/s, código 433 tok/s, relato 115 tok/s, explicación 144 tok/s, documento de 18k tokens más pregunta 86 tok/s (frente a ~56 tok/s sin helper).
+- En sesiones de agente largas: 5,88 tokens aceptados por verificación, 34,7% de las predicciones del árbol conservadas y 83% de los tokens escritos procedentes del helper.
+- Soporte de tool calling y documentos largos de forma indirecta, a través del modelo objetivo; el helper fue entrenado con respuestas de Bonsai 2.5 en esos dominios.
+- Capacidades multilingües: no disponibles como capacidad propia; la variante ampliada con más datos mejoró un +0,9% en tokens aceptados en textos no ingleses.
+- No dispone de visión, audio ni modo de razonamiento extendido propios.
 
 ## Casos de uso
 
-- Aceleracion de inferencia local de Ternary Bonsai 2.5 27B en AMD RX 9070: se carga como `-md` junto al modelo objetivo y eleva el throughput de 144,9 a 168,8 tok/s en el benchmark de cuatro prompts del autor.
-- Despliegue en estaciones Windows con ROCm 7.2: el motor documentado (bonsai-2.5-speed) y el script `launch/serve_bonsai.cmd` permiten reproducir la configuracion exacta sin ajustes manuales.
-- Servicio conversacional de baja latencia: al mantener la salida identica al 27B, se puede usar en atencion al cliente o asistentes donde la velocidad importa y la calidad no puede degradarse.
-- Generacion de codigo asistida en local: el 27B ternario es el que produce el codigo; el helper solo acelera la generacion, util en entornos sin GPU de datacenter.
-- Experimentacion con decodificacion especulativa: sirve como referencia para medir el impacto del tamano de bloque (8 frente a 16) y del reajuste sobre respuestas del modelo objetivo.
-- Investigacion sobre destilacion de borradores: el pipeline (LoRA r=128 sobre respuestas greedy del 27B) es replicable para otros modelos objetivo.
+- Aceleración de un servidor de inferencia local de Bonsai 2.5 27B: desplegar el helper junto al modelo ternario en el motor bonsai-2.5-speed para multiplicar por 3,3 el throughput en una sola RX 9070, manteniendo la misma salida.
+- Generación de código interactiva: con 433 tok/s en prompts de código, resulta adecuado para asistentes de autocompletado o revisión de código en estaciones de trabajo con GPU AMD.
+- Sesiones de agente de larga duración: el helper mantiene 5,88 tokens aceptados por verificación y el 83% de los tokens escritos en un proyecto de 1M tokens, lo que reduce el coste por paso en bucles multi-step.
+- Procesamiento de documentos largos con pregunta: con 86 tok/s en un documento de 18k tokens, es viable para resumen y extracción sobre corpus extensos en local.
+- Chat conversacional de baja latencia: 156 tok/s en prompts de chat permite respuestas fluidas en atención al cliente o asistentes internos sin depender de la nube.
+- Investigación en decodificación especulativa: sirve como referencia reproducible para estudiar árboles de borrador de 16 tokens, tasas de aceptación y el efecto de la rotación Hadamard en la cabeza de salida.
+- Evaluación de hardware AMD para IA: permite medir el rendimiento de ROCm 7.2 y del fork de llama.cpp en GPUs de consumo como la RX 9070.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor en RX 9070, motor propio, arbol de 16, greedy, benchmark de cuatro prompts:
+| Metrica | Con helper | Sin helper |
+|---|---|---|
+| Chat (tok/s) | 156 | ~56 |
+| Codigo (tok/s) | 433 | ~56 |
+| Relato (tok/s) | 115 | ~56 |
+| Explicacion (tok/s) | 144 | ~56 |
+| Documento 18k + pregunta (tok/s) | 86 | ~56 |
+| Media (tok/s) | ~187 | ~56 |
+| llama.cpp upstream Vulkan + helper (tok/s) | 13,0 | 53,2 |
+| llama.cpp upstream ROCm + helper (tok/s) | 11,9 | no disponible |
+| Fork bonsai-2.5-speed + helper (tok/s) | 188,4 | no disponible |
 
-| Helper | tok/s |
-|---|---|
-| Helper de Bonsai 2 de naklitechie (punto de partida) | 144,9 |
-| Reajuste sobre respuestas de Bonsai 2.5 (bloque 8) | 154,0 |
-| Este modelo (bloque 16, con las correcciones del motor de ese dia) | 168,8 |
+Comparativa interna de variantes del helper (media en respuestas no vistas):
 
-La salida de texto es identica en los tres casos, ya que el 27B verifica cada token. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, lo cual es esperable al tratarse de un modelo borrador.
+| Variante | Tamano | Tokens aceptados por verificacion | Chat / codigo / documento 18k (tok/s) |
+|---|---|---|---|
+| Este helper | 1,9B, 5 capas | 4,86 | 156 / 432 / 86 |
+| Reentrenado con mas datos | 1,9B, 5 capas | 4,89 (+0,6%) | 155 / 434 / 86 |
+| Helper de 8 capas | 2,9B, 8 capas | 4,87 (+0,3%) | 141 / 346 / 78 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; las métricas anteriores son de velocidad y aceptación, no de calidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el borrador: ~1,1 GB en Q4_K_M (tamano del archivo).
-- VRAM adicional para el modelo objetivo Ternary Bonsai 2.5 27B en Q2_0 (segun el ejemplo de lanzamiento del autor); el total depende de la cuantizacion del 27B.
-- GPU de referencia del autor: AMD RX 9070 con ROCm 7.2 en Windows.
-- GPU NVIDIA: no documentadas para este motor concreto; el fork esta orientado a AMD.
-- Despliegue: exclusivamente mediante el motor bonsai-2.5-speed (fork de llama.cpp) con `llama-server`, flags `-ngl 99 -ngld 99 -fa on -np 1 --spec-type draft-dflash --spec-draft-n-max 15` y `DAILY4B_TREE=16`.
-- Throughput medido: 168,8 tok/s en el benchmark del autor.
-- Latencia: no disponible de forma desagregada.
+- VRAM estimada para el helper: aproximadamente 1,06 GB en Q4_K_M, más la memoria del modelo objetivo Ternary Bonsai 2.5 27B (cuantizado Q2_0 según el ejemplo de uso del autor).
+- GPU de referencia en las mediciones: AMD RX 9070 con ROCm 7.2, en Windows.
+- Cabe en GPUs de consumo: el autor indica que el entrenamiento con LoRA se ajustó a una tarjeta de 16 GB; la inferencia del helper es ligera, pero requiere cargar también el modelo de 27B.
+- Opciones de despliegue: fork bonsai-2.5-speed (llama.cpp modificado, release precompilada para Windows y RX 9070); llama.cpp upstream b12483 carga el archivo con --spec-type draft-dflash2 pero no obtiene aceleración.
+- Comando de referencia: llama-server con -m del modelo 27B, -md del helper, -ngl 99, -ngld 99, -fa on, -np 1, --spec-type draft-dflash y --spec-draft-n-max 15, más DAILY4B_TREE=16 y los demás parámetros de launch/serve_bonsai.cmd.
+- Throughput medido: ~187 tok/s de media con el fork frente a ~56 tok/s sin helper; en llama.cpp upstream el uso del helper degrada el rendimiento a 11,9-13,0 tok/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rol | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (Bonsai-2.5-27B-DFlash2-b16-helper-GGUF) | ~1,92B | no disponible | Borrador DFlash2, bloque 16 | Apache 2.0 | GGUF en HF |
-| naklitechie/Qwen3.8-27B-DFlash2-ternary-bonsai2 | no disponible | no disponible | Borrador para Ternary Bonsai 2, bloque 8 | Apache 2.0 | HF |
-| z-lab/Qwen3.8-27B-DFlash2 | no disponible | no disponible | Borrador DFlash2 para Qwen3.8-27B | Apache 2.0 | HF |
-| Ternary Bonsai 2.5 27B (prism-ml) | 27B (ternario) | no disponible | Modelo objetivo verificado | no disponible | GGUF en HF |
+| Bonsai 2.5 27B DFlash2 helper (este) | 1,9B (5 capas) | No disponible | Borrador especulativo para Bonsai 2.5 27B | Apache 2.0 | GGUF en Hugging Face |
+| z-lab/Qwen3.8-27B-DFlash2 | No disponible | No disponible | Borrador especulativo para Qwen3.8-27B | Apache 2.0 | Hugging Face |
+| naklitechie/Qwen3.8-27B-DFlash2-ternary-bonsai2 | No disponible | No disponible | Borrador adaptado a Ternary Bonsai 2 | Apache 2.0 | Hugging Face |
+| Variante de 8 capas (interna, no publicada) | 2,9B (8 capas) | No disponible | Borrador ampliado | Apache 2.0 | No publicada |
+
+No se dispone de datos de benchmarks de calidad para establecer una comparación de rendimiento frente a otros borradores; la comparación disponible se limita a velocidad y tasa de aceptación dentro del ecosistema Bonsai.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: sin el modelo objetivo de 27B y el motor bonsai-2.5-speed no produce salida util.
-- Dependencia fuerte del fork de llama.cpp y de flags concretos; otros motores (vLLM, TGI, Ollama estandar) no estan soportados de forma documentada.
-- Entrenado sobre ~4000 respuestas de un unico modelo objetivo; puede degradarse si se empareja con otra cuantizacion o version del 27B.
-- Solo se publica Q4_K_M; no hay variantes de mayor o menor precision.
-- Sin datos de sesgos, alucinacion o cobertura idiomatica; al heredar el linaje Qwen3.8, los sesgos del modelo objetivo son los relevantes.
-- Repo con 0 descargas y 0 likes en el momento de la consulta: sin validacion de la comunidad.
-- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el modelo objetivo y su licencia recae en el usuario.
-- El benchmark es de cuatro prompts en un unico hardware; no es representativo de cargas diversas.
+- No es un modelo autónomo: genera borradores que deben ser verificados por Ternary Bonsai 2.5 27B; usarlo solo no produce respuestas válidas.
+- Dependencia crítica del motor: en llama.cpp upstream acepta el 0% de sus predicciones y ralentiza la inferencia (13,0 tok/s Vulkan y 11,9 tok/s ROCm frente a 53,2 tok/s sin helper).
+- La aceleración solo está verificada en el fork bonsai-2.5-speed, en Windows, con AMD RX 9070 y ROCm 7.2; no hay resultados publicados en otras GPU ni sistemas operativos.
+- El contexto máximo no está documentado; las pruebas cubren hasta 18k tokens y un proyecto de 1M tokens, pero sin especificar el límite formal.
+- Idiomas soportados no documentados; la mejora en textos no ingleses es marginal (+0,9% de tokens aceptados).
+- Riesgo de alucinación: no aplica al helper de forma directa, ya que la salida la determina el modelo verificador; cualquier error de contenido proviene de Bonsai 2.5 27B.
+- Sesgos: no documentados por el autor.
+- Licencia Apache 2.0, que permite uso comercial, pero sujeta a las condiciones de los modelos de los que deriva (z-lab/Qwen3.8-27B-DFlash2 y naklitechie/Qwen3.8-27B-DFlash2-ternary-bonsai2).
+- El autor declara que el proyecto se desarrolló con un agente de codificación de IA de frontera, lo que conviene tener en cuenta al auditar el código del fork.
+- Solo se publica una cuantización (Q4_K_M); no hay variantes de mayor o menor precisión.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/I3lueee/Bonsai-2.5-27B-DFlash2-b16-helper-GGUF
+- Modelo en Hugging Face: https://huggingface.co/I3lueee/Bonsai-2.5-27B-DFlash2-b16-helper-GGUF
 - Modelo base: https://huggingface.co/naklitechie/Qwen3.8-27B-DFlash2-ternary-bonsai2
-- Origen DFlash2: https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2
+- Modelo original del helper: https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2
 - Modelo objetivo: https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-gguf
-- Motor: https://github.com/Tudor-projs/bonsai-2.5-speed
+- Motor bonsai-2.5-speed: https://github.com/Tudor-projs/bonsai-2.5-speed
+- Release precompilada del motor: https://github.com/Tudor-projs/bonsai-2.5-speed/releases/latest

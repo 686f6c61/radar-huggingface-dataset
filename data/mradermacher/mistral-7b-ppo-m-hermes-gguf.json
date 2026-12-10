@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/mistral-7b-ppo-m-hermes-GGUF",
+  "slug": "mradermacher-mistral-7b-ppo-m-hermes-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/mistral-7b-ppo-m-hermes-GGUF",
+  "created_at": "2024-10-13T21:00:47.000Z",
+  "updated_at": "2026-12-09T23:53:57.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:HINT-lab/mistral-7b-ppo-m-hermes",
+    "base_model:quantized:HINT-lab/mistral-7b-ppo-m-hermes",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 289,
+  "trending_score": 0,
+  "parameters": 7241748480,
+  "parameters_human": "7.24B",
+  "storage_bytes": 63929975680,
+  "storage_human": "63.9 GB",
+  "context_length": 32768,
+  "base_model": "HINT-lab/mistral-7b-ppo-m-hermes",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

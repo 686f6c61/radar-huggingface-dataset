@@ -56,6 +56,85 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "IFEval",
+      "metric": "Prompt Strict (%)",
+      "value": 49.35
+    },
+    {
+      "task": null,
+      "dataset": "IFEval",
+      "metric": "Inst Strict (%)",
+      "value": 58.87
+    },
+    {
+      "task": null,
+      "dataset": "IFBench",
+      "metric": "Prompt Strict (%)",
+      "value": 14.67
+    },
+    {
+      "task": null,
+      "dataset": "IFBench",
+      "metric": "Inst Strict (%)",
+      "value": 15.12
+    },
+    {
+      "task": null,
+      "dataset": "MATH-500",
+      "metric": "Accuracy (%)",
+      "value": 35.8
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "Accuracy (%)",
+      "value": 65.43
+    },
+    {
+      "task": null,
+      "dataset": "MGSM (ru)",
+      "metric": "Russian Math Accuracy (%)",
+      "value": 46.8
+    },
+    {
+      "task": null,
+      "dataset": "HumanEval+",
+      "metric": "HumanEval pass@1 (%)",
+      "value": 36.6
+    },
+    {
+      "task": null,
+      "dataset": "HumanEval+",
+      "metric": "HumanEval+ pass@1 (%)",
+      "value": 32.3
+    },
+    {
+      "task": null,
+      "dataset": "MBPP+",
+      "metric": "MBPP pass@1 (%)",
+      "value": 38.4
+    },
+    {
+      "task": null,
+      "dataset": "MBPP+",
+      "metric": "MBPP+ pass@1 (%)",
+      "value": 32.8
+    },
+    {
+      "task": null,
+      "dataset": "BFCL v3 Non-Live",
+      "metric": "Non-Live Macro (%)",
+      "value": 78.67
+    },
+    {
+      "task": null,
+      "dataset": "BFCL v3 Non-Live",
+      "metric": "Non-Live Micro (%)",
+      "value": 79.76
+    }
+  ],
   "sources": []
 }

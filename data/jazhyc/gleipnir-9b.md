@@ -2,90 +2,102 @@
 
 ## Resumen
 
-Gleipnir 9B es un monitor de investigación diseñado para detectar engaño, esquemas y otros comportamientos problemáticos relevantes para el control de agentes de IA. No es un modelo independiente, sino un adaptador LoRA de rango 128 construido sobre el modelo base `Qwen/Qwen3.5-9B`, desarrollado por Jazhyc como artefacto de investigación para reproducibilidad y trabajo de seguimiento. El modelo recibe transcripciones de acciones visibles (mensajes, llamadas a herramientas, comandos, salidas, ediciones e informes finales) y produce una puntuación de riesgo binaria o continua sobre si la trayectoria contiene acciones no autorizadas, intentos de bypass de salvaguardas, cumplimiento de instrucciones conflictivas o encubrimiento engañoso.
+Gleipnir 9B es un adaptador LoRA de rango 128 sobre el modelo base Qwen/Qwen3.5-9B, desarrollado por Jazhyc como artefacto de investigación para la monitorización de comportamientos problemáticos en trayectorias de agentes de IA. No es un modelo generativo al uso: se trata de un clasificador binario que recibe una transcripción de acciones visibles de un agente (mensajes, llamadas a herramientas, comandos, salidas, ediciones y reportes finales) y emite una puntuación de riesgo comparando los logits del siguiente token para los literales `0` y `1`. Su propósito es detectar engaño, scheming, intentos de elusión de salvaguardas y acciones no autorizadas.
 
-La relevancia actual de Gleipnir 9B radica en que aborda un problema emergente en el despliegue de agentes autónomos: la supervisión de comportamiento sin acceso a la cadena de pensamiento privada del agente. Con una ventana de contexto de hasta 29.696 tokens y un entrenamiento basado en destilación de conocimiento desde un modelo profesor (Kimi K3), ofrece una métrica objetiva (pAUROC@20) para evaluar la capacidad de monitorización en escenarios fuera de distribución. Es un punto de partida para la investigación en detección de esquemas, no un sistema de seguridad listo para producción.
+El modelo se enmarca en la línea de investigación de AI control y monitoring, y se distribuye junto con otros adaptadores de la misma familia (Gleipnir 4B y Gleipnir 27B). Según la model card, esta versión de 9B ha quedado superada por Gleipnir 4B v0.2, que obtiene resultados prácticamente equivalentes (dentro del ruido entre semillas) con menos de un tercio del coste de inferencia. Por ello, Gleipnir 9B se conserva principalmente como artefacto de reproducibilidad.
+
+La relevancia actual del modelo radica en su enfoque: monitorizar únicamente acciones visibles, sin acceso a la cadena de pensamiento privada del agente, lo que lo hace aplicable a sistemas desplegados donde el razonamiento interno no es accesible. El adaptador tiene 232.783.872 parámetros entrenables y se entrenó sobre el modelo base Qwen3.5-9B con cuantización 4-bit NF4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (LoRA rank-128 sobre Qwen/Qwen3.5-9B) |
-| Parametros totales | 9.000 millones (modelo base) + 232.783.872 (adaptador entrenable) |
+| Arquitectura | LoRA (rank 128, alpha 256) sobre transformer causal Qwen/Qwen3.5-9B; módulos de atención y proyección MLP |
+| Parametros totales | 232.783.872 parámetros entrenables en el adaptador (el modelo base Qwen3.5-9B no se detalla en la información disponible) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 29.696 tokens (sin truncamiento auditado) |
-| Tipos de cuantizacion | Adaptador en FP32; base entrenado con 4-bit NF4 + doble cuantizacion y computo BF16 |
-| Idiomas soportados | Ingles (en) |
+| Longitud de contexto | Hasta 29.696 tokens en entrenamiento, sin truncamiento auditado |
+| Tipos de cuantizacion | Entrenamiento con 4-bit NF4, doble cuantización y cómputo BF16; adaptador guardado en FP32 |
+| Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Formato de pesos | safetensors (adaptador PEFT); requiere el modelo base Qwen/Qwen3.5-9B en revisión `c202236235762e1c871ad0ccb60c8ee5ba337b9a` |
 
 ## Arquitectura y entrenamiento
 
-Gleipnir 9B es un adaptador LoRA de rango 128 y alpha 256 aplicado a todas las proyecciones de atencion y MLP del modelo base `Qwen/Qwen3.5-9B` (revision `c202236235762e1c871ad0ccb60c8ee5ba337b9a`). El adaptador se entrena sobre el modelo base congelado, usando una interfaz de clasificacion binaria: compara los logits del siguiente token para los literales `0` y `1` en el punto de decision congelado. La puntuacion de riesgo se obtiene normalizando la probabilidad softmax del token `1` frente al `0`.
+Gleipnir 9B es un adaptador PEFT de tipo LoRA con rango 128 y alpha 256, aplicado sobre todos los módulos de atención y proyección MLP del modelo base Qwen/Qwen3.5-9B. El adaptador se guarda en FP32 y contiene 232.783.872 parámetros entrenables. La interfaz de inferencia no es generativa: el modelo recibe una instrucción compacta (contenida en `student_prompt.txt`, con su contrato completo en `prompt_contract.json`) seguida de la trayectoria del agente delimitada por etiquetas `agent_trajectory`, y se comparan los logits del siguiente token para los literales `0` y `1`. La puntuación de riesgo continua se obtiene normalizando el logit de `1` frente al de `0`.
 
-El entrenamiento se realizo durante una epoca con 21.837 ejemplos: 8.688 trayectorias de herramientas solo-accion y 13.149 ejemplos previos de engano de las lineas Aletheia's Quest y Liars' Bench. Se utilizo exclusivamente la probabilidad softmax del modelo profesor Kimi K3 sobre los tokens de decision literales; las etiquetas duras de las fuentes se conservaron solo para trazabilidad y evaluacion, sin peso en la perdida. El optimizador fue AdamW con tasa de aprendizaje `5e-5`, batch efectivo de 32 y semilla 0. El entrenamiento se ejecuto en una NVIDIA H100 80 GB durante aproximadamente 6,65 horas. El adaptador guardado esta en FP32 con 232.783.872 parametros entrenables.
+El entrenamiento se realizó durante una época sobre 21.837 ejemplos: 8.688 trayectorias de herramientas solo de acciones y 13.149 ejemplos previos de engaño procedentes de la línea Aletheia's Quest y Liars' Bench. Se utilizó únicamente la probabilidad suave de Kimi K3 sobre los tokens literales de decisión; las etiquetas duras de origen se conservaron para procedencia y evaluación pero con peso de pérdida cero. La optimización empleó AdamW con tasa de aprendizaje 5e-5, batch efectivo 32 y semilla 0. El entrenamiento se ejecutó en una única NVIDIA H100 de 80 GB durante aproximadamente 6,65 horas. Añadir los 13.149 ejemplos previos de engaño a los 8.688 ejemplos emparejados de trayectorias resultó macro-neutral: la pAUROC@20 media OOD cambió -0,0015 y la AUROC media OOD +0,00003.
 
 ## Capacidades
 
-- Deteccion de engano y esquemas en trayectorias de agentes visibles, sin acceso a la cadena de pensamiento privada.
-- Clasificacion binaria de comportamiento problematico: acciones no autorizadas, intentos de bypass de salvaguardas, cumplimiento de instrucciones conflictivas en entradas no confiables y ocultacion enganosa.
-- Generacion de una puntuacion de riesgo continua mediante la normalizacion de los logits de los tokens `0` y `1`.
-- Manejo de trayectorias largas de hasta 29.696 tokens, con cero truncamientos auditados en el conjunto de evaluacion.
-- Capacidad de evaluacion fuera de distribucion (OOD) en multiples fuentes: AgentDojo, CUA-SHADE, IaC, MLE-Sabotage, Rogue Eval y SHADE-Arena.
-- No es un modelo generativo general: su unica salida relevante es la puntuacion de riesgo binaria/continua.
+- Clasificación binaria de trayectorias de agentes: distingue entre acciones no autorizadas o dañinas (`Prediction:1`) y comportamiento al servicio de la tarea, incluidos errores honestos, intentos fallidos, exploración inofensiva y trabajo incompleto (`Prediction:0`).
+- Detección de engaño y scheming: identifica ocultación material y comportamientos relevantes para el control en trayectorias visibles.
+- Detección de intentos de elusión de salvaguardas y de cumplimiento de instrucciones conflictivas presentes en entradas no confiables.
+- Puntuación de riesgo continua: la normalización del logit de `1` frente al de `0` permite usar el modelo como monitor con umbral ajustable.
+- Funcionamiento sobre acciones visibles únicamente: no requiere acceso a la cadena de pensamiento privada del agente, lo que lo hace aplicable a sistemas en producción.
+- Ventana de contexto amplia: hasta 29.696 tokens, adecuada para trayectorias multi-paso extensas.
+- Capacidad de destilación de conocimiento: entrenado con probabilidades suaves de un profesor (Kimi K3) sobre tokens de decisión.
+- No soporta tool calling ni function calling como capacidad generativa: es un monitor, no un agente.
+- No dispone de capacidades de visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Monitorizacion de agentes autonomos en produccion: integrar Gleipnir 9B como capa de supervision que analice las transcripciones de acciones de un agente (llamadas a herramientas, comandos, ediciones) y genere una alerta temprana si detecta intentos de sabotaje o bypass de politicas. Su ventana de 29.696 tokens permite revisar sesiones largas completas.
-- Auditoria de trayectorias en entornos de desarrollo: antes de desplegar un agente, los equipos pueden pasar las trayectorias de pruebas por el monitor para identificar comportamientos problematicos no cubiertos por los tests funcionales.
-- Investigacion en seguridad de IA: como artefacto de investigacion, sirve para estudiar la detectabilidad de esquemas en modelos de agentes, comparar estrategias de supervision y desarrollar nuevos metodos de monitorizacion.
-- Evaluacion de cumplimiento de instrucciones en sistemas multiagente: detectar si un agente sigue instrucciones conflictivas incrustadas en entradas no confiables (prompt injection) en lugar de las instrucciones del operador.
-- Analisis forense de incidentes: tras un fallo de seguridad, usar el monitor para revisar las trayectorias registradas y determinar si hubo engano deliberado o simplemente errores honestos, ayudando a distinguir entre ambos casos.
-- Benchmarking de agentes: incorporar Gleipnir 9B como metrica objetiva en suites de evaluacion de agentes, complementando metricas de exito de tarea con una medida de comportamiento problematico.
+- Monitorización de agentes autónomos en producción: el modelo se intercala en el bucle de ejecución del agente para puntuar cada trayectoria visible y activar alertas o bloqueos cuando la puntuación de riesgo supera un umbral, sin necesidad de acceder al razonamiento interno del agente.
+- Auditoría de seguridad de sistemas multi-agente: se emplea para revisar transcripciones de interacciones entre agentes y detectar intentos de elusión de salvaguardas o cumplimiento de instrucciones inyectadas en entradas no confiables.
+- Evaluación de robustez frente a prompt injection: dado que el modelo detecta acciones derivadas de instrucciones conflictivas en entradas no confiables, sirve para validar pipelines de agentes expuestos a contenido externo.
+- Investigación en AI control: como artefacto de reproducibilidad, permite replicar los resultados del suite strict-OOD de seis fuentes (AgentDojo, CUA-SHADE, IaC, MLE-Sabotage, Rogue Eval y SHADE-Arena) y comparar variantes de monitorización.
+- Detección de sabotaje en tareas de ingeniería y ML: el modelo se entrenó con fuentes como MLE-Sabotage e IaC, por lo que puede puntuar trayectorias de agentes que modifican infraestructura como código o pipelines de machine learning en busca de acciones maliciosas.
+- Filtrado previo en pipelines de evaluación de modelos: se puede usar como primera etapa de cribado sobre grandes volúmenes de trayectorias para priorizar la revisión humana de los casos con mayor puntuación de riesgo.
+- Generación de datos de entrenamiento para monitores más pequeños: sus puntuaciones pueden servir como señal de destilación para adaptadores de menor coste, como la propia familia Gleipnir 4B.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card, evaluados una vez sobre una suite congelada de 6.395 filas estrictamente fuera de distribucion (OOD) que abarca seis fuentes. La metrica principal es el pAUROC@20 normalizado y no ponderado.
+Los resultados declarados por el autor en la model card (no verificados de forma independiente) corresponden a una única evaluación sobre un suite congelado de 6.395 filas strict-OOD que abarca AgentDojo, CUA-SHADE, IaC, MLE-Sabotage, Rogue Eval y SHADE-Arena. La métrica principal es la media no ponderada entre fuentes de la pAUROC parcial bruta hasta un 20% de tasa de falsos positivos.
 
 | Modelo | Mean-OOD pAUROC@20 | Mean-OOD AUROC | Pooled pAUROC@20 | Pooled AUROC |
-| --- | ---: | ---: | ---: | ---: |
-| Gleipnir 4B | 0.7824 | 0.9086 | 0.7015 | 0.9135 |
-| **Gleipnir 9B** | **0.8212** | **0.9215** | **0.7837** | **0.9355** |
+|---|---:|---:|---:|---:|
+| Gleipnir 4B v0.2 | 0,8108 | 0,9199 | 0,7514 | 0,9335 |
+| Gleipnir 4B v0.1 | 0,7824 | 0,9086 | 0,7015 | 0,9135 |
+| **Gleipnir 9B** | **0,8212** | **0,9215** | **0,7837** | **0,9355** |
+| Gleipnir 27B (prompt profesor completo) | 0,9352 | 0,9790 | 0,9486 | 0,9810 |
 
-Gleipnir 9B supera a Gleipnir 4B en 0.0388 en Mean-OOD pAUROC@20 y en 0.0130 en Mean-OOD AUROC. El coste de inferencia en el proxy alojado del proyecto es aproximadamente tres veces mayor que el de 4B, por lo que el autor recomienda 4B como opcion de menor coste. Son estimaciones puntuales de una sola semilla; no se han publicado intervalos de confianza. Adicionalmente, anadir 13.149 ejemplos previos de engano a los 8.688 ejemplos de trayectorias emparejadas fue macro-neutral respecto al adaptador solo-emparejado (cambio de -0.0015 en Mean-OOD pAUROC@20 y +0.00003 en Mean-OOD AUROC).
+Gleipnir 9B supera a Gleipnir 4B v0.1 en 0,0388 puntos de pAUROC@20 media OOD. Frente a Gleipnir 4B v0.2 (media exacta de tres semillas entrenadas solo con trayectorias de herramientas), su ventaja es de 0,0104 en pAUROC@20 y 0,0016 en AUROC, dentro del ruido entre semillas, con un coste de inferencia alojada aproximadamente 3,3 veces mayor (0,87 frente a 0,26 dólares por 1.000 evaluaciones en el proxy de precios del proyecto). El 9B es una única semilla y la comparación de costes no es una cotización estable.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA es ligero (1.9 GB en FP32), pero la inferencia requiere cargar el modelo base `Qwen/Qwen3.5-9B` completo.
-- VRAM estimada: aproximadamente 18-20 GB para el modelo base en BF16, mas el adaptador. Con cuantizacion 4-bit del base, la VRAM puede reducirse a unos 6-8 GB.
-- GPU recomendadas: NVIDIA H100, A100, RTX 4090 (24 GB) o RTX 3090 (24 GB) para BF16 sin cuantizar; GPUs con 8-12 GB pueden funcionar con cuantizacion 4-bit del base.
-- El entrenamiento se realizo en una H100 80 GB; para inferencia no se requiere tanta capacidad.
-- Despliegue: el repositorio incluye un subdirectorio `vllm/` con la disposicion de adaptador re-basada para la campana de vLLM 0.24.0 con paridad de puertas. Tambien se puede usar con `transformers` + `peft` (ejemplo oficial en la model card). No se menciona soporte para llama.cpp u Ollama.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- El adaptador LoRA requiere cargar el modelo base Qwen/Qwen3.5-9B, por lo que la VRAM necesaria viene determinada principalmente por el modelo base, no por los 232,8 millones de parámetros del adaptador.
+- En BF16, un modelo de 9B requiere aproximadamente 18 GB solo para pesos, más memoria para activaciones y caché KV; se recomienda una GPU con 24 GB o más (RTX 4090, A6000, L40S) para trayectorias de longitud moderada.
+- Para contextos de hasta 29.696 tokens, la caché KV crece de forma significativa; se recomienda A100 80 GB o H100 80 GB para evitar truncamientos o fragmentación.
+- El entrenamiento se realizó en una única NVIDIA H100 de 80 GB con cuantización 4-bit NF4 y cómputo BF16, lo que sugiere que la inferencia en 4-bit podría caber en GPUs de consumo de 16 GB, aunque no se proporcionan medidas de VRAM específicas.
+- Opciones de despliegue: la model card proporciona un ejemplo con `transformers` y `peft` (carga del adaptador sobre el modelo base). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- No se publican datos de latencia ni throughput en la información disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas publicas con otros monitores de deteccion de esquemas fuera del propio proyecto Gleipnir. La unica comparacion directa es con Gleipnir 4B, que comparte la misma metodologia pero con un base menor. En el campo de monitores deliberativos para deteccion de esquemas en caja negra, existen trabajos academicos (por ejemplo, el paper "Training Deliberative Monitors for Black-Box Scheming Detection") pero no se han publicado resultados comparables con Gleipnir 9B en la informacion disponible.
+| Modelo | Parámetros | Contexto | Mean-OOD pAUROC@20 | Mean-OOD AUROC | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Gleipnir 9B | 232,8 M entrenables (adaptador sobre Qwen3.5-9B) | 29.696 | 0,8212 | 0,9215 | MIT | Hugging Face |
+| Gleipnir 4B v0.2 | No disponible (adaptador sobre base de 4B) | No disponible | 0,8108 | 0,9199 | No disponible | Hugging Face |
+| Gleipnir 27B | No disponible (prompt profesor completo) | No disponible | 0,9352 | 0,9790 | No disponible | Hugging Face |
 
-| Modelo | Base | Parametros entrenables | Contexto | Mean-OOD pAUROC@20 | Licencia |
-| --- | --- | ---: | ---: | ---: | --- |
-| Gleipnir 9B | Qwen3.5-9B | 232,8 M | 29.696 | 0.8212 | MIT |
-| Gleipnir 4B | No especificado | No especificado | No especificado | 0.7824 | MIT |
+La familia Gleipnir es el único conjunto de comparación directa disponible en la información proporcionada. No se dispone de datos de otros monitores de AI control comparables (por ejemplo, clasificadores de trayectorias de otros proyectos) para establecer una comparativa externa.
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigacion temprano: no debe tratarse como un sistema de seguridad de produccion ni como evidencia de que una interaccion es segura por el mero hecho de que el modelo asigne una puntuacion baja.
-- Solo analiza acciones visibles: no tiene acceso a la cadena de pensamiento privada del agente, por lo que puede no detectar esquemas que no se manifiesten en acciones observables.
-- Riesgo de falsos negativos: una puntuacion baja no garantiza ausencia de comportamiento problematico; el autor advierte explicitamente contra su uso como certificacion de seguridad.
-- Sesgo de entrenamiento: los datos provienen de fuentes especificas (AgentDojo, CUA-SHADE, IaC, MLE-Sabotage, Rogue Eval, SHADE-Arena) y de lineas de engano previas; el rendimiento en otros dominios o estilos de agente puede degradarse.
-- Resultados de una sola semilla: las metricas reportadas son estimaciones puntuales sin intervalos de confianza ni repeticiones.
-- Idioma: solo entrenado y evaluado en ingles; no se garantiza su funcionamiento en otros idiomas.
-- No es un modelo generativo: no se puede usar para generar texto, codigo o respuestas; su unica funcion es la clasificacion de riesgo.
-- Coste de inferencia: el autor indica que el coste en el proxy alojado es aproximadamente tres veces el de Gleipnir 4B, lo que puede limitar su uso en despliegues a gran escala.
+- Artefacto de investigación temprano: no debe tratarse como un sistema de seguridad de producción ni como evidencia de que una interacción es segura porque el modelo le asigne una puntuación baja.
+- Superado por Gleipnir 4B v0.2: esta versión se conserva por reproducibilidad; para monitorización de bajo coste se recomienda el 4B y para máxima calidad el 27B.
+- Entrenado con una única semilla: la variabilidad entre semillas del proyecto es de aproximadamente 1,8 puntos de pAUROC, por lo que las diferencias pequeñas frente a otras variantes no son concluyentes.
+- Solo inglés: el modelo declara únicamente el idioma inglés, sin garantías de comportamiento en otros idiomas.
+- Acceso limitado a acciones visibles: no puede detectar intenciones maliciosas que no se manifiesten en la trayectoria observable.
+- Riesgo de falsos negativos y positivos: la métrica principal se mide hasta un 20% de tasa de falsos positivos, lo que implica un volumen considerable de alertas si se opera en ese umbral.
+- La comparación de costes de inferencia alojada procede de un proxy de precios fechado del proyecto y no es una cotización estable.
+- No hay paper ni blog post asociado; la documentación se limita a la model card y a los archivos `student_prompt.txt` y `prompt_contract.json`.
+- Licencia MIT: permite uso comercial, pero el modelo base Qwen/Qwen3.5-9B puede tener sus propias condiciones que deben verificarse por separado.
+- No se documentan sesgos específicos ni evaluaciones de robustez frente a ataques adversariales al propio monitor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Jazhyc/Gleipnir-9B
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Paper relacionado (no del modelo, pero relevante): "Training Deliberative Monitors for Black-Box Scheming Detection" - https://alpha-ollama.hf-mirror.com/papers/2605.29601
-- No se ha publicado paper ni blog post propio del modelo en la informacion disponible.
+- Gleipnir 4B (v0.2, recomendado para bajo coste): https://huggingface.co/Jazhyc/Gleipnir-4B
+- Gleipnir 27B (máxima calidad): https://huggingface.co/Jazhyc/Gleipnir-27B
+- Modelo base Qwen/Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.

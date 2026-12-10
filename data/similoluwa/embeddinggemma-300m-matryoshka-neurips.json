@@ -1,0 +1,356 @@
+{
+  "schema": 2,
+  "id": "Similoluwa/embeddinggemma-300m-matryoshka-neurips",
+  "slug": "similoluwa-embeddinggemma-300m-matryoshka-neurips",
+  "author": "Similoluwa",
+  "url": "https://huggingface.co/Similoluwa/embeddinggemma-300m-matryoshka-neurips",
+  "created_at": "2026-12-09T21:17:42.000Z",
+  "updated_at": "2026-12-09T21:18:35.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": "sentence-similarity",
+  "library": "sentence-transformers",
+  "languages": [],
+  "tags": [
+    "sentence-transformers",
+    "safetensors",
+    "gemma3_text",
+    "sentence-similarity",
+    "feature-extraction",
+    "dense",
+    "generated_from_trainer",
+    "dataset_size:4537",
+    "loss:MatryoshkaContrastiveLoss",
+    "arxiv:1908.10084",
+    "base_model:google/embeddinggemma-300m",
+    "base_model:finetune:google/embeddinggemma-300m",
+    "license:gemma",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 302863104,
+  "parameters_human": "302.9M",
+  "storage_bytes": 1263745877,
+  "storage_human": "1.3 GB",
+  "context_length": null,
+  "base_model": "google/embeddinggemma-300m",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoSciFact 768",
+      "metric": "Cosine Accuracy@1",
+      "value": 0.68
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoSciFact 768",
+      "metric": "Cosine Accuracy@3",
+      "value": 0.74
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoSciFact 768",
+      "metric": "Cosine Accuracy@5",
+      "value": 0.84
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoSciFact 768",
+      "metric": "Cosine Accuracy@10",
+      "value": 0.88
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoSciFact 768",
+      "metric": "Cosine Precision@1",
+      "value": 0.68
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoSciFact 768",
+      "metric": "Cosine Precision@3",
+      "value": 0.26666666666666666
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoSciFact 768",
+      "metric": "Cosine Precision@5",
+      "value": 0.18799999999999997
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoSciFact 768",
+      "metric": "Cosine Precision@10",
+      "value": 0.09799999999999998
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoSciFact 768",
+      "metric": "Cosine Recall@1",
+      "value": 0.645
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoSciFact 768",
+      "metric": "Cosine Recall@3",
+      "value": 0.72
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoSciFact 768",
+      "metric": "Cosine Recall@5",
+      "value": 0.83
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoSciFact 768",
+      "metric": "Cosine Recall@10",
+      "value": 0.87
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoSciFact 768",
+      "metric": "Cosine Ndcg@10",
+      "value": 0.7661715048139165
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoSciFact 768",
+      "metric": "Cosine Mrr@10",
+      "value": 0.74
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoSciFact 768",
+      "metric": "Cosine Map@100",
+      "value": 0.7355282259544866
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoSCIDOCS 768",
+      "metric": "Cosine Accuracy@1",
+      "value": 0.42
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoSCIDOCS 768",
+      "metric": "Cosine Accuracy@3",
+      "value": 0.74
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoSCIDOCS 768",
+      "metric": "Cosine Accuracy@5",
+      "value": 0.82
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoSCIDOCS 768",
+      "metric": "Cosine Accuracy@10",
+      "value": 0.86
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoSCIDOCS 768",
+      "metric": "Cosine Precision@1",
+      "value": 0.42
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoSCIDOCS 768",
+      "metric": "Cosine Precision@3",
+      "value": 0.3733333333333333
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoSCIDOCS 768",
+      "metric": "Cosine Precision@5",
+      "value": 0.3
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoSCIDOCS 768",
+      "metric": "Cosine Precision@10",
+      "value": 0.18999999999999997
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoSCIDOCS 768",
+      "metric": "Cosine Recall@1",
+      "value": 0.087
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoSCIDOCS 768",
+      "metric": "Cosine Recall@3",
+      "value": 0.23066666666666663
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoSCIDOCS 768",
+      "metric": "Cosine Recall@5",
+      "value": 0.30766666666666664
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoSCIDOCS 768",
+      "metric": "Cosine Recall@10",
+      "value": 0.3896666666666666
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoSCIDOCS 768",
+      "metric": "Cosine Ndcg@10",
+      "value": 0.3822254170840246
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoSCIDOCS 768",
+      "metric": "Cosine Mrr@10",
+      "value": 0.5836666666666666
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoSCIDOCS 768",
+      "metric": "Cosine Map@100",
+      "value": 0.29740797294286797
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoNFCorpus 768",
+      "metric": "Cosine Accuracy@1",
+      "value": 0.48
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoNFCorpus 768",
+      "metric": "Cosine Accuracy@3",
+      "value": 0.56
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoNFCorpus 768",
+      "metric": "Cosine Accuracy@5",
+      "value": 0.62
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoNFCorpus 768",
+      "metric": "Cosine Accuracy@10",
+      "value": 0.76
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoNFCorpus 768",
+      "metric": "Cosine Precision@1",
+      "value": 0.48
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoNFCorpus 768",
+      "metric": "Cosine Precision@3",
+      "value": 0.39333333333333337
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoNFCorpus 768",
+      "metric": "Cosine Precision@5",
+      "value": 0.364
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoNFCorpus 768",
+      "metric": "Cosine Precision@10",
+      "value": 0.32
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoNFCorpus 768",
+      "metric": "Cosine Recall@1",
+      "value": 0.03571891098332047
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoNFCorpus 768",
+      "metric": "Cosine Recall@3",
+      "value": 0.06125719582436196
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoNFCorpus 768",
+      "metric": "Cosine Recall@5",
+      "value": 0.08290614055901752
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoNFCorpus 768",
+      "metric": "Cosine Recall@10",
+      "value": 0.14095681532434365
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoNFCorpus 768",
+      "metric": "Cosine Ndcg@10",
+      "value": 0.3667085184137242
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoNFCorpus 768",
+      "metric": "Cosine Mrr@10",
+      "value": 0.5497460317460318
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoNFCorpus 768",
+      "metric": "Cosine Map@100",
+      "value": 0.1583458235298021
+    },
+    {
+      "task": "Nano BEIR",
+      "dataset": "NanoBEIR mean 768",
+      "metric": "Cosine Accuracy@1",
+      "value": 0.5266666666666667
+    },
+    {
+      "task": "Nano BEIR",
+      "dataset": "NanoBEIR mean 768",
+      "metric": "Cosine Accuracy@3",
+      "value": 0.68
+    },
+    {
+      "task": "Nano BEIR",
+      "dataset": "NanoBEIR mean 768",
+      "metric": "Cosine Accuracy@5",
+      "value": 0.7599999999999999
+    },
+    {
+      "task": "Nano BEIR",
+      "dataset": "NanoBEIR mean 768",
+      "metric": "Cosine Accuracy@10",
+      "value": 0.8333333333333334
+    },
+    {
+      "task": "Nano BEIR",
+      "dataset": "NanoBEIR mean 768",
+      "metric": "Cosine Precision@1",
+      "value": 0.5266666666666667
+    }
+  ],
+  "sources": []
+}

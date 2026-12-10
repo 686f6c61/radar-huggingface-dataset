@@ -2,124 +2,112 @@
 
 ## Resumen
 
-Troer Max v3 es un adaptador LoRA de traducción automática para el par bretón-francés y gallo-francés, desarrollado por Synapsr dentro de su familia de modelos de traducción Troer. Se construye sobre el checkpoint base `google/translategemma-12b-it`, un modelo de 12 000 millones de parámetros, y se distribuye como adaptador PEFT de 587,9 MB con rango 32 sobre las 48 capas del transformer base. El modelo aborda un problema clásico de las lenguas minorizadas: la escasez de sistemas de traducción de calidad para el bretón (con sus variantes peurunvan, KLT oral y vannetais/gwenedeg) y para el gallo, idiomas con escasa representación en los traductores comerciales.
+Troer Max v3 es un adaptador PEFT (LoRA/QLoRA) sobre el modelo base `google/translategemma-12b-it`, desarrollado por Synapsr para traducción automática entre bretón (incluyendo la variedad gwenedeg/vannetais), galó y francés. Resuelve un nicho especialmente desatendido por los sistemas comerciales: la traducción de lenguas celtas minoritarias de Bretaña, un par de idiomas que Google Translate, DeepL o NLLB-200 no cubren o cubren de forma deficiente. El modelo se distribuye como adaptador de 589 MB sobre un transformer de 12.000 millones de parámetros, lo que permite ajustar el comportamiento del modelo base sin necesidad de reentrenar ni redistribuir los pesos completos.
 
-La relevancia actual del modelo radica en que declara superar a herramientas ampliamente usadas en Bretaña, como el Portail Numérique OPAB y Google Translate, en la suite auditada BrezhBench v1, manteniendo una ejecución completamente local y sin dependencia de servicios en la nube. El adaptador se presenta como compatible con `transformers`, `peft` y `vLLM`, lo que permite desplegarlo en infraestructura propia.
+La relevancia del modelo radica en su enfoque de evaluación auditable: el autor publica resultados sobre un conjunto propio (BrezhBench v1) con supuesta ausencia de filtración de datos de entrenamiento, e incluye métricas por dialecto (peurunvan, gwenedeg, galó) y por fenómeno lingüístico (mutaciones consonánticas, sintaxis, terminología). Esto lo hace útil como referencia para investigadores que trabajan con lenguas de bajos recursos y quieren comparar contra sistemas propietarios.
 
-La ficha se basa exclusivamente en la información publicada en Hugging Face por el autor; los resultados de benchmarks proceden de la model card y no han sido verificados de forma independiente (el propio model-index los marca como `verified: false`).
+No obstante, conviene señalar que esta versión está marcada por el propio autor como legacy/archivada, y que recomienda versiones posteriores (v0.5, pro-v0.2, mini-v0.2). Los datos de benchmarks son declarados por el autor y no están verificados de forma independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (QLoRA) sobre transformer decoder-only TranslateGemma-12B-IT |
-| Parametros totales | 12 000 millones (modelo base); 136,9 millones entrenables en el adaptador |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; el base admite las cuantizaciones habituales de Transformers/vLLM, no detalladas) |
-| Idiomas soportados | Bretón (peurunvan, KLT oral, gwenedeg/vannetais) y gallo, con francés como par |
-| Licencia | Gemma (licencia de Google asociada al modelo base) |
-| Formato de pesos | PEFT LoRA en safetensors (paquete de 587,9 MB) |
-| Rango LoRA | 32 (alpha 64), aplicado a las 48 capas |
-| Modelo base | `google/translategemma-12b-it` |
-| Libreria | `peft` |
-| Tamano del repositorio | 0,6 GB |
+| Arquitectura | Transformer decoder-only (Gemma 3) con adaptador PEFT LoRA/QLoRA |
+| Parametros totales | 12.000 millones (modelo base `google/translategemma-12b-it`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (repo en safetensors; el adaptador no especifica cuantizaciones publicadas) |
+| Idiomas soportados | bretón (br), gwenedeg/vannetais, galó (gallo), francés (fr) |
+| Licencia | gemma (Gemma Terms of Use) |
+| Formato de pesos | safetensors (adaptador PEFT) |
+| Tamano del repositorio | 0,6 GB (589 MB) |
+| Libreria | peft |
+| Pipeline | translation |
 
 ## Arquitectura y entrenamiento
 
-El modelo no es un transformer entrenado desde cero, sino un adaptador de bajo rango (LoRA) inyectado en las 48 capas del checkpoint `google/translategemma-12b-it`. El autor indica un rango de 32 con alpha 64 y 136,9 millones de parámetros entrenables, lo que supone una fracción muy pequena del total de 12 000 millones del base. La técnica declarada es QLoRA, es decir, el ajuste se realiza sobre una versión cuantizada del modelo base para reducir requisitos de memoria durante el entrenamiento.
+El modelo es un adaptador PEFT (LoRA/QLoRA) montado sobre `google/translategemma-12b-it`, un transformer decoder-only de la familia Gemma 3 especializado en traducción. El adaptador no modifica los pesos base: se aplica en tiempo de inferencia sobre el modelo de 12B, lo que reduce el coste de almacenamiento (589 MB frente a decenas de GB del modelo completo) y permite combinar el conocimiento multilingüe del base con el ajuste específico para bretón y galó.
 
-No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición exacta del corpus, ni si se aplicaron fases de RLHF o DPO. La model card menciona el uso de una "base de conocimiento" (KB) opcional en algunos modos de evaluación, y reporta una mejora "zero-KB" respecto a Troer Max v2 de 32,14 a 48,36 chrF++, lo que sugiere que parte del rendimiento previo dependía de recursos externos y que la v3 mejora la traducción standalone. Tampoco se especifican innovaciones de decodificación (especulativa, atención lineal, etc.).
+El autor menciona el uso de un corpus propio denominado "Mega-Corpus v6" (590.449 filas según la model card) y una auditoría de filtración ("LeakageFirewall") para garantizar que los conjuntos de evaluación no solapan con el entrenamiento. No se detallan en la información disponible el número exacto de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF/DPO. La model card cita variantes dialectales (peurunvan estándar, gwenedeg, KLT oral) y un conjunto de evaluación propio, BrezhBench v1, con 48 ítems en 6 pistas.
 
 ## Capacidades
 
-- Traducción automática bidireccional bretón-francés y gallo-francés.
-- Cobertura de variantes del bretón: peurunvan (estándar), KLT oral (radio) y gwenedeg/vannetais.
-- Manejo de mutaciones consonánticas y sintaxis bretona, con una puntuación declarada de fidelidad gramatical simbólica del 99,16.
-- Traducción de terminología y topónimos (track específico con chrF++ 73,57).
-- Ejecución local y offline, sin dependencia de API en la nube.
-- Compatibilidad con `transformers`, `peft` y `vLLM` para servir el modelo.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito; el modelo se presenta como especializado en traducción.
+- Traducción automática bidireccional bretón ↔ francés (BR→FR y FR→BR).
+- Traducción de la variedad gwenedeg/vannetais y del galó (Haute-Bretagne) hacia y desde francés.
+- Manejo de fenómenos morfológicos del bretón: mutaciones consonánticas y sintaxis (chrF++ de 81,52 en la pista específica).
+- Traducción de terminología y topónimos (chrF++ de 73,57 en esa pista).
+- Cobertura de registro oral/radio en la norma KLT (chrF++ de 62,86).
+- Capacidad multilingüe heredada del modelo base Gemma 3 (no evaluada en esta ficha).
+- No se documenta soporte de tool calling, agentes, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Traducción de documentación administrativa y pública: el adaptador puede integrarse en flujos de publicación bilingüe bretón-francés para ayuntamientos y organismos, aprovechando su cobertura de terminología y topónimos (track con 73,57 chrF++).
-- Localización de sitios web y aplicaciones: al ejecutarse localmente con `vLLM`, permite traducir contenido dinámico sin enviar datos a servicios externos, relevante para administraciones con requisitos de soberanía del dato.
-- Subtitulado y transcripción de medios audiovisuales en bretón oral: el track "Oral Radio / KLT" (62,86 chrF++) sugiere utilidad para normalizar y traducir contenido radiofónico.
-- Preservación y edición de textos en vannetais: aunque el rendimiento es más bajo en gwenedeg (42,54 chrF++), sigue siendo una de las pocas opciones abiertas para esta variante, útil en proyectos de documentación dialectal.
-- Traducción de contenido en gallo: al no estar soportado por OPAB, Google Translate ni DeepL, el modelo cubre un hueco para medios locales y asociaciones de Haute-Bretagne (41,38 chrF++ en gallo).
-- Investigación lingüística y evaluación de MT para lenguas celtas: el adaptador y la suite BrezhBench permiten reproducir experimentos y comparar variantes dialectales en entornos controlados.
-- Herramientas de escritorio o móvil con asistencia a la traducción: el paquete de 587,9 MB sobre un base de 12B puede desplegarse en estaciones de trabajo con GPU, no en móvil (para ese caso el autor remite a Troer Mini v2 de 484M).
+- Traducción de documentación administrativa bretona: el adaptador puede convertir textos institucionales (formularios, avisos) del bretón al francés y viceversa, con especial rendimiento en la pista de terminología y topónimos (chrF++ 73,57), útil para oficinas públicas de Bretaña.
+- Localización de contenidos web y medios digitales: traducción de artículos y notas de prensa en bretón estándar (peurunvan) al francés, donde el modelo alcanza chrF++ 71,66, adecuado para redacciones que publican en ambas lenguas.
+- Subtitulado y transcripción de radio en bretón KLT: la pista de registro oral/radio (chrF++ 62,86) sugiere utilidad para traducir entrevistas y programas de radio, aunque con revisión humana por la variabilidad oral.
+- Preservación y estudio del galó: al ser uno de los pocos sistemas que cubre galó (chrF++ 41,38), sirve para digitalizar y traducir corpus de Haute-Bretagne, un caso de uso académico y patrimonial.
+- Investigación en lenguas de bajos recursos: el adaptador y su suite BrezhBench permiten reproducir experimentos de ajuste LoRA sobre Gemma 3 para pares lingüísticos minoritarios, con métricas por dialecto y por fenómeno gramatical.
+- Traducción asistida para hablantes de gwenedeg: aunque el rendimiento es menor (chrF++ 42,54), el modelo puede emplearse como borrador en herramientas CAT para traductores de la variedad vannetais, con postedición humana.
+- Integración en pipelines de traducción con `peft` + Transformers o vLLM: al ser un adaptador ligero, puede servirse junto al modelo base en infraestructura existente sin duplicar almacenamiento.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en BrezhBench v1 (48 ítems, 6 tracks, sin fuga de datos); marcados como no verificados en el model-index.
+Resultados declarados por el autor sobre BrezhBench v1 (48 ítems, 6 pistas, supuestamente sin filtración). No verificados de forma independiente.
 
 | Metrica | Valor |
 |---|---|
-| chrF++ global (6 tracks, 48 items) | 61,91 |
-| BLEU global | 40,95 |
-| Fidelidad gramatical simbolica | 99,16 |
-| chrF++ solo breton (40 items) | 65,68 |
-| chrF++ peurunvan (estandar) | 71,66 |
+| chrF++ global (6 pistas, 48 ítems) | 61,91 |
+| BLEU global (6 pistas, 48 ítems) | 40,95 |
+| Fidelidad gramatical simbólica | 99,16 |
+| chrF++ solo bretón (40 ítems) | 65,68 |
+| chrF++ peurunvan (estándar) | 71,66 |
 | chrF++ mutaciones y sintaxis | 81,52 |
-| chrF++ radio oral / KLT | 62,86 |
-| chrF++ vannetais (gwenedeg) | 42,54 |
-| chrF++ terminologia y toponimos | 73,57 |
-| chrF++ gallo | 41,38 |
+| chrF++ oral/radio (KLT) | 62,86 |
+| chrF++ gwenedeg/vannetais | 42,54 |
+| chrF++ terminología y topónimos | 73,57 |
+| chrF++ galó (Haute-Bretagne) | 41,38 |
 
-Comparativa declarada por el autor frente a otras soluciones (misma suite de 48 ítems):
-
-| Solucion | Global 48 (chrF++) | Breton 40 | BR→FR | FR→BR | Gallo |
-|---|---:|---:|---:|---:|---:|
-| Troer Max v3 (Peak) | 61,91 | 65,68 | 71,4 | 63,2 | 41,4 |
-| Troer Max v3 (Fast) | 60,09 | 63,91 | 71,4 | 60,7 | 39,2 |
-| Portail OPAB (ed. 2026) | 54,29 | 62,11 | 54,8 | 65,4 | N/A |
-| Google Translate | 50,09 | 57,30 | 45,7 | 62,4 | N/A |
-| Troer Mini v2 (484M) | 48,44 | 52,46 | 67,4 | 45,7 | 26,5 |
-| lgrobol M2M-100 418M | 30,08 | 31,61 | 69,6 | — | N/A |
-| TranslateGemma-12B (base) | 30,02 | 30,31 | 32,6 | 29,3 | 28,4 |
-| Google MADLAD-400 3B | 26,73 | 26,65 | 29,7 | 25,2 | N/A |
-| Apertium | 12,63 | 14,71 | 39,6 | — | N/A |
+La model card incluye además una comparativa del autor contra sistemas como Portail OPAB, Google Translate, Apertium, MADLAD-400 3B y TranslateGemma-12B base, pero esos datos corresponden a otras versiones (v0.4, v0.5, pro, mini) y no a esta v3, por lo que no se reproducen aquí como resultados de este modelo.
 
 ## Requisitos de hardware
 
-- El adaptador ocupa 587,9 MB, pero requiere cargar el modelo base `google/translategemma-12b-it` (12B parámetros) para inferencia.
-- En precisión de 16 bits, el base necesita aproximadamente 24 GB de VRAM, además del adaptador; en cuantización de 8 bits, en torno a 13-14 GB; en 4 bits, alrededor de 7-8 GB (estimaciones estándar para un modelo de 12B, no publicadas por el autor).
-- GPU recomendadas: A100 40/80 GB o H100 para servicio de alta concurrencia con `vLLM`; RTX 4090 (24 GB) para 16 bits en una sola GPU; GPU consumer de 8-12 GB solo con cuantización de 4 u 8 bits.
-- Cabe en GPU consumer (RTX 4090, 3090, 4080) si se cuantiza; no cabe en portátiles sin GPU dedicada.
-- Opciones de despliegue: `transformers` + `peft`, `vLLM` (soportado según el autor), y previsiblemente `llama.cpp`/Ollama mediante conversión a GGUF (no documentado por el autor).
+- El adaptador ocupa 589 MB, pero requiere cargar el modelo base `google/translategemma-12b-it` (12B parámetros) para inferencia.
+- VRAM estimada para el modelo base en FP16: aproximadamente 24 GB; en cuantización de 8 bits, en torno a 12-14 GB; en 4 bits, alrededor de 7-9 GB (estimaciones orientativas, no publicadas por el autor).
+- GPU recomendadas: A100 40/80 GB, H100, L40S para FP16 sin cuantizar; RTX 4090 (24 GB) para FP16 ajustado o 8 bits; RTX 3090/4080 para cuantización 4 bits.
+- Cabe en GPU de consumo (RTX 4090, 3090) si se cuantiza el modelo base; en FP16 completo requiere GPU profesional.
+- Opciones de despliegue: PEFT + Transformers (según la model card), vLLM (citado en los badges), llama.cpp/Ollama solo si se convierte el modelo base a GGUF y se fusiona el adaptador.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (chrF++ global 48) | Licencia | Disponibilidad |
-|---|---|---|---:|---|---|
-| Synapsr Troer Max v3 | 12B (LoRA 136,9M) | No disponible | 61,91 | Gemma | Hugging Face, adaptador PEFT |
-| Google Translate | Propietario | No disponible | 50,09 | Propietaria | API en la nube |
-| Portail OPAB (ed. 2026) | No disponible | No disponible | 54,29 | No disponible | Servicio web |
-| Troer Mini v2 | 484M | No disponible | 48,44 | MIT | Hugging Face |
-| lgrobol M2M-100 418M | 418M | No disponible | 30,08 (solo BR→FR) | No disponible | Hugging Face |
-| Google MADLAD-400 3B | 3B | No disponible | 26,73 | No disponible | Hugging Face |
+| Modelo | Parametros | Cobertura | chrF++ global (BrezhBench 48) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Troer Max v3 (este) | 12B (adaptador) | BR, gwenedeg, galó ↔ FR | 61,91 | gemma | Hugging Face |
+| Google MADLAD-400 3B | 3B | BR↔FR, sin galó | 26,73 (según autor) | Apache 2.0 (MADLAD) | Hugging Face |
+| lgrobol/m2m100_418M_br_fr | 418M | solo BR→FR | 30,08 (según autor) | no disponible | Hugging Face |
+| TranslateGemma-12B base | 12B | multilingüe, zero-shot BR | 30,02 (según autor) | gemma | Hugging Face |
+| Apertium (reglas) | N/A | solo BR→FR | 12,63 (según autor) | open source | Apertium |
 
-Los datos de rendimiento de las alternativas son los declarados por el autor de Troer Max v3 y no se han verificado de forma independiente.
+Los valores de los competidores proceden de la comparativa del propio autor y no han sido verificados de forma independiente; deben tomarse con cautela.
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks están marcados como `verified: false` en el model-index; proceden del propio autor y no de una evaluación independiente.
-- El rendimiento en gallo (41,38 chrF++) y en vannetais (42,54 chrF++) es notablemente inferior al del bretón estándar (71,66), por lo que su uso en producción para esas variantes debe validarse con revisión humana.
-- No se documentan sesgos específicos, pero al derivar de un modelo base de propósito general puede heredar sesgos del corpus de TranslateGemma.
-- Riesgo de alucinación en terminología especializada o nombres propios no cubiertos por el entrenamiento; el track de topónimos obtiene 73,57 chrF++, lo que indica margen de error.
-- La licencia es la de Gemma, con las restricciones de uso comercial que impone Google al modelo base; conviene revisar los términos antes de un despliegue comercial.
-- No se especifica la longitud de contexto soportada, lo que limita la planificación de documentos largos.
-- El modelo está especializado en traducción bretón/gallo-francés; no debe esperarse un comportamiento generalista ni capacidades de agente o tool calling.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica una adopción aún muy limitada y escasa validación por la comunidad.
+- Versión legacy/archivada: el autor recomienda migrar a troer-max-v0.5, troer-pro-v0.2 o troer-mini-v0.2 para mejor precisión y compatibilidad.
+- Benchmarks declarados por el autor y marcados como no verificados (`verified: false`); no hay evaluación independiente publicada en la información disponible.
+- Rendimiento notablemente inferior en gwenedeg (chrF++ 42,54) y galó (chrF++ 41,38) frente al bretón estándar (71,66); no apto para producción sin revisión humana en esas variedades.
+- Riesgo de alucinación inherente a los modelos generativos de traducción, especialmente en terminología especializada y textos largos.
+- Licencia Gemma: el uso comercial está sujeto a los Gemma Terms of Use, que imponen restricciones y obligaciones de atribución; revisar antes de desplegar.
+- Longitud de contexto no documentada en la información disponible; puede limitar la traducción de documentos extensos sin segmentación.
+- El adaptador requiere el modelo base `google/translategemma-12b-it`, lo que condiciona el despliegue (no es autónomo).
+- Sesgos lingüísticos posibles hacia la norma peurunvan y el registro escrito, con menor cobertura de variantes orales y dialectales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Synapsr/troer-max-v3
 - Modelo base: https://huggingface.co/google/translategemma-12b-it
+- Versión recomendada v0.5: https://huggingface.co/Synapsr/troer-max-v0.5
+- Versión pro v0.2: https://huggingface.co/Synapsr/troer-pro-v0.2
+- Versión mini v0.2: https://huggingface.co/Synapsr/troer-mini-v0.2
 - Perfil del autor: https://huggingface.co/Synapsr
-- Repositorio de evaluación citado en la model card: `eval/benchmark_competitors_48.json` (dentro del repositorio del modelo)
-- Portail Numérique OPAB: https://niverel.brezhoneg.bzh
-- No se han encontrado en la información proporcionada enlaces a papers, blogs o demos adicionales.
+- Dataset BOUQuET: https://huggingface.co/datasets/facebook/bouquet
+- Modelo M2M-100 bretón-francés: https://huggingface.co/lgrobol/m2m100_418M_br_fr

@@ -2,117 +2,123 @@
 
 ## Resumen
 
-Troer Mini v2 es un modelo de traducción automática neuronal especializado en bretón (en sus variedades peurunvan, oral KLT y vannetais o gwenedeg) y galó, en ambas direcciones con el francés. Lo desarrolla Synapsr, un proyecto centrado en tecnologías lingüísticas para lenguas celtas, y se publica bajo licencia MIT. El modelo parte de `lgrobol/m2m100_418M_br_fr` (a su vez derivado de `facebook/m2m100_418M`) y se afina en parámetros completos para cubrir un hueco que los traductores comerciales no atienden: el galó no está soportado por Google Translate, DeepL ni NLLB-200.
+Troer Mini v0.2 es un modelo de traducción automática neuronal especializado en las lenguas celtas de Bretaña: bretón (en sus variedades peurunvan, KLT y gwenedeg/vannetais) y galó, en ambas direcciones con el francés. Lo desarrolla Synapsr, un proyecto centrado en traducción automática para lenguas minoritarias, y se presenta como la versión de producción recomendada (v0.2.3) de su familia Troer. El modelo parte de `facebook/m2m100_418M`, afinado posteriormente por `lgrobol/m2m100_418M_br_fr`, y sobre esa base Synapsr aplica un ajuste fino completo con preferencias (CPO) orientado a fidelidad gramatical y dialectal.
 
-Arquitectónicamente es un encoder-decoder M2M-100 de 483.906.560 parámetros (aproximadamente 484M), con formato de pesos safetensors y compatible con `M2M100ForConditionalGeneration` de Transformers. Su propuesta diferencial es el control explícito de variedad dialectal mediante etiquetas en la cadena de entrada (`[BR]`, `[BR-ORAL]`, `[BR-GWEN]`, `[GALO]`, `[FR]`) y la condicionalidad mediante glosario en línea.
+Con 483,9 millones de parámetros y un paquete de unos 976 MB, el modelo está pensado para inferencia rápida en CPU y GPU de consumo, con licencia MIT completa. Su relevancia radica en cubrir un hueco que los traductores comerciales no atienden: Google Translate y DeepL no soportan galó, y NLLB-200 no cubre estas lenguas. Troer Mini compite directamente con el modelo base de lgrobol y con alternativas mucho más grandes, obteniendo métricas superiores en la suite auditada BrezhBench v1 y en el benchmark internacional BOUQuET.
 
-Es relevante ahora porque demuestra que un modelo de menos de 500M de parámetros puede superar a sistemas comerciales y a modelos abiertos mucho mayores en una tarea de nicho, con un coste de inferencia de 0,04 s por frase en GPU y ejecución en tiempo real en CPU. El autor declara un salto de +18,0 chrF++ y triple BLEU respecto a la versión v1 del mismo modelo.
+La propuesta es, por tanto, un traductor pequeño, local y de código abierto, con soporte explícito de dialectos y de una lengua sin tradición en sistemas comerciales, adecuado para despliegues institucionales, editoriales y de investigación en Bretaña.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | M2M-100 encoder-decoder (transformer seq2seq) |
+| Arquitectura | Transformer encoder-decoder (seq2seq), basada en M2M-100 |
 | Parametros totales | 483.906.560 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | bretón (peurunvan, oral KLT, vannetais/gwenedeg) y galó, bidireccional con francés |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible; el autor menciona ejecucion en CPU y formato safetensors |
+| Idiomas soportados | bretón (peurunvan, KLT, gwenedeg/vannetais), galó, francés |
 | Licencia | MIT |
-| Formato de pesos | safetensors (compatible con transformers seq2seq) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder-decoder transformer de tipo M2M-100, la arquitectura multilingüe de Facebook AI presentada en 2020. Se parte del checkpoint `lgrobol/m2m100_418M_br_fr`, que ya incorporaba un ajuste fino bretón-francés, y se aplica un entrenamiento de parámetros completos en precisión BF16. El tamaño del paquete publicado es de 974,8 MB, coherente con los 484M de parámetros en BF16.
+Troer Mini v0.2 es un modelo seq2seq de tipo transformer encoder-decoder heredado de M2M-100 418M, con 483,9 millones de parámetros totales. Sobre la base `facebook/m2m100_418M` se apoya el ajuste intermedio de `lgrobol/m2m100_418M_br_fr`, y Synapsr realiza un ajuste fino completo (full-parameter) con un paso de optimización de preferencias (CPO) documentado en las etiquetas del modelo. El objetivo declarado es mejorar la fidelidad gramatical y la cobertura dialectal, no solo la fluidez superficial.
 
-El autor describe un entrenamiento en tres etapas: primero un ajuste supervisado sobre un mega-corpus v4 de 428.000 pares; después un pulido con datos humanos de referencia (gold polish); y finalmente una fase de optimización de preferencias contrastiva (CPO). La model card menciona condicionalidad mediante glosario en línea y etiquetas de control dialectal insertadas en la entrada, lo que permite dirigir la salida hacia una variedad concreta sin cambiar de checkpoint. No se detalla la composición exacta del corpus ni el número total de tokens de entrenamiento.
+El autor reporta que el entrenamiento usa un corpus propio denominado Mega-Corpus v6 (590.449 filas auditadas) y que la evaluación se ha realizado con un cortafuegos de fuga (`LeakageFirewall`) para garantizar cero solapamiento entre entrenamiento y test. La model card menciona además técnicas de decodificación y ajuste como TEaR-v2 en la variante Max, aunque no se detalla su aplicación concreta en la versión Mini. No se especifica el número exacto de tokens de entrenamiento ni la composición detallada del dataset más allá de la mención al corpus y a las fuentes de evaluación.
 
 ## Capacidades
 
-- Traducción bidireccional bretón-francés y galó-francés.
-- Control explícito de variedad dialectal mediante etiquetas: `[BR]` (peurunvan estándar), `[BR-ORAL]` (KLT oral/radio), `[BR-GWEN]` (vannetais), `[GALO]` y `[FR]`.
-- Condicionalidad por glosario en línea para forzar terminología o topónimos concretos.
-- Generación seq2seq estándar compatible con el pipeline `translation` de Transformers.
-- Ejecución en CPU y en dispositivos de borde (edge), declarada como tiempo real.
-- No dispone de tool calling, razonamiento multi-paso, visión ni audio: es un modelo puramente de traducción.
+- Traducción bidireccional bretón-francés, incluyendo las variedades peurunvan (estándar), KLT y gwenedeg/vannetais.
+- Traducción bidireccional galó-francés, una combinación raramente cubierta por sistemas comerciales.
+- Generación de texto seq2seq orientada a traducción, con fidelidad a mutaciones y sintaxis del bretón (métrica específica de mutaciones y sintaxis reportada).
+- Manejo de terminología y topónimos, con una métrica dedicada en la suite de evaluación.
+- Inferencia en CPU y GPU, con tiempos de aproximadamente 0,04 s por segmento según el autor.
+- No se documenta soporte de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Traducción de documentación administrativa y pública en Bretaña: el modelo cubre bretón estándar y galó, dos lenguas que los traductores comerciales no atienden, con la ventaja de la licencia MIT para su integración en portales institucionales.
-- Subtitulado y transcripción de radio en bretón oral: la etiqueta `[BR-ORAL]` está pensada para registro oral KLT, y el autor declara 52,0 chrF++ en la pista de radio oral frente a 45,2 del portal OPAB.
-- Localización de señalética y toponimia: la condicionalidad por glosario permite fijar topónimos y terminología oficial (TermOfis) sin reentrenar.
-- Traducción en dispositivos de borde o sin conectividad: con 484M de parámetros y ejecución en CPU en tiempo real, cabe en entornos con recursos limitados donde no se puede llamar a una API en la nube.
-- Preservación y digitalización de patrimonio lingüístico: traducción de corpus históricos en vannetais o galó para proyectos de archivo y estudio académico.
-- Integración en editores y correctores: al ser un `M2M100ForConditionalGeneration` estándar, se puede insertar en pipelines de Transformers existentes sin adaptadores adicionales.
-- Evaluación comparativa de MT para lenguas de bajos recursos: sirve como línea base reproducible con licencia permisiva para investigación en lenguas celtas.
+- Traducción de documentación institucional y administrativa: el modelo puede traducir textos oficiales del francés al bretón estándar (peurunvan) con alta fidelidad gramatical, adecuado para ayuntamientos, consejos regionales y organismos públicos que necesitan publicar en bretón sin depender de servicios en la nube.
+- Localización de sitios web y aplicaciones: por su tamano (484M) y velocidad en CPU, puede integrarse en un servicio de traducción on-premise que traduzca dinámicamente contenidos CMS al bretón o al galó, manteniendo los datos en infraestructura propia.
+- Subtitulado y transcripción de medios audiovisuales: la variante KLT/oral radio tiene una métrica específica (chrF++ 51,99), lo que lo hace util para traducir entrevistas y programas de radio en bretón oral transcrito.
+- Preservación y edición de patrimonio lingüístico: traducción de textos literarios, inscripciones y materiales etnográficos, con soporte de terminología y topónimos que ayuda a mantener consistencia en nombres propios.
+- Investigación en lingüística computacional: como modelo abierto y reproducible con licencia MIT, sirve de base para experimentos de traducción de lenguas de bajos recursos, análisis de mutaciones y evaluación de dialectos.
+- Atención al ciudadano en bretón: integración en chatbots o formularios de contacto que permitan a los usuarios escribir en bretón o galó y recibir respuesta en francés, o viceversa, con un modelo local y de bajo coste.
+- Traducción de material educativo: generación de versiones en bretón de guías didácticas y materiales escolares, aprovechando la cobertura de terminología y la fidelidad sintáctica.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre BrezhBench v1 (48 ítems, 6 pistas, sin fuga de datos). La columna de verificación figura como no verificada en el model-index.
+Resultados declarados por el autor en la model card (no verificados de forma independiente):
 
-| Metrica | Valor |
-|---|---|
-| chrF++ global (6 pistas, 48 items) | 48,44 |
-| BLEU global (48 items) | 30,28 |
-| Fidelidad gramatical simbolica | 95,95 |
-| chrF++ solo breton (40 items) | 52,46 |
-| chrF++ peurunvan (estandar) | 66,07 |
-| chrF++ mutaciones y sintaxis | 47,95 |
-| chrF++ radio oral / KLT | 51,99 |
-| chrF++ vannetais (gwenedeg) | 33,04 |
-| chrF++ terminologia y toponimos | 58,24 |
-| chrF++ galo (Haute-Bretagne) | 26,52 |
+| Benchmark | Metrica | Valor |
+|---|---|---|
+| BrezhBench v1 (48 items, 6 tracks) | chrF++ global | 48,44 |
+| BrezhBench v1 | BLEU global | 30,28 |
+| BrezhBench v1 | Fidelidad gramatical simbolica | 95,95 |
+| BrezhBench v1 (solo bretón, 40 items) | chrF++ | 52,46 |
+| BrezhBench v1 (peurunvan) | chrF++ | 66,07 |
+| BrezhBench v1 (mutaciones y sintaxis) | chrF++ | 47,95 |
+| BrezhBench v1 (oral radio / KLT) | chrF++ | 51,99 |
+| BrezhBench v1 (vannetais/gwenedeg) | chrF++ | 33,04 |
+| BrezhBench v1 (terminologia y toponimos) | chrF++ | 58,24 |
+| BrezhBench v1 (galo) | chrF++ | 26,52 |
+| BOUQuET (200 frases, 8 dominios) | chrF++ global | 34,8 |
+| BOUQuET | BLEU global | 13,49 |
+| BOUQuET (BR -> FR) | chrF++ | 42,17 |
+| BOUQuET (FR -> BR) | chrF++ | 26,79 |
 
-Comparativa aportada por el autor en la misma suite:
+Comparativa declarada por el autor en BrezhBench v1 (chrF++ global sobre 48 items):
 
-| Solucion | Global 48 (chrF++) | Breton 40 | BR → FR | FR → BR | Galo |
-|---|---:|---:|---:|---:|---:|
-| Synapsr Troer Max v3 (Peak) | 61,91 | 65,68 | 71,4 | 63,2 | 41,4 |
-| Portail OPAB (ed. 2026) | 54,29 | 62,11 | 54,8 | 65,4 | no soportado |
-| Google Translate | 50,09 | 57,30 | 45,7 | 62,4 | no soportado |
-| Troer Mini v2 (484M) | 48,44 | 52,46 | 67,4 | 45,7 | 26,5 |
-| lgrobol M2M-100 418M | 30,08 | 31,61 | 69,6 | no soportado | no soportado |
-| TranslateGemma-12B (base) | 30,02 | 30,31 | 32,6 | 29,3 | 28,4 |
-| Google MADLAD-400 3B | 26,73 | 26,65 | 29,7 | 25,2 | no soportado |
-| Apertium (basado en reglas) | 12,63 | 14,71 | 39,6 | no soportado | no soportado |
-| DeepL / Meta NLLB-200 | no soportado | no soportado | — | — | no soportado |
+| Solucion | Global 48 | Breton 40 | Galo |
+|---|---:|---:|---:|
+| Synapsr Troer Max v0.4 (12B) | 63,73 | 68,74 | 36,4 |
+| Portail OPAB (ed. 2026) | 54,29 | 62,11 | no disponible |
+| Google Translate | 50,09 | 57,30 | no disponible |
+| Synapsr Troer Pro v0.2 (3B) | 50,02 | 52,60 | 35,8 |
+| Synapsr Troer Mini v0.2 (484M) | 48,44 | 52,46 | 26,5 |
+| lgrobol M2M-100 418M | 30,08 | 31,61 | no disponible |
+| TranslateGemma-12B (base) | 30,02 | 30,31 | 28,4 |
+| Google MADLAD-400 3B | 26,73 | 26,65 | no disponible |
+| Apertium | 12,63 | 14,71 | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada: alrededor de 1 GB en BF16 para los pesos (974,8 MB de paquete); en FP32 serían aproximadamente 2 GB.
-- Cabe en cualquier GPU de consumo actual (RTX 3060, RTX 4060, RTX 4090) y en iGPU con memoria compartida suficiente.
-- Ejecución en CPU declarada en tiempo real por el autor.
-- Despliegue: pipeline `translation` de Transformers, `M2M100ForConditionalGeneration`; admite vLLM, TGI y llama.cpp según el soporte general de la arquitectura M2M-100, aunque el autor no detalla configuraciones específicas.
-- Latencia declarada: 0,04 s por frase en GPU. Throughput no disponible.
-- No se han publicado requisitos de cuantización (GGUF, AWQ, GPTQ) en la información disponible.
+- VRAM estimada para inferencia: aproximadamente 1 GB en precision completa (fp32) para los 484M de parametros, y menos de 1 GB en fp16 o cuantizacion de 8 bits. Cabe holgadamente en cualquier GPU de consumo.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM (GTX 1650, RTX 3060, RTX 4090); tambien funciona en CPU sin GPU dedicada, que es el escenario destacado por el autor.
+- Cabe en GPU de consumo: si, en todas las GPU modernas, e incluso en dispositivos moviles segun el autor.
+- Opciones de despliegue: transformers (libreria nativa), y por compatibilidad con safetensors, tambien pipelines de traduccion estandar. No se documentan integraciones especificas con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput: el autor declara aproximadamente 0,04 s por segmento en CPU, lo que lo hace adecuado para servicios de baja latencia sin acelerador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | chrF++ global (BrezhBench v1) | Licencia | Cobertura galó |
+| Modelo | Parametros | Contexto | Licencia | Cobertura | Rendimiento (BrezhBench chrF++ global) |
 |---|---|---|---|---|---|
-| Troer Mini v2 | 484M | no disponible | 48,44 | MIT | sí |
-| lgrobol/m2m100_418M_br_fr | 418M | no disponible | 30,08 | no disponible en la informacion | no |
-| Google MADLAD-400 3B | 3B | no disponible | 26,73 | no disponible en la informacion | no |
-| TranslateGemma-12B (base) | 12B | no disponible | 30,02 | no disponible en la informacion | parcial (28,4) |
+| Troer Mini v0.2 | 484M | no disponible | MIT | br, gwenedeg, galo, fr | 48,44 |
+| lgrobol/m2m100_418M_br_fr | 418M | no disponible | no disponible | br -> fr | 30,08 |
+| Synapsr Troer Pro v0.2 | 3B | no disponible | Apache-2.0 | br, galo, fr | 50,02 |
+| Google MADLAD-400 3B | 3B | no disponible | no disponible | multilingue, sin galo | 26,73 |
+| TranslateGemma-12B (base) | 12B | no disponible | no disponible | multilingue | 30,02 |
 
-Frente a Google Translate (50,09 global) y al portal OPAB (54,29), Troer Mini v2 queda por debajo en la media global, pero supera a ambos en la dirección bretón→francés (67,4 frente a 54,8 y 45,7) y en radio oral (51,99 frente a 45,2). Es el único de la comparativa, junto con Troer Max v3, que ofrece cobertura de galó.
+Troer Mini ofrece el mejor equilibrio entre tamano y rendimiento en su categoria: supera a modelos mucho mayores como MADLAD-400 3B o TranslateGemma-12B en esta tarea especifica, y solo queda por detras de sus hermanos mayores de la familia Troer (Pro y Max) y del portal institucional OPAB, que es un servicio en la nube propietario.
 
 ## Limitaciones y advertencias
 
-- El galó obtiene chrF++ de 26,52, notablemente inferior al bretón estándar (66,07); la calidad en esta variedad es limitada.
-- El vannetais (gwenedeg) rinde a 33,04 chrF++, muy por debajo del peurunvan, lo que refleja menor disponibilidad de datos para esa variedad.
-- La dirección francés→bretón (45,7) es claramente más débil que bretón→francés (67,4).
-- Los resultados de benchmarks están declarados por el autor y figuran como no verificados en el model-index; proceden de una suite propia de 48 ítems, de tamaño reducido.
-- No se detalla la composición del corpus de entrenamiento ni el número de tokens, lo que dificulta evaluar sesgos y cobertura.
-- Riesgo de alucinación y de deriva terminológica en textos largos o dominios muy especializados; la condicionalidad por glosario mitiga parcialmente este punto pero requiere configuración manual.
-- La licencia MIT permite uso comercial sin restricciones, pero el modelo hereda posibles sesgos de los datos de `facebook/m2m100_418M` y de los corpus utilizados en el ajuste.
-- No hay información sobre longitud máxima de contexto ni sobre cuantizaciones publicadas, lo que limita la planificación de despliegues en entornos con memoria muy restringida.
+- El rendimiento en galo es notablemente inferior al del bretón (chrF++ 26,52 frente a 52,46), por lo que su uso en produccion para galo debe validarse con revision humana.
+- La variedad vannetais/gwenedeg obtiene chrF++ 33,04, muy por debajo del peurunvan (66,07); la calidad es desigual entre dialectos.
+- La direccion frances-bretón (chrF++ 26,79 en BOUQuET) es claramente mas debil que bretón-frances (42,17), lo que puede afectar a flujos de traduccion inversa.
+- Los benchmarks son declarados por el autor y no estan verificados de forma independiente (`verified: false` en la model card).
+- Riesgo de alucinacion y de errores en terminologia especializada, aunque el modelo reporta una metrica especifica de terminologia y toponimos.
+- No se documentan sesgos conocidos ni limitaciones de contexto en la informacion disponible.
+- La licencia MIT permite uso comercial sin restricciones, pero conviene revisar la procedencia del corpus de entrenamiento (Mega-Corpus v6) por posibles derechos de terceros.
+- El modelo esta disenado exclusivamente para traduccion; no soporta tareas generativas generales, tool calling ni agentes.
+- No se especifica la longitud maxima de contexto, lo que limita la planificacion de documentos largos sin fragmentacion previa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Synapsr/troer-mini-v2
-- Repositorio del autor: https://huggingface.co/Synapsr
-- Modelo base intermedio: https://huggingface.co/lgrobol/m2m100_418M_br_fr
-- Modelo base original: https://huggingface.co/facebook/m2m100_418M
-- Portal Numérico OPAB (referencia comparativa): https://niverel.brezhoneg.bzh
-- Resultados de benchmarks del autor: `eval/benchmark_competitors_48.json` en el repositorio del modelo
+- Perfil del autor: https://huggingface.co/Synapsr
+- Version v0.2 recomendada: https://huggingface.co/Synapsr/troer-mini-v0.2
+- Modelo base: https://huggingface.co/facebook/m2m100_418M
+- Modelo intermedio: https://huggingface.co/lgrobol/m2m100_418M_br_fr
+- Dataset de evaluacion BOUQuET: https://huggingface.co/datasets/facebook/bouquet
+- Portal OPAB (referencia institucional): https://niverel.brezhoneg.bzh

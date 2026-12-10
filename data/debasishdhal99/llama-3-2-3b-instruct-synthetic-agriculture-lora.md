@@ -2,96 +2,100 @@
 
 ## Resumen
 
-El modelo `DebasishDhal99/Llama-3.2-3B-Instruct-synthetic-agriculture-lora` es un adaptador LoRA desarrollado por DebasishDhal99 sobre el modelo base `meta-llama/Llama-3.2-3B-Instruct` de Meta. No se trata de un modelo completo, sino de un adaptador PEFT que debe cargarse junto con los pesos originales del modelo base. Su proposito es el ajuste fino para tareas de instrucciones y preguntas de opcion multiple (MCQ) del dominio agricola, entrenado sobre un dataset sintetico propio.
+El repositorio `DebasishDhal99/Llama-3.2-3B-Instruct-synthetic-agriculture-lora` contiene un adaptador LoRA entrenado por DebasishDhal99 sobre el modelo base `meta-llama/Llama-3.2-3B-Instruct` de Meta. El objetivo es especializar un modelo instructivo de proposito general en tareas de preguntas y respuestas del dominio agricola, incluyendo formato de opcion multiple (MCQ), mediante ajuste fino supervisado sobre un dataset sintetico propio. No se publica una copia fusionada del modelo, sino unicamente los pesos del adaptador en formato PEFT/safetensors.
 
-El adaptador se entreno durante 2 epocas con rango LoRA de 16 y alpha de 32 sobre los modulos de atencion (`q_proj`, `k_proj`, `v_proj`, `o_proj`) y las capas MLP (`gate_proj`, `up_proj`, `down_proj`), aplicando LoRA a la practica totalidad de las matrices lineales del transformer. El conjunto de datos consta de 1.000 ejemplos de entrenamiento, 100 de validacion y 300 de benchmark reservados exclusivamente para evaluacion final.
+El modelo base Llama 3.2 3B Instruct es un transformer decoder-only de 3.210 millones de parametros con una ventana de contexto de 128.000 tokens, entrenado por Meta con datos multilingues y alineamiento por RLHF. Este adaptador hereda esas capacidades y anade una capa de especializacion agricola con un coste de entrenamiento reducido (1.000 ejemplos de entrenamiento, 2 epocas, rango LoRA 16).
 
-Es relevante para desarrolladores que necesiten un punto de partida ligero y de bajo coste de computo para tareas de dominio agricola en ingles, ya que el repo ocupa solo 0,1 GB y se puede entrenar o desplegar en hardware de consumo. La licencia del adaptador no esta declarada, lo que supone una incertidumbre importante para uso comercial.
+La relevancia del proyecto es acotada: se trata de una contribucion de nicho, con 19 descargas y sin resultados de benchmarks publicados en la informacion disponible. Resulta util como ejemplo reproducible de pipeline de ajuste fino LoRA con datos sinteticos y como punto de partida para especializaciones agricolas, pero no como un modelo listo para produccion sin evaluacion adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only (base: Llama-3.2-3B-Instruct) |
-| Parametros totales | Adaptador: no disponible (rangos LoRA r=16, alpha=32); modelo base: 3B aprox. |
+| Arquitectura | Transformer decoder-only (Llama 3.2), adaptador LoRA sobre modelo base |
+| Parametros totales | 3.210 millones (modelo base); adaptador LoRA con r=16 sobre 7 modulos |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Heredada del modelo base (no especificada en la model card) |
-| Tipos de cuantizacion | Ninguna declarada en el adaptador; el modelo base admite las cuantizaciones estandar de Llama 3.2 |
-| Idiomas soportados | en (ingles) |
+| Longitud de contexto | 128.000 tokens (heredada del modelo base); entrenamiento del adaptador limitado a 1.024 tokens |
+| Tipos de cuantizacion | No disponible en el repositorio; el adaptador se publica sin cuantizar. El modelo base admite cuantizacion (4-bit, 8-bit, GGUF) segun el ecosistema Llama |
+| Idiomas soportados | Ingles (declarado en la model card) |
 | Licencia | No disponible |
 | Formato de pesos | safetensors (adaptador PEFT) |
-| Metodo de ajuste | LoRA (r=16, alpha=32, dropout=0.05, bias=none) |
+| Libreria | peft |
+| Tamano del repositorio | 0,1 GB |
+| Dataset de entrenamiento | DebasishDhal99/agriculture-synthetic-finetuning-dataset (config v0) |
+| Epocas | 2 |
+| Learning rate | 0,0002 |
+| Optimizador | AdamW (weight decay 0,01) |
+| Batch efectivo | 16 (batch 2 x acumulacion 8) |
+| LoRA rank / alpha / dropout | 16 / 32 / 0,05 |
 | Modulos objetivo | q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj |
-| Dataset | DebasishDhal99/agriculture-synthetic-finetuning-dataset (config v0) |
-| Tamano del repo | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre `meta-llama/Llama-3.2-3B-Instruct`, un transformer decoder-only de aproximadamente 3.000 millones de parametros. LoRA se inserta en siete tipos de matrices lineales por capa (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`) con rango 16, alpha 32 y dropout 0,05, lo que da un ratio alpha/rango de 2. La tarea declarada es `CAUSAL_LM` y no se aplico sesgo en los modulos LoRA (`bias: none`). No se especifica cuantizacion del adaptador, por lo que se asume entrenamiento en precision completa o mixta estandar.
+El adaptador se aplica sobre un transformer decoder-only con atencion causal estandar (arquitectura Llama 3.2), sin modificaciones estructurales. El ajuste fino emplea LoRA de rango 16 y alpha 32 con dropout 0,05, aplicado a los siete modulos lineales principales de cada capa (proyecciones de atencion y de la MLP). No se cuantiza el modelo base durante el entrenamiento segun la model card.
 
-El entrenamiento se realizo durante 2 epocas con AdamW, learning rate 0,0002, weight decay 0,01, scheduler lineal y warmup ratio 0,0. El tamano de lote efectivo fue de 16 (batch por dispositivo 2 x acumulacion de gradiente 8) con longitud maxima de secuencia de 1024 tokens. El dataset es sintetico, orientado a preguntas y respuestas agricolas, con particiones de 1.000/100/300 ejemplos (entrenamiento, validacion y benchmark). La particion de benchmark se excluyo explicitamente del ajuste fino y de la seleccion de checkpoint. No se documentan tecnicas adicionales como RLHF, DPO o decodificacion especulativa mas alla del propio ajuste supervisado.
+El dataset es sintetico y consta de 1.000 ejemplos de entrenamiento, 100 de validacion y 300 de benchmark, con el split de benchmark reservado exclusivamente para evaluacion final y no usado en seleccion de checkpoints. El entrenamiento se limita a 2 epocas con longitud maxima de secuencia de 1.024 tokens, learning rate lineal de 2e-4 sin warmup y batch efectivo de 16. No se documenta el proceso de generacion del dataset sintetico, la composicion tematica ni si hubo filtrado de calidad. Tampoco se menciona uso de RLHF, DPO u otras tecnicas de alineamiento posteriores al ajuste supervisado.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, heredada del modelo base Llama-3.2-3B-Instruct.
-- Respuesta a preguntas agricolas (agricultural QA) y resolucion de preguntas de opcion multiple (MCQ) del dominio.
-- Seguimiento de instrucciones (instruction following) afinado especificamente sobre el dataset sintetico agricola.
-- Conversacion multi-turno basica (etiqueta `conversational`).
-- Tool calling / function calling: no documentado en la model card del adaptador; puede depender de las capacidades heredadas del modelo base.
-- Capacidades de agente y razonamiento multi-paso: no documentadas para el adaptador.
-- Capacidades multilingues: limitadas a ingles segun los metadatos.
-- Capacidades especiales (vision, audio, modo pensamiento): no disponibles.
+- Generacion de texto conversacional en ingles, heredada de Llama 3.2 3B Instruct.
+- Respuesta a preguntas del dominio agricola (agricultural QA) y formato de opcion multiple, segun el objetivo declarado del ajuste.
+- Instrucciones de un solo turno o multi-turno corto; el entrenamiento con secuencias de 1.024 tokens limita la practica en contextos largos pese a la ventana teorica de 128.000 tokens.
+- Soporte de tool calling y function calling: heredado del modelo base Llama 3.2 Instruct, aunque no se ha validado tras el ajuste.
+- Capacidades de razonamiento y codigo: presentes en el modelo base, no evaluadas en el adaptador.
+- Capacidades multilingues: el modelo base soporta varios idiomas, pero la model card declara solo ingles y el dataset es presumiblemente en ingles.
+- No se documentan capacidades de vision ni audio (el modelo base Llama 3.2 3B Instruct es solo texto).
 
 ## Casos de uso
 
-- Asistencia agronomica basica en ingles: responder consultas frecuentes sobre cultivos, plagas o practicas agricolas usando el ajuste especifico del adaptador sobre el dominio.
-- Sistemas de preguntas de opcion multiple educativas: el adaptador se entreno explicitamente para MCQ agricola, por lo que puede usarse en plataformas de formacion agraria con preguntas de seleccion multiple.
-- Chatbot especializado de bajo coste: al ser un adaptador de 0,1 GB sobre un modelo de 3B, se puede desplegar en hardware modesto para prototipos de atencion al usuario en el sector agricola.
-- Clasificacion y enrutado de consultas agricolas: combinar el modelo con un clasificador previo para dirigir consultas a respuestas especificas del dominio.
-- Generacion de material divulgativo agricola: producir resumenes o explicaciones introductorias para boletines tecnicos, siempre con supervision humana por el riesgo de alucinacion.
-- Prototipado e investigacion academica: servir como punto de partida para experimentar con fine-tuning adicional de dominio agricola usando PEFT, dado el bajo coste de entrenamiento.
-- Integracion en pipelines de RAG agricola: usar el adaptador como generador final sobre documentos recuperados, ya que el ajuste refuerza el vocabulario del dominio.
+- Asistente de consultas agricolas para tecnicos de campo: el adaptador responde preguntas frecuentes sobre cultivos, plagas y practicas agricolas en ingles, con un coste de inferencia bajo al apoyarse en un modelo de 3B.
+- Generacion de preguntas tipo test para formacion agraria: el ajuste incluye formato MCQ, lo que permite generar bancos de preguntas de evaluacion para cursos o certificaciones del sector.
+- Prototipado de chatbots sectoriales: util para validar rapidamente la viabilidad de un asistente agricola antes de invertir en datasets y entrenamientos mayores.
+- Base para ajuste adicional con datos reales: el adaptador sirve como punto de partida (continued fine-tuning) para incorporar conocimiento agronomico verificado de una region o cultivo concreto.
+- Clasificacion y respuesta guiada en formularios agricolas: integrado en un pipeline con prompts estructurados para normalizar respuestas de agricultores en encuestas o registros de explotacion.
+- Experimentacion academica sobre datos sinteticos: ejemplo reproducible de pipeline LoRA con split de benchmark separado, util para estudiar el efecto de datos sinteticos en dominios especializados.
+- Despliegue en entornos con recursos limitados: al ser un adaptador de 0,1 GB sobre un modelo de 3B, puede servirse en una unica GPU consumer con cuantizacion, para demos internas o entornos de borde.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona un split de benchmark de 300 ejemplos reservado para evaluacion final, pero no incluye las metricas obtenidas ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona un split de benchmark de 300 ejemplos, pero no reporta metricas (accuracy, F1 u otras) sobre el mismo ni comparaciones con el modelo base.
 
 ## Requisitos de hardware
 
-- El adaptador ocupa 0,1 GB, por lo que el requisito real de VRAM viene determinado por el modelo base de 3B parametros.
-- Inferencia del modelo base en fp16: aproximadamente 6-7 GB de VRAM.
-- Inferencia en 8 bits: aproximadamente 3-4 GB de VRAM.
-- Inferencia en 4 bits (GGUF Q4): aproximadamente 2-3 GB de VRAM.
-- GPU de consumo: cabe en RTX 3060 (12 GB), RTX 4070, RTX 4090 y GPUs con al menos 8 GB de VRAM en fp16; en 4 bits puede ejecutarse en GPUs con 4-6 GB.
-- GPU de datacenter: A100, H100 o L4 son sobredimensionadas para este modelo, pero validas para lotes grandes.
-- Despliegue: compatible con librerias PEFT (transformers + peft) para cargar el adaptador; el modelo base fusionado se puede servir con vLLM, TGI, llama.cpp u Ollama tras convertir los pesos a GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 6,5 GB en bf16/fp16 para el modelo base de 3B; en torno a 2-3 GB con cuantizacion 4-bit (QLoRA/GGUF). El adaptador anade un consumo marginal (<0,2 GB).
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para bf16 (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090); A100 o H100 no son necesarias para este tamano.
+- Cabe en GPU consumer: si, en modelos con 8 GB o mas de VRAM en cuantizacion 4-bit, y con 12-16 GB en bf16.
+- Opciones de despliegue: transformers + peft (carga directa del adaptador), vLLM y TGI tras fusionar el adaptador con el modelo base, llama.cpp/Ollama tras convertir a GGUF. La fusion del adaptador es necesaria para la mayoria de servidores de inferencia de alto rendimiento.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Como referencia orientativa del modelo base 3B, se espera un throughput del orden de decenas de tokens por segundo en GPUs consumer, pero no hay mediciones publicadas para este adaptador.
+- Requisito de acceso: el modelo base esta sujeto a gating en Hugging Face; es necesario solicitar acceso a Meta y disponer de un token con permisos de lectura.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Llama-3.2-3B-Instruct-synthetic-agriculture-lora | Base 3B + adaptador LoRA | Heredada del base | Adaptador PEFT | No disponible | Hugging Face, 0 descargas |
-| meta-llama/Llama-3.2-3B-Instruct | 3B | Heredada (base) | Modelo completo | Llama 3.2 Community License | Hugging Face, ampliamente usado |
-| Otros adaptadores LoRA agricolas | No disponible | No disponible | Adaptador PEFT | Variable | No disponible |
+| Este adaptador (Llama 3.2 3B + LoRA agricola) | 3,21 B (base) + LoRA r=16 | 128.000 tokens (teorico); 1.024 en entrenamiento | QA agricola, MCQ | No disponible | Hugging Face, 19 descargas |
+| meta-llama/Llama-3.2-3B-Instruct | 3,21 B | 128.000 tokens | Proposito general, instruct | Llama 3.2 Community License | Hugging Face, gated |
+| Qwen2.5-3B-Instruct | 3,09 B | 32.768 tokens (ampliable) | Proposito general, multilingue | Apache 2.0 | Hugging Face |
+| Phi-3.5-mini-instruct | 3,8 B | 128.000 tokens | Proposito general, razonamiento | MIT | Hugging Face |
 
-No se dispone de datos de rendimiento del adaptador que permitan una comparacion cuantitativa con alternativas de la misma categoria. La comparativa se limita a caracteristicas estructurales.
+La comparacion con alternativas especializadas en agricultura no esta disponible en la informacion proporcionada. Frente al modelo base, este adaptador no aporta mejoras verificadas en benchmarks y solo anade especializacion declarada por el autor.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: al no especificarse la licencia del adaptador, existe incertidumbre legal para uso comercial. El modelo base Llama 3.2 se rige por la Llama 3.2 Community License, que impone sus propias condiciones.
-- Dataset sintetico: los 1.000 ejemplos de entrenamiento son generados sinteticamente, lo que puede introducir errores factuales, sesgos del generador y una cobertura limitada de la diversidad real del dominio agricola.
-- Volumen de entrenamiento reducido: 2 epocas sobre 1.000 ejemplos es un ajuste muy ligero; el adaptador puede tener un efecto limitado sobre el comportamiento del modelo base.
-- Riesgo de alucinacion: como cualquier modelo generativo de este tamano, puede producir respuestas agricolas plausibles pero incorrectas. Requiere validacion por expertos en contextos de produccion.
-- Idioma: solo se declara soporte de ingles, lo que limita su uso directo en castellano sin ajuste adicional.
-- Contexto: la model card del adaptador no especifica la ventana de contexto efectiva tras el ajuste; se hereda del modelo base.
-- Cero descargas y cero likes en el momento de la consulta: no existe evidencia de uso en produccion ni validacion por parte de la comunidad.
-- No se documentan evaluaciones de sesgo, toxicidad o robustez.
-- Es un adaptador, no un modelo autonomo: requiere descargar el modelo base aparte, lo que anade dependencia y peso.
+- No se han publicado metricas de evaluacion: se desconoce si el ajuste mejora, mantiene o degrada el rendimiento del modelo base en tareas generales y agricolas.
+- Dataset sintetico de solo 1.000 ejemplos: riesgo alto de sobreajuste al estilo y sesgos de la generacion sintetica, con posible perdida de diversidad y de fidelidad agronomica.
+- Riesgo de alucinacion: en un dominio tecnico como la agricultura, respuestas incorrectas sobre dosis de productos, plagas o calendarios de cultivo pueden tener consecuencias economicas o de seguridad; se requiere validacion por expertos.
+- Idiomas: la model card declara solo ingles; el uso en castellano no esta validado y probablemente degrade la calidad.
+- Contexto practico limitado: aunque el modelo base admite 128.000 tokens, el adaptador se entreno con secuencias de 1.024 tokens, por lo que el comportamiento en contextos largos no esta garantizado.
+- Licencia no disponible: no se especifica la licencia del adaptador, lo que impide confirmar el uso comercial. Ademas, el modelo base esta sujeto a la Llama 3.2 Community License de Meta, con sus propias restricciones.
+- Repositorio con muy poca traccion (19 descargas, 0 likes) y sin mantenimiento documentado; el nombre del adaptador en el codigo de ejemplo (`Llama-3.2-3B-Instruct-agriculture-lora`) no coincide exactamente con el ID del repositorio, lo que puede provocar errores de carga.
+- El codigo de ejemplo usa `trust_remote_code=True`, practica que conviene revisar antes de ejecutar en produccion.
+- No hay informacion sobre sesgos demograficos o geograficos del dataset sintetico; el conocimiento agricola puede estar sesgado hacia una region o tipo de explotacion no declarada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/DebasishDhal99/Llama-3.2-3B-Instruct-synthetic-agriculture-lora
+- Repositorio del adaptador: https://huggingface.co/DebasishDhal99/Llama-3.2-3B-Instruct-synthetic-agriculture-lora
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
 - Dataset de ajuste fino: https://huggingface.co/datasets/DebasishDhal99/agriculture-synthetic-finetuning-dataset
-- Paper, blog o repositorio adicional: no disponible en la informacion proporcionada.
+- Libreria PEFT: https://github.com/huggingface/peft
+- Documentacion de Llama 3.2 de Meta: https://ai.meta.com/blog/llama-3-2-connect-2024-vision-edge-mobile-devices/

@@ -2,100 +2,88 @@
 
 ## Resumen
 
-WeMM-Decision-9B es un modelo multimodal de la familia WeMM desarrollado por Tencent, publicado en Hugging Face bajo licencia Apache 2.0 y con acceso restringido (gated). El identificador interno `qwen3_5` en sus tags y su pipeline `image-text-to-text` indican que se trata de un modelo de lenguaje con capacidad de procesamiento de imagen y texto, orientado a tareas de extraccion de caracteristicas (`feature-extraction`) y conversacion multimodal. Con 8.392.695.024 parametros reales en safetensors (aproximadamente 8,4 mil millones), se posiciona en la categoria de modelos multimodales de tamano medio.
+WeMM-Decision-9B es un modelo multimodal desarrollado por Tencent, publicado en Hugging Face bajo el identificador `tencent/WeMM-Decision-9B`. Se distribuye con la librería transformers, pesos en safetensors y código personalizado (`custom_code`), y está orientado a tareas de extracción de características y de conversión imagen-texto a texto (`image-text-to-text`). Su nombre sugiere un enfoque en tareas de decisión multimodal, aunque la model card pública no detalla el propósito exacto ni el pipeline de entrenamiento.
 
-El modelo resuelve el problema de combinar comprension de imagenes con razonamiento textual y decision en un unico checkpoint, lo que lo hace adecuado para pipelines donde se necesita tanto representacion vectorial de entradas multimodales como generacion conversacional. Su tag `endpoints_compatible` sugiere compatibilidad con la infraestructura de Inference Endpoints de Hugging Face, y `custom_code` implica que requiere cargar codigo remoto especifico del repositorio.
+El modelo cuenta con 8.392.695.024 parámetros totales según los metadatos de safetensors, lo que lo sitúa en la categoría de ~8B parámetros. El repositorio ocupa 16,9 GB, un tamaño coherente con pesos en precisión de 16 bits para esa cantidad de parámetros. La arquitectura declarada en los tags es `qwen3_5`, lo que indica que se apoya en la familia Qwen 3.5 como base, aunque no se especifica si incorpora un codificador visual adicional ni cómo se fusionan las modalidades.
 
-La relevancia de este lanzamiento radica en que Tencent amplia su linea WeMM hacia modelos de decision multimodales con licencia permisiva, aunque la ausencia de model card publica, benchmarks y documentacion de entrenamiento limita sustancialmente la evaluacion independiente. El repositorio ocupa 16,8 GB y fue creado en noviembre de 2026, con ultima actualizacion en diciembre de 2026.
+La relevancia del modelo radica en su carácter multimodal y en la licencia Apache 2.0, que permite uso comercial amplio. No obstante, el acceso está restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos. La información pública disponible es escasa, por lo que muchos de los datos técnicos habituales (contexto, cuantizaciones, idiomas, benchmarks) no están confirmados en la documentación proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (tag `qwen3_5`), no disponible el detalle exacto |
-| Parametros totales | 8.392.695.024 (8,4 B) |
-| Parametros activos | no disponible (no se confirma que sea MoE) |
+| Arquitectura | qwen3_5 (según tag de Hugging Face); transformer multimodal con código personalizado |
+| Parametros totales | 8.392.695.024 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
-| Pipeline | image-text-to-text |
-| Acceso | restringido (gated), requiere aceptar condiciones |
-| Tamano del repositorio | 16,8 GB |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de los tags: se trata de un modelo basado en la familia `qwen3_5` con capacidades multimodales (image-text-to-text) y de extraccion de caracteristicas. El numero de parametros (8,4 B) y el tamano del repositorio (16,8 GB) son coherentes con pesos en precision de 16 bits sin cuantizar. El tag `custom_code` indica que la carga requiere `trust_remote_code=True` y que el repositorio incluye implementaciones propias, probablemente para el encoder visual o el proyector multimodal.
+La arquitectura se etiqueta como `qwen3_5` en los metadatos de Hugging Face, lo que apunta a una base derivada de la familia Qwen 3.5, presumiblemente un transformer decoder-only adaptado para entrada multimodal imagen-texto. El pipeline declarado es `image-text-to-text`, y el modelo incluye `custom_code`, lo que implica que requiere cargar código específico del repositorio para su ejecución con transformers. No se dispone de información sobre el codificador visual, la estrategia de fusión de modalidades ni el mecanismo de atención.
 
-No se ha publicado informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas especificas (atencion lineal, decodificacion especulativa, etc.). Tampoco hay documentacion sobre la estrategia de alineacion multimodal ni sobre el preentrenamiento del componente de vision. Toda esta informacion debe considerarse no disponible a partir de las fuentes consultadas.
+No hay datos públicos en la información proporcionada sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF, DPO u otras técnicas de alineación, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal. Tampoco se documenta si el modelo incorpora un modo de razonamiento explícito. Toda esta información debería consultarse en la model card completa una vez aceptado el acceso restringido.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato multimodal (image-text-to-text).
-- Comprension de imagenes combinada con instrucciones textuales.
-- Extraccion de caracteristicas (feature-extraction), util para embeddings multimodales.
-- Soporte de conversacion multi-turno (tag `conversational`).
-- Compatibilidad con Inference Endpoints de Hugging Face (tag `endpoints_compatible`).
-- Tool calling / function calling: no disponible en la informacion.
-- Razonamiento agente multi-paso: no disponible en la informacion.
-- Capacidades multilingues: no disponibles (idiomas no declarados).
-- Modo thinking, vision, audio u otras capacidades especiales: no disponible.
+- Procesamiento multimodal imagen-texto a texto: el pipeline declarado permite recibir imágenes junto con texto y generar respuestas textuales.
+- Extracción de características: el tag `feature-extraction` indica que puede emplearse para obtener representaciones vectoriales de entradas multimodales.
+- Conversación multi-turno: el tag `conversational` sugiere soporte para diálogos, aunque no se detalla la longitud de contexto efectiva.
+- Generación de texto: capacidades heredadas de la base Qwen 3.5, no verificadas en la documentación disponible.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible; los idiomas no están declarados.
+- Capacidades especiales (modo thinking, visión, audio): se confirma entrada de imagen por el pipeline; no se confirman otras modalidades ni modos especiales.
 
 ## Casos de uso
 
-- Busqueda multimodal por similitud: usar la capacidad de `feature-extraction` para generar embeddings de pares imagen-texto y alimentar un indice vectorial para recuperacion semantica en catalogos de producto.
-- Moderacion de contenido visual: clasificar imagenes acompanadas de texto mediante el pipeline image-text-to-text, aprovechando el formato conversacional para obtener justificaciones textuales de la decision.
-- Asistencia en accesibilidad: describir imagenes en lenguaje natural a partir de una instruccion textual, integrado en aplicaciones de lectura de pantalla.
-- Extraccion de informacion de documentos escaneados: combinar OCR externo con el modelo para interpretar el contenido visual y responder preguntas sobre el documento.
-- Clasificacion y enrutado de tickets con adjuntos: procesar imagenes enviadas por usuarios en sistemas de soporte y decidir la categoria o el equipo de destino.
-- Generacion de embeddings para RAG multimodal: indexar pares imagen-texto y recuperar contexto visual en pipelines de generacion aumentada.
-- Prototipado de agentes visuales: usar el modelo como componente de percepcion en un agente que recibe capturas de pantalla e instrucciones.
-
-En todos los casos, la idoneidad depende de validar el contexto maximo, los idiomas y el rendimiento real, datos no publicados.
+- Análisis de documentos escaneados: el modelo puede recibir una imagen de un documento y generar una descripción o extracción textual, aprovechando su pipeline image-text-to-text para digitalizar y resumir contenido visual.
+- Asistencia en atención al cliente con capturas de pantalla: un usuario puede adjuntar una imagen de un error o de una interfaz y el modelo generar una explicación o pasos de resolución, gracias a su naturaleza conversacional multimodal.
+- Moderación de contenido visual: uso del modelo para clasificar o describir imágenes en flujos de revisión, apoyándose en la extracción de características para alimentar clasificadores posteriores.
+- Búsqueda semántica multimodal: emplear las representaciones de `feature-extraction` para indexar imágenes y texto en un mismo espacio vectorial y construir motores de búsqueda que acepten consultas mixtas.
+- Accesibilidad: generación de descripciones textuales de imágenes para lectores de pantalla o interfaces de asistencia, usando la capacidad imagen-texto a texto.
+- Enriquecimiento de catálogos de producto: generación automática de fichas descriptivas a partir de fotografías de producto, integrable en pipelines de e-commerce.
+- Prototipado de asistentes visuales: al estar bajo Apache 2.0 y disponible en transformers, sirve para experimentar con asistentes que combinan imagen y diálogo antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en FP16/BF16: aproximadamente 17 GB solo para pesos, mas overhead de activaciones y KV cache; en la practica se recomienda 24 GB o mas.
-- VRAM estimada en cuantizacion 8 bits: alrededor de 9-10 GB de pesos, con overhead adicional.
-- VRAM estimada en cuantizacion 4 bits: alrededor de 5-6 GB de pesos, con overhead adicional (si se generan cuantizaciones compatibles, no publicadas oficialmente).
-- GPU recomendadas: A100 40/80 GB, H100 80 GB para produccion; L40S o RTX 6000 Ada para despliegue de una sola GPU.
-- GPU de consumo: cabe en RTX 4090 (24 GB) en FP16 con margen limitado; en RTX 3090 (24 GB) de forma similar; en GPUs de 16 GB solo con cuantizacion.
-- Opciones de despliegue: transformers con `trust_remote_code=True`; vLLM, TGI, llama.cpp u Ollama solo si existe soporte para la arquitectura `qwen3_5` multimodal, no confirmado.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con 8.392.695.024 parámetros, en FP16 se requieren aproximadamente 16,8 GB solo para los pesos, más memoria para el codificador visual, el KV cache y activaciones; en cuantización de 8 bits, en torno a 8,4 GB, y en 4 bits, alrededor de 4,2 GB (estimaciones teóricas, no confirmadas por el autor).
+- GPU recomendadas: para FP16, GPU con 24 GB o más (RTX 4090, A10G, L4 con cuantización, A100 40 GB, H100). Para cuantización 4 bits, GPU de consumo con 8-12 GB podrían ser suficientes, aunque no está verificado.
+- Cabe en GPU de consumo: probablemente sí en cuantización de 4 u 8 bits en RTX 3090/4090 y GPUs con 12 GB o más, sujeto a verificación empírica.
+- Opciones de despliegue: transformers (requerido por `custom_code`); compatibilidad con vLLM, llama.cpp, Ollama o TGI no está confirmada en la información disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
-|---|---|---|---|---|---|
-| WeMM-Decision-9B (Tencent) | 8,4 B | no disponible | Apache 2.0 | Gated | Multimodal image-text-to-text y feature-extraction |
-| Qwen2.5-VL-7B | 7 B | 128 K (segun documentacion publica de Qwen) | Apache 2.0 | Abierto | Multimodal con fuerte soporte de documentos y video |
-| Llama 3.2 11B Vision | 11 B | 128 K (segun documentacion publica de Meta) | Llama Community License | Abierto | Multimodal con restricciones de licencia para grandes usuarios |
-| InternVL2.5-8B | 8 B | 32 K+ (segun documentacion publica) | MIT | Abierto | Multimodal con benchmarks publicados |
+No se dispone de datos de benchmarks ni de especificaciones completas (contexto, idiomas, cuantizaciones) que permitan una comparación rigurosa. Como referencia estructural, se puede situar frente a otros modelos multimodales de tamaño similar, pero sin cifras verificadas:
 
-La comparativa se basa en caracteristicas generales de modelos publicos; para WeMM-Decision-9B no hay datos de rendimiento que permitan una comparacion cuantitativa. Los datos de contexto de los modelos alternativos provienen de su documentacion publica y no de la informacion proporcionada para este modelo.
+| Modelo | Parametros | Contexto | Licencia | Acceso |
+|---|---|---|---|---|
+| WeMM-Decision-9B | 8,39B | no disponible | Apache 2.0 | Restringido (gated) |
+| Alternativas multimodales ~8B | no disponible | no disponible | variable | variable |
+
+No disponible una comparativa cuantitativa fiable con modelos concretos.
 
 ## Limitaciones y advertencias
 
-- Ausencia de model card publica: no hay documentacion sobre datos de entrenamiento, sesgos ni evaluacion.
-- Riesgo de alucinacion no cuantificado: sin benchmarks ni evaluaciones publicadas, no se puede estimar la fiabilidad en tareas de decision.
-- Idiomas no declarados: se desconoce si el modelo soporta castellano de forma solida; probablemente el entrenamiento este centrado en ingles y chino, pero no esta confirmado.
-- Contexto maximo desconocido: impide planificar casos de uso con documentos o conversaciones largas.
-- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que puede anadir friccion en pipelines automatizados y en entornos de CI.
-- Dependencia de `custom_code`: la carga exige `trust_remote_code=True`, con el riesgo de seguridad asociado a ejecutar codigo del repositorio.
-- Licencia Apache 2.0: permisiva para uso comercial, pero conviene verificar que los pesos del componente visual no tengan licencias adicionales no declaradas.
-- Sin cuantizaciones oficiales: el despliegue en GPUs de consumo requiere generar cuantizaciones propias, con posible perdida de calidad no evaluada.
-- Modelo reciente y sin adopcion: cero descargas y cero likes en el momento de la consulta, lo que implica ausencia de validacion por la comunidad.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face; no es de descarga libre inmediata pese a la licencia Apache 2.0.
+- Documentación escasa: la model card pública no detalla contexto, idiomas, datos de entrenamiento ni benchmarks, lo que dificulta evaluar su idoneidad en producción.
+- Riesgo de alucinación: inherente a los modelos generativos; no hay evaluaciones publicadas que lo cuantifiquen.
+- Sesgos: no documentados; al derivar de una base Qwen 3.5 y entrenarse con datos no especificados, pueden persistir sesgos lingüísticos y culturales.
+- Limitaciones de contexto e idioma: no disponibles; no se confirma el soporte multilingüe ni la ventana máxima.
+- Dependencia de `custom_code`: la carga requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio y revisar su procedencia antes de desplegarlo.
+- Uso comercial: permitido por Apache 2.0, pero conviene verificar las condiciones adicionales del acceso gated y las licencias de la base subyacente.
+- Madurez: con 19 descargas y 6 likes en el momento de la consulta, es un modelo reciente y poco validado por la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tencent/WeMM-Decision-9B
 - Tencent (sitio corporativo): https://www.tencent.com/
-- Tencent (quienes somos): https://www.tencent.com/who-we-are/
-- Tencent en Wikipedia (EN): https://en.wikipedia.org/wiki/Tencent
-- Tencent en Wikipedia (FR): https://fr.wikipedia.org/wiki/Tencent
-- Articulo sobre Tencent en LeBigData: https://www.lebigdata.fr/tencent-tout-savoir
+- Tencent en Wikipedia: https://en.wikipedia.org/wiki/Tencent

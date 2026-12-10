@@ -2,100 +2,102 @@
 
 ## Resumen
 
-Inkling-2-Mini-PrismCode-v2 es un ajuste fino (fine-tune) del modelo base thinkingmachines/Inkling-2-Mini, un transformer MoE con arquitectura de bucles (looped MoE) publicado bajo licencia Apache-2.0. Lo desarrolla Flintglass Labs y su proposito es especializar el modelo base en generacion de codigo Python verificado por ejecucion, mediante aprendizaje por refuerzo con recompensa verificable (RLVR) y el algoritmo GRPO. El modelo tiene 26.388.641.280 parametros totales y se distribuye en formato safetensors (BF16), con cuantizaciones GGUF disponibles en un repositorio aparte.
+Inkling-2-Mini-PrismCode-v2 es un ajuste fino por aprendizaje por refuerzo (RLVR) del modelo base `thinkingmachines/Inkling-2-Mini`, desarrollado por Flintglass Labs. El modelo está especializado en generación de código Python verificado por ejecución: cada recompensa del entrenamiento proviene de ejecutar las soluciones candidatas en un sandbox aislado de Python 3 contra suites de tests estrictas. El resultado es un modelo de aproximadamente 26.400 millones de parámetros que mejora de forma notable sobre su base en tareas algorítmicas difíciles, manteniendo la licencia Apache-2.0 del modelo original.
 
-La propuesta central del autor es que el ajuste mejora de forma sustancial el rendimiento en tareas de codigo Python dificiles sin recurrir a SFT sintetico ni a destilacion de modelos propietarios. Segun la model card, el modelo pasa de 25,27% a 67,93% en el benchmark fuera de distribucion PrismCode-Hard y alcanza 89,63% en HumanEval+ (EvalPlus Strict), ademas de reducir el numero de tokens generados en torno a un 44%. Estos datos proceden exclusivamente de la model card del autor y no han sido verificados de forma independiente en la informacion disponible.
+La propuesta técnica es deliberadamente austera: cero SFT sintético y cero destilación de modelos propietarios. Solo GRPO on-policy con recompensa binaria de ejecución, lo que reduce el riesgo de contaminación por datos generados y abarata el pipeline. Según la model card, el ajuste consigue un salto de +42,66 puntos en el benchmark OOD `PrismCode-Hard` (de 25,27 % a 67,93 %) y un 89,63 % en `HumanEval+` estricto, generando además un 44 % menos de tokens que el modelo base.
 
-El modelo esta pensado para desarrolladores que necesitan un generador de codigo Python con buen comportamiento en problemas algoritmicos y de estructuras de datos, y que valoran la parsimonia en la generacion (menos tokens, menor latencia). Su licencia Apache-2.0 permite uso comercial, aunque el modelo base y los datos de entrenamiento deben evaluarse por separado.
+Es relevante ahora porque demuestra que el RLVR puro sobre un modelo pequeño-medio puede competir en código algorítmico con modelos mucho mayores, y porque publica el corpus de entrenamiento, el adaptador LoRA y cuantizaciones GGUF, facilitando su reproducción y despliegue local.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con bucles (looped MoE), segun model card del modelo base |
-| Parametros totales | 26.388.641.280 |
+| Arquitectura | Transformer MoE con bucle (looped MoE), según modelo base `Inkling-2-Mini` |
+| Parametros totales | 26.388.641.280 (~26,4 mil millones) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M y Q6_K (repo separado); pesos principales en BF16 |
-| Idiomas soportados | Ingles (segun metadatos y model card) |
+| Tipos de cuantizacion | GGUF `Q4_K_M`, `Q6_K` (repo separado); pesos completos en BF16 |
+| Idiomas soportados | ingles (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (BF16) y GGUF; incluye adaptador LoRA PEFT en `lora/` |
+| Formato de pesos | safetensors (transformers), GGUF, adaptador LoRA PEFT en `lora/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de thinkingmachines/Inkling-2-Mini, descrito en la model card como un transformer MoE con bucles (looped MoE) bajo licencia Apache-2.0. Sobre ese base se aplica un ajuste con PEFT LoRA (rango 32) que posteriormente se fusiona en BF16, y se publica ademas el adaptador LoRA independiente en el directorio `lora/`. El pipeline multimodal declarado en los tags (image-text-to-text) sugiere que el modelo base conserva capacidades de vision, aunque la model card no detalla el uso de imagen en este fine-tune.
+El modelo hereda la arquitectura del base `thinkingmachines/Inkling-2-Mini`, descrita en la model card como un transformer MoE con mecanismo de bucle (`inkling2_loop`), con pesos fusionados en BF16 y un adaptador LoRA PEFT independiente incluido en el repositorio. No se detallan en la información disponible el número de parámetros activos, la composición exacta del dataset del modelo base ni la longitud de contexto nativa.
 
-El entrenamiento es puramente on-policy con GRPO con recorte tipo PPO, 40 pasos, 8 rollouts por prompt y una mezcla 50/50 de tareas de Python permisivas y tareas del corpus PrismCode-Hard con oraculos diferenciales. La recompensa se basa en ejecucion real en un sandbox aislado (`python3 -I`): +1,0 si pasa los tests y -0,15 si hay error de sintaxis. No se emplea SFT sintetico ni destilacion de modelos propietarios. La evaluacion se realiza con temperatura 0,0 y `reasoning_effort=0.0`, con parada en el token `<|content_model_end_sampling|>`.
+El ajuste se realizó con GRPO on-policy con recorte tipo PPO: ratio `r=32`, 40 pasos, `K=8` rollouts por prompt y una mezcla 50/50 de tareas Python permisivas y tareas del corpus `flintglass/PrismCode-Hard-Corpus` con oráculos diferenciales. La recompensa es puramente de ejecución en un sandbox `python3 -I`: `+1.0` si pasa los tests, `-0.15` si hay error de sintaxis. No hay SFT sintético ni destilación de modelos propietarios. La evaluación usa `temperature=0.0`, `reasoning_effort=0.0` y la secuencia de parada `<|content_model_end_sampling|>`. Parte del entrenamiento usa `nvidia/OpenCodeInstruct`, sujeto a atribución CC BY 4.0.
 
 ## Capacidades
 
-- Generacion de codigo Python: funciones, algoritmos y estructuras de datos, con enfasis en problemas dificiles verificados por tests.
-- Razonamiento algoritmico: el entrenamiento con oraculos diferenciales apunta a mejorar la correccion en casos limite.
-- Generacion parsimoniosa: segun el autor, produce aproximadamente un 44% menos de tokens que el base, lo que reduce latencia.
-- Modo de razonamiento controlable: el chat template acepta el parametro `reasoning_effort`, con valor 0,0 en la evaluacion.
-- Capacidades multimodales heredadas del base: los tags incluyen image-text-to-text y el repo GGUF menciona `mmproj`, aunque la model card no detalla su uso.
-- Soporte de plantilla de chat conversacional (`apply_chat_template`) con roles system/user.
-- No se documenta soporte explicito de tool calling ni de agentes multi-paso en la informacion disponible.
-- Capacidad multilingue limitada al ingles segun los metadatos.
+- Generación de código Python: funciones algorítmicas, estructuras de datos y problemas de entrevista técnica, con formato de bloque de código único.
+- Razonamiento paso a paso en problemas de programación, con modo de esfuerzo de razonamiento configurable (`reasoning_effort`).
+- Verificación implícita por ejecución: entrenado para producir soluciones que pasan tests estrictos, no solo código plausible.
+- Conversación multi-turno mediante plantilla de chat (`apply_chat_template`).
+- No se documenta soporte de tool calling, function calling, agentes ni visión en la información disponible.
+- Multilingüe limitado: solo inglés declarado.
+- Capacidad de generar código más conciso: 44 % menos tokens de media que el base.
 
 ## Casos de uso
 
-- Generacion de funciones Python en produccion: el modelo puede integrarse en un pipeline que reciba una firma y docstring y devuelva un bloque de codigo, apoyandose en su alto rendimiento en HumanEval+ y en la reduccion de tokens para bajar coste por peticion.
-- Resolucion de problemas algoritmicos en entornos de evaluacion: adecuado para plataformas de practicas o entrevistas tecnicas donde se ejecutan tests unitarios, gracias al entrenamiento con recompensa verificada por ejecucion.
-- Asistente de refactorizacion acotada: con contexto conversacional y salida restringida a un bloque de codigo, puede proponer reescrituras de funciones con tests de regresion como filtro.
-- Generacion de tests unitarios: a partir de una funcion existente, el modelo puede producir casos de prueba que luego se validan en CI, aprovechando su familiaridad con suites estrictas tipo EvalPlus.
-- Autocompletado y generacion en IDE: su menor numero de tokens generados reduce la latencia percibida en herramientas de asistencia en editor.
-- Generacion de soluciones para corpus internos de problemas: util para crear datasets de entrenamiento o evaluacion de otros modelos, ejecutando las salidas en sandbox antes de aceptarlas.
-- Prototipado rapido de scripts de analisis de datos en Python, con validacion posterior mediante ejecucion.
+- Generación de funciones Python en producción: el modelo produce soluciones verificadas contra tests, adecuado para autocompletar o generar utilidades algorítmicas en pipelines de CI/CD donde se ejecutan tests automáticos antes de fusionar.
+- Resolución de problemas de entrevista técnica y evaluación: su rendimiento en `HumanEval+` y `MBPP+` lo hace útil como generador de soluciones de referencia o como evaluador de candidatos en plataformas de coding.
+- Asistente de refactorización algorítmica: dado que genera menos tokens y código más directo, encaja en herramientas que reescriben funciones para mejorar complejidad o corregir edge cases detectados por tests.
+- Generación de tests y casos límite: puede usarse para proponer suites de pruebas diferenciales sobre funciones existentes, aprovechando su entrenamiento con oráculos diferenciales.
+- Despliegue local en estación de trabajo: con cuantización GGUF `Q4_K_M` y `llama.cpp` u Ollama, sirve como copiloto de código offline sin enviar código a la nube.
+- Fine-tuning adicional sobre dominios específicos: al publicarse el adaptador LoRA y el corpus, un equipo puede continuar el ajuste con su propio conjunto de tareas verificadas por ejecución.
+- Evaluación comparativa de modelos de código: sirve como referencia Apache-2.0 para medir el efecto del RLVR puro frente a SFT o destilación.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card del autor (Pass@1, temperatura 0,0, ejecucion real en sandbox, 910 tareas):
+Resultados publicados en la model card (Pass@1, ejecución real, `temperature=0.0`):
 
-| Benchmark | Tareas | Base | v1 | v2 | Delta vs Base |
+| Benchmark | Tareas | Base | v1 | v2 | Delta vs base |
 |---|---:|---:|---:|---:|---:|
-| HumanEval+ (EvalPlus Strict) | 164 | 81,10% | 87,80% | 89,63% | +8,53 pts |
-| MBPP+ (EvalPlus Strict) | 378 | 79,37% | 78,84% | 79,37% | +0,00 |
-| EvalPlus Strict Macro | 542 | 80,23% | 83,32% | 84,50% | +4,27 pts |
-| PrismCode-Hard (OOD, 8.214 asserts) | 368 | 25,27% | no disponible | 67,93% | +42,66 pts |
-| Macro de 3 benchmarks | 910 | 61,91% | no disponible | 78,98% | +17,07 pts |
+| `HumanEval+` (EvalPlus Strict) | 164 | 81,10 % | 87,80 % | 89,63 % | +8,53 pts |
+| `MBPP+` (EvalPlus Strict) | 378 | 79,37 % | 78,84 % | 79,37 % | +0,00 |
+| `EvalPlus` Strict Macro | 542 | 80,23 % | 83,32 % | 84,50 % | +4,27 pts |
+| OOD `PrismCode-Hard` (8.214 asserts) | 368 | 25,27 % | — | 67,93 % | +42,66 pts |
+| Macro de 3 benchmarks | 910 | 61,91 % | — | 78,98 % | +17,07 pts |
 
-El autor reporta ademas una reduccion de tokens del 44% en HumanEval+ y MBPP+ y del 32% en PrismCode-Hard. No se han publicado resultados de benchmarks independientes en la informacion disponible; todas las cifras proceden de la model card y no han sido replicadas por terceros.
+Referencias del leaderboard en `PrismCode-Hard` citadas en la model card: `Gemma-4-31B-IT` 90,76 %, `GPT-OSS-120B` 89,95 %, `DeepSeek-V3.2` 83,15 %, `Qwen3.6-35B-A3B` 83,15 %, `Qwen3.8-27B` 81,25 %. La propia model card advierte que las tareas de test de `PrismCode-Hard` comparten pipeline sintético con el split de entrenamiento y que la selección de checkpoint monitorizó benchmarks, por lo que la comparación no es estrictamente OOD.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: en torno a 53 GB solo para pesos (26,4 mil millones de parametros a 2 bytes), mas overhead de activaciones y cache KV; se recomienda al menos 80 GB para inferencia comoda.
-- GPU recomendadas para BF16: A100 80 GB, H100 80 GB o multiples GPU con `device_map="auto"`.
-- Cuantizacion GGUF: Q4_K_M y Q6_K disponibles en el repositorio GGUF del autor; Q4_K_M puede permitir ejecucion en GPUs consumer de 24 GB (RTX 4090) con contexto moderado, aunque el dato exacto de VRAM no esta disponible.
-- Despliegue: transformers (con `trust_remote_code=True`), llama.cpp u Ollama mediante los GGUF, y potencialmente vLLM o TGI si el modelo base es compatible (no confirmado en la informacion disponible).
-- Latencia y throughput: no disponibles de forma absoluta; la model card indica que genera aproximadamente un 44% menos de tokens, lo que el autor traduce en una mejora de velocidad de aproximadamente 1,8x frente al base.
+- VRAM estimada en BF16: unos 53 GB solo para pesos, más overhead de activaciones y caché KV; requiere múltiples GPU o una GPU de 80 GB con margen.
+- Cuantización `Q4_K_M` (GGUF): aproximadamente 15-17 GB, apta para una RTX 4090 (24 GB) o RTX 3090.
+- Cuantización `Q6_K`: aproximadamente 21-23 GB, justa en RTX 4090 y cómoda en A6000 (48 GB).
+- GPU recomendadas: A100 80 GB o H100 para BF16; RTX 4090/3090 para cuantizaciones GGUF.
+- Despliegue: `transformers` con `trust_remote_code=True`, `llama.cpp` u Ollama para GGUF, vLLM/TGI si se valida el soporte de la arquitectura `inkling2_loop` (no confirmado en la información disponible).
+- Latencia y throughput: no disponibles de forma absoluta; la model card reporta 1,6-1,8× más rápido que el base por generar 44 % menos tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | HumanEval+ | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | `PrismCode-Hard` | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-PrismCode-v2 | 26,4 B | no disponible | 89,63% (autor) | Apache-2.0 | Hugging Face |
-| Inkling-2-Mini (base) | 26,4 B | no disponible | 81,10% (autor) | Apache-2.0 | Hugging Face |
-| Inkling-2-Mini-PrismCode (v1) | 26,4 B | no disponible | 87,80% (autor) | Apache-2.0 | Hugging Face |
+| Inkling-2-Mini-PrismCode-v2 | ~26,4 B | no disponible | 67,93 % | Apache-2.0 | HF (pesos, GGUF, LoRA) |
+| Gemma-4-31B-IT | ~31 B | no disponible | 90,76 % | no disponible | no disponible |
+| Qwen3.8-27B | ~27 B | no disponible | 81,25 % | no disponible | no disponible |
+| DeepSeek-V3.2 | no disponible | no disponible | 83,15 % | no disponible | no disponible |
 
-No se dispone de datos verificados de otros modelos comparables de la misma categoria en la informacion proporcionada, por lo que no se incluyen alternativas externas.
+Los datos de comparación provienen del `leaderboard.json` citado en la model card; no se dispone de especificaciones completas de los modelos alternativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especializado en Python: el entrenamiento se centra en tareas Python y el modelo declara solo ingles; el rendimiento en otros lenguajes de programacion o idiomas no esta documentado.
-- Riesgo de alucinacion: como todo modelo generativo de codigo, puede producir APIs inexistentes o logica incorrecta que pase tests superficiales pero falle en casos limite no cubiertos.
-- Benchmarks no verificados de forma independiente: todas las cifras proceden de la model card del autor y deben tratarse con cautela hasta su replicacion.
-- Sesgos: no se documentan analisis de sesgos; el corpus de entrenamiento y el base pueden arrastrar sesgos de sus datos originales.
-- Dependencia del modelo base: hereda las limitaciones, la tokenizacion y el comportamiento del chat template de thinkingmachines/Inkling-2-Mini, incluido el uso de `trust_remote_code=True`, que implica ejecutar codigo del repositorio.
-- Licencia: Apache-2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base y del dataset PrismCode-Hard por separado.
-- Contexto: la longitud de contexto no esta disponible en la informacion, lo que impide garantizar tareas de contexto largo.
-- Madurez: el repositorio muestra 0 descargas y 0 likes en el momento de la consulta, lo que sugiere escasa validacion por la comunidad.
+- Solo inglés declarado; no se garantiza calidad en castellano ni otros idiomas.
+- Especializado en Python: el rendimiento en otros lenguajes no está evaluado.
+- Riesgo de alucinación en APIs, librerías y firmas de funciones no cubiertas por el corpus de entrenamiento.
+- La evaluación en `PrismCode-Hard` no es OOD pura: test y train comparten generador sintético, y la selección de checkpoint monitorizó benchmarks, lo que puede inflar las cifras.
+- Entrenamiento con `nvidia/OpenCodeInstruct` bajo CC BY 4.0: obligación de atribución a NVIDIA OpenCodeInstruct en usos derivados.
+- Sin datos publicados sobre sesgos, robustez ante prompts adversarios ni comportamiento en producción a largo plazo.
+- Contexto nativo no documentado: conviene verificar antes de usarlo en tareas de repositorio completo.
+- El repositorio tiene pocas descargas (46) y ningún like: ecosistema limitado, menor probabilidad de soporte comunitario o parches.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código del autor del modelo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/flintglass/Inkling-2-Mini-PrismCode-v2
 - Cuantizaciones GGUF: https://huggingface.co/flintglass/Inkling-2-Mini-PrismCode-v2-GGUF
-- Version anterior (v1): https://huggingface.co/flintglass/Inkling-2-Mini-PrismCode
-- Dataset de entrenamiento: https://huggingface.co/datasets/flintglass/PrismCode-Hard-Corpus
-- Coleccion Flintglass Prism: https://huggingface.co/collections/flintglass/flintglass-prism-open-agent-and-rag-stack-6b0df22104aefbb7e8d4fe11
+- Versión v1: https://huggingface.co/flintglass/Inkling-2-Mini-PrismCode
+- Corpus de entrenamiento: https://huggingface.co/datasets/flintglass/PrismCode-Hard-Corpus
+- Colección Prism Open-Source Agent & RAG Stack: https://huggingface.co/collections/flintglass/flintglass-prism-open-agent-and-rag-stack-6b0df22104aefbb7e8d4fe11
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini

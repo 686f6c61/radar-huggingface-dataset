@@ -2,98 +2,120 @@
 
 ## Resumen
 
-Qwen4-35B-A3B German Fix LoRA es un adaptador LoRA de atencion disenado para corregir un problema concreto de code-switching en las respuestas en aleman del modelo base Qwen/Qwen4-35B-A3B: la filtracion de palabras en ingles y caracteres CJK dentro de frases alemanas. Lo desarrolla el usuario independiente Max77788990 y se publica bajo licencia Apache 2.0, la misma del modelo base. No es un modelo completo, sino un adaptador PEFT de rango 16 que se aplica sobre el modelo base ya entrenado.
+Qwen4-35B-A3B German Fix LoRA es un adaptador LoRA de atención desarrollado por el usuario Max77788990 sobre el modelo base Qwen/Qwen4-35B-A3B. Su propósito es concreto y acotado: reducir la filtración de palabras en inglés y caracteres CJK dentro de respuestas generadas en alemán, un problema documentado en el repositorio del modelo base (QwenLM/Qwen4 issue #15). No es un modelo completo, sino un adaptador PEFT de 22.179.840 parámetros (0,1 GB) que se aplica sobre los pesos del modelo base.
 
-El adaptador resuelve un fallo de calidad linguistica muy especifico pero relevante en produccion: el modelo base intercala terminos en ingles ("Das ist ein whole neuer Ansatz", "probably") y, en menor medida, caracteres hanzi sueltos dentro de palabras alemanas. El LoRA se entrena con pares de preferencia generados por el propio modelo base actuando como corrector, lo que permite reducir la tasa de respuestas con al menos una palabra en ingles del 63 % al 11 % en una evaluacion A/B emparejada de 62 respuestas alemanas.
+El adaptador se distribuye en dos formatos: safetensors para su uso con transformers o Unsloth, y GGUF f16 para cargarlo dinámicamente con `llama.cpp --lora`. El autor incluye además un script de fusión para generar pesos combinados con Strata, que eliminan el coste de inferencia del adaptador en tiempo de ejecución. La licencia es Apache 2.0, heredada del modelo base.
 
-El adaptador se distribuye en dos formatos: safetensors PEFT para transformers/Unsloth y GGUF f16 para uso directo en llama.cpp mediante `--lora`. Solo toca proyecciones de atencion y de Gated-DeltaNet (no los expertos), lo que lo hace ligero (22,2 millones de parametros, ~0,1 GB de repo) y compatible con apilamiento junto a otros adaptadores de capa de salida.
+La relevancia de esta ficha radica en que documenta una técnica de corrección lingüística post-entrenamiento mediante ORPO sobre un modelo multimodal grande, con evaluación A/B emparejada y benchmarks de regresión de capacidades. Es un ejemplo práctico de cómo un adaptador pequeño puede corregir un sesgo idiomático específico sin degradar el rendimiento general del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer MoE (Qwen4-35B-A3B); solo proyecciones de atencion y Gated-DeltaNet |
-| Parametros totales | 22.179.840 (adaptador); el modelo base Qwen4-35B-A3B es de 35B totales con 3B activos |
-| Parametros activos | no disponible en la informacion proporcionada (el base es MoE A3B) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen4-35B-A3B) |
-| Tipos de cuantizacion | LoRA en f16 (GGUF) y safetensors PEFT; entrenado con QLoRA 4-bit |
-| Idiomas soportados | de (aleman); ingles y codigo como controles, sin germanizar |
+| Arquitectura | LoRA de atención sobre transformer MoE (modelo base Qwen4-35B-A3B) |
+| Parametros totales | 22.179.840 (adaptador LoRA) |
+| Parametros activos | no disponible (depende del modelo base MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF f16 para el adaptador; el modelo base soporta UD-Q6_K_XL y Engram Q8_0 en las pruebas |
+| Idiomas soportados | alemán (de); controles en inglés y código |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (PEFT) y GGUF (f16 para llama.cpp) |
+| Formato de pesos | safetensors (PEFT), GGUF (f16), script de fusión para Strata |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 con alpha 16 y dropout 0, aplicado exclusivamente sobre las proyecciones `q_proj, k_proj, v_proj, o_proj, in_proj_qkv, in_proj_z, in_proj_b, in_proj_a, out_proj`. Es decir, toca la atencion y las proyecciones de Gated-DeltaNet del modelo base, pero no las capas de expertos del MoE. Se entrena con QLoRA de 4 bits mediante Unsloth sobre el modelo base Qwen4-35B-A3B.
+El adaptador es un LoRA de atención, es decir, modifica únicamente las proyecciones de atención del transformer subyacente, dejando intactas las capas MLP y la cabeza de salida. Esta elección es deliberada: el autor indica que el problema de filtración de inglés y CJK se origina en el mecanismo de atención, y que un adaptador de solo atención corrige la mayoría de las palabras en inglés sin tocar otras capacidades. El entrenamiento se realizó con ORPO (Odds Ratio Preference Optimization), una técnica de alineación que combina preferencias y ajuste supervisado en un solo paso, y se usó Unsloth para el entrenamiento eficiente.
 
-El entrenamiento usa un esquema de preferencias tipo ORPO: perdida NLL sobre la respuesta elegida menos un termino de preferencia (β·logsigmoid del log-odds ratio, con β = 0,1), restringido a los tramos donde la respuesta elegida y la rechazada difieren. Los pares se generan en dos rondas: la primera con 584 pares y la segunda con 1.357 pares, incluyendo 228 pares on-policy generados con el adaptador de la ronda 1. El conjunto de prompts son 822 (790 en aleman y 32 controles en ingles, traduccion y codigo), con 78 prompts A/B excluidos del entrenamiento. La deteccion de palabras en ingles usa hunspell (de_DE) y wordfreq (zipf_en ≥ 3,0 y diferencia zipf_en − zipf_de ≥ 1,5), ignorando codigo y URLs. Hiperparametros de la ronda 2: lr 1e-4, 2 epocas (329 pasos × 8 pares), warmup 15 pasos, longitud maxima 2048. La precision de preferencia en held-out sube de 0,545 a 0,864.
+El adaptador se entrenó sobre 78 prompts de evaluación que no se usaron para entrenamiento: 62 en alemán (22 de evaluación reservada y 40 no usados) y 16 de control (inglés, código y traducción). La evaluación se realizó en `llama.cpp` b13017 con el modelo base cuantizado UD-Q6_K_XL más Engram Q8_0, con muestreo de producción y thinking activado. El adaptador se puede apilar con el adaptador LPFchan v3.0 (Qwen4-35B-A3B-Multilingual-Fix-LoRA) en un mismo servidor `llama.cpp`, y ambos corrigen partes complementarias del problema: LPFchan amortigua la capa de salida y elimina casi por completo CJK y cirílico, mientras que este LoRA de atención elimina la mayoría de palabras en inglés.
 
 ## Capacidades
 
-- Correccion de code-switching en aleman: reduce palabras en ingles y caracteres CJK en respuestas generadas en aleman.
-- Preservacion de terminos legitimos: mantiene nombres propios, codigo, URLs y prestamos aceptados ("Single Point of Failure", titulos de libros, nombres de instituciones).
-- Control de idioma: las respuestas en ingles siguen en ingles; las traducciones y el codigo no se germanizan.
-- Compatibilidad con modo thinking: evaluado con thinking activado en llama.cpp.
-- Apilamiento con otros adaptadores: puede combinarse con adaptadores de capa de salida como LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA mediante `--lora a.gguf,b.gguf`.
-- Ajuste de intensidad en tiempo de ejecucion: `--lora-scaled ...:0.8` permite modular el efecto.
-- No anade capacidades nuevas de vision, audio, tool calling ni agentes; esas dependen del modelo base.
+- Corrección de filtración lingüística: reduce palabras en inglés y caracteres CJK dentro de respuestas en alemán, sin germanizar términos ingleses legítimos ni títulos de obras.
+- Preservación de controles: las respuestas en inglés permanecen en inglés, el código y las traducciones no se alteran.
+- Compatibilidad con thinking mode: el adaptador funciona con el modo de razonamiento del modelo base activado; las respuestas visibles mantienen su longitud aunque los completions sean un 13-17 % más largos por los tokens de pensamiento.
+- Apilamiento con otros adaptadores: se puede cargar junto con LPFchan v3.0 en `llama.cpp` para corregir simultáneamente inglés, CJK y cirílico.
+- Soporte multimodal heredado: el pipeline es image-text-to-text, por lo que el modelo base acepta imágenes y texto, aunque el adaptador se centra en la corrección lingüística del texto generado.
+- Sin regresión de capacidades: los benchmarks públicos (MMLU-Pro, IFEval, BFCL v4, MGSM, MMMLU, Belebele) no muestran degradación significativa.
 
 ## Casos de uso
 
-- Atencion al cliente en aleman: desplegar el modelo base con este LoRA para que las respuestas a usuarios germanoparlantes no mezclen terminos en ingles ni caracteres CJK, manteniendo un tono profesional y coherente en conversaciones multi-turno.
-- Generacion de contenido editorial en aleman: redaccion de articulos, newsletters y textos de marketing donde la pureza idiomatica es un requisito de marca y la presencia de anglicismos no deseados penaliza la calidad percibida.
-- Documentacion tecnica localizada: produccion de manuales y guias en aleman a partir de especificaciones, conservando terminos tecnicos en ingles cuando son estandar y evitando filtraciones accidentales.
-- Asistentes conversacionales de dominio publico: chatbots de administracion o sanidad en aleman donde la mezcla de idiomas en una misma frase resulta confusa o poco fiable para el usuario final.
-- Traduccion y postedicion: uso como capa de control sobre el modelo base para tareas de traduccion al aleman, verificando que la salida no contamine el texto meta con terminos de origen.
-- Evaluacion de calidad linguistica en pipelines: integracion como paso de correccion en un pipeline de generacion alemana, con posibilidad de comparar A/B encendiendo y apagando el adaptador por peticion (scale 0/1) sin recargar el modelo.
-- Investigacion sobre control de idioma en LLM: base reproducible para estudiar tecnicas de preferencia (ORPO) aplicadas a la correccion de code-switching en modelos multilingues.
+- Atención al cliente en alemán: el adaptador elimina palabras en inglés que se cuelan en respuestas de soporte técnico, mejorando la coherencia lingüística en conversaciones multi-turno con el modelo base.
+- Generación de documentación técnica en alemán: en pipelines de documentación automatizada, el adaptador evita que términos ingleses sin traducir aparezcan en manuales y guías dirigidos a usuarios germanoparlantes.
+- Traducción automática asistida: al no germanizar términos ingleses legítimos ni títulos de obras, el adaptador es adecuado para tareas de traducción donde se requiere preservar nombres propios y terminología establecida.
+- Sistemas de respuesta a preguntas en alemán: en asistentes de conocimiento interno, el adaptador reduce la mezcla de idiomas en respuestas largas con contexto extenso, un problema frecuente en modelos multilingües.
+- Evaluación de calidad lingüística: el adaptador sirve como referencia para investigar técnicas de corrección post-entrenamiento mediante ORPO sobre modelos MoE multimodales.
+- Despliegue en producción con `llama.cpp`: al distribuirse en GGUF f16, se puede cargar dinámicamente con `--lora` en servidores `llama.cpp` sin recompilar el modelo base, con un coste de decodificación del 11 % que desaparece al fusionar los pesos con Strata.
+- Investigación en alineación lingüística: el adaptador y su metodología de evaluación A/B emparejada son un caso de estudio para medir la eficacia de LoRAs de atención en la reducción de code-switching no deseado.
 
 ## Benchmarks y rendimiento
 
-Evaluacion A/B emparejada en llama.cpp b13017 (Qwen4-35B-A3B UD-Q6_K_XL + Engram Q8_0, adaptador conmutado por peticion con escala 0/1, sampling de produccion, thinking activado). 78 prompts no usados en entrenamiento: 62 en aleman (22 de evaluacion held-out y 40 sin usar) y 16 controles (ingles, codigo, traduccion).
+Resultados de la evaluación A/B emparejada del autor sobre 62 respuestas en alemán (prompts no usados en entrenamiento):
 
-| Metrica (62 respuestas en aleman) | Base | Ronda 1 | Ronda 2 (esta release) |
+| Métrica (62 respuestas en alemán) | Base | Ronda 1 | Ronda 2 (esta release) |
 |---|---:|---:|---:|
-| Respuestas con al menos una palabra en ingles | 63 % | 23 % | 11 % (7/62) |
-| Palabras en ingles por 1.000 palabras | 3,25 | 0,98 | 0,24 |
-| Respuestas con caracteres CJK (por ejecucion) | 14,5 | 1 | 1 |
-| Respuestas con caracteres cirilicos (por ejecucion) | 0 / 1 | 1 | 0 |
+| Respuestas con al menos una palabra en inglés | 63 % | 23 % | 11 % (7/62) |
+| Palabras en inglés por 1.000 palabras | 3,25 | 0,98 | 0,24 |
+| Respuestas con caracteres CJK (por ejecución) | 14,5 | 1 | 1 |
+| Respuestas con caracteres cirílicos (por ejecución) | 0 / 1 | 1 | 0 |
 
-Revision manual de los 7 aciertos de la ronda 2: 4 deslices reales (`symptoms`, `fewer`, `planned`, `lower`) y 3 terminos en ingles legitimos. Errores reales restantes: 5 de 62 respuestas (8 %). Controles: el ingles sigue en ingles, el codigo y las traducciones se mantienen correctos. Efectos secundarios: respuestas ~17 % mas largas y coste de ~6 % en velocidad de decodificacion en llama.cpp con LoRA en runtime (las pesos fusionados no tienen coste). Precision de preferencia held-out: 0,545 → 0,864; log-odds medio: 0,534 → 1,401.
+Verificación manual de los 7 aciertos de la ronda 2: 4 deslices reales (`symptoms`, `fewer`, `planned`, `lower`) y 3 términos ingleses legítimos ("Single Point of Failure", "National Bureau of Economic Research", el título "Death by Meeting"), más un carácter CJK dentro de una palabra alemana. Los errores reales quedan en 5 de 62 respuestas (8 %).
+
+Resultados del apilamiento con LPFchan v3.0 (mismos 78 prompts, una muestra por prompt y brazo):
+
+| 62 respuestas en alemán | Base | LPFchan v3.0 | Este LoRA | Ambos apilados |
+|---|---:|---:|---:|---:|
+| Respuestas con desliz real (lectura manual) | 44 (71 %) | 25 (40 %) | 11 (18 %) | 1 (2 %) |
+| Respuestas con ≥ 1 palabra en inglés (automático) | 58 % | 44 % | 19 % | 8 % |
+| Palabras en inglés por 1.000 palabras | 3,17 | 2,22 | 0,54 | 0,24 |
+| Respuestas con caracteres CJK | 22 | 2 | 3 | 0 |
+| Caracteres cirílicos | 31 | 0 | 0 | 0 |
+| Velocidad de decodificación vs. base (LoRA en runtime) | — | ±0 % | −11 % | −12 % |
+
+Benchmarks de capacidad (15.564 respuestas, decodificación greedy, thinking off salvo la fila indicada):
+
+| Benchmark (ítems) | Base | LPFchan v3.0 | Este LoRA | Ambos apilados |
+|---|---:|---:|---:|---:|
+| MMLU-Pro (700, 5-shot CoT) | 80,1 % | 79,7 % | 80,6 % | 79,6 % |
+| IFEval (541, scorer de Google, prompt-level strict) | 78,6 % | 78,6 % | 80,4 % | 80,2 % |
+| BFCL v4 (600, AST checker) | 80,8 % | 80,7 % | 81,7 % | 80,7 % |
+| MGSM inglés (250, CoT) | 96,8 % | 96,8 % | 98,4 % | 97,2 % |
+| MGSM alemán (250, CoT) | 91,2 % | 92,4 % | 90,0 % | 89,2 % |
+| MGSM alemán, thinking on (250) | 92,8 % | 91,2 % | 90,8 % | 92,0 % |
+| MMMLU alemán (700, 0-shot) | 71,1 % | 71,9 % | 72,9 % | 73,6 % * |
+| Belebele alemán (600) | 90,2 % | 89,8 % | 93,2 % * | 92,8 % * |
+
+\* significativo frente a base (McNemar p < 0,05). El resto de diferencias están dentro del ruido (±).
 
 ## Requisitos de hardware
 
-- El adaptador en si ocupa ~0,1 GB (22,2 M de parametros en safetensors; GGUF f16 equivalente), por lo que el requisito real lo marca el modelo base Qwen4-35B-A3B.
-- VRAM estimada para el base: no disponible en la informacion proporcionada; depende de la cuantizacion elegida (el autor evalua con UD-Q6_K_XL y UD-Q8_K_XL).
-- GPU recomendadas: no disponible en la informacion proporcionada para el base; el adaptador no impone requisitos adicionales.
-- Opciones de despliegue: llama.cpp (`llama-server` con `--lora` o `--lora-scaled`), transformers + PEFT (`PeftModel.from_pretrained` sobre `AutoModelForImageTextToText`), Unsloth para entrenamiento y exportacion GGUF.
-- Latencia y throughput: el LoRA en runtime cuesta ~6 % de velocidad de decodificacion en llama.cpp (medido en la ronda 1); los pesos fusionados no anaden coste.
+- VRAM estimada para inferencia: no disponible para el adaptador por separado; depende del modelo base Qwen4-35B-A3B. El adaptador en sí ocupa 0,1 GB.
+- GPU recomendadas: no disponibles en la información proporcionada. El modelo base MoE de 35B requiere GPUs de clase A100/H100 o configuraciones multi-GPU para cuantizaciones altas.
+- Cabe en consumer GPU: no disponible. El adaptador es ligero, pero el modelo base condiciona el requisito.
+- Opciones de despliegue: `llama.cpp` (con `--lora` para GGUF f16), transformers con PEFT, Unsloth, y fusión de pesos con Strata para eliminar el coste de runtime.
+- Latencia y throughput: el LoRA en runtime cuesta un 11 % de velocidad de decodificación en `llama.cpp`; los pesos fusionados con Strata no añaden coste. Los completions son un 13-17 % más largos por los tokens de pensamiento, aunque la respuesta visible mantiene su longitud.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Enfoque | Licencia |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Max77788990/Qwen4-35B-A3B-German-Fix-LoRA | LoRA (atencion/GDN) | 22,2 M (adaptador) | no disponible | Correccion de code-switching en aleman via ORPO | apache-2.0 |
-| LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA | LoRA (capa de salida, lm_head) | no disponible | no disponible | Amortiguacion de tokens no deseados en la salida para varios idiomas | no disponible |
-| Qwen/Qwen4-35B-A3B (base) | MoE transformer | 35B totales / 3B activos | no disponible | Modelo base multimodal image-text-to-text | apache-2.0 |
+| Qwen4-35B-A3B German Fix LoRA (este) | LoRA de atención | 22,2 M (adaptador) | no disponible | apache-2.0 | Hugging Face, GGUF + safetensors |
+| LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA | LoRA de capa de salida | no disponible | no disponible | no disponible | Hugging Face |
+| Qwen/Qwen4-35B-A3B (base) | MoE multimodal | 35B (A3B activos) | no disponible | apache-2.0 | Hugging Face |
 
-El adaptador de LPFchan actua en la capa de salida y desde la v3.0 tambien amortigua palabras en ingles para idiomas de escritura latina; el de Max77788990 se entrena con pares de preferencia en aleman y actua solo en atencion/GDN, por lo que ambos son complementarios y pueden apilarse. La combinacion no ha sido medida por el autor.
+La comparativa se limita a los adaptadores documentados en la model card. No se dispone de información sobre otros adaptadores correctivos de alemán para Qwen4-35B-A3B en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es una correccion completa: palabras en ingles poco frecuentes pueden colarse y algunos terminos legitimos en ingles se conservan a proposito.
-- Entrenado y evaluado solo en aleman; otros idiomas no han sido probados.
-- Evaluado unicamente en llama.cpp con UD-Q6_K_XL; otras cuantizaciones deberian comportarse de forma similar pero no se midieron.
-- Las respuestas son ~17 % mas largas con el adaptador activo, lo que puede afectar a costes y latencia en produccion.
-- El LoRA en runtime penaliza ~6 % la velocidad de decodificacion; conviene fusionar pesos para eliminar ese coste.
-- Riesgo de alucinacion: no evaluado en la informacion proporcionada; el adaptador no corrige la veracidad del modelo base.
-- Sesgos: no documentados; el adaptador hereda los del modelo base.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B tiene sus propios terminos que deben verificarse.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta; proyecto independiente sin validacion externa amplia.
+- El adaptador no elimina por completo la filtración: en la ronda 2 quedan 5 de 62 respuestas con errores reales (8 %), y en el apilamiento con LPFchan queda 1 de 62 (2 %).
+- El LoRA en runtime reduce la velocidad de decodificación un 11 % en `llama.cpp`; para producción de alta concurrencia conviene fusionar los pesos con Strata.
+- Los completions son un 13-17 % más largos por los tokens de pensamiento; esto puede afectar a costes de inferencia y latencia en despliegues con thinking mode.
+- La evaluación se realizó con una muestra limitada (62 respuestas en alemán, 78 prompts totales) y una sola muestra por prompt en el apilamiento, por lo que las tasas exactas tienen alta varianza; el autor recomienda leerlas como diferencias claras, no como tasas exactas.
+- El adaptador está entrenado específicamente para alemán; no se ha evaluado su comportamiento en otros idiomas distintos de los controles de inglés y código.
+- La licencia Apache 2.0 permite uso comercial, pero el adaptador hereda las limitaciones y sesgos del modelo base Qwen4-35B-A3B, que no se documentan en esta ficha.
+- No se dispone de información sobre sesgos conocidos, riesgo de alucinación específico del adaptador ni restricciones adicionales de licencia más allá de la Apache 2.0.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Max77788990/Qwen4-35B-A3B-German-Fix-LoRA
+- Hugging Face del adaptador: https://huggingface.co/Max77788990/Qwen4-35B-A3B-German-Fix-LoRA
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Issue de contexto: https://github.com/QwenLM/Qwen4/issues/15
-- Adaptador complementario: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
-- PR de Unsloth para exportacion GGUF: unsloth PR #21389 (referenciado en la model card)
+- Issue de referencia en QwenLM/Qwen4: https://github.com/QwenLM/Qwen4/issues/15
+- Adaptador LPFchan v3.0: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA

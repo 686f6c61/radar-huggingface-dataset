@@ -5,7 +5,7 @@
   "author": "NeoFlo-AI",
   "url": "https://huggingface.co/NeoFlo-AI/NeoFlo-Invoice-Extraction-Qwen2.5-VL-3B-LoRA",
   "created_at": "2026-12-09T08:11:30.000Z",
-  "updated_at": "2026-12-09T08:28:44.000Z",
+  "updated_at": "2026-12-09T08:43:03.000Z",
   "license": "qwen-research",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

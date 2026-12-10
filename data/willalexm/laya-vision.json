@@ -1,0 +1,99 @@
+{
+  "schema": 2,
+  "id": "willalexm/laya-vision",
+  "slug": "willalexm-laya-vision",
+  "author": "willalexm",
+  "url": "https://huggingface.co/willalexm/laya-vision",
+  "created_at": "2026-12-10T03:26:53.000Z",
+  "updated_at": "2026-12-10T03:31:58.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "visual-question-answering",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "modernvbert",
+    "visual-question-answering",
+    "classification",
+    "calibration",
+    "lora",
+    "system-one",
+    "structured-output",
+    "base_model:ModernVBERT/modernvbert",
+    "base_model:adapter:ModernVBERT/modernvbert",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 122041212,
+  "storage_human": "122 MB",
+  "context_length": null,
+  "base_model": "ModernVBERT/modernvbert",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Typed Image Decisions (VSR, image-disjoint test)",
+      "dataset": "VSR (Typed Image-Disjoint Test)",
+      "metric": "Accuracy",
+      "value": 0.5819
+    },
+    {
+      "task": "Typed Image Decisions (VSR, image-disjoint test)",
+      "dataset": "VSR (Typed Image-Disjoint Test)",
+      "metric": "Calibrated NLL",
+      "value": 0.6749
+    },
+    {
+      "task": "Typed Image Decisions (VizWiz, image-disjoint test)",
+      "dataset": "VizWiz (Typed Slice, Official Val Test)",
+      "metric": "Accuracy",
+      "value": 0.7835
+    },
+    {
+      "task": "Typed Image Decisions (VizWiz, image-disjoint test)",
+      "dataset": "VizWiz (Typed Slice, Official Val Test)",
+      "metric": "Calibrated NLL",
+      "value": 0.502
+    },
+    {
+      "task": "Typed Image Decisions (GQA, image-disjoint test)",
+      "dataset": "GQA (Image-Disjoint Test)",
+      "metric": "Accuracy",
+      "value": 0.5509
+    },
+    {
+      "task": "Typed Image Decisions (GQA, image-disjoint test)",
+      "dataset": "GQA (Image-Disjoint Test)",
+      "metric": "Calibrated NLL",
+      "value": 0.8912
+    },
+    {
+      "task": "Typed Image Decisions (TallyQA, image-disjoint test)",
+      "dataset": "TallyQA (Human-Written Count Test)",
+      "metric": "Accuracy",
+      "value": 0.206
+    },
+    {
+      "task": "Typed Image Decisions (TallyQA, image-disjoint test)",
+      "dataset": "TallyQA (Human-Written Count Test)",
+      "metric": "Calibrated NLL",
+      "value": 2.3145
+    }
+  ],
+  "sources": []
+}

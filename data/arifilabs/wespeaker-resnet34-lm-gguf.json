@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "ArifiLabs/WeSpeaker-ResNet34-LM-GGUF",
+  "slug": "arifilabs-wespeaker-resnet34-lm-gguf",
+  "author": "ArifiLabs",
+  "url": "https://huggingface.co/ArifiLabs/WeSpeaker-ResNet34-LM-GGUF",
+  "created_at": "2026-12-10T03:53:40.000Z",
+  "updated_at": "2026-12-10T03:53:41.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "audio-classification",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "speaker-recognition",
+    "speaker-verification",
+    "diarization",
+    "wespeaker",
+    "resnet34",
+    "llama-voice.cpp",
+    "audio-classification",
+    "en",
+    "base_model:Wespeaker/wespeaker-voxceleb-resnet34-LM",
+    "base_model:quantized:Wespeaker/wespeaker-voxceleb-resnet34-LM",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 6630080,
+  "parameters_human": "6.6M",
+  "storage_bytes": 13844567,
+  "storage_human": "14 MB",
+  "context_length": null,
+  "base_model": "Wespeaker/wespeaker-voxceleb-resnet34-LM",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

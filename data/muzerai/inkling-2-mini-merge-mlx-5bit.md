@@ -2,115 +2,108 @@
 
 ## Resumen
 
-Inkling-2-Mini-Merge-MLX-5bit es una cuantizacion en formato MLX affine de 5 bits de un checkpoint multimodal experimental obtenido mediante fusion de modelos (model merging). Lo publica el usuario muzerai (jaycall) y parte de dos checkpoints upstream: thinkingmachines/Inkling-2-Mini como modelo base y Jackrong/Inkling-2-Mini-DSFlash como donante. No se trata de un modelo entrenado desde cero, sino de una interpolacion lineal protegida de pesos entre ambos, seguida de una conversion a MLX para inferencia en Apple Silicon.
+Inkling-2-Mini-Merge-MLX-5bit es una cuantizacion en formato MLX affine de 5 bits de un modelo resultante de una fusion lineal 50:50 entre Inkling-2-Mini (modelo base, desarrollado por Thinking Machines) y Inkling-2-Mini-DSFlash (modelo donante). El autor de la fusion y de la cuantizacion es el usuario muzerai, y se publica como un baseline experimental reproducible, no como un modelo optimizado. Resuelve el problema de establecer una referencia controlada para futuros experimentos de fusion adaptativa (LAAM, Loop-Aware Adaptive Merge) sobre la familia Inkling-2-Mini, preservando la arquitectura original.
 
-El modelo resuelve un caso de uso muy concreto: permitir ejecutar un modelo multimodal de aproximadamente 26.400 millones de parametros en hardware Apple (M1 Max de 64 GiB en las pruebas del autor) mediante cuantizacion de 5 bits con grupo de 64. La arquitectura subyacente es un transformer con mezcla de expertos (MoE) en bucle (looped MoE), con soporte de entrada texto e imagen. El checkpoint empaquetado ocupa 18,61 GB en disco.
+El modelo conserva el enrutamiento de expertos, el control de bucles, los componentes de vision y las proyecciones de atencion y convolucion corta seleccionadas, mientras interpola los pesos de los expertos enrutados y algunas proyecciones concretas. No incorpora entrenamiento adicional ni cambios de arquitectura. Soporta entradas de texto e imagen a traves de los runtimes probados (mlx-vlm para MLX y llama.cpp para BF16).
 
-Es relevante ahora por dos motivos: primero, porque demuestra un flujo reproducible de fusion de modelos sobre arquitecturas MoE con bucles, una tecnica poco documentada en la practica; segundo, porque la evaluacion publicada es honesta y acotada (32 diagnosticos fijos), sin reclamar superioridad general. La licencia es Apache 2.0.
+Con 26.388.641.280 parametros totales (unos 26,4 mil millones) y un tamano de repositorio de 18,6 GB en pesos cuantizados, esta pensado para ejecutarse en Apple Silicon. Su relevancia actual es doble: por un lado, documenta de forma transparente una receta de fusion reproducible con proteccion de subconjuntos de tensores; por otro, sirve como punto de partida para la investigacion sobre coeficientes de fusion adaptativos por capa y grupo de expertos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE) en bucle (looped MoE), multimodal (texto e imagen) |
-| Parametros totales | 26.388.641.280 (~26,4 mil millones) |
+| Arquitectura | Transformer con mezcla de expertos (MoE) y estructura de bucles compartidos (loop structure), con componentes de vision; arquitectura preservada del modelo base Inkling-2-Mini |
+| Parametros totales | 26.388.641.280 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MLX affine 5 bits, group size 64; parametros de vision y otros no cuantizados permanecen en coma flotante; 5,643 bits efectivos por peso incluyendo almacenamiento de precision mixta |
+| Tipos de cuantizacion | MLX affine 5-bit, group size 64; bits efectivos por peso reportados: 5,643 (incluye almacenamiento de precision mixta); vision y otros parametros no cuantizados permanecen en coma flotante |
 | Idiomas soportados | coreano (ko), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX); BF16 de referencia disponible en el maestro; pesos del drafter MTP no incluidos |
-| Tamano del repositorio | 18,61 GB (decimal) |
-| Libreria | mlx (mlx-vlm 0.8.3) |
-| Modelo base | muzerai/Inkling-2-Mini-Merge (relacion: quantized) |
+| Formato de pesos | safetensors (MLX); BF16 de referencia disponible en el maestro; no se incluyen pesos del drafter MTP |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es el resultado de una fusion de modelos, no de un entrenamiento. La receta aplica, para cada grupo de parametros seleccionado, la interpolacion lineal W_g = W_base,g + 0,5 · (W_donante,g − W_base,g), decodificando los pesos originales a FP32 y restaurando el dtype de salida. Solo se interpolan los pesos de expertos enrutados y determinadas proyecciones de atencion y convolucion corta. De los 1.116 tensores de salida, 280 se seleccionan para interpolacion y 836 se protegen: vision, routers, controladores de bucle, queries, gates, normalizacion, escalas de clipping, embeddings y cabeza de salida se conservan intactos del modelo base. La estructura de bucle compartida no se modifica.
+El modelo es una fusion lineal protegida de dos checkpoints de la familia Inkling-2-Mini. La receta aplica, para cada grupo de parametros seleccionado, una interpolacion en FP32 con coeficiente fijo 0,5: W_g = W_base,g + 0,5 · (W_donor,g − W_base,g). Se interpolan los expertos enrutados y proyecciones seleccionadas de atencion y convolucion corta, incluida la proyeccion Q de atencion (wq_du.weight). Se preservan intactos desde el modelo base las consultas residuales (attn_res.*), las consultas entre pasadas, los routers, los controladores de bucle, las puertas y sumideros de atencion, la normalizacion, las escalas de recorte, la vision, los embeddings y la cabeza de salida; tambien se preservan los tensores static_w y weight_proj de la convolucion corta.
 
-El coeficiente 50:50 es fijo: no se optimiza de forma adaptativa por bucle, experto o tarea. Los checkpoints de origen publicados en NVFP4/MXFP8 no permiten recuperar informacion anterior a la cuantizacion. La cuantizacion final a MLX 5 bits se hizo directamente desde el maestro BF16 con mlx-vlm 0.8.3. No hay datos publicados sobre numero de tokens de entrenamiento, composicion del dataset ni fases de RLHF/DPO del modelo base, por lo que esa informacion figura como no disponible.
+De los 1.116 tensores de salida, 280 se seleccionan para la fusion y 836 se protegen; 144 de los tensores seleccionados presentan un delta distinto de cero respecto a la fuente. Estos conteos son de tensores, no de proporcion de parametros. La estructura de bucles compartidos no se modifica. El coeficiente fijo y las decisiones de proteccion son decisiones de diseno del baseline, no ajustes optimizados empiricamente; no hay una comparacion de fusion a nivel de modelo completo que demuestre que los grupos protegidos deban excluirse. No hubo entrenamiento adicional ni RLHF/DPO: es una operacion puramente de merging y cuantizacion. Los pesos cuantizados se derivan directamente del maestro BF16 con mlx-vlm 0.8.3.
 
 ## Capacidades
 
 - Generacion de texto conversacional en coreano e ingles.
-- Razonamiento aritmetico basico y evaluacion de expresiones Python (validado en los diagnosticos del autor).
-- Razonamiento logico elemental e instrucciones de formato estricto.
-- Entrada de imagen (image-text-to-text): identificacion de color en una prueba sintetica; el propio autor advierte que una sola pregunta no establece calidad amplia de vision u OCR.
-- Capacidad de seguir instrucciones con restricciones de formato de salida (mayusculas, respuestas de una sola linea, etc.).
-- Modo de pensamiento (thinking) configurable: las pruebas se hicieron con thinking effort 0; la model card menciona etiquetas think en el ecosistema del modelo.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades de audio: no disponibles.
+- Razonamiento aritmetico basico, evaluacion de expresiones Python y logica (segun la suite de diagnostico del autor).
+- Seguimiento de instrucciones y cumplimiento de formato de salida solicitado.
+- Entrada de imagen junto con texto (image-text-to-text): identificacion de color en una prueba sintetica; el autor advierte que no establece calidad amplia de vision u OCR.
+- Soporte de modo de razonamiento con etiquetas think (el autor menciona "thinking effort 0" en la evaluacion, lo que implica un modo de pensamiento configurable).
+- Capacidades multilingues limitadas a coreano e ingles.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso mas alla del bucle interno de la arquitectura.
 
 ## Casos de uso
 
-- Inferencia local en Mac con Apple Silicon: el principal caso realista es ejecutar un modelo de ~26,4 mil millones de parametros en un M1 Max de 64 GiB usando MLX, sin GPU dedicada, gracias a la cuantizacion de 5 bits y a los 18,61 GB en disco.
-- Prototipado de asistentes conversacionales bilingues coreano-ingles: el modelo esta validado en ambos idiomas y puede gestionar dialogos multi-turno, aunque la longitud de contexto no esta documentada y conviene verificarla antes de disenar el producto.
-- Experimentacion con fusion de modelos: sirve como referencia reproducible para investigar merging sobre arquitecturas MoE con bucles, con receta a nivel de tensor (merge_recipe.json) y trazabilidad de revisiones (provenance.json).
-- Evaluacion de tecnicas de cuantizacion: permite comparar el comportamiento BF16 frente a MLX 5 bits sobre el mismo conjunto fijo de 32 diagnosticos, con resultados publicados y correcciones de revision incluidas.
-- Pruebas de razonamiento aritmetico y logico acotado: util en pipelines de validacion interna donde se necesiten respuestas deterministas (decodificacion greedy, semilla 42) sobre tareas de calculo y evaluacion de expresiones.
-- Demos multimodales ligeras: para prototipos de descripcion de imagen o identificacion simple de atributos visuales en local; no apto para OCR o analisis visual de produccion segun las propias advertencias del autor.
-- Investigacion academica sobre modelos experimentales: el checkpoint esta etiquetado como experimental y su evaluacion esta documentada de forma transparente, lo que lo hace util como sujeto de estudio mas que como componente de produccion.
+- Investigacion sobre fusion de modelos: sirve como baseline reproducible para comparar futuros experimentos de LAAM (busqueda de coeficientes por capa y grupo de expertos, eleccion de grupos protegidos). El propio autor lo plantea como referencia controlada.
+- Evaluacion de recetas de cuantizacion MLX: permite medir el impacto de la cuantizacion affine 5-bit con group size 64 frente al maestro BF16 en tareas de diagnostico fijas, gracias a que el autor publica los resultados por caso.
+- Prototipado en Apple Silicon: al estar empaquetado en formato MLX y ejecutarse con mlx-vlm, es adecuado para pruebas locales en Macs con memoria unificada amplia (el autor lo probo en un M1 Max de 64 GiB).
+- Asistentes conversacionales bilingues coreano-ingles en entornos de investigacion: el modelo mantiene el idioma del base y puede gestionar conversaciones multi-turno, aunque no se documenta la longitud de contexto.
+- Experimentos de vision-lenguaje controlados: util para pruebas de humo de pipelines image-text-to-text donde se quiera un modelo pequeno (26,4 mil millones de parametros) con vision preservada.
+- Reproducibilidad de merges: la receta a nivel de tensor (merge_recipe.json) y la procedencia (provenance.json) permiten replicar el proceso y auditar que tensores se modificaron, util en entornos de investigacion que exigen trazabilidad.
+- Comparacion de backends (MLX frente a llama.cpp): el autor documenta que las diferencias entre formatos combinan efectos de precision y de backend, lo que hace del modelo un caso de estudio para medir esa variabilidad.
 
 ## Benchmarks y rendimiento
 
-Evaluacion publicada por el autor sobre 32 diagnosticos fijos de texto (aritmetica, evaluacion de expresiones Python, logica, coreano y seguimiento de instrucciones), decodificacion greedy, semilla 42, limite de 256 tokens, thinking effort 0, en Apple M1 Max de 64 GiB:
+Resultados publicados por el autor en 32 diagnosticos de texto fijos (aritmetica, evaluacion de expresiones Python, logica, coreano y seguimiento de instrucciones; decodificacion greedy, semilla 42, limite de 256 tokens, thinking effort 0, en Apple M1 Max de 64 GiB):
 
 | Modelo | Contenido correcto / total | Precision | Correcto + formato solicitado |
 |---|---|---|---|
-| Base Inkling-2-Mini, BF16 decodificado | 28/32 | 87,5% | 21/32 |
-| Donante Inkling-2-Mini-DSFlash, BF16 decodificado | 27/32 | 84,4% | 23/32 |
+| Inkling-2-Mini base, BF16 decodificado | 28/32 | 87,5% | 21/32 |
+| Inkling-2-Mini-DSFlash (donante), BF16 decodificado | 27/32 | 84,4% | 23/32 |
 | Maestro fusionado BF16 | 28/32 | 87,5% | 23/32 |
 | Inkling-2-Mini-Merge-MLX-5bit | 28/32 | 87,5% | 23/32 |
 
-Prueba de imagen sintetica de este formato: 1/1 contenido correcto, 1/1 formato estricto. El autor advierte que son diagnosticos pequenos y personalizados, no un benchmark amplio, y que no establecen superioridad general. La inferencia BF16 de referencia uso llama.cpp y la inferencia MLX uso mlx-vlm; las diferencias entre formatos combinan efectos de precision y de backend. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Prueba de imagen sintetica empaquetada para este formato: 1/1 contenido correcto y 1/1 formato estricto (una unica pregunta de identificacion de color). El autor advierte que son diagnosticos pequenos y personalizados, no un benchmark amplio, y que la fusion BF16 no establece superioridad general. La inferencia BF16 de referencia uso llama.cpp; la inferencia MLX uso mlx-vlm.
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/espacio: 18,61 GB de pesos empaquetados en MLX 5 bits; el BF16 de referencia requiere bastante mas y fue probado en un Mac de 64 GiB.
-- Hardware probado: Apple M1 Max con 64 GiB de memoria unificada.
-- GPU dedicadas (A100, H100, RTX 4090): no soportadas de forma nativa por este formato MLX; el autor indica que BF16 y MLX requieren Apple Silicon y dependencias MLX fijadas.
-- Cabe en consumer GPU: no en el formato publicado; el formato es especifico de Apple Silicon.
-- Despliegue: mlx-vlm 0.8.3 con Python 3.12 y requirements-text.txt; la referencia BF16 uso llama.cpp. vLLM, TGI u Ollama no estan documentados para este checkpoint.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria: el repositorio de pesos cuantizados ocupa 18,61 GB (decimal); en Apple Silicon se usa memoria unificada. El maestro BF16 probado por el autor requirio un Mac de 64 GiB.
+- GPU recomendadas: el autor solo documenta ejecucion en Apple Silicon (M1 Max de 64 GiB). No se documenta soporte probado en GPU NVIDIA (A100, H100, RTX 4090) para este formato MLX.
+- Cabe en consumer GPU: no confirmado; el formato MLX esta orientado a Apple Silicon. Para GPU NVIDIA habria que reconvertir desde el maestro BF16.
+- Opciones de despliegue: mlx-vlm 0.8.3 (con Python 3.12 y dependencias MLX fijadas) para el formato MLX; llama.cpp para el BF16 de referencia. No se documenta vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Evaluacion publicada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Precision en diagnosticos del autor | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-Merge-MLX-5bit | ~26,4 mil millones | no disponible | 28/32 contenido, 23/32 formato (32 diagnosticos) | Apache 2.0 | Hugging Face, formato MLX |
-| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | 28/32 contenido, 21/32 formato | no disponible en la informacion | Hugging Face |
-| Jackrong/Inkling-2-Mini-DSFlash (donante) | no disponible | no disponible | 27/32 contenido, 23/32 formato | no disponible en la informacion | Hugging Face |
-| muzerai/Inkling-2-Mini-Merge (maestro BF16) | no disponible | no disponible | 28/32 contenido, 23/32 formato | Apache 2.0 | Hugging Face |
+| Inkling-2-Mini-Merge-MLX-5bit | 26,4 mil millones | no disponible | 28/32 (87,5%) | Apache 2.0 | Hugging Face (MLX, 5-bit) |
+| Inkling-2-Mini (base) | no disponible | no disponible | 28/32 (87,5%) | no disponible en la informacion | Hugging Face (thinkingmachines/Inkling-2-Mini) |
+| Inkling-2-Mini-DSFlash (donante) | no disponible | no disponible | 27/32 (84,4%) | no disponible en la informacion | Hugging Face (Jackrong/Inkling-2-Mini-DSFlash) |
+| Maestro fusionado BF16 | no disponible | no disponible | 28/32 (87,5%) | Apache 2.0 (segun este repo) | Referencia interna del autor |
 
-No se dispone de datos de modelos externos comparables de la misma categoria en la informacion proporcionada.
+No se dispone de datos de benchmarks estandar ni de modelos comparables de otras familias en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: el propio autor lo etiqueta como experimental y como linea base lineal protegida, no como un algoritmo LAAM optimizado.
-- Coeficiente de fusion fijo 50:50, sin optimizacion adaptativa por bucle, experto o tarea.
-- La decodificacion de checkpoints NVFP4/MXFP8 de origen no recupera informacion previa a la cuantizacion.
-- La compatibilidad tensorial y los valores finitos no garantizan mejor comportamiento del modelo.
-- Evaluacion acotada: 32 diagnosticos deterministas con thinking desactivado no permiten establecer capacidad general, seguridad ni tasas de alucinacion.
-- Vision preservada pero no optimizada: los ejemplos de imagen no se usaron para ajustar los coeficientes de fusion; las comprobaciones visuales son pruebas de humo posteriores a la fusion.
-- Idiomas limitados a coreano e ingles; no hay soporte documentado de castellano.
-- Longitud de contexto no documentada: riesgo para despliegues con conversaciones largas.
-- Formato exclusivo para Apple Silicon (MLX); no es portable a GPU NVIDIA sin reconversion.
-- Riesgo de alucinacion y sesgos: no cuantificados en la informacion disponible.
-- Licencia Apache 2.0 permite uso comercial, pero el autor solicita cortesia de atribucion a jaycall (muzerai); esta peticion no anade condiciones a la licencia.
-- Pesos del drafter MTP no incluidos, lo que impide decodificacion especulativa tal cual.
+- Coeficiente fijo: el 50:50 no esta optimizado de forma adaptativa por bucle, experto o tarea; la busqueda y validacion de coeficientes con conciencia de bucle queda como trabajo futuro.
+- Precision de las fuentes: decodificar checkpoints publicados en NVFP4/MXFP8 no recupera informacion previa a la cuantizacion.
+- Composicion: la compatibilidad de tensores y la ausencia de valores no finitos no garantizan una mejora del comportamiento del modelo.
+- Alcance de la evaluacion: diagnosticos deterministas pequenos con el pensamiento desactivado no permiten establecer capacidad general, seguridad ni tasas de alucinacion.
+- Alcance multimodal: la vision se preserva, pero los ejemplos de imagen no se usaron para optimizar los coeficientes de fusion; las comprobaciones visuales son pruebas de humo posteriores a la fusion.
+- La cuantizacion no es uniformemente de 5 bits: los 5,643 bits efectivos por peso incluyen almacenamiento de precision mixta.
+- No se incluyen los pesos del drafter MTP, por lo que no se puede usar decodificacion especulativa con ese componente.
+- Idiomas limitados a coreano e ingles; no se documenta cobertura de castellano.
+- No se documenta la longitud de contexto, lo que impide planificar casos de uso con contexto largo.
+- Modelo marcado como experimental y de investigacion; no hay evidencia de validacion en produccion.
+- Licencia Apache 2.0 permite uso comercial, pero la falta de evaluacion amplia y la naturaleza experimental desaconsejan su uso en produccion sin validacion propia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/muzerai/Inkling-2-Mini-Merge-MLX-5bit
-- Modelo base (maestro BF16): https://huggingface.co/muzerai/Inkling-2-Mini-Merge
-- Checkpoint base upstream: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Checkpoint donante: https://huggingface.co/Jackrong/Inkling-2-Mini-DSFlash
-- Metodo y limitaciones (METHOD.md): https://huggingface.co/muzerai/Inkling-2-Mini-Merge-MLX-5bit/blob/main/METHOD.md
-- Receta a nivel de tensor (merge_recipe.json): https://huggingface.co/muzerai/Inkling-2-Mini-Merge-MLX-5bit/blob/main/merge_recipe.json
-- Procedencia (provenance.json): https://huggingface.co/muzerai/Inkling-2-Mini-Merge-MLX-5bit/blob/main/provenance.json
-- Resultados revisados (evaluation-reviewed.json): https://huggingface.co/muzerai/Inkling-2-Mini-Merge-MLX-5bit/blob/main/evaluation-reviewed.json
-- Comparacion BF16 (comparison-bf16.json): https://huggingface.co/muzerai/Inkling-2-Mini-Merge-MLX-5bit/blob/main/comparison-bf16.json
-- Resultados multimodales (multimodal-test-results.json): https://huggingface.co/muzerai/Inkling-2-Mini-Merge-MLX-5bit/blob/main/multimodal-test-results.json
-- Suite fija de evaluacion (evaluation-suite.json): https://huggingface.co/muzerai/Inkling-2-Mini-Merge-MLX-5bit/blob/main/evaluation-suite.json
-- Licencia Apache 2.0: https://huggingface.co/muzerai/Inkling-2-Mini-Merge-MLX-5bit/blob/main/LICENSE
+- Hugging Face: https://huggingface.co/muzerai/Inkling-2-Mini-Merge-MLX-5bit
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Modelo donante: https://huggingface.co/Jackrong/Inkling-2-Mini-DSFlash
+- Modelo base de la fusion: https://huggingface.co/muzerai/Inkling-2-Mini-Merge
+- Metodo y limitaciones (METHOD.md, referenciado en la model card): no disponible como URL directa en la informacion
+- Receta a nivel de tensor (merge_recipe.json): no disponible como URL directa en la informacion
+- Procedencia (provenance.json): no disponible como URL directa en la informacion
+- Resultados revisados (evaluation-reviewed.json): no disponible como URL directa en la informacion
+- Licencia (LICENSE): no disponible como URL directa en la informacion

@@ -45,29 +45,29 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Ansu/whisper-large-v3-basque-lr1e-5 · Hugging Face",
-      "url": "https://huggingface.co/Ansu/whisper-large-v3-basque-lr1e-5",
-      "snippet": "Ansu / whisper-large-v3-basque-lr1e-5 like 0 Safetensors whisper Generated from Trainer License:apache-2.0 Model card FilesFiles and versions xet Community Copy to bucket new whisper-large-v3-basque-lr1e-5 Model description Intended uses & limitations Training and evaluation data Training procedure Training hyperparameters Training results ..."
+      "title": "AnSu",
+      "url": "https://ansu.incubateur.education.gouv.fr/",
+      "snippet": "En 2025, son architecture s’enrichit de fondements théoriques solides – approche instrumentale et théorie de la charge cognitive – …"
     },
     {
-      "title": "Ansu/whisper-large-basque-lr1e-5-freezeFalse · Hugging Face",
-      "url": "https://huggingface.co/Ansu/whisper-large-basque-lr1e-5-freezeFalse",
-      "snippet": "Ansu / whisper-large-basque-lr1e-5-freezeFalse like 0 Model card FilesFiles and versions xet Community Copy to bucket new No model card Downloads last month -"
+      "title": "Ansu Fati — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Ansu_Fati",
+      "snippet": "Ansu Fati, de son nom complet Anssumane Vieira Fati, né le 31 octobre 2002 à Bissau en Guinée-Bissau, est un footballeur …"
     },
     {
-      "title": "GitHub - openai/whisper: Robust Speech Recognition via Large-Scale Weak ...",
-      "url": "https://github.com/openai/whisper",
-      "snippet": "Whisper [Blog] [Paper] [Model card] [Colab example] Whisper is a general-purpose speech recognition model. It is trained on a large dataset of diverse audio and is also a multitasking model that can perform multilingual speech recognition, speech translation, and language identification."
+      "title": "AnSu - beta.gouv.fr",
+      "url": "https://www.beta.gouv.fr/startups/an-su.html",
+      "snippet": "AnSu a vocation à être un système pédagogique complet, conçu pour aider les enseignants à concevoir des séquences …"
     },
     {
-      "title": "Whisper Large Basque - Proyecto ILENIA",
-      "url": "https://proyectoilenia.es/en/recurso/whisper-large-basque/",
-      "snippet": "Whisper Large Basque is an automatic speech recognition (ASR) model for Basque (eu). It has been optimized from [openai/whisper-large] in the Basque version of Mozilla Common Voice 13.0, achieving a word error rate (WER) of 12.23% in the Common Voice evaluation."
+      "title": "Ansu Fati - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Ansu_Fati",
+      "snippet": "Anssumane \"Ansu\" Fati Vieira (born 31 October 2002) is a professional footballer who plays as a left winger or forward for Ligue 1 …"
     },
     {
-      "title": "Whisper Model Sizes: Complete Guide | OpenWhispr",
-      "url": "https://openwhispr.com/blog/whisper-model-sizes-explained",
-      "snippet": "Every Whisper model size compared: parameters, speed, accuracy, and RAM. Choose between tiny, small, large-v3, and turbo for local transcription."
+      "title": "AnSu : une Intelligence Artificielle Générative conçue pour transformer ...",
+      "url": "https://www.ac-aix-marseille.fr/ansu-une-intelligence-artificielle-generative-concue-pour-transformer-l-experience-d-apprentissage-125591",
+      "snippet": "AnSu est une Intelligence artificielle générative (IAG), maîtrisée de bout en bout, conçue pour transformer l'expérience …"
     }
   ]
 }

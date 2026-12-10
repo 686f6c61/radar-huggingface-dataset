@@ -2,55 +2,58 @@
 
 ## Resumen
 
-TR-HASH MoE 200M-160B-SFT es un modelo de lenguaje de 201,2 millones de parámetros desarrollado por AETHORIA-AI, resultado de un ajuste fino supervisado de parámetros completos (no LoRA ni QLoRA) sobre el checkpoint de refinamiento de su misma familia. Emplea una arquitectura de transformer decoder de 16 capas con atención GQA (14 cabezas de consulta y 2 de clave/valor), cuatro expertos deterministas enrutados por ID de token con activación top-2 y una ruta SwiGLU compartida siempre activa. El contexto de entrenamiento es de 2.048 tokens y utiliza un tokenizador propio de 32.000 tokens.
+TR-HASH MoE 200M Full SFT es un modelo de lenguaje de 201,2 millones de parametros desarrollado por AETHORIA-AI, orientado a generacion de texto en ingles y frances. Su particularidad es el mecanismo de enrutamiento: en lugar de un router aprendido, emplea tablas multi-hash deterministas que asignan cada ID de token a dos de cuatro expertos por capa, complementados por un experto compartido con activacion SwiGLU. Esta release aplica un ajuste fino supervisado de parametros completos sobre el checkpoint de refinamiento TR-HASH-MoE-200M-160B-Refinement.
 
-El modelo destaca por su enfoque de enrutamiento multi-hash determinista, presentado en el preprint "Deterministic multi-hash routing supports long-horizon training in a compact language model". El nombre "160B" hace referencia a las aproximadamente 162.000 millones de exposiciones de tokens acumuladas durante el entrenamiento previo al SFT, no al número de parámetros. Con 201,2M de parámetros, reporta resultados en PIQA, ARC y HellaSwag superiores a GPT-2 Medium (355M), GPT-2 Large (774M) y Pythia-410M en la métrica combinada de ARC.
+El modelo parte de un entrenamiento sobre una fuente de 160.000 millones de tokens y se ha afinado con el dataset AETHORIA-AI/TR-HASH-MoE-200M-SFT-v2-300K, de aproximadamente 300.000 ejemplos conversacionales. Con 2.048 tokens de contexto y un vocabulario de 32.000 tokens, esta pensado para despliegues ligeros en CPU y entornos con recursos limitados: la exportacion ONNX INT4 ocupa solo 138 MB, lo que lo hace viable en dispositivos de borde y navegador.
 
-Es relevante por dos motivos: demuestra que un modelo compacto con enrutamiento disperso determinista puede competir con modelos densos de mayor tamaño en tareas de sentido común, y publica de forma transparente tanto el recetario de entrenamiento como los informes de evaluación. La licencia es CC-BY-NC-4.0, lo que restringe el uso comercial, y los idiomas declarados son inglés y francés.
+La relevancia actual reside en su enfoque de enrutamiento por hash, que elimina el coste y la inestabilidad del router aprendido en modelos MoE pequenos, y en la disponibilidad de pesos en safetensors, ONNX y codigo custom para transformers. La licencia CC-BY-NC-4.0 restringe el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder con MoE determinista enrutado por ID de token (top-2 de 4 expertos), GQA y ruta SwiGLU compartida |
+| Arquitectura | Transformer MoE con enrutamiento multi-hash determinista, top-2 de 4 expertos por capa mas experto compartido SwiGLU, atencion GQA |
 | Parametros totales | 202.731.072 (201,2M) |
-| Parametros activos | No disponible (top-2 de 4 expertos más ruta compartida; el autor no publica el desglose) |
-| Longitud de contexto | 2.048 tokens (contexto de entrenamiento) |
-| Tipos de cuantizacion | No disponible (pesos publicados en float32; el autor menciona conversión a FP16 MLX para evaluación) |
-| Idiomas soportados | Inglés (en) y francés (fr) |
-| Licencia | CC-BY-NC-4.0 |
-| Formato de pesos | safetensors (raíz en float32) con código custom de Transformers |
+| Parametros activos | No disponible (top-2 de 4 expertos enrutados mas experto compartido; el autor no publica el computo activo exacto) |
+| Longitud de contexto | 2.048 tokens |
+| Tipos de cuantizacion | INT4 (q4f16, q4), UINT8, INT8 dinamica, NF4 (bnb4), FP16, FP32 |
+| Idiomas soportados | Ingles (en), frances (fr) |
+| Licencia | CC-BY-NC-4.0 (no comercial) |
+| Formato de pesos | safetensors (F32), ONNX (q4f16, q4, uint8, int8, quantized, bnb4, fp16, fp32) |
+| Vocabulario | 32.000 tokens |
+| Enrutamiento | Top-2 de 4 expertos por capa, tablas multi-hash deterministas (16 tablas enteras) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder de 16 capas con 201,2M de parámetros. La innovación principal es el enrutamiento multi-hash determinista: cuatro expertos almacenados se seleccionan mediante tablas de enrutamiento persistidas basadas en el ID del token, con activación top-2, complementadas por una ruta SwiGLU compartida siempre activa. Esto sustituye el enrutador aprendido habitual en los MoE por un mapeo determinista, lo que según el autor facilita el entrenamiento de largo horizonte en modelos compactos. Usa GQA con 14 cabezas de consulta y 2 de clave/valor, y embeddings atados.
+El modelo es un transformer decoder-only con atencion de consultas agrupadas (GQA) y capas de mezcla de expertos. Cada capa dispone de cuatro expertos enrutados y un experto compartido; el enrutamiento no se aprende mediante un router denso, sino que se resuelve con tablas multi-hash deterministas que mapean el ID de token a dos expertos. Esto reduce la varianza del enrutamiento en modelos pequenos y simplifica la exportacion a ONNX, ya que las tablas son enteros fijos. El experto compartido, con activacion SwiGLU, procesa todos los tokens y aporta capacidad de representacion comun.
 
-El SFT se realizó sobre el paso 8.156 del checkpoint de refinamiento (unas 162.000 millones de exposiciones de tokens previas) con el dataset AETHORIA-AI/TR-HASH-MoE-200M-SFT-v2-300K: 300.000 ejemplos de entrenamiento y 3.000 de validación, 202.948.693 tokens sin truncación. La supervisión se aplica solo al turno final del asistente, enmascarando los turnos previos. Se entrenaron 3 épocas con AdamW (betas 0,9/0,95, weight decay 0,1), LR pico de 2e-5 con 3% de warmup y decaimiento coseno continuo, en BF16. Requiere las kernels Liger y utiliza Triton personalizado. El checkpoint publicado es el de la época 3 / paso 5.982, seleccionado por mejor PIQA y menor pérdida de validación.
+El entrenamiento parte de una fuente de 160.000 millones de tokens (de ahi el sufijo 160B del checkpoint base) y culmina en un ajuste fino supervisado de parametros completos sobre 300.000 ejemplos conversacionales del dataset SFT-v2-300K. La model card no detalla la composicion del dataset de preentrenamiento ni si hubo etapas de RLHF o DPO; solo se documenta el SFT supervisado. El checkpoint evaluado corresponde a la epoca 3 nativa para PIQA y a una conversion FP16 MLX de los mismos pesos F32 para ARC y HellaSwag.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y francés, con formato de instrucciones (SFT sobre turnos de asistente).
-- Razonamiento de sentido común y respuesta a preguntas de opción múltiple (evaluado en PIQA, ARC-Easy, ARC-Challenge y HellaSwag).
-- Continuación causal de texto con puntuación por log-verosimilitud.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües limitadas a inglés y francés; no se declaran otros idiomas.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
-- Integración con Transformers mediante adaptador autónomo con `trust_remote_code=True` y tokenizador propio TR-HASH-Tokenizer-32K.
+- Generacion de texto conversacional en ingles y frances, con plantilla de chat (`apply_chat_template`).
+- Razonamiento basico de sentido comun y continuacion causal evaluada en PIQA, ARC y HellaSwag.
+- Soporte de inferencia cuantizada en CPU mediante ONNX Runtime (INT4, INT8, UINT8, NF4, FP16, FP32).
+- Compatibilidad con transformers mediante codigo custom (`trust_remote_code=True`).
+- Capacidad de ejecucion en navegador pendiente de verificacion (compatibilidad con Transformers.js no confirmada).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso explicito.
+- No se documenta modo thinking, vision ni audio.
+- Capacidades multilingues limitadas a en y fr.
 
 ## Casos de uso
 
-- Clasificación y respuesta a preguntas de opción múltiple: el modelo puede puntuar continuaciones candidatas por log-verosimilitud, tal como se hizo en PIQA y ARC, para construir sistemas de evaluación o triaje de preguntas en inglés.
-- Prototipado de asistentes conversacionales ligeros: con 201,2M de parámetros y contexto de 2.048 tokens, es adecuado para iterar rápidamente en local sobre diálogos de instrucciones en inglés o francés antes de escalar a modelos mayores.
-- Investigación en arquitecturas MoE: sirve como banco de pruebas reproducible para estudiar enrutamiento determinista por token frente a enrutadores aprendidos, con recetario y checkpoints publicados.
-- Generación de texto aumentada con recuperación (RAG) en dominios acotados: su ventana de 2.048 tokens permite incluir unos pocos pasajes de contexto; útil para demostradores académicos de respuesta extractiva.
-- Evaluación comparativa de modelos compactos: al publicar informes legibles por máquina en `reports/sft-v2-300k/`, facilita replicar la evaluación zero-shot con el mismo evaluador de elección causal.
-- Filtrado y etiquetado de corpus en inglés y francés: puede puntuar la plausibilidad de continuaciones para descartar texto de baja calidad en pipelines de curación de datos.
-- Educación y docencia: su tamaño reducido y su licencia no comercial lo hacen apropiado para prácticas sobre ajuste fino, MoE y evaluación de modelos en entornos académicos.
+- Asistentes conversacionales ligeros en dispositivos de borde: la exportacion ONNX INT4 de 138 MB permite ejecutar el modelo en CPU de portatiles, Raspberry Pi o moviles con ONNX Runtime, gestionando dialogos de hasta 2.048 tokens de contexto.
+- Clasificacion y puntuacion de texto por verosimilitud: el modelo se evalua con log-likelihood de continuacion causal, por lo que es adecuado para tareas de eleccion multiple, filtrado de respuestas y ranking de candidatos en pipelines de evaluacion.
+- Prototipado rapido de chatbots en frances e ingles: con transformers y `trust_remote_code`, un equipo puede desplegar un asistente bilingue en minutos sin infraestructura GPU.
+- Educacion e investigacion sobre MoE: el enrutamiento por hash determinista lo convierte en un banco de pruebas reproducible para estudiar el comportamiento de mezclas de expertos sin la variabilidad de un router aprendido.
+- Generacion de texto asistida en aplicaciones web offline: la exportacion ONNX permite servir el modelo desde el navegador o en entornos sin conectividad, con latencias de CPU aceptables para respuestas cortas.
+- Filtrado y moderacion de contenido en produccion de bajo coste: su tamano permite ejecutarlo junto a otros servicios en la misma maquina, puntuando continuaciones para detectar texto anomalo o fuera de dominio.
+- Investigacion academica sobre cuantizacion: la disponibilidad de siete grafos ONNX distintos (INT4, INT8, UINT8, NF4, FP16, FP32) facilita estudios comparativos de precision y rendimiento en hardware modesto.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Split | Ejemplos | Accuracy | Accuracy normalizada por longitud | Backend |
+| Benchmark | Split | Ejemplos | Precision | Precision normalizada por longitud | Backend |
 |---|---|---:|---:|---:|---|
 | PIQA | validation | 1.838 | 68,01% | 69,10% | PyTorch FP16, Triton custom |
 | ARC-Easy | test | 2.376 | 57,24% | 52,86% | MLX FP16 |
@@ -58,68 +61,51 @@ El SFT se realizó sobre el paso 8.156 del checkpoint de refinamiento (unas 162.
 | ARC combinado (micro) | test | 3.548 | 47,29% | 44,98% | Derivado de ambos splits |
 | HellaSwag | validation | 10.042 | 33,21% | 38,74% | MLX FP16 |
 
-Comparativa publicada por el autor (accuracy, zero-shot):
+Comparativa publicada por el autor con modelos compactos:
 
-| Modelo | Parámetros | PIQA | ARC-Easy | ARC-Challenge | ARC combinado | HellaSwag |
+| Modelo | Parametros | PIQA acc | ARC-Easy acc | ARC-Challenge acc | ARC combinado acc | HellaSwag acc |
 |---|---:|---:|---:|---:|---:|---:|
 | TR-HASH MoE 200M Full SFT | 201,2M | 68,01% | 57,24% | 27,13% | 47,29% | 33,21% |
-| GPT-2 Large | 774M | — | 53,11% | 21,76% | 42,76% | — |
-| Pythia-410M | 410M | — | 52,02% | 21,42% | 41,91% | — |
-| GPT-2 Medium | 355M | — | 49,16% | 21,67% | 40,08% | — |
-| OPT-350M | 350M | — | 43,98% | 20,82% | 36,33% | — |
-| GPT-2 Small | 124M | 62,89% | 43,81% | 19,03% | ≈35,63% | 28,92% |
-| OPT-125M | 125M | 63,00% | 43,60% | 19,10% | ≈35,51% | 29,20% |
-| Pythia-160M | 160M | 62,73% | 43,52% | 18,77% | 35,34% | — |
+| GPT-2 Large | 774M | — | 53,11% | 21,76% | No disponible | No disponible |
 
-Evolución por época del SFT:
-
-| Época | Paso | Pérdida SFT validación | Perplejidad SFT | PIQA acc | PIQA acc_norm |
-|---:|---:|---:|---:|---:|---:|
-| 1 | 1.994 | 0,990943 | 2,69 | 67,90% | 68,93% |
-| 2 | 3.988 | 0,963912 | 2,62 | 67,85% | 68,82% |
-| 3 | 5.982 | 0,959617 | 2,61 | 68,01% | 69,10% |
-
-Nota metodológica del autor: las referencias de 124M–160M provienen de lm-evaluation-harness, por lo que esa parte de la comparación es informativa y no implica una ejecución bit a bit idéntica.
+Las evaluaciones usan continuacion causal zero-shot, sin plantilla de chat y con longitud maxima de 2.048 tokens. Los informes legibles por maquina estan en `reports/sft-v2-300k/`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos en float32 ocupan aproximadamente 0,81 GB (17,8 GB de repositorio incluyen otros artefactos). En FP16 o BF16, unos 0,4 GB; en cuantizaciones de 8 bits, alrededor de 0,2 GB. El autor no publica cifras de VRAM en inferencia.
-- GPU recomendadas: cualquier GPU con más de 1 GB de VRAM puede alojar los pesos en FP16; para evaluación con MLX se usó FP16 en Apple Silicon, y para PIQA se usó PyTorch FP16 con Triton.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) e incluso en CPU, dado su tamaño.
-- Opciones de despliegue: Transformers con `trust_remote_code=True` (adaptador autónomo incluido), kernels Liger obligatorios y Triton personalizado; conversión a MLX FP16 documentada para evaluación. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: inferior a 1 GB en FP16 (pesos de 411 MB en ONNX FP16) y aproximadamente 140-250 MB en cuantizaciones INT4/INT8; el modelo cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria; RTX 3060, RTX 4090, A100 y H100 son sobredimensionadas para este modelo, que esta optimizado para CPU.
+- Cabe en GPU consumer: si, en todas las GPU modernas e incluso en iGPU y dispositivos de borde.
+- Opciones de despliegue: ONNX Runtime (>= 1.31.1) con CPU execution provider, transformers con `trust_remote_code=True`, y conversion a MLX para Apple Silicon. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no se publican cifras concretas; las pruebas de generacion con KV cache se realizaron en Apple Silicon con el CPU execution provider de ONNX Runtime.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | ARC combinado | HellaSwag | Licencia | Disponibilidad |
-|---|---:|---:|---:|---:|---|---|
-| TR-HASH MoE 200M Full SFT | 201,2M | 2.048 | 47,29% | 33,21% | CC-BY-NC-4.0 | Hugging Face |
-| GPT-2 Medium | 355M | 1.024 | 40,08% | — | MIT (según publicación original) | Hugging Face |
-| Pythia-410M | 410M | 2.048 | 41,91% | — | Apache 2.0 | Hugging Face |
-| OPT-350M | 350M | 2.048 | 36,33% | — | OPT-175B License (no comercial) | Hugging Face |
+| Modelo | Parametros | Contexto | PIQA | ARC-Easy | ARC-Challenge | HellaSwag | Licencia | Disponibilidad |
+|---|---:|---:|---:|---:|---:|---:|---|---|
+| TR-HASH MoE 200M Full SFT | 201,2M | 2.048 | 68,01% | 57,24% | 27,13% | 33,21% | CC-BY-NC-4.0 | Hugging Face (safetensors, ONNX) |
+| GPT-2 Large | 774M | 1.024 | No disponible | 53,11% | 21,76% | No disponible | MIT | Hugging Face, ampliamente soportado |
+| GPT-2 Small | 124M | 1.024 | No disponible | No disponible | No disponible | No disponible | MIT | Hugging Face |
 
-El modelo supera a alternativas densas de mayor tamaño en ARC combinado con la mitad o un cuarto de parámetros, aunque su licencia no comercial limita su adopción frente a Pythia-410M (Apache 2.0). Los datos de GPT-2 Medium y OPT-350M proceden de la evaluación local del autor con su propio evaluador, no de los informes oficiales.
+La comparativa publicada por el autor solo incluye GPT-2 Large. No se dispone de datos de otros modelos MoE compactos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia CC-BY-NC-4.0: prohíbe el uso comercial; cualquier despliegue en producción con fines lucrativos requiere autorización del titular.
-- Contexto muy corto (2.048 tokens): insuficiente para documentos largos, conversaciones extensas o RAG con muchos pasajes.
-- Solo inglés y francés declarados; no hay evidencia de calidad en castellano ni en otros idiomas.
-- Riesgo de alucinación inherente a un modelo de 201,2M entrenado sobre un corpus de SFT de 300.000 ejemplos; no se han publicado evaluaciones de fidelidad factual.
-- Rendimiento modesto en tareas de razonamiento complejo: 27,13% en ARC-Challenge y 33,21% en HellaSwag indican capacidad limitada fuera de patrones de sentido común sencillos.
-- Sesgos: no se documenta ninguna evaluación de sesgos, toxicidad ni seguridad.
-- Dependencia de código personalizado (`trust_remote_code=True`), kernels Liger y Triton: incrementa la superficie de ataque de la cadena de suministro y complica el despliegue estándar.
-- Pesos en float32 en la raíz: mayor huella de disco que una publicación en BF16.
-- No se declaran capacidades de tool calling, agentes ni multimodalidad; no debe asumirse su disponibilidad.
-- El nombre "160B" puede inducir a error: se refiere a exposiciones de tokens previas, no al tamaño del modelo.
+- Licencia CC-BY-NC-4.0: prohibido el uso comercial sin autorizacion expresa del autor.
+- Contexto limitado a 2.048 tokens, insuficiente para documentos largos o conversaciones extensas.
+- Solo soporta ingles y frances; el rendimiento en otros idiomas no esta documentado.
+- Riesgo elevado de alucinacion y respuestas incoherentes: HellaSwag del 33,21% y ARC-Challenge del 27,13% indican capacidades de razonamiento limitadas, propias de un modelo de 200M.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor; auditar antes de usar en produccion.
+- La compatibilidad con Transformers.js y las puntuaciones de benchmark en ONNX estan pendientes de verificacion segun el autor.
+- El enrutamiento por hash determinista puede producir desequilibrios de carga entre expertos no documentados.
+- No se documentan sesgos especificos ni evaluaciones de seguridad; el dataset SFT no esta descrito en detalle en la model card.
+- El repositorio ocupa 20,1 GB, principalmente por las multiples exportaciones ONNX y los pesos F32; conviene descargar solo los ficheros necesarios.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AETHORIA-AI/TR-HASH-MoE-200M-160B-SFT
-- Modelo base (refinamiento): https://huggingface.co/AETHORIA-AI/TR-HASH-MoE-200M-160B-Refinement
-- Tokenizador: https://huggingface.co/AETHORIA-AI/TR-HASH-Tokenizer-32K
-- Dataset de SFT: https://huggingface.co/datasets/AETHORIA-AI/TR-HASH-MoE-200M-SFT-v2-300K
-- Preprint (DOI): https://doi.org/10.21203/rs.3.rs-10788774/v1
-- Código: https://github.com/Complexity-ML/complexity-framework
-- Referencia de evaluación AMD-LLM: https://github.com/AMD-AGI/AMD-LLM#evaluation
-- Resultados zero-shot de Pythia-160M: https://github.com/EleutherAI/pythia/blob/main/evals/pythia-v1/pythia-160m/zero-shot/160m_step143000.json
+- Hugging Face: https://huggingface.co/AETHORIA-AI/TR-HASH-MoE-200M-160B-SFT
+- Checkpoint base (refinamiento): https://huggingface.co/AETHORIA-AI/TR-HASH-MoE-200M-160B-Refinement
+- Dataset SFT: https://huggingface.co/datasets/AETHORIA-AI/TR-HASH-MoE-200M-SFT-v2-300K
+- Preprint: https://doi.org/10.21203/rs.3.rs-10788774/v1
+- Framework: https://github.com/Complexity-ML/complexity-framework
+- Ficheros ONNX: https://huggingface.co/AETHORIA-AI/TR-HASH-MoE-200M-160B-SFT/tree/main/onnx
+- Informes de evaluacion: https://huggingface.co/AETHORIA-AI/TR-HASH-MoE-200M-160B-SFT/tree/main/reports/sft-v2-300k

@@ -5,7 +5,7 @@
   "author": "Flogrammer",
   "url": "https://huggingface.co/Flogrammer/Mol-JEPA",
   "created_at": "2026-08-05T20:09:06.000Z",
-  "updated_at": "2026-11-19T13:05:57.000Z",
+  "updated_at": "2026-12-09T13:39:10.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -19,7 +19,7 @@
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 383,
+  "downloads_30d": 381,
   "trending_score": 0,
   "parameters": 45406772,
   "parameters_human": "45.4M",

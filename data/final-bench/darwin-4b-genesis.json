@@ -5,7 +5,7 @@
   "author": "FINAL-Bench",
   "url": "https://huggingface.co/FINAL-Bench/Darwin-4B-Genesis",
   "created_at": "2026-04-10T23:03:26.000Z",
-  "updated_at": "2026-11-13T02:44:16.000Z",
+  "updated_at": "2026-12-09T07:38:23.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

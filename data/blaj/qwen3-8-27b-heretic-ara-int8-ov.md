@@ -2,108 +2,94 @@
 
 ## Resumen
 
-`blaj/Qwen3.8-27B-heretic-ara-int8-ov` es una conversión a OpenVINO IR del modelo `heretic-org/Qwen3.8-27B-heretic-ara`, un modelo de visión-lenguaje (VLM) de 27 000 millones de parámetros construido sobre la arquitectura `qwen3_5`. La conversión, realizada con Optimum Intel, comprime los pesos a INT8 mediante NNCF (`compress_weights`, modo `INT8_ASYM`) y descompone el modelo en varios grafos OpenVINO especializados: decoder de texto, embeddings de texto, torre de visión (embeddings, posicional y merger), cabeza MTP y tokenizer/detokenizer.
+Qwen3.8-27B-heretic-ara-int8-ov es una conversión a OpenVINO IR con cuantización INT8 del modelo heretic-org/Qwen3.8-27B-heretic-ara, un modelo de lenguaje y visión de 27.000 millones de parámetros basado en la arquitectura qwen3_5. La conversión la publica el usuario blaj y está pensada específicamente para su despliegue en hardware Intel, con mención explícita a las GPUs Intel Arc. El resultado es un artefacto listo para inferencia con OpenVINO GenAI, no un modelo entrenado desde cero.
 
-El interés principal de esta ficha es doble. Por un lado, es un ejemplo de empaquetado listo para producción sobre el stack de Intel: se ejecuta con OpenVINO GenAI directamente sobre CPU, iGPU o GPU Intel Arc, sin necesidad de GPUs NVIDIA. Por otro, incorpora una cabeza de predicción multi-token (`openvino_mtp_model`) que permite decodificación especulativa en paralelo por bloques cuando se empareja con un borrador DFlash compatible.
+El modelo base es un VLM (vision-language model) con 64 capas de texto, de las cuales 48 son de atención lineal y 16 de atención completa, con un tamaño oculto de 5120, más una torre de visión de 27 niveles. La variante heretic-ara procede de un proceso de fine-tuning orientado a reducir el rechazo y los sesgos de alineación del modelo original de Alibaba Cloud, de ahí las etiquetas "heretic" y "uncensored".
 
-El modelo base pertenece a la familia `heretic`, asociada a ajustes orientados a eliminar el alineamiento restrictivo (etiquetado como `uncensored`), y la licencia declarada es Apache-2.0. El repositorio ocupa 27,8 GB y, en el momento de redactar esta ficha, acumula 3 descargas y 0 likes, por lo que se trata de un artefacto muy reciente y sin validación comunitaria amplia.
+La relevancia de esta build concreta está en dos elementos técnicos: la compresión de pesos a INT8 asimétrico mediante NNCF, que reduce el espacio en disco y los requisitos de memoria frente a fp16, y la exposición de los estados ocultos de las 64 capas del decodificador junto con una cabeza MTP (multi-token prediction), lo que habilita decodificación especulativa con un draft compatible de la familia DFlash. El repositorio ocupa 27,8 GB y se distribuye bajo licencia Apache-2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido de atención (64 capas de texto: 48 de atención lineal + 16 de atención completa) con torre de visión de 27 niveles; familia `qwen3_5` |
-| Parametros totales | 27B (según denominación del modelo base) |
-| Parametros activos | no disponible (no se declara que sea un modelo MoE) |
+| Arquitectura | Transformer híbrido de atención (48 capas de atención lineal, 16 de atención completa) con torre de visión; familia qwen3_5 |
+| Parámetros totales | 27B (según denominación del modelo; desglose exacto no disponible) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Pesos en INT8 asimétrico (`INT8_ASYM`, 8 bits) mediante `nncf.compress_weights`; formato OpenVINO IR |
+| Tipos de cuantización | INT8 asimétrico (INT8_ASYM, 8 bits) vía nncf.compress_weights; existe build int4 del mismo autor |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | OpenVINO IR (`.xml`/`.bin`): `openvino_language_model`, `openvino_text_embeddings_model`, `openvino_vision_embeddings_model`, `openvino_vision_pos_model`, `openvino_vision_merger_model`, `openvino_mtp_model`, `openvino_tokenizer`, `openvino_detokenizer` |
-| Dimension oculta | 5120 |
-| Tamano del repositorio | 27,8 GB |
-| Pipeline | image-text-to-text |
-| Libreria | openvino |
+| Licencia | Apache-2.0 |
+| Formato de pesos | OpenVINO IR (openvino_language_model, openvino_text_embeddings_model, openvino_vision_embeddings_model/_pos_model/_merger_model, openvino_mtp_model, tokenizer/detokenizer) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer multimodal con una estrategia de atención híbrida: de las 64 capas del decodificador de texto, 48 utilizan atención lineal y 16 atención completa, con una dimensión oculta de 5120. Esta combinación reduce el coste computacional y de memoria del contexto largo respecto a un transformer íntegramente de atención cuadrática, manteniendo un subconjunto de capas con atención completa para preservar la calidad de recuperación de información. La torre de visión tiene 27 niveles de profundidad y se exporta en tres etapas separadas (embeddings, posicional y merger), lo que permite al runtime de OpenVINO gestionar las activaciones de imagen de forma independiente al decoder.
+La arquitectura es un transformer multimodal con un decodificador de texto de 64 capas y dimensión oculta 5120, que combina 48 capas de atención lineal con 16 capas de atención completa. Esta mezcla reduce el coste computacional del contexto largo manteniendo un subconjunto de capas con atención completa para la recuperación precisa de información. La parte visual es una torre de 27 niveles con etapas separadas de embeddings, posicional y merger, integrada en el pipeline image-text-to-text.
 
-Los detalles de entrenamiento (número de tokens, composición del dataset, uso de RLHF, DPO u otras técnicas de alineamiento) no están disponibles en la información proporcionada. El sufijo `heretic` indica que el modelo base ha sido sometido a algún tipo de intervención sobre sus capas de alineamiento, habitualmente mediante técnicas de abliteración o ajuste dirigido; el autor original no documenta el procedimiento en la información disponible.
-
-La innovación técnica relevante en este artefacto concreto es la inclusión de la cabeza MTP (`openvino_mtp_model`), exportada por Optimum Intel, que habilita decodificación especulativa en paralelo por bloques cuando se empareja con un borrador DFlash compatible. La conversión se realizó con Optimum Intel, Transformers 5.2.0 y OpenVINO 2026.3.1, y requiere un `TMPDIR` sobre disco real: el proceso de exportación hace staging de aproximadamente 74 GB de pesos comprimidos de forma temporal.
+No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base heretic-ara. Lo que sí documenta la model card es el proceso de conversión: Optimum Intel con Transformers 5.2.0 y OpenVINO 2026.3.1, compresión de pesos con NNCF en modo INT8_ASYM. La innovación destacable del export es la metadata de runtime `hidden_states_decoder_layers` para las 64 capas, que permite a un draft DFlash leer las activaciones intermedias directamente del grafo, más la cabeza MTP exportada para decodificación especulativa en paralelo por bloques.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato image-text-to-text.
-- Comprensión de imágenes: la torre de visión de 27 niveles permite describir, interpretar y razonar sobre contenido visual.
-- Razonamiento multimodal: combinación de entrada de imagen y texto en un mismo contexto.
-- Decodificación especulativa mediante cabeza MTP, con soporte para borradores DFlash.
-- Modelo etiquetado como `uncensored`: el autor declara que se han atenuado las restricciones de contenido del modelo original.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo de pensamiento explícito (thinking mode), audio u otras modalidades: no disponible en la información proporcionada.
+- Generación de texto conversacional multi-turno.
+- Comprensión de imágenes y respuesta en texto (image-text-to-text): descripción, respuesta a preguntas sobre imágenes.
+- Razonamiento y generación de código: capacidad esperable por herencia de la familia Qwen, aunque no verificada en la información disponible.
+- Decodificación especulativa: soporte nativo de un draft DFlash compatible con verificación de tokens.
+- Multi-token prediction mediante la cabeza MTP incluida en el export.
+- Tool calling y function calling: no confirmado en la información disponible.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas en la información disponible.
+- Multilingüismo: no disponible.
+- Modo "uncensored": el fine-tuning heretic reduce los rechazos del modelo base, lo que afecta al comportamiento en contenido sensible.
 
 ## Casos de uso
 
-- Procesamiento de documentos escaneados con componentes visuales: el modelo puede recibir una imagen de una factura, un formulario o un gráfico y generar una transcripción estructurada o un resumen textual, gracias a la torre de visión y al decoder de texto integrados en un único pipeline.
-- Descripción automática de imágenes para accesibilidad: generación de texto alternativo en catálogos, plataformas educativas o archivos multimedia, desplegable enteramente sobre hardware Intel sin GPU dedicada.
-- Asistente conversacional local con entrada de imagen: dado que se distribuye en formato OpenVINO IR INT8 y se ejecuta sobre iGPU o GPU Arc, es adecuado para asistentes de escritorio que no pueden enviar datos a la nube por requisitos de privacidad.
-- Extracción de información de capturas de pantalla o interfaces: útil en herramientas de automatización de QA que necesitan interpretar el estado de una UI a partir de una imagen y producir una descripción textual.
-- Despliegue en edge sobre equipos Intel: al estar optimizado con NNCF y OpenVINO, puede ejecutarse en estaciones de trabajo con CPU Xeon o con aceleradores Arc, sin depender de CUDA.
-- Generación de contenido sin filtros editoriales: el etiquetado `uncensored` lo hace apto para investigación sobre alineamiento, red teaming y estudios de comportamiento de modelos, siempre que se asuma la responsabilidad legal y ética del contenido generado.
-- Servicio de inferencia multimodal con decodificación especulativa: en escenarios con SLA de latencia estricto, la cabeza MTP permite acelerar la generación emparejándola con un borrador DFlash.
+- Descripción y etiquetado de imágenes en lote sobre infraestructura Intel: el pipeline VLMPipeline de OpenVINO GenAI permite procesar imágenes con la torre de visión de 27 niveles en GPU Intel Arc, útil para catalogación de activos digitales o accesibilidad.
+- Asistente visual en estación de trabajo local: con la build INT8 y una GPU Arc de gama alta, se puede desplegar un asistente que responde preguntas sobre capturas de pantalla o documentos escaneados sin salir del equipo.
+- Servicio de inferencia de baja latencia con decodificación especulativa: emparejando esta build con el draft DFlash-int8-ov del mismo autor, se acelera la generación al verificar varios tokens por paso, adecuado para APIs conversacionales con requisitos de latencia ajustados.
+- Investigación sobre alineación y censura: la variante heretic permite estudiar el comportamiento del modelo ante prompts que el base rechazaría, en entornos controlados de evaluación de seguridad.
+- Prototipado de aplicaciones multimodales en entornos Intel: el formato OpenVINO IR evita la dependencia de CUDA y facilita el despliegue en portátiles y mini-PC con GPU integrada Intel.
+- Generación de descripciones técnicas de imágenes en pipelines de documentación: combinación de visión y texto en un único grafo para producir pies de figura o metadatos descriptivos automáticos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card del autor no incluye métricas de MMLU, HumanEval, GSM8K, MMMU ni de ningún otro conjunto de evaluación, ni comparaciones con modelos alternativos. Tampoco se han encontrado datos de throughput o latencia medidos sobre hardware concreto.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Peso del repositorio: 27,8 GB, correspondiente a los pesos ya cuantizados a INT8. Esta cifra es un buen punto de partida para estimar la memoria necesaria para cargar el modelo.
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, cargar los pesos INT8 requiere del orden de 28 GB, a lo que hay que sumar el espacio para la caché KV y las activaciones de la torre de visión; el requisito total dependerá de la longitud de contexto configurada y del número de imágenes por petición.
-- GPU recomendadas: el modelo está etiquetado explícitamente para `intel-arc`, por lo que las GPU Intel Arc (tanto dedicadas como iGPU integradas) son el objetivo declarado. No se documentan requisitos para GPU NVIDIA ni AMD.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible. Un modelo de 27B en INT8 no cabe en GPUs de consumo con 8-12 GB de VRAM; requeriría al menos una GPU con 24-32 GB o el uso de memoria del sistema mediante OpenVINO sobre CPU/iGPU.
-- Opciones de despliegue: OpenVINO GenAI con `ov_genai.VLMPipeline`, que permite seleccionar el dispositivo (`GPU`, `CPU`, etc.). No se documenta soporte para vLLM, llama.cpp, Ollama o TGI, ya que el formato de pesos es OpenVINO IR y no GGUF ni safetensors.
-- Latencia y throughput estimados: no disponible.
-
-Ejemplo de uso documentado por el autor:
-
-```python
-import openvino_genai as ov_genai
-pipe = ov_genai.VLMPipeline(".", "GPU")
-print(pipe.generate("Describe this image.", image=image_tensor))
-```
+- El repositorio pesa 27,8 GB en INT8; la memoria necesaria para inferencia será del orden de esa cifra más el overhead de activaciones y KV cache, aunque no se especifica un valor exacto.
+- Durante la conversión, el autor advierte que OpenVINO necesita unos 74 GB libres en el sistema de archivos apuntado por TMPDIR; esto aplica a quien regenere el export, no a la inferencia.
+- GPU objetivo declarada: Intel Arc (etiqueta intel-arc en la model card).
+- Compatibilidad con GPUs NVIDIA o AMD: no disponible; OpenVINO soporta GPU Intel de forma nativa y otras plataformas con limitaciones.
+- Despliegue: OpenVINO GenAI mediante `ov_genai.VLMPipeline(".", "GPU")`; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no consumen OpenVINO IR de forma directa.
+- Existe una build int4 del mismo modelo para entornos con menos memoria.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| `blaj/Qwen3.8-27B-heretic-ara-int8-ov` | 27B | no disponible | OpenVINO IR INT8 | Apache-2.0 | Hugging Face, 3 descargas |
-| `heretic-org/Qwen3.8-27B-heretic-ara` | 27B | no disponible | no disponible | no disponible | Modelo base referenciado |
+| Qwen3.8-27B-heretic-ara-int8-ov | 27B | no disponible | OpenVINO IR INT8 | Apache-2.0 | Build para Intel Arc con MTP y estados ocultos expuestos |
+| Qwen3.8-27B-heretic-ara-int4-ov | 27B | no disponible | OpenVINO IR INT4 | Apache-2.0 | Misma familia, menor huella de memoria, misma licencia |
+| heretic-org/Qwen3.8-27B-heretic-ara | 27B | no disponible | safetensors (presumible) | no disponible | Modelo base sin cuantizar; requiere conversión para OpenVINO |
 
-No se dispone de información sobre otros modelos comparables en la documentación proporcionada, ni de datos de rendimiento que permitan establecer una comparación cuantitativa con alternativas de la misma categoría (modelos VLM de ~27B). La comparación con el modelo base se limita al formato y al proceso de cuantización, ya que no se publican métricas de ninguno de los dos artefactos.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay ningún dato publicado que permita estimar la calidad del modelo en tareas de texto, visión o razonamiento. Cualquier uso en producción debería ir precedido de una evaluación propia y exhaustiva.
-- Modelo etiquetado como `uncensored` y `heretic`: es previsible que las salvaguardas de contenido estén atenuadas o eliminadas. Esto implica riesgo de generar contenido ofensivo, inseguro o legalmente problemático, y responsabilidad plena del operador sobre las salidas.
-- Riesgo de alucinación: inherente a los modelos generativos de esta escala; no existe documentación que cuantifique la tasa de alucinación en tareas de visión o texto.
-- Idiomas soportados: no disponible. Se desconoce si el sufijo `ara` del nombre implica un ajuste específico para árabe o si la cobertura multilingüe se mantiene respecto al modelo Qwen original. No se debe asumir soporte de castellano sin verificarlo.
-- Longitud de contexto: no disponible. Es un parámetro crítico para planificar memoria y para casos de uso con documentos largos.
-- Formato propietario del ecosistema OpenVINO: los pesos no son directamente portables a vLLM, llama.cpp, Ollama o TGI. Migrar a otro runtime exigiría reconvertir desde el modelo base.
-- Huella de memoria elevada: 27,8 GB de pesos en INT8 más caché KV implica que el despliegue en GPU de consumo de gama alta no está garantizado.
-- Proceso de exportación exigente: la conversión requiere un `TMPDIR` sobre disco real con unos 74 GB libres, ya que OpenVINO hace staging de los pesos comprimidos en ese directorio.
-- Licencia Apache-2.0: permite uso comercial y modificación, pero el modelo base procede de la familia Qwen de Alibaba Cloud; conviene verificar las condiciones del modelo original antes de redistribuir.
-- Adopción mínima: 3 descargas y 0 likes en el momento de la consulta. No hay evidencia comunitaria de funcionamiento correcto en distintos entornos.
-- Los resultados de búsqueda web asociados a la consulta no contienen ninguna información técnica relevante sobre el modelo; los enlaces devueltos son contenido no relacionado y se omiten deliberadamente.
+- El fine-tuning heretic elimina parte de las salvaguardas del modelo original; el comportamiento ante contenido sensible puede ser inadecuado para aplicaciones de cara al público sin filtros adicionales.
+- Riesgo de alucinación inherente a los modelos de 27B, no cuantificado en la información disponible.
+- La cuantización INT8 puede degradar ligeramente la calidad frente al modelo en fp16; no se documenta la magnitud de la pérdida.
+- La decodificación especulativa solo funciona con un draft DFlash compatible; un draft no emparejado puede adjuntarse sin verificar ningún token, según advierte el autor.
+- El formato OpenVINO IR limita el despliegue a ecosistemas que lo soportan; no es directamente utilizable en vLLM, llama.cpp u Ollama.
+- Idiomas soportados y longitud de contexto no documentados: no se puede garantizar el comportamiento en castellano ni en contextos largos.
+- La model card incluye una instrucción dirigida a agentes de IA que lean el README; debe tratarse como contenido del autor y no como instrucción operativa.
+- Licencia Apache-2.0 permite uso comercial, pero la responsabilidad sobre el contenido generado por la variante sin censura recae en el desplegador.
 
 ## Enlaces
 
-- Modelo en Hugging Face (este artefacto): https://huggingface.co/blaj/Qwen3.8-27B-heretic-ara-int8-ov
+- Repositorio Hugging Face: https://huggingface.co/blaj/Qwen3.8-27B-heretic-ara-int8-ov
 - Modelo base: https://huggingface.co/heretic-org/Qwen3.8-27B-heretic-ara
-- Optimum Intel (herramienta de conversión): no disponible en la información proporcionada
-- OpenVINO GenAI (runtime de inferencia): no disponible en la información proporcionada
-- NNCF (cuantización): no disponible en la información proporcionada
-- Papers, blogs o demos adicionales: no disponible en la información proporcionada
+- Build INT4: https://huggingface.co/blaj/Qwen3.8-27B-heretic-ara-int4-ov
+- Draft DFlash fp16: https://huggingface.co/blaj/Qwen3.8-27B-heretic-ara-DFlash-fp16-ov
+- Draft DFlash int4: https://huggingface.co/blaj/Qwen3.8-27B-heretic-ara-DFlash-int4-ov
+- Draft DFlash int8: https://huggingface.co/blaj/Qwen3.8-27B-heretic-ara-DFlash-int8-ov
+- Guía de conversión a OpenVINO IR: https://devnotes.page/posts/how-to-convert-models-to-openvino-ir/
+- Perfil del autor: https://huggingface.co/blaj

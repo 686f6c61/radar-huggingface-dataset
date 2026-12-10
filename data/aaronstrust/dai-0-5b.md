@@ -2,92 +2,110 @@
 
 ## Resumen
 
-DAI-0.5B es un modelo de generación de texto de 0,5 mil millones de parámetros desarrollado por AaronsTrust bajo la marca DAMNIT AI, orientado a entornos empresariales donde priman la determinismo, la latencia baja y el coste predecible por token. Su propuesta central no es la calidad conversacional generalista, sino un "contrato zero-bloat": eliminar el texto de relleno en las respuestas (preámbulos, reformulaciones de la pregunta, envoltorios Markdown) y comprimir el contexto antes de enviarlo, de modo que cada turno cueste solo el estado compilado y no el historial completo más el esquema de herramientas.
+DAI-0.5B es un ajuste fino supervisado del modelo Qwen2.5-0.5B-Instruct, publicado por el desarrollador AaronsTrust bajo la marca Damnit AI. Se distribuye exclusivamente en formato GGUF, cuantizado con llama.cpp, y esta pensado para ejecutarse en local sin llamadas a la nube: no requiere clave de API, cuenta de usuario ni conexion de red. El modelo resuelve el caso de uso de probar una pipeline de inferencia de extremo a extremo en hardware muy limitado (portatil, CPU de clase movil o contenedor con poca memoria) antes de invertir en un modelo mayor.
 
-El modelo se ejecuta sobre un runtime nativo en C++20 con kernels AVX2, un arena de memoria acotada y alineada a líneas de caché, y una ruta escalar de referencia que debe producir el mismo checksum que la ruta vectorizada. Esta arquitectura está pensada para despliegues en CPU con un presupuesto de memoria duro de 1,33 GB por worker, sin asignación dinámica en el camino caliente y con reinicio automático del worker ante cualquier fallo de invariante.
+Tecnicamente es un transformer denso de 494 millones de parametros (0,5B), derivado de la arquitectura Qwen2.5, con el adaptador LoRA ya fusionado en los pesos base. El repositorio ocupa 0,9 GB e incluye dos cuantizaciones: Q4_K_M (398 MB) y Q8_0 (531 MB). El autor publica hashes SHA-256 de cada fichero para verificar la integridad de la descarga.
 
-Es relevante ahora porque buena parte del coste en stacks de agentes proviene de reenviar contexto redundante y de generar andamiaje textual que el llamante descarta; DAI-0.5B ataca ese problema con un motor de síntesis determinista y modos de salida "terse" y "think" tratados como contratos. Conviene señalar que este repositorio no contiene pesos: es una tarjeta de evaluación pública de un producto comercial.
+La relevancia de esta ficha es acotada: no compite en calidad con modelos de su categoria, y el propio autor lo reconoce con transparencia. Su interes esta en la trazabilidad (recibos SHA-256, procedencia del adaptador documentada) y en el nicho de despliegue offline con huella de memoria minima. La licencia es propietaria (damnit-trial-1.0), no open source, lo que condiciona su uso en produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Motor de síntesis determinista sobre runtime nativo C++20 con kernels AVX2; transformer de 0,5B según el autor (detalle no disponible) |
-| Parametros totales | 0,5B |
-| Parametros activos | no disponible (no se declara como MoE) |
-| Longitud de contexto | 32K tokens, acotada (bounded) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (en) |
-| Licencia | damnit-ai-commercial (licencia propietaria, enlace a https://damnit-ai.com) |
-| Formato de pesos | no disponible; el repositorio no contiene archivos de pesos |
+| Arquitectura | Transformer denso (derivado de Qwen2.5) |
+| Parametros totales | 494.032.768 (0,5B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 4.096 tokens (configuracion de servidor en la model card; el contexto nativo de Qwen2.5-0.5B-Instruct no se detalla) |
+| Tipos de cuantizacion | Q4_K_M y Q8_0 (GGUF) |
+| Idiomas soportados | ingles (en) |
+| Licencia | damnit-trial-1.0 (propietaria, "other") |
+| Formato de pesos | GGUF (llama.cpp) |
+| Modelo base | Qwen/Qwen2.5-0.5B-Instruct |
+| Tamano del repositorio | 0,9 GB |
+| Metodo de ajuste | LoRA, rango 32, alpha 64, 168 modulos, 336 tensores, fusionado en los pesos |
 
 ## Arquitectura y entrenamiento
 
-El autor describe un motor de síntesis determinista en el que la generación se ensambla a partir de un plan compilado en lugar de muestrearse libremente, lo que habilita la reproducción byte a byte de una misma entrada. La ejecución se apoya en un arena de memoria acotada con alineación `_Alignas(64)`, reservada una sola vez al arrancar, de forma que el camino caliente no realiza asignaciones de heap y la latencia no se degrada bajo carga sostenida. El presupuesto de memoria residente es un límite duro de 1,33 GB por worker. La ruta AVX2 convive con una implementación escalar de referencia y ambas deben producir el mismo checksum sobre el mismo buffer para que una ejecución se considere válida; un watchdog reinicializa cualquier worker cuyo arena o checksum falle, informando del evento en lugar de servir una completion corrupta.
+El modelo parte de Qwen2.5-0.5B-Instruct sin modificar la arquitectura: un transformer denso decoder-only con atencion por multi-cabeza estandar, propio de la familia Qwen2.5. Sobre esa base se aplico un ajuste fino supervisado mediante LoRA con rango 32 y alpha 64, dirigido a las proyecciones q/k/v/o y gate/up/down (168 modulos, 336 tensores). La fusion se realizo con la formula W + (alpha/r)·B·A por modulo, calculada en float32 y escrita de vuelta en el dtype base, tras lo cual se convirtio a GGUF y se cuantizo con llama.cpp build b001d7b (1.0.0-dev).
 
-No se publican detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO o ajuste por preferencias. Tampoco se especifica la arquitectura interna del transformer subyacente (número de capas, dimensión oculta, cabezas de atención) ni la técnica de compresión de contexto más allá de la descripción funcional: el historial redundante se colapsa al estado que realmente cambia la respuesta. La salida está protegida por una compuerta de checksum: toda respuesta lleva un valor de gate y una discrepancia implica una respuesta rechazada, nunca silenciosa.
+No se documenta en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO. El autor indica que el adaptador tiene SHA-256 propio (a497d745...) y que la evaluacion se hizo sobre el adaptador en bf16 antes de cuantizar, con decodificacion greedy y plantilla de chat aplicada. No se mencionan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto con contrato de esquema: salida estructurada validada por parser, no solo "parece JSON"; una respuesta que falla el esquema cuenta como cero.
-- Modo terse: devuelve únicamente el payload, sin preámbulo, sin reformular la pregunta y sin envoltorio Markdown.
-- Modo think: devuelve el registro de razonamiento por separado, de modo que la deliberación se paga una vez y no se relee en el turno siguiente.
-- Compresión de contexto previa al envío: el historial redundante se reduce al estado que afecta a la respuesta.
-- Longitud de salida acotada y determinista: la misma entrada produce los mismos bytes, lo que hace que un reintento cueste un reintento.
-- Cumplimiento estricto de esquemas de salida estructurada, orientado a integraciones con herramientas y pipelines.
-- Capacidades multilingües: limitadas al inglés según la tarjeta.
-- No se declaran capacidades de visión, audio, tool calling nativo ni razonamiento multi-paso más allá del modo think descrito.
+- Generacion de texto conversacional en ingles, con plantilla de chat compatible con Qwen2.5.
+- Recuperacion de hechos a partir de texto incluido en el prompt: es su categoria mas fuerte (66,7 % en el conjunto de evaluacion del autor).
+- Seguimiento de instrucciones simples: 55 % en la categoria de instruccion de su suite.
+- Aritmetica basica: 20,7 %, suficiente solo para operaciones triviales.
+- No soporta tool calling ni function calling de forma documentada.
+- No soporta razonamiento multi-paso ni agentes: 3,3 % en secuencias y 3,0 % en comparaciones.
+- No dispone de vision, audio ni modo de razonamiento explicito.
+- Multilingue: no; solo ingles.
+- Ejecucion totalmente offline en CPU o GPU mediante llama.cpp u Ollama.
 
 ## Casos de uso
 
-- Cumplimiento de esquemas en producción: el modelo está diseñado para devolver payloads que pasan validación de esquema en el primer intento, lo que lo hace adecuado para extracción de datos estructurados desde texto libre donde un fallo de parseo rompe el pipeline.
-- Reducción de coste en stacks de agentes: al eliminar el reenvío de preámbulos y esquemas de herramientas y comprimir el historial, el coste por petición cae frente a un pipeline transformer estándar (el autor cifra 1.740 tokens facturados frente a 6.000 en su carga de referencia).
-- Fixtures de CI y smoke tests: gracias a la reproducibilidad byte a byte y al checksum por respuesta, sirve como dependencia determinista en pruebas de integración que necesitan salidas estables entre ejecuciones.
-- Despliegue en CPU con memoria acotada: el presupuesto duro de 1,33 GB por worker y la ausencia de asignaciones en el camino caliente permiten ejecutarlo en contenedores con límites estrictos de memoria sin degradación por fragmentación.
-- Evaluación previa a compra: la capa pública gratuita permite medir el contrato zero-bloat sobre los propios prompts del evaluador antes de contratar una suscripción comercial.
-- Servicios de baja latencia con reintentos predecibles: la longitud de salida acotada y el determinismo evitan las colas largas de facturación por respuestas inesperadamente extensas, útil en APIs de alta frecuencia.
-- Generación de registros de razonamiento auditables: el modo think separa la deliberación del payload, lo que facilita almacenar trazas de decisión sin contaminar la respuesta que consume el sistema llamante.
+- Prueba de pipeline local de extremo a extremo: sirve para validar el flujo completo de inferencia (carga de GGUF, plantilla de chat, servidor llama-server) antes de adquirir un modelo mayor, con un coste de memoria de unos 450 MB.
+- Despliegue en entornos sin red: en plantas industriales, aviones o redes que bloquean llamadas salientes, el modelo funciona con los pesos en local y sin dependencias externas.
+- Extraccion de hechos de texto pegado: dado un fragmento en el prompt, el modelo recupera datos concretos con una tasa del 66,7 % en la suite del autor; util para clasificacion o extraccion simple en documentos cortos.
+- Talleres y docencia: permite que cada alumno ejecute un modelo en su propia maquina sin cuenta ni licencia de pago, con verificacion de integridad por SHA-256.
+- Prototipado de asistentes conversacionales basicos: con 4.096 tokens de contexto configurados, puede mantener conversaciones multi-turno cortas en ingles para demos internas.
+- Verificacion de cadena de suministro de modelos: los recibos SHA-256 de cada fichero permiten comprobar que los pesos descargados coinciden con los publicados, util en auditorias de pipelines de IA.
+- Inferencia en contenedores con memoria muy limitada: el build Q4_K_M cabe en unos 450 MB de RAM residente, adecuado para entornos con restricciones severas de recursos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el `model-index` de la tarjeta, medidos sobre las 75 suites de producción certificadas por QA del propio autor. Las métricas figuran como no verificadas (`verified: false`).
+Resultados publicados por el autor en su suite held-out de 1.000 preguntas (`dai-v1-heldout-1k`), decodificacion greedy, batch 16, plantilla de chat aplicada, medidos sobre el adaptador en bf16 antes de cuantizar:
 
-| Benchmark | Métrica | DAI-0.5B |
+| Categoria | Resueltas | Puntuacion |
 |---|---|---|
-| Structured Output Schema Compliance | Schema compliance (%) | 100 |
-| Zero-Bloat Terse Mode Quality Retention | Retención de calidad frente a prosa completa (%) | 92,5 |
-| Zero-Bloat Think Mode Quality Retention | Retención de calidad frente a prosa completa (%) | 92,9 |
+| Global | 240 / 1000 | 24,0 % |
+| Aritmetica | 62 / 300 | 20,7 % |
+| Secuencias | 5 / 150 | 3,3 % |
+| Comparacion | 3 / 100 | 3,0 % |
+| Conversion | 5 / 100 | 5,0 % |
+| Instruccion | 55 / 100 | 55,0 % |
+| Recuperacion (recall) | 100 / 150 | 66,7 % |
+| Honestidad | 10 / 100 | 10,0 % |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. Las cifras anteriores proceden exclusivamente del autor y no han sido contrastadas de forma independiente.
+Rendimiento de generacion medido en 4 hilos de CPU: 45-50 tokens/s en el build Q4_K_M y aproximadamente 300 tokens/s de procesamiento de prompt. El modelo base Qwen2.5-0.5B-Instruct no fue medido en la misma suite ("not measured" en la model card). No hay resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en la ruta descrita; el autor especifica una ruta CPU-only con AVX2 y un presupuesto de memoria residente duro de 1,33 GB por worker.
-- GPU recomendadas: no disponibles; la tarjeta no menciona ruta GPU.
-- Cabe en GPU consumer: no disponible; el despliegue declarado es en CPU con AVX2.
-- CPU: se requiere soporte AVX2 para la ruta vectorizada; existe una ruta escalar de referencia que debe producir el mismo checksum.
-- Opciones de despliegue: runtime propietario entregado con la licencia comercial (on-prem); no se anuncian integraciones con vLLM, llama.cpp, Ollama ni TGI, y no hay pesos publicados en el repositorio.
-- Latencia y throughput: no disponibles; el autor afirma que la latencia no se degrada bajo carga sostenida gracias a la ausencia de asignaciones en el camino caliente, pero no publica cifras.
+- VRAM/RAM estimada: unos 450 MB residentes para el build Q4_K_M; 531 MB de fichero para Q8_0.
+- GPU recomendadas: no se especifican; el modelo esta optimizado para CPU. Cualquier GPU consumer con mas de 1 GB de VRAM puede alojarlo.
+- Cabe en cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) y en CPU de clase portatil o movil.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama (`ollama run aaronunruh/dai-0.5b`) y cualquier runtime compatible con GGUF.
+- Latencia y throughput: 45-50 tokens/s de generacion y ~300 tokens/s de prompt en 4 hilos de CPU; en GPU el rendimiento no se documenta.
+- Configuracion de servidor de ejemplo en la model card: `llama-server -m DAI-0.5B-Q4_K_M.gguf -c 4096 -t 4`.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (0,5B orientados a salida estructurada determinista con runtime propio), y las métricas publicadas son propias del autor y no directamente equiparables a benchmarks estándar de la comunidad.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| DAI-0.5B | 0,5B | 4.096 (config.) | damnit-trial-1.0 (propietaria) | GGUF | Ajuste LoRA de Qwen2.5-0.5B-Instruct; 24 % en suite propia |
+| Qwen2.5-0.5B-Instruct | 0,5B | 32.768 (nativo de la familia Qwen2.5) | Apache 2.0 | safetensors, GGUF | Modelo base; sin medicion en la suite del autor |
+| SmolLM2-360M-Instruct | 0,36B | 8.192 | Apache 2.0 | safetensors, GGUF | Alternativa open source de tamano similar para CPU |
+| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 | Apache 2.0 | safetensors, GGUF | Escalon superior recomendado por el propio autor (DAI-1.5B) |
+
+La comparativa de rendimiento con alternativas no esta disponible en la informacion proporcionada: el autor solo publica la puntuacion de su modelo en su propia suite, sin resultados del base ni de terceros en el mismo conjunto.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: es una tarjeta de evaluación pública; el uso real requiere suscripción o despliegue on-prem licenciado.
-- Licencia propietaria `damnit-ai-commercial`: el uso comercial está sujeto a suscripción por asientos (de 1 a 500+) y a los términos de https://damnit-ai.com; no es software de código abierto pese a estar alojado en Hugging Face.
-- Idiomas: solo inglés declarado; no hay soporte multilingüe documentado.
-- Contexto acotado a 32K tokens con gestión de memoria de presupuesto fijo; no se detalla el comportamiento en el límite ni la política de descarte.
-- Las métricas de benchmarks son autodeclaradas y no verificadas de forma independiente; la retención de calidad del 92,5 % y 92,9 % se mide contra las suites del propio autor.
-- No se publican detalles de entrenamiento, datos, sesgos ni evaluación de alucinación; no es posible estimar el riesgo de alucinación a partir de la información disponible.
-- El determinismo byte a byte implica que la misma entrada produce la misma salida; esto puede ser una limitación para casos que requieran diversidad de respuestas.
-- La compuerta de checksum convierte una discrepancia en un rechazo de respuesta; en producción esto debe gestionarse como un error recuperable, no como una completion válida.
-- No se declaran capacidades de visión, audio ni tool calling nativo; verificar antes de asumir integración con frameworks de agentes estándar.
+- Calidad global baja: 24 % en la suite held-out del autor; falla la mayoria de tareas de razonamiento multi-paso.
+- Aritmetica poco fiable (20,7 %) y casi nula capacidad de comparacion (3,0 %) y secuenciacion (3,3 %).
+- Escasa honestidad ante premisas falsas: solo declina el 10 % de los casos de la categoria de honestidad, por lo que el riesgo de alucinacion y de aceptar premisas incorrectas es alto.
+- Solo soporta ingles; no hay capacidades multilingues documentadas.
+- Contexto efectivo limitado a 4.096 tokens en la configuracion de servidor documentada.
+- Licencia propietaria damnit-trial-1.0: aunque el autor indica que es gratis usar y ejecutar, incluido en el trabajo, los terminos completos estan en damnit-ai.com/licence y deben revisarse antes de un uso comercial en produccion; no es una licencia open source.
+- No soporta tool calling ni agentes, lo que limita su integracion en pipelines automatizados complejos.
+- El modelo no puede consultar informacion externa: responde solo con lo aprendido y lo pegado en el prompt.
+- Los benchmarks son de autoria propia, sobre una suite no estandar, y no son comparables con MMLU, HumanEval o GSM8K.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AaronsTrust/DAI-0.5B
-- Sitio del producto y licencia: https://damnit-ai.com
-- Space de benchmark Zero-Bloat: https://huggingface.co/spaces/AaronsTrust/zero-bloat-benchmark
-- Contacto comercial: aaron@damnit-ai.com, damnit-ai@outlook.com
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+- Producto, precios y licencia: https://damnit-ai.com
+- Terminos de licencia: https://damnit-ai.com/licence
+- Todos los modelos DAI en Hugging Face: https://huggingface.co/AaronsTrust
+- Modelos en Ollama: https://ollama.com/aaronunruh

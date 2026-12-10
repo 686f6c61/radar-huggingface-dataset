@@ -2,102 +2,101 @@
 
 ## Resumen
 
-POCKET-35B-GGUF es una familia de cuantizaciones GGUF del modelo base FINAL-Bench/Darwin-36B-Opus, publicada por FINAL-Bench (equipo VIDRAFT) para ejecución local en PC sin GPU dedicada. Se trata de un modelo de mezcla de expertos (MoE) disperso con 34.660.610.688 parámetros totales y aproximadamente 3B parámetros activos por token, lo que permite una inferencia comparativamente económica en CPU. El repositorio contiene compilaciones de modelo completo (no las variantes de ~5 GB para teléfono) y recomienda Q2_K (~13 GB) como primera descarga.
+POCKET-35B-GGUF es la distribucion cuantizada en formato GGUF de Darwin-36B-Opus, un modelo de lenguaje de tipo Mixture-of-Experts (MoE) disperso desarrollado por FINAL-Bench (VIDRAFT). El artefacto contiene los 34.660.610.688 parametros completos del modelo base en un unico fichero GGUF, con aproximadamente 3.000 millones de parametros activos por token, y esta pensado para ejecutarse en PC sin GPU mediante llama.cpp, incluyendo una ruta de ejecucion exclusivamente en CPU.
 
-El modelo se distribuye bajo licencia Apache-2.0 y está etiquetado como "Korean-tuned", orientado a conversación, razonamiento y despliegue en el borde (edge). La arquitectura declarada en las etiquetas es `qwen3_5_moe`, con soporte en llama.cpp para el tipo de arquitectura `qwen35moe`, por lo que la versión del runtime instalada condiciona la compatibilidad. El tamaño del repositorio es de 59,1 GB, coherente con múltiples niveles de cuantización del mismo modelo de ~35B.
+El modelo se presenta como una alternativa de IA local para equipos de sobremesa y portatiles, con builds que van desde Q2_K (unos 13 GB) hasta cuantizaciones superiores, y se comercializa con la etiqueta "on-device" y referencias a moviles (iPhone, Android) en sus tags, aunque la model card centra el uso en PC. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales, y el repositorio ocupa 59,1 GB en total al alojar multiples variantes de cuantizacion.
 
-La relevancia actual del modelo reside en su propuesta de ejecución local en hardware de consumo: un MoE de ~35B con ~3B activos puede ofrecer una calidad cercana a modelos densos mayores con un coste de cómputo por token mucho menor, algo crítico cuando se ejecuta en CPU. No obstante, la información pública disponible procede casi íntegramente de la model card del editor, y no se han publicado resultados de benchmarks independientes para esta compilación concreta.
+La relevancia actual del modelo radica en su propuesta de ejecutar un MoE de 35B parametros en hardware de consumo sin GPU dedicada, apoyandose en la dispersion del MoE para mantener un coste computacional por token bajo (unos 3B activos) y en la cuantizacion agresiva para reducir el footprint de memoria. La model card incluye referencias a la familia Darwin y a resultados de SuperCLUE de noviembre de 2026 para el modelo insignia de la familia (Darwin-180B-RSI-R3), no para este artefacto concreto.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE) disperso; tipo de arquitectura llama.cpp `qwen35moe` (etiqueta `qwen3_5_moe`) |
-| Parametros totales | 34.660.610.688 (~34,66B) |
-| Parametros activos | ~3B por token (según model card) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF, con Q2_K recomendado (~13 GB) y Q4_K_M (~21,2 GB) documentado; se menciona uso de imatrix |
-| Idiomas soportados | no disponible (el modelo se describe como "Korean-tuned", sin listado formal de idiomas) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (safetensors para el modelo base, 34.660.610.688 parámetros) |
+| Arquitectura | Mixture-of-Experts (MoE) disperso, transformer; tag qwen3_5_moe |
+| Parametros totales | 34.660.610.688 (34,66B) |
+| Parametros activos | Aproximadamente 3B por token |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q2_K (recomendada, ~13 GB), Q4_K_M (21,2 GB), Q6_K (22,43 GB en la variante POCKET-27B; para este modelo no se detalla), otras builds en el repo |
+| Idiomas soportados | No disponible (la model card menciona "Korean-tuned", es decir, ajustado para coreano) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp); el modelo base Darwin-36B-Opus esta en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Darwin-36B-Opus, un MoE disperso de ~34,66B parámetros totales con ~3B activos por token. Según la model card, la línea Darwin hereda las capas de expertos de Qwen3.8-Flash-Next y reconstruye las capas de atención y de expertos compartidos mediante un proceso de auto-mejora recursiva (RSI). El modelo aquí publicado es una cuantización GGUF de ese checkpoint, no un entrenamiento nuevo; el repositorio emplea cuantización con imatrix y ofrece varias compilaciones de modelo completo.
+El modelo es un MoE disperso de 34,66B parametros totales con aproximadamente 3B parametros activos por token, construido sobre una base etiquetada como qwen3_5_moe, lo que sugiere una arquitectura derivada de la familia Qwen3.5 MoE. La model card indica que Darwin-180B-RSI (modelo insignia de la misma familia) heredo sus capas de expertos de Qwen3.8-Flash-Next y reconstruyo solo las capas de atencion y de expertos compartidos mediante un proceso de auto-mejora recursiva; no se especifica si Darwin-36B-Opus siguio exactamente el mismo procedimiento.
 
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. Tampoco se detallan innovaciones de decodificación (por ejemplo, decodificación especulativa) más allá de la etiqueta `vidraft`, que no viene explicada en la model card. La model card menciona que el modelo es "Korean-tuned", pero no cuantifica el ajuste ni describe el corpus empleado.
+No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO. La model card menciona el tag "reasoning", lo que apunta a un ajuste orientado a razonamiento, y el tag "vidraft" como marca del desarrollador. Tampoco se documentan innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal para este artefacto.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con etiqueta `conversational`.
-- Razonamiento (etiqueta `reasoning`) y resolución de problemas matemáticos y científicos, según la línea Darwin a la que pertenece el modelo base.
-- Ejecución local en CPU mediante llama.cpp, sin necesidad de GPU dedicada.
-- Despliegue en el borde: el repositorio se orienta a PC, y la familia POCKET incluye variantes separadas para iPhone y Android (~5 GB).
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`), lo que sugiere integración con APIs compatibles con OpenAI.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; solo se indica ajuste al coreano.
-- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
+- Generacion de texto conversacional (pipeline text-generation, tag conversational).
+- Razonamiento de multiples pasos (tag reasoning).
+- Ejecucion local en CPU mediante llama.cpp, sin necesidad de GPU.
+- Despliegue en dispositivos de borde (tags on-device, edge, mobile, iphone, android), aunque la model card orienta el uso a PC.
+- Ajuste para coreano ("Korean-tuned"), segun la descripcion de la model card.
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponibles.
+- Modo thinking explicito: no disponible; la model card no menciona etiquetas think.
 
 ## Casos de uso
 
-- Asistente conversacional local en portátil: con la compilación Q2_K (~13 GB) y llama.cpp, el modelo puede mantener conversaciones multi-turno sin GPU dedicada, aprovechando que solo ~3B parámetros se activan por token para reducir el coste de cómputo en CPU.
-- Procesamiento de texto en estaciones de trabajo sin GPU: equipos con RAM suficiente pueden ejecutar el modelo para tareas de resumen, reescritura y clasificación de documentos, evitando el coste y la dependencia de la nube.
-- Prototipado y evaluación de modelos MoE: investigadores pueden comparar el comportamiento de un MoE de ~35B con ~3B activos frente a modelos densos de tamaño similar en tareas de razonamiento, usando las distintas cuantizaciones del repositorio.
-- Entornos con requisitos de privacidad: al ejecutarse íntegramente en local, el modelo es adecuado para procesar datos sensibles que no deben salir de la máquina, siempre que se acepten las limitaciones de calidad de las cuantizaciones bajas.
-- Aplicaciones en coreano: dado el ajuste al coreano declarado, puede emplearse en asistentes y herramientas de productividad para usuarios coreanohablantes, aunque no se detalla el alcance real del ajuste.
-- Integración en pipelines con API compatible: la etiqueta `endpoints_compatible` permite servir el modelo detrás de una interfaz tipo OpenAI y conectarlo a herramientas existentes que consuman ese formato.
-- Despliegue en dispositivos móviles: para iPhone y Android deben usarse las variantes específicas POCKET-KR-GGUF, POCKET-KR-MLX o POCKET-EN-GGUF (~5 GB), no este repositorio de modelo completo.
+- Asistente conversacional local en PC sin GPU: el modelo puede ejecutarse en llama.cpp con la build Q2_K (~13 GB) en equipos con RAM suficiente, lo que permite desplegar un asistente privado sin depender de servicios en la nube.
+- Procesamiento de texto en entornos air-gapped: al ser un artefacto GGUF autonomo y con licencia Apache 2.0, puede instalarse en maquinas sin conexion a internet para tareas de redaccion, resumen o clasificacion.
+- Prototipado de aplicaciones de razonamiento en hardware de consumo: los ~3B parametros activos por token reducen el coste computacional por token frente a un modelo denso de 35B, lo que facilita iterar en portatiles.
+- Atencion al cliente en coreano: el ajuste "Korean-tuned" lo hace adecuado para conversaciones multi-turno en ese idioma, aunque la longitud de contexto no esta documentada.
+- Educacion y experimentacion: investigadores pueden estudiar el comportamiento de un MoE cuantizado en CPU y comparar builds Q2_K frente a cuantizaciones mayores en terminos de calidad y velocidad.
+- Despliegue en entornos con restricciones de GPU: la ruta CPU-only permite usar el modelo en servidores sin aceleradores, integrandolo en pipelines de generacion de texto por lotes.
+- Desarrollo de agentes locales: el tag reasoning sugiere uso en tareas de planificacion, aunque la ausencia de documentacion sobre tool calling limita su integracion en flujos con herramientas externas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible para POCKET-35B-GGUF. La model card incluye una tabla de SuperCLUE de noviembre de 2026 correspondiente al modelo insignia Darwin-180B-RSI-R3 (73,68 en razonamiento matemático y científico), pero esos resultados no son atribuibles a esta compilación de ~35B y no deben extrapolarse.
+No se han publicado resultados de benchmarks para POCKET-35B-GGUF en la informacion disponible. La model card incluye puntuaciones de SuperCLUE de noviembre de 2026 para Darwin-180B-RSI-R3 (73,68 en razonamiento matematico y cientifico, primer modelo de pesos abiertos), pero no para este artefacto ni para su modelo base Darwin-36B-Opus.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el camino CPU; para ejecución en GPU, el tamaño del archivo condiciona la memoria: Q2_K ~13 GB, Q4_K_M ~21,2 GB.
-- RAM necesaria: suficiente para alojar el archivo de cuantización elegido más overhead del runtime; la model card indica "PC with sufficient RAM" sin cifra concreta.
-- GPU recomendadas: no disponible; el repositorio está orientado a ejecución en CPU y no especifica GPU objetivo.
-- ¿Cabe en GPU de consumo? Q4_K_M (~21,2 GB) requiere al menos 24 GB de VRAM para caber completo en una GPU de consumo de gama alta; Q2_K (~13 GB) cabría en GPUs de 16 GB, aunque no se documenta rendimiento en ese escenario.
-- Opciones de despliegue: llama.cpp (runtime principal, requiere soporte de la arquitectura `qwen35moe`); la etiqueta `endpoints_compatible` sugiere servidores compatibles con API OpenAI. No se mencionan vLLM, TGI ni Ollama en la información disponible.
+- VRAM estimada: no aplica para la ruta CPU-only; para ejecucion en GPU, el footprint depende de la cuantizacion (Q2_K ~13 GB, Q4_K_M ~21,2 GB).
+- RAM recomendada: al menos el tamano del fichero GGUF mas overhead; la build Q2_K (~13 GB) requiere aproximadamente 16 GB de RAM del sistema.
+- GPU recomendadas: no especificadas en la informacion; con Q4_K_M (21,2 GB) cabria en GPUs de 24 GB como RTX 4090 o A100 40 GB, aunque no se documenta soporte oficial de offload a GPU.
+- Cabe en GPU de consumo: si, en el caso de Q2_K en GPUs de 16 GB o superiores; Q4_K_M requiere 24 GB.
+- Opciones de despliegue: llama.cpp (libreria oficial del artefacto), con compatibilidad declarada con endpoints; Ollama, vLLM o TGI no se mencionan en la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| POCKET-35B-GGUF | ~34,66B | ~3B | no disponible | Apache-2.0 | GGUF | MoE para PC/CPU; Q2_K ~13 GB |
-| POCKET-27B-GGUF | ~27B (Qwen3.8-27B) | no disponible | no disponible | no disponible | GGUF (Q6_K, 22,43 GB) | Mismo editor; denso según la model card |
-| POCKET-27B-Pi-GGUF | ~27B | no disponible | no disponible | no disponible | GGUF (16,5 GB) | Especialista en código; 29 tareas de Terminal-Bench 2.1 frente a 19 de POCKET-27B |
-| POCKET-Darwin-180B-GGUF | ~180B | no disponible | no disponible | no disponible | GGUF | Misma familia, mayor tamaño |
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|
+| POCKET-35B-GGUF | 34,66B (MoE) | ~3B | No disponible | Apache 2.0 | GGUF |
+| POCKET-27B-GGUF | 27B (Qwen3.8-27B) | No disponible | No disponible | No disponible | GGUF Q6_K (22,43 GB) |
+| POCKET-27B-Pi-GGUF | 27B | No disponible | No disponible | No disponible | GGUF (16,5 GB) |
+| POCKET-Darwin-180B-GGUF | 180B | No disponible | No disponible | No disponible | GGUF |
 
-No se dispone de datos de benchmarks comparativos entre estas variantes en la información proporcionada, salvo el recuento de tareas de Terminal-Bench 2.1 citado para POCKET-27B-Pi.
+La comparativa se limita a otros artefactos de la misma familia POCKET, ya que la informacion proporcionada no incluye modelos externos comparables. No se dispone de datos de rendimiento para establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La información procede de la model card del editor; no se han localizado evaluaciones independientes de esta compilación.
-- Las cuantizaciones bajas como Q2_K (~13 GB) degradan la calidad de forma notable frente al modelo en precisión completa; la recomendación de Q2_K responde a requisitos de tamaño, no a calidad óptima.
-- No se especifican la longitud de contexto ni los idiomas soportados, lo que impide garantizar un comportamiento multilingüe más allá del ajuste al coreano declarado.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan medidas específicas de mitigación.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- La licencia Apache-2.0 permite uso comercial, pero debe verificarse la atribución exigida en la sección "License and attribution" de la model card, no incluida aquí.
-- Compatibilidad condicionada a la versión de llama.cpp instalada: se requiere soporte de la arquitectura `qwen35moe`; versiones antiguas pueden no cargar el modelo.
-- Este repositorio contiene compilaciones de modelo completo; para móviles deben usarse las variantes POCKET-KR-GGUF, POCKET-KR-MLX o POCKET-EN-GGUF (~5 GB).
-- Las cifras de descargas y likes (307.524 y 91) reflejan la actividad del repositorio, no una validación técnica del modelo.
+- La longitud de contexto no esta documentada, lo que impide planificar cargas de trabajo con ventanas largas.
+- El ajuste esta orientado al coreano ("Korean-tuned"); el rendimiento en castellano u otros idiomas no esta verificado.
+- La cuantizacion Q2_K, recomendada por el autor, es agresiva y puede degradar la calidad respecto al modelo base en safetensors.
+- No se documentan sesgos conocidos, pero al ser un modelo derivado de Qwen3.5 MoE y ajustado para un idioma concreto, es probable que herede sesgos de sus datos de entrenamiento.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible.
+- La model card incluye abundante material promocional (resultados de SuperCLUE del modelo insignia, avisos de nuevos lanzamientos) que no constituye evidencia de rendimiento para este artefacto.
+- Aunque la licencia es Apache 2.0 y permite uso comercial, conviene verificar las obligaciones de atribucion y las condiciones del modelo base Darwin-36B-Opus.
+- No hay informacion sobre soporte de tool calling, lo que limita su uso en pipelines de agentes con herramientas externas.
+- El tag "on-device" y las referencias a iPhone y Android no se corresponden con la recomendacion de la model card de ejecutar en PC con RAM suficiente; el uso en moviles no esta documentado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/FINAL-Bench/POCKET-35B-GGUF
-- Archivos y descargas: https://huggingface.co/FINAL-Bench/POCKET-35B-GGUF/tree/main
+- Modelo en Hugging Face: https://huggingface.co/FINAL-Bench/POCKET-35B-GGUF
+- Ficheros descargables: https://huggingface.co/FINAL-Bench/POCKET-35B-GGUF/tree/main
+- Guia de instalacion: https://vidraft.net/p/pocket.html?model=pocket_35b
 - Modelo base: https://huggingface.co/FINAL-Bench/Darwin-36B-Opus
-- Guía de instalación: https://vidraft.net/p/pocket.html?model=pocket_35b
 - POCKET-35B: https://huggingface.co/FINAL-Bench/POCKET-35B-GGUF
 - POCKET-26B: https://huggingface.co/FINAL-Bench/POCKET-26B-GGUF
 - POCKET-Darwin-180B: https://huggingface.co/FINAL-Bench/POCKET-Darwin-180B-GGUF
 - POCKET-27B: https://huggingface.co/FINAL-Bench/POCKET-27B-GGUF
 - POCKET-27B-Pi: https://huggingface.co/FINAL-Bench/POCKET-27B-Pi-GGUF
-- POCKET-KR-GGUF: https://huggingface.co/FINAL-Bench/POCKET-KR-GGUF
-- POCKET-KR-MLX: https://huggingface.co/FINAL-Bench/POCKET-KR-MLX
-- POCKET-EN-GGUF: https://huggingface.co/FINAL-Bench/POCKET-EN-GGUF
+- Darwin-35B-ZTC-ColdWeight: https://huggingface.co/FINAL-Bench/Darwin-35B-ZTC-ColdWeight
+- POCKET-Darwin-35B-ZTC-ColdWeight-GGUF: https://huggingface.co/FINAL-Bench/POCKET-Darwin-35B-ZTC-ColdWeight-GGUF
 - Darwin-180B-RSI-R3: https://huggingface.co/FINAL-Bench/Darwin-180B-RSI-R3
-- SuperCLUE (leaderboard): https://www.superclueai.com/homepage
+- Leaderboard SuperCLUE: https://www.superclueai.com/homepage

@@ -2,121 +2,110 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-EuroMT-v2-NVFP4 es una cuantizacion NVFP4 (FP4 de 4 bits con escala por bloque) del especialista en traduccion europea Qwen4-35B-A3B-EuroMT-v2, desarrollada por RheinIndustries sobre el modelo base Qwen/Qwen4-35B-A3B. El objetivo es desplegar un modelo MoE de gran tamano en una unica GPU de consumo NVIDIA RTX 5090 (32 GB GDDR7, arquitectura Blackwell sm_120a), manteniendo la calidad del especialista original. La tecnica de construccion es una "fusion quirurgica": se injertan los adaptadores rsLoRA del especialista sobre los pesos ya cuantizados del checkpoint RadixArk/Qwen4-35B-A3B-NVFP4, preservando byte a byte (SHA-256 verificado) los shards NVFP4 de los expertos MoE enrutados y la tabla FP8 de 20.5B parametros de la capa 1 PLE.
+Qwen4-35B-A3B-EuroMT-v2-NVFP4 es una cuantización NVFP4 de un especialista en traducción automática europea y corrección gramatical, derivado de Qwen/Qwen4-35B-A3B y afinado por RheinIndustries sobre el dataset EuroMT-Clean-12L. El modelo cubre 12 idiomas europeos (checo, alemán, griego, inglés, español, francés, italiano, neerlandés, polaco, portugués, sueco y ucraniano) en 66 pares (132 direcciones) de traducción, además de corrección gramatical con salida JSON explicada. La relevancia actual reside en que es un modelo MoE de gran tamaño servible en una única GPU de consumo (RTX 5090, 32 GB GDDR7, sm_120a) gracias a la cuantización NVFP4 quirúrgica, sin pérdida de calidad en los expertos enrutados.
 
-El modelo cubre 12 idiomas europeos (checo, aleman, griego, ingles, espanol, frances, italiano, neerlandes, polaco, portugues, sueco y ucraniano) y esta especializado en dos tareas: traduccion automatica en 66 pares (132 direcciones) y correccion gramatical con salida JSON explicada. Segun el autor, conserva ademas capacidades generales de codigo, conocimiento factual, logica y matematicas con un 97.5% de acierto en un conjunto de retencion de 40 preguntas.
+La arquitectura es Qwen4 MoE (qwen4_moe / qwen4_exp) con capacidades multimodales image-text-to-text, Mamba SSM y predicción multi-token (MTP). El checkpoint declara 56.823.261.843 parámetros totales en safetensors, aunque el nombre comercial hace referencia a 35B-A3B (35B totales, 3B activos por token en el modelo base). La model card indica que el merge preserva byte a byte (SHA-256 verificado) 6 de 11 shards NVFP4 MoE y la tabla PLE FP8 de 20.5B de la capa 1, con 0 % de error de cuantización en expertos enrutados.
 
-Es relevante ahora porque demuestra que un MoE de 56.8B parametros totales (con 3B activos) puede servirse en una sola GPU de consumo con decodificacion especulativa MTP3 NEXTN y alcanzar 294.8 tok/s en generacion de correccion gramatical, un regimen de rendimiento poco habitual para modelos de este tamano en hardware no profesional.
+El modelo está pensado para despliegue en producción con SGLang y FlashInfer sobre SM120, con decodificación especulativa MTP3 NEXTN verificada como sin pérdida (294,8 tok/s en GEC con concurrencia 1, 256,5 tok/s en MT, 178,7 tok/s agregados con C=16). La licencia es Apache 2.0 y el formato de pesos es safetensors en NVFP4/FP8/BF16 mixto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido con capas Mamba SSM y mecanismo PLE (N-gram embedding) en capa 1; tipo `qwen4_moe` / `qwen4_exp` |
-| Parametros totales | 56.823.261.843 (56.8B) |
-| Parametros activos | 3B (segun nomenclatura A3B del modelo base) |
-| Longitud de contexto | 8.192 tokens (configuracion de servicio verificada en SGLang) |
-| Tipos de cuantizacion | NVFP4 (expertos MoE enrutados), FP8 (tabla PLE de 20.5B), BF16 (matrices rsLoRA y modulos Mamba SSM) |
+| Arquitectura | Qwen4 MoE (qwen4_moe / qwen4_exp), multimodal image-text-to-text, con Mamba SSM y MTP |
+| Parametros totales | 56.823.261.843 (safetensors); nombre comercial 35B-A3B |
+| Parametros activos | 3B (según nomenclatura A3B del modelo base) |
+| Longitud de contexto | 8.192 tokens (configuración de servido verificada en SGLang) |
+| Tipos de cuantizacion | NVFP4 (expertos MoE enrutados), FP8 (tabla PLE de 20.5B de la capa 1), BF16 (módulos no cuantizados, KV y Mamba SSM) |
 | Idiomas soportados | cs, de, el, en, es, fr, it, nl, pl, pt, sv, uk |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 46.9 GB) |
+| Formato de pesos | safetensors (NVFP4/FP8/BF16 mixto) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Qwen4-35B-A3B, un transformer con mezcla de expertos (MoE) que incorpora capas de espacio de estados (Mamba SSM) en lugar de atencion clasica en parte de la red, y una tabla PLE (N-gram embedding) de 20.5B parametros en la capa 1. El checkpoint aqui publicado es una cuantizacion NVFP4 del especialista EuroMT-v2, no un entrenamiento nuevo: RheinIndustries parte del checkpoint RadixArk/Qwen4-35B-A3B-NVFP4 y le aplica una fusion quirurgica de los 134 adaptadores rsLoRA y 62 modulos BF16 del especialista, con un `mean_rel_delta_norm` de 0.058605. Los shards NVFP4 de los expertos MoE y la tabla FP8 PLE se preservan identicos (6 de 11 shards verificados con SHA-256), de modo que el autor declara 0% de error de cuantizacion en esas partes.
+El modelo parte de Qwen/Qwen4-35B-A3B, un transformer MoE multimodal con mezcla de atención y Mamba SSM y cabezas de predicción multi-token (MTP). RheinIndustries aplica un ajuste fino con rsLoRA (134 matrices) sobre el dataset EuroMT-Clean-12L para especializarlo en traducción europea y corrección gramatical, y posteriormente realiza un "surgical merge" sobre RadixArk/Qwen4-35B-A3B-NVFP4: los shards NVFP4 de expertos MoE y la tabla PLE FP8 se conservan byte a byte (6 de 11 shards, SHA-256 verificado, 0 % de error de cuantización), mientras que las 134 matrices rsLoRA y 62 módulos BF16 se fusionan en tensores BF16 puros (mean_rel_delta_norm = 0,058605). En la actualización del 7 de diciembre de 2026 se injertan 31 tensores `mtp.*` oficiales de Alibaba (commit `1207`) procedentes de RadixArk, lo que aporta entre un 15 % y un 20 % más de velocidad en decodificación especulativa manteniendo el backbone bit-exacto.
 
-El especialista EuroMT-v2 se entreno sobre el dataset RheinIndustries/EuroMT-Clean-12L para traduccion en 66 pares de idiomas y sobre RheinIndustries/EuroGEC-Real-12L para correccion gramatical. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se uso RLHF o DPO; esos datos no estan disponibles. La innovacion tecnica destacable es la receta de servicio: decodificacion especulativa MTP3 NEXTN con KV en BF16 y Mamba SSM en BF16, que el autor presenta como la unica configuracion "lossless" verificada en RTX 5090.
+La innovación técnica principal es la preservación de la cuantización NVFP4 en los expertos enrutados durante el merge, lo que permite servir un MoE de ~57B parámetros totales en una sola RTX 5090 con ~29,67 GiB de VRAM, descargando la tabla PLE de 20.5B a memoria host pinned (`--ple-offload-embedding --ple-offload-backend pinned`). El pipeline de servido verificado combina MTP3 NEXTN con KV en BF16 y Mamba SSM en BF16; la model card advierte explícitamente de que FP8 KV (−1,09 F0.5) y el PLE+NGRAM desenrollado (58,3 % de paridad greedy por desincronización del ring-history ante tokens draft rechazados) no son recetas sin pérdida.
 
 ## Capacidades
 
-- Traduccion automatica en 66 pares (132 direcciones) entre 12 idiomas europeos, incluidos pares directos no ingleses (por ejemplo, de aleman a polaco sin pasar por ingles).
-- Correccion gramatical multilingue con salida JSON explicada (lista de ediciones con justificacion), ademas de correccion en texto plano.
-- Generacion de texto general, razonamiento logico, conocimiento factual y matematicas, segun el conjunto de retencion del autor.
-- Generacion de codigo y respuesta a preguntas tecnicas, con retencion declarada del 97.5% en el conjunto de 40 preguntas.
-- Capacidades multimodales (pipeline `image-text-to-text`), heredadas del modelo base Qwen4.
-- Modo de razonamiento extendido con etiquetas think, segun la nomenclatura del modelo base.
-- Soporte de decodificacion especulativa MTP3 NEXTN en SGLang.
-- No se documenta en la informacion disponible soporte explicito de tool calling o function calling, ni de agentes multi-paso.
+- Traducción automática en 66 pares (132 direcciones) entre 12 idiomas europeos, incluyendo pares directos no ingleses (X↔Y) con chrF++ de 61,46 y pares con inglés (EN↔X) con 69,61.
+- Corrección gramatical multilingüe con métrica Edit F0.5 de 0,6993 y precisión del 80,1 % sobre EuroGEC-Real-12L.
+- Salida JSON explicada para corrección gramatical (F0.5 de 0,4938, 47,5 % de JSON válido).
+- Procesamiento multimodal image-text-to-text (heredado del modelo base Qwen4).
+- Decodificación especulativa MTP3 NEXTN verificada sin pérdida (294,8 tok/s en GEC, 256,5 tok/s en MT).
+- Retención de capacidades generales (código, hechos, lógica, matemáticas) con 97,5 % de precisión en el conjunto Public General Retention 40.
+- Soporte de tool calling y function calling: no confirmado explícitamente en la información disponible (el modelo base Qwen4 lo soporta, pero la model card no lo detalla).
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Traduccion profesional europea en produccion: el modelo cubre 66 pares directos con un chrF++ medio de 62.77 en el conjunto EuroMT-Clean-12L, lo que permite sustituir pipelines en cascada (via ingles) por traduccion directa X↔Y con chrF++ de 61.46, reduciendo errores de pivotaje en pares como checo-ucraniano o sueco-polaco.
-- Localizacion de documentacion tecnica y legal en 12 idiomas: con contexto de 8.192 tokens se pueden procesar secciones completas manteniendo coherencia terminologica, y la licencia Apache 2.0 permite uso comercial sin restricciones de atribucion adicionales.
-- Correccion gramatical integrada en editores y correctores: con un F0.5 de 0.6993 y una tasa de sobre-edicion del 3.33% en texto limpio, el modelo es adecuado para sugerencias de correccion en produccion donde los falsos positivos son costosos.
-- Correccion con explicacion estructurada: la salida JSON explicada (F0.5 de 0.4938, 47.5% de JSON valido) sirve para herramientas de ensenanza de idiomas o revision asistida donde el usuario necesita saber por que se propone cada cambio.
-- Servicio en una sola RTX 5090: con 29.67 GiB de VRAM y offload del PLE a memoria fijada del host, un solo equipo de consumo puede servir traduccion y correccion a 294.8 tok/s en GEC y 256.5 tok/s en traduccion con concurrencia 1, y 178.7 tok/s agregados con 16 peticiones concurrentes.
-- Traduccion de atencion al cliente multilingue: el modelo puede gestionar conversaciones multi-turno en los 12 idiomas soportados dentro de la ventana de 8.192 tokens, con latencia baja gracias a la decodificacion especulativa NEXTN.
-- Procesamiento de documentos con imagenes: al heredar el pipeline image-text-to-text, puede extraer y traducir texto de capturas o documentos escaneados en los idiomas europeos cubiertos.
+- Localización de productos y documentación en la UE: el modelo traduce directamente entre pares no ingleses (por ejemplo, de→fr o pl→cs) con chrF++ de 61,46, lo que evita la pivote por inglés y reduce pérdida semántica en cadenas de localización multilingüe.
+- Traducción jurada o corporativa asistida: con 132 direcciones cubiertas y ventana de 8.192 tokens, permite procesar contratos y memorias completas por bloques manteniendo coherencia terminológica dentro del mismo documento.
+- Corrección gramatical en herramientas de escritura: con Edit F0.5 de 0,6993 y una tasa de sobreedición del 3,33 % en texto limpio, es adecuado para asistentes de edición que no deben alterar texto correcto.
+- Generación de datos sintéticos multilingües: la salida JSON explicada (47,5 % válido) permite producir pares (original, corrección, explicación) para entrenar correctores o evaluadores automáticos en 12 idiomas.
+- Atención al cliente multilingüe en Europa: el modelo puede gestionar conversaciones multi-turno en checo, griego, polaco o sueco con contexto de 8.192 tokens, sirviéndose en una sola RTX 5090 con 178,7 tok/s agregados a concurrencia 16.
+- Servicio de traducción en el borde (edge) o en estación de trabajo: al caber en 32 GB de VRAM con offload de PLE, permite desplegar un traductor de 12 idiomas en una única GPU de consumo sin depender de la nube, útil para sectores con requisitos de soberanía de datos.
+- Investigación en cuantización: el "surgical merge" con 0 % de error en expertos enrutados y verificación SHA-256 sirve como referencia reproducible para estudiar el impacto de NVFP4 en modelos MoE grandes.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente, marcados como `verified: false` en el model-index):
+Datos declarados por el autor del modelo en el model-index de la model card (no verificados de forma independiente):
 
-| Benchmark | Metrica | Valor |
+| Benchmark | Métrica | Valor |
 |---|---|---|
-| EuroGEC-Real-12L (480 filas, 12 idiomas) | Edit F0.5 | 0.6993 |
-| EuroGEC-Real-12L | Precision | 0.8009 |
-| EuroGEC-Real-12L | Recall | 0.4638 |
-| EuroGEC-Real-12L | Exact Match | 0.625 |
-| EuroGEC-Real-12L (180 filas limpias) | Clean Over-Edit Rate | 0.0333 |
-| Explained JSON GEC (120 filas) | F0.5 | 0.4938 |
-| Explained JSON GEC | JSON valido | 0.475 |
-| EuroMT-Clean-12L (396 filas) | 66-Pair chrF++ | 62.77 |
-| EuroMT-Clean-12L | Direct Non-English X↔Y chrF++ | 61.46 |
-| EuroMT-Clean-12L | EN↔X chrF++ | 69.61 |
-| General Retention 40 (Code/Fact/Logic/Math) | Accuracy | 0.975 |
+| EuroGEC-Real-12L (480 filas, 12 idiomas) | Edit F0.5 | 0,6993 |
+| EuroGEC-Real-12L | Precision | 0,8009 |
+| EuroGEC-Real-12L | Recall | 0,4638 |
+| EuroGEC-Real-12L (180 filas limpias) | Clean Over-Edit Rate | 0,0333 |
+| Explained JSON GEC (120 filas) | Corrected F0.5 | 0,4938 |
+| EuroMT-Clean-12L (396 filas, 66 pares) | chrF++ | 62,77 |
+| EuroMT-Clean-12L (pares directos X↔Y) | chrF++ | 61,46 |
+| EuroMT-Clean-12L (pares EN↔X) | chrF++ | 69,61 |
+| Public General Retention 40 (Code/Fact/Logic/Math) | Accuracy | 0,975 |
 
-Rendimiento de servicio verificado por el autor en 1× RTX 5090 (32 GB GDDR7, sm_120a, ~29.67 GiB VRAM, PLE offload a memoria fijada):
-
-| Configuracion | Throughput |
-|---|---|
-| GEC, concurrencia 1 | 294.8 tok/s (p50 291.0) |
-| Traduccion, concurrencia 1 | 256.5 tok/s |
-| Agregado, concurrencia 16 | 178.7 tok/s |
-
-El autor advierte de dos configuraciones no lossless: FP8 KV cache degrada el F0.5 en 1.09 puntos, y el desenrollado PLE+NGRAM produce solo un 58.3% de paridad con decodificacion greedy por desincronizacion del historial de anillo PLE ante tokens borrador rechazados.
+Rendimiento de servido verificado en RTX 5090 (32 GB GDDR7, sm_120a): 294,8 tok/s en GEC con C=1 (p50 291,0), 256,5 tok/s en MT con C=1 y 178,7 tok/s agregados con C=16, usando MTP3 NEXTN, KV en BF16 y Mamba SSM en BF16.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~29.67 GiB en la configuracion verificada, con el PLE de 20.5B parametros en FP8 offloaded a memoria del host (backend `pinned`).
-- GPU verificada: 1× NVIDIA GeForce RTX 5090 (32 GB GDDR7, sm_120a). Requiere arquitectura Blackwell para las instrucciones NVFP4.
-- No cabe en GPUs consumer anteriores (RTX 4090, 24 GB) por el tamano del checkpoint cuantizado y el PLE; se desconoce si otras GPUs Blackwell de menor VRAM son viables.
-- Despliegue verificado: SGLang (`main`) con `--tp-size 1`, FlashInfer >= 0.7.5.post1, transformers >= 5.26.0 y `--trust-remote-code`. El autor proporciona el comando completo de lanzamiento en la model card.
-- Ajuste critico: en hosts con 128 GB de RAM o menos, exportar `MAX_JOBS=4` y `FLASHINFER_JIT_MAX_JOBS=4` para evitar el OOM killer durante la compilacion JIT de CUTLASS `fused_moe_120`.
-- Latencia y throughput: 294.8 tok/s (GEC, C=1), 256.5 tok/s (traduccion, C=1), 178.7 tok/s agregados (C=16).
-- No se documenta soporte para llama.cpp, Ollama ni TGI en la informacion disponible.
+- VRAM estimada: ~29,67 GiB en RTX 5090 con offload de la tabla PLE de 20.5B a memoria host pinned; el repo pesa 53,3 GB en disco.
+- GPU verificada: 1× NVIDIA GeForce RTX 5090 (32 GB GDDR7, sm_120a). Requiere arquitectura Blackwell SM120 para NVFP4 nativo.
+- GPU recomendadas: RTX 5090 (verificada); otras GPU Blackwell (B200, RTX PRO 6000 Blackwell) deberían ser compatibles por soporte NVFP4, aunque no están verificadas en la información disponible. A100/H100 no soportan NVFP4 nativo.
+- Cabe en GPU de consumo: sí, en RTX 5090 con 32 GB. No cabe en GPU de 24 GB o menos sin cuantización adicional no documentada.
+- Opciones de despliegue: SGLang (main) con FlashInfer >= 0.7.5.post1 y transformers >= 5.26.0. La model card proporciona un comando de lanzamiento verificado con `--speculative-algorithm NEXTN --speculative-num-steps 3 --speculative-eagle-topk 1 --speculative-num-draft-tokens 4`, `--mamba-ssm-dtype bfloat16`, `--mem-fraction-static 0.91` y `--max-running-requests 20`. Requiere `export MAX_JOBS=4 FLASHINFER_JIT_MAX_JOBS=4` en hosts con ≤128 GB de RAM para evitar el OOM killer durante la compilación JIT de CUTLASS.
+- Latencia y throughput: 294,8 tok/s (GEC, C=1), 256,5 tok/s (MT, C=1), 178,7 tok/s agregados (C=16).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de modelos alternativos en la informacion proporcionada, por lo que no es posible establecer una comparativa numerica fiable. Como referencia estructural:
+| Modelo | Parámetros | Contexto | Licencia | Especialidad | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-EuroMT-v2-NVFP4 (este) | 56,8B totales / 3B activos | 8.192 | Apache 2.0 | Traducción europea 132 direcciones + GEC, NVFP4 | Hugging Face |
+| Qwen/Qwen4-35B-A3B | 35B / 3B activos | no disponible | Apache 2.0 (heredada) | Modelo general multimodal | Hugging Face |
+| RheinIndustries/Qwen4-35B-A3B-EuroMT-v2 | 56,8B totales / 3B activos | no disponible | Apache 2.0 | Traducción europea (pre-cuantización) | Hugging Face |
+| RadixArk/Qwen4-35B-A3B-NVFP4 | 56,8B totales / 3B activos | no disponible | no disponible | Cuantización NVFP4 base | Hugging Face |
 
-| Modelo | Parametros totales | Contexto | Licencia | Hardware objetivo |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-EuroMT-v2-NVFP4 | 56.8B (3B activos) | 8.192 | Apache 2.0 | 1× RTX 5090 (NVFP4) |
-| Qwen4-35B-A3B (base) | 56.8B (3B activos) | no disponible | Apache 2.0 | multi-GPU o cuantizacion |
-| RheinIndustries/Qwen4-35B-A3B-EuroMT-v2 (BF16) | 56.8B (3B activos) | no disponible | Apache 2.0 | no cabe en GPU consumer |
-
-Los datos de rendimiento de los modelos comparables no estan disponibles en la informacion proporcionada.
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que no se puede establecer una comparación cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks del model-index estan marcados como no verificados (`verified: false`); son resultados declarados por el autor y no han sido reproducidos de forma independiente.
-- El recall en correccion gramatical es bajo (46.4%): el modelo prioriza precision (80.1%) y tiende a omitir errores antes que a introducir correcciones incorrectas.
-- La salida JSON explicada solo es valida en el 47.5% de los casos, con un F0.5 de 0.4938; no es adecuada para pipelines que exijan JSON estricto sin validacion posterior.
-- Ventana de contexto limitada a 8.192 tokens en la configuracion de servicio verificada; no se documenta soporte para contextos mayores.
-- Requiere hardware Blackwell (sm_120a) por las instrucciones NVFP4; no es desplegable en GPUs Ampere o Ada sin reconversion.
-- Dependencia de versiones concretas (SGLang `main`, FlashInfer >= 0.7.5.post1, transformers >= 5.26.0) y de ajustes de compilacion JIT; la configuracion de servicio es fragil y el autor documenta dos recetas no lossless que degradan la calidad.
-- Riesgo de alucinacion y sesgos: la model card no documenta evaluaciones de sesgo ni de tasas de alucinacion; al ser un especialista en traduccion y correccion, su comportamiento fuera de dominio depende de la retencion de capacidades generales (97.5% en solo 40 preguntas).
-- El modelo base es Qwen4-35B-A3B, por lo que hereda los sesgos y limitaciones de sus datos de entrenamiento, no documentados en la informacion disponible.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen4-35B-A3B y del checkpoint RadixArk del que deriva.
+- Los resultados de benchmarks son declarados por el autor y marcados como `verified: false` en el model-index; no han sido validados de forma independiente.
+- La ventana de contexto verificada en servido es de 8.192 tokens; no se documenta soporte para contextos mayores en esta cuantización.
+- El modelo está especializado en traducción y corrección gramatical; su rendimiento en tareas generales se limita a la retención medida (97,5 % en 40 preguntas), insuficiente para extrapolar a usos generales amplios.
+- La salida JSON explicada solo es válida en el 47,5 % de los casos, lo que exige validación y reintentos en pipelines de producción.
+- Riesgo de alucinación y sobreedición: la tasa de sobreedición en texto limpio es del 3,33 %, aceptable pero no nula; en corrección automática conviene umbral de confianza.
+- Dependencia estricta de hardware Blackwell SM120 para NVFP4 nativo; no es desplegable en A100/H100 sin recuantización no documentada.
+- La receta de servido es frágil: FP8 KV degrada −1,09 F0.5 y el PLE+NGRAM desenrollado cae al 58,3 % de paridad greedy; solo MTP3 NEXTN + BF16 KV + BF16 Mamba SSM está verificado como sin pérdida.
+- Requiere versiones mínimas concretas (transformers >= 5.26.0, SGLang main, FlashInfer >= 0.7.5.post1) y configuración manual de `qwen4_exp` en `config.json` para SGLang.
+- Sesgos conocidos: no documentados en la información disponible; al estar entrenado sobre EuroMT-Clean-12L, puede heredar sesgos de ese corpus.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y los datasets subyacentes pueden tener condiciones adicionales que conviene revisar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/RheinIndustries/Qwen4-35B-A3B-EuroMT-v2-NVFP4
-- Modelo especialista base (BF16): https://huggingface.co/RheinIndustries/Qwen4-35B-A3B-EuroMT-v2
+- Modelo base pre-cuantización: https://huggingface.co/RheinIndustries/Qwen4-35B-A3B-EuroMT-v2
 - Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Checkpoint NVFP4 de partida: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
-- Dataset de traduccion: https://huggingface.co/datasets/RheinIndustries/EuroMT-Clean-12L
-- Dataset de correccion gramatical: https://huggingface.co/datasets/RheinIndustries/EuroGEC-Real-12L
-- Repositorio del estudio tecnico (logs, parches, benchmarks): https://github.com/Rhein-Industries/qwen4-ngram-placement-study
-- Space interactivo del estudio: https://huggingface.co/spaces/RheinIndustries/qwen4-ngram-placement-study
+- Cuantización NVFP4 de referencia: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
+- Dataset de traducción: https://huggingface.co/datasets/RheinIndustries/EuroMT-Clean-12L
+- Dataset de corrección gramatical: https://huggingface.co/datasets/RheinIndustries/EuroGEC-Real-12L
+- Estudio abierto, logs y parches: https://github.com/Rhein-Industries/qwen4-ngram-placement-study
+- Space interactivo: https://huggingface.co/spaces/ (URL incompleta en la información disponible)

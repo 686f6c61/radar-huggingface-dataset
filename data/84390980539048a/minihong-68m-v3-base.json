@@ -5,7 +5,7 @@
   "author": "84390980539048a",
   "url": "https://huggingface.co/84390980539048a/miniHong-68M-v3-Base",
   "created_at": "2026-12-09T03:45:20.000Z",
-  "updated_at": "2026-12-09T04:04:46.000Z",
+  "updated_at": "2026-12-09T08:50:49.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "84390980539048a/miniHong-68M-Base",
+  "renamed_at": "2026-12-10T02:12:16.807Z",
   "benchmarks": [],
   "sources": []
 }

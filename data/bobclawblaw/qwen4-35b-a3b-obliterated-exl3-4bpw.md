@@ -2,104 +2,126 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-OBLITERATED-EXL3-4bpw es una cuantización híbrida EXL3 de 4,00 bits por peso (bpw, codebook `mul1`) del modelo OBLITERATUS/Qwen4-35B-A3B-OBLITERATED, que a su vez deriva del Qwen/Qwen4-35B-A3B de Alibaba. La publica el usuario BobClawblaw y está pensada para servir el modelo de forma nativa en CUDA mediante el motor TensorFold sobre una única GPU RTX 5090 de 32 GB (arquitectura Blackwell, `sm_120`). El modelo base es un transformer disperso de tipo mezcla de expertos (MoE) con 31.884.089.235 parámetros totales y 3.000 millones de parámetros activos por token (de ahí el sufijo A3B), con capacidades multimodales de imagen a texto.
+Qwen4-35B-A3B-OBLITERATED-EXL3-4bpw es una cuantización EXL3 de 4 bits (4,00 bpw con codebook `mul1`) del modelo OBLITERATUS/Qwen4-35B-A3B-OBLITERATED, que a su vez deriva del Qwen/Qwen4-35B-A3B oficial. Lo publica el usuario BobClawblaw y está pensado para servir de forma nativa en TensorFold, un runtime propio del autor, tanto sobre Apple Silicon (Metal 4 NAX) como sobre una única NVIDIA RTX 5090 de 32 GB.
 
-La relevancia de esta ficha no está en el modelo base, sino en la receta de cuantización: el autor consigue meter un MoE de 31,9 mil millones de parámetros con torre de visión y una ventana de contexto de 131.072 tokens en una GPU de consumo, manteniendo el backbone, la visión y las conexiones densas en BF16/F32 sin pérdida, y cuantizando solo las matrices de expertos enrutados a 4,00 bpw. Además, incluye decodificación especulativa con un drafter externo (Cyber-Frost-35B-DFlash2) que dobla el throughput.
+El modelo conserva la arquitectura MoE del Qwen4 original (40 capas, 256 expertos enrutados por capa, atención híbrida con Gated DeltaNet y QSA, hyper-connections y torre de visión de 27 capas), pero solo cuantiza las matrices de los expertos enrutados; el backbone denso, la visión y el cabezal MTP se mantienen en BF16/F32 sin pérdida. La tabla PLE se guarda en FP8 E4M3 y se transmite desde RAM del host, de modo que no ocupa VRAM.
 
-El resultado declarado por el autor es de 382,6 tok/s agregados en generación (pico de 539,6 tok/s), 8.250 tok/s de prefill y 151,9 tok/s en decodificación sin drafter, con una tasa de acierto del 100 % en un test de lógica de 10 preguntas en modo thinking. Todo ello con licencia Apache-2.0 heredada del modelo original.
+Su relevancia práctica es que comprime los pesos a unos 23 GiB en GPU (frente a los ~65 GB en BF16 del modelo original) con una degradación mínima medida en WikiText-2 (+0,11 % de perplejidad), lo que permite ejecutar un MoE de 32.700 millones de parámetros con contexto de hasta 1M tokens en hardware de consumo y con decodificación especulativa integrada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE disperso (40 capas, 256 expertos enrutados por capa) con Gated DeltaNet, atención QSA, hyper-connections, expertos compartidos y torre de visión de 27 capas |
-| Parámetros totales | 31.884.089.235 (≈31,9 B) |
-| Parámetros activos | 3 B (aproximado, según el sufijo A3B del nombre) |
-| Longitud de contexto | 131.072 tokens (verificado en el despliegue del autor) |
-| Tipos de cuantización | EXL3 4,00 bpw (codebook `mul1`) en expertos enrutados; BF16/F32 en backbone, densas, visión y embeddings; FP8 E4M3 en la tabla PLE |
+| Arquitectura | Transformer MoE híbrido (Gated DeltaNet + QSA attention, hyper-connections, torre de visión de 27 capas) |
+| Parametros totales | 32.742.714.003 (~32,7 B) |
+| Parametros activos | ~3 B (denominación A3B del modelo base) |
+| Longitud de contexto | 262.144 tokens por defecto en RTX 5090; hasta 1.048.576 en Apple Silicon (Metal 4 NAX) |
+| Tipos de cuantizacion | EXL3 4,00 bpw (`mul1` codebook) en expertos enrutados; backbone y visión en BF16/F32; PLE en FP8 E4M3; MTP en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (3 shards de expertos + backbone BF16 + 5 shards PLE FP8) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (3 shards de expertos, backbone BF16, MTP BF16, 5 shards PLE FP8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 40 capas y 256 expertos enrutados por capa, lo que da 30.720 matrices de expertos en total (40 × 256 × 3 proyecciones). Combina atención QSA con capas Gated DeltaNet, hyper-connections y expertos compartidos, además de una torre de visión de 27 capas que habilita el pipeline image-text-to-text. Incluye una tabla PLE (n-gram) de 128 shards en formato FP8 E4M3 con escala por tensor.
+El modelo base Qwen4-35B-A3B es un MoE con 40 capas y 256 expertos enrutados por capa (30.720 matrices de expertos en total, contando las tres proyecciones). Emplea atención híbrida que combina Gated DeltaNet con QSA attention, además de hyper-connections y expertos compartidos. Incluye una torre de visión de 27 capas, lo que explica su pipeline `image-text-to-text`, y un cabezal MTP (multi-token prediction) para decodificación especulativa sin pérdida.
 
-La receta de cuantización de esta ficha es la aportación principal: los expertos enrutados se cuantizan con ExLlamaV3 1.7.0 a 4,00 bpw usando calibración Hessiana de 250 × 2048, con SQNR por capa entre 42 y 61 dB. El resto de tensores (1.227 tensores no expertos: Gated DeltaNet, atención QSA, hyper-connections, expertos compartidos, embeddings, `lm_head` y visión) se preservan literalmente en BF16/F32 desde el checkpoint OBLITERATUS. La tabla PLE se mantiene en FP8 y se transmite desde RAM del host, sin ocupar VRAM. No se dispone de información sobre el dataset de entrenamiento, el número de tokens ni si hubo RLHF o DPO en el modelo original.
+Esta versión concreta no reentrena nada: es una cuantización post-entrenamiento. Los expertos enrutados se cuantizan con ExLlamaV3 1.7.0 a 4,00 bpw usando calibración Hessiana de 250 × 2048, con un SQNR medio por capa de 50,38 dB (rango 42,22-75,59 dB) y similitud coseno de 0,999834. Los 1.227 tensores no expertos (Gated DeltaNet, QSA, hyper-connections, expertos compartidos, embeddings, `lm_head` y visión) se preservan íntegros en BF16/F32 desde el checkpoint OBLITERATUS. El cabezal MTP se trasplanta en BF16 desde el Qwen4 oficial. La tabla PLE de 128 shards se guarda en FP8 E4M3 con escala por tensor.
+
+La innovación destacable es el pipeline de despliegue: decodificación especulativa dual (DFlash2 de RadixArk o MTP integrado), muestreo por rechazo exacto que no altera las salidas del modelo objetivo, y un esquema de memoria que mantiene la PLE en RAM del host (0 GiB de VRAM) mientras el resto de pesos ocupa 23,15-23,27 GiB en GPU.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, con modo thinking activable (etiquetas think) que eleva el acierto en tests de lógica del 90 % al 100 % según el autor.
-- Comprensión de imágenes (pipeline image-text-to-text) con torre de visión de 27 capas; verificado en PNG, JPEG y WebP.
-- Soporte de tool calling y function calling (18/18 en structured output, 5/5 en tool calling según la model card).
-- Salida estructurada (JSON y formatos restringidos).
-- Decodificación especulativa compatible con drafter externo (Cyber-Frost-35B-DFlash2, block-8), con paridad exacta 4/4 frente a decodificación normal.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Contexto largo de 131.072 tokens, útil para documentos extensos y conversaciones multi-turno.
+- Generación de texto y razonamiento multi-paso, con modo "thinking" activable (etiquetas think) que mejora los resultados en pruebas de lógica.
+- Comprensión de imágenes y texto combinados (pipeline `image-text-to-text`, torre de visión de 27 capas).
+- Generación de código y matemáticas, con soporte de decodificación especulativa optimizada para código (312,8 tok/s en RTX 5090 con MTP).
+- Tool calling y function calling, verificado con 5/5 en pruebas de herramientas.
+- Salidas estructuradas (JSON y similares), verificado con 18/18 en las pruebas del autor.
+- Capacidades de agente y razonamiento multi-paso con contexto largo (hasta 262.144 tokens en RTX 5090 y 1M en Apple Silicon).
+- Decodificación especulativa integrada (DFlash2 o MTP) con paridad exacta en salidas greedy.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente de razonamiento en local sobre GPU de consumo: con 131.072 tokens de contexto y modo thinking, se puede desplegar en una RTX 5090 para tareas de análisis de documentos largos sin depender de la nube.
-- Análisis de documentos con imágenes: la torre de visión permite procesar capturas, diagramas o PDFs escaneados junto con texto en un mismo prompt, útil para extracción de datos estructurados.
-- Generación de código con tool calling: el soporte de function calling y salida estructurada permite integrarlo en pipelines de CI/CD o agentes que invocan APIs y ejecutan tests.
-- Agentes multi-paso: la combinación de contexto largo, tool calling y decodificación especulativa (1,92× de aceleración) lo hace adecuado para bucles de agente con muchas llamadas encadenadas.
-- Atención al cliente automatizada: el contexto de 131.072 tokens permite mantener historiales de conversación extensos y adjuntar documentación de producto en el mismo prompt.
-- Prototipado e investigación en hardware único: investigadores que necesiten evaluar un MoE de 31,9 B con visión sin clúster pueden servirlo en una sola RTX 5090 con TensorFold.
-- Evaluación de recetas de cuantización: sirve como referencia para estudiar el impacto de EXL3 4 bpw frente a BF16 en tareas de lógica y generación estructurada.
+- Asistente de razonamiento con contexto largo: con 262.144 tokens de ventana en una RTX 5090, permite analizar documentos extensos, bases de código completas o historiales de conversación prolongados sin truncar.
+- Generación de código en producción: el modo MTP alcanza 312,8 tok/s en código sobre RTX 5090, adecuado para autocompletado en IDE o pipelines de CI/CD que necesiten latencia baja.
+- Análisis de documentos con imágenes: la torre de visión integrada permite procesar capturas, diagramas o PDFs escaneados junto con texto en un mismo prompt, útil para extracción de datos o revisión de contratos.
+- Agente autónomo con tool calling: el soporte verificado de function calling (5/5) y salidas estructuradas (18/18) lo hace apto para orquestar APIs, consultas a bases de datos o flujos multi-paso.
+- Despliegue en estación de trabajo Apple Silicon: con 64 GB o más de memoria unificada y Metal 4 NAX se obtienen 208-226 tok/s y contexto de hasta 1M tokens, suficiente para investigación local sin GPU dedicada.
+- Servicio de atención al cliente multi-turno: el contexto largo y la paridad exacta entre modos especulativos garantizan respuestas deterministas y coherentes en conversaciones extensas, con throughput de 383 tok/s en RTX 5090.
+- Evaluación de modelos y benchmarking: la telemetría pública del autor (`recipe-harness`) permite reproducir las pruebas de lógica, herramientas y visión en el mismo hardware.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en una RTX 5090 de 32 GB con TensorFold `9e4055339`, contexto de 131.072 tokens y drafter DFlash2 block-8:
+Calidad frente al BF16 original (WikiText-2, 204.800 tokens):
 
-| Benchmark | Resultado | Velocidad |
+| Métrica | BF16 original | EXL3 4bpw + FP8 PLE | Delta |
+|---|---:|---:|---:|
+| Perplejidad WikiText-2 | 7,6106 | 7,6192 | +0,11 % |
+| Ground-truth en Top-1 / Top-5 | 56,38 % / 79,34 % | 56,33 % / 79,32 % | -0,05 pp / -0,02 pp |
+| Acuerdo greedy Top-1 | - | 92,03 % exacto | - |
+| KL medio (EXL3 vs BF16) | - | 0,0398 (mediana 0,0132) | - |
+
+Rendimiento verificado en Apple M5 Ultra (Metal 4 NAX, con visión):
+
+| Prueba | DFlash2 (Q8 OTF) | MTP integrado |
 |---|---|---|
-| 10-Q Logic Gate (thinking off) | 9/10 (90,0 %) | 382,6 tok/s agregados (pico 539,6 tok/s) |
-| 10-Q Logic Gate (thinking on) | 10/10 (100,0 %) | 383,2 tok/s agregados (pico 566,4 tok/s) |
-| Decodificación especulativa (DFlash2 vs `--no-drafts`) | Paridad exacta 4/4 | 293,3 vs 153,1 tok/s (1,92×, 3,12 tok/ronda) |
-| Verificación de visión | 6/6 (100,0 %) | PNG / JPEG / WebP |
-| Salida estructurada / tool calling | 18/18 / 5/5 | 12/12 drafted == plain |
-| Decodificación sin drafter | — | 151,9 tok/s (96,4 % de Blackwell NVFP4) |
-| Prefill sin drafter (~9,8K tok) | — | 8.250 tok/s (90,1 % de Blackwell NVFP4) |
+| Logic Gate 10 preguntas (thinking off) | 9/10 (90,0 %) - 208,6 tok/s (pico 266,1) | mismas salidas greedy |
+| Logic Gate 10 preguntas (thinking on) | 10/10 (100,0 %) - 226,5 tok/s (pico 336,3) | mismas salidas greedy |
+| Decodificación especulativa | 171,2 vs 106,9 tok/s (1,60x) | 159,5 vs 99,6 tok/s (1,60x) |
+| Prefill HTTP en vivo | 5.196 tok/s sin caché a 9,9K tokens (TTFT 1,906 s) | mismo prefill Metal 4 NAX |
+| Visión / estructurado / herramientas | 6/6 / 18/18 / 5/5 | idéntico |
+
+Rendimiento verificado en 1x NVIDIA RTX 5090 (32 GB, contexto 262.144, con visión):
+
+| Prueba | DFlash2 (23,27 GiB) | MTP integrado (23,15 GiB) |
+|---|---|---|
+| Logic Gate 10 preguntas (thinking off) | 9/10 (90,0 %) - 383,3 tok/s (pico 543,6) | mismas salidas greedy |
+| Logic Gate 10 preguntas (thinking on) | 10/10 (100,0 %) - 382,9 tok/s (pico 568,5) | mismas salidas greedy |
+| Decodificación especulativa | 296,7 vs 153,2 tok/s (1,94x) | 312,8 tok/s en código |
 
 No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 25,59 GiB de pesos en GPU con contexto de 131.072 tokens y 3,12 GiB por stream; uso total de 27,4 a 32,6 GiB según configuración.
-- GPU recomendada: NVIDIA RTX 5090 de 32 GB (sm_120, Blackwell). El autor la usa como referencia; no se documenta soporte en otras GPU.
-- Cabe en GPU de consumo: sí, en RTX 5090 con TensorFold y el drafter opcional. No se garantiza en GPUs de 24 GB sin reducir contexto o prescindir de visión.
-- Opciones de despliegue: TensorFold (rama CUDA EXL3 del autor). No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 382,6 tok/s agregados con drafter, 151,9 tok/s sin drafter, 8.250 tok/s de prefill a ~9,8K tokens.
-- Almacenamiento: ~41 GiB en disco (3 shards de expertos de 15,3 GiB, backbone de 6,1 GiB, PLE de 19,4 GiB y tokenizer).
+- VRAM estimada: 23,15-23,27 GiB de pesos en GPU; la tabla PLE (19,4 GiB en FP8) se transmite desde RAM del host y no ocupa VRAM.
+- GPU recomendadas: NVIDIA RTX 5090 de 32 GB (sm_120) como objetivo principal en CUDA; Apple Silicon con 64 GB o más de memoria unificada (M5 Ultra probado) con Metal 4 NAX.
+- Cabe en GPU de consumo: sí, en una RTX 5090 de 32 GB; en GPUs de 24 GB no hay margen para los 23 GiB de pesos más KV cache, por lo que no se recomienda.
+- Opciones de despliegue: TensorFold (runtime propio del autor, ramas `feat/qwen4-metal4-unified` y `qwen4-35b-5090-exl3`); no se mencionan vLLM, llama.cpp, Ollama ni TGI como compatibles.
+- Latencia y throughput: 383 tok/s (pico 543-568) en RTX 5090; 208-226 tok/s (pico 336) en M5 Ultra; prefill de 5.196 tok/s a 9,9K tokens en M5 Ultra; factor de aceleración especulativa de 1,60x-1,94x.
+- Contexto KV: 262.144 tokens BF16 en RTX 5090; hasta 1.048.576 en Apple Silicon.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Despliegue |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-OBLITERATED-EXL3-4bpw (esta ficha) | 31,9 B | ~3 B | 131.072 | Apache-2.0 | TensorFold, RTX 5090 |
-| Qwen/Qwen4-35B-A3B (original BF16) | 31,9 B | ~3 B | no disponible | Apache-2.0 | Requiere más VRAM (BF16) |
-| OBLITERATUS/Qwen4-35B-A3B-OBLITERATED | 31,9 B | ~3 B | no disponible | Apache-2.0 | BF16, sin cuantizar |
+| Qwen4-35B-A3B-OBLITERATED-EXL3-4bpw (este) | 32,7 B totales / ~3 B activos | 262.144-1.048.576 | EXL3 4 bpw + BF16 backbone | Apache 2.0 | Hugging Face, runtime TensorFold |
+| Qwen/Qwen4-35B-A3B (original) | 32,7 B totales / ~3 B activos | no disponible | BF16 (~65 GB) | Apache 2.0 | Hugging Face |
+| OBLITERATUS/Qwen4-35B-A3B-OBLITERATED (base de esta cuantización) | 32,7 B totales / ~3 B activos | no disponible | BF16 | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos entre estas variantes en la información proporcionada.
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo es una cuantización de terceros: la calidad depende de la receta EXL3 4 bpw y de la calibración Hessiana; puede degradar tareas sensibles frente al BF16 original.
-- Solo se documenta soporte en TensorFold sobre RTX 5090; no hay evidencia de funcionamiento en vLLM, llama.cpp, Ollama o TGI, lo que limita su portabilidad.
-- El repo tiene 0 descargas y 0 likes en el momento de la ficha: no hay validación comunitaria independiente de los resultados declarados.
-- Los benchmarks son propios del autor (10-Q Logic Gate, verificación de visión) y no equivalen a evaluaciones estándar tipo MMLU o HumanEval.
-- Riesgo de alucinación inherente a los modelos generativos; no se documenta mitigación específica.
-- Idiomas soportados no disponibles: no se puede garantizar cobertura multilingüe más allá del inglés sin pruebas.
-- La tabla PLE se transmite desde RAM del host, por lo que se requiere RAM suficiente y un bus PCIe con ancho de banda adecuado.
-- Licencia Apache-2.0 permite uso comercial, pero conviene revisar `PROVENANCE.json` y `README.upstream.md` para trazar restricciones del modelo base.
-- El drafter externo (Cyber-Frost-35B-DFlash2) es un componente aparte que hay que descargar y servir; sin él el throughput cae a la mitad.
+- Modelo derivado de una variante "OBLITERATED" cuyo proceso de modificación no se detalla; los sesgos y comportamientos pueden diferir del Qwen4 oficial.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones de factualidad.
+- Idiomas soportados no documentados; no se garantiza un rendimiento multilingüe equivalente al del modelo original.
+- La cuantización introduce una degradación pequeña pero medible (+0,11 % de perplejidad, 92,03 % de acuerdo greedy Top-1); no es una réplica exacta del BF16.
+- Solo se ha verificado en TensorFold; no hay integración documentada con vLLM, llama.cpp, Ollama o TGI, lo que limita su adopción en stacks estándar.
+- Requiere hardware específico: RTX 5090 de 32 GB o Apple Silicon con 64 GB o más de memoria unificada; no cabe en GPUs de 24 GB.
+- El contexto de 1M tokens solo está verificado en Apple Silicon; en RTX 5090 el máximo práctico es 262.144 tokens.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar los términos del modelo base OBLITERATUS y del Qwen4 original.
+- El modelo tiene solo 55 descargas y 0 likes, sin validación independiente de la comunidad; los benchmarks proceden del propio autor.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/BobClawblaw/Qwen4-35B-A3B-OBLITERATED-EXL3-4bpw
-- Modelo base cuantizado: https://huggingface.co/OBLITERATUS/Qwen4-35B-A3B-OBLITERATED
-- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Receta y guía de serving: https://github.com/BobClawblaw/qwen4-35b-obliterated-exl3-5090
-- Rama TensorFold CUDA EXL3: https://github.com/BobClawblaw/TensorFold/tree/qwen4-35b-5090-exl3
-- Telemetría recipe-harness: https://bobclawblaw.github.io/recipe-harness/target/qwen4-35b-obliterated-exl3-5090/20261206-222413-logic/
-- 10-Question Logic Gate: https://bobclawblaw.github.io/recipe-harness/logic/qwen4-35b-obliterated-exl3-5090/
+- Modelo base OBLITERATUS: https://huggingface.co/OBLITERATUS/Qwen4-35B-A3B-OBLITERATED
+- Modelo original Qwen4: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Receta Apple Silicon Metal 4 NAX: https://github.com/BobClawblaw/qwen4-35b-obliterated-exl3-metal
+- Receta NVIDIA RTX 5090 CUDA: https://github.com/BobClawblaw/qwen4-35b-obliterated-exl3-5090
+- TensorFold (rama Metal): https://github.com/BobClawblaw/TensorFold/tree/feat/qwen4-metal4-unified
+- TensorFold (rama 5090): https://github.com/BobClawblaw/TensorFold/tree/qwen4-35b-5090-exl3
+- Telemetría M5 Ultra: https://bobclawblaw.github.io/recipe-harness/target/qwen4-35b-obliterated-exl3-m5/20261208-163903-logic/
+- Logic Gate M5 Ultra: https://bobclawblaw.github.io/recipe-harness/logic/qwen4-35b-obliterated-exl3-m5/
+- Telemetría RTX 5090: https://bobclawblaw.github.io/recipe-harness/target/qwen4-35b-obliterated-exl3-5090/20261206-230532-logic/
+- Logic Gate RTX 5090: https://bobclawblaw.github.io/recipe-harness/logic/qwen4-35b-obliterated-exl3-5090/

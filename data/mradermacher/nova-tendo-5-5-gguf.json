@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/NOVA-Tendo-5.5-GGUF",
+  "slug": "mradermacher-nova-tendo-5-5-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/NOVA-Tendo-5.5-GGUF",
+  "created_at": "2026-12-10T02:48:47.000Z",
+  "updated_at": "2026-12-10T03:22:10.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 31221488576,
+  "parameters_human": "31.22B",
+  "storage_bytes": 116736600448,
+  "storage_human": "116.7 GB",
+  "context_length": 202752,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Der allgemeine Amazon Nintendo Switch Schnäppchen-Thread",
+      "url": "https://www.dvd-forum.at/community/angebote-schnaeppchen/der-allgemeine-amazon-nintendo-switch-schnaeppchen-thread",
+      "snippet": "Nov 8, 2025 · Hier könnt ihr alle aktuellen Amazon-Angebote und Schnäppchen rund um Nintendo Switch posten! Ganz egal ob 3-für …Read more"
+    }
+  ]
+}

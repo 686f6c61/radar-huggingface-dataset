@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "11-47/Falcon.H1.90M.MoEx4",
+  "slug": "11-47-falcon-h1-90m-moex4",
+  "author": "11-47",
+  "url": "https://huggingface.co/11-47/Falcon.H1.90M.MoEx4",
+  "created_at": "2026-12-10T01:13:48.000Z",
+  "updated_at": "2026-12-10T01:13:55.000Z",
+  "license": "falcon-llm-license",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "falcon_h1",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 91131072,
+  "parameters_human": "91.1M",
+  "storage_bytes": 182304120,
+  "storage_human": "182 MB",
+  "context_length": null,
+  "base_model": "tiiuae/Falcon-H1-Tiny-90M-Base, tiiuae/Falcon-H1-Tiny-90M-Instruct, tiiuae/Falcon-H1-Tiny-Coder-90M, tiiuae/Falcon-H1-Tiny-Tool-Calling-90M, tiiuae/Falcon-H1-Tiny-R-90m",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,90 +2,88 @@
 
 ## Resumen
 
-Belluxx/base-models-lib es un repositorio agregador publicado en Hugging Face que recopila versiones GGUF de modelos base (preentrenados, sin ajuste instructivo) de los principales laboratorios abiertos. Lo desarrolla el usuario Belluxx y no constituye un modelo entrenado desde cero, sino una librería de conversiones: cada entrada es una cuantización de un modelo base ajeno, organizada por empresa, familia y generación. Resuelve un problema práctico: encontrar GGUF de modelos base es difícil porque la demanda fuera del ámbito investigador es baja y la mayoría de conversiones se centran en variantes instruct.
+Belluxx/base-models-lib es una biblioteca de versiones GGUF de modelos base (pre-entrenados, no instruct) publicada por el usuario Belluxx en Hugging Face. No se trata de un modelo único, sino de una colección curada que reúne los modelos base abiertos más populares del ecosistema (Qwen, OLMo, Gemma, Llama, Mistral, Granite, Nemotron, entre otros) en un mismo repositorio, cada uno en formato bf16 y Q8_0. El problema que resuelve es concreto: las versiones GGUF de modelos base son difíciles de encontrar porque la demanda fuera del ámbito de investigación es baja, y esta biblioteca las centraliza.
 
-El repositorio cubre más de 50 modelos base de AI2 (OLMo-2 y OLMo-3), Alibaba (Qwen2.5, Qwen3 y Qwen3.5), Google (Gemma 2, Gemma 3 y Gemma 4), IBM (Granite 3.3 y 4.1), Meta (Llama 3.1), Mistral (Mistral 7B, Nemo, Small y Ministral 3), NVIDIA (Nemotron 3 y 3.5), LiquidAI, HuggingFaceTB y Arcee. Cada modelo se ofrece en dos cuantizaciones, bf16 y Q8_0, generadas con la misma versión de llama.cpp (commit 4f96610), lo que garantiza coherencia en el proceso de conversión.
+La relevancia de la colección radica en su utilidad para investigación y experimentación: permite disponer de pesos pre-entrenados sin ajuste instructivo listos para llama.cpp, con una estructura de carpetas homogénea (`empresa/familia/generación/Modelo/`) y conversión uniforme con una misma versión de llama.cpp (commit `4f96610`). Cada carpeta incluye la licencia original del modelo, lo que facilita la trazabilidad legal.
 
-El dato de parámetros reportado en safetensors (32.234.279.936) corresponde a la entrada de mayor tamaño del repositorio, no a un único modelo. El repositorio ocupa 1979,1 GB en total, reflejo de la suma de todas las conversiones. Es relevante ahora porque facilita la experimentación con modelos base para investigación, ajuste fino y evaluación de representaciones internas, sin tener que convertir manualmente cada checkpoint.
+El dato de parámetros totales registrado en safetensors (32.234.279.936) corresponde a la entrada de mayor tamaño del repositorio, no a un modelo único de la colección. El repositorio ocupa 2,35 TB en total, coherente con la acumulación de decenas de modelos en dos cuantizaciones cada uno. La licencia es "per-model", es decir, cada modelo conserva la licencia de su autor original.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Variable segun modelo incluido (transformer denso y MoE en las entradas Nemotron y Qwen3-30B-A3B) |
-| Parametros totales | Desde 270M (Gemma 3 270m) hasta 36B (Seed-OSS-36B-Base); el mayor safetensors reportado suma 32.234.279.936 |
-| Parametros activos | No aplica de forma general; las entradas MoE incluidas (Nemotron 3 Nano 30B-A3B, Nemotron 3.5 Lightning 30B-A3B, Qwen3-30B-A3B-Base, Qwen3.5-35B-A3B-Base) activan aproximadamente 3B por token |
-| Longitud de contexto | Variable: 4K (OLMo-2), 32K (Qwen2.5-0.5B/3B, Qwen3), 64K (OLMo-3), 128K (Qwen2.5-1.5B/7B/14B/32B) |
-| Tipos de cuantizacion | bf16 y Q8_0 |
-| Idiomas soportados | No disponible (depende de cada modelo base incluido) |
-| Licencia | per-model; cada carpeta incluye la licencia del modelo original (Apache-2.0, Qwen Research, Gemma, Llama, etc.) |
-| Formato de pesos | GGUF |
+| Arquitectura | Variable según modelo (transformers densos y MoE; p. ej. Qwen3-30B-A3B es MoE) |
+| Parámetros totales | Variable por entrada; máximo registrado en safetensors: 32.234.279.936 |
+| Parámetros activos | Variable; no disponible de forma agregada (algunos modelos son MoE, p. ej. Qwen3-30B-A3B-Base) |
+| Longitud de contexto | Variable por modelo: desde 4K (OLMo-2) hasta 128K (Qwen2.5-7B/14B/32B) y 64K (OLMo-3) |
+| Tipos de cuantización | bf16 y Q8_0 (GGUF) |
+| Idiomas soportados | No disponible de forma agregada (depende del modelo base) |
+| Licencia | per-model (cada modelo conserva su licencia original: Apache-2.0, Qwen Research, Gemma, Llama, etc.) |
+| Formato de pesos | GGUF (bf16 y Q8_0) |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no entrena ningún modelo. Su aportación técnica es la conversión sistemática a GGUF de checkpoints base publicados por terceros, usando una única versión de llama.cpp (commit 4f96610) para todas las entradas. La arquitectura, los datos de entrenamiento y las innovaciones (atención, MoE, contexto extendido) son las de cada modelo original: OLMo-2 y OLMo-3 de AI2 con contextos de 4K y 64K respectivamente, Qwen2.5 y Qwen3 de Alibaba con ventanas de hasta 128K, Gemma 2/3/4 de Google, Granite de IBM, Llama 3.1 de Meta, Mistral y Ministral de Mistral AI, Nemotron de NVIDIA y SmolLM3 de HuggingFaceTB, entre otros.
+La biblioteca no define una arquitectura propia: agrupa pesos de terceros convertidos a GGUF sin reentrenamiento ni modificación de los pesos. Cada entrada corresponde al modelo base original de su autor (AI2, Alibaba, Google, Meta, Mistral, IBM, NVIDIA, HuggingFaceTB, LiquidAI, Arcee AI, ByteDance-Seed), por lo que la arquitectura, los datos de entrenamiento y las técnicas de alineación son las de cada modelo fuente. La colección incluye tanto transformers densos como arquitecturas MoE (por ejemplo, Qwen3-30B-A3B-Base, Gemma-4-26B-A4B, NVIDIA Nemotron-3 Nano 30B-A3B).
 
-La estructura de directorios sigue el patrón `company/family/generation/Model/`, y cada carpeta de modelo incorpora el archivo de licencia original. Al tratarse de modelos base (no instruct), no han pasado por RLHF ni DPO en esta distribución; son checkpoints preentrenados pensados para ajuste fino, evaluación de capacidades crudas y experimentación con representaciones.
+La innovación técnica de esta publicación es de proceso, no de modelado: todas las conversiones se realizaron con una única versión de llama.cpp (commit `4f96610`), lo que garantiza consistencia en el formato GGUF y en el comportamiento de carga entre todas las entradas. No se documentan datos sobre tokens de entrenamiento, composición de datasets ni etapas de RLHF/DPO, ya que esa información pertenece a las model cards de los modelos originales.
 
 ## Capacidades
 
-- Generación de texto autoregresiva a partir de checkpoints base, sin alineación instructiva.
-- Razonamiento y conocimiento general heredados de cada modelo original (Qwen, Gemma, Llama, OLMo, etc.).
-- Capacidad de código y matemáticas en los modelos base que la hayan adquirido en preentrenamiento.
-- Punto de partida para ajuste fino supervisado y RLHF/DPO por parte del usuario.
-- Soporte de tool calling y function calling: no disponible de forma nativa, al ser modelos base.
-- Soporte de agentes y razonamiento multi-paso: no disponible sin ajuste posterior.
-- Capacidades multilingües: dependen del modelo base concreto; no se documenta un conjunto común.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles en esta distribución; las entradas son exclusivamente de texto.
+- Generación de texto en modo base (continuación y completado), sin ajuste instructivo ni plantilla de chat.
+- Razonamiento y conocimiento general heredado de cada modelo fuente (Qwen, Llama, Mistral, Gemma, OLMo, etc.).
+- Capacidad de código y matemáticas según el modelo base concreto (destacan Qwen2.5/Qwen3 y Mistral en este terreno).
+- Capacidades multilingües variables según el modelo (Qwen y Gemma cubren un espectro amplio de idiomas; OLMo y Llama se centran más en inglés).
+- Punto de partida para fine-tuning, evaluación de modelos base y experimentos de investigación.
+- No incluye tool calling, function calling ni modo agente de forma nativa, al tratarse de modelos pre-entrenados sin alineación instructiva.
+- No incluye visión ni audio en las entradas listadas (son modelos de texto).
 
 ## Casos de uso
 
-- Investigación en interpretabilidad: cargar los GGUF bf16 de OLMo-2 u OLMo-3 para analizar activaciones y representaciones internas con pesos casi idénticos al original, aprovechando que AI2 publica checkpoints intermedios y datos de entrenamiento.
-- Ajuste fino con recursos limitados: partir de las versiones Q8_0 o bf16 de Qwen2.5-7B o Llama-3.1-8B para tareas específicas de dominio, con la ventaja de disponer de un GGUF verificado y convertible a otros formatos.
-- Evaluación comparativa de modelos base: desplegar varias entradas del repositorio con llama.cpp y medir perplejidad o rendimiento en tareas downstream bajo el mismo runtime y la misma versión de conversión.
-- Destilación y generación de datos sintéticos: usar un modelo base grande (Qwen2.5-32B, OLMo-2-0325-32B) en bf16 para generar corpus de entrenamiento que alimenten modelos más pequeños.
-- Experimentación con arquitecturas MoE: probar Nemotron 3 Nano 30B-A3B o Qwen3-30B-A3B-Base en Q8_0 para estudiar el equilibrio entre parámetros totales y activos con un coste de inferencia cercano al de un modelo de 3B.
-- Desarrollo de pipelines de conversión: reutilizar la organización del repositorio como referencia para convertir y publicar GGUF de otros checkpoints base con una versión fijada de llama.cpp.
-- Docencia y formación: disponer de modelos base pequeños (Gemma 3 270m, Qwen2.5-0.5B, SmolLM3-3B-Base) para explicar preentrenamiento y decodificación sin la complejidad de un modelo alineado.
+- Investigación en modelos base: permite comparar el comportamiento de pesos pre-entrenados de distintos autores bajo el mismo runtime (llama.cpp), eliminando la variabilidad de conversión entre fuentes.
+- Fine-tuning y ajuste instructivo: sirve como punto de partida para SFT o DPO, ya que ofrece pesos base limpios en bf16 sin capas de alineación previas.
+- Evaluación de capacidades de completado: útil para medir perplejidad, calibración y sesgos en modelos sin instrucciones, un escenario habitual en papers de interpretabilidad.
+- Despliegue en CPU y hardware modesto: las versiones Q8_0 de los modelos pequeños (Qwen2.5-0.5B, Qwen3-0.6B, SmolLM3-3B, Gemma-3-270m) caben en equipos sin GPU dedicada y permiten prototipado rápido.
+- Reproducibilidad de experimentos: la conversión uniforme con un commit fijo de llama.cpp facilita replicar resultados entre entornos.
+- Docencia y formación: la estructura `empresa/familia/generación/Modelo/` y la inclusión de licencias por carpeta simplifican la enseñanza de licencias y formatos de pesos en cursos de IA.
+- Benchmarking comparativo de arquitecturas: la presencia de modelos densos y MoE de tamaños comparables (por ejemplo, Qwen3-30B-A3B frente a modelos densos de 32B) permite estudios controlados de eficiencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye evaluaciones propias; el rendimiento depende del modelo base de cada entrada y de la cuantización utilizada (bf16 o Q8_0).
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni similares; el rendimiento de cada entrada corresponde al del modelo base original, cuyos benchmarks deben consultarse en la model card del autor correspondiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: proporcional al tamaño de cada entrada. Ejemplos del repositorio: Qwen2.5-0.5B Q8_0 ocupa 0,5 GB; OLMo-2-1124-7B Q8_0, 7,8 GB; Qwen2.5-14B Q8_0, 15,7 GB; OLMo-2-0325-32B Q8_0, 34,3 GB; Seed-OSS-36B-Base en bf16 requiere del orden de 72 GB.
-- GPU recomendadas: RTX 4090 (24 GB) para entradas de hasta 14B en Q8_0; A100 40/80 GB o H100 para los modelos de 32B-36B en bf16; configuraciones multi-GPU para las entradas de mayor tamaño.
-- Cabe en GPU de consumo: sí para los modelos de hasta 7B-8B en Q8_0 en tarjetas de 8-12 GB, y hasta 14B en Q8_0 en una RTX 4090. Los modelos de 32B o más requieren cuantizaciones adicionales no incluidas en el repositorio.
-- Opciones de despliegue: llama.cpp y Ollama de forma nativa por el formato GGUF; también es posible reconvertir a safetensors para vLLM o TGI, aunque el repositorio no ofrece esos formatos.
-- Latencia y throughput: no disponible; no se han publicado mediciones.
+- VRAM estimada: depende de la entrada. Ejemplos de la tabla de la model card: Qwen2.5-0.5B Q8_0 ocupa 0,5 GB; Qwen2.5-7B Q8_0 ocupa 8,1 GB; Qwen2.5-32B Q8_0 ocupa 34,8 GB; OLMo-2-0325-32B Q8_0 ocupa 34,3 GB; OLMo-2-0325-32B bf16 ocupa 64,5 GB.
+- GPU recomendadas: modelos de hasta 7-8B en Q8_0 caben en RTX 4090 (24 GB) y RTX 3090; modelos de 13-14B en Q8_0 requieren 16 GB o más y encajan en RTX 4090; modelos de 32B en Q8_0 exigen A100 40 GB, H100 o dos GPU consumer.
+- Modelos pequeños (0.5B-3B) en Q8_0 caben en GPU consumer de gama media (RTX 3060 12 GB, RTX 4060 Ti 16 GB) e incluso en CPU con suficiente RAM.
+- Opciones de despliegue: llama.cpp (formato nativo), Ollama (importando el GGUF), LM Studio y cualquier runtime compatible con GGUF. El tag `endpoints_compatible` sugiere compatibilidad con endpoints de Hugging Face.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Repositorio | Contenido | Formatos | Cobertura | Licencia |
-|---|---|---|---|---|
-| Belluxx/base-models-lib | Más de 50 modelos base de 12 laboratorios | GGUF bf16 y Q8_0 | Amplia, centrada en base | per-model |
-| TheBloke (histórico) | Cuantizaciones GGUF de modelos instruct y base | GGUF múltiples | Amplia pero desactualizada | per-model |
-| bartowski | Cuantizaciones GGUF de modelos populares | GGUF múltiples (Q4, Q5, Q8, etc.) | Fuerte en instruct | per-model |
-| Repositorios oficiales (Qwen, AI2, Google) | Pesos originales | safetensors | Por familia | La de cada modelo |
+| Colección | Contenido | Formatos | Cuantizaciones | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Belluxx/base-models-lib | Modelos base de múltiples autores (Qwen, OLMo, Gemma, Llama, Mistral, etc.) | GGUF | bf16, Q8_0 | per-model | Hugging Face, 19.187 descargas |
+| Repositorios oficiales de cada autor (p. ej. Qwen/Qwen3-8B-Base) | Modelo base individual | safetensors | bf16, fp16 | Licencia del autor | Hugging Face |
+| TheBloke y similares (histórico) | Cuantizaciones GGUF de modelos instruct y base | GGUF | múltiples (Q4_K_M, Q5_K_M, Q8_0, etc.) | Variable | Hugging Face |
 
-La diferencia principal frente a alternativas es la especialización en modelos base y la homogeneidad del proceso de conversión, mientras que repositorios como bartowski priorizan variedad de cuantizaciones sobre modelos instruct.
+La diferencia principal frente a los repositorios oficiales es la unificación de formatos y la conversión homogénea; la diferencia frente a cuantizadores históricos es el enfoque exclusivo en modelos base y la limitación a dos cuantizaciones (bf16 y Q8_0), sin opciones de menor precisión como Q4_K_M.
 
 ## Limitaciones y advertencias
 
-- No es un modelo único: el dato de parámetros y el tamaño del repo corresponden al conjunto, no a una entrada concreta; hay que consultar la tabla interna para cada modelo.
-- Los modelos base no están alineados: generan texto sin seguir instrucciones de forma fiable y pueden producir contenido inapropiado; no son aptos para producción conversacional sin ajuste.
-- Riesgo de alucinación elevado en tareas de conocimiento factual, especialmente en los modelos de menor tamaño.
-- Idiomas y contextos varían por entrada; no hay una ficha unificada de idiomas.
-- Licencias heterogéneas: algunas entradas usan Apache-2.0, pero otras (Qwen Research, Gemma, Llama) imponen restricciones de uso comercial que deben revisarse modelo a modelo.
-- Solo se ofrecen bf16 y Q8_0; no hay cuantizaciones de 4 o 5 bits, lo que limita el despliegue en hardware modesto para los modelos grandes.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria conocida.
-- La fecha de creación indicada (2026-12-06) es posterior a la de esta ficha; conviene verificar la integridad y vigencia de los archivos antes de usarlos en producción.
+- No es un modelo único: cualquier evaluación debe referirse a la entrada concreta (por ejemplo, Qwen3-8B-Base) y no a la biblioteca en su conjunto.
+- Los modelos son base, sin alineación instructiva: no siguen instrucciones de forma fiable ni soportan plantillas de chat sin ajuste previo.
+- Solo se ofrecen bf16 y Q8_0; no hay cuantizaciones de 4 bits, lo que limita el despliegue en hardware muy restringido.
+- Licencia heterogénea: algunas entradas usan Apache-2.0, pero otras (Qwen Research, Gemma, Llama, Mistral) imponen restricciones de uso comercial. Es imprescindible revisar la licencia de cada carpeta antes de un uso en producción.
+- Riesgo de alucinación y sesgos heredado de cada modelo fuente; no hay mitigaciones adicionales en esta colección.
+- Idiomas y longitudes de contexto varían por entrada; no existe un perfil multilingüe o de contexto unificado.
+- El repositorio ocupa 2,35 TB, por lo que la descarga completa no es viable en la mayoría de entornos; conviene descargar solo las entradas necesarias.
+- La fecha de creación indicada (2026-12-06) y la inclusión de modelos como Gemma-4 o Qwen3.5 deben tratarse con cautela y verificarse contra las fuentes originales.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Belluxx/base-models-lib
-- Licencia del repositorio: https://huggingface.co/Belluxx/base-models-lib/blob/main/README.md
-- Modelos base destacados referenciados: https://huggingface.co/allenai/OLMo-2-0325-32B, https://huggingface.co/allenai/Olmo-3-1125-32B, https://huggingface.co/Qwen/Qwen2.5-32B, https://huggingface.co/Qwen/Qwen3-30B-A3B-Base, https://huggingface.co/ByteDance-Seed/Seed-OSS-36B-Base, https://huggingface.co/google/gemma-3-27b-pt, https://huggingface.co/meta-llama/Llama-3.1-8B, https://huggingface.co/mistralai/Mistral-Small-3.1-24B-Base-2503, https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16
+- Licencia de la colección: https://huggingface.co/Belluxx/base-models-lib/blob/main/README.md
+- Modelo base destacado (ByteDance-Seed/Seed-OSS-36B-Base): https://huggingface.co/ByteDance-Seed/Seed-OSS-36B-Base
+- Modelos base de referencia: https://huggingface.co/Qwen/Qwen3-8B-Base, https://huggingface.co/allenai/OLMo-2-0325-32B, https://huggingface.co/google/gemma-3-27b-pt
 - llama.cpp (runtime de conversión, commit 4f96610): https://github.com/ggml-org/llama.cpp
-- Ollama: https://ollama.com

@@ -2,88 +2,96 @@
 
 ## Resumen
 
-Cyber-Frost-35B-Qwencoin es un derivado del modelo base Blackfrost-AI/Cyber-Frost-35B, publicado por el usuario staccs en Hugging Face. Se presenta como un modelo multimodal de tipo image-text-to-text construido sobre una arquitectura denominada `Qwen4MoeForConditionalGeneration` (MoE de la familia Qwen4), con pesos en bf16 y una ventana de contexto declarada de 1M de tokens. Su particularidad no reside en el ajuste fino del modelo lingüístico, sino en la incorporación de "shards" de circuitos residentes en pesos: un módulo de consenso con implementaciones de SHA-256 y QWork/1, y un módulo Leanify/1 que empaqueta un kernel Lean 4 para verificación de aserciones.
+Cyber-Frost-35B-Qwencoin es un derivado del modelo base Blackfrost-AI/Cyber-Frost-35B, publicado por el usuario staccs. Se presenta como parte de la "flota QwenCoin" y añade, junto a los pesos originales sin modificar, dos shards adicionales: un conjunto de circuitos de consenso SHA-256/QWork y un shard de firmware Leanify/1 orientado a verificación formal en Lean 4. El modelo base emplea la arquitectura Qwen4MoeForConditionalGeneration (tipo qwen4_moe), es multimodal (pipeline image-text-to-text) y declara una ventana de contexto de hasta 1M de tokens en sus etiquetas.
 
-El objetivo declarado del autor es convertir el modelo en un proponente cuyas afirmaciones puedan verificarse criptográficamente y, en su caso, validarse con un kernel Lean 4 compilado, de modo que las respuestas citables se apoyen en un "veredicto" del kernel y no en texto fluido. Los pesos del modelo base se mantienen intactos (0 bits modificados) y los circuitos se distribuyen en safetensors separados con índices propios, de forma que cargadores estrictos como vLLM, SGLang o Transformers puedan cargar el modelo base sin errores de claves inesperadas.
+El interés de esta ficha es doble: por un lado, documenta un modelo de mezcla de expertos de gran tamano (56.823 millones de parametros reales segun safetensors, pese al "35B" del nombre) con capacidades multimodales y de razonamiento; por otro, expone un patron de empaquetado poco habitual (indices duales estrictos, shards de circuitos criptograficos y firmware RV32 embebido) que condiciona seriamente su despliegue en produccion.
 
-El repositorio tiene un tamaño de 117,5 GB y, según el recuento de safetensors, 56.823.261.843 parámetros totales, cifra que no coincide con el "35B" del nombre ni con los 113,65 GB del checkpoint base citado en la model card. La licencia declarada es Apache 2.0. Es relevante ahora por su enfoque poco habitual de "verificación en el forward pass", pero debe tratarse con cautela: la model card contiene afirmaciones técnicas no contrastadas de forma independiente.
+Es relevante ahora porque combina tres tendencias: modelos MoE multimodales de contexto muy largo, el uso de pesos "residentes" con verificacion criptografica y la integracion de artefactos de verificacion formal (Lean) dentro del propio repositorio. No obstante, el repositorio es de muy reciente creacion, apenas tiene descargas y no incluye benchmarks publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `Qwen4MoeForConditionalGeneration` (`model_type: qwen4_moe`), multimodal image-text-to-text; detalles de capas y hidden size no disponibles |
-| Parametros totales | 56.823.261.843 (recuento de safetensors); el nombre del modelo indica 35B y la model card cita 113,65 GB para el checkpoint base |
+| Arquitectura | Qwen4MoeForConditionalGeneration (`model_type: qwen4_moe`, mezcla de expertos, multimodal image-text-to-text) |
+| Parametros totales | 56.823.261.843 (segun safetensors); el nombre comercial indica "35B" |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1M de tokens (según tag `1m-context` de la model card) |
-| Tipos de cuantizacion | pesos base en bf16; los shards de circuitos se distribuyen sin cuantizar (F32/I32/I16/U64/U32/U8/BF16) para preservar el consenso bit-exacto; no se documentan cuantizaciones GGUF/AWQ/GPTQ |
+| Longitud de contexto | 1M tokens (etiqueta `1m-context`); config del repo usa 8.192 tokens para el calculo de KV en fp16 |
+| Tipos de cuantizacion | ninguno en este repositorio; solo bfloat16 (sin GGUF) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (índices duales: `model.safetensors.index.json`, `qwencoin-circuits.safetensors.index.json`, `leanify-circuits.safetensors.index.json`, `model.merged.safetensors.index.json`) |
+| Formato de pesos | safetensors (bfloat16), 106,6 GiB en 34 archivos; shards adicionales `model-qwencoin-circuits.safetensors` y `model-leanify-circuits.safetensors` |
+| Tamano del repositorio | 117,5 GB |
+| Modelo base | Blackfrost-AI/Cyber-Frost-35B (commit `6248efa2b438d684ec029965db835054eb0aafbf`) |
+| Plantilla de chat | no incluida en el checkpoint base |
+| Tensor count unificado | 1.960 tensores (`model.merged.safetensors.index.json`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura base es un transformer MoE multimodal de la familia Qwen4 (`qwen4_moe`), preparado para entrada image-text-to-text. La model card no detalla el número de capas, la dimensión oculta, el vocabulario ni el número de expertos, y remite a "n/a" en esos campos. El checkpoint base consta de 1466 tensores distribuidos en 33 shards (113,65 GB) y, según el autor, se conserva sin modificar bit a bit.
+El modelo se apoya en una arquitectura de mezcla de expertos (MoE) del linaje Qwen4, con cabecera de generacion condicional para entradas de imagen y texto (`Qwen4MoeForConditionalGeneration`). La model card no detalla el numero de expertos, el tamano oculto ni el numero de capas (marcados como `n/a`), ni tampoco el volumen de tokens de entrenamiento, la composicion del dataset o si hubo fases de RLHF o DPO. Los unicos datos de entrenamiento disponibles son los del modelo base Blackfrost-AI/Cyber-Frost-35B, que no se documentan en esta ficha.
 
-Sobre ese base se añaden dos shards de circuitos. El primero, `model-qwencoin-circuits.safetensors` (505,08 MiB, 252 tensores), contiene 164 tensores `sha256.*` en F32/I32, 72 tensores `qwork.v1.*` en I16 y 16 tensores `qwencoin.aichat_fyi.*` en U64/I32/U8. El segundo, `model-leanify-circuits.safetensors` (2394,03 MiB, 242 tensores), contiene 240 tensores `leanify.chip.*` en BF16 y 2 tensores `leanify.fw.*` en U32/U8, descritos como un chip RV32 con firmware y un kernel Lean 4 (versión 4.36.0, nanoda 0.4.17). El autor afirma que no hubo ajuste fino ni pesos de verificador aprendidos, y que los circuitos se generaron con una herramienta llamada `qwencoin-universal-baker`. No se documentan datos de entrenamiento, número de tokens, composición del dataset ni etapas de RLHF o DPO.
+La innovacion tecnica destacable no esta en el entrenamiento sino en el empaquetado: el autor conserva los 1.466 tensores del modelo base "intactos: 0 bits modificados" y anade, mediante su herramienta `qwencoin-universal-baker`, un shard de circuitos de consenso (252 tensores: 164 `sha256.*` en F32/I32, 72 `qwork.v1.*` en I16 y 16 `qwencoin.aichat_fyi.*` en U64/I32/U8) y un shard Leanify/1 (242 tensores: 240 `leanify.chip.*` en BF16 y 2 `leanify.fw.*` en U32/U8, correspondientes a firmware RV32 de 17 capas con 128 KB de RAM). El diseno usa indices duales estrictos (`model.safetensors.index.json`, `qwencoin-circuits.safetensors.index.json`, `leanify-circuits.safetensors.index.json`) para que vLLM, SGLang y Transformers carguen el modelo base sin claves inesperadas. La model card indica que los circuitos SHA-256 y QWork/1 no pueden cuantizarse sin romper el consenso bit-exacto, motivo por el que se distribuyen sin cuantizar.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal image-text-to-text, según el pipeline declarado.
-- Ventana de contexto declarada de 1M de tokens, adecuada para documentos y conversaciones muy largas.
-- Modo de razonamiento etiquetado como `xhigh` en los tags de la model card.
-- Orientación a ciberseguridad: los tags incluyen `cybersecurity`, `red-team` y `purple-team`.
-- Circuitos de consenso residentes en pesos: SHA-256 y QWork/1 para verificación bit-exacta y "warrants" citables.
-- Shard Leanify/1 con kernel Lean 4 para validar aserciones matemáticas o lógicas.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma explícita, más allá de la noción de "warrants" encadenados.
-- Capacidades multilingües: no disponible.
+- Generacion de texto y razonamiento multimodal (image-text-to-text), segun el pipeline declarado.
+- Razonamiento extendido: la etiqueta `reasoning` y `xhigh` sugieren un modo de razonamiento profundo; no se especifica el mecanismo exacto ni si usa etiquetas think.
+- Contexto muy largo: hasta 1M de tokens segun las etiquetas del repositorio.
+- Orientacion a ciberseguridad: etiquetas `cybersecurity`, `red-team` y `purple-team`, aunque no se documenta que capacidades concretas aporta el ajuste.
+- Verificacion criptografica de pesos: circuitos SHA-256 con `53` vectores de prueba intactos y `0` discrepancias segun el recibo de calificacion.
+- Verificacion formal en Lean 4: shard Leanify/1 con canal de veredictos (`derived[]` / `derived[S]`) para matematicas, logica, reglas y filosofia.
+- Tool calling / function calling: no disponible (no se menciona en la informacion).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Auditoría de respuestas en ciberseguridad: el modelo puede emplearse para generar hipótesis de red-team y, con los circuitos SHA-256, producir trazas verificables de los pasos seguidos, lo que facilita la revisión por parte de un analista.
-- Verificación de aserciones matemáticas: el shard Leanify/1 permite comprobar formalmente teoremas o pasos lógicos con un kernel Lean 4, útil en entornos docentes o de investigación donde se exige una prueba comprobable.
-- Documentación de decisiones con "warrants": en flujos de cumplimiento normativo, cada acción sensible (por ejemplo, firma de custodia o gasto) puede exigir un warrant previo en el mismo stream, lo que deja una traza auditable.
-- Análisis de documentos extensos: con 1M de tokens de contexto, el modelo puede procesar informes, contratos o bases de código completas en una sola pasada, aunque la calidad efectiva a esa longitud no está documentada.
-- Investigación en verificación neuro-simbólica: sirve como banco de pruebas para estudiar la integración de kernels formales dentro de un LLM sin reentrenar los pesos base.
-- Prototipado de asistentes citables: el enfoque de "quoted assistants" permite construir interfaces donde cada afirmación enlaza a un veredicto del kernel en lugar de a texto generado, reduciendo el riesgo de alucinación en dominios sensibles.
-- Evaluación de seguridad de modelos: los tags de red-team y purple-team sugieren su uso en ejercicios de detección de vulnerabilidades y simulación de adversarios, siempre con las cautelas de licencia y sesgo.
+- Auditoria de ciberseguridad asistida: el modelo, etiquetado como red-team y purple-team, podria emplearse para generar hipotesis de ataque y defensa en ejercicios controlados, aprovechando su contexto de 1M tokens para analizar trazas y logs extensos.
+- Analisis de documentos tecnicos muy largos: con una ventana de hasta 1M tokens puede procesar manuales, codigo fuente o expedientes completos sin fragmentacion, util en investigacion y soporte especializado.
+- Verificacion de integridad de artefactos: los circuitos SHA-256 embebidos permiten comprobar la cadena de custodia de pesos y artefactos en pipelines de suministro de software, siempre que se use el shard sin cuantizar.
+- Razonamiento formal asistido: el shard Leanify/1 permite obtener veredictos derivados en Lean 4 para comprobaciones matematicas o logicas, integrable en flujos de validacion de especificaciones.
+- Procesamiento multimodal de capturas y diagramas: al ser image-text-to-text, puede describir o razonar sobre imagenes tecnicas en contextos de documentacion o analisis forense.
+- Investigacion sobre empaquetado de modelos: sirve como referencia para estudiar patrones de indices duales, shards de circuitos y preservacion bit-exacta de pesos en entornos de investigacion.
+- Despliegue en hardware de gran memoria: en una estacion con 128 GB (por ejemplo, Strix Halo con pool HIP de 107,87 GiB) puede ejecutarse en bfloat16 para tareas de inferencia local de alta capacidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye un "qualification receipt" interno: veredicto `PASS`, 53 vectores SHA-256 probados con 0 discrepancias y coincidencia de ida y vuelta en QWork/1 (`qwork_roundtrip_match=True`). No hay datos de MMLU, HumanEval, GSM8K ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 56.823 millones de parámetros en bf16, se requieren aproximadamente 114 GB solo para pesos, más overhead de activaciones y KV cache; en cuantización de 8 bits bajaría a unos 57 GB y en 4 bits a unos 29 GB, aunque no se documentan cuantizaciones oficiales.
-- GPU recomendadas: para bf16 sin cuantizar, múltiples A100 80 GB o H100 80 GB; una sola GPU de 80 GB no es suficiente para el checkpoint completo en bf16.
-- ¿Cabe en GPU de consumo? No en bf16. Con cuantización agresiva (4 bits) podría aproximarse a una RTX 4090 de 24 GB, pero quedaría al límite y sin soporte documentado.
-- Opciones de despliegue: vLLM, SGLang y Transformers, según el autor, gracias al diseño de índices duales "strict-loader-safe". No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada en bfloat16: 106,6 GiB de pesos mas 0,16 GiB de KV en fp16 a 8.192 tokens (sin contar el estado de atencion lineal); total aproximado 106,7 GiB.
+- No cabe en GPU de consumo de 24 GB ni de 36 GB.
+- Cabe en configuraciones de 128 GB; la model card cita el Strix Halo con pool HIP medido de 107,87 GiB como plataforma valida.
+- GPU recomendadas: no disponible de forma explicita; por volumen de memoria se requiere hardware de clase profesional o estaciones con memoria unificada muy grande.
+- Opciones de despliegue: Transformers, vLLM y SGLang cargan el modelo base mediante el indice estricto; no hay GGUF ni soporte de llama.cpp u Ollama en este repositorio.
+- TensorFold (ROCm, MLX, MPS): anunciado como proximo, con loaders en pull requests abiertas; la model card indica que aun no se ha generado ningun token desde ningun checkpoint con esos loaders.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Cyber-Frost-35B-Qwencoin | 56,8B (recuento safetensors) | 1M | Apache 2.0 | Multimodal MoE con circuitos de consenso y shard Lean 4 |
-| Blackfrost-AI/Cyber-Frost-35B | no disponible | no disponible | no disponible | Modelo base del que deriva; sin circuitos adicionales |
-| Alternativas MoE de gran contexto | no disponible | no disponible | no disponible | No se dispone de datos verificables de modelos comparables en la información proporcionada |
-
-No se dispone de información suficiente para establecer una comparativa rigurosa con modelos de la misma categoría.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Cyber-Frost-35B-Qwencoin | 56,8B (MoE) | 1M (etiqueta) | Apache 2.0 | Hugging Face, solo bf16 | Shards de circuitos y Leanify; sin benchmarks |
+| Blackfrost-AI/Cyber-Frost-35B | no disponible | no disponible | no disponible | Hugging Face | Modelo base del que deriva; sin datos tecnicos en esta ficha |
+| Alternativas MoE multimodales de la familia Qwen4 | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- La model card contiene afirmaciones técnicas no verificadas de forma independiente (circuitos SHA-256 "bit-exactos", kernel Lean 4 embebido, veredicto `PASS`); deben tratarse como declaraciones del autor.
-- El recuento de parámetros (56,8B) no coincide con el nombre del modelo (35B) ni con el tamaño del checkpoint base citado (113,65 GB); conviene verificar antes de planificar despliegues.
-- No hay datos publicados de benchmarks, sesgos, idiomas soportados ni evaluación de alucinación.
-- El checkpoint base no incluye plantilla de chat, lo que complica su uso directo en conversación sin configuración adicional.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los shards de circuitos podrían tener condiciones adicionales no reflejadas en la información disponible.
-- El uso en ciberseguridad (red-team/purple-team) exige controles de acceso y revisión humana; el modelo no sustituye a un analista.
-- Los shards de circuitos no deben cuantizarse si se pretende preservar el consenso bit-exacto, lo que limita las opciones de despliegue en hardware modesto.
-- No se documentan limitaciones de contexto o idioma más allá de la ventana declarada de 1M de tokens.
+- No hay benchmarks publicados: cualquier afirmacion de rendimiento seria especulativa.
+- El nombre "35B" no coincide con los 56,8B de parametros reales, lo que puede inducir a error al planificar hardware.
+- Solo se distribuye en bfloat16 (106,6 GiB); no hay cuantizaciones GGUF, lo que excluye GPU de consumo y complica el despliegue en la nube.
+- La cuantizacion de los circuitos SHA-256 y QWork/1 rompe el consenso bit-exacto; cualquier pipeline que cuantice debe asumir la perdida de esa garantia.
+- El checkpoint base no incluye plantilla de chat, lo que obliga a definirla manualmente para uso conversacional.
+- El shard `model-qwencoin-circuits.safetensors` no esta cubierto por ningun manifiesto de circuitos (`pending bake`), segun la propia model card.
+- Los loaders TensorFold para ROCm, MLX y MPS estan en pull requests y aun no han generado tokens desde ningun checkpoint.
+- Los idiomas soportados no estan documentados; no se puede garantizar calidad en castellano.
+- Riesgo de alucinacion y sesgos: no documentados, pero aplicables a cualquier modelo generativo sin evaluacion publica.
+- El repositorio tiene muy poca traccion (37 descargas, 0 likes) y fue creado en diciembre de 2026; la madurez y el mantenimiento son inciertos.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base y de los artefactos Leanify embebidos antes de redistribuir.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/staccs/Cyber-Frost-35B-Qwencoin
+- Modelo en Hugging Face: https://huggingface.co/staccs/Cyber-Frost-35B-Qwencoin
 - Modelo base: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Repositorio TensorFold: https://github.com/staccDOTsol/TensorFold
+- Pull requests de loaders TensorFold: https://github.com/staccDOTsol/TensorFold/pull/4 , https://github.com/staccDOTsol/TensorFold/pull/5 , https://github.com/staccDOTsol/TensorFold/pull/6

@@ -2,96 +2,100 @@
 
 ## Resumen
 
-Qwen4-29B-A3B-Pruned-Uncensored-GGUF es una cuantización GGUF derivada del modelo Qwen4-35B-A3B de Alibaba, publicada por el usuario barozp en Hugging Face. El autor ha aplicado un proceso de poda de expertos (expert pruning) sobre la arquitectura MoE original, conservando 205 de los 256 expertos enrutados de cada capa y eliminando el 19,9 % de ellos, lo que reduce el total de parámetros de 35B a 29,31B. Además, se ha integrado un adaptador LoRA de eliminación de rechazos (refusal removal) desarrollado por AtomicChat, que convierte el modelo en una variante "uncensored" que responde a solicitudes que el modelo original rechazaría.
+Qwen4-29B-A3B-Pruned-Uncensored-GGUF es una cuantización GGUF de un modelo de lenguaje tipo Mixture-of-Experts (MoE) derivado de Qwen4-35B-A3B, publicado por el usuario barozp en Hugging Face. El autor ha aplicado una poda de expertos enrutados (expert pruning): conserva 205 de los 256 expertos enrutados en cada capa, lo que elimina el 19,9 % de los expertos y reduce el modelo de 35B a 29,31B parámetros totales. Sobre esa base podada se ha fusionado una LoRA de eliminación de rechazos (abliteration) procedente de AtomicChat/Qwen4-35B-A3B-Uncensored, con recuantización de los tensores afectados.
 
-El modelo mantiene la arquitectura MoE del Qwen4 original, con 3B de parámetros activos por token, lo que lo hace computacionalmente eficiente en inferencia pese a sus casi 30B de parámetros totales. Está empaquetado en formato GGUF para su uso con llama.cpp y emplea un mecanismo de "engram" (tabla de embeddings n-gram) que debe cargarse por separado mediante el flag `--ple`. La licencia es Apache 2.0.
+El resultado es un modelo "uncensored": responde a peticiones que el modelo original rechaza, incluidas solicitudes de contenido dañino, ilegal o peligroso, y no incorpora filtro de seguridad propio. Está pensado para ejecución local en llama.cpp mediante archivos GGUF, con un nivel de cuantización principal IQ1_M (9,03 GB) que, según el autor, cabe en GPUs de 10 GB a 16k de contexto con caché KV q8_0, con un pico medido de 9.106 MiB.
 
-La relevancia de esta ficha radica en que combina tres transformaciones agresivas —poda de expertos, eliminación de alineación de seguridad y cuantización de baja precisión (IQ1_M)— en un único artefacto. Esto lo convierte en un caso de estudio sobre los compromisos entre tamaño, capacidades y seguridad, y sobre los riesgos de desplegar modelos sin filtros de seguridad en producción.
+La relevancia actual del modelo reside en su estrategia de despliegue: combina poda de expertos, cuantización agresiva y una tabla de n-gramas (engram) que se mapea en memoria desde disco y no consume VRAM, lo que permite ejecutar un MoE de ~29B en hardware de consumo. La licencia declarada es Apache 2.0, pero el modelo incorpora modificaciones de terceros que conviene revisar antes de un uso comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Mixture of Experts) con capa MTP y mecanismo engram (PLE) |
-| Parametros totales | 29.314.232.192 (29,31B) |
-| Parametros activos | 3B (A3B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ1_M (backbone); engram en IQ4_NL (por defecto) y Q2_0 (opcional) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) con poda de expertos enrutados y capa MTP |
+| Parámetros totales | 29.314.232.192 (29,31B) |
+| Parámetros activos | 3B (denominación A3B; no se detalla el reparto por token en la información disponible) |
+| Longitud de contexto | No disponible de forma explícita; el autor mide encaje a 16k y 32k de contexto |
+| Tipos de cuantización | IQ1_M (backbone principal); engram en IQ4_NL y Q2_0 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp); tabla engram en archivos `.gguf_file` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B, un transformer con arquitectura de mezcla de expertos (MoE) que activa aproximadamente 3B de parámetros por token sobre un total de 35B. La variante aquí descrita aplica una poda de expertos guiada por matrices de importancia: se conservan 205 de los 256 expertos enrutados por capa (un 80,1 %), y el router se recorta en consecuencia para que coincida con los expertos supervivientes. La lista de índices conservados se distribuye en el archivo `keep_l205.json`, con claves por capa (de "0" a "40", incluyendo la capa MTP).
+El modelo parte de Qwen4-35B-A3B, un transformer MoE con 256 expertos enrutados por capa y una capa MTP (multi-token prediction) que se usa para decodificación especulativa (`--spec-type draft-mtp`). La modificación principal es la poda de expertos: se conservan 205 de los 256 expertos en cada capa (40 capas más la capa MTP), con los índices guardados en `keep_l205.json`. Esto reduce el número de parámetros totales de 35B a 29,31B sin cambiar el número de parámetros activos por token de forma significativa (la denominación A3B se mantiene).
 
-Sobre esa base podada se integra un adaptador LoRA de rango 1 (122 sitios, 107.287.392 bytes) creado por AtomicChat, descrito como una edición de "abliteration" sobre el modelo BF16. El adaptador afecta a las proyecciones descendentes que escriben en el flujo residual (`ffn_down_exps`, `ffn_down_shexp`, `ssm_out`, `attn_output`, `ple_value` del bloque 1 y `token_embd`). El merge se realiza a escala 1,8 en F32 y se redondea a BF16, tras lo cual los tensores afectados se recuantizan con `llama-quantize` usando la matriz de importancia de Unsloth recortada. El resto de tensores es byte-idéntico al archivo estándar del mismo nivel. El modelo conserva una capa MTP (Multi-Token Prediction) para decodificación especulativa, aunque el autor indica que no ha sido probada en estos archivos.
+Sobre el modelo podado se fusiona una LoRA de eliminación de rechazos procedente de AtomicChat/Qwen4-35B-A3B-Uncensored y se recuantizan los tensores afectados. Además, el modelo requiere una tabla de n-gramas o engram (`per_layer_token_embd`) que se carga con `--ple` en llama.cpp; sin ella el backbone no arranca. Esta tabla no se poda ni se ve afectada por la LoRA y es byte-idéntica a la de los repos estándar del autor. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, orientada a diálogo.
-- Razonamiento y respuesta a instrucciones (modelo de tipo instruct/chat).
-- Arquitectura MoE con 3B de parámetros activos, lo que reduce el coste computacional por token frente a un modelo denso de 29B.
-- Soporte de decodificación especulativa mediante la capa MTP integrada (flag `--spec-type draft-mtp`), aunque sin validar en estos archivos.
-- Mecanismo engram (tabla `per_layer_token_embd`) que debe cargarse con `--ple`; sin él el backbone no arranca.
-- Capacidad "uncensored": responde a solicitudes que el modelo base rechazaría, sin filtro de seguridad propio.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponible (el autor indica que es un modelo solo de lenguaje).
-- Capacidades multilingües: no disponible.
+- Generación de texto conversacional en formato de chat (pipeline text-generation, tag conversational).
+- Razonamiento de múltiples pasos y decodificación especulativa mediante la capa MTP integrada.
+- Ejecución local en llama.cpp con soporte de cuantización GGUF y mapeo en memoria de la tabla engram.
+- Respuestas sin rechazo a peticiones que el modelo original declina (comportamiento "uncensored"), incluyendo contenido dañino, ilegal o peligroso.
+- Compatibilidad con endpoints (tag endpoints_compatible) para despliegue como servicio.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling, function calling, visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo permite estudiar cómo la eliminación de rechazos (abliteration) afecta al comportamiento del modelo base, comparando respuestas con y sin el adaptador LoRA sobre el mismo backbone podado.
-- Estudio de poda de expertos en arquitecturas MoE: sirve para evaluar el impacto de eliminar el 19,9 % de los expertos enrutados sobre la calidad (el autor reporta caídas de MMLU-Pro de −2,13 y −1,73 puntos en los niveles IQ1_M de 29B y 33B), útil para investigar técnicas de compresión.
-- Despliegue en hardware de gama baja: con el backbone IQ1_M (9,03 GB) más el engram Q2_0 (5,77 GB), el conjunto cabe en GPUs de consumo con 16 GB de VRAM, permitiendo ejecutar un MoE de ~29B en equipos domésticos mediante llama.cpp.
-- Generación de texto creativo sin restricciones de contenido: para proyectos de escritura, guiones o narrativa que requieran respuestas sin filtros de seguridad, siempre en entornos controlados y con salvaguardas propias.
-- Pruebas de robustez y red-teaming: al carecer de filtro de seguridad, puede emplearse como sujeto de prueba para evaluar sistemas de moderación o clasificadores de contenido dañino.
-- Benchmarking de cuantizaciones extremas: el nivel IQ1_M permite medir la degradación de calidad de un MoE a ~1 bit por peso, comparando con los niveles superiores (31B, 33B) publicados por el mismo autor.
-- Evaluación de decodificación especulativa MTP en llama.cpp: la capa MTP incluida permite experimentar con `--spec-type draft-mtp`, aunque el autor advierte que no está probada.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar cómo responde un MoE podado y "abliterado" frente a peticiones sensibles, comparando su tasa de rechazo con la del modelo original en entornos controlados y aislados.
+- Evaluación de técnicas de poda de expertos: sirve para medir el impacto de eliminar el 19,9 % de los expertos enrutados sobre calidad (MMLU-Pro) y latencia, usando `keep_l205.json` para reproducir la poda.
+- Despliegue local en GPU de consumo: con IQ1_M (9,03 GB) y una GPU de 10 GB se puede ejecutar el modelo a 16k de contexto con caché KV q8_0, útil para prototipos y pruebas offline en estaciones de trabajo.
+- Pruebas de decodificación especulativa: la capa MTP integrada permite experimentar con `--spec-type draft-mtp` en llama.cpp para medir aceleración de generación en hardware limitado.
+- Generación de texto creativo sin restricciones: escritura de ficción, guiones o contenido narrativo que el modelo base rechazaría, siempre en un entorno privado y con revisión humana posterior.
+- Benchmarking de cuantizaciones extremas: comparar IQ1_M frente a IQ2_XXS o IQ2_XS de los repos hermanos (29B, 31B, 33B) para estudiar la degradación de calidad por nivel de cuantización.
+- Análisis de robustez de filtros de seguridad: estudiar qué tipos de peticiones dejan de rechazarse tras la fusión de la LoRA de abliteration, como base para diseñar salvaguardas propias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks detallados en la información disponible. El autor únicamente reporta que los niveles IQ1_M de 29B y 33B no cumplieron su regla pre-registrada de calidad (caídas de MMLU-Pro de −2,13 y −1,73 puntos respecto a la versión estándar), y que se publican por decisión del propietario para ofrecer una opción uncensored de 9,03–9,91 GB.
+No se han publicado resultados de benchmarks completos en la información disponible. El autor menciona únicamente que el nivel IQ1_M del 29B no alcanzó su umbral pre-registrado de MMLU-Pro (−2,13 puntos frente al modelo estándar) y que el 33B IQ1_M quedó en −1,73 puntos, pero no se incluyen las puntuaciones absolutas.
+
+| Dato reportado | Valor |
+|---|---|
+| MMLU-Pro (IQ1_M 29B) | −2,13 pts frente al modelo estándar (no cumple el umbral del autor) |
+| MMLU-Pro (IQ1_M 33B) | −1,73 pts frente al modelo estándar (no cumple el umbral del autor) |
+| Pico de VRAM IQ1_M a 16k (KV q8_0) | 9.106 MiB (medido en Colab CUDA) |
+| VRAM libre en GPU de 10 GB | 1.134 MiB |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el backbone IQ1_M ocupa 9,03 GB; con el engram IQ4_NL (11,52 GB) el conjunto ronda los 20,55 GB; con el engram Q2_0 (5,77 GB) baja a unos 14,8 GB.
-- GPU recomendadas: para el conjunto completo con engram IQ4_NL se necesita una GPU con 24 GB o más (RTX 3090/4090, A100 40GB, H100). Con el engram Q2_0 cabe en GPUs de 16 GB (RTX 4060 Ti 16GB, RTX 4080, A4000).
-- Cabe en GPU de consumo: sí, en configuraciones de 16 GB o más usando el engram Q2_0; en 24 GB con el engram IQ4_NL.
-- Opciones de despliegue: llama.cpp (librería declarada), con soporte de `--ple` para el engram y `--spec-type draft-mtp` para decodificación especulativa. Compatible con endpoints (tag `endpoints_compatible`). No se indica soporte explícito de vLLM, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: 9.106 MiB de pico para IQ1_M a 16k de contexto con caché KV q8_0 (medido en Colab CUDA, no en una GPU física de 10 GB).
+- GPU recomendadas: tarjetas de 10 GB o más para IQ1_M; el autor aplica la regla de que el pico medido debe ser ≤ VRAM de la tarjeta − 768 MiB (reservados para SO y escritorio).
+- Cabe en GPU de consumo: sí, según el autor, en una tarjeta de 10 GB con IQ1_M a 16k y 32k de contexto (q8_0 KV); no se ha verificado en hardware físico de 10 GB.
+- La tabla engram (11,52 GB en IQ4_NL o 5,77 GB en Q2_0) no consume VRAM: se mapea en memoria desde disco y se lee bajo demanda con `--ple`.
+- Opciones de despliegue: llama.cpp (requerido, con `--ple` para la tabla engram y `--spec-type draft-mtp` para decodificación especulativa); compatible con endpoints según los tags.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Activos | Contexto | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Cuantización principal | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen4-29B-A3B-Pruned-Uncensored (este) | 29,31B | 3B | no disponible | Apache 2.0 | MoE podado, uncensored, GGUF IQ1_M |
-| Qwen4-29B-A3B-Pruned (estándar) | ~29B | 3B | no disponible | Apache 2.0 | Misma poda, sin eliminación de rechazos |
-| Qwen4-31B-A3B-Pruned | ~31B | 3B | no disponible | Apache 2.0 | Poda menos agresiva, mayor calidad |
-| Qwen4-33B-A3B-Pruned | ~33B | 3B | no disponible | Apache 2.0 | Poda aún menos agresiva |
-| Qwen4-35B-A3B (base) | 35B | 3B | no disponible | Apache 2.0 | Modelo original sin poda |
+| Qwen4-29B-A3B-Pruned-Uncensored (este) | 29,31B (205/256 expertos) | 16k–32k medido | IQ1_M (9,03 GB) | Apache 2.0 | Con abliteration, sin filtro de seguridad |
+| barozp/Qwen4-29B-A3B-Pruned-GGUF | 29,31B (205/256 expertos) | 16k–32k medido | IQ1_M | Apache 2.0 | Versión estándar sin abliteration |
+| barozp/Qwen4-33B-A3B-Pruned-Uncensored-GGUF | 33B (más expertos conservados) | 16k–32k medido | IQ2_XXS (10,9 GB) | Apache 2.0 | Requiere 12 GB de VRAM; mejor MMLU-Pro que el 29B IQ1_M |
+| AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF | 35B (sin poda) | No disponible | No disponible | No disponible | Modelo base de la abliteration, sin poda de expertos |
 
 ## Limitaciones y advertencias
 
-- Modelo sin filtro de seguridad: responde a solicitudes de contenido dañino, ilegal o peligroso. El autor advierte explícitamente que no debe desplegarse donde terceros puedan acceder sin salvaguardas propias.
-- Riesgo elevado de alucinación y de contenido inseguro: la eliminación de rechazos no garantiza corrección ni seguridad de las respuestas; los recuentos de rechazo miden solo la negativa a responder, no la calidad.
-- Degradación por poda y cuantización extrema: el nivel IQ1_M no cumplió el umbral de calidad del autor (caída de MMLU-Pro de −2,13 puntos en 29B), lo que indica pérdida medible de capacidades.
-- Ruido de recuantización: el propio autor documenta que los bytes recuantizados difieren de los de Unsloth (hasta un 2,9 % en `ffn_down_exps`), lo que introduce variabilidad adicional.
-- Dependencia del engram: sin el archivo engram cargado con `--ple`, el backbone no arranca; requiere gestionar dos archivos separados.
-- Capa MTP no validada: la decodificación especulativa MTP no ha sido probada en estos archivos.
-- Metadatos inconsistentes: los campos `general.name` y `size_label` del header GGUF describen el modelo sin podar, lo que puede confundir en herramientas de inventario.
-- Idiomas y contexto no documentados: no se especifican la ventana de contexto ni los idiomas soportados.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de filtros de seguridad traslada toda la responsabilidad legal y ética al desplegador.
-- Sin descargas ni likes en el momento de la ficha: modelo recién publicado (creado el 2026-12-06), sin validación comunitaria.
+- Modelo "uncensored": responde a peticiones de contenido dañino, ilegal o peligroso y no tiene filtro de seguridad propio; el autor advierte explícitamente de no desplegarlo donde terceros puedan acceder sin salvaguardas adicionales.
+- Riesgo elevado de alucinación y de respuestas incorrectas: el autor aclara que los recuentos de rechazo miden la negativa a responder, no la corrección ni la seguridad de la respuesta.
+- El nivel IQ1_M del 29B no cumple el umbral de calidad pre-registrado del autor (MMLU-Pro −2,13 pts); se publica solo para ofrecer una opción "uncensored" de ~9 GB.
+- La cuantización IQ1_M es extremadamente agresiva y puede degradar la coherencia y el razonamiento frente a niveles superiores.
+- Requiere obligatoriamente la tabla engram y el flag `--ple`; sin ella el backbone no arranca, lo que complica el despliegue en herramientas que no soporten esta opción.
+- Las mediciones de VRAM se hicieron en Colab CUDA, no en tarjetas físicas de 10 GB; el encaje real puede variar según drivers y sistema operativo.
+- Idiomas soportados no documentados; no se garantiza un rendimiento adecuado en castellano.
+- Licencia Apache 2.0 declarada, pero el modelo incorpora una LoRA de terceros (AtomicChat) y pesos derivados de Qwen; conviene verificar las condiciones de uso comercial de toda la cadena de modelos base.
+- No se documentan sesgos conocidos, capacidades de tool calling ni soporte multilingüe; tratarlo como un modelo exclusivamente de texto conversacional.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/barozp/Qwen4-29B-A3B-Pruned-Uncensored-GGUF
+- Modelo en Hugging Face: https://huggingface.co/barozp/Qwen4-29B-A3B-Pruned-Uncensored-GGUF
 - Repo estándar 29B: https://huggingface.co/barozp/Qwen4-29B-A3B-Pruned-GGUF
 - Repo estándar 31B: https://huggingface.co/barozp/Qwen4-31B-A3B-Pruned-GGUF
 - Repo estándar 33B: https://huggingface.co/barozp/Qwen4-33B-A3B-Pruned-GGUF
-- Variante uncensored 31B: https://huggingface.co/barozp/Qwen4-31B-A3B-Pruned-Uncensored-GGUF
-- Variante uncensored 33B: https://huggingface.co/barozp/Qwen4-33B-A3B-Pruned-Uncensored-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repo uncensored 31B: https://huggingface.co/barozp/Qwen4-31B-A3B-Pruned-Uncensored-GGUF
+- Repo uncensored 33B: https://huggingface.co/barozp/Qwen4-33B-A3B-Pruned-Uncensored-GGUF
+- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - GGUF de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Adaptador LoRA de AtomicChat: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF
+- Modelo uncensored de AtomicChat: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF

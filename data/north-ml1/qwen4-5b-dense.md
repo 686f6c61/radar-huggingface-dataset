@@ -2,99 +2,98 @@
 
 ## Resumen
 
-Qwen4-5B-Dense es una derivada comunitaria no oficial del modelo Qwen4-35B-A3B, publicada por el usuario North-ML1 bajo licencia Apache-2.0. No ha sido creada ni respaldada por el equipo de Qwen. Se trata de una conversion estructural sin entrenamiento: parte de un modelo Mixture-of-Experts (MoE) de 56,8B parametros almacenados y lo transforma en un modelo denso de 5,07B parametros mediante poda de expertos y reduccion drastica de la tabla de embeddings de n-gramas.
+Qwen4-5B-Dense es un derivado no oficial de Qwen/Qwen4-35B-A3B, publicado por el usuario North-ML1 en Hugging Face bajo licencia Apache-2.0. No lo ha desarrollado el equipo de Qwen ni cuenta con su respaldo: se trata de una conversión estructural de un modelo MoE de 56,8B parámetros almacenados en un modelo denso de 5,07B parámetros, mediante poda de expertos y eliminación del enrutamiento disperso, sin entrenamiento adicional más allá de un ajuste fino de reparación de 1,9M tokens.
 
-El proceso consiste en conservar unicamente 16 de los 256 expertos enrutados por capa (seleccionados por masa de enrutamiento) y hacer que todos ellos se ejecuten en cada token con una compuerta softmax, eliminando asi la seleccion top-k. Ademas, la tabla de embeddings n-grama hasheada (PLE) se reduce de 20,5B a 0,25B parametros, y se eliminan la torre de vision y la cabeza de prediccion multi-token (MTP).
+El proceso parte de un transformer híbrido de 40 capas (30 Gated-DeltaNet y 10 de atención indexada, con hyper-connections de 4 flujos) que contiene 256 expertos enrutados por capa, de los cuales se conservan los 16 de mayor masa de enrutamiento. La tabla de embeddings de n-gramas hasheada se reduce de 20,5B a 0,25B parámetros, y se eliminan la torre de visión y la cabeza MTP. El resultado es un modelo solo de texto, en bf16, con 4,82B parámetros computados por token más 0,25B de tabla de búsqueda.
 
-Es relevante como caso de estudio de conversion MoE-a-denso sin entrenamiento, pero el propio autor advierte que es mucho mas debil que el modelo base: la perplejidad en held-out es de 39,0 frente a 8,72 del original (4,5 veces peor). No sigue instrucciones en su estado actual y debe tratarse como punto de partida para destilacion o entrenamiento continuado, no como modelo de chat utilizable.
+Es relevante ahora como caso de estudio de compresión extrema de MoE, no como modelo de producción: el propio autor lo describe como "weak model". El ajuste de reparación consigue que respete el formato de chat, pero el modelo falla en hechos simples y aritmética, y su perplejidad en dominio web es 3,6 veces peor que la del modelo original.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Hibrida Qwen4 (30 capas Gated-DeltaNet + 10 capas de atencion indexada, 4 hyper-connections), convertida a densa; sin torre de vision ni cabeza MTP |
-| Parametros totales | 5.064.914.051 (4,82B computados por token + 0,25B tabla de lookup n-grama) |
-| Parametros activos | No aplica (modelo denso tras la conversion; el base era MoE con ~3B activos) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en bf16 en el repo; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Arquitectura | Transformer híbrido (30 capas Gated-DeltaNet + 10 de atención indexada, hyper-connections de 4 flujos), convertido de MoE a denso |
+| Parámetros totales | 5.064.914.083 (4,82B computados por token + 0,25B tabla de n-gramas) |
+| Parámetros activos | No aplica (modelo denso tras la conversión; el base tenía ~3B activos de 56,8B almacenados) |
+| Longitud de contexto | No disponible en la información proporcionada (el fine-tune usó secuencias de 2048 tokens) |
+| Tipos de cuantización | No disponible (pesos publicados en bf16; compatible con cuantización estándar vía transformers) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors (librería transformers, arquitectura nativa `qwen4_moe` en transformers >= 5.26) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer hibrido de 40 capas: 30 capas Gated-DeltaNet y 10 capas de atencion indexada, con 4-stream hyper-connections. Es un MoE con 256 expertos enrutados por capa (8 activos) mas un experto compartido, una tabla de embeddings n-grama hasheada (PLE) de 20,5B parametros inyectada en la capa 2, una cabeza MTP y una torre de vision, sumando 56,8B parametros almacenados.
+La arquitectura de partida es un MoE híbrido de 40 capas con 256 expertos enrutados por capa (8 activos) más un experto compartido, una tabla de embeddings de n-gramas hasheada con inyección en la capa 2 (PLE), una cabeza MTP y una torre de visión. La conversión consta de cuatro pasos: calibración con 48 secuencias de 1024 tokens (mezcla de web, chat, razonamiento y código) registrando la masa de enrutamiento por experto; poda conservando los 16 expertos de mayor masa por capa (que en el original solo acumulan el 20-28% de la masa de enrutamiento, principal fuente de pérdida de calidad); conversión a denso con `num_experts_per_tok = num_experts = 16`, de modo que todos los expertos conservados se ejecutan en cada token con un gate softmax; y reducción de la tabla de n-gramas de 10M a 120k buckets por cabeza hash, rellenando cada bucket nuevo con la fila del n-grama más frecuente que cae en él (calculado sobre 6M tokens separados de calibración y evaluación). Se eliminan la torre de visión y la cabeza MTP.
 
-La conversion realizada por North-ML1 es puramente estructural, sin entrenamiento ni healing. Primero se calibro con 48 secuencias de 1024 tokens (web, chat, razonamiento y codigo, provenientes de fineweb-edu, ultrachat_200k, OpenThoughts-114k y CodeAlpaca), registrando la masa de enrutamiento por experto y capa. Se conservaron los 16 expertos con mayor masa por capa (que en el base solo acumulan el 20-28% de la masa de enrutamiento, principal fuente de perdida de calidad) y se recortaron las filas del router. Despues se aplico el "un-MoE": `num_experts_per_tok = num_experts = 16`, de modo que todos los expertos conservados se ejecutan en cada token con una compuerta softmax sobre los 16 mas el experto compartido, sin seleccion top-k.
-
-La tabla n-grama se redujo 83 veces (de 20,5B a 0,25B parametros) sin entrenamiento: se fijo `ngram_vocab_size_base` de 10.000.000 a 120.000, de modo que cada una de las 16 cabezas hash tiene ~120k buckets en lugar de ~10M, usando el propio hash del modelo. Cada bucket nuevo toma la fila antigua del n-grama mas frecuente que hashea en el, contado sobre 6M tokens separados de calibracion y evaluacion (29M n-gramas distintos vistos, 99,99% de buckets rellenados). Este relleno midio mejor que una media ponderada por conteo (PPL 39,0 frente a 43,2); eliminar la tabla por completo da PPL 138. Los unicos cambios ademas de la nueva tabla n-grama son recortes; los ids de expertos conservados por capa estan en `unmoe_kept_experts.json`.
+El ajuste de reparación entrena 4,05B parámetros (todo excepto embeddings y LM head) durante 29 pasos, 1,9M tokens, unos 20 minutos en una H100, con pesos maestros en fp32, autocast bf16, AdamW de 8 bits, learning rate 5e-5, warmup de 10 pasos y decaimiento lineal en el último 30% del tiempo. La mezcla de datos es 35% ultrachat_200k, 35% OpenThoughts-114k, 20% fineweb-edu y 10% CodeAlpaca, con pérdida de next-token estándar. No hay RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de texto a nivel de lenguaje: el modelo produce texto coherente localmente pero no sigue instrucciones en su estado actual (el ejemplo greedy del autor repite el prompt en bucle).
-- Razonamiento y codigo: la perplejidad medida sugiere que conserva cierta capacidad en dominios de codigo (PPL 27,32 en el subconjunto de codigo) y razonamiento (13,07), aunque muy degradada respecto al base.
-- Soporte de tool calling / function calling: no disponible; no se documenta y el modelo no sigue instrucciones.
-- Soporte de agentes y razonamiento multi-paso: no disponible en el estado actual.
-- Capacidades multilingues: no disponibles; no se documentan idiomas.
-- Capacidades especiales: no dispone de vision (torre eliminada) ni de prediccion multi-token (cabeza MTP eliminada). No hay modo thinking documentado.
+- Generación de texto conversacional: responde en el formato de chat correcto tras el ajuste de reparación (antes de él no seguía la plantilla en absoluto).
+- Razonamiento y código: cobertura superficial de plantillas de razonamiento y código aprendidas del dataset de reparación, sin capacidad real demostrada.
+- Multilingüe: no disponible; no se documentan idiomas soportados.
+- Tool calling / function calling: no disponible; no se menciona soporte.
+- Agentes y razonamiento multi-paso: no disponible; sin evidencia de capacidad agéntica.
+- Capacidades especiales: ninguna documentada. Es un modelo solo de texto (se eliminaron visión y MTP). No se confirma modo thinking pese a que las muestras del autor incluyen etiquetas think.
 
 ## Casos de uso
 
-- Punto de partida para destilacion: el modelo puede usarse como inicializacion para destilar el comportamiento de Qwen4-35B-A3B, aprovechando que conserva la estructura hibrida y parte de los expertos mas usados, con un coste computacional de 4,82B parametros por token.
-- Entrenamiento continuado (continued pretraining): dado que no ha recibido healing, un ciclo de entrenamiento sobre datos de alta calidad podria recuperar parte de la calidad perdida por la poda, especialmente en los dominios web y chat donde la PPL es mas alta (157,95 y 41,00).
-- Investigacion sobre poda de expertos: sirve para estudiar el impacto de conservar solo el 6,25% de los expertos por capa y como afecta la masa de enrutamiento a la calidad final, con datos de ablacion ya publicados en la model card.
-- Estudio de compresion de tablas n-grama: el repositorio documenta el efecto de reducir la tabla PLE 83 veces y distintas estrategias de relleno de buckets, util para investigar embeddings hasheados en modelos hibridos.
-- Prototipado en hardware limitado: con 5,07B parametros en bf16 (~10,1 GB) puede ejecutarse en una unica GPU consumer para experimentos de inferencia o fine-tuning ligero, aunque su calidad conversacional es insuficiente para produccion.
-- Base para investigacion de alineacion y seguridad: permite comparar como se degradan las capacidades de seguir instrucciones y los comportamientos de seguridad tras una conversion estructural agresiva sin safety tuning adicional.
+- Estudio de técnicas de poda de MoE: sirve como referencia reproducible de un pipeline de calibración, poda de expertos y conversión a denso, con los scripts y artefactos descritos en la model card.
+- Investigación sobre colapso de conocimiento en compresión extrema: permite medir cuánta capacidad se pierde al conservar solo 16 de 256 expertos por capa (perplejidad web de 33,3 frente a 9,2 del original).
+- Experimentos de reducción de tablas de embeddings hasheadas: el método de relleno de buckets por n-grama más frecuente (PPL 39,0 frente a 43,2 del promedio ponderado) es replicable en otros modelos con PLE.
+- Docencia y divulgación: ejemplo didáctico de por qué un fine-tune corto de formato no restaura conocimiento, útil para explicar la diferencia entre ajuste de plantilla y capacidad real.
+- Pruebas de infraestructura de inferencia: modelo pequeño (5B) y denso que cabe en GPUs de consumo, útil para validar pipelines de transformers >= 5.26 con arquitectura `qwen4_moe` nativa.
+- Baseline negativo en evaluaciones: referencia de un modelo que responde con formato correcto pero contenido incorrecto, para calibrar detectores de alucinación y de calidad factual.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor solo reporta perplejidad en held-out (24 secuencias de 1024 tokens, sin entrenamiento):
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor proporciona únicamente perplejidad en un conjunto held-out de 24 secuencias de 1024 tokens, sin entrenamiento:
 
-| Variante | Parametros | PPL | web | chat | reasoning | code |
+| Variante | Parámetros | PPL | Web | Chat | Razonamiento | Código |
 |---|---|---|---|---|---|---|
 | Qwen4-35B-A3B (original) | 56,8B almacenados, ~3B activos | 8,72 | 9,19 | 5,83 | 3,63 | 29,79 |
-| 16 expertos + tabla n-grama completa (20,5B) | 25,3B | 30,48 | 95,56 | 29,50 | 12,25 | 24,98 |
-| Este modelo: 16 expertos + tabla 0,25B | 5,07B | 39,00 | 157,95 | 41,00 | 13,07 | 27,32 |
-| 16 expertos, sin tabla n-grama | 4,82B | 138,2 | 514,6 | 199,6 | 40,2 | 88,5 |
+| 16 expertos + tabla completa 20,5B | 25,3B | 30,48 | 95,56 | 29,50 | 12,25 | 24,98 |
+| Este modelo (16 expertos + tabla 0,25B) | 5,07B | 39,00 | 157,95 | 41,00 | 13,07 | 27,32 |
+| 16 expertos, sin tabla de n-gramas | 4,82B | 138,2 | 514,6 | 199,6 | 40,2 | 88,5 |
 | 32 expertos + tabla completa (no publicado) | 27,3B | 16,46 | 48,02 | 13,27 | 7,73 | 14,89 |
 
-Verificado end-to-end con `transformers` 5.26 `from_pretrained`: PPL 38,97 en el mismo conjunto de evaluacion. El autor advierte que con un conjunto de evaluacion pequeno cabe esperar unos pocos por ciento de ruido.
+Tras la reparación, la tabla de perplejidad del autor es: overall 7,52, web 33,27, chat 7,50, razonamiento 3,17, código 4,03. El propio autor advierte que las columnas de chat, razonamiento y código proceden de los mismos datasets y formatos que los datos de reparación, por lo que reflejan ajuste de formato, no capacidad. La columna web es la más fiable: 33,3 frente a 9,2 del original (3,6 veces peor).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~10,1 GB en bf16 (5,07B parametros); ~5,1 GB en cuantizacion de 8 bits y ~2,5-3 GB en 4 bits, aunque no se publican variantes cuantizadas oficiales.
-- GPU recomendadas: cualquier GPU con al menos 12-16 GB de VRAM para bf16 (RTX 4080/4090, A10, L4, A100, H100). Para cuantizacion 4 bits cabria en GPUs de 6-8 GB.
-- Cabe en GPU consumer: si, en RTX 3090, RTX 4080, RTX 4090 y superiores en bf16; en GPUs de 8 GB con cuantizacion.
-- Opciones de despliegue: `transformers >= 5.26` con soporte nativo `qwen4_moe` (sin codigo remoto). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; al ser una arquitectura hibrida con tabla n-grama, el soporte en estos motores no esta garantizado.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: en bf16, unos 10-11 GB para los pesos (5,07B parámetros) más overhead de activaciones y caché KV; en cuantización de 8 bits, unos 5-6 GB; en 4 bits, unos 3-4 GB (estimaciones, no publicadas por el autor).
+- GPU recomendadas: cualquier GPU con al menos 12 GB de VRAM para bf16 (RTX 3060 12GB, RTX 4070, RTX 4080, RTX 4090, A10, L4); A100 o H100 para despliegue de mayor throughput.
+- Cabe en GPU de consumo: sí, en RTX 3060 12GB o superiores en bf16, y en GPUs de 6-8 GB con cuantización de 4 bits.
+- Opciones de despliegue: transformers >= 5.26 con arquitectura `qwen4_moe` nativa (sin código remoto). No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI; al ser una arquitectura híbrida con Gated-DeltaNet y tabla de n-gramas, el soporte en esos motores no está garantizado.
+- Latencia y throughput: no disponibles. El autor solo reporta el coste del fine-tune (29 pasos, ~20 minutos en una H100).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | PPL (held-out) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | PPL web (held-out) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-5B-Dense (este modelo) | 5,07B | no disponible | 39,00 | Apache-2.0 | Hugging Face (0 descargas) |
-| Qwen4-35B-A3B (base) | 56,8B almacenados, ~3B activos | no disponible | 8,72 | Apache-2.0 | Hugging Face (oficial) |
-| Variante 32 expertos + tabla completa (no publicada) | 27,3B | no disponible | 16,46 | Apache-2.0 | No publicada |
+| Qwen4-5B-Dense (este) | 5,07B (denso) | no disponible | 33,27 | Apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B (base) | 56,8B almacenados, ~3B activos | no disponible | 9,19 | Apache-2.0 | Hugging Face |
+| Variante 16 expertos + tabla completa | 25,3B | no disponible | 95,56 | Apache-2.0 | No publicada |
+| Variante 32 expertos + tabla completa | 27,3B | no disponible | 48,02 | Apache-2.0 | No publicada |
 
-No se dispone de informacion sobre otros modelos densos de ~5B comparables en la documentacion proporcionada; los unicos puntos de referencia son el modelo base y las ablaciones internas del autor.
+No se dispone de datos de benchmarks estándar ni de otros modelos de la misma categoría (modelos densos de ~5B) en la información proporcionada, por lo que la comparación se limita a las variantes del propio linaje.
 
 ## Limitaciones y advertencias
 
-- Gran perdida de calidad por la poda de 240 de 256 expertos por capa y la reduccion de la tabla n-grama 83 veces, sin healing posterior. La PPL es 4,5 veces peor que la del base.
-- No sigue instrucciones en su estado actual: el ejemplo greedy con el prompt "What is the capital of France? Answer in one sentence." produce repeticiones del propio prompt.
-- Vision y prediccion multi-token eliminadas; el modelo es solo texto.
-- Conjunto de calibracion pequeno (49k tokens), por lo que la seleccion de expertos favorece los cuatro dominios usados (web, chat, razonamiento y codigo).
-- No esta safety-tuned mas alla de lo que sobreviva del modelo base.
-- Riesgo de alucinacion elevado dada la degradacion de la calidad y la falta de alineacion.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el autor desaconseja explicitamente su uso como modelo de chat; el modelo base es del equipo Qwen y esta derivada no esta respaldada por ellos.
-- Idiomas soportados no documentados; se desconoce el comportamiento multilingue tras la poda.
-- No hay soporte documentado en motores de inferencia de alto rendimiento (vLLM, TGI, llama.cpp), lo que limita el despliegue en produccion.
+- Modelo débil por diseño: el autor lo califica explícitamente como "weak model"; falla en hechos simples y aritmética (responde que Francia es la capital de Francia y que 3 + 5 = 10).
+- Pérdida masiva de conocimiento: los 240 expertos eliminados por capa contenían la mayor parte del conocimiento del modelo base; los 16 conservados solo acumulaban el 20-28% de la masa de enrutamiento.
+- Métricas engañosas: las perplejidades de chat, razonamiento y código reflejan ajuste de plantilla, no capacidad; solo la columna web es indicativa del rendimiento real.
+- No apto para producción: sin benchmarks estándar, sin evaluación de sesgos, sin pruebas de seguridad y con muestras cualitativas incorrectas.
+- Riesgo elevado de alucinación: el formato de chat correcto puede enmascarar contenido factual erróneo.
+- Solo texto: se eliminaron la torre de visión y la cabeza MTP del modelo base.
+- Idiomas no documentados: no se especifica cobertura multilingüe.
+- Dependencia de versión: requiere transformers >= 5.26; el soporte en motores de inferencia alternativos (vLLM, llama.cpp, TGI) no está documentado.
+- Licencia Apache-2.0: permite uso comercial, pero al ser un derivado no oficial sin evaluación de calidad, su uso comercial no está recomendado.
+- Tokenizador de compatibilidad: usa el tokenizador Jinja de compatibilidad del modelo base, no el tokenizador tiktoken original.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/North-ML1/Qwen4-5B-Dense
+- Rama sin reparar: https://huggingface.co/North-ML1/Qwen4-5B-Dense/tree/unhealed
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Fichero de expertos conservados: `unmoe_kept_experts.json` (incluido en el repositorio del modelo)
-- Tokenizer de compatibilidad: `tokenizer-compat/` en el repositorio del modelo base
-- No se han encontrado papers, blogs, repositorios o demos adicionales en la informacion proporcionada.
+- IDs de expertos conservados: `unmoe_kept_experts.json` (incluido en el repositorio del modelo)

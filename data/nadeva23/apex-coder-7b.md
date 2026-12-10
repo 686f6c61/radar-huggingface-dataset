@@ -2,94 +2,92 @@
 
 ## Resumen
 
-Apex-Coder-7B es un ajuste fino (fine-tune) publicado por el usuario NadevA23 en Hugging Face, construido sobre `unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit`, es decir, una versión cuantizada a 4 bits del modelo Qwen2.5-Coder-7B-Instruct. Se distribuye en formato safetensors, es compatible con la librería transformers y está etiquetado para text-generation y text-generation-inference (TGI), además de incluir la etiqueta `conversational` y `endpoints_compatible`. El repositorio no presenta descargas ni interacciones en el momento de la consulta, por lo que se trata de un modelo recién publicado y sin validación comunitaria.
+Apex-Coder-7B es un ajuste fino (fine-tune) del modelo Qwen2.5-Coder-7B-Instruct, desarrollado por el autor independiente NadevA23 (Muhammad Naufal Daffa) y publicado bajo licencia Apache 2.0. Se presenta como la "foundational release" de un ecosistema denominado Kronumos, orientado a la reparacion automatica de programas (automated program repair) mediante un enfoque que el autor llama "dual-brain cybernetic bug remediation". El modelo parte de la version cuantizada en 4 bits de Unsloth (unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit) y se entrena con tecnicas de reinforcement learning, segun la etiqueta de pipeline.
 
-El modelo hereda la arquitectura transformer decoder-only de la familia Qwen2, con atención de consultas agrupadas (GQA) y ventana de contexto nativa de 32.768 tokens en el modelo base, ampliable mediante YaRN. El fine-tune se realizó presumiblemente con técnicas de la librería Unsloth sobre una base ya cuantizada a 4 bits (enfoque tipo QLoRA), y las etiquetas indican que el idioma de trabajo declarado es el inglés.
+El modelo tiene 7.615.616.512 parametros (aproximadamente 7,6 mil millones), lo que lo situa en la categoria de 7B con arquitectura transformer densa heredada de Qwen2.5. Su interes practico reside en el nicho: no es un modelo generalista, sino un ajuste orientado a tareas de depuracion, agentes autonomos y protocolo de contexto de modelo (MCP), con etiquetas que mencionan "self-healing", "SRE" y "tokenectomy". El repositorio ocupa 29,4 GB.
 
-Su relevancia es principalmente práctica: se trata de un derivado especializado en generación de código de aproximadamente 7.000 millones de parámetros, un tamaño que cabe en GPU de consumo con cuantización, y que puede desplegarse con el stack estándar (transformers, TGI, vLLM). No obstante, la ausencia de documentación técnica, de benchmarks publicados y de información sobre el dataset de ajuste limita seriamente su evaluabilidad en producción frente a alternativas consolidadas.
+La relevancia actual es limitada pero concreta: el autor publica un preprint en Research Square con DOI y mantiene una linea de modelos relacionados (Kronumos-Kairos-v2, Kronumos-14B-Kairos y Kronumos-Aion de 671B MoE). No obstante, el modelo apenas tiene traccion (18 descargas, 1 like) y la model card es fundamentalmente promocional, sin detallar hiperparametros, dataset ni resultados reproducibles. Cualquier evaluacion debe tratar las afirmaciones del autor con cautela.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only tipo Qwen2 (derivada del modelo base Qwen2.5-Coder-7B-Instruct) |
-| Parámetros totales | No disponible con exactitud; denominación de 7B heredada del modelo base |
-| Parámetros activos | No aplica (modelo denso, no es MoE) |
-| Longitud de contexto | No especificada en la ficha; el modelo base Qwen2.5-Coder-7B-Instruct declara 32.768 tokens nativos, ampliables a 131.072 con YaRN |
-| Tipos de cuantizacion | No disponible; los pesos se publican en safetensors sin especificar precisión. El modelo base del que deriva estaba cuantizado a 4 bits (bnb-4bit) |
-| Idiomas soportados | Etiqueta `en` (inglés) en el repositorio; el campo de idiomas figura como no disponible |
-| Licencia | Apache 2.0 según las etiquetas del repositorio (`license:apache-2.0`); el campo de licencia figura como no disponible |
-| Formato de pesos | safetensors (compatible con transformers) |
+| Arquitectura | Transformer denso (derivado de Qwen2.5-Coder-7B-Instruct) |
+| Parametros totales | 7.615.616.512 (~7,6B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Qwen2.5-Coder soporta 32.768 tokens nativos, ampliable; no confirmado para este fine-tune) |
+| Tipos de cuantizacion | No disponible; el modelo base de partida es bnb-4bit, pero no se documentan cuantizaciones publicadas de este fine-tune |
+| Idiomas soportados | Ingles (segun la model card); el modelo base es multilingue, pero el autor solo declara "en" |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base: un transformer decoder-only de la familia Qwen2, con normalización RMSNorm, activación SwiGLU, codificación posicional rotatoria (RoPE) y atención con consultas agrupadas (GQA), lo que reduce el coste de la caché KV durante la inferencia. El modelo base Qwen2.5-Coder-7B-Instruct fue entrenado por Alibaba Qwen sobre un corpus de código a gran escala y posteriormente alineado con instrucciones; Apex-Coder-7B es un ajuste posterior sobre ese checkpoint.
+La arquitectura es un transformer denso decoder-only heredado de Qwen2.5-Coder-7B-Instruct, con las innovaciones propias de la familia Qwen2.5 (RoPE, GQA, SwiGLU, RMSNorm). El autor no documenta cambios estructurales respecto al modelo base. El pipeline declarado es "reinforcement-learning", lo que sugiere un ajuste posterior mediante RL sobre el modelo instruct, aunque no se especifican el algoritmo (PPO, DPO, GRPO u otro), el numero de pasos, la recompensa ni el dataset utilizado.
 
-No se dispone de información sobre el dataset de ajuste, el número de tokens de entrenamiento, la composición de los datos ni si se emplearon técnicas de RLHF, DPO u otras formas de alineación. La etiqueta `base_model:unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit` y la etiqueta `unsloth` sugieren un ajuste eficiente en memoria sobre una base ya cuantizada a 4 bits. Esto implica una advertencia técnica relevante: el ajuste se realizó sobre pesos cuantizados, de modo que la calidad final puede desviarse respecto a un fine-tune sobre precisión completa, y conviene verificar si los pesos publicados son el resultado de fusionar el adaptador en 16 bits o una conversión posterior. No se documenta ninguna innovación técnica propia del autor.
+El entrenamiento parte de la version cuantizada en 4 bits de Unsloth, lo que implica que el fine-tune se realizo sobre pesos ya cuantizados (QLoRA o similar) y que los pesos finales podrian conservar artefactos de cuantizacion. Las etiquetas mencionan "dual-brain", "rust-subcortex" y "tokenectomy", terminos propios del autor sin definicion tecnica en la informacion disponible. No se aportan datos sobre numero de tokens de entrenamiento, composicion del dataset, ni si hubo RLHF o DPO mas alla de la etiqueta generica de RL. La model card remite a un preprint en Research Square, pero no se incluyen resultados ni detalles reproducibles en el repositorio.
 
 ## Capacidades
 
-- Generación de texto conversacional, con formato de diálogo, según la etiqueta `conversational`.
-- Generación y asistencia en código, capacidad heredada del modelo base Qwen2.5-Coder-7B-Instruct.
-- Razonamiento sobre instrucciones de varios turnos, propio de un modelo Instruct.
-- Compatibilidad declarada con text-generation-inference (TGI) y con endpoints compatibles, lo que facilita el despliegue como API.
-- Soporte de tool calling / function calling: no confirmado en la ficha; el modelo base de la familia Qwen2.5-Coder-Instruct lo soporta, pero no hay verificación publicada para este fine-tune.
-- Soporte de agentes y razonamiento multi-paso: no documentado para este modelo.
-- Capacidades multilingües: no documentadas; la única etiqueta de idioma es `en`.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Generacion de codigo y reparacion de bugs: el ajuste esta orientado explicitamente a "bug-fix" y "self-healing", segun las etiquetas del autor.
+- Razonamiento multi-paso y agentes autonomos: etiquetado como "autonomous-agent", con soporte declarado para flujos de agente.
+- Integracion con Model Context Protocol (MCP): etiquetas "mcp" y "model-context-protocol" sugieren soporte para este protocolo de herramientas, aunque no se documenta la implementacion.
+- Tool calling / function calling: heredado del modelo base Qwen2.5-Coder-Instruct, que soporta function calling; no confirmado explicitamente para este fine-tune.
+- Capacidades SRE: etiqueta "sre" indica orientacion a operaciones y fiabilidad de sistemas.
+- Multilingue: el autor solo declara ingles; el modelo base soporta varios idiomas, pero no se garantiza tras el ajuste.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (etiquetas think) en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente de autocompletado de código en el IDE: el modelo puede integrarse en extensiones tipo Copilot mediante un servidor TGI o vLLM local, aprovechando su naturaleza Instruct para completar funciones y bloques a partir del contexto del fichero abierto. Requiere validación previa, dado que no hay benchmarks publicados.
-- Revisión de código en pipelines de CI/CD: generación de comentarios de revisión y detección de patrones problemáticos sobre diffs, ejecutado en lote. El tamaño de 7B permite usar una única GPU para todo el pipeline.
-- Generación de tests unitarios: dado un fragmento de código, producir casos de prueba en el mismo lenguaje. Es un uso típico de los modelos de código de la familia Qwen2.5-Coder.
-- Documentación técnica automatizada: generar docstrings y documentación de API a partir del código fuente, con prompts de sistema que fijen el estilo.
-- Chatbot de soporte técnico para desarrolladores: conversación multi-turno con contexto de documentación inyectado. La ventana de 32.768 tokens del modelo base permite incluir manuales extensos, si bien este aspecto no está verificado en el fine-tune.
-- Prototipado de agentes de código: uso como componente generador dentro de un bucle de agente que ejecuta y prueba código. La ausencia de datos sobre tool calling obliga a validar el formateo de llamadas a funciones antes de llevarlo a producción.
-- Educación y tutoría de programación: explicación de fragmentos de código y resolución de ejercicios en inglés, idioma declarado del modelo.
-- Experimentación en investigación: servir como punto de partida para estudiar el efecto de fine-tunes sobre bases cuantizadas a 4 bits, dado que el repositorio documenta explícitamente esa cadena de derivación.
+- Reparacion automatica de bugs en CI/CD: el modelo puede recibir un fallo de test y proponer un parche, integrándose en pipelines que ejecutan tests y realimentan el resultado al agente. Es adecuado por su orientacion declarada a "bug-fix" y "self-healing".
+- Agente de mantenimiento de repositorios: con soporte declarado de MCP, podria conectarse a servidores de herramientas (Git, linters, gestores de incidencias) para diagnosticar y corregir problemas de forma autonoma.
+- Asistente de operaciones (SRE): analisis de trazas y logs para proponer remediaciones, aprovechando la etiqueta "sre" del autor.
+- Generacion de codigo en produccion: al derivar de Qwen2.5-Coder-7B-Instruct, conserva capacidad de autocompletado y generacion de funciones en multiples lenguajes, integrable via transformers o TGI.
+- Automatizacion de code review: revision de diffs y sugerencia de correcciones con contexto de repositorio, en un bucle de agente multi-paso.
+- Prototipado de agentes de auto-reparacion: util como banco de pruebas para investigar bucles de "self-healing" con realimentacion de tests, dado su tamano manejable en una sola GPU.
+- Educacion y depuracion asistida: explicacion de errores y propuesta de correcciones en entornos de aprendizaje, con la cautela de verificar siempre las salidas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye tabla de evaluaciones, y las búsquedas web realizadas no han devuelto resultados relacionados con este modelo (los resultados obtenidos corresponden a dominios inmobiliarios y no guardan relación con el modelo). Cualquier cifra de MMLU, HumanEval, GSM8K o similares debería obtenerse mediante evaluación propia o consultando las publicaciones del modelo base Qwen2.5-Coder-7B-Instruct, que no son extrapolables automáticamente a este fine-tune.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni resultados en SWE-bench, pese a que el preprint citado se titula con evaluacion en SWE-bench Verified. No se deben asumir cifras del modelo base como propias de este fine-tune.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia, para un modelo denso de ~7B: aproximadamente 15-16 GB en bf16/fp16 (pesos más caché KV), en torno a 8-9 GB en cuantización de 8 bits y 4-5 GB en cuantización de 4 bits. Son estimaciones basadas en el tamaño, no en mediciones publicadas para este repositorio.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o similares para despliegue con lotes grandes y alta concurrencia; RTX 4090 (24 GB) para bf16 en una sola tarjeta con márgenes amplios.
-- GPU de consumo: cabe en RTX 4090 y RTX 3090 en bf16; en RTX 3060/4060 Ti de 12-16 GB requeriría cuantización a 8 o 4 bits. En GPUs de 8 GB solo con cuantización agresiva y contextos reducidos.
-- Opciones de despliegue: transformers (formato nativo del repositorio), text-generation-inference (etiqueta declarada), vLLM y SGLang para servicio de alto rendimiento. Para llama.cpp u Ollama sería necesario convertir los safetensors a GGUF, ya que el repositorio no publica ficheros GGUF.
-- Latencia y throughput: no disponibles. No hay mediciones publicadas de tokens por segundo ni de latencia por petición para este modelo.
+- VRAM estimada para inferencia: en FP16, aproximadamente 15-16 GB para los 7,6B parametros mas overhead; en cuantizacion 8 bits, ~8-9 GB; en 4 bits, ~5-6 GB.
+- GPU recomendadas: A100 40/80 GB o H100 para despliegue en FP16 con contexto largo y concurrencia; L40S o A10G para servicio moderado.
+- Consumer GPU: cabe en RTX 4090 (24 GB) en FP16 con contexto moderado, y en RTX 3090/4080 o inferiores con cuantizacion 4/8 bits.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (etiqueta presente), vLLM, llama.cpp/Ollama si se generan GGUF (no publicados), y Unsloth para fine-tune adicional.
+- Latencia y throughput: no disponibles; no se aportan mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Apex-Coder-7B (NadevA23) | ~7B (denominación del base) | No especificado en la ficha; el base declara 32.768 tokens nativos | Apache 2.0 según etiquetas; campo de licencia no disponible | Hugging Face, safetensors, sin descargas registradas |
-| Qwen2.5-Coder-7B-Instruct (Alibaba Qwen) | ~7B | 32.768 tokens nativos, 131.072 con YaRN | Apache 2.0 | Hugging Face, ampliamente desplegado, con benchmarks publicados |
-| Qwen2.5-Coder-7B-Instruct-bnb-4bit (Unsloth) | ~7B | Igual que el anterior | Apache 2.0 | Hugging Face; es el modelo base declarado de Apex-Coder-7B |
-| DeepSeek-Coder-V2-Lite-Instruct | ~16B totales, ~2,4B activos (MoE) | 128.000 tokens | Licencia propia de DeepSeek (uso comercial permitido con condiciones) | Hugging Face, con benchmarks publicados |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Apex-Coder-7B | ~7,6B | No disponible | Bug-fix / agentes (fine-tune) | Apache 2.0 | Hugging Face (18 descargas) |
+| Qwen2.5-Coder-7B-Instruct | ~7,6B | 32.768 tokens nativos | Codigo generalista | Apache 2.0 | Ampliamente disponible |
+| DeepSeek-Coder-V2-Lite | 16B MoE (2,4B activos) | 128K | Codigo generalista | Licencia propia | Hugging Face |
+| CodeLlama-7B-Instruct | ~6,7B | 16K | Codigo generalista | Llama 2 | Hugging Face |
 
-La comparación relevante es contra el propio modelo base: Apex-Coder-7B no documenta mejoras medibles, por lo que la elección entre ambos debería basarse en evaluaciones propias sobre el dominio objetivo. Frente a DeepSeek-Coder-V2-Lite-Instruct, este último ofrece mayor contexto y arquitectura MoE, a cambio de una licencia menos permisiva y mayor complejidad de despliegue.
+La comparacion directa es dificil porque Apex-Coder-7B no publica benchmarks. Frente a su modelo base, el valor anadido es el ajuste a tareas de reparacion y agentes, a costa de posible perdida de generalidad y de un ecosistema mucho menos validado. Frente a DeepSeek-Coder-V2-Lite, este ultimo ofrece mayor contexto y eficiencia MoE, pero con licencia mas restrictiva. CodeLlama-7B-Instruct queda por detras en contexto y en soporte moderno de tool calling.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay evidencia publicada de que el fine-tune mejore al modelo base, y podría degradarlo.
-- Procedencia del ajuste: al derivar de una base cuantizada a 4 bits, existe riesgo de pérdida de calidad respecto a un fine-tune sobre precisión completa; conviene auditar los pesos publicados.
-- Idiomas: solo se declara inglés; el rendimiento en castellano no está documentado y probablemente sea inferior al del inglés, aunque el modelo base es multilingüe.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; en generación de código se traduce en APIs inexistentes o firmas de función inventadas. Requiere verificación automática del código generado.
-- Sesgos: no hay documentación sobre evaluación de sesgos, toxicidad o seguridad. Sin datos de alineación específicos para este fine-tune.
-- Licencia: las etiquetas indican Apache 2.0, pero el campo de licencia del repositorio aparece como no disponible; antes de un uso comercial conviene confirmar la licencia de forma explícita con el autor y verificar que el modelo base (Apache 2.0) y el proceso de ajuste no introducen restricciones adicionales.
-- Reproducibilidad: no se documentan hiperparámetros, dataset ni método de entrenamiento, lo que impide reproducir el ajuste.
-- Madurez: cero descargas y cero interacciones en el momento de la consulta; no hay evidencia de uso en producción ni informes de terceros.
-- Metadatos: las fechas del repositorio (creación y última actualización idénticas) no permiten inferir un historial de mantenimiento o correcciones posteriores.
-- Contexto: si el fine-tune no conserva la extensión YaRN, la ventana efectiva podría quedar limitada a 32.768 tokens; no está verificado.
+- Ausencia total de benchmarks reproducibles: las afirmaciones de la model card no estan respaldadas por resultados publicados en el repositorio.
+- Model card promocional: mezcla marketing ("cybernetic", "dual-brain", "tokenectomy") con poca informacion tecnica verificable.
+- Entrenado sobre pesos cuantizados en 4 bits: posible degradacion respecto al modelo base en FP16 y artefactos de cuantizacion.
+- Idiomas: solo se declara ingles; el rendimiento multilingue no esta garantizado.
+- Riesgo de alucinacion: como todo modelo de codigo, puede generar parches plausibles pero incorrectos; requiere verificacion con tests.
+- Traccion minima (18 descargas, 1 like): no hay comunidad ni evidencia de uso en produccion.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene revisar el preprint y los terminos del modelo base.
+- Fecha de creacion futura (2026) y ecosistema de modelos relacionados no verificados: tratar con escepticismo.
+- No se documenta longitud de contexto efectiva ni soporte real de MCP; las etiquetas no equivalen a implementacion probada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/NadevA23/Apex-Coder-7B
-- Modelo base declarado: https://huggingface.co/unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit
-- Modelo original de la familia: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
-- Repositorio de Qwen2.5-Coder: https://github.com/QwenLM/Qwen2.5-Coder
-- Librería Unsloth: https://github.com/unslothai/unsloth
-- No se han encontrado papers, blogs, demos ni repositorios adicionales específicos de este modelo en las búsquedas web realizadas.
+- Hugging Face: https://huggingface.co/NadevA23/Apex-Coder-7B
+- Preprint (Research Square): https://doi.org/10.21203/rs.3.rs-11205335/v1
+- ORCID del autor: https://orcid.org/0009-0000-7909-4916
+- Modelo relacionado Kronumos-Kairos-v2: https://huggingface.co/NadevA23/Kronumos-Kairos-v2
+- Modelo relacionado Kronumos-14B-Kairos: https://huggingface.co/NadevA23/Kronumos-14B-Kairos
+- Modelo relacionado Kronumos-Aion (671B MoE): https://huggingface.co/NadevA23/Kronumos-Aion
+- Modelo base: https://huggingface.co/unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit

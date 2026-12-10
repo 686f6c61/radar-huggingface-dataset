@@ -5,7 +5,7 @@
   "author": "FastFlowLM",
   "url": "https://huggingface.co/FastFlowLM/Qwen4-35B-A3B-lowmem-NPU2",
   "created_at": "2026-12-08T21:50:11.000Z",
-  "updated_at": "2026-12-08T21:51:06.000Z",
+  "updated_at": "2026-12-09T03:43:28.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

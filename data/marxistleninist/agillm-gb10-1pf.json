@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Absetzer Fresser kleinanzeigen.de",
-      "url": "https://www.kleinanzeigen.de/s-absetzer-fresser/k0?msockid=36f69368dc246d42144284bedd7d6cb6",
-      "snippet": "Kleinanzeigen: Absetzer Fresser - Jetzt finden oder inserieren! - kleinanzeigen.de"
-    },
-    {
-      "title": "Fresser kleinanzeigen.de",
-      "url": "https://www.kleinanzeigen.de/s-fresser/k0?msockid=36f69368dc246d42144284bedd7d6cb6",
-      "snippet": "Kleinanzeigen 1 - 25 von 3.620 Ergebnissen für „fresser“ in Deutschland Sortieren nach: Erstelle einen Suchauftrag und lasse dich …"
-    },
-    {
-      "title": "Einsteller & Fresser kaufen & verkaufen - Landwirt.com",
-      "url": "https://www.landwirt.com/kleinanzeigen/rindermarkt/einsteller-fresser",
-      "snippet": "Einsteller und Fresser kaufen auf Landwirt.com. Masttiere aller Rassen - Fleckvieh, Charolais, Limousin & mehr. Von …"
-    },
-    {
-      "title": "Absetzer & Fresser kaufen & verkaufen | Online-Rindermarkt",
-      "url": "https://www.agrarboerse.eu/inserate/rinder/absetzer-fresser",
-      "snippet": "Absetzer & Fresser kaufen oder verkaufen Aktuelle Rinder-Inserate von Landwirten, Rinderzüchtern & Mastbetrieben finden …"
-    },
-    {
-      "title": "Rinder kaufen & verkaufen | Online-Rindermarkt - agrarboerse.eu",
-      "url": "https://www.agrarboerse.eu/inserate/rinder",
-      "snippet": "Rinder kaufen oder verkaufen: Auf Agrarbörse.eu finden Sie aktuelle Rinder-Inserate von landwirtschaftlichen Betrieben, Züchtern …"
-    }
-  ]
+  "sources": []
 }

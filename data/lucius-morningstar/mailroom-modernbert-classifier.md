@@ -2,106 +2,103 @@
 
 ## Resumen
 
-`Lucius-Morningstar/mailroom-modernbert-classifier` es un checkpoint de tipo encoder publicado en Hugging Face por el usuario Lucius-Morningstar, etiquetado con el tag `modernbert`, lo que lo situa en la familia de modelos de representacion de texto ModernBERT (encoder transformer bidireccional de ultima generacion). Los pesos estan en formato safetensors y el recuento real de parametros es de 149.014.272 (aproximadamente 149 millones), cifra que coincide con la configuracion base de ModernBERT. El nombre del repositorio sugiere una tarea de clasificacion orientada a "mailroom" (encaminamiento o triaje documental), aunque la tarjeta del modelo no documenta la tarea, el conjunto de etiquetas ni el dataset de entrenamiento.
+mailroom-modernbert-classifier es un clasificador jerárquico de documentos juridicos y corporativos desarrollado por el usuario Lucius-Morningstar para el pipeline de ingesta LLM-Mailroom. Se construye sobre el encoder ModernBERT-base de Answer.AI (22 capas, 768 dimensiones ocultas, contexto de 8.192 tokens) y anade una cabeza de clasificacion `doc_type` con 6 clases mas cinco cabezas de subclase especificas por tipo de documento. Resuelve el problema del pre-chequeo determinista en la entrada de documentos legales, actuando como filtro previo antes de que un LLM se encargue de tareas de clasificacion mas finas.
 
-La relevancia de este checkpoint es limitada y debe evaluarse con cautela: el repositorio acumula 1 descarga y 1 like, no declara licencia, no especifica idiomas y no incluye informacion sobre el pipeline. Con una huella de 0,6 GB en disco, es un modelo facil de desplegar incluso en CPU, lo que lo hace interesante como punto de partida para tareas de clasificacion de texto corto y medio si se confirma su comportamiento, pero no puede considerarse un modelo validado para produccion sin una evaluacion propia.
+El modelo es relevante por su enfoque hibrido: un encoder BERT acoplado a cabezas jerarquicas con calibracion por temperatura y ventaneo con solapamiento, lo que permite procesar documentos largos sin perder coherencia entre ventanas. Con 149 millones de parametros, ofrece un coste de inferencia bajo y una latencia predecible, adecuado para entornos de produccion donde se requiere determinismo y trazabilidad.
 
-No se ha encontrado informacion tecnica adicional en la busqueda web: los resultados devueltos corresponden a hilos de foros alemanes sobre seguros de automoviles (HUK24) sin ninguna relacion con el modelo. Por tanto, la mayor parte de los apartados siguientes queda marcada como "no disponible", y las referencias a la arquitectura ModernBERT se etiquetan explicitamente como caracteristicas de familia, no confirmadas para este checkpoint concreto.
+La version recomendada para produccion es la revision `m9a-local-20260927-014429` (Arm B, 3 epocas, lambda_dt=0.65), que alcanza una precision de 0.9505 en `doc_type` sobre un conjunto de test retenido de 323 documentos. Las puertas de subclase para `contract` y `correspondence` no se cumplen, por lo que el autor recomienda delegar las colas ambiguas al clasificador LLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer (tag `modernbert` en el repositorio); configuracion concreta del checkpoint no disponible |
-| Parametros totales | 149.014.272 (segun safetensors) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (la familia ModernBERT-base soporta 8.192 tokens; sin confirmar para este checkpoint) |
-| Tipos de cuantizacion | No disponible. Los pesos publicados estan en safetensors; el tamano del repositorio (0,6 GB) es coherente con pesos en fp32 |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible (la ausencia de licencia declarada impide asumir uso comercial) |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 0,6 GB |
-| Pipeline declarado | No disponible |
-| Fecha de creacion / actualizacion | 2026-09-20 / 2026-09-20 (fechas anomales; ver limitaciones) |
-| Descargas / likes | 1 / 1 |
+| Arquitectura | Transformer encoder (ModernBERT-base) con cabezas de clasificacion MLP jerarquicas |
+| Parametros totales | 149.014.272 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8.192 tokens (ventaneo con solapamiento de 512 tokens) |
+| Tipos de cuantizacion | bf16 (pesos del backbone); no se documentan otras cuantizaciones |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (backbone, ~298 MB) + heads.pt (cabezas jerarquicas) + ONNX |
 
 ## Arquitectura y entrenamiento
 
-El unico dato estructural cierto es el tag `modernbert` y el recuento de parametros. La familia ModernBERT se construye sobre un encoder transformer bidireccional con innovaciones respecto a BERT clasico: embeddings posicionales rotatorios (RoPE), atencion alterna local y global (ventana local de 128 tokens con capas de atencion global intercaladas), capas GeGLU en lugar de MLP clasico, prenormalizacion, eliminacion de sesgos en las capas lineales, atencion con Flash Attention 2 y tecnica de *unpadding* para evitar computo en tokens de relleno. La variante base de esta familia declara 22 capas, 768 dimensiones ocultas, 12 cabezas de atencion y 8.192 tokens de contexto. Estas cifras corresponden a la documentacion publica de la familia y **no estan confirmadas** para este checkpoint.
+El backbone es `answerdotai/ModernBERT-base`, un encoder transformer de 22 capas con 768 dimensiones ocultas y ventana de contexto de 8.192 tokens, operado en bf16. Sobre el se anaden seis cabezas MLP con dropout 0.1: una cabeza `doc_type` con 6 clases (`contract`, `merger_agreement`, `corporate_record`, `correspondence`, `insurance_claim`, `unknown`) y cinco cabezas de subclase para `contract` (24 clases), `corporate_record` (10), `correspondence` (7), `insurance_claim` (6) y `merger_agreement` (5). La clase `unknown` es solo de inferencia (abstencion), no se entrena.
 
-No hay informacion disponible sobre el entrenamiento de este modelo concreto: se desconoce el numero de tokens, la composicion del dataset, si hubo ajuste fino supervisado sobre una tarea de clasificacion, el conjunto de etiquetas objetivo, si se aplicaron tecnicas de destilacion o regularizacion, y si se realizo alguna fase de alineacion (RLHF/DPO), algo poco habitual en modelos encoder de clasificacion. Tampoco se documenta si el checkpoint es un ajuste de `answerdotai/ModernBERT-base` o un entrenamiento desde cero.
+El procesamiento de documentos largos se realiza mediante ventaneo a nivel de token con ventanas de 8.192 tokens y solapamiento de 512. La decision de `doc_type` se toma por voto de pluralidad entre ventanas; la subclase se decide por pluralidad solo entre las ventanas cuyo voto de `doc_type` coincide con la clase ganadora. Cada cabeza incorpora calibracion por escalado de temperatura (`temperatures.json`). El entrenamiento se realizo sobre el dataset `Lucius-Morningstar/mailroom-modernbert-training`, con 3 epocas y `loss_lambda_dt=0.65` en la version principal. No se documenta el numero total de tokens de entrenamiento ni si hubo RLHF/DPO (no aplica a un encoder de clasificacion).
 
 ## Capacidades
 
-- Clasificacion de texto: es la capacidad inferida por el nombre del repositorio (`classifier`); el conjunto de clases y el formato de salida no estan documentados.
-- Encaminamiento documental / triaje de correo ("mailroom"): uso hipotetico coherente con el nombre del modelo, sin evidencia publicada.
-- Representaciones de texto para tareas downstream: al ser un encoder ModernBERT, es plausible su uso para clasificacion, regresion de similitud o *reranking* mediante una cabeza adecuada; no confirmado.
-- Generacion de texto: no. Es un encoder bidireccional, no un modelo causal de generacion.
-- Razonamiento multi-paso, matematicas, codigo: no disponible, y en principio fuera del alcance de un encoder de 149 M de parametros.
-- Tool calling / function calling: no disponible; no es una capacidad tipica de este tipo de arquitectura.
-- Soporte de agentes: no disponible.
-- Capacidades multilingues: no disponible (el tag `region:us` es solo una marca de region geografica del repositorio, no indica idioma de entrenamiento).
-- Vision, audio, modo "thinking": no disponible; no hay indicios de soporte multimodal.
+- Clasificacion jerarquica de documentos en 6 tipos principales y 5 conjuntos de subclases (hasta 24 clases en `contract`).
+- Clasificacion de documentos largos mediante ventaneo con solapamiento de 512 tokens.
+- Abstencion controlada mediante la clase `unknown` (solo inferencia) para documentos fuera de distribucion.
+- Calibracion por cabeza mediante escalado de temperatura, lo que permite umbrales de confianza ajustables.
+- Extraccion de caracteristicas (feature-extraction) del backbone ModernBERT.
+- Soporte de exportacion ONNX para despliegue optimizado.
+- Integracion con text-embeddings-inference y endpoints compatibles.
+- Capacidades multilingues: limitadas al ingles.
 
 ## Casos de uso
 
-Los casos siguientes se plantean como escenarios plausibles dado el nombre y la arquitectura del checkpoint, pero **ninguno esta respaldado por documentacion del autor**. Deben validarse con un conjunto de evaluacion propio antes de cualquier uso real.
-
-- Triaje de correo entrante en una bandeja compartida: clasificar mensajes en categorias operativas (facturas, incidencias, consultas comerciales) para enrutarlos automaticamente al equipo correspondiente. Un encoder de 149 M es apropiado porque la tarea requiere baja latencia y no generacion de texto, y puede ejecutarse en CPU.
-- Enrutamiento de documentos en un sistema de gestion documental: asignar cada PDF o texto extraido a un expediente o departamento, aprovechando un contexto potencialmente largo (hasta 8.192 tokens si se confirma la configuracion base) para no truncar documentos extensos.
-- Moderacion o filtrado de contenido en un pipeline de ingesta: etiquetar mensajes como spam, phishing o validos antes de que lleguen a un analista humano, con umbral de confianza ajustable.
-- *Reranking* en un sistema de busqueda o RAG ligero: puntuar pares consulta-documento para reordenar los resultados de un recuperador previo. Requiere anadir una cabeza de clasificacion y validar la calidad de las representaciones.
-- Extraccion de senales para analitica: clasificar grandes volumenes de tickets o encuestas para generar metricas agregadas (por ejemplo, distribucion de motivos de contacto) sin coste de API externa, ejecutando el modelo en local.
-- Preetiquetado en un flujo de anotacion humana: usar el modelo como anotador automatico de primera pasada y reservar la revision humana para los casos de baja confianza, reduciendo el coste de etiquetado.
-- Filtro previo a un LLM generativo: descartar peticiones irrelevantes antes de invocar un modelo grande, reduciendo coste por token en un sistema de atencion automatizada.
+- Triaje de entrada en bufetes y departamentos juridicos: el modelo clasifica cada documento entrante en `contract`, `merger_agreement`, `corporate_record`, `correspondence` o `insurance_claim` antes de derivarlo al flujo correspondiente, con una precision de 0.9505 en `doc_type`.
+- Pre-filtro determinista antes de un LLM: al actuar como pre-chequeo en el pipeline LLM-Mailroom, reduce el coste de invocar un modelo generativo para la clasificacion inicial y aporta trazabilidad reproducible.
+- Clasificacion de contratos por subtipo: la cabeza `contract` con 24 clases permite distinguir entre acuerdos de agencia, licencia, joint venture, distribucion, outsourcing, etc., util para la gestion de contratos (CLM).
+- Organizacion de registros corporativos: la cabeza `corporate_record` con 10 clases (articles_of_incorporation, board_resolution, bylaws, powers_of_attorney, etc.) facilita el archivo y la recuperacion documental en repositorios societarios.
+- Gestion de reclamaciones de seguros: la cabeza `insurance_claim` con 6 clases (auto, carrier, inpatient, outpatient, pde, property) permite enrutar siniestros al equipo adecuado.
+- Clasificacion de correspondencia entrante: la cabeza `correspondence` con 7 clases (demand, email, letter, meeting_request, memo, notice, press_release) sirve para priorizar comunicaciones y detectar requerimientos legales.
+- Analisis de acuerdos de fusion: la cabeza `merger_agreement` con 5 clases (all_cash, all_stock, mixed_cash_stock, mixed_cash_stock_election, other) permite segmentar operaciones corporativas por estructura de contraprestacion.
+- Extraccion de embeddings para busqueda semantica: el backbone ModernBERT puede usarse como extractor de caracteristicas para indexar documentos juridicos y construir motores de recuperacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados declarados por el autor en el model-index (no verificados de forma independiente):
 
-El repositorio no incluye tabla de evaluacion, no declara metricas (exactitud, F1, AUC) ni compara con alternativas. No se dispone tampoco de informacion sobre el dataset de evaluacion empleado. Cualquier cifra de rendimiento publicada por terceros para la familia ModernBERT no es extrapolable directamente a este checkpoint, ya que se desconoce el ajuste realizado.
+| Release | Epocas | lambda_dt | doc_type accuracy (held-out) | subclass accuracy condicional | gate_met |
+|---|---:|---:|---:|---:|---|
+| m9a-local-20260927-014429 (Arm B, principal) | 3 | 0.65 | 0.9505 | 0.5831 | true |
+| m9a-local-gpu1-armA-1ep-20260927-025236 (Arm A, smoke) | 1 | 0.50 | 0.8638 | 0.4839 | false |
+
+Conjunto de test retenido: 323 documentos, ventanas de 8.192 tokens, nunca usado para entrenamiento, calibracion ni ajuste de umbrales. Las puertas de subclase del issue #112 no se cumplen para `contract` ni `correspondence` (2 de 4 superadas en la version principal).
 
 ## Requisitos de hardware
 
-- Huella de pesos: 149.014.272 parametros equivalen a aproximadamente 0,60 GB en fp32, 0,30 GB en fp16/bf16, 0,15 GB en int8 y unos 0,08 GB en 4 bits. El tamano del repositorio (0,6 GB) es consistente con pesos fp32.
-- VRAM estimada para inferencia: por debajo de 2 GB en fp32 incluyendo activaciones y overhead de runtime para lotes pequenos; por debajo de 1 GB en fp16. Son estimaciones de orden de magnitud, no medidas publicadas.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente (RTX 3060, RTX 4060, RTX 4090, T4, L4). En una RTX 4090 el modelo queda ampliamente sobredimensionado en memoria, por lo que el limite practico sera el throughput de lotes grandes, no la VRAM.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con 4 GB o mas, e incluso en iGPU con memoria compartida.
-- Ejecucion en CPU: si, es viable para inferencia por lotes o en linea con latencias de decenas de milisegundos por muestra, dependiendo del hardware.
-- Opciones de despliegue: `transformers` (via `AutoModelForSequenceClassification` o `AutoModel`) es la ruta mas directa; ONNX Runtime es adecuado para servir clasificacion en CPU con buena latencia; llama.cpp/GGUF y Ollama dependen de que exista soporte de conversion para la arquitectura y no estan confirmados para este checkpoint; vLLM y TGI estan orientados a modelos generativos y no son la via habitual para un encoder de clasificacion.
-- Latencia y throughput: no disponible. No hay mediciones publicadas para este checkpoint.
+- VRAM estimada para inferencia: aproximadamente 0,6-1 GB en bf16 (298 MB de backbone mas cabezas y activaciones); en fp32, alrededor de 1,2 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; A100, H100, L4, T4 o RTX 4090 son sobredimensionadas para este modelo.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (RTX 3060, RTX 4060, etc.) e incluso en CPU para volumenes moderados.
+- Opciones de despliegue: transformers, ONNX Runtime, text-embeddings-inference, endpoints compatibles; el autor recomienda cargar una revision fijada (nunca `main` flotante) en produccion.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-La comparativa se ofrece como referencia de categoria. Los datos de las alternativas proceden de su documentacion publica; los de este checkpoint son en su mayoria desconocidos, por lo que la comparacion solo puede hacerse a nivel de arquitectura y licencia, no de rendimiento.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| mailroom-modernbert-classifier | 149 M | No disponible (familia: 8.192) | No disponible | safetensors | No disponible |
-| ModernBERT-base (referencia de familia) | 149 M | 8.192 | Apache 2.0 | safetensors | Publicado en el articulo de ModernBERT |
-| DeBERTa-v3-base | ~184 M | 512 | MIT | safetensors | Publicado por Microsoft |
-| RoBERTa-base | ~125 M | 512 | MIT | safetensors | Publicado por Meta |
-| BERT-base-uncased | ~110 M | 512 | Apache 2.0 | safetensors, TF | Publicado por Google |
+| mailroom-modernbert-classifier | 149 M | 8.192 | Clasificacion jerarquica de documentos legales | Apache 2.0 | Hugging Face |
+| answerdotai/ModernBERT-base | 149 M | 8.192 | Encoder base (feature-extraction) | Apache 2.0 | Hugging Face |
+| BERT-base (Google) | 110 M | 512 | Encoder base | Apache 2.0 | Hugging Face |
+| Legal-BERT | 110 M | 512 | Dominio legal, encoder | Apache 2.0 | Hugging Face |
 
-Diferencias destacables frente a las alternativas: contexto potencialmente mucho mayor que BERT/RoBERTa/DeBERTa si se confirma la configuracion de 8.192 tokens, arquitectura mas moderna (RoPE, atencion alterna local/global, GeGLU) y mismo orden de magnitud de parametros. La desventaja critica es la ausencia de licencia declarada y de evaluacion publicada, frente a licencias permisivas claras en las alternativas.
+No se dispone de datos de benchmarks comparativos con alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: sin una licencia explicita no hay autorizacion de uso comercial. En la practica, el modelo no deberia usarse en produccion ni redistribuirse hasta aclarar este punto con el autor.
-- Sin tarjeta de modelo: no se documentan tarea, etiquetas, dataset, metricas ni limitaciones conocidas. Cualquier uso requiere una evaluacion propia completa.
-- Riesgo de sesgo y alucinacion: no evaluable sin datos de entrenamiento. Al ser un clasificador, el fallo tipico no es la alucinacion generativa sino la clasificacion erronea con alta confianza, especialmente en clases poco representadas.
-- Idiomas: desconocidos. No asumir soporte multilingue ni siquiera para ingles.
-- Contexto: no confirmado. Si el checkpoint se ha ajustado con secuencias cortas, la ventana efectiva puede ser muy inferior a los 8.192 tokens de la familia base.
-- Fechas inconsistentes: el repositorio figura creado y actualizado en septiembre de 2026, una fecha futura respecto a la publicacion habitual de modelos. Esto sugiere un error de metadatos de la plataforma o del autor y refuerza la necesidad de verificar la procedencia del checkpoint.
-- Adopcion practicamente nula: 1 descarga y 1 like implican que no hay validacion por parte de la comunidad ni casos de uso reportados.
-- Ausencia de informacion de seguridad: no hay indicacion de filtrado de datos, evaluaciones de robustez frente a entradas adversarias ni tratamiento de datos personales, algo relevante si se aplica a correo corporativo.
-- Riesgo de sobreajuste al dominio "mailroom": si el ajuste se hizo sobre un conjunto pequeno y especifico, la generalizacion a otros dominios o formatos de documento puede degradarse de forma significativa.
-- En la busqueda web no se ha encontrado ninguna fuente independiente que mencione este modelo; los resultados obtenidos eran irrelevantes (foros alemanes sobre seguros de automoviles).
+- Solo soporta ingles; no se declaran capacidades multilingues.
+- La precision de subclase condicional es baja (0.5831) y las puertas del issue #112 no se cumplen para `contract` y `correspondence`; el autor recomienda usar el clasificador LLM para las colas ambiguas de subclase.
+- La clase `unknown` es solo de inferencia y no se entrena, por lo que su comportamiento ante documentos fuera de distribucion depende de umbrales de calibracion.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si existe riesgo de clasificacion erronea en documentos atipicos o con estructura no vista.
+- Sesgos conocidos: no documentados en la informacion proporcionada; al entrenarse sobre un dataset juridico especifico, puede presentar sesgo de dominio hacia ese corpus.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda fijar la revision de produccion y validar el comportamiento en el dominio propio.
+- El modelo requiere cargar las cabezas personalizadas (`heads.pt`) ademas del backbone; no es un pipeline estandar de transformers sin el bundle `mailroom_ml`.
+- El repo ocupa 2,9 GB, lo que incluye artefactos de evaluacion y multiples revisiones; conviene descargar solo la revision fijada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Lucius-Morningstar/mailroom-modernbert-classifier
-- Paper de la familia ModernBERT (referencia de arquitectura, no vinculado al autor del checkpoint): https://arxiv.org/abs/2412.13663
-- Repositorio de referencia de la familia ModernBERT: https://github.com/AnswerDotAI/ModernBERT
-
-No se han encontrado en la busqueda web enlaces relevantes adicionales (papers, blogs, repositorios o demos) asociados especificamente a este checkpoint.
+- Modelo en Hugging Face: https://huggingface.co/Lucius-Morningstar/mailroom-modernbert-classifier
+- Revision principal: https://huggingface.co/Lucius-Morningstar/mailroom-modernbert-classifier/tree/m9a-local-20260927-014429
+- Revision smoke (Arm A): https://huggingface.co/Lucius-Morningstar/mailroom-modernbert-classifier/tree/m9a-local-gpu1-armA-1ep-20260927-025236
+- Informe de evaluacion principal: https://huggingface.co/Lucius-Morningstar/mailroom-modernbert-classifier/blob/main/eval_report_m9a-local-20260927-014429.json
+- Informe de evaluacion Arm A: https://huggingface.co/Lucius-Morningstar/mailroom-modernbert-classifier/blob/main/eval_report_m9a-local-gpu1-armA-1ep-20260927-025236.json
+- Dataset de entrenamiento: https://huggingface.co/datasets/Lucius-Morningstar/mailroom-modernbert-training
+- Modelo base: https://huggingface.co/answerdotai/ModernBERT-base
+- Informe M9a principal (repo): https://github.com/LLM-Mailroom-Services/mailroom-ml/blob/main/reports/M9a-REPORT-m9a-local-20260927-014429.md
+- Informe M9a Arm A (repo): https://github.com/LLM-Mailroom-Services/mailroom-ml/blob/main/reports/M9a-REPORT-m9a-local-gpu1-armA-1ep-20260927-025236.md
+- Comparativa Arm A vs Arm B: https://github.com/LLM-Mailroom-Services/mailroom-ml/blob/main/reports/M9a-COMPARE-ArmA-vs-ArmB-20260927.md

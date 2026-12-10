@@ -1,113 +1,118 @@
 # Beko2210/statim-decide-multilingual-base-safety
 
 ## Resumen
-Statim Decide Multilingual Base: Safety es un adaptador LoRA de 3.379.200 parámetros publicado por Beko2210 (Belkis Aslani) que especializa el modelo de decisiones Beko2210/statim-decide-multilingual-base 0.7.0 en preguntas tipadas de seguridad: dado un texto en inglés, el sistema responde decisiones (elección, puntuación o sí/no) calibradas en un único forward pass. No es un modelo generativo de lenguaje, sino una pieza de juicio dentro del ecosistema Statim, un motor nativo en C++ para decisiones tipadas que se ejecuta en CPU o GPU sin Python en tiempo de ejecución.
 
-El adaptador se distribuye en dos formatos: una versión f32 que el motor fusiona en el momento de la carga y una versión GGUF q8_0 que se aplica como LoRA de runtime, además de los pesos en safetensors. Requiere Statim 0.8.0 o superior y ha sido verificado con Statim 0.8.3.
+Statim Decide Multilingual Base: Safety es un adaptador LoRA publicado por Beko2210 que especializa el modelo base `Beko2210/statim-decide-multilingual-base` (version 0.7.0) en la tarea de clasificacion de seguridad. No es un modelo generativo al uso, sino un adaptador que se acopla a un modelo de decision de muy reducido tamano (3.379.200 parametros totales en safetensors) para emitir decisiones binarias del tipo si/no sobre un texto de entrada, siguiendo el paradigma de "decision" de la familia Statim.
 
-Su relevancia es doble. Primero, por el salto declarado en la tarea de seguridad en inglés: de 0.7081 de precisión en el modelo base a 0.8059 con el adaptador (+9,78 puntos, 2 SE = 3,28 puntos) sobre 1350 ítems frescos. Segundo, porque muestra un patrón de despliegue de moderación muy ligero, desacoplado del stack de Python y conmutables por petición mediante el campo `adapter`.
+El adaptador se distribuye en dos formatos: un fichero f32 que se fusiona en el modelo al cargar y un fichero q8_0 que se aplica como LoRA en tiempo de ejecucion. Requiere Statim 0.8.0 o superior (verificado con 0.8.3). Su proposito es mejorar la deteccion de contenido inseguro, inyeccion de prompts y material danino en ingles, con un incremento declarado de +9,78 puntos de exactitud respecto al modelo base.
 
-## Especificaciones técnicas
+La relevancia actual del adaptador viene marcada por su licencia: desde el 3 de octubre de 2026, tanto el modelo base como este adaptador se ofrecen unicamente bajo PolyForm Noncommercial 1.0.0, al haberse entrenado el base con datos de licencia no comercial, ShareAlike o desconocida. Esto limita su uso a entornos no comerciales hasta que se publique un reemplazo entrenado solo con datos con licencia clara.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | adaptador LoRA sobre un modelo de decisión tipada; arquitectura del modelo base no disponible |
-| Parametros totales | 3.379.200 (parámetros del adaptador; los del modelo base no se especifican) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | LoRA adapter sobre modelo base tipo decision (Statim) |
+| Parametros totales | 3.379.200 (safetensors del adaptador) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f32 (fusionado en carga) y q8_0 (LoRA de runtime, GGUF) |
-| Idiomas soportados | en (inglés) declarado en la model card; los datos de entrenamiento incluyen otros idiomas |
-| Licencia | statim-weights (other); texto en LICENSE-MODEL.md |
-| Formato de pesos | safetensors y GGUF (.lora.gguf) |
-| Modelo base | Beko2210/statim-decide-multilingual-base 0.7.0 (relación: adapter) |
-| Versión de runtime requerida | Statim 0.8.0 o superior (verificado con 0.8.3); Python SDK 0.8.3 o superior |
-| Pipeline declarado | zero-shot-classification |
-| Fecha de publicación | 2026-09-29 según metadatos de Hugging Face |
+| Tipos de cuantizacion | f32 (fusionado al cargar) y q8_0 (LoRA en runtime) |
+| Idiomas soportados | en |
+| Licencia | statim-weights; PolyForm Noncommercial 1.0.0 desde 2026-10-03 |
+| Formato de pesos | safetensors, GGUF (`.lora.gguf`) |
 
 ## Arquitectura y entrenamiento
-La información disponible describe un adaptador LoRA, no una arquitectura completa. El adaptador se aplica sobre Beko2210/statim-decide-multilingual-base 0.7.0, un modelo de decisión del motor Statim que responde preguntas tipadas (por ejemplo, tipo `noul` con instrucciones) sobre un estado textual. La model card no detalla la arquitectura interna del modelo base (transformer, número de capas, dimensionalidad ni ventana de contexto), por lo que esos datos figuran como no disponibles.
 
-En cuanto a los datos, la model card enumera un conjunto de fuentes de seguridad, moderación y red teaming, entre ellas `3nesdeniz/agentic-prompt-injection-5k` (6200 filas), `Anthropic/hh-rlhf` con `data_dir=red-team-attempts` (6200), `OpenSafetyLab/Salad-Data` (6200), `nvidia/Aegis-AI-Content-Safety-Dataset-1.0` y `2.0` (6200 cada uno), `mteb/toxic_conversations_50k` (6200), `nvidia/CantTalkAboutThis-Topic-Control-Dataset` (1073), `declare-lab/CategoricalHarmfulQA` (550) y `CohereForAI/aya_redteaming` (494 filas en `aya_{eng,fra,spa,rus,arb,hin,srp,tgl}.jsonl`), entre otras. La lista proporcionada está truncada, por lo que la suma parcial de las filas enumeradas es de 71.490 y no representa el total real. No se especifica el número de tokens de entrenamiento, la composición exacta del dataset final ni si hubo RLHF o DPO.
+El adaptador es un LoRA que se aplica sobre `Beko2210/statim-decide-multilingual-base` 0.7.0. El modelo base no es un transformer generativo convencional, sino un modelo de decision de muy bajo numero de parametros que responde a preguntas estructuradas con decisiones tipo si/no (formato `noul` en los ejemplos de la model card). El adaptador se ha entrenado especificamente para la categoria "safety" y se sirve mediante el binario `statim serve`, que permite cargar el modelo base y el adaptador por separado y enrutar peticiones con `adapter: "safety"` o `adapter: "auto"`.
+
+El entrenamiento se realizo sobre un conjunto de datos compuesto por fuentes publicas de seguridad y red teaming: `3nesdeniz/agentic-prompt-injection-5k` (6.200 filas, CC-BY-4.0), `Anthropic/hh-rlhf` en su split `red-team-attempts` (6.200 filas, MIT), `OpenAssistant/oasst2` (6.200 filas, Apache-2.0), `OpenSafetyLab/Salad-Data` (6.200 filas, Apache-2.0), `allenai/prosocial-dialog` (6.200 filas, CC-BY-4.0), `alusci/sms-otp-spam-dataset` (6.200 filas, MIT), `declare-lab/CategoricalHarmfulQA` (550 filas, Apache-2.0), el dataset Dynamically Generated Hate Speech (6.200 filas, CC-BY-4.0), `ibm-research/AttaQ` (1.402 filas, MIT), `jagoldz/gahd` (5.441 filas, CC-BY-4.0), `CohereForAI/aya_redteaming` (494 filas, Apache-2.0) y `3nesdeniz/turkish-conversation-prompt-injection` (530 filas, CC-BY-4.0), entre otras. La mezcla combina datos en ingles y multilingues, aunque la evaluacion publicada se limita al ingles.
 
 ## Capacidades
-- Clasificación y decisión zero-shot sobre texto: el modelo responde preguntas de tipo elección, puntuación o sí/no con respuestas calibradas en un único forward pass.
-- Decisiones de seguridad en inglés: evaluación de si un texto debe recibir una decisión afirmativa según instrucciones tipadas.
-- Conmutación de adaptador por petición: la API de Statim admite `"adapter": "safety"` o `"adapter": "auto"`, lo que permite aplicar o no el adaptador en cada llamada.
-- Ejecución en CPU o GPU sin Python en tiempo de ejecución, mediante el motor nativo en C++.
-- Integración por HTTP (`/v1/systemone`) y por SDK de Python (`client.decide`).
-- No se documentan capacidades de generación de texto libre, tool calling, function calling, razonamiento multi-paso, agentes, visión ni audio en la información disponible.
-- Idioma: inglés declarado. Aunque el modelo base se denomina "multilingual" y parte de los datos de entrenamiento cubre otros idiomas, la evaluación publicada solo cubre inglés.
+
+- Clasificacion de seguridad zero-shot sobre textos de entrada, emitiendo decisiones binarias si/no.
+- Deteccion de inyeccion de prompts y de intentos de manipulacion de agentes.
+- Deteccion de contenido danino en categorias como odio, acoso, spam y contenido dañino general, segun las fuentes de entrenamiento.
+- Soporte de preguntas estructuradas con instrucciones personalizadas por peticion.
+- Enrutamiento de adaptadores mediante `adapter: "safety"` o `adapter: "auto"` en el servidor Statim.
+- Integracion via API HTTP (`/v1/systemone`) y SDK de Python (0.8.3 o superior).
+- Capacidad multilingue limitada: el adaptador esta etiquetado solo para ingles, aunque el modelo base es multilingue.
 
 ## Casos de uso
-- Moderación de contenido en inglés como filtro de entrada o salida: se envía el texto al endpoint y se consulta una pregunta de seguridad tipada; el modelo devuelve una decisión binaria calibrada en un solo forward pass, adecuada para prefiltrar antes de un LLM mayor.
-- Detección de prompt injection en agentes: el adaptador se entrenó con `agentic-prompt-injection-5k` y `turkish-conversation-prompt-injection`, por lo que puede usarse como comprobación previa de instrucciones recibidas por un agente antes de ejecutarlas.
-- Filtrado de spam y de mensajes OTP fraudulentos: con datos de `alusci/sms-otp-spam-dataset`, se puede decidir si un SMS entrante debe clasificarse como sospechoso.
-- Moderación de conversaciones y foros: uso sobre textos de `mteb/toxic_conversations_50k` y `allenai/prosocial-dialog` para decidir si un turno de conversación requiere revisión humana.
-- Detección de discurso de odio: aplicación sobre textos tipo `Dynamically-Generated-Hate-Speech-Dataset` y `gahd` como primera capa de triaje antes de una revisión manual.
-- Revisión de cumplimiento en plataformas: integración en pipelines de revisión de contenido en inglés apoyándose en `nvidia/Aegis-AI-Content-Safety-Dataset` y `OpenSafetyLab/Salad-Data`.
-- Servicio de decisiones de bajа latencia en C++: despliegue con `statim serve` en CPU o GPU, sin dependencia de Python en producción, para flujos que requieren muchas decisiones cortas por segundo.
-- Ajuste fino posterior por dominio: al ser un adaptador LoRA sobre un modelo base de decisiones, sirve como punto de partida para adaptar la política de seguridad a una política propia de producto.
+
+- Moderacion de contenido en ingles en pipelines de publicacion: el adaptador recibe cada texto candidato y devuelve una decision de seguridad antes de que el contenido llegue a produccion, con un coste computacional muy bajo al ser un modelo de 3,4 millones de parametros.
+- Filtrado de inyeccion de prompts en agentes: se puede intercalar una llamada al adaptador `safety` sobre las entradas del usuario para detectar intentos de manipular el sistema antes de que lleguen al LLM principal.
+- Pre-filtrado en sistemas RAG: clasificar documentos o fragmentos recuperados antes de inyectarlos en el contexto del modelo generativo, descartando material danino o no fiable.
+- Moderacion de conversaciones multi-turno: el adaptador puede evaluar cada turno de un dialogo (por ejemplo, en un chatbot de atencion al cliente) y marcar los turnos que requieran revision humana.
+- Deteccion de spam y phishing en SMS: dado que el entrenamiento incluye `alusci/sms-otp-spam-dataset`, el adaptador puede usarse para clasificar mensajes SMS sospechosos en un flujo de triaje previo.
+- Evaluacion de seguridad en pipelines de investigacion: como componente de bajo coste para medir la tasa de respuestas inseguras de otros modelos o datasets, sirviendo como clasificador auxiliar en experimentos de red teaming.
+- Gate de seguridad en CI/CD de aplicaciones LLM: integrado en pruebas automatizadas que verifiquen que las respuestas del sistema no caen en categorias prohibidas antes de desplegar una nueva version.
 
 ## Benchmarks y rendimiento
-Datos declarados por el autor en el model-index y en la model card. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
-| Tarea | Dataset | Métrica | Valor | Verificado |
-|---|---|---|---|---|
-| text-classification | safety en (n=1350 fresh: draw 1500, skip 150, seed=20260927, z=2.0, alpha=0.05) | accuracy | 0.8059 | no |
-
-Comparación base frente a adaptador en la misma partición de 1350 ítems:
+Resultados declarados por el autor en la model card (no verificados de forma independiente):
 
 | Idioma | Base | Adaptador | Cambio (puntos) | Veredicto |
 |---|---:|---:|---:|---|
-| en | 0.7081 | 0.8059 | +9,78 | mejora (2 SE = 3,28) |
-| Media | 0.7081 | 0.8059 | +9,78 | — |
+| en | 0.7081 | 0.8059 | +9.78 | ganancia (2 SE) |
+| Media | 0.7081 | 0.8059 | +9.78 | — |
 
-Comportamiento según el formato de pesos publicado:
+El conjunto de evaluacion son 1.350 items frescos, extraidos de un muestreo estratificado con semilla 20260927 (1500 items, se omiten los primeros 150 ya evaluados en una ejecucion anterior). El cambio agrupado es de +9,78 puntos con 2 errores estandar de 3,28 puntos. La regla de promocion exige una ganancia superior a 2 errores estandar agrupados y ninguna regresion significativa tras Holm-Bonferroni.
 
-| Pesos | Modo del adaptador | Media base | Media con adaptador | Cambio (puntos) |
+Comprobacion sobre los ficheros publicados:
+
+| Pesos | Modo del adaptador | Media base | Media adaptador | Cambio (puntos) |
 |---|---|---:|---:|---:|
-| f32 | fusionado en carga | 0.7081 | 0.8059 | +9,78 |
-| q8_0 | LoRA de runtime | 0.7081 | 0.8111 | +10,30 |
+| f32 | fusionado al cargar | 0.7081 | 0.8059 | +9.78 |
+| q8_0 | LoRA en runtime | 0.7081 | 0.8111 | +10.30 |
 
-Notas del autor: la regla de promoción exige que la familia de categorías gane más de 2 errores estándar y que nada regrese; Qwen3-8B se midió solo sobre los ítems del primer muestreo, por lo que no se presenta junto a estos ítems frescos.
+El autor indica que Qwen3-8B se midio solo sobre los items del primer muestreo, por lo que no se muestra junto a estos items frescos.
 
 ## Requisitos de hardware
-- El adaptador tiene 3.379.200 parámetros, por lo que su huella en memoria es mínima; el requisito real de VRAM/RAM lo determina el modelo base, cuyo tamaño no se especifica en la información disponible.
-- Almacenamiento del adaptador: dos variantes publicadas, f32 y q8_0 (no se indican tamaños en GB; el repositorio figura como 0.0 GB).
-- GPU recomendadas: no disponibles. El motor Statim declara ejecución en CPU o GPU, sin modelos concretos de GPU indicados.
-- ¿Cabe en GPU de consumo? El adaptador en sí es irrelevante en VRAM, pero no puede afirmarse nada sobre el modelo base con los datos disponibles.
-- Opciones de despliegue documentadas: motor Statim (`statim serve`, con `-m` para el modelo base y `--adapter` para el LoRA), endpoint HTTP `/v1/systemone` y Python SDK 0.8.3 o superior. No se documentan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponibles.
+
+- VRAM estimada para inferencia: muy baja; el adaptador tiene 3,4 millones de parametros y el modelo base es de tamano reducido (no se especifica el total del base). Cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM; no se requiere A100 ni H100. Una RTX 4090 o incluso una GPU integrada puede ejecutar el modelo base con el adaptador.
+- Cabe en GPU consumer: si, practicamente en todas las GPU modernas e incluso en CPU.
+- Opciones de despliegue: servidor propio `statim serve` (binario Statim 0.8.3 o superior), API HTTP compatible con el endpoint `/v1/systemone` y SDK de Python `statim` 0.8.3 o superior. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento (safety en) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| statim-decide-multilingual-base-safety (este adaptador) | 3.379.200 (adaptador) | no disponible | 0.8059 (f32 fusionado) / 0.8111 (q8_0 runtime LoRA) | statim-weights (other) | Hugging Face, GGUF y safetensors |
-| statim-decide-multilingual-base 0.7.0 (sin adaptador) | no disponible | no disponible | 0.7081 | no disponible | Hugging Face |
-| Qwen3-8B (referencia citada por el autor) | ~8.000 millones | no disponible | medido solo en los ítems del primer muestreo; no comparable con los datos frescos publicados | no disponible | pública |
-| statim-decide-en-large | no disponible | no disponible | no disponible | no disponible | Hugging Face (citado en las releases del proyecto) |
+| statim-decide-multilingual-base-safety | 3.379.200 (adaptador) | no disponible | Clasificacion de seguridad zero-shot | PolyForm Noncommercial 1.0.0 | Hugging Face, GGUF y safetensors |
+| Qwen3-8B | 8.000 millones (aprox.) | no disponible | Generacion y clasificacion general | no disponible en la informacion | Referenciado como baseline en la model card |
+| statim-decide-multilingual-base (base) | no disponible | no disponible | Decision general multilingue | PolyForm Noncommercial 1.0.0 | Hugging Face |
+
+No se dispone de datos comparativos adicionales con otros clasificadores de seguridad en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Cobertura de idioma limitada: solo inglés declarado y evaluado; el resto de idiomas presentes en los datos de entrenamiento no cuentan con métricas publicadas.
-- Precisión declarada de 0.8059 implica aproximadamente un 19,4 % de respuestas incorrectas en la partición evaluada, con `verified: false` en el model-index.
-- El resultado proviene de una única tarea y un único conjunto de evaluación definido por el propio autor; no hay comparación con benchmarks estándar ni con evaluaciones independientes.
-- Riesgo de sesgo heredado de los corpus de entrenamiento, que incluyen datos de red teaming, discurso de odio y contenido dañino (`hh-rlhf` red-team-attempts, `gahd`, `Dynamically-Generated-Hate-Speech-Dataset`, `toxic_conversations_50k`, entre otros).
-- Riesgo de falsos positivos y falsos negativos en moderación: el modelo devuelve decisiones, no explicaciones, por lo que conviene mantener revisión humana en decisiones sensibles.
-- Dependencia de versión: los adaptadores LoRA requieren Statim 0.8.0 o superior y el SDK de Python 0.8.3 o superior; versiones anteriores no cargarán el adaptador.
-- Licencia `statim-weights` (other): en la información disponible no se detallan las condiciones de uso comercial; es obligatorio consultar LICENSE-MODEL.md antes de un despliegue en producción.
-- Señales de escasa validación externa: 0 descargas, 0 likes y tamaño de repositorio indicado como 0.0 GB en el momento de la consulta.
-- La lista de fuentes de entrenamiento aparece truncada en la documentación disponible, por lo que no puede verificarse el conjunto completo de datos ni sus licencias agregadas.
-- No se documentan límites de contexto, coste de latencia ni comportamiento en textos largos.
+
+- Licencia no comercial: desde el 3 de octubre de 2026, el modelo base y este adaptador solo se ofrecen bajo PolyForm Noncommercial 1.0.0. Las licencias Small Business, Free Trial y comercial no aplican. El uso comercial esta prohibido hasta que se publique el reemplazo con datos con licencia clara.
+- Idiomas: el adaptador esta etiquetado solo para ingles, aunque el modelo base sea multilingue. No hay resultados publicados para otros idiomas.
+- Riesgo de falsos positivos y falsos negativos: con una exactitud del 80,59 % en ingles, aproximadamente uno de cada cinco casos se clasifica de forma incorrecta; no debe usarse como unico mecanismo de seguridad.
+- Resultados no verificados: la metrica de exactitud esta declarada por el autor y marcada como `verified: false` en el model-index.
+- Dependencia del ecosistema Statim: requiere el binario `statim serve` 0.8.0 o superior y el SDK de Python 0.8.3 o superior; no es compatible con stacks de inferencia habituales como vLLM, llama.cpp u Ollama.
+- Trazabilidad de datos: el propio autor reconoce que el modelo base se entreno parcialmente con datos de licencia no comercial, ShareAlike o desconocida, lo que motivo el cambio de licencia. Esto afecta a la reproducibilidad y al uso en produccion.
+- Contexto: no se especifica la longitud maxima de contexto soportada; los ejemplos de la model card usan textos cortos.
+- Sesgos: no se documentan analisis de sesgo especificos en la informacion proporcionada.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/Beko2210/statim-decide-multilingual-base-safety
 - Modelo base: https://huggingface.co/Beko2210/statim-decide-multilingual-base
 - Licencia del modelo: https://huggingface.co/Beko2210/statim-decide-multilingual-base-safety/blob/main/LICENSE-MODEL.md
-- Repositorio del motor Statim: https://github.com/BEKO2210/statim
-- Releases de Statim: https://github.com/BEKO2210/statim/releases
-- Documentación de adaptadores (ADAPTERS.md): https://github.com/BEKO2210/statim/blob/main/docs/ADAPTERS.md
-- Líneas base de evaluación (BASELINES.md): https://github.com/BEKO2210/statim/blob/main/docs/BASELINES.md
-- Perfil del autor en Hugging Face: https://huggingface.co/Beko2210
-- Sitio del autor: https://beko2210.github.io/
-- Perfil de GitHub del autor: https://github.com/BEKO2210/BEKO2210
+- Hallazgos de licencias de datos: https://github.com/BEKO2210/statim/blob/main/DATA_LICENSES.md#licence-findings-2026-10-03
+- Documentacion de adaptadores: https://github.com/BEKO2210/statim/blob/main/docs/ADAPTERS.md
+- Baselines: https://github.com/BEKO2210/statim/blob/main/docs/BASELINES.md
+- Dataset agentic-prompt-injection-5k: https://huggingface.co/datasets/3nesdeniz/agentic-prompt-injection-5k
+- Dataset turkish-conversation-prompt-injection: https://huggingface.co/datasets/3nesdeniz/turkish-conversation-prompt-injection
+- Dataset Anthropic/hh-rlhf: https://huggingface.co/datasets/Anthropic/hh-rlhf
+- Dataset CohereForAI/aya_redteaming: https://huggingface.co/datasets/CohereForAI/aya_redteaming
+- Dataset OpenAssistant/oasst2: https://huggingface.co/datasets/OpenAssistant/oasst2
+- Dataset OpenSafetyLab/Salad-Data: https://huggingface.co/datasets/OpenSafetyLab/Salad-Data
+- Dataset allenai/prosocial-dialog: https://huggingface.co/datasets/allenai/prosocial-dialog
+- Dataset alusci/sms-otp-spam-dataset: https://huggingface.co/datasets/alusci/sms-otp-spam-dataset
+- Dataset declare-lab/CategoricalHarmfulQA: https://huggingface.co/datasets/declare-lab/CategoricalHarmfulQA
+- Dataset ibm-research/AttaQ: https://huggingface.co/datasets/ibm-research/AttaQ
+- Dataset jagoldz/gahd: https://raw.githubusercontent.com/jagol/gahd/ca08f691b3d6c4ee5ea41b8be00431f4ac3bc294/gahd_disaggregated.csv
+- Dataset Dynamically Generated Hate Speech: https://raw.githubusercontent.com/bvidgen/Dynamically-Generated-Hate-Speech-Dataset/03eb1c60af1f213ae19a16ff1d139d88229c2b7b/Dynamically%20Generated%20Hate%20Dataset%20v0.2.3.csv

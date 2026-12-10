@@ -2,105 +2,103 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-VAL-APEX-MicroPlus-V3-Abliterated-GGUF es una cuantizacion GGUF del modelo Qwen4-35B-A3B, publicada por el usuario IsValorum dentro de su serie VAL-APEX. Se trata de una version "abliterated" del modelo base, es decir, con las capas de rechazo (refusal) intervenidas quirurgicamente mediante la herramienta Heretic para reducir la tasa de negativas del modelo. La cuantizacion emplea los formatos IQ2_XS e IQ2_XXS con matrices de importancia (imatrix), lo que comprime el modelo hasta aproximadamente 9,87 GiB en su variante de un solo shard, frente a los 103,46 GiB del BF16 de referencia.
+Qwen4-35B-A3B VAL-APEX MicroPlus V3 Abliterated es una cuantizacion GGUF de muy baja precision del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario independiente IsValorum dentro de su serie VAL-APEX. El modelo base es un transformer de tipo mezcla de expertos (MoE) de Qwen, con 55.518.065.792 parametros totales segun los pesos en safetensors y 35B de parametros nominales en la nomenclatura del autor (A3B indica aproximadamente 3B de parametros activos por token). Esta version concreta aplica cuantizacion agresiva de 2 bits (iq2_xs e iq2_xxs) con imatrix, lo que reduce el peso del modelo a unos 9,94 GiB en su variante de un solo shard.
 
-El modelo base Qwen4-35B-A3B es un transformer de tipo mezcla de expertos (MoE) con vision (pipeline image-text-to-text), desarrollado por Qwen. El repositorio declara 55.518.065.792 parametros totales en safetensors, aunque el nombre comercial indica 35B, lo que sugiere que la cifra de safetensors incluye componentes adicionales o que la nomenclatura comercial no coincide exactamente con el conteo real. La relevancia de esta ficha radica en que permite ejecutar un modelo multimodal MoE de gran tamano en hardware de consumo mediante cuantizacion agresiva de 2 bits.
+El interes de esta ficha reside en dos intervenciones sobre el modelo original: por un lado, la cuantizacion extrema que permite ejecutar un MoE de gran tamano en hardware de consumo; por otro, la "abliteracion" mediante la herramienta Heretic, que modifica quirurgicamente ciertas proyecciones de atencion y MLP para reducir la tasa de rechazos (compliance de no rechazo en torno al 80%). El pipeline declarado es image-text-to-text, lo que sugiere capacidades multimodales heredadas del modelo base, aunque la model card no detalla el componente de vision.
 
-La licencia es Apache 2.0 y el modelo se distribuye unicamente en formato GGUF para llama.cpp y motores compatibles. El autor mantiene una familia completa de cuantizaciones (MiniPlus, NanoPlus, MicroPlus) en versiones base y abliterated, con enlaces cruzados en la model card.
+Es relevante ahora porque demuestra el estado del arte en tecnicas de cuantizacion de 2 bits aplicadas a arquitecturas MoE con atencion hibrida, y porque documenta de forma transparente el coste de la abliteracion en terminos de divergencia KL (0.1515). La licencia Apache 2.0 del modelo base se mantiene.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text), base Qwen4-35B-A3B |
-| Parametros totales | 55.518.065.792 (segun safetensors del repo); nombre comercial 35B-A3B |
-| Parametros activos | no disponible (el sufijo A3B sugiere ~3B activos, no confirmado en la informacion) |
+| Arquitectura | Transformer MoE con atencion hibrida (full attention y linear attention tipo DeltaNet), hiperconexiones (hc_*) y embeddings NGRAM/ple |
+| Parametros totales | 55.518.065.792 (55,5B) |
+| Parametros activos | A3B segun nomenclatura del autor (~3B activos por token); no disponible el desglose exacto |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ2_XS, IQ2_XXS (con imatrix); variantes de 1 shard (~9,87 GiB) y 2 shards (~20,60 GiB) |
+| Tipos de cuantizacion | iq2_xs, iq2_xxs (con imatrix) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos (MoE) con capacidad multimodal de entrada imagen-texto, segun el pipeline declarado (image-text-to-text). El nombre Qwen4-35B-A3B indica una arquitectura MoE con aproximadamente 35.000 millones de parametros totales y alrededor de 3.000 millones activos por token, aunque la cifra exacta de parametros activos no se detalla en la informacion disponible. Los tags del repositorio mencionan componentes como "ngram", "ple" y "apex-i", que apuntan a optimizaciones de decodificacion o atencion propias del modelo base, pero no se dispone de detalle tecnico sobre ellos.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 256 expertos enrutados, segun se deduce de la descripcion de la abliteracion ("all 256 routed experts"). Emplea una atencion hibrida que combina capas de atencion completa con capas de atencion lineal (linear_attn, con estados SSM tipo DeltaNet), ademas de hiperconexiones (hc_*) y embeddings NGRAM y ple. Esta mezcla busca reducir el coste computacional del contexto largo manteniendo capacidad expresiva.
 
-El proceso de cuantizacion lo realiza IsValorum con clusters de computo en la nube financiados por el propio autor, empleando matrices de importancia (imatrix) para preservar la calidad en regimenes de 2 bits. La variante abliterated se genera con la herramienta Heretic, que aplica un modificador residual conservador (MPOA) sobre el flujo residual en BF16 nativo. El alcance quirurgico reportado se concentra en `attn.o_proj` y `linear_attn.out_proj` con un pico de 2,07 (suelo de 1,07), mientras que `mlp.down_proj` recibe una intervencion mucho menor (0,01-0,06) y se mencionan los 256 expertos enrutados. No se dispone de informacion sobre el dataset de entrenamiento del modelo base ni sobre si hubo RLHF o DPO.
+Sobre el entrenamiento del modelo base no se aporta informacion en la fuente disponible: no se detallan el numero de tokens, la composicion del dataset ni si hubo RLHF o DPO. La intervencion de IsValorum consiste en una cuantizacion de 2 bits con matrices de importancia (imatrix) y en una abliteracion con la herramienta Heretic, que aplica un modificador residual conservador (MPOA) en precision BF16 nativa. El alcance quirurgico reportado afecta a attn.o_proj y linear_attn.out_proj con un pico de 2.07 (suelo 1.07), mientras que mlp.down_proj queda en 0.01-0.06; se preservan los 256 expertos enrutados, las hiperconexiones, los embeddings ple/NGRAM, los estados SSM de DeltaNet y los routers.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, segun el tag "conversational".
-- Procesamiento multimodal de entrada imagen-texto (pipeline image-text-to-text).
-- Razonamiento y generacion de codigo heredados del modelo base Qwen4 (no verificados en esta cuantizacion).
-- Soporte de function calling y agentes: el autor promociona su cliente V-Agent con servidores MCP, lo que sugiere compatibilidad con flujos de herramientas, aunque no se documenta explicitamente en la model card.
-- Capacidad multilingue: no disponible.
-- Modo thinking: no disponible en la informacion proporcionada.
-- Reduccion de rechazos (~80% de no-negativa practica) gracias a la abliteracion, lo que amplia el rango de peticiones que el modelo respondera sin negarse.
+- Generacion de texto conversacional, segun el tag "conversational" y el pipeline declarado.
+- Procesamiento image-text-to-text: el pipeline sugiere entrada de imagen y texto, aunque la model card no detalla el encoder visual.
+- Razonamiento multi-paso y uso de herramientas: la model card promociona el agente V-Agent con siete servidores MCP (ficheros, comandos, busqueda web, navegador autonomo, herramientas de escritorio, descargas HTTP y Hugging Face), lo que implica soporte de tool calling en el ecosistema del autor.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo de no rechazo: la abliteracion reduce los rechazos practicos en torno al 80% (20,0% de aciertos de palabras clave residuales frente al 75,0% de la linea base).
+- Ejecucion local en llama.cpp con backend CUDA, Vulkan o CPU, y en los motores propios del autor (Strata/PolyStrata, Strata Rust/RustingStrata y Project Maya).
 
 ## Casos de uso
 
-- Despliegue local en equipos con GPU de consumo: la variante de 1 shard (~9,87 GiB) permite cargar el modelo en GPUs con 12-16 GB de VRAM mediante llama.cpp, algo inviable con el BF16 de 103,46 GiB.
-- Asistente conversacional de escritorio: integrable en V-Agent (cliente del propio autor) para conversaciones multi-turno con herramientas locales (busqueda web, lectura de ficheros, comandos).
-- Procesamiento de imagenes y texto en local: al ser image-text-to-text, puede usarse para describir capturas, extraer informacion de documentos escaneados o responder preguntas sobre imagenes sin enviar datos a la nube.
-- Generacion de codigo en entornos aislados: util para autocompletado y explicacion de codigo en maquinas sin conexion, con la ventaja de la licencia Apache 2.0 para integracion en productos.
-- Experimentacion en investigacion sobre alineacion y refusal: la version abliterated con metricas de KL (0,1515) y tasa de no-negativa (~80%) sirve como objeto de estudio para analizar el comportamiento de rechazo en modelos MoE multimodales.
-- Prototipado de agentes con tool calling: combinado con los servidores MCP de V-Agent, permite montar pipelines de automatizacion (descargas, busqueda, ejecucion de comandos) sobre hardware modesto.
-- Evaluacion comparativa de cuantizaciones de 2 bits: util para medir la degradacion de calidad de IQ2_XS frente a IQ2_XXS y frente a las variantes MiniPlus y NanoPlus del mismo autor.
+- Despliegue de un MoE de 55B en una GPU de consumo: la variante MicroPlus V3 ocupa 9,94 GiB sin NGRAM, por lo que cabe en tarjetas de 12-16 GB y permite probar un modelo de gran tamano en estaciones de trabajo modestas.
+- Agente local de escritorio: integrado en V-Agent, el modelo puede orquestar los siete servidores MCP para leer ficheros, ejecutar comandos, buscar en DuckDuckGo o descargar modelos, con aprobaciones por accion y espacios de trabajo aislados.
+- Asistente conversacional sin filtros para investigacion: la abliteracion al 80% de no rechazo resulta util para estudiar comportamiento del modelo en dominios sensibles, siempre con las advertencias eticas correspondientes.
+- Prototipado rapido de pipelines multimodales: el pipeline image-text-to-text permite experimentar con entrada de imagen y texto antes de invertir en el modelo BF16 de 103,46 GiB.
+- Evaluacion de tecnicas de cuantizacion de 2 bits: util para investigadores que comparan iq2_xs e iq2_xxs con imatrix frente a cuantizaciones de 4 u 8 bits en arquitecturas MoE.
+- Educacion y divulgacion: la serie VAL-APEX documenta de forma transparente metricas de abliteracion (KL 0.1515, pico de atencion 2.07), lo que sirve para explicar el coste de modificar un modelo.
+- Inferencia en CPU o Vulkan: llama.cpp con backend CPU o Vulkan permite ejecutar el modelo en equipos sin GPU dedicada, a costa de latencia mayor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta metricas del proceso de abliteracion:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas del proceso de abliteracion, que se recogen a continuacion:
 
 | Metrica | Valor |
 |---|---|
-| Tasa de no-negativa (KeywordRate) | ~80% (20,0% de aciertos residuales frente a 75,0% de linea base) |
-| Divergencia KL | 0,1515 |
-| Pico de atencion (attn.o_proj / linear_attn.out_proj) | 2,07 (suelo 1,07) |
-| Intervencion en mlp.down_proj | 0,01-0,06 |
-
-No hay datos de MMLU, HumanEval, GSM8K ni de evaluaciones multimodales para esta cuantizacion.
+| No rechazo (KeywordRate) | ~80% (20,0% de aciertos residuales frente a 75,0% de linea base) |
+| Divergencia KL | 0.1515 |
+| Pico de atencion (attn.o_proj / linear_attn.out_proj) | 2.07 (suelo 1.07) |
+| Modificacion en mlp.down_proj | 0.01-0.06 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~9,87 GiB para la variante de 1 shard (IQ2) y ~20,60 GiB para la de 2 shards, sin contar el contexto KV cache.
-- GPU recomendadas: RTX 3090/4090 (24 GB) para la variante de 2 shards con contexto amplio; RTX 4070/4080 o GPUs de 12-16 GB para la de 1 shard; A100/H100 no son necesarias para esta cuantizacion.
-- Cabe en GPU de consumo: si, en GPUs con 12 GB o mas para la variante de 1 shard; la de 2 shards requiere 24 GB o reparto entre GPU y CPU.
-- Opciones de despliegue: llama.cpp (CUDA, Vulkan, CPU), V-Agent (motores llama.cpp, Strata/PolyStrata, Strata Rust y Project Maya), y cualquier runtime compatible con GGUF.
+- VRAM estimada: unos 9,94 GiB para MicroPlus V3 sin NGRAM; 20,67 GiB con NGRAM y 2 shards. La variante MiniPlus V3 ocupa 14,39 GiB (25,12 GiB con NGRAM) y NanoPlus V3 11,58 GiB (22,30 GiB con NGRAM).
+- Referencia BF16: 103,46 GiB, inviable en GPU de consumo.
+- GPU recomendadas: cualquier GPU con 12 GB o mas para MicroPlus V3 sin NGRAM (RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090, A100, H100). Con NGRAM se recomienda 24 GB o mas.
+- Cabe en GPU de consumo: si, en tarjetas de 12-16 GB con la variante MicroPlus V3 sin NGRAM.
+- Opciones de despliegue: llama.cpp (CUDA, Vulkan, CPU), motores Strata/PolyStrata y Strata Rust/RustingStrata, Project Maya opcional, y V-Agent como frontend de escritorio en Windows 10/11.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-VAL-APEX-MicroPlus-V3-Abliterated (este) | 55,5B (safetensors) / 35B-A3B comercial | no disponible | IQ2_XS/IQ2_XXS, ~9,87-20,60 GiB | Apache 2.0 | GGUF en HF |
-| Qwen4-35B-A3B-VAL-APEX-MicroPlus-V3 (base) | mismos | no disponible | IQ2, ~9,87-20,60 GiB | Apache 2.0 | GGUF en HF |
-| Qwen4-35B-A3B-VAL-APEX-NanoPlus-V3 | mismos | no disponible | ~11,40-22,13 GiB | Apache 2.0 | GGUF en HF |
-| Qwen4-35B-A3B-VAL-APEX-MiniPlus-V3 | mismos | no disponible | ~14,17-24,90 GiB | Apache 2.0 | GGUF en HF |
-| Qwen/Qwen4-35B-A3B (BF16 upstream) | mismos | no disponible | BF16, 103,46 GiB | Apache 2.0 | safetensors en HF |
+| Qwen4-35B-A3B VAL-APEX MicroPlus V3 Abliterated (este) | 55,5B totales, ~3B activos | no disponible | GGUF iq2_xs/iq2_xxs | Apache 2.0 | 9,94 GiB sin NGRAM; abliterado |
+| Qwen4-35B-A3B VAL-APEX MiniPlus V3 Abliterated | 55,5B totales | no disponible | GGUF | Apache 2.0 | 14,39 GiB sin NGRAM; misma abliteracion |
+| Qwen4-35B-A3B VAL-APEX NanoPlus V3 Abliterated | 55,5B totales | no disponible | GGUF | Apache 2.0 | 11,58 GiB sin NGRAM; misma abliteracion |
+| Qwen/Qwen4-35B-A3B (BF16) | 55,5B totales | no disponible | safetensors | Apache 2.0 | 103,46 GiB; sin abliterar |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes ni frente a modelos de otros fabricantes.
+No se dispone de datos de rendimiento comparado con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion IQ2_XS/IQ2_XXS es extremadamente agresiva (2 bits); cabe esperar degradacion de calidad, especialmente en razonamiento, matematicas y tareas multimodales finas, aunque no se cuantifica en la informacion disponible.
-- La abliteracion reduce los rechazos (~80% de no-negativa) pero puede aumentar la probabilidad de respuestas daninas, sesgadas o inapropiadas; no es recomendable en produccion orientada al publico sin filtros adicionales.
-- La divergencia KL de 0,1515 respecto al modelo base indica un cambio medible en la distribucion de salida, no una copia fiel.
-- Riesgo de alucinacion inherente al modelo base y potencialmente amplificado por la cuantizacion de 2 bits.
-- No se documentan los idiomas soportados; el comportamiento multilingue no esta verificado para esta cuantizacion.
-- No se especifica la longitud de contexto soportada; el uso de contextos largos con KV cache puede exceder la VRAM estimada.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre la calidad de la cuantizacion ni sobre el cumplimiento de las politicas del modelo base.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica escasa validacion por parte de la comunidad.
-- El modelo depende de llama.cpp y de la implementacion de IQ2 del proyecto; otros runtimes pueden no soportar estos formatos.
+- La cuantizacion de 2 bits (iq2_xs/iq2_xxs) degrada la calidad respecto al BF16; es esperable una perdida notable en tareas de razonamiento y codigo, aunque no se aportan mediciones.
+- La abliteracion reduce los rechazos en torno al 80%, lo que implica que el modelo puede generar contenido que el original rechazaria; requiere supervision y filtros adicionales en produccion.
+- La divergencia KL de 0.1515 indica un cambio medible en la distribucion de salida respecto al modelo base, con posible impacto en coherencia y fidelidad.
+- No se detallan los idiomas soportados ni la longitud de contexto; no se debe asumir cobertura multilingue ni ventanas largas sin verificacion.
+- El pipeline image-text-to-text sugiere vision, pero la model card no describe el encoder visual ni su comportamiento tras la cuantizacion de 2 bits.
+- Licencia Apache 2.0 permite uso comercial, pero la abliteracion puede incumplir politicas de uso aceptable de la plataforma o del proveedor original; revisar terminos antes de desplegar.
+- Riesgo de alucinacion no cuantificado; en un modelo de 2 bits y abliterado es recomendable validacion humana en dominios facticos.
+- El repo pesa 113,9 GB en total (incluye todas las variantes); descargar solo el shard necesario y verificar SHA-256.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-APEX-MicroPlus-V3-Abliterated-GGUF
-- Modelo base upstream: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante base MicroPlus V3: https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-APEX-MicroPlus-V3-GGUF
-- Variante MiniPlus V3 abliterated: https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-APEX-MiniPlus-V3-Abliterated-GGUF
-- Variante NanoPlus V3 abliterated: https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-APEX-NanoPlus-V3-Abliterated-GGUF
-- Variante BF16 abliterated: https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-Abliterated-BF16-GGUF
-- Cliente V-Agent (GitHub): https://github.com/IsValorum/V-Agent
-- Releases de V-Agent: https://github.com/IsValorum/V-Agent/releases/latest
-- Documentacion de arquitectura de V-Agent: https://github.com/IsValorum/V-Agent/blob/main/docs/ARCHITECTURE.md
-- Pagina de apoyo del autor: https://ko-fi.com/isvalorum
+- Hugging Face: https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-APEX-MicroPlus-V3-Abliterated-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Version BF16 abliterada: https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-Abliterated-BF16-GGUF
+- Variante MiniPlus V3 base: https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-APEX-MiniPlus-V3-GGUF
+- Variante MiniPlus V3 abliterada: https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-APEX-MiniPlus-V3-Abliterated-GGUF
+- Variante NanoPlus V3 base: https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-APEX-NanoPlus-V3-GGUF
+- Variante NanoPlus V3 abliterada: https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-APEX-NanoPlus-V3-Abliterated-GGUF
+- Variante MicroPlus V3 base: https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-APEX-MicroPlus-V3-GGUF
+- Agente V-Agent (repositorio): https://github.com/IsValorum/V-Agent
+- Arquitectura de V-Agent: https://github.com/IsValorum/V-Agent/blob/main/docs/ARCHITECTURE.md
+- Descargas de V-Agent: https://github.com/IsValorum/V-Agent/releases/latest
+- Apoyo al autor: https://ko-fi.com/isvalorum

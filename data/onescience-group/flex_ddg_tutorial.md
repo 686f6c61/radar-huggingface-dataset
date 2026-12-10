@@ -2,84 +2,92 @@
 
 ## Resumen
 
-Flex ddG es un flujo computacional basado en Rosetta para predecir el efecto de mutaciones en interfaces proteína-proteína y estimar el cambio en la energía libre de unión (ΔΔG). No es un modelo de red neuronal: utiliza la función de energía de Rosetta y el protocolo Backrub para muestrear conformaciones locales, reempaquetar cadenas laterales, minimizar la estructura y calcular energías de interfaz para el tipo silvestre y el mutante. El protocolo original fue desarrollado por el laboratorio de Kortemme (UCSF) y se publicó en 2018 en *J Phys Chem B* (DOI: 10.1021/acs.jpcb.7b11367). En Hugging Face aparece como un tutorial de OneScience-Group con licencia MIT para el repositorio, aunque la ejecución requiere una instalación separada de Rosetta bajo su propia licencia. Es relevante para ingeniería de proteínas, análisis de residuos hotspot y mutagénesis de saturación in silico, sin necesidad de GPU.
+Flex ddG es un *workflow* computacional basado en Rosetta para predecir el efecto de mutaciones en interfaces proteína-proteína, estimando el cambio en la energía libre de unión (ΔΔG de interfaz) antes y después de la mutación. No es un modelo neuronal con pesos entrenados: es un procedimiento que combina el protocolo Backrub de Rosetta para muestrear conformaciones locales de la cadena principal, seguido de repacking de cadenas laterales, minimización estructural y cálculo de energías de interfaz para el tipo salvaje y el mutante.
+
+Lo desarrolla el grupo OneScience y se distribuye como repositorio tutorial en Hugging Face bajo licencia MIT, aunque depende críticamente de Rosetta, cuyo binario `rosetta_scripts` debe instalarse por separado y cuya licencia es independiente (gratuita para uso académico, de pago para uso comercial). El repositorio incluye scripts de ejemplo, datos de entrada (complejo 1JTG) y utilidades para ejecutar el flujo completo.
+
+Su relevancia actual radica en que ofrece una alternativa determinista y físicamente fundamentada a los predictores neuronales de ΔΔG, útil para ingeniería de proteínas, análisis de *hotspots* de interfaz y cribado de mutaciones, con requisitos de hardware modestos (CPU, sin GPU).
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Flujo computacional basado en la función de energía de Rosetta y muestreo conformacional Backrub (no es una red neuronal) |
-| Parámetros totales | No disponible (no aplica; no tiene pesos de red neuronal) |
-| Parámetros activos | No disponible (no aplica; no es un modelo MoE) |
-| Longitud de contexto | No disponible (no aplica; no es un modelo de lenguaje) |
-| Tipos de cuantización | No disponible (no aplica; no hay pesos que cuantizar) |
-| Idiomas soportados | en, zh (idiomas de la documentación del repositorio; el flujo no procesa lenguaje) |
-| Licencia | MIT (para el repositorio tutorial); Rosetta requiere licencia separada de RosettaCommons |
-| Formato de pesos | No disponible (no aplica; no se distribuyen pesos; requiere Rosetta instalado) |
+| Arquitectura | Workflow basado en función de energía de Rosetta con muestreo conformacional (Backrub) y repacking de cadenas laterales; no es una red neuronal |
+| Parámetros totales | no disponible (no aplica: no hay pesos neuronales) |
+| Parámetros activos | no disponible (no aplica) |
+| Longitud de contexto | no disponible (no aplica) |
+| Tipos de cuantización | no disponible (no aplica) |
+| Idiomas soportados | en, zh (documentación) |
+| Licencia | MIT para el repositorio; Rosetta requiere licencia propia (comercial separada) |
+| Formato de pesos | no disponible (no hay pesos; entradas en PDB + resfile/mutfile) |
 
 ## Arquitectura y entrenamiento
 
-Flex ddG no se entrena en el sentido clásico de aprendizaje automático. Es un protocolo computacional que utiliza la función de energía de Rosetta y el algoritmo Backrub para muestrear conformaciones locales del esqueleto proteico. El flujo de trabajo toma como entrada un archivo PDB de un complejo proteico, información sobre las cadenas de la interfaz y un resfile de Rosetta que define las mutaciones. Para cada estado (tipo silvestre y mutante) se genera un conjunto de conformaciones mediante Backrub, se reempaquetan las cadenas laterales, se minimiza la estructura y se calculan las energías de interfaz. La diferencia entre ambos estados produce el valor de ΔΔG. No hay datos de entrenamiento ni tokens; el método se basa en principios fisicoquímicos y en el modelo de energía de Rosetta. El artículo de referencia es Barlow et al., 2018 (DOI: 10.1021/acs.jpcb.7b11367).
+Flex ddG no entrena ningún modelo. Su núcleo es un pipeline sobre la función de energía de Rosetta: parte de una estructura PDB de un complejo proteína-proteína, define la cadena móvil (`chains_to_move.txt`) y una lista de mutaciones en formato resfile (que debe comenzar obligatoriamente por `NATAA`, no `NATRO`). A continuación ejecuta muestreo Backrub para generar un ensamble de conformaciones locales de la cadena principal, realiza repacking y minimización de cadenas laterales, y calcula las energías de interfaz del tipo salvaje y del mutante para derivar el ΔΔG.
+
+La innovación metodológica está descrita en el artículo asociado (Barlow et al., *J. Phys. Chem. B*, 2018): el uso del ensamble Backrub reduce el sesgo de una única conformación rígida y mejora la correlación con datos experimentales frente a enfoques de minimización simple. El flujo oficial lanza múltiples instancias de Rosetta en paralelo mediante `multiprocessing`, con aproximadamente 2 GB de memoria por instancia, por lo que la concurrencia debe ajustarse a los núcleos y memoria disponibles. No hay datos de entrenamiento, RLHF ni DPO implicados.
 
 ## Capacidades
 
-- Predicción del efecto de mutaciones en interfaces proteína-proteína mediante el cálculo de ΔΔG.
-- Análisis de residuos hotspot en la interfaz, evaluando el impacto de sustituciones en la estabilidad de la unión.
-- Mutagénesis de saturación in silico: genera las 20 sustituciones de aminoácidos estándar en un sitio diana y calcula ΔΔG para cada una.
-- Ingeniería de proteínas y optimización de interfaz, para seleccionar mutaciones que puedan reforzar o debilitar interacciones.
-- Soporte de tool calling / function calling: no disponible (no es un modelo de lenguaje).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no es un LLM).
-- Capacidades multilingües: no aplica; los idiomas en y zh corresponden a la documentación del repositorio.
-- Capacidades especiales: no incluye visión, audio ni modo de pensamiento; es un flujo de cálculo científico por CPU.
+- Predicción del cambio de energía libre de unión (ΔΔG de interfaz) causado por mutaciones en complejos proteína-proteína.
+- Análisis de residuos *hotspot* de interfaz: evaluación del impacto de mutaciones en sitios concretos sobre la estabilidad de la unión.
+- Escaneo de mutagénesis de saturación en un sitio: generación de las 20 sustituciones de aminoácido estándar y cálculo de ΔΔG para cada una.
+- Ingeniería de proteínas y optimización de interfaces: cribado de mutaciones que refuercen o debiliten interacciones.
+- Extracción de estructuras PDB desde `struct.db3` mediante el ejecutable `score_jd2` de Rosetta.
+- Ejecución en CPU, sin necesidad de GPU/DCU; paralelizable por multiproceso.
+- Soporte de documentación en inglés y chino.
+- No dispone de tool calling, razonamiento multi-paso tipo agente ni capacidades multimodales.
 
 ## Casos de uso
 
-- Predicción de mutaciones en interfaces proteína-proteína: se usa para estimar cómo una mutación puntual altera la afinidad de unión, por ejemplo en el diseño de variantes de proteínas terapéuticas. El flujo requiere el PDB del complejo, la definición de las cadenas de la interfaz y un resfile con la mutación.
-- Análisis de residuos hotspot: permite identificar qué residuos de la interfaz contribuyen más a la energía de unión, orientando la mutagénesis experimental hacia posiciones críticas.
-- Mutagénesis de saturación de sitio único: genera todas las sustituciones posibles en un residuo diana y calcula ΔΔG para cada una, facilitando la selección de candidatos para validación en laboratorio.
-- Ingeniería de anticuerpos: optimización de la afinidad de un anticuerpo por su antígeno mediante mutaciones en la interfaz, eligiendo variantes con ΔΔG favorable antes de experimentos costosos.
-- Diseño de proteínas para terapia: identificación de mutaciones que debiliten interacciones patológicas (por ejemplo, en dianas oncogénicas) preservando la estructura global del complejo.
-- Screening previo a evolución dirigida: filtrado computacional de bibliotecas de mutantes para reducir el número de variantes a probar experimentalmente, ahorrando tiempo y recursos de laboratorio.
+- Predicción de ΔΔG en interfaces proteína-proteína: dado un complejo PDB y un resfile de mutaciones, el flujo devuelve la estimación de cambio de afinidad, adecuado para priorizar variantes antes de validación experimental.
+- Análisis de hotspots de unión: se mutan sistemáticamente residuos de la interfaz para identificar los que contribuyen más a la energía de unión, guiando el diseño de inhibidores o de mutantes de menor afinidad.
+- Escaneo de mutagénesis de saturación: el script `run_example_2_saturation.py` genera todas las sustituciones en un sitio y calcula ΔΔG para cada una, útil para mapas de tolerancia a mutación.
+- Ingeniería de anticuerpos y afinidad: evaluación de mutaciones en la interfaz antígeno-anticuerpo para seleccionar candidatos con mayor afinidad antes de expresarlos y medirlos.
+- Estabilización de complejos terapéuticos: cribado de mutaciones que refuercen la asociación de subunidades en proteínas multiméricas de interés farmacéutico.
+- Docencia y validación de pipelines: el repositorio incluye el ejemplo 1JTG con entradas completas, lo que permite verificar la instalación de Rosetta y el flujo completo antes de escalar a cálculos de producción.
+- Integración en entornos AI4S: ejecución desde el entorno online OneCode para prototipado rápido sin montar infraestructura local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye métricas de precisión, velocidad ni comparativas con otros métodos. La validación del protocolo se describe en el artículo original (DOI: 10.1021/acs.jpcb.7b11367), pero no se proporcionan valores numéricos en la documentación de Hugging Face ni en los resultados de la búsqueda web.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- No requiere GPU ni DCU: los cálculos centrales de Flex ddG son ejecutados por programas de Rosetta en CPU.
-- Cada instancia de Rosetta consume aproximadamente 2 GB de memoria RAM; el nivel de concurrencia debe ajustarse según el número de núcleos de CPU y la memoria disponible del nodo.
-- GPU recomendadas: no aplica; no se necesita aceleración gráfica.
-- ¿Cabe en GPU de consumo? No aplica; no utiliza GPU.
-- Opciones de despliegue: ejecución local con Python (scripts oficiales) y Rosetta instalado; también se puede utilizar el entorno OneCode de OneScience para programación AI4S. No se mencionan vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no disponible; no se han publicado mediciones en la información proporcionada.
+- GPU: no necesaria; el flujo estándar se ejecuta íntegramente en CPU mediante programas de Rosetta.
+- Memoria: aproximadamente 2 GB por instancia de Rosetta; el nivel de concurrencia debe fijarse según núcleos de CPU y memoria del nodo.
+- Almacenamiento: repositorio de 0.0 GB; el consumo real proviene de la instalación de Rosetta y de los ficheros de salida generados.
+- Dependencias: Rosetta instalado por separado, con al menos `rosetta_scripts` y `score_jd2` disponibles y sus rutas configuradas en los scripts.
+- Entorno: Python 3.11 con `onescience[bio]` (instalación vía pip con el índice de OneScience); soporte declarado para entorno DCU con DTK y Conda.
+- Despliegue: ejecución directa con `python scripts/run_example_1.py`; no aplica vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; dependen del tamaño del complejo, del número de mutaciones y del nivel de paralelismo configurado.
 
 ## Comparativa con modelos similares
 
-No se dispone de especificaciones de modelos comparables en la información proporcionada. Flex ddG pertenece a la familia de protocolos Rosetta para predicción de ΔΔG; existen alternativas como FoldX (fuerza empírica) o DeepDDG (red neuronal), pero no se han proporcionado datos de parámetros, contexto ni rendimiento para establecer una comparación cuantitativa. La siguiente tabla refleja la información disponible:
+| Herramienta | Enfoque | Requiere GPU | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Flex ddG | Rosetta + Backrub ensemble | No | MIT (repo) + licencia Rosetta | Hugging Face (OneScience-Group) |
+| Rosetta ddG_monomer | Rosetta, minimización simple | No | Licencia Rosetta | RosettaCommons |
+| Predictores neuronales de ΔΔG | Redes entrenadas con datos experimentales | Sí (habitualmente) | Variable | Repositorios académicos |
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Flex ddG (este) | Flujo Rosetta (energía + Backrub) | No aplica | No aplica | MIT (tutorial) + Rosetta (separada) | Hugging Face y GitHub |
-| FoldX | Fuerza empírica | No disponible | No aplica | No disponible | No disponible |
-| DeepDDG | Red neuronal | No disponible | No aplica | No disponible | No disponible |
+No se dispone de datos comparativos de rendimiento (correlación con ΔΔG experimental) en la información proporcionada para establecer una comparación cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA generativa: no procesa texto, no genera respuestas y no tiene pesos de red neuronal. El repositorio de Hugging Face tiene un tamaño de 0.0 GB, lo que confirma que no contiene pesos ni datasets.
-- Requiere Rosetta instalado por separado. La licencia MIT del tutorial no cubre Rosetta; el uso comercial requiere una licencia comercial de RosettaCommons, mientras que académicos y usuarios no comerciales pueden solicitar una licencia no comercial.
-- La precisión de los resultados depende de la calidad de la estructura de entrada (PDB), de la correcta definición de las cadenas de la interfaz y de la configuración del resfile. El propio README indica que el resfile debe comenzar con `NATAA`, no con `NATRO`.
-- Los parámetros por defecto del tutorial están pensados para verificación funcional rápida, no para cálculos científicos de producción. Es necesario ajustar los parámetros para estudios rigurosos.
-- El coste computacional puede ser elevado en CPU: cada instancia de Rosetta ocupa unos 2 GB de RAM y el flujo lanza múltiples instancias concurrentes mediante `multiprocessing`.
-- No se han publicado benchmarks en la información disponible; los resultados de ΔΔG deben validarse experimentalmente antes de su uso en contextos de decisión.
-- El README del repositorio muestra el comando `hf download OneScience-Group/flex_ddG`, mientras que el identificador real en Hugging Face es `OneScience-Group/flex_ddG_tutorial`. Esta discrepancia puede causar errores al descargar el paquete.
-- Limitaciones de idioma: la documentación está disponible en inglés y chino; no hay versión en español. El flujo en sí no tiene restricciones de idioma porque no procesa lenguaje.
+- No es un modelo de IA con pesos: no admite prompts, generación de texto ni inferencia neuronal; cualquier expectativa en ese sentido es incorrecta.
+- Dependencia obligatoria de Rosetta: sin `rosetta_scripts` instalado y con licencia válida, el flujo no funciona; la licencia MIT del repositorio no cubre Rosetta.
+- Uso comercial de Rosetta: requiere licencia comercial separada de RosettaCommons; la licencia académica no es válida para producción comercial.
+- El resfile debe comenzar por `NATAA`; sustituirlo por `NATRO` altera el comportamiento del repacking y invalida el flujo previsto.
+- Los parámetros por defecto de los ejemplos están pensados para verificación funcional rápida, no para cálculos científicos de producción.
+- Precisión limitada por la física de la función de energía de Rosetta: puede desviarse en mutaciones que induzcan cambios conformacionales grandes, cambios de plegamiento o efectos de solvente no capturados por el ensamble Backrub.
+- Requiere estructuras PDB de calidad: una estructura de partida deficiente (resolución baja, huecos, ligandos mal modelados) degrada las predicciones.
+- Consumo de memoria y tiempo escalable con el número de mutaciones y el tamaño del ensamble; no apto para cribados masivos sin planificación de recursos.
+- Documentación solo en inglés y chino; no hay material oficial en castellano.
+- Repositorio con muy baja adopción (20 descargas, 0 likes) en el momento de la consulta: menor soporte comunitario y menos validación independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OneScience-Group/flex_ddG_tutorial
-- GitHub (Kortemme-Lab): https://github.com/Kortemme-Lab/flex_ddG_tutorial
-- GitHub (fork YumizSui): https://github.com/YumizSui/flex_ddG
-- Artículo original: https://doi.org/10.1021/acs.jpcb.7b11367
-- RosettaCommons (licencia e instalación): https://www.rosettacommons.org/software
-- Entorno OneCode: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home
+- Repositorio en Hugging Face: https://huggingface.co/OneScience-Group/flex_ddG_tutorial
+- Artículo de referencia (Flex ddG, J. Phys. Chem. B): https://doi.org/10.1021/acs.jpcb.7b11367
+- Software y licencias de Rosetta: https://www.rosettacommons.org/software
+- Entorno online OneCode para AI4S: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home

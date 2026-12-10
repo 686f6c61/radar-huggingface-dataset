@@ -2,50 +2,49 @@
 
 ## Resumen
 
-Inkling-2-Mini-pi-adapted-abliterated-GGUF es una cuantizacion estatica en formato GGUF del modelo base Inkling-2-Mini-pi-adapted-abliterated, publicado por el usuario mradermacher. Se trata de un modelo de lenguaje de pequeno tamano (318.256.128 parametros, aproximadamente 318 millones) que ha sido sometido a un proceso de "abliteration", una tecnica de modificacion de pesos orientada a eliminar los mecanismos de rechazo alineados del modelo original. La adaptacion "pi" hace referencia a un ajuste fino adicional sobre el modelo base.
+Inkling-2-Mini-pi-adapted-abliterated-GGUF es una distribucion de cuantizaciones GGUF del modelo prithivMLmods/Inkling-2-Mini-pi-adapted-abliterated, preparada por mradermacher. Se trata de una variante "abliterated" (decensored) del modelo base Inkling-2-Mini, orientada a eliminar los mecanismos de rechazo del modelo original. El modelo cuenta con aproximadamente 26.070 millones de parametros totales segun los pesos en safetensors y se distribuye bajo licencia Apache 2.0.
 
-El modelo se distribuye exclusivamente en formato GGUF cuantizado, lo que lo hace directamente consumible por herramientas de inferencia local como llama.cpp u Ollama. Con un tamano de repositorio de 1.0 GB y un conjunto de cuantizaciones que abarca desde Q2_K hasta Q8_0, esta pensado para ejecucion en hardware de consumo, incluso en equipos con recursos limitados.
+El repositorio incluye cuantizaciones estaticas en multiples niveles (desde Q2_K hasta Q8_0, ademas de IQ4_XS) y ficheros mmproj para el componente multimodal, lo que permite desplegar el modelo en hardware de consumo mediante llama.cpp u Ollama. La model card del autor de las cuantizaciones es escueta y no documenta arquitectura interna, datos de entrenamiento ni resultados de benchmarks.
 
-La relevancia de esta ficha es limitada en terminos de documentacion: el autor no proporciona model card descriptiva, pipeline, licencia ni idiomas soportados. Se trata de un artefacto de cuantizacion derivado, no de un modelo original con documentacion tecnica propia, por lo que muchos parametros deben marcarse como no disponibles.
+La relevancia de esta ficha radica en que permite evaluar rapidamente una variante sin censura de un modelo Mixture-of-Experts con capacidades multimodales y soporte de agentes, aunque la informacion tecnica publicada por el cuantizador es limitada y no sustituye a la model card del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (transformer, inferido por el formato GGUF y el tamano) |
-| Parametros totales | 318.256.128 |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | MoE (mixture of experts), segun tags del repositorio; detalles internos no disponibles |
+| Parametros totales | 26.070.385.152 (26,07 B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; mmproj en Q8_0 y f16 |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo original. Por el tamano (318 millones de parametros) y el formato de distribucion (GGUF con cuantizaciones K-quant e IQ4_XS), se trata con alta probabilidad de un transformer decoder-only de escala pequena, pero el autor de la cuantizacion no documenta la arquitectura, el numero de capas, las dimensiones ocultas ni el mecanismo de atencion.
+El modelo base es un MoE (mixture of experts) con capacidades multimodales, segun las etiquetas del repositorio que incluyen "moe", "multimodal", "multi-token-prediction" y "speculative-decoding". Los tags tambien mencionan tecnicas de entrenamiento como TRL, GRPO, async-GRPO y LoRA, lo que sugiere un ajuste fino con refuerzo sobre el modelo original. El dataset de referencia citado es harness-hub/UltraTerminal.
 
-Respecto al entrenamiento, la model card unicamente indica que estos pesos son cuantizaciones estaticas del modelo prithivMLmods/Inkling-2-Mini-pi-adapted-abliterated. No se detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO. El sufijo "abliterated" indica que el modelo ha pasado por un proceso de abliteration, que tipicamente consiste en identificar la direccion en el espacio de activaciones asociada al rechazo y proyectarla fuera de los pesos, de modo que el modelo deja de negarse a responder ciertas peticiones. El sufijo "pi-adapted" sugiere un ajuste fino adicional, pero su naturaleza no esta documentada.
+La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset, la configuracion de expertos ni el proceso exacto de abliteration aplicado. El sufijo "pi-adapted" sugiere una adaptacion para el harness o framework "pi" mencionado en los tags. No se dispone de datos sobre innovaciones tecnicas adicionales (atencion lineal, decodificacion especulativa implementada, etc.) mas alla de las etiquetas.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva basica, condicionada por la arquitectura subyacente no documentada.
-- Razonamiento y conocimiento general limitados por el tamano del modelo (318 millones de parametros).
-- Capacidad de seguir instrucciones presumiblemente presente, dado el proceso de ajuste fino implicito en "adapted", aunque no verificable con la informacion disponible.
-- Comportamiento "abliterated": se espera una reduccion de los rechazos ante peticiones que el modelo original declinaria, si bien el alcance exacto no esta documentado.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto conversacional en ingles.
+- Capacidades multimodales (vision) segun los tags y los ficheros mmproj incluidos.
+- Razonamiento multi-paso y soporte de agentes (tags "agents", "harbor", "harness-adapter").
+- Tool calling / function calling segun tags "text-generation-inference" y "endpoints_compatible".
+- Decodificacion especulativa y multi-token prediction (segun tags).
+- Modo "abliterated" / "uncensored": el modelo ha sido modificado para reducir rechazos.
+- Soporte de cuantizacion mixta ("mixed-precision").
 
 ## Casos de uso
 
-- Experimentacion con tecnicas de abliteration: el modelo permite estudiar en local como la modificacion de pesos afecta al comportamiento de rechazo en un modelo pequeno, comparando las distintas cuantizaciones disponibles.
-- Inferencia en hardware muy limitado: con 318 millones de parametros y cuantizaciones desde Q2_K, puede ejecutarse en CPU o en GPUs de gama baja para pruebas de concepto de generacion de texto.
-- Pruebas de pipelines GGUF: sirve como modelo de juguete para validar integraciones con llama.cpp, Ollama u otros runners antes de desplegar modelos mayores.
-- Investigacion sobre seguridad y alineacion: al ser un modelo abliterated, es util para estudiar los limites de las tecnicas de rechazo y su robustez frente a modificaciones de pesos.
-- Generacion de texto creativo de baja exigencia: tareas de completado o redaccion breve donde la calidad del modelo grande no es critica y prima la ejecucion local.
-- Benchmarking de cuantizaciones: las doce variantes publicadas permiten medir el impacto de la cuantizacion en calidad y velocidad sobre un mismo modelo base.
+- Despliegue local en estaciones de trabajo con GPU de consumo: las cuantizaciones Q4_K_M (17,6 GB) permiten ejecutar el modelo en GPUs con 24 GB de VRAM mediante llama.cpp u Ollama.
+- Experimentacion con agentes autonomos: los tags de "agents", "harness-adapter" y "harbor" indican que el modelo esta adaptado para integrarse en frameworks de agentes y ejecutar tareas multi-paso.
+- Procesamiento de documentos con imagenes: el componente mmproj permite pasar imagenes junto al texto para tareas de extraccion o descripcion, siempre que se use el fichero mmproj correspondiente.
+- Investigacion sobre alineacion y seguridad: al ser una variante abliterated, es util para estudiar el comportamiento de modelos sin mecanismos de rechazo en entornos controlados.
+- Generacion de codigo asistida: el tag "UltraTerminal" del dataset sugiere entrenamiento en tareas de terminal y codigo, aunque no hay benchmarks que lo confirmen.
+- Prototipado rapido de asistentes conversacionales en ingles: el formato GGUF y la compatibilidad con TGI/endpoints facilitan la integracion en pipelines existentes.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +52,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en cuantizaciones Q2_K y Q3_K_S; en torno a 1 GB en Q8_0; aproximadamente 0,7 GB en f16 (318 millones de parametros a 16 bits).
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; tambien viable en CPU.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna (GTX 1050, RTX 3050, RTX 4090, etc.) e incluso en placas integradas con memoria compartida.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF.
-- Latencia y throughput: no disponibles; por el tamano, se espera una velocidad alta en CPU y muy alta en GPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: aproximadamente 11 GB (Q2_K), 16-18 GB (Q4_K_S / Q4_K_M), 24-28 GB (Q6_K / Q8_0), mas el fichero mmproj (0,4-0,7 GB) si se usa vision.
+- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M con margen ajustado; A100 40/80 GB o H100 para Q6_K/Q8_0 y contexto largo.
+- Cabe en GPU de consumo: si, en RTX 3090/4090 (24 GB) con cuantizaciones Q4 o inferiores; en GPUs de 16 GB solo Q2_K/Q3_K_S con riesgo de desbordamiento.
+- Opciones de despliegue: llama.cpp, Ollama, text-generation-inference (tags del repo), endpoints compatibles.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Inkling-2-Mini-pi-adapted-abliterated-GGUF | 318 M | no disponible | no disponible | GGUF |
-| Qwen2.5-0.5B-Instruct | 494 M | 32 768 | Apache 2.0 | safetensors, GGUF |
-| SmolLM2-360M-Instruct | 362 M | 8 192 | Apache 2.0 | safetensors, GGUF |
-| Gemma-2-270M | 270 M | 8 192 | Gemma Terms | safetensors, GGUF |
-
-La comparativa es orientativa: los modelos alternativos cuentan con documentacion publica, benchmarks y licencias claras, mientras que el modelo de esta ficha carece de esa informacion. En tamano, se situa en la misma liga que SmolLM2-360M y Gemma-2-270M.
+No disponible: la informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card descriptiva: no hay informacion sobre arquitectura, datos de entrenamiento, licencia ni idiomas.
-- Licencia no disponible: no se puede garantizar el uso comercial ni la redistribucion; el modelo base podria tener restricciones no declaradas.
-- El proceso de abliteration elimina o reduce los rechazos de seguridad, lo que aumenta el riesgo de generar contenido danino, sesgado o inapropiado sin filtros.
-- Riesgo elevado de alucinacion: con 318 millones de parametros, la fiabilidad factual es baja.
-- Capacidad de razonamiento, codigo y matematicas muy limitada por el tamano.
-- Sin datos de benchmarks: no es posible evaluar su calidad frente a alternativas.
-- Contexto maximo desconocido: no se puede planificar su uso en tareas de contexto largo.
-- Repositorio sin descargas ni likes: no hay evidencia de validacion por parte de la comunidad.
-- Fecha de creacion futura (2026-12-06) en los metadatos, lo que resulta anomalo y sugiere posibles errores en la publicacion.
+- La variante "abliterated" elimina o reduce los rechazos del modelo, lo que aumenta el riesgo de generar contenido inapropiado, ofensivo o danino; no se recomienda su uso en produccion orientada al publico sin filtros adicionales.
+- Riesgo de alucinacion no cuantificado; no hay benchmarks publicados.
+- Solo se declara soporte de ingles; el rendimiento en castellano no esta verificado.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y sus adaptaciones pueden tener condiciones adicionales no documentadas en esta ficha.
+- La model card del cuantizador no documenta arquitectura, contexto ni datos de entrenamiento; la informacion es insuficiente para garantias de produccion.
+- El repositorio ocupa 190,5 GB; la descarga de todas las cuantizaciones es costosa en disco.
+- No se dispone de informacion sobre sesgos conocidos ni evaluaciones de seguridad.
 
 ## Enlaces
 
-- Hugging Face (cuantizacion GGUF): https://huggingface.co/mradermacher/Inkling-2-Mini-pi-adapted-abliterated-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/Inkling-2-Mini-pi-adapted-abliterated-GGUF
 - Modelo base: https://huggingface.co/prithivMLmods/Inkling-2-Mini-pi-adapted-abliterated
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Inkling-2-Mini-pi-adapted-abliterated-i1-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Inkling-2-Mini-pi-adapted-abliterated-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

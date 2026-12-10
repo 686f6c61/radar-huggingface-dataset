@@ -2,63 +2,55 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-2.88bpw-Weave es una cuantizacion vectorial de alta fidelidad del modelo multimodal Qwen4-35B-A3B (Qwen), publicada por el usuario Grawnch bajo el codec propietario Weave WV-v6.5. El objetivo declarado es conseguir que los pesos activos del modelo (14,04 GiB) quepan de forma 100% residente en una GPU de consumo con 16 GB de VRAM, manteniendo un contexto largo y margen para la cache KV. Se trata, por tanto, de una version comprimida orientada a despliegue local, no de un modelo nuevo.
+Qwen4-35B-A3B-2.88bpw-Weave es una cuantización vectorial de alta fidelidad del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario Grawnch bajo el esquema propietario Weave (WV-v6.5). El objetivo declarado es conseguir que un modelo MoE de gran tamano (56,82B parametros totales, de los cuales 20,5B corresponden a una tabla de embeddings n-grama por capa) quepa de forma 100% residente en una GPU de consumo con 16 GB de VRAM (14,04 GiB de pesos), manteniendo una fidelidad de distribucion cercana al modelo BF16 original.
 
-El modelo base es un Mixture-of-Experts multimodal con 56,82B parametros totales (incluyendo una tabla de embeddings N-gram PLE de 20,5B, una torre de vision de 27 bloques y una capa MTP nativa) y 32,21B de parametros en el bloque MoE enrutado. La cuantizacion combina codecs VQ4096/VQ8, 4B38, SWZ8_G32 y BF16 selectivo segun el componente, y aplica un proceso de post-entrenamiento cuantizado (PTQ) en multiples etapas seguido de una co-destilacion STE global contra logits del profesor en BF16 puro.
+La cuantizacion combina varios codecs: VQ4096/VQ8 con geometria ortogonal exacta (FWHT-2048/512), SWZ8_G32 a 8,5 bpw para componentes densos y de vision, y una tabla PLE (Per-Layer Embedding) de 20,50B parametros cuantizada a 4,5 bpw que se mantiene fuera de la VRAM (en SSD o RAM del host via mmap). El checkpoint incluye torre de vision de 27 bloques ViT y una capa MTP nativa para decodificacion especulativa.
 
-La relevancia actual radica en que permite ejecutar un MoE multimodal de ~35B activos en hardware de consumo (RTX 4090, 4080, etc.) con una degradacion de perplejidad medida de -0,27 puntos respecto al profesor BF16 en la validacion ciega, y con un KLD combinado de 0,1035 en el conjunto de 4 dominios. El repositorio ocupa 49,3 GB e incluye los pesos repackados en safetensors, con la tabla PLE situada en SSD/CPU mmap para no consumir VRAM.
+Es relevante porque demuestra que tecnicas de cuantizacion vectorial con destilacion end-to-end pueden llevar modelos multimodales MoE de decenas de miles de millones de parametros a GPUs consumer, con un KLD combinado de 0,10353 frente al profesor BF16 y un 88,67% de acuerdo Top-1 en una evaluacion ciega de 49.120 tokens. La model card advierte de que este checkpoint ha sido superado por una version WV-v6.6 (2.87bpw) y se conserva por reproducibilidad de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (bloques GDN + QSA, torre de vision ViT de 27 bloques, capa MTP nativa) |
-| Parametros totales | 56,82B (incluye PLE de 20,5B, torre de vision y MTP) |
-| Parametros activos | 32,21B en el bloque MoE enrutado (40 capas x 256 expertos) |
+| Arquitectura | MoE transformer con capas GDN (Gated DeltaNet) y QSA, torre de vision ViT de 27 bloques, 1 capa MTP nativa |
+| Parametros totales | 56,82B (incluye 20,5B de tabla PLE n-grama, 32,21B de MoE enrutado y ~0,51B de embed_tokens) |
+| Parametros activos | 35B (denominacion del modelo base A3B; activos por token segun nombre del modelo, no disponible el desglose exacto) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Weave WV-v6.5: VQ4096/VQ8, 4B38, SWZ8_G32, BF16 selectivo; variantes PLE-Q4_0 y PLE-Q8_0 |
+| Tipos de cuantizacion | Weave WV-v6.5: VQ4096/VQ8 (GU), VQ4096 (DN), WV6_4B38 (4,375 bpw), SWZ8_G32 (8,5 bpw), PLE q4_0 (4,5 bpw) y q8_0; media MoE 2,883 bpw |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (GGUF en tags) |
+| Formato de pesos | safetensors (repo GGUF-tagged, pero los pesos descritos son safetensors repackeados) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un MoE multimodal con 40 capas y 256 expertos enrutados, complementado por un nucleo denso compuesto por 30 capas GDN, 10 capas QSA, expertos compartidos y `lm_head`. Incluye una torre de vision de 27 bloques ViT con merger, una tabla de embeddings N-gram PLE de 20,5B parametros repartida en 128 shards, y una capa MTP (multi-token prediction) nativa de una capa. El bloque MoE se cuantiza con un esquema desacoplado GU/DN: las capas L00-L11 usan VQ4096/VQ8 en GU y VQ4096 en DN a 64h; L12-L23 a 64h; L24-L31 a 80h con 4B38/VQ4096; y L32-L39 a 128h con 4B38/VQ4096, resultando en 2,582 bpw en GU y 3,485 bpw en DN (media 2,883 bpw), mas una SVD Rank-8 Top-32 sobre `down_proj`.
+El modelo base es un transformer MoE con 40 capas de mezcla dispersa (40L x 256E, 32,21B parametros enrutados) y un nucleo denso compuesto por 30 capas GDN, 10 capas QSA, SharedExp y lm_head. La cuantizacion Weave aplica un esquema de precision mixta: las capas L00-L11 y L12-L23 usan GU a 64h con VQ4096/VQ8 y DN 100% VQ4096; las capas L24-L31 y L32-L39 escalan a 80h y 128h GU respectivamente con DN 4B38/VQ4096, mas una SVD Rank-8 sobre Top-32. El nucleo denso usa WV6_4B38 en in_proj_qkv/z de GDN y SWZ8_G32 sin perdida en out_proj, QSA, SharedExp y lm_head, con mHC, routers, norms e indexers en BF16.
 
-El proceso de cuantizacion combina un PTQ multi-etapa en bucle cerrado (reweighting de kernel estacionario de Mercer, cirugia de router Kimi, asignacion Knapsack por ganancia marginal, GPTQ Mahalanobis, BM-SDP, WhH 8x5 sub-2-bit, MBCD2 sin sincronizacion y SVD Rank-8 rotada) con una co-destilacion STE global de una sola etapa sobre las 40 capas (`Arm B3 v3-STE`), que congela mHC, RMSNorm y PLE y entrena LoRA Rank-32 en todas las proyecciones QSA/GDN y Rank-64 en `lm_head` durante 1 epoca (524K tokens sin fuga) contra logits Top-128 del profesor BF16. El gap de repack verificacion in-memory vs on-disk es de 1,80e-06 KLD.
+El proceso de cuantizacion es un PTQ multi-etapa en bucle cerrado que incluye reweighting de kernel estacionario de Mercer, cirugia de router Kimi en held-out, asignacion Knapsack de tiers por ganancia marginal, GPTQ de Mahalanobis, BM-SDP, WhH 8x5 sub-2-bit, MBCD2 sin sincronizacion y SVD Rank-8 FP16 en dominio rotado sobre down_proj. Posteriormente se aplica una co-destilacion global E2E de una sola etapa (Arm B3 v3-STE) sobre las 40 capas, con LoRA Rank-32 en todas las proyecciones QSA/GDN y Rank-64 en lm_head, entrenada durante 1,00 epoca (524K tokens sin fuga) contra logits Top-128 del profesor BF16 puro, con mHC, RMSNorm y PLE congelados. La verificacion de repack en disco reporta una brecha de 1,80e-06 KLD frente al calculo en memoria.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Razonamiento y matematicas (evaluado en GSM8K-Test, MATH-500 y AIME 2025).
-- Generacion de codigo (evaluado en HumanEval y MBPP-Test).
-- Vision multimodal: la torre de vision se preserva a 8,5 bpw (SWZ8_G32) con coseno E2E de 0,99965 y smoke check VQA superado.
-- Prediccion multi-token nativa via capa MTP.
-- Capacidades de agente y razonamiento multi-paso heredadas del modelo base (no verificadas de forma independiente en la informacion disponible).
+- Generacion de texto conversacional multi-turno (tag `conversational`).
+- Razonamiento matematico: 28/30 en AIME 2025 segun la model card del checkpoint sucesor WV-v6.6, referencia valida para este esquema.
+- Generacion y comprension de codigo (evaluado en HumanEval/MBPP-Test con KLD de 0,0339 en la variante Ultra).
+- Vision multimodal: torre ViT de 27 bloques con cos E2E de 0,99965 frente al original, verificada con smoke test de VQA (100 tokens visuales, logits finitos, respuestas coherentes).
+- Decodificacion especulativa mediante capa MTP nativa de 1 capa.
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Modo thinking: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible explicitamente, aunque el modo xhigh mencionado en benchmarks sugiere modos de razonamiento extendido.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Despliegue local en GPU de consumo de 16 GB: el objetivo principal de la cuantizacion es mantener los 14,04 GiB de pesos activos en VRAM con margen para cache KV, permitiendo ejecutar un MoE de ~35B activos en una RTX 4090 o similar sin offloading de pesos activos.
-- Asistente de codigo en estacion de trabajo: con HumanEval/MBPP evaluados y KLD de 0,0668 en el dominio de codigo (variante 16GB), es adecuado para autocompletado y generacion en IDE con contexto largo.
-- Razonamiento matematico asistido: los dominios GSM8K-Test y MATH-500 muestran KLD de 0,0949 en la variante 16GB y 0,0505 en la variante Ultra, suficiente para tutoria o resolucion de problemas paso a paso.
-- Analisis de documentos con imagenes: la torre de vision a 8,5 bpw permite tareas VQA y extraccion de informacion de capturas, diagramas o formularios, con la tabla PLE en SSD para no consumir VRAM.
-- Servicio de inferencia en servidor con multiples GPUs: la variante Ultra (18,49 GiB, PLE-Q8_0) ofrece mejor fidelidad (KLD 0,05069, Top-1 91,95%) y puede servirse con `wv-serve` o runtimes compatibles con endpoints.
-- Experimentacion e investigacion en cuantizacion: el repositorio documenta con detalle el pipeline PTQ, los codecs y las metricas ciegas, siendo util como referencia reproducible para estudiar cuantizacion sub-3-bit en MoE multimodales.
-- Prototipado de agentes multimodales en hardware modesto: la combinacion de vision, contexto largo y bajo footprint permite iterar en local antes de escalar a despliegues mayores.
+- Despliegue local de un MoE multimodal en GPU consumer de 16 GB: el checkpoint esta disenado para caber al 100% en VRAM (14,04 GiB de pesos) con margen para KV-cache, permitiendo inferencia de un modelo de 56,82B totales en una RTX 4080/4090 o similar.
+- Asistente de codigo en estacion de trabajo: con KLD de 0,0339 en dominio Code y soporte de contexto largo, es adecuado para autocompletado, refactorizacion y generacion de tests en un IDE local sin depender de la nube.
+- Razonamiento matematico asistido: los 28/30 en AIME 2025 (variante sucesora) lo hacen viable para tutoria de matematicas, verificacion de demostraciones y resolucion de problemas de competicion en modo de razonamiento extendido.
+- Procesamiento de documentos con vision: la torre ViT permite extraer informacion de facturas, formularios e imagenes escaneadas en pipelines on-premise, manteniendo los datos en la maquina local.
+- Servicio de atencion al cliente autoalojado: el caracter conversacional y la licencia Apache 2.0 permiten integrarlo en productos comerciales sin restricciones de uso, con la tabla PLE en SSD para no consumir RAM del host.
+- Investigacion en cuantizacion: el checkpoint sirve como referencia reproducible de la tecnica Weave WV-v6.5, con metricas KLD, Top-1 y PPL documentadas frente al profesor BF16, util para comparar nuevos esquemas de compresion.
+- Experimentacion con decodificacion especulativa: la capa MTP nativa permite medir aceleraciones de throughput en entornos controlados con `wv-serve` v1.5.11 o superior.
 
 ## Benchmarks y rendimiento
 
-Validacion ciega sobre `All_Val_32768` (16 x 2048 tokens disjuntos de WT2-Test y C4-Val) contra logits del profesor BF16 puro:
-
-| Etapa | KLD | PPL estudiante | PPL profesor BF16 | Delta PPL | Top-1 |
-|---|---:|---:|---:|---:|---:|
-| WV-v6.5 PTQ (antes de Arm B3) | 0,11848 | 8,3803 | 8,2908 | +0,0895 | 86,09% |
-| Post Arm B3 v3-STE (repack final) | 0,10781 | 8,0243 | 8,2908 | -0,2665 | 86,61% |
-
-Evaluacion ciega en 4 dominios (49.120 tokens puntuados) contra BF16 puro:
+Evaluacion ciega de 49.120 tokens en 4 dominios (WikiText-2 Test, C4-Val, GSM8K-Test/MATH-500, HumanEval/MBPP-Test) frente a logits BF16 puros:
 
 | Modelo / cuantizacion | VRAM | KLD combinado | Top-1 | WT2 KLD | C4 KLD | Math KLD | Code KLD |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -66,44 +58,53 @@ Evaluacion ciega en 4 dominios (49.120 tokens puntuados) contra BF16 puro:
 | UD-Q3_K_XL (IQ4_NL / Q8_0) | 18,87 GiB | 0,05116 / 0,04952 | 91,54% / 91,77% | 0,0675 | 0,0431 | 0,0480 | 0,0376 |
 | WV-v6.5-Ultra (PLE-Q8_0) | 18,49 GiB | 0,05069 | 91,95% | 0,0674 | 0,0424 | 0,0505 | 0,0339 |
 | UD-IQ2_S (IQ4_NL / Q8_0) | 13,90 GiB | 0,11390 / 0,11346 | 87,94% / 87,77% | 0,1500 | 0,1011 | 0,0950 | 0,0861 |
-| WV-v6.5-16GB (PLE-Q4_0 / Q8_0) | 13,96 GiB | 0,10353 / 0,10210 | 88,67% / 88,48% | 0,1395 | 0,0903 | 0,0949 | 0,0668 / 0,0630 |
-| UD-IQ2_XXS (IQ4_NL / Q8_0) | 11,90 GiB | 0,16706 / 0,16606 | 84,94% / 85,02% | 0,2208 | 0,1536 | 0,1343 | 0,1193 |
-| WV-v6.5-12GB (PLE-Q4_0 / Q8_0) | 11,70 GiB | 0,17299 / 0,17217 | 85,14% / 85,26% | 0,2335 | 0,1572 | 0,1405 | 0,1160 / 0,1134 |
+| WV-v6.5-16GB (PLE-Q4_0 / Q8_0) | 13,96 GiB | 0,10353 / 0,10210 | 88,67% / 88,4% | — | — | — | — |
 
-Evaluacion AIME 2025 (MathArena, 30 problemas, `xhigh`) mediante `wv-serve` (wv_runtime v1.5.9, 1x RTX PRO 6000 Blackwell): los resultados se truncan en la model card y no estan disponibles en la informacion proporcionada.
+Validacion ciega All_Val_32768 (16 x 2048 tokens disjuntos):
+
+| Etapa | KLD | PPL estudiante | PPL profesor BF16 | Delta PPL | Top-1 |
+|---|---:|---:|---:|---:|---:|
+| WV-v6.5 PTQ (BEFORE_ARM_B3) | 0,11848 | 8,3803 | 8,2908 | +0,0895 | 86,09% |
+| Post Full-40L Arm B3 v3-STE | 0,10781 | 8,0243 | 8,2908 | -0,2665 | 86,61% |
+
+Brecha de verificacion de repack: 1,80e-06 KLD. Checkpoint sucesor WV-v6.6 (2,87 bpw): KLD 0,09248 (PLE-Q4_0) / 0,09123 (PLE-Q8_0), Top-1 89,44%, 28/30 en AIME 2025.
 
 ## Requisitos de hardware
 
-- VRAM de pesos: 14,04 GiB (variante 16GB con PLE-Q4_0) o 18,49 GiB (variante Ultra con PLE-Q8_0); la tabla PLE (10,73 GiB) reside en SSD/CPU mmap y no consume VRAM.
-- GPU recomendadas: RTX 4090 (24 GB), RTX 4080 (16 GB), RTX PRO 6000 Blackwell (usada en la validacion AIME), A100/H100 para despliegues de mayor concurrencia.
-- Cabe en GPU de consumo de 16 GB con margen para cache KV; la variante 12GB (11,70 GiB) apunta a GPUs de 12 GB.
-- Opciones de despliegue: `wv-serve` (wv_runtime v1.5.9, usado en las evaluaciones), runtimes compatibles con endpoints; otros backends como vLLM, llama.cpp u Ollama no estan confirmados en la informacion disponible.
-- Almacenamiento: repositorio de 49,3 GB; se recomienda SSD/NVMe por el acceso O_DIRECT a la tabla PLE. En HDD se recomienda precargar PLE en RAM si hay >= 24 GiB (Q4_0) o >= 36 GiB (Q8_0) disponibles.
-- Latencia/throughput: la model card indica < 1-3% de sobrecarga TPS por acceso a PLE en SSD y penalizaciones de 40-80 ms/token en HDD sin precarga; cifras absolutas de throughput no disponibles.
+- VRAM de pesos: 14,04 GiB (100% GPU-resident de pesos activos), disenado para caber en 16 GB con margen para KV-cache de contexto largo.
+- Tabla PLE: 10,73 GiB adicionales que NO ocupan VRAM; se sirven desde SSD/NVMe con O_DIRECT o desde RAM del host via UVA.
+- GPU consumer: cabe en RTX 4080, RTX 4090, RTX 5080/5090 y cualquier GPU con 16 GB o mas. El tag `sm120` sugiere soporte especifico para arquitectura Blackwell.
+- GPU profesional: A100, H100, H200 sin problema, aunque el diseno esta optimizado para el caso consumer.
+- RAM del host: con PLE en disco basta con menos de 1 GiB de cache LRU caliente; con PLE en RAM se recomiendan 24 GiB (q4_0) o 36 GiB (q8_0). En hosts con HDD se recomienda precargar PLE en RAM para evitar stalls de 40-80 ms/token.
+- Despliegue: runtime propietario `wv-serve` v1.5.11+, con soporte de `--embed-in-ram`. Compatibilidad con llama.cpp, vLLM, Ollama o TGI: no disponible en la informacion proporcionada.
+- Throughput: la carga de PLE desde SSD introduce una sobrecarga declarada de menos del 1-3% en TPS. Latencia absoluta: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | VRAM | KLD combinado | Top-1 | Licencia | Disponibilidad |
-|---|---:|---:|---:|---|---|
-| WV-v6.5-16GB (este) | 13,96 GiB | 0,10353 | 88,67% | apache-2.0 | Hugging Face |
-| WV-v6.5-Ultra (misma familia) | 18,49 GiB | 0,05069 | 91,95% | apache-2.0 | Hugging Face |
-| UD-IQ2_S | 13,90 GiB | 0,11390 | 87,94% | no disponible | no disponible |
-| UD-Q3_K_XL | 18,87 GiB | 0,05116 | 91,54% | no disponible | no disponible |
-| RadixArk NVFP4 | 25,32 GiB | 0,07762 | 90,24% | no disponible | no disponible |
+| Modelo | Parametros | Contexto | KLD combinado | Top-1 | Licencia |
+|---|---|---|---:|---:|---|
+| WV-v6.5-16GB (este) | 56,82B totales | no disponible | 0,10353 | 88,67% | Apache 2.0 |
+| WV-v6.5-Ultra | 56,82B totales | no disponible | 0,05069 | 91,95% | Apache 2.0 |
+| UD-Q3_K_XL | 56,82B totales | no disponible | 0,05116 | 91,54% | Apache 2.0 |
+| UD-IQ2_S | 56,82B totales | no disponible | 0,11390 | 87,94% | Apache 2.0 |
+| RadixArk NVFP4 | 56,82B totales | no disponible | 0,07762 | 90,24% | Apache 2.0 |
+
+Todas las alternativas son cuantizaciones del mismo modelo base Qwen/Qwen4-35B-A3B, por lo que la comparacion se centra en fidelidad frente al profesor BF16 y en el coste de VRAM. WV-v6.5-16GB ocupa 13,96 GiB frente a los 18,87 GiB de UD-Q3_K_XL o los 25,32 GiB de RadixArk NVFP4, con una fidelidad intermedia entre UD-IQ2_S y UD-Q3_K_XL.
 
 ## Limitaciones y advertencias
 
-- Es una cuantizacion sub-3-bit del bloque MoE: la fidelidad es buena pero no identica al BF16; el KLD combinado de la variante 16GB (0,1035) duplica el de la variante Ultra (0,0507).
-- La tabla PLE en SSD introduce dependencia de almacenamiento rapido; en HDD sin precarga se documentan penalizaciones de 40-80 ms/token.
-- La model card no documenta sesgos, tasas de alucinacion ni evaluaciones de seguridad; deben asumirse los del modelo base Qwen4-35B-A3B.
-- Idiomas soportados no disponibles; no se puede confirmar cobertura multilingue mas alla de la del modelo base.
-- Longitud de contexto no disponible en la informacion proporcionada.
-- El codec Weave WV-v6.5 es propietario y requiere `wv-serve`/`wv_runtime`; la compatibilidad con otros backends no esta confirmada.
-- La licencia apache-2.0 aplica segun la model card, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B antes de uso comercial.
-- El repositorio tiene 421 descargas y 0 likes, con validacion limitada a la propia model card del autor; los resultados AIME 2025 estan truncados y no son verificables.
+- Checkpoint marcado como superado (superseded) por WV-v6.6; se conserva solo por reproducibilidad historica de benchmarks. Para uso nuevo se recomienda el sucesor.
+- Requiere el runtime propietario `wv-serve` v1.5.11+; no hay evidencia de compatibilidad con llama.cpp, vLLM, Ollama o TGI, lo que limita la portabilidad.
+- La tabla PLE (10,73 GiB) depende de almacenamiento SSD/NVMe o de RAM del host; en discos HDD o hosts con poca RAM aparecen stalls de 40-80 ms/token.
+- Riesgo de alucinacion: no cuantificado en la model card; aplican los sesgos del modelo base Qwen4-35B-A3B.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Idiomas soportados: no disponibles; no se puede garantizar calidad fuera del ingles y chino sin validacion propia.
+- Longitud de contexto maxima: no disponible; el margen de KV-cache depende del resto de la VRAM libre tras los 14,04 GiB de pesos.
+- La licencia Apache 2.0 permite uso comercial, pero el esquema de cuantizacion Weave y el runtime `wv-serve` son desarrollos del autor; conviene revisar terminos de uso del runtime antes de produccion.
+- Verificar en produccion el comportamiento multimodal con imagenes de alta resolucion, ya que el smoke test documentado usa solo 100 tokens visuales.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Grawnch/Qwen4-35B-A3B-2.88bpw-Weave
+- Modelo en Hugging Face: https://huggingface.co/Grawnch/Qwen4-35B-A3B-2.88bpw-Weave
+- Checkpoint sucesor WV-v6.6: https://huggingface.co/Grawnch/Qwen4-35B-A3B-2.87bpw-Weave
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Benchmark AIME 2025 (MathArena): https://huggingface.co/datasets/MathArena/aime_2025

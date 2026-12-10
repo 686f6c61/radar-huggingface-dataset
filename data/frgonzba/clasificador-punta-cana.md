@@ -2,99 +2,103 @@
 
 ## Resumen
 
-`clasificador-punta-cana` es un modelo de clasificación de texto en castellano obtenido mediante fine-tuning supervisado del modelo base `mrm8488/electricidad-base-discriminator`, un transformer de tipo ELECTRA preentrenado en espanol. Lo publica el usuario frgonzba en Hugging Face y esta pensado para una tarea concreta de clasificacion binaria o multiclase relacionada con el fenomeno de la "punta cana", si bien la model card no documenta la taxonomia exacta de etiquetas ni el dataset de entrenamiento utilizado.
+El clasificador punta-cana es un modelo de clasificación de texto en castellano desarrollado por el usuario frgonzba como parte de una asignación práctica de un modulo de posgrado de machine learning. Se trata de un ajuste fino del modelo Electricidad-base-discriminator, una arquitectura ELECTRA preentrenada en castellano, sobre un corpus de 34.561 reseñas de hoteles de Punta Cana. El modelo resuelve una tarea de análisis de sentimiento multiclase: predecir la puntuación (de 1 a 5 estrellas) asociada a una experiencia hotelera a partir del texto de la reseña.
 
-El modelo cuenta con 109.854.725 parametros (unos 110 millones), lo que lo situa en la gama de modelos compactos tipo BERT-base, adecuados para inferencia en CPU o GPU de consumo con latencia baja. El repositorio ocupa 0.4 GB en formato safetensors y es compatible con la libreria transformers y con endpoints de inferencia estandar.
+Con 109,85 millones de parámetros, el modelo se sitúa en la categoría de modelos base compactos, adecuados para despliegue en infraestructura modesta. Su relevancia es fundamentalmente didáctica y experimental: demuestra el flujo completo de transfer learning sobre un modelo ELECTRA en castellano para una tarea de clasificación de secuencias con cinco clases. No obstante, la propia model card advierte de limitaciones metodológicas importantes (desbalanceo severo de clases, posible solapamiento entre entrenamiento y evaluación, y uso del conjunto de evaluación durante el entrenamiento) que impiden considerarlo listo para producción.
 
-Su relevancia es limitada fuera del nicho para el que fue entrenado: se trata de un modelo de investigacion o uso interno, sin licencia declarada, sin idiomas documentados y con una model card generada automaticamente por el Trainer de Hugging Face que deja multiples apartados como "More information needed". Aun asi, resulta un ejemplo representativo del flujo de fine-tuning de ELECTRA en espanol para tareas de clasificacion especificas.
+La licencia no está declarada en la información disponible, y el modelo acumula 21 descargas desde su publicación, lo que refleja un uso marginal dentro del ecosistema. Es, en definitiva, un artefacto académico útil como referencia de fine-tuning de ELECTRA en castellano, pero no una herramienta validada para aplicaciones reales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ELECTRA (transformer encoder con discriminador estilo BERT) |
+| Arquitectura | ELECTRA (transformer encoder, discriminador) |
 | Parametros totales | 109.854.725 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base ELECTRA suele usar 512 tokens, pero no se declara en la model card) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; admite cuantizacion dinamica estandar de PyTorch, no documentada por el autor) |
-| Idiomas soportados | no disponible (el modelo base es de espanol, pero el autor no lo declara) |
+| Longitud de contexto | no disponible (tokenizer con truncación; valor máximo no especificado) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32/fp16; cuantización no declarada) |
+| Idiomas soportados | castellano (es) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Pipeline | text-classification |
+| Tarea | clasificación de secuencias (5 clases) |
+| Numero de clases | 5 (LABEL_0 a LABEL_4, equivalentes a 1-5 estrellas) |
 | Modelo base | mrm8488/electricidad-base-discriminator |
-| Tamano del repositorio | 0.4 GB |
-| Libreria | transformers 5.26.0 (entrenado), PyTorch 2.14.1+cu130 |
+| Dataset de entrenamiento | beltrewilton/punta-cana-spanish-reviews (34.561 reseñas) |
+| Tamano del repositorio | 0,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de `mrm8488/electricidad-base-discriminator`, un ELECTRA base entrenado en espanol. ELECTRA emplea un esquema de preentrenamiento con discriminador y generador: el generador reemplaza tokens y el discriminador aprende a detectar cuales han sido sustituidos, lo que produce representaciones mas eficientes por token que el enmascaramiento clasico de BERT. El resultado es un encoder de 12 capas y ~110 M de parametros, apropiado para tareas de clasificacion y extraccion de caracteristicas.
+El modelo parte de Electricidad-base-discriminator, un ELECTRA en castellano que emplea un esquema de preentrenamiento con discriminador (detección de tokens reemplazados) en lugar del enmascaramiento clásico de BERT. Sobre esta base se añade una cabeza de clasificación de secuencias con cinco salidas y se ajusta mediante entrenamiento supervisado estándar. No se aplicaron técnicas de RLHF ni DPO; es un fine-tuning puramente supervisado con pérdida de entropía cruzada.
 
-El entrenamiento se realizo con el Trainer de Hugging Face sobre un dataset no documentado ("unknown dataset" segun la model card). Los hiperparametros declarados son: learning rate 5e-05, batch size de 64 en entrenamiento y evaluacion, semilla 42, optimizador AdamW con betas (0.9, 0.999) y epsilon 1e-08, scheduler lineal y 3 epocas. El entrenamiento consta de 1215 pasos (405 por epoca). No se especifica si hubo aumentacion de datos, balanceo de clases ni validacion cruzada.
+El entrenamiento se realizó en Google Colab con aceleración GPU, durante 3 épocas, con learning rate 5e-05, batch size 64, optimizador AdamW con betas (0,9; 0,999) y scheduler lineal. El dataset se dividió aleatoriamente en 25.920 ejemplos de entrenamiento y 8.641 de evaluación. La distribución de clases en entrenamiento está fuertemente desbalanceada: 978 ejemplos de 1 estrella, 664 de 2, 1.249 de 3, 2.924 de 4 y 20.105 de 5 estrellas (77,57 % del total). No se aplicaron técnicas de balanceo, ponderación de clases ni oversampling. Se identificaron 935 ocurrencias de textos de reseña idénticos en el conjunto de entrenamiento, que se conservaron. La precisión en evaluación alcanzó su máximo en la segunda época (84,05 %) y descendió ligeramente en la tercera (83,95 %), con una pérdida de validación que aumentó de 0,4301 a 0,4427, indicio de sobreajuste leve.
 
 ## Capacidades
 
-- Clasificacion de texto: el modelo devuelve etiquetas de clasificacion para secuencias de entrada, segun la tarea para la que fue ajustado.
-- Fine-tuning supervisado sobre un corpus no documentado, probablemente de dominio especifico (el nombre sugiere un fenomeno oceanografico o meteorologico).
-- No soporta generacion de texto: es un encoder discriminativo, no un modelo causal.
-- No dispone de tool calling ni function calling.
-- No esta disenado para razonamiento multi-paso ni uso como agente.
-- Capacidades multilingues: no declaradas; el modelo base es de espanol, por lo que se espera un rendimiento muy inferior en otros idiomas.
-- No incluye modo thinking, vision ni audio.
+- Clasificación de sentimiento multiclase en castellano sobre reseñas hoteleras, con cinco etiquetas (1 a 5 estrellas).
+- Predicción de la puntuación asociada a una experiencia a partir del texto libre de la reseña.
+- Análisis de opiniones subjetivas con matices (aunque con dificultad declarada para distinguir categorías adyacentes).
+- No soporta tool calling ni function calling: es un modelo encoder de clasificación, no generativo.
+- No soporta agentes ni razonamiento multi-paso.
+- No dispone de modo thinking, visión ni audio.
+- Capacidad multilingüe limitada al castellano (entrenado y evaluado únicamente en español).
+- Salida directa de logits por clase, apta para umbralización o extracción de probabilidades.
 
 ## Casos de uso
 
-- Clasificacion de documentos o noticias relacionadas con el fenomeno de la punta cana: el modelo puede etiquetar textos de entrada en funcion de la categoria aprendida, siempre que el dominio coincida con el dataset de entrenamiento.
-- Filtrado de contenidos en un pipeline de ingestion de datos: dado su tamano compacto, puede ejecutarse en CPU para descartar o priorizar documentos antes de pasarlos a modelos mayores.
-- Etiquetado asistido en proyectos de investigacion: util para preanotar un corpus y reducir el esfuerzo manual de revision.
-- Prototipado rapido de clasificadores de dominio en espanol: sirve como linea base para comparar con otros modelos ELECTRA o BERT en espanol.
-- Despliegue en entornos con recursos limitados: con ~110 M de parametros, cabe en cualquier GPU de consumo e incluso en CPU con latencias de milisegundos por muestra.
-- Integracion en APIs de clasificacion mediante el pipeline `text-classification` de transformers o endpoints compatibles.
+- Clasificación de feedback de clientes en cadenas hoteleras: el modelo puede etiquetar automáticamente reseñas en castellano con una puntuación estimada de 1 a 5, permitiendo segmentar la opinión por sentimiento sin intervención manual. Es adecuado por su tamaño compacto y su especialización en el dominio hotelero.
+- Análisis de sentimiento en plataformas de reservas: integrado como paso de preprocesado en un pipeline que enrute reseñas negativas (1-2 estrellas) a equipos de atención al cliente, aprovechando la clasificación directa en cinco niveles.
+- Monitorización de reputación online: procesamiento por lotes de reseñas recopiladas de portales de viajes para generar métricas agregadas de satisfacción por hotel o por ubicación.
+- Investigación académica sobre transfer learning en castellano: sirve como referencia reproducible de fine-tuning de ELECTRA para tareas de clasificación, con hiperparámetros y resultados documentados.
+- Prototipado rápido de clasificadores de opinión: al ser un modelo de 110 M de parámetros, puede desplegarse en entornos de desarrollo con recursos limitados para validar pipelines de NLP antes de escalar a modelos mayores.
+- Etiquetado asistido de datos: uso del modelo para preetiquetar grandes volúmenes de reseñas y reducir el esfuerzo de anotación manual, con revisión humana posterior dada la tasa de error conocida.
+- Filtrado de reseñas en moderación de contenido: detección de reseñas muy negativas que requieran revisión prioritaria, aunque con cautela por la tendencia del modelo a asignar puntuaciones extremas en ejemplos negativos.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles son los declarados por el autor en la model card. No hay resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) porque el modelo no es generativo.
+Los resultados declarados por el autor en la model card son los siguientes (conjunto de evaluación de 8.641 ejemplos, no independiente):
 
-| Metrica | Valor |
-|---|---|
-| Loss de evaluacion (epoca 3) | 0.4427 |
-| Accuracy de evaluacion (epoca 3) | 0.8395 |
-| Accuracy en epoca 1 | 0.8368 |
-| Accuracy en epoca 2 | 0.8405 |
-| Loss de validacion en epoca 1 | 0.4331 |
-| Loss de validacion en epoca 2 | 0.4301 |
+| Metrica | Epoca 1 | Epoca 2 | Epoca 3 (final) |
+|---|---:|---:|---:|
+| Perdida de validacion | 0,4331 | 0,4301 | 0,4427 |
+| Precision (accuracy) | 83,68 % | 84,05 % | 83,95 % |
 
-El model-index oficial no contiene resultados adicionales (`results: []`). No se han publicado comparaciones con otros modelos en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La única métrica reportada es accuracy sobre el conjunto de evaluación interno, sin desglose por clase ni matriz de confusión. La evaluación cualitativa con cinco reseñas manuales arrojó 4 aciertos sobre 5.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: ~0.44 GB (110 M parametros x 4 bytes); en fp16: ~0.22 GB.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; el modelo no requiere A100 ni H100.
-- Cabe en GPU de consumo: si, en cualquier RTX (incluso series antiguas), GTX 1050 o superior, y en iGPU con suficiente memoria compartida.
-- Inferencia en CPU viable: si, con latencias tipicas de pocos milisegundos por muestra en CPUs modernas.
-- Opciones de despliegue: pipeline de transformers, Text Generation Inference no aplica (no es generativo), vLLM no aplica, ONNX Runtime, TorchScript, endpoints de Hugging Face.
-- Throughput y latencia: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 0,5-1 GB en fp32 (110 M de parámetros), y menos de 0,5 GB en fp16 o int8.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4090 o incluso una GTX 1650 pueden ejecutar el modelo con holgura.
+- Cabe en GPU consumer sin problema, e incluso en CPU para inferencia por lotes de tamaño moderado.
+- Opciones de despliegue: transformers (nativo), ONNX Runtime, TorchScript; también puede servirse mediante Text Embeddings Inference o un endpoint de Hugging Face. No es compatible con vLLM ni llama.cpp en su forma actual (no es un modelo generativo).
+- Latencia y throughput: no disponibles en la información proporcionada. Por el tamaño del modelo, se espera un throughput alto en GPU (miles de secuencias por segundo en batch), pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| clasificador-punta-cana | 109.854.725 | no disponible | Clasificacion de texto | no disponible | Hugging Face |
-| mrm8488/electricidad-base-discriminator | ~110 M | 512 (tipico en ELECTRA) | Modelo base encoder | no disponible en esta ficha | Hugging Face |
-| BETO (bert-base-spanish-wwm-cased) | ~110 M | 512 | Modelo base encoder en espanol | MIT (segun su model card publica) | Hugging Face |
+| clasificador-punta-cana (este) | 109,85 M | no disponible | Clasificacion 5 clases (resenas hoteleras) | no disponible | Hugging Face |
+| mrm8488/electricidad-base-discriminator | ~110 M | 512 tokens (tipico ELECTRA) | Modelo base ELECTRA en castellano | no disponible en la informacion | Hugging Face |
+| BETO (dccuchile/bert-base-spanish-wwm-cased) | ~110 M | 512 tokens | Modelo base BERT en castellano | no disponible en la informacion | Hugging Face |
+| RoBERTuito (pysentimiento/robertuito-base-uncased) | ~110 M | 128 tokens | Modelo base RoBERTa para redes sociales en castellano | no disponible en la informacion | Hugging Face |
 
-La comparativa se limita a modelos de la misma familia y tamano; no hay datos de rendimiento comparables publicados para este fine-tuning concreto.
+La comparación directa con alternativas de la misma categoría (clasificadores de sentimiento en castellano) no está disponible en la información proporcionada. Los modelos base citados son los preentrenados sobre los que se suelen construir fine-tunings similares; no se dispone de métricas comparables de rendimiento para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Model card incompleta: apartados de descripcion, usos previstos, limitaciones y datos de entrenamiento marcados como "More information needed".
-- Dataset de entrenamiento no documentado: se desconoce la composicion, el dominio y el balance de clases, lo que impide evaluar la generalizacion.
-- Licencia no disponible: no se puede asumir uso comercial sin consultar al autor.
-- Idiomas no declarados: aunque el modelo base es de espanol, no se garantiza un comportamiento correcto en variantes dialectales ni en otros idiomas.
-- Riesgo de alucinacion y sesgos: al ser un clasificador, el riesgo se manifiesta como falsos positivos o negativos sistematicos, no como texto inventado; los sesgos dependeran del dataset de entrenamiento, no documentado.
-- Sin garantias de produccion: al no haber validacion externa ni benchmarks estandar, no se recomienda su uso en produccion sin una evaluacion propia sobre el dominio objetivo.
-- Fecha de creacion futura (2026-12-04) en los metadatos de Hugging Face, lo que sugiere posibles inconsistencias en el registro del repositorio.
+- Desbalanceo severo de clases: el 77,57 % de los ejemplos de entrenamiento son de 5 estrellas, lo que sesga el modelo hacia predicciones positivas y degrada el rendimiento en clases minoritarias (1 y 2 estrellas).
+- Solapamiento potencial entre entrenamiento y evaluación: se identificaron 935 textos idénticos en entrenamiento y el conjunto de evaluación no es independiente, por lo que la accuracy reportada (83,95 %) puede estar sobreestimada.
+- Sobreajuste leve observado en la tercera época (aumento de la pérdida de validación).
+- Dificultad para distinguir categorías adyacentes (por ejemplo, 1 vs. 2 estrellas), documentada en la evaluación cualitativa.
+- Generalización no establecida: entrenado solo con reseñas de hoteles de Punta Cana; su comportamiento en otros dominios, ubicaciones o tipos de feedback no ha sido validado.
+- Licencia no declarada: no se puede confirmar el uso comercial ni las condiciones de redistribución.
+- No apto para producción según el propio autor: se recomienda evaluación adicional con ejemplos no vistos y métricas por clase antes de cualquier despliegue real.
+- Riesgo de alucinación no aplica en sentido generativo (es un clasificador), pero sí existe riesgo de clasificaciones erróneas con alta confianza en casos ambiguos.
+- Idioma limitado al castellano; no se ha evaluado en otras lenguas ni en variantes dialectales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/frgonzba/clasificador-punta-cana
 - Modelo base: https://huggingface.co/mrm8488/electricidad-base-discriminator
+- Dataset de entrenamiento: https://huggingface.co/datasets/beltrewilton/punta-cana-spanish-reviews
+- Repositorio de Transformers: https://github.com/huggingface/transformers
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.

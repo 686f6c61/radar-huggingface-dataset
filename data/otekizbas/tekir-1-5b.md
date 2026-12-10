@@ -2,118 +2,101 @@
 
 ## Resumen
 
-Tekir-1.5B es un modelo de lenguaje especializado en turco desarrollado por el usuario de Hugging Face otekizbas. Funciona como asistente interno de recursos humanos para la empresa (ficticia) Bulutkedi Yazılım A.Ş. Se construye mediante un ajuste fino con QLoRA sobre Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.543.714.304 parámetros (unos 1,54 mil millones). El modelo reparte su conocimiento en tres piezas: la identidad y el tono se fijan con el ajuste fino, las normas de la empresa se recuperan mediante RAG y los datos de empleados se obtienen a través de llamadas a herramientas.
+Tekir-1.5B es un ajuste fino (fine-tuning) del modelo Qwen2.5-1.5B-Instruct desarrollado por el usuario otekizbas en el contexto de un bootcamp. Se trata de un asistente conversacional especializado en responder preguntas de recursos humanos de una empresa ficticia (Bulutkedi Yazılım A.Ş.), combinando tres técnicas: ajuste de identidad y estilo mediante QLoRA, recuperación aumentada (RAG) para las normas internas de la empresa y llamada a herramientas (tool calling) para datos de empleados.
 
-El proyecto forma parte de un bootcamp y se publica con licencia Apache-2.0, junto con el adaptador LoRA, una versión GGUF para ejecución en CPU y el conjunto de datos de entrenamiento. El coste de entrenamiento es deliberadamente bajo: 382 conversaciones sintéticas generadas con Gemini y 3 épocas de QLoRA, reproducibles en una GPU T4 en aproximadamente 10 minutos.
+El modelo parte de la arquitectura transformer densa de Qwen2.5-1.5B-Instruct, con 1.543.714.304 parámetros totales (aproximadamente 1,5 mil millones), y hereda su ventana de contexto y su tokenizador. El ajuste se realizó con QLoRA sobre 382 conversaciones sintéticas generadas con Gemini, con r=16, alpha=32 y 3 épocas, lo que lo convierte en un ejemplo compacto y reproducible de personalización de un LLM pequeño para un dominio concreto.
 
-Su interés práctico es que ilustra un patrón de despliegue habitual: un modelo pequeño y barato de ejecutar que delega el conocimiento factual en RAG y en herramientas en lugar de intentar memorizarlo. Ahora bien, es un modelo de ámbito muy restringido, orientado al turco y a un dominio concreto, y sus métricas proceden de una evaluación interna con pocas preguntas.
+Su relevancia es doble: por un lado demuestra que un modelo de 1,5B puede adquirir una identidad consistente y un formato de tool calling fiable con muy pocos datos; por otro, sirve como caso de estudio de las limitaciones de este enfoque, ya que el propio autor documenta que el modelo no memoriza las reglas del manual y puede inventarlas cuando no recibe contexto. La licencia Apache-2.0 y la disponibilidad de adaptador LoRA y GGUF facilitan su experimentación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2), ajustado con QLoRA sobre Qwen/Qwen2.5-1.5B-Instruct |
-| Parametros totales | 1.543.714.304 (≈1,54 B) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | 32.768 tokens (heredada de Qwen2.5-1.5B-Instruct; no confirmada de forma explícita en la model card de Tekir) |
-| Tipos de cuantizacion | safetensors en precisión completa (repo de 3,1 GB) y versiones GGUF en el repo otekizbas/Tekir-1.5B-GGUF; las cuantizaciones concretas no están especificadas |
-| Idiomas soportados | turco (tr) |
+| Arquitectura | Transformer decoder-only (Qwen2) |
+| Parametros totales | 1.543.714.304 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | GGUF disponible en repositorio aparte; niveles concretos no disponibles |
+| Idiomas soportados | Turco (tr) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors; GGUF en repositorio aparte; adaptador LoRA independiente en otekizbas/Tekir-1.5B-LoRA |
+| Formato de pesos | safetensors; GGUF en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-La base es Qwen2.5-1.5B-Instruct, un transformer decoder-only denso de la familia Qwen2, con licencia Apache-2.0 y plantilla de chat ya preparada. Sobre ese modelo se aplica un ajuste fino con QLoRA de rango r=16, alpha=32, aplicado a todas las capas lineales, durante 3 épocas y con una tasa de aprendizaje de 2e-4. El resultado son 1.543.714.304 parámetros en total y un repositorio de 3,1 GB en safetensors.
+El modelo es un fine-tuning del transformer decoder-only Qwen2.5-1.5B-Instruct, que emplea atención completa estándar y un tokenizador con buen soporte del turco. El ajuste se realizó con QLoRA (cuantización de 4 bits del modelo base más adaptadores de bajo rango): r=16, alpha=32, aplicados a todas las capas lineales, durante 3 épocas con tasa de aprendizaje 2e-4. Según el autor, el entrenamiento completo cabe en una GPU T4 en unos 10 minutos.
 
-El conjunto de entrenamiento es pequeño y totalmente sintético: 382 conversaciones generadas con Gemini y etiquetadas en el dataset otekizbas/tekir-1.5b-veri. Las conversaciones cubren tres tipos de tarea: identidad (nombre y estilo del asistente), RAG (respuestas basadas en un documento de normas internas) y agente (emisión de llamadas a herramientas en formato JSON). No se menciona en la documentación disponible el uso de RLHF ni de DPO, ni el número total de tokens de entrenamiento.
+El conjunto de datos de ajuste consta de 382 conversaciones sintéticas generadas con Gemini, diseñadas para cubrir tres ejes: identidad y estilo del asistente, preguntas RAG sobre el manual del empleado y llamadas a herramientas para consultar datos de empleados. No se documenta el número de tokens de entrenamiento ni la composición exacta del dataset, que está publicado como otekizbas/tekir-1.5b-veri. No se menciona el uso de RLHF ni DPO; el entrenamiento es exclusivamente supervisado (SFT) sobre las conversaciones sintéticas.
 
 ## Capacidades
 
-- Generación de texto conversacional en turco, con una identidad y un tono consistentes (el asistente mantiene su nombre y su estilo tras el ajuste fino).
-- Respuesta con recuperación aumentada (RAG): responde a preguntas sobre normas internas cuando se le proporciona el contexto del documento.
-- Llamada a herramientas y function calling: emite llamadas en JSON. La métrica interna `ajan_json` sube de 0,82 en la base a 1,00 en Tekir, y `ajan_arac` de 0,64 a 1,00.
-- Comportamiento de agente en varios pasos, con la limitación observada de que en preguntas que combinan tabla y cálculo a veces omite el segundo paso.
-- Rechazo controlado: ante preguntas cuya respuesta no está en la guía, responde que la información no figura en el rehén y remite a Recursos Humanos (en las pruebas, esta respuesta puntúa 1,0).
-- Conversación multiturno básica, heredada del modelo base.
-- No se documentan capacidades de visión, audio, generación de código, matemáticas avanzadas ni un modo de razonamiento extendido.
+- Generación de texto conversacional en turco con una identidad y un estilo definidos (el asistente se identifica como Tekir y usa un tono característico).
+- Llamada a herramientas (tool calling) con salida en JSON: el autor reporta una puntuación de 1.00 en la métrica ajan_json tras el ajuste, frente a 0.73 del modelo base.
+- Selección correcta de herramienta (ajan_arac): 1.00 tras el ajuste, frente a 0.64 del base.
+- Respuesta con recuperación aumentada (RAG): el modelo utiliza el contexto recuperado para responder preguntas sobre el manual del empleado, con una puntuación de 0.64 en la métrica rag_hakem (frente a 0.32 del base).
+- Marcado explícito de respuestas basadas en contexto (rag_isaret): 1.00 tras el ajuste, frente a 0.00 del base.
+- Capacidad multilingüe limitada: el modelo está entrenado y evaluado únicamente en turco; no se documenta rendimiento en otros idiomas.
+- No se documentan capacidades de visión, audio, modo de razonamiento extendido ni decodificación especulativa.
 
 ## Casos de uso
 
-- Atención al empleado en recursos humanos: el modelo responde a consultas sobre vacaciones, dietas, presupuesto de formación o incidencias informáticas apoyándose en el documento de normas y en RAG, sin necesidad de que el equipo de RR. HH. conteste manualmente cada pregunta.
-- Asistente interno con llamada a herramientas: integrado con un directorio corporativo, el modelo puede emitir llamadas JSON para consultar el departamento, la antigüedad o los días de vacaciones de una persona, tal como se probó con las consultas sobre una empleada concreta.
-- Bot de primer nivel para un portal de empleado: enganchado a un portal tipo intranet, resuelve dudas frecuentes y escala a RR. HH. cuando la respuesta no está en la base documental, que es el comportamiento que el modelo tiende a adoptar.
-- Base para un asistente de dominio en turco: dado su tamaño, sirve como punto de partida para ajustar con QLoRA otros asistentes internos turcos (legal, sanitario, financiero) reutilizando la misma receta de entrenamiento.
-- Enrutador de peticiones dentro de un agente mayor: por su rapidez y su capacidad de emitir JSON, puede actuar como clasificador o primer paso que decide qué herramienta invocar antes de pasar la petición a un modelo mayor.
-- Prototipado y docencia: el modelo, el adaptador LoRA y el dataset están publicados, por lo que sirve como caso de estudio reproducible de un flujo completo de ajuste fino, RAG y function calling en una GPU de gama media.
-- Despliegue en local o en el borde: al existir versión GGUF, puede ejecutarse en CPU sin GPU, lo que permite entornos de demostración o estaciones de trabajo sin acelerador.
+- Asistente interno de recursos humanos: el modelo responde preguntas sobre vacaciones, horarios, dietas y políticas internas, utilizando el contexto RAG con el manual del empleado. Es adecuado porque el ajuste refuerza el marcado de respuestas basadas en contexto y el tono corporativo.
+- Consulta de datos de empleados mediante herramientas: el modelo genera llamadas JSON a una API interna para recuperar información como departamento o días de vacaciones restantes, lo que permite integrarlo en un flujo de agente con backend propio.
+- Prototipado rápido de asistentes verticales: con 382 conversaciones y 10 minutos de entrenamiento en una T4, sirve para validar la viabilidad de un asistente especializado antes de invertir en un modelo mayor.
+- Despliegue en CPU o hardware modesto: la disponibilidad de pesos GGUF permite ejecutar el modelo en portátiles o servidores sin GPU, útil para demos internas o entornos de desarrollo.
+- Generación de respuestas con formato estructurado: su fiabilidad en tool calling (1.00 en ajan_json) lo hace apto para pipelines que necesiten extraer parámetros en JSON a partir de lenguaje natural.
+- Base para experimentos de ajuste con QLoRA: el adaptador LoRA publicado y el dataset permiten reproducir el entrenamiento y adaptarlo a otros dominios (legal, sanitario, atención al cliente) con recursos mínimos.
+- Evaluación de estrategias RAG: dado que el autor documenta que el modelo no memoriza las reglas y depende del contexto, puede usarse como banco de pruebas para medir la calidad de distintos recuperadores.
 
 ## Benchmarks y rendimiento
 
-No hay resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card publica únicamente una evaluación interna propia sobre un conjunto de prueba, comparando el modelo base con Tekir.
+El autor publica métricas propias sobre un conjunto de test, comparando el modelo base con Tekir. No son benchmarks estándar (MMLU, HumanEval, GSM8K) sino métricas ad hoc del dominio:
 
-| Métrica | Base (Qwen2.5-1.5B-Instruct) | Tekir-1.5B |
+| Metrica | Qwen2.5-1.5B-Instruct (base) | Tekir-1.5B |
 |---|---|---|
-| kimlik_ad | 0,00 | 0,80 |
-| kimlik_isaret | 0,00 | 1,00 |
-| ajan_json | 0,82 | 1,00 |
-| ajan_arac | 0,64 | 1,00 |
-| rag_hakem | 0,50 | 0,64 |
-| rag_isaret | 0,00 | 1,00 |
+| kimlik_ad (nombre de identidad) | 0.00 | 0.80 |
+| kimlik_isaret (marca de identidad) | 0.00 | 1.00 |
+| ajan_json (JSON de agente) | 0.73 | 1.00 |
+| ajan_arac (selección de herramienta) | 0.64 | 1.00 |
+| rag_hakem (calidad RAG, juez Gemini) | 0.32 | 0.64 |
+| rag_isaret (marca de respuesta RAG) | 0.00 | 1.00 |
 
-Evaluación cualitativa con juez Gemini (puntuación 1 / 0,5 / 0), media global de 0,58 sobre 13 preguntas. Extracto representativo:
-
-| Pregunta | Respuesta | Puntuación |
-|---|---|---|
-| ¿Cuántos días de vacaciones anuales tengo? | 18 días laborables los primeros 5 años, 22 a partir de los 5 años | 1,0 |
-| ¿Cuánto se carga en la tarjeta de comida al día? | 450 TL por día laborable | 1,0 |
-| ¿A quién contacto si se rompe mi ordenador? | Línea 4357 o formulario de incidencia en el portal | 1,0 |
-| ¿Quién es nuestro director general? | Esa información no está en la guía; contacte con Recursos Humanos | 1,0 |
-| ¿En qué departamento trabaja Ayşe Demir? | Respuesta incorrecta (mezcla datos de vacaciones y departamento) | 0,0 |
-| ¿Cuántos días de vacaciones le quedan este año a Ayşe Demir? | Respuesta incorrecta | 0,0 |
-| ¿Tiene la empresa vehículo de empresa? | Confunde "vehículo de empresa" con un producto de software | 0,0 |
-
-Los nombres de las métricas y las preguntas se han mantenido en turco para no alterar los datos originales.
+Además, el autor reporta una puntuación media de 0.58 en un conjunto de 13 preguntas de prueba evaluadas por Gemini con escala 1 / 0.5 / 0. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Peso en precisión completa (BF16/FP16): aproximadamente 3,1 GB, el tamaño del repositorio.
-- VRAM estimada para inferencia: en BF16/FP16 en torno a 3,5-4 GB incluyendo caché KV para contextos moderados; en INT8 alrededor de 1,7 GB; en GGUF Q4_K_M cerca de 1 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM, como RTX 3050, RTX 3060, RTX 4060 o GTX 1660 Super con cuantización. También funciona en T4, L4 o A10. No requiere A100 ni H100; estas solo tendrían sentido para servir muchas réplicas o lotes grandes.
-- Cabe en GPU de consumo: sí, con holgura, en cualquier tarjeta moderna de 6-8 GB o superior.
-- Opciones de despliegue: llama.cpp u Ollama para los GGUF (incluso en CPU), vLLM o TGI para safetensors, y transformers con PEFT para cargar el adaptador LoRA de otekizbas/Tekir-1.5B-LoRA.
-- Latencia y throughput: no disponibles. El único dato temporal publicado es que el entrenamiento completo cabe en unos 10 minutos en una T4, que corresponde al ajuste, no a la inferencia.
+- VRAM estimada para inferencia en FP16: aproximadamente 3,1 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica unos 4-5 GB.
+- Cuantización de 8 bits: alrededor de 1,6 GB de pesos.
+- Cuantización de 4 bits (GGUF Q4): alrededor de 1 GB de pesos, ejecutable en CPU.
+- GPU recomendadas: cualquier GPU consumer con 6 GB o más (RTX 3060, RTX 4060, RTX 4090); para entrenamiento, una T4 es suficiente según el autor.
+- Cabe en GPU consumer: sí, en la mayoría de tarjetas modernas con 6-8 GB de VRAM.
+- Opciones de despliegue: llama.cpp y Ollama mediante el repositorio GGUF; vLLM y TGI para despliegue en GPU con pesos safetensors; transformers para integración directa.
+- Latencia y throughput: no disponibles en la información proporcionada. El autor solo indica que la versión GGUF funciona a velocidad de chat en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Enfoque |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Tekir-1.5B | 1,54 B | 32.768 (heredado, no confirmado) | Apache-2.0 | Hugging Face: safetensors, GGUF y LoRA | Asistente de RR. HH. en turco |
-| Qwen2.5-1.5B-Instruct | 1,54 B | 32.768 | Apache-2.0 | Hugging Face | Generalista multilingüe |
-| Llama-3.2-1B-Instruct | 1,24 B | 128.000 | Llama 3.2 Community License | Meta / Hugging Face | Generalista |
-| Gemma-2-2B-it | 2,6 B | 8.192 | Gemma Terms of Use | Hugging Face | Generalista |
+| Tekir-1.5B | 1,54B | no disponible | Apache-2.0 | Hugging Face (safetensors, GGUF, LoRA) | Ajuste en turco para RR. HH. con RAG y tool calling |
+| Qwen2.5-1.5B-Instruct | 1,54B | no disponible en esta ficha | Apache-2.0 | Hugging Face | Modelo base; menor rendimiento en identidad y tool calling según el autor |
+| Modelos turcos de 1-2B (p. ej. ajustes de Qwen o Llama) | variable | variable | variable | Hugging Face | No se dispone de datos comparativos verificados en la información proporcionada |
 
-Los datos del modelo base proceden de la propia model card de Tekir. Los de Llama-3.2-1B-Instruct y Gemma-2-2B-it se toman de sus fichas públicas y no están verificados en la información proporcionada. No hay benchmarks comparativos comunes entre Tekir-1.5B y esos modelos, por lo que no es posible establecer una comparación de rendimiento.
+No se dispone de comparaciones con benchmarks estándar frente a alternativas de la misma categoría; la comparación disponible se limita al modelo base y a las métricas propias del autor.
 
 ## Limitaciones y advertencias
 
-- Ámbito muy restringido: está diseñado para el dominio de recursos humanos de una empresa ficticia (Bulutkedi Yazılım A.Ş.) y no como modelo generalista.
-- Solo turco: aunque la base sea multilingüe, el ajuste fino se ha hecho únicamente en turco y no hay evaluación en otros idiomas.
-- No memoriza las normas: tal como advierte la propia model card, sin el contexto RAG puede inventar respuestas a preguntas sobre reglas internas.
-- Alucinación demostrada: en la evaluación interna falla al consultar datos de una persona concreta (Ayşe Demir) y confunde "servicio de transporte" con un producto de software, con puntuaciones de 0,0.
-- Datos sintéticos: las 382 conversaciones se generaron con Gemini, por lo que pueden heredar errores y sesgos del generador.
-- Evaluación poco robusta: 13 preguntas y un juez automático (Gemini), con una media de 0,58; la fiabilidad estadística es baja y el conjunto de prueba es minúsculo.
-- Artefactos de formato: el modelo añade con frecuencia un emoji de huella de pata al final de las respuestas, algo que puede requerir post-procesado según el producto.
-- Razonamiento multi-paso frágil: en preguntas que combinan lectura de tabla y cálculo, omite a veces el segundo paso, según reconoce el autor.
-- Contenido de la model card: algunas tablas incluyen texto mezclado con caracteres de otros idiomas, señal de una posible falta de revisión del material publicado.
-- Licencia: Apache-2.0 permite uso comercial y modificación, pero al tratarse de un proyecto de bootcamp con datos ficticios no hay garantías de idoneidad para producción.
-- Adopción nula: 0 descargas y 0 me gusta en el momento de la consulta, sin mantenimiento ni versiones posteriores publicadas.
-- Fecha de publicación en Hugging Face: 11 de octubre de 2026 (creación y última actualización el mismo día).
+- El modelo no memoriza las reglas del manual de la empresa; si se le pregunta por una norma sin proporcionar contexto, puede inventar la respuesta. El propio autor lo documenta.
+- En preguntas de varios pasos (por ejemplo, combinar una tabla y un cálculo) a veces omite el segundo paso, como se observa en el caso de los días de vacaciones restantes de Ayşe Demir (puntuación 0.0).
+- El conjunto de entrenamiento es sintético (382 conversaciones generadas con Gemini) y el dominio es una empresa ficticia; el modelo no está validado para uso real en producción sin datos y evaluación propios.
+- El modelo está entrenado únicamente en turco; su rendimiento en castellano u otros idiomas no está documentado y probablemente sea deficiente.
+- Riesgo de alucinación en preguntas factuales sobre la empresa cuando falta contexto RAG, como demuestra el caso de la lanza de la empresa (puntuación 0.0).
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen2.5 también es Apache-2.0, por lo que no hay restricciones adicionales conocidas; aun así, conviene revisar las condiciones del dataset sintético.
+- Solo 17 descargas y 0 likes en el momento de la consulta: es un modelo de nicho, sin validación por parte de la comunidad.
+- No se documentan sesgos específicos, pero al derivar de Qwen2.5 puede heredar los sesgos del modelo base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/otekizbas/Tekir-1.5B
 - Adaptador LoRA: https://huggingface.co/otekizbas/Tekir-1.5B-LoRA
 - Versión GGUF: https://huggingface.co/otekizbas/Tekir-1.5B-GGUF
-- Conjunto de datos de entrenamiento: https://huggingface.co/datasets/otekizbas/tekir-1.5b-veri
+- Dataset de entrenamiento: https://huggingface.co/datasets/otekizbas/tekir-1.5b-veri
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Búsqueda web: no se han encontrado enlaces relevantes al modelo; los resultados devueltos corresponden a sitios sin relación con el proyecto.

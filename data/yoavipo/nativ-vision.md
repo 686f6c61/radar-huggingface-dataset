@@ -2,54 +2,55 @@
 
 ## Resumen
 
-nativ-vision es un adaptador LoRA sobre Qwen3.5-4B desarrollado por Yoav Pinto que funciona como modelo de decisión visión-lenguaje (VLD) para detectar el éxito de tareas robóticas. Dado un intento de robot (una secuencia de fotogramas de una o varias cámaras) y una instrucción en lenguaje natural, devuelve en una sola pasada hacia delante una probabilidad calibrada de que la tarea se haya completado. No genera texto: su salida es un único número entre 0 y 1, lo que lo hace especialmente adecuado para puntuar rollouts de políticas sin revisión manual.
+nativ-vision es un adaptador LoRA sobre Qwen3.5-4B publicado por Yoav Pinto que funciona como modelo de decisión visión-lenguaje (VLD) para detectar el éxito de tareas robóticas. Dada una secuencia de fotogramas de un intento de manipulación y la instrucción en lenguaje natural asociada, devuelve una probabilidad calibrada de que la tarea se haya completado. Resuelve un problema concreto de los pipelines de robótica: puntuar rollouts de políticas sin revisar cada vídeo manualmente, filtrar conjuntos de datos o juzgar benchmarks de forma automática.
 
-El modelo aborda un problema práctico en robótica: evaluar si una política ha completado una tarea requiere tradicionalmente revisar vídeos uno a uno. nativ-vision automatiza esa labor con un coste computacional bajo (unos 0,5 segundos por intento en una A40) y una precisión que, según el autor, supera a Robometer-4B y se acerca a un juez de 27B en robots no vistos durante el entrenamiento.
+El modelo es pequeño (4B parámetros) y está pensado para una sola pasada hacia delante por intento. Según el autor, generaliza a robots que no ha visto durante el entrenamiento (AUC 0,907 en RBM-1M-OOD, 395 rollouts reales de seis plataformas distintas), verifica que la instrucción ejecutada coincida con la solicitada (98,7 % de acierto en vídeos exitosos con instrucción incorrecta) y puede puntuar el intento en curso, no solo el fotograma final. Se distribuye con licencia Apache 2.0 y está etiquetado para el pipeline de robótica de Hugging Face.
 
-Con 4B parámetros, licencia Apache 2.0 y un repositorio de solo 0,1 GB (los pesos del adaptador), es un componente ligero para pipelines de evaluación de políticas, filtrado de datasets y validación de benchmarks. Existe un modelo hermano, nativ-vision-droid, más fuerte en configuraciones DROID Franka.
+La relevancia actual viene de la adopción de modelos de recompensa y jueces automáticos en el entrenamiento por refuerzo de políticas robóticas y en la curación de datos de imitación. nativ-vision se posiciona como una alternativa de 4B que rivaliza con jueces de 27B en detección de éxito, con un coste de inferencia de aproximadamente 9 GB de VRAM y 0,19 s por intento en una H100.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer Qwen3.5-4B (modelo de decisión visión-lenguaje) |
-| Parámetros totales | 4B (modelo base); tamaño del adaptador no disponible |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | LoRA sobre transformer decoder-only multimodal Qwen3.5-4B (modelo de decisión visión-lenguaje) |
+| Parametros totales | 4B (modelo base Qwen3.5-4B; el adaptador LoRA añade un número no especificado de parámetros) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; cuantizaciones del modelo base no documentadas) |
 | Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); script de inferencia nativ_vision.py |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA, 0,1 GB de repositorio) |
 
 ## Arquitectura y entrenamiento
 
-nativ-vision es un adaptador LoRA (PEFT) montado sobre el modelo base Qwen3.5-4B. En lugar de generar texto, el modelo realiza una única pasada hacia delante y produce una probabilidad calibrada de éxito. El script de inferencia muestrea 8 fotogramas por cámara a partir de la secuencia completa del intento, y admite una o varias cámaras (por ejemplo, exterior y muñeca). La salida `p` es una probabilidad calibrada, con 0,5 como umbral por defecto.
+nativ-vision es un adaptador LoRA entrenado sobre el modelo multimodal Qwen3.5-4B. El modelo recibe fotogramas de una o varias cámaras (exterior y muñeca) como imágenes PIL en orden temporal y una instrucción en lenguaje natural, muestrea 8 fotogramas por cámara y produce una probabilidad calibrada de éxito en una sola pasada. La salida `p` está calibrada, con 0,5 como umbral por defecto recomendado por el autor.
 
-El entrenamiento se realizó sobre aproximadamente 6.400 intentos etiquetados: rollouts reales de robots con etiquetas humanas de éxito, demostraciones de robot y negativos difíciles (intentos cortados antes del final y vídeos exitosos emparejados con una tarea que no se realizó). La calibración se hizo sobre 300 episodios de RoboArena reservados. Los datos provienen de RoboArena (MIT), ViFailback (MIT), demostraciones de RoboReward de Open X-Embodiment (CC BY 4.0) e instrucciones desemparejadas generadas con Gemma-4-31B (Apache 2.0). Ningún episodio de test se usó en entrenamiento.
+El entrenamiento usó aproximadamente 6.400 intentos etiquetados: rollouts reales de robots con etiquetas humanas de éxito, demostraciones robóticas y negativos difíciles (intentos truncados antes del final y vídeos exitosos emparejados con una instrucción que no correspondía a la tarea realizada). La calibración se hizo sobre 300 episodios retenidos de RoboArena. Los datos provienen de RoboArena (MIT), ViFailback (MIT), demostraciones RoboReward de Open X-Embodiment (CC BY 4.0) y instrucciones desajustadas generadas con Gemma-4-31B (Apache 2.0). El autor indica que ningún episodio de test se usó en entrenamiento. No se documenta el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Detección de éxito en tareas robóticas: devuelve la probabilidad calibrada de que una instrucción se haya completado a partir de fotogramas de vídeo.
-- Entrada multicámara: acepta una cámara o un diccionario de varias cámaras (por ejemplo, exterior y muñeca).
-- Verificación de la instrucción: comprueba que la tarea realizada coincide con la instrucción, no solo la escena; con instrucción incorrecta sobre vídeos exitosos acierta el "no" el 98,7 % de las veces.
-- Procesamiento por lotes: método `judge.batch` para puntuar muchos intentos de forma eficiente.
-- Generalización a robots nuevos: AUC de 0,91 en seis configuraciones de robot no vistas durante el entrenamiento.
-- Inferencia rápida sin generación de texto: aproximadamente 0,5 segundos por intento en una única A40.
-- No soporta tool calling, agentes ni razonamiento multi-paso; su función es la clasificación binaria de éxito.
+- Detección de éxito en tareas robóticas de manipulación a partir de secuencias de vídeo y una instrucción en lenguaje natural.
+- Puntuación con una sola pasada: devuelve una probabilidad calibrada (`p`) por intento, con 0,5 como umbral por defecto.
+- Soporte multicámara: acepta una cámara o un diccionario de cámaras (por ejemplo, exterior y muñeca), muestreando 8 fotogramas por cámara.
+- Verificación de la instrucción: distingue entre un vídeo exitoso y una instrucción que no corresponde a la tarea ejecutada.
+- Evaluación en curso (live monitoring): puede puntuar los fotogramas vistos hasta el momento varias veces por segundo, de modo que la probabilidad permanece baja mientras la tarea no termina y sube al completarse.
+- Procesamiento por lotes mediante `judge.batch(...)` para puntuar muchos intentos de forma eficiente.
+- Generalización a robots no vistos en entrenamiento (seis plataformas distintas en la evaluación OOD).
+- Capacidades multilingües: no disponible; el modelo está etiquetado solo para inglés.
 
 ## Casos de uso
 
-- Puntuación automática de rollouts de políticas: el modelo evalúa cada intento de un robot y devuelve una probabilidad de éxito, lo que permite medir el rendimiento de una política sin revisar manualmente cada vídeo.
-- Filtrado de datasets de robótica: dado un conjunto de demostraciones o rollouts, se usa para descartar intentos fallidos o mal etiquetados antes de entrenar una política.
-- Validación de benchmarks de manipulación: integrado en pipelines de evaluación para juzgar automáticamente los episodios de RoboArena, RoboRewardBench u otros conjuntos.
-- Detección de desalineación instrucción-tarea: al comprobar la instrucción además de la escena, detecta vídeos exitosos que no corresponden a la tarea solicitada, útil para auditar datasets con etiquetas erróneas.
-- Evaluación en robots nuevos: gracias a su generalización a configuraciones no vistas (AUC 0,91 en seis robots), sirve para evaluar políticas en hardware distinto al de entrenamiento sin reentrenar el juez.
-- Clasificación por lotes en producción: con `judge.batch` y ~0,5 s por intento en una A40, se puede procesar grandes volúmenes de intentos en pipelines de CI o de monitorización continua.
-- Selección de datos para aprendizaje por refuerzo: la probabilidad calibrada puede usarse como señal de recompensa o de filtrado en bucles de entrenamiento de políticas.
+- Puntuación automática de rollouts de políticas: durante el entrenamiento por refuerzo o la evaluación de una política de manipulación, nativ-vision puntúa cada intento en una sola pasada (0,19 s en H100) y evita la revisión manual de vídeos, permitiendo procesar miles de rollouts por hora en lotes.
+- Filtrado de conjuntos de datos de robótica: al curar datos de imitación, el modelo descarta intentos fallidos o truncados antes de añadirlos al conjunto de entrenamiento, usando la probabilidad calibrada con umbral 0,5.
+- Evaluación de benchmarks de robótica: sirve como juez automático de benchmarks tipo RoboArena o RoboRewardBench, con precisión balanceada de 0,879 y 0,829 respectivamente según el autor, sin necesidad de anotadores humanos por episodio.
+- Monitorización en vivo de la ejecución: integrado en el bucle de control, puntúa los fotogramas recientes varias veces por segundo para que el robot decida cuándo parar, reintentar o pedir intervención humana cuando la probabilidad no sube.
+- Verificación de instrucciones en producción: comprueba que el vídeo de un robot corresponde a la orden realmente solicitada (98,7 % de acierto en el test de instrucción desajustada), útil para detectar desalineaciones entre la orden emitida y la tarea ejecutada.
+- Detección de fallos sutiles: el modelo analiza el intento completo, no solo el fotograma final, de modo que puede marcar como fallo un resultado que parece correcto visualmente pero en el que la ejecución no siguió el procedimiento esperado (por ejemplo, un brazo que coloca el objeto en lugar de entregarlo).
+- Análisis retrospectivo de flotas de robots: procesar por lotes grabaciones de varias plataformas (Franka, Koch, Trossen, xArm, SO-101) para generar métricas de fiabilidad por robot y por tarea.
 
 ## Benchmarks y rendimiento
 
-Resultados en RBM-1M-OOD (395 rollouts reales en seis robots fuera del entrenamiento: MIT Franka, USC Franka, Koch, Trossen, xArm, SO-101), ejecutados por el autor sobre los mismos episodios:
+Resultados publicados por el autor. RBM-1M-OOD: 395 rollouts reales en seis robots fuera del entrenamiento (MIT Franka, USC Franka, Koch, Trossen, xArm, SO-101), ejecutados por el autor sobre los mismos episodios.
 
 | Modelo | Tamaño | AUC | Precisión balanceada |
 |---|---|---|---|
@@ -59,45 +60,51 @@ Resultados en RBM-1M-OOD (395 rollouts reales en seis robots fuera del entrenami
 | Robometer-4B | 4B | 0,852 | 0,762 |
 | Qwen3.5-4B (base) | 4B | 0,847 | no disponible |
 
-Otros benchmarks (precisión balanceada):
+Precisión balanceada en otros benchmarks:
 
 | Benchmark | nativ-vision | nativ-vision-droid | Qwen3.5-4B (base) |
 |---|---|---|---|
-| RoboArena, rollouts DROID Franka reservados (299) | 0,879 | 0,906 | 0,861 |
+| RoboArena, rollouts DROID Franka retenidos (299) | 0,879 | 0,906 | 0,861 |
 | RoboRewardBench, split público de test (2.831; 4 fotogramas) | 0,829 | 0,812 | 0,759 |
-| Instrucción incorrecta: vídeos exitosos con tarea desemparejada (234; exactitud) | 0,987 | 0,987 | 0,927 |
+| Instrucción incorrecta: vídeos exitosos con tarea desajustada (234; exactitud) | 0,987 | 0,987 | 0,927 |
+
+Velocidad en una H100 (8 fotogramas por cámara):
+
+| | Una cámara | Dos cámaras (exterior + muñeca) |
+|---|---|---|
+| Un intento a la vez | 0,19 s por intento | 0,30 s por intento |
+| En lotes de 8 | 10 intentos por segundo (~36.000 por hora) | 3,8 intentos por segundo |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; al ser un adaptador sobre Qwen3.5-4B, requiere cargar el modelo base de 4B, lo que en precisión completa supone del orden de 8-10 GB y menos con cuantización, aunque el autor no publica cifras.
-- GPU recomendadas: el autor cita una única A40 para la medición de latencia; GPUs de gama profesional o de centro de datos con suficiente memoria para el modelo base de 4B.
-- GPU de consumo: no se confirma compatibilidad; con cuantización del modelo base de 4B podría caber en GPUs de consumo con 8-16 GB, pero no hay datos publicados.
-- Despliegue: la model card proporciona un script propio (nativ_vision.py) cargado vía huggingface_hub; se apoya en transformers, accelerate y peft. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: aproximadamente 0,5 segundos por intento en una A40, sin generación de texto. Las puntuaciones pueden variar unas milésimas según el tipo de GPU; se recomienda cuDNN 9.15 o superior.
-- Versiones probadas: torch 2.9.1, torchvision 0.24.1, transformers 5.19.0, peft 0.21.1.
+- VRAM estimada para inferencia: aproximadamente 9 GB de GPU según el autor (modelo base de 4B más adaptador LoRA en precisión de inferencia).
+- GPU recomendadas: H100 para los tiempos publicados (0,19 s por intento, 10 intentos/s en lotes de 8). El autor no documenta cifras para otras GPU.
+- GPU de consumo: con ~9 GB de VRAM, cabría en tarjetas de consumo con 12 GB o más (por ejemplo, RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090), aunque no se publican latencias para estas. No se confirma compatibilidad con GPU de 8 GB.
+- Despliegue: el autor distribuye un script `nativ_vision.py` descargado vía `huggingface_hub` y cargado como módulo; requiere torch 2.9.1, torchvision 0.24.1, transformers 5.19.0, accelerate, peft 0.21.1, pillow y huggingface_hub. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: 0,19 s por intento a una cámara y 0,30 s a dos cámaras en H100; 10 intentos/s en lotes de 8 con una cámara y 3,8 intentos/s con dos cámaras. El autor advierte que las puntuaciones pueden variar unas milésimas según el tipo de GPU y recomienda cuDNN 9.15 o superior (`nvidia-cudnn-cu12==9.15.1.9`) si la inferencia va lenta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamaño | AUC (RBM-1M-OOD) | Tipo | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | AUC en RBM-1M-OOD | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| nativ-vision | 4B | 0,907 | Juez de éxito robótico (VLD) | Apache 2.0 | Hugging Face |
-| nativ-vision-droid | 4B | 0,911 | Juez de éxito robótico (VLD) | Apache 2.0 | Hugging Face |
-| Robometer-4B | 4B | 0,852 | Modelo de recompensa robótico | no disponible | Referenciado en paper |
-| RoboJev-27B | 27B | 0,943 | Juez visión-lenguaje de éxito | no disponible | Referenciado en paper |
+| nativ-vision | 4B (LoRA sobre Qwen3.5-4B) | no disponible | 0,907 | Apache 2.0 | Hugging Face (yoavipo/nativ-vision) |
+| nativ-vision-droid | 4B (LoRA sobre Qwen3.5-4B) | no disponible | 0,911 | no disponible en la información | Hugging Face (yoavipo/nativ-vision-droid) |
+| Robometer-4B | 4B | no disponible | 0,852 | no disponible en la información | mencionado en la model card |
+| RoboJev-27B | 27B | no disponible | 0,943 | no disponible en la información | mencionado en la model card |
 
-nativ-vision ofrece una relación precisión/tamaño favorable frente a Robometer-4B (AUC 0,907 frente a 0,852) y se acerca a RoboJev-27B (0,943) con casi siete veces menos parámetros. Frente a su modelo hermano nativ-vision-droid, es ligeramente inferior en DROID Franka y en RBM-1M-OOD, pero mejor en RoboRewardBench.
+nativ-vision se sitúa por encima de Robometer-4B en AUC (0,907 frente a 0,852) con el mismo tamaño, y cerca de RoboJev-27B (0,943) con casi siete veces menos parámetros. Frente al modelo base Qwen3.5-4B sin ajustar (AUC 0,847) la mejora es de 0,060 puntos de AUC. nativ-vision-droid, el modelo hermano, es ligeramente superior en RBM-1M-OOD y en RoboArena DROID Franka, pero inferior en RoboRewardBench (0,812 frente a 0,829).
 
 ## Limitaciones y advertencias
 
-- Solo inglés: las instrucciones deben formularse en inglés; no se documenta soporte multilingüe.
-- Ámbito restringido: está diseñado exclusivamente para juicio de éxito en robótica; no es un modelo de propósito general ni genera texto.
-- Dependencia del modelo base: requiere descargar y cargar Qwen3.5-4B además del adaptador, con el coste de memoria asociado.
-- Riesgo de calibración variable: el autor advierte que las puntuaciones pueden variar unas milésimas según el tipo de GPU.
-- Datos de entrenamiento limitados: ~6.400 intentos y calibración sobre 300 episodios; el rendimiento en dominios muy distintos a los robots evaluados no está caracterizado.
-- Riesgo de falsos positivos/negativos: aunque la precisión es alta, sigue siendo un clasificador probabilístico; en producción conviene fijar umbrales según el coste de cada tipo de error.
-- Sin datos publicados sobre sesgos demográficos, de contexto largo o de cuantización; no disponibles.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.5-4B.
-- No se documentan mecanismos de tool calling, agentes ni razonamiento multi-paso; no deben asumirse.
+- Idiomas: el modelo está etiquetado únicamente para inglés; no se documenta comportamiento en castellano ni en otros idiomas.
+- Dominio restringido: está entrenado para detección de éxito en manipulación robótica; no es un modelo de propósito general y su uso fuera de ese dominio no está validado.
+- Contexto: la longitud de contexto no está documentada; el modelo muestrea 8 fotogramas por cámara, por lo que intentos muy largos se representan de forma submuestreada.
+- Calibración dependiente del hardware: el autor advierte que las puntuaciones pueden variar unas milésimas según el tipo de GPU, lo que puede afectar a umbrales ajustados en producción.
+- Riesgo de alucinación: no se documenta una evaluación específica de alucinación; al tratarse de un modelo de decisión con salida numérica calibrada, el riesgo se manifiesta como falsos positivos o falsos negativos en la clasificación de éxito.
+- Sesgos: no se documentan análisis de sesgo por tipo de robot, tarea, iluminación, ojo de cámara u otras condiciones.
+- Dependencias frágiles: requiere versiones concretas de torch, torchvision, transformers y peft; el autor reporta problemas de rendimiento si cuDNN es anterior a 9.15.
+- Licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-4B tiene su propia licencia que debe verificarse por separado antes de un despliegue comercial.
+- Madurez: el repositorio tiene 40 descargas y 0 likes en el momento de la consulta; es un modelo reciente con validación externa limitada.
 
 ## Enlaces
 

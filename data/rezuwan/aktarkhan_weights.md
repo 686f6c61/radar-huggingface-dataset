@@ -2,92 +2,91 @@
 
 ## Resumen
 
-`Rezuwan/AktarKhan_Weights` es un repositorio de pesos publicado en Hugging Face por el usuario Rezuwan el 27 de septiembre de 2026 y actualizado ese mismo día, apenas siete minutos después de su creación. El repositorio ocupa 1,3 GB y declara licencia MIT, pero no incluye model card más allá de la línea de licencia, ni pipeline declarado, ni idiomas soportados, ni descripción del modelo, del entrenamiento o del uso previsto. Con 0 descargas y 0 likes en el momento del análisis, se trata de un artefacto sin adopción ni validación por parte de la comunidad.
+AktarKhan_Weights es un conjunto de pesos ajustados (fine-tuning) del modelo de síntesis de voz F5-TTS, desarrollado por el usuario Rezuwan sobre el checkpoint base `F5TTS_Base` de SWivid. Se trata de un proyecto personal, no oficial y de carácter educativo, cuyo objetivo declarado es aprender cómo funciona el ajuste fino de modelos TTS y la evaluación de los mismos. El modelo adapta F5-TTS a la voz de un hablante concreto y se distribuye únicamente con fines de experimentación y entretenimiento, sin ánimo comercial.
 
-No es posible determinar qué modelo contiene el repositorio, qué arquitectura emplea, cuántos parámetros tiene ni para qué tarea fue entrenado. El nombre del repositorio sugiere un conjunto de pesos asociado a un nombre propio ("AktarKhan"), lo que apunta a un ajuste fino personal o a un experimento, pero esto es una inferencia a partir del identificador y no un dato confirmado por el autor.
+Arquitectónicamente es un modelo de difusión basado en transformer (DiT) con dimensión 1024, 22 capas, 16 cabezas de atención y 4 capas convolucionales, que genera mel-espectrogramas de 100 bandas a 24 kHz y los convierte en audio mediante el vocoder Vocos. El repositorio ocupa 1,3 GB e incluye dos checkpoints interpolados entre los pesos preentrenados y los ajustados, con un factor alfa de 1.0 (recomendado) y 1.2 (mayor retención de pronunciación idiosincrásica).
 
-La relevancia de esta ficha es, por tanto, metodológica: documenta un caso de repositorio opaco y sirve como recordatorio de que ni el tamaño del repositorio ni la etiqueta de licencia permiten caracterizar técnicamente un modelo. Cualquier evaluación de capacidades, rendimiento o idoneidad para producción requiere información que el autor no ha publicado.
+Su relevancia es limitada y muy específica: sirve como ejemplo documentado de flujo de trabajo de fine-tuning TTS, interpolación de pesos y evaluación con métricas de WER y similitud de hablante. No es un modelo de propósito general ni apto para producción, y su licencia CC BY-NC 4.0 junto con las restricciones explícitas de uso lo sitúan fuera de cualquier escenario comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no se ha confirmado que sea un modelo MoE) |
+| Arquitectura | DiT (Diffusion Transformer), dim 1024, depth 22, 16 heads, ff_mult 2, text_dim 512, 4 capas conv |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (el autor no documenta ningún formato de cuantización) |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio ocupa 1,3 GB; no se especifica si son safetensors, GGUF, binarios PyTorch u otro) |
-| Tamaño del repositorio | 1,3 GB |
-| Pipeline declarado | no disponible |
-| Fecha de creación | 27 de septiembre de 2026 |
-| Última actualización | 27 de septiembre de 2026 |
-| Descargas / likes | 0 / 0 |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; el modelo base F5-TTS soporta fp32/fp16) |
+| Idiomas soportados | ingles (en) |
+| Licencia | CC BY-NC 4.0 (no comercial); el codigo F5-TTS es MIT |
+| Formato de pesos | safetensors (checkpoints `f5tts_finetuned_alpha1.0.safetensors` y `f5tts_finetuned_alpha1.2.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo. El repositorio no contiene documentación que indique si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), un modelo de espacio de estados (SSM), una arquitectura híbrida o cualquier otra variante. Tampoco se documenta la existencia de mecanismos como atención lineal, decodificación especulativa o ventanas de contexto extendidas.
+El modelo emplea la arquitectura F5-TTS, un modelo de difusión sobre transformer (DiT) que predice mel-espectrogramas de 100 bandas a 24 kHz, posteriormente convertidos a audio mediante el vocoder Vocos. La configuración concreta es dim 1024, 22 capas, 16 cabezas, ff_mult 2, text_dim 512 y 4 capas convolucionales, con un tokenizador propio (`vocab.txt`) distribuido junto con la demo. El ajuste se realizó sobre el checkpoint `F5TTS_Base` (`model_1200000.pt`).
 
-No hay datos sobre el entrenamiento: se desconoce el número de tokens procesados, la composición del dataset, la existencia de fases de ajuste supervisado, RLHF, DPO u otras técnicas de alineamiento, así como si el repositorio contiene pesos base, un ajuste fino, un adaptador LoRA fusionado o un merge de modelos. El intervalo de siete minutos entre la creación y la última actualización del repositorio es compatible con una subida automatizada de artefactos, pero no permite deducir nada sobre el proceso de entrenamiento.
+El entrenamiento consistió en un fine-tuning sobre clips cortos de voz del hablante extraídos de vídeos publicados en redes sociales; el audio crudo de entrenamiento no se distribuye. Los pesos publicados son únicamente EMA, interpolados linealmente como `theta(alpha) = (1 - alpha) * pretrained + alpha * finetuned`. El checkpoint con alfa 1.0 iguala el WER del propio hablante real y alcanza el techo de similitud de hablante (SIM-o) para la misma persona; el de alfa 1.2 retiene más pronunciación idiosincrásica (+8,9 puntos porcentuales en una métrica validada a nivel de fonema) a costa de un aumento real de WER confirmado por intervalos de confianza. No se documenta el número de tokens de entrenamiento ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-No hay información publicada que permita enumerar capacidades concretas. No se puede confirmar ninguna de las siguientes, y su presencia es meramente hipotética hasta que el autor publique documentación:
-
-- Generación de texto, razonamiento, código o matemáticas: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (el campo de idiomas está vacío).
-- Capacidades multimodales (visión, audio): no disponible.
-- Modo de razonamiento explícito (thinking mode): no disponible.
+- Síntesis de voz (text-to-speech) a partir de texto en inglés.
+- Clonación de voz de un único hablante concreto, condicionada por un clip de referencia.
+- Generación de mel-espectrogramas a 24 kHz convertidos a audio mediante Vocos.
+- Control de la decodificación mediante parámetros ajustables: `nfe_step=32`, `cfg_strength=2.0`, `sway_sampling_coef=-1.0` y `speed≈1.1`.
+- Dos variantes de pesos con distinto equilibrio entre fidelidad de pronunciación y naturalidad.
+- No soporta tool calling, function calling, razonamiento multi-paso, visión, audio de entrada ni capacidades de agente.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-No es posible definir casos de uso concretos y realistas sin conocer la tarea, el tamaño y el formato de los pesos. Los escenarios siguientes son hipotéticos y solo serían aplicables si se verificase previamente que el repositorio contiene un modelo de lenguaje funcional:
-
-- Experimentación en investigación: serviría como punto de partida para reproducir o comparar un ajuste fino, siempre que se documentasen primero los datos de entrenamiento y la arquitectura.
-- Ajuste fino adicional: si los pesos corresponden a un modelo base, podrían reutilizarse como inicialización para un dominio específico, con la salvedad de que se desconoce su procedencia y su comportamiento previo.
-- Evaluación comparativa interna: podría incluirse en un banco de pruebas propio para medir su comportamiento frente a modelos documentados de tamaño similar.
-- Despliegue en local para pruebas: un repositorio de 1,3 GB podría cargarse en hardware de gama de consumo si el formato de pesos es compatible con llama.cpp u Ollama, extremo no confirmado.
-- Docencia y auditoría de artefactos: el repositorio es un ejemplo útil para enseñar a identificar publicaciones de modelos incompletas y los riesgos de cargar pesos sin trazabilidad.
-- Análisis de seguridad de pesos: podría utilizarse como muestra en un estudio sobre repositorios sin model card y sobre riesgos de serialización insegura.
-
-En ningún caso se recomienda su uso en producción mientras no exista documentación verificable.
+- Aprendizaje del proceso de fine-tuning TTS: el repositorio documenta el flujo completo de ajuste sobre F5-TTS, interpolación de pesos y evaluación con WER y similitud de hablante, lo que lo convierte en material didáctico para quien quiera replicar el procedimiento.
+- Experimentación con interpolación de pesos: los dos checkpoints con alfa 1.0 y 1.2 permiten estudiar empíricamente el compromiso entre retención de pronunciación idiosincrásica y tasa de error de palabra.
+- Evaluación de métricas de TTS: sirve para practicar la medición de SIM-o y WER con intervalos de confianza sobre un hablante concreto.
+- Demostraciones educativas etiquetadas: la Space asociada genera MP3 con metadatos que indican que el audio es generado por IA, útil para ilustrar buenas prácticas de etiquetado.
+- Pruebas de robustez del vocoder Vocos y del decodificador de difusión con distintos valores de `nfe_step`, `cfg_strength` y `speed`.
+- Investigación sobre límites de la clonación de voz con datos públicos: el modelo ejemplifica qué calidad se obtiene ajustando sobre clips cortos de redes sociales y sin datos privados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye tabla de resultados, y la búsqueda web realizada no devolvió ninguna fuente relacionada con el modelo: los resultados obtenidos corresponden a sitios sin relación alguna (Pinkbike, centros de ayuda de YouTube TV, Cuenta de Google y YouTube). No se dispone, por tanto, de valores de MMLU, HumanEval, GSM8K ni de ninguna otra métrica.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card menciona de forma cualitativa que el checkpoint alfa 1.0 iguala el WER del hablante real y alcanza el techo de SIM-o para el mismo hablante, y que alfa 1.2 mejora +8,9 puntos porcentuales en una métrica a nivel de fonema a costa de mayor WER, pero no se aportan cifras absolutas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. No se conoce el número de parámetros ni el formato de pesos.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: indeterminada. El tamaño del repositorio (1,3 GB) es compatible con modelos pequeños, pero se desconoce si ese tamaño corresponde a pesos en precisión completa, a una cuantización de un modelo mayor o a un conjunto parcial de ficheros.
-- Opciones de despliegue: no disponible. No se confirma compatibilidad con vLLM, llama.cpp, Ollama, TGI ni con ningún otro motor de inferencia.
-- Latencia y throughput: no disponible.
-
-Cualquier estimación de VRAM a partir de los 1,3 GB del repositorio sería especulativa y no debe utilizarse para planificar despliegues.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el repositorio pesa 1,3 GB, por lo que los pesos en fp32 caben holgadamente en GPUs de consumo, aunque el consumo real depende del vocoder y del tamaño de lote.
+- GPU recomendadas: no disponibles de forma explícita; por el tamaño del modelo, una GPU de consumo reciente (RTX 3060 o superior) debería ser suficiente para inferencia en fp32 o fp16.
+- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño del repositorio, aunque no se confirma en la documentación.
+- Opciones de despliegue: librería `f5-tts` (según `library_name`), con la demo alojada en la Space `Rezuwan/Aktar_Khan_TTS`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Sin conocer la arquitectura, el número de parámetros ni la tarea del modelo, no existe una categoría de comparación válida. No se puede afirmar que sea comparable a modelos de una familia, tamaño o propósito determinados, ni establecer comparaciones de contexto, rendimiento o licencia más allá del dato aislado de que declara licencia MIT.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+|---|---|---|---|---|---|
+| Rezuwan/AktarKhan_Weights | no disponible (repo 1,3 GB) | no disponible | en | CC BY-NC 4.0 | Fine-tuning de un solo hablante, uso educativo |
+| SWivid/F5-TTS (base) | no disponible | no disponible | en (principalmente) | MIT (codigo); pesos con licencia propia | Modelo base del que deriva; mayor generalidad de hablantes |
+| Alternativas TTS zero-shot (p. ej. XTTS, Bark) | no disponible | no disponible | multiidioma en algunos casos | variable | No se dispone de datos comparativos en la informacion proporcionada |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card se limita a la línea `license: mit`, sin información de arquitectura, entrenamiento, uso previsto ni limitaciones.
-- Trazabilidad nula: se desconoce el origen de los pesos, si derivan de otro modelo y bajo qué condiciones se redistribuyen.
-- Licencia potencialmente inconsistente: aunque se declara MIT, si los pesos derivan de un modelo base con licencia más restrictiva, la relicencia a MIT podría no ser válida. La procedencia no está documentada.
-- Riesgo de seguridad: cargar pesos de origen desconocido implica riesgo de deserialización maliciosa si el formato empleado permite ejecución de código. Se recomienda auditar en entorno aislado.
-- Campos vacíos: no hay pipeline declarado, ni idiomas, ni etiquetas de tarea, lo que impide filtrar o descubrir el modelo por caso de uso.
-- Sin validación de la comunidad: 0 descargas y 0 likes, sin issues ni discusiones públicas que permitan contrastar su comportamiento.
-- Riesgo de alucinación y sesgos: no evaluables, ya que no existen pruebas publicadas.
-- Fechas anómalas: la creación y la actualización figuran el mismo día de 2026, con siete minutos de diferencia, lo que sugiere una subida automatizada y no necesariamente un modelo validado.
-- Uso comercial: la licencia MIT lo permitiría en principio, pero la falta de trazabilidad sobre los pesos hace desaconsejable asumir ese uso sin una verificación legal previa.
+- Proyecto no oficial, sin afiliación ni respaldo del hablante cuya voz imita; todo el audio generado es sintético y no representa declaraciones reales de esa persona.
+- Licencia CC BY-NC 4.0: prohibido cualquier uso comercial, incluido el de los audios generados.
+- Uso prohibido para suplantación de identidad, fraude, desinformación, difamación, acoso, chantaje, contenido sexual, de odio o político atribuido al hablante.
+- Riesgo de alucinación acústica: el modelo puede generar frases que el hablante real nunca pronunció.
+- Puede producir errores de pronunciación, artefactos y prosodia antinatural, especialmente con textos largos o poco habituales.
+- La calidad depende en gran medida del clip de referencia y de los parámetros de decodificación.
+- Solo soporta inglés; no hay soporte multilingüe documentado.
+- El audio de entrenamiento no se distribuye y procede de vídeos públicos de redes sociales, lo que plantea dudas sobre consentimiento y derechos.
+- Cualquier audio compartido debe etiquetarse explícitamente como generado por IA; el usuario es el único responsable de su uso.
+- El autor ofrece retirada del modelo y de la demo a petición del propietario de la voz a través de la pestaña Community.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Rezuwan/AktarKhan_Weights
-- Paper, blog, repositorio de código o demo: no disponible. El autor no enlaza ninguna fuente adicional en la model card.
-- Resultados de la búsqueda web: no se encontró ningún enlace relevante. Los resultados devueltos (pinkbike.com, support.google.com/youtubetv, support.google.com/accounts, pinkbike.com/sandbox/grimdonutgame, support.google.com/youtube) no guardan relación con el modelo.
+- Modelo en Hugging Face: https://huggingface.co/Rezuwan/AktarKhan_Weights
+- Demo (Space): https://huggingface.co/spaces/Rezuwan/Aktar_Khan_TTS
+- Discusiones / solicitud de retirada: https://huggingface.co/Rezuwan/AktarKhan_Weights/discussions
+- Repositorio F5-TTS: https://github.com/SWivid/F5-TTS
+- Modelo base: https://huggingface.co/SWivid/F5-TTS

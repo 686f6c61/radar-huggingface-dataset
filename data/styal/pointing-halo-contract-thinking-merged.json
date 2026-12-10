@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "styal/pointing-halo-contract-thinking-merged",
+  "slug": "styal-pointing-halo-contract-thinking-merged",
+  "author": "styal",
+  "url": "https://huggingface.co/styal/pointing-halo-contract-thinking-merged",
+  "created_at": "2026-12-07T21:42:35.000Z",
+  "updated_at": "2026-12-10T00:02:15.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "mistral3",
+    "halo",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 193,
+  "trending_score": 0,
+  "parameters": 3849090048,
+  "parameters_human": "3.85B",
+  "storage_bytes": 38508283430,
+  "storage_human": "38.5 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

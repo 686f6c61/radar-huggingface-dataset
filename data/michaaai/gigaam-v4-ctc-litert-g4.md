@@ -2,94 +2,92 @@
 
 ## Resumen
 
-GigaAM-v4 CTC E2E para Tensor G4 es una exportación LiteRT (anteriormente TensorFlow Lite) del modelo de reconocimiento automático del habla GigaAM-v4 CTC E2E, publicada por el usuario MichaaAI. El modelo original lo desarrolla el equipo de GigaAM de Sber (salute-developers), y esta variante concreta está compilada de forma anticipada (AOT, ahead-of-time) para ejecutarse en la NPU/TPU de los dispositivos Pixel equipados con el SoC Google Tensor G4, como el Pixel 9 Pro.
+GigaAM-v4 CTC E2E para Tensor G4 es una exportación LiteRT (antes TensorFlow Lite) del modelo de reconocimiento automático del habla GigaAM-v4 CTC E2E, desarrollado originalmente por el equipo de Salute Developers (Sber). El autor de esta conversión es el usuario MichaaAI, que publica una versión ahead-of-time (AOT) compilada específicamente para el acelerador TPU del SoC Google Tensor G4, presente en dispositivos Pixel 9 y Pixel 9 Pro.
 
-El problema que resuelve es el de llevar un ASR de calidad a la inferencia en dispositivo (on-device) sobre hardware móvil de Google, evitando la dependencia de la nube y aprovechando la partición TPU del Tensor G4. Según la model card, el grafo incluye el front-end log-mel, no presenta operaciones con fallback a CPU y reporta una latencia media de 156,72 ms en seis invocaciones medidas.
+El modelo resuelve la transcripción de voz a texto en streaming para ruso e inglés, incluyendo el front-end log-mel dentro del propio grafo, de forma que la entrada es PCM mono a 16 kHz y la salida son 550 frames CTC con 146 clases. La relevancia de esta ficha radica en que demuestra el despliegue on-device de un sistema ASR de extremo a extremo sobre hardware móvil con aceleración TPU real, sin operaciones de fallback a CPU.
 
-La arquitectura subyacente es un modelo CTC de extremo a extremo (E2E) sobre GigaAM-v4; no se especifican en la información disponible el número de parámetros ni la longitud de contexto. El repositorio ocupa 0,5 GB y la licencia es MIT, heredada del proyecto GigaAM original.
+La arquitectura subyacente es un modelo CTC de extremo a extremo (el checkpoint original GigaAM-v4), exportado a formato TFLite con compilación AOT para Tensor G4. El repositorio ocupa 1 GB e incluye además dos variantes adicionales: una build portable con cuantización INT8 dinámica para CPU y una exportación GPU experimental.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | CTC E2E (reconocimiento del habla extremo a extremo) exportado a LiteRT; detalles internos del backbone no disponibles |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; entrada de audio mono 16 kHz rellenada a 352.000 muestras (22 s) |
-| Tipos de cuantización | no disponible (pesos empaquetados en el grafo `.tflite`; no se detalla el esquema) |
-| Idiomas soportados | ruso (ru), inglés (en) |
+| Arquitectura | CTC end-to-end (GigaAM-v4), exportado a LiteRT/TFLite con front-end log-mel integrado |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio fija de 352.000 muestras PCM, ~22 s a 16 kHz) |
+| Tipos de cuantizacion | INT8 dinamica (build CPU portable); grafo Tensor G4 sin cuantizacion especificada |
+| Idiomas soportados | ruso (ru), ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | `.tflite` (LiteRT, grafo AOT con front-end log-mel incluido) |
-
-Datos adicionales del grafo: salida de 550 frames CTC con 146 clases; el último token de `tokens.txt` es el blank de CTC. SHA-256 de `gigaam-v4-g4.tflite`: `1c38b8d7d5aaa31a7fbbb5720cfda0096fe529048cd570ceeb7e35a0e96c6837`.
+| Formato de pesos | TFLite (litert): `gigaam-v4-g4.tflite`, `gigaam-v4-cpu-int8.tflite`, `gigaam-v4-gpu-experimental.tflite` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ASR CTC de extremo a extremo derivado de GigaAM-v4, el checkpoint original publicado por salute-developers. La exportación a LiteRT integra el front-end de log-mel dentro del propio grafo, de modo que la entrada es PCM mono a 16 kHz rellenado a 352.000 muestras junto con un contador INT32 de frames mel válidos, y la salida son 550 frames CTC con 146 clases. Los frames posteriores a la longitud válida deben descartarse.
+El modelo original es GigaAM-v4 CTC E2E, un sistema de reconocimiento del habla de extremo a extremo basado en CTC (Connectionist Temporal Classification). La exportación LiteRT integra el front-end de extracción de características log-mel dentro del grafo, de modo que la interfaz de entrada es directamente PCM mono a 16 kHz rellenado (padded) hasta 352.000 muestras, junto con un contador INT32 de frames mel válidos. La salida son 550 frames CTC con 146 clases; los frames posteriores a la longitud válida deben descartarse y el último token de `tokens.txt` corresponde al blank de CTC.
 
-La model card no aporta información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de ajuste fino con RLHF/DPO. Se indica que la compilación está pensada para la partición TPU del Tensor G4 y que el benchmark estricto en dispositivo reportó una única partición TPU y cero operaciones con fallback a CPU, lo que sugiere una conversión completa de los operadores del grafo al acelerador.
+La build para Tensor G4 se ha compilado ahead-of-time para la TPU del SoC. Según el benchmark del autor, el grafo produce una única partición TPU sin operaciones de fallback a CPU, con una media de 156,72 ms en seis invocaciones cronometradas sobre un Pixel 9 Pro con LiteRT 2.4.1. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el proceso de alineación (RLHF/DPO) del checkpoint original en la información proporcionada.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (transcripción) en ruso e inglés.
-- Salida CTC con 146 clases y blank final, con longitud de salida válida variable.
-- Procesamiento de audio de hasta 22 segundos por invocación (352.000 muestras a 16 kHz).
-- Front-end log-mel integrado en el grafo (no requiere preprocesado externo de mel).
-- Ejecución acelerada en la TPU del Tensor G4 sin fallback a CPU.
-- No se documentan capacidades de tool calling, agentes, visión, audio-vision ni modo de razonamiento.
+- Reconocimiento automático del habla (ASR) en ruso e inglés sobre audio PCM mono a 16 kHz.
+- Extracción de características log-mel integrada en el propio grafo, sin necesidad de preprocesado externo.
+- Salida CTC con 146 clases y 550 frames por ventana de audio de hasta ~22 segundos.
+- Ejecución on-device acelerada por TPU en dispositivos con Google Tensor G4 (Pixel 9 / Pixel 9 Pro).
+- Variante CPU portable con cuantización INT8 dinámica para Android.
+- Variante GPU experimental (OpenCL delegate) que, según el autor, produce logits idénticos a la build INT8 en CPU, aunque el delegate no llegó a inicializar sus kernels en el dispositivo de prueba.
+- No se documentan capacidades de tool calling, agentes, visión ni audio más allá del propio ASR.
 
 ## Casos de uso
 
-- Transcripción on-device en Pixel 9 Pro y dispositivos con Tensor G4: el grafo se ejecuta íntegramente en la TPU con latencia media de ~157 ms, adecuado para dictado y subtitulado en tiempo real sin enviar audio a la nube.
-- Aplicaciones de notas de voz con privacidad estricta: al no requerir conexión ni servidor, el audio permanece en el dispositivo, útil en entornos sanitarios o corporativos con requisitos de confidencialidad.
-- Subtitulado de reuniones y llamadas en ruso e inglés: la ventana de 22 s por invocación permite procesar segmentos de habla consecutivos con un pipeline de troceado.
-- Asistentes por voz embebidos: la baja latencia y la ausencia de fallback a CPU reducen el consumo y permiten integrar el ASR en asistentes locales con respuesta casi inmediata.
-- Transcripción de contenido multimedia offline: procesamiento por lotes de audios cortos en aplicaciones móviles sin conectividad.
-- Investigación en ASR eficiente: sirve como referencia de exportación LiteRT AOT de un modelo CTC a la NPU de Tensor G4 para comparar latencias y particionado de operadores.
+- Transcripción de voz en tiempo real en aplicaciones Android para Pixel 9: el grafo TPU procesa una ventana de ~22 s en 156,72 ms de media, lo que permite transcripciones interactivas con baja latencia en el propio dispositivo.
+- Dictado por voz offline: al ejecutarse íntegramente on-device, no requiere conectividad ni envío de audio a servidores, lo que resulta adecuado para aplicaciones de privacidad sensible.
+- Subtitulado de notas de voz y reuniones en ruso o inglés: la ventana de 352.000 muestras cubre segmentos de audio habituales en grabaciones cortas.
+- Asistentes de voz integrados en apps móviles: la interfaz PCM directa simplifica la integración con el micrófono del dispositivo sin pipeline de features adicional.
+- Procesamiento por lotes en dispositivos de gama Pixel con CPU: la build INT8 portable (1,52 s por invocación en Pixel 9 Pro con cuatro hilos) sirve para transcripciones diferidas cuando la TPU no está disponible.
+- Investigación y evaluación de despliegues LiteRT: el repositorio sirve como referencia de exportación AOT con front-end integrado y particionado TPU verificado para estudiar optimizaciones de ASR en hardware móvil.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Valor |
-|---|---|
-| Latencia media (6 invocaciones, dispositivo) | 156,72 ms |
-| Particiones TPU | 1 |
-| Operaciones con fallback a CPU | 0 |
-| Dispositivo de prueba | Pixel 9 Pro, LiteRT 2.4.1 |
+| Metrica | Tensor G4 (TPU) | CPU INT8 (4 hilos) |
+|---|---|---|
+| Latencia media por invocacion | 156,72 ms (6 invocaciones) | 1,52 s |
+| Particiones TPU | 1 | no aplica |
+| Operaciones con fallback a CPU | 0 | no aplica |
+| Dispositivo de prueba | Pixel 9 Pro, LiteRT 2.4.1 | Pixel 9 Pro |
 
-No se han publicado resultados de benchmarks de calidad (WER, CER) en la información disponible.
+No se han publicado resultados de benchmarks de calidad (WER, MMLU u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: dispositivos con Google Tensor G4 (Pixel 9 y familia); probado en Pixel 9 Pro.
-- Runtime: LiteRT 2.4.1.
-- VRAM/RAM estimada: no disponible; el repositorio ocupa 0,5 GB, lo que da una cota superior del tamaño de los artefactos.
-- GPU de escritorio: no aplica; el grafo está compilado para la TPU del Tensor G4 y no se documenta su ejecución en A100, H100 ni RTX 4090.
-- Cabe en dispositivo móvil (no requiere GPU de consumo para su uso previsto).
-- Opciones de despliegue: LiteRT en Android; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este formato).
-- Throughput: no disponible más allá de la latencia media reportada.
+- Dispositivos con Google Tensor G4 (Pixel 9, Pixel 9 Pro) para la build TPU AOT.
+- Cualquier dispositivo Android compatible con LiteRT CPU para la build INT8 portable; el autor reporta 1,52 s por invocación con cuatro hilos en Pixel 9 Pro.
+- VRAM/RAM estimada: no disponible; el repositorio ocupa 1 GB e incluye tres grafos.
+- GPU: la exportación OpenCL es experimental; en Pixel 9 Pro el delegate aceptó 1.732 de 1.841 operaciones para particionado pero falló al inicializar los kernels, por lo que no se recomienda para producción.
+- Opciones de despliegue: LiteRT (TFLite) en Android; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este formato).
+- Throughput: no disponible más allá de las latencias por invocación reportadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Contexto/entrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| GigaAM-v4 CTC E2E (LiteRT, Tensor G4) | ASR CTC E2E, LiteRT AOT | ru, en | 22 s de audio | MIT | Hugging Face (este repo) |
-| GigaAM-v4 original (salute-developers) | ASR CTC E2E | ru (principalmente) | no disponible | MIT | GitHub de GigaAM |
-| Whisper (variantes pequeñas) | ASR encoder-decoder | multilingüe | 30 s de audio | MIT | OpenAI / Hugging Face |
+| GigaAM-v4 CTC E2E (LiteRT Tensor G4) | no disponible | ventana de ~22 s de audio | ru, en | MIT | TFLite |
+| GigaAM-v4 original (Salute Developers) | no disponible | no disponible | ru, en | MIT | checkpoint PyTorch |
+| Whisper (variantes pequenas) | no disponible en esta ficha | no disponible | multilingue | MIT | multiples |
 
-No se dispone de datos de rendimiento comparativo (WER) en la información proporcionada para establecer una comparación cuantitativa.
+No se dispone de datos comparativos de calidad (WER) entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo cubre ruso e inglés; no se documenta soporte de otros idiomas.
-- Ventana de audio fija de 22 s (352.000 muestras); audios más largos requieren troceado externo.
-- Es necesario descartar los frames CTC posteriores a la longitud de salida válida; ignorarlo produce transcripciones incorrectas.
-- El último token de `tokens.txt` es el blank de CTC; un manejo erróneo del vocabulario invalida la decodificación.
-- El grafo está compilado específicamente para la TPU del Tensor G4; no se garantiza su funcionamiento en otros SoC ni en GPU de escritorio.
-- No se documentan sesgos, tasas de alucinación ni métricas de calidad; conviene evaluar el WER en el dominio objetivo antes de producción.
-- Licencia MIT: permite uso comercial, pero se recomienda conservar la atribución al proyecto GigaAM original.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; validación comunitaria muy limitada.
+- Solo cubre ruso e inglés; no se documenta soporte multilingüe adicional.
+- La ventana de audio está fijada a 352.000 muestras (~22 s); audios más largos requieren segmentación externa.
+- Es necesario descartar los frames CTC posteriores a la longitud válida de salida; ignorar este paso produce transcripciones incorrectas.
+- La build GPU es experimental y no funciona como backend en la app Android según el propio autor.
+- No se han publicado métricas de calidad (WER) ni detalles de sesgos del checkpoint original en la información disponible.
+- El modelo base procede de GigaAM (Sber); la licencia MIT se hereda del proyecto upstream, pero conviene verificar las condiciones del checkpoint original para uso comercial.
+- Riesgo de alucinación y errores en audio con ruido, acentos no cubiertos o solapamiento de hablantes: no cuantificado en la información disponible.
+- Solo 31 descargas y 0 likes en el momento de la consulta; se trata de una conversión reciente y poco validada por la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/MichaaAI/gigaam-v4-ctc-litert-g4
-- Proyecto GigaAM (código y pesos originales): https://github.com/salute-developers/GigaAM/tree/e9bbf2e773eedd217c6f0d3b89b9728c41332b7d
+- Hugging Face: https://huggingface.co/MichaaAI/gigaam-v4-ctc-litert-g4
+- Repositorio upstream GigaAM (Salute Developers): https://github.com/salute-developers/GigaAM/tree/e9bbf2e773eedd217c6f0d3b89b9728c41332b7d

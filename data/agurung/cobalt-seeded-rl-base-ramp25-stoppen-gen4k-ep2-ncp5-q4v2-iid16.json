@@ -46,31 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "THE BEST 10 PIZZA PLACES NEAR REDMOND, WA 98052 - Yelp",
-      "url": "https://www.yelp.com/search?cflt=pizza&find_loc=Redmond%2C+WA+98052&msockid=0add4873066a6c973de95fa207886ddb",
-      "snippet": "Best Pizza in Redmond, WA 98052 - Last Updated September 2026 - Spark Pizza, Sodo Pizza, Pagliacci Pizza, Pizzaiolo Wood …"
-    },
-    {
-      "title": "THE 10 BEST Pizza Places in Redmond (Updated 2026) - Tripadvisor",
-      "url": "https://www.tripadvisor.com/Restaurants-g58702-c31-Redmond_Washington.html",
-      "snippet": "Best Pizza in Redmond, Washington: Find Tripadvisor traveller reviews of Redmond Pizza places and search by price, location, and …"
-    },
-    {
-      "title": "THE BEST 10 Pizza Places near REDMOND, WA 98073 - Yelp",
-      "url": "https://www.yelp.com/search?cflt=pizza&find_loc=Redmond%2C+WA+98073&msockid=0add4873066a6c973de95fa207886ddb",
-      "snippet": "Best Pizza in Redmond, WA 98073 - Last Updated September 2026 - Spark Pizza, Pagliacci Pizza, Pizzaiolo Wood Fired Pizza, …"
-    },
-    {
-      "title": "Find Domino's Pizza Near Me | Order Food Delivery Now",
-      "url": "https://pizza.dominos.com/search",
-      "snippet": "To easily find a local Domino's Pizza restaurant or when searching for \"pizza near me\", please visit our localized mapping website …"
-    },
-    {
-      "title": "Spark Pizza",
-      "url": "https://www.sparkpizzaredmond.com/",
-      "snippet": "Noticing the need for a high quality, wood-fired pizza option in Redmond, Tony convinced Carolyn to open Spark, a casual spot with …"
-    }
-  ]
+  "sources": []
 }

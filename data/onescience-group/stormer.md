@@ -2,83 +2,96 @@
 
 ## Resumen
 
-Stormer es un modelo de pronóstico meteorológico a medio plazo basado en una arquitectura Vision Transformer (ViT) estándar, desarrollado originalmente por investigadores del Argonne National Laboratory y la Universidad de California en Los Ángeles (UCLA). Su artículo principal, *Scaling Transformer Neural Networks for Skillful and Reliable Medium-Range Weather Forecasting*, fue publicado en NeurIPS 2024 y está disponible en arXiv. Esta implementación concreta, publicada por OneScience-Group, reproduce el modelo original y proporciona un flujo de trabajo completo de entrenamiento, inferencia y evaluación sobre datos de reanálisis ERA5.
+Stormer es un modelo de prediccion meteorologica de medio plazo basado en una arquitectura Vision Transformer (ViT) estándar, desarrollado conjuntamente por investigadores del Argonne National Laboratory y la University of California, Los Angeles (UCLA). Su articulo fundacional, "Scaling Transformer Neural Networks for Skillful and Reliable Medium-Range Weather Forecasting", se publico en NeurIPS 2024. El modelo aborda el problema de la prediccion meteorologica determinista a escala global a partir de datos de reanalisis ERA5, ofreciendo una alternativa basada en aprendizaje profundo a los modelos numericos tradicionales de prediccion del tiempo (NWP).
 
-El modelo resuelve el problema de la predicción meteorológica determinista a escalas de 1 a 15 días, superando en precisión a los modelos numéricos tradicionales (NWP) en varias métricas. Su relevancia actual radica en la creciente adopción de enfoques de deep learning en ciencias de la Tierra, donde Stormer demuestra que un transformer de visión, sin arquitecturas específicas de dinámica atmosférica, puede lograr resultados competitivos con una fracción del coste computacional. La versión de OneScience está pensada para facilitar su uso en entornos de investigación y desarrollo, con soporte para GPUs y DCUs (aceleradores chinos).
+El repositorio de Hugging Face `OneScience-Group/Stormer` es una reproduccion del paper original integrada en el ecosistema OneScience, orientada a entrenamiento, validacion e inferencia sobre datos ERA5 en formato HDF5. No se trata de un modelo de lenguaje: es un modelo cientifico de dominio especifico (Earth Science) que opera sobre campos atmosfericos gridados, no sobre tokens de texto.
+
+La relevancia actual radica en la creciente adopcion de modelos de IA para prediccion meteorologica (junto a propuestas como GraphCast, Pangu-Weather o FourCastNet) y en la disponibilidad de un pipeline reproducible con soporte para GPU y aceleradores DCU. No obstante, en el momento de redactar esta ficha los pesos preentrenados aun no estan publicados en el repositorio; el autor indica que se estan preparando.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT) estándar |
+| Arquitectura | Vision Transformer (ViT) estandar |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; procesa campos meteorológicos en 2D) |
+| Longitud de contexto | no disponible (no aplica; opera sobre rejillas espaciales, no secuencias de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (documentación y scripts) |
+| Idiomas soportados | en (ingles; documentacion y model card) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (.pth) |
+| Formato de pesos | `.pth` (checkpoint PyTorch, `model_bak.pth`); pesos preentrenados pendientes de publicacion |
 
 ## Arquitectura y entrenamiento
 
-Stormer emplea un Vision Transformer estándar, sin capas recurrentes ni mecanismos de atención especializados. Cada variable meteorológica (temperatura, presión, viento, humedad, etc.) se trata como un canal de entrada, y el modelo procesa los campos en una malla regular (típicamente 0.25° o 1.5° de resolución) mediante parches. El entrenamiento se realiza sobre el dataset de reanálisis ERA5, proporcionado por el Centro Europeo de Pronósticos Meteorológicos a Medio Plazo (ECMWF), y la implementación de OneScience permite entrenar desde cero o cargar pesos preentrenados (aunque estos aún no están disponibles en el repositorio). El paper original describe un escalado de la arquitectura (número de capas, dimensión del modelo, parches) que mejora sistemáticamente la precisión sin necesidad de cambios estructurales. No se menciona el uso de RLHF ni DPO, al tratarse de un modelo de regresión, no generativo.
+Stormer emplea una arquitectura Vision Transformer estandar adaptada a la prediccion meteorologica: los campos atmosfericos de ERA5 se tratan como imagenes multibanda sobre una rejilla latitud-longitud, y el transformer aprende la evolucion temporal de esos campos. El articulo original (arXiv 2312.03876) describe el escalado de redes transformer para prediccion meteorologica de medio plazo, con enfasis en la habilidad predictiva y la fiabilidad a horizontes de varios dias. El repositorio no detalla el numero de capas, dimensiones ocultas ni numero de parametros.
+
+El entrenamiento se realiza sobre datos de reanalisis ERA5 en formato HDF5, proporcionados por la comunidad OneScience (repositorio `OneScience-Group/ERA5`). El repositorio incluye un slice de datos autocontenido por limitaciones de tamano, y el pipeline permite entrenamiento en una GPU (`scripts/train.py`) o multi-GPU/multi-proceso con `torchrun`. No se especifican en la informacion disponible el numero de tokens equivalentes, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF/DPO (no aplicables en este dominio). Tampoco se documentan innovaciones como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Pronóstico meteorológico determinista a medio plazo (1-15 días) sobre variables como temperatura, viento, presión, humedad y precipitación.
-- Procesamiento de datos de reanálisis ERA5 en formato HDF5.
-- Entrenamiento distribuido multi-GPU mediante `torchrun`.
-- Inferencia y visualización de resultados con scripts incluidos.
-- Soporte para aceleradores DCU (Deep Computing Unit) además de GPUs NVIDIA.
-- Validación rápida con datos sintéticos para comprobar el flujo de datos y entrenamiento.
+- Prediccion meteorologica determinista de medio plazo a escala global sobre campos ERA5.
+- Entrenamiento y ajuste del modelo con datos ERA5 en formato HDF5.
+- Validacion rapida local con datos sinteticos (carga de datos, entrenamiento, inferencia y visualizacion).
+- Ejecucion de scripts de inferencia (`scripts/inference.py`) con salida en `result/output/`.
+- Evaluacion y visualizacion de resultados (`scripts/result.py`).
+- Entrenamiento multi-GPU mediante `torchrun --nproc_per_node=8`.
+- Soporte de aceleradores GPU y DCU (requiere DTK 25.04.2 o superior en el caso de DCU).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Investigación en predicción meteorológica: Stormer permite a investigadores comparar arquitecturas de deep learning con modelos numéricos tradicionales sobre ERA5, facilitando estudios de ablación y escalado.
-- Generación de pronósticos operativos a corto plazo: con los pesos preentrenados (cuando estén disponibles), podría integrarse en pipelines de predicción para generar salidas cada 6 horas con latencia reducida frente a modelos NWP.
-- Educación y formación en IA para ciencias de la Tierra: el repositorio incluye scripts de entrenamiento e inferencia con datos sintéticos, ideales para cursos universitarios.
-- Desarrollo de sistemas de alerta temprana: combinado con umbrales estadísticos, puede predecir eventos extremos (olas de calor, tormentas) con antelación de varios días.
-- Evaluación de hardware especializado: la compatibilidad con DCU permite probar el rendimiento de aceleradores alternativos en cargas de trabajo de pronóstico.
-- Reproducción de resultados científicos: al ser una implementación fiel del paper, sirve como base para verificar los resultados publicados y extenderlos con nuevas variables o regiones.
+- Prediccion meteorologica de medio plazo: entrenar Stormer sobre ERA5 para generar pronosticos deterministas a horizontes de varios dias, sustituyendo o complementando pipelines de NWP clasico en entornos de investigacion.
+- Reproduccion de resultados cientificos: el repositorio permite reproducir el paper de NeurIPS 2024 con el slice de datos incluido, util para validar metodologias de escalado de transformers en ciencias de la Tierra.
+- Validacion rapida del pipeline: usar datos sinteticos para comprobar la carga de datos, el entrenamiento, la inferencia y la visualizacion antes de lanzar experimentos costosos.
+- Entrenamiento distribuido en clusters: lanzar entrenamiento multi-GPU con `torchrun` sobre 8 procesos para acelerar la convergencia en clusters con GPU o DCU.
+- Investigacion en AI4S (AI for Science): servir como base para experimentos de Vision Transformers aplicados a campos fisicos gridados, con posibilidad de adaptar la rejilla y las variables.
+- Evaluacion comparativa de modelos meteorologicos: usar los scripts de evaluacion y visualizacion para contrastar pronosticos de Stormer con otros modelos o con reanalisis de referencia.
+- Formacion y docencia: entorno reproducible con dependencias empaquetadas (`onescience[earth-gpu]` o `onescience[earth-dcu]`) para cursos de aprendizaje profundo aplicado a ciencias del clima.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El paper original reporta mejoras frente a modelos como Pangu-Weather y GraphCast en métricas como RMSE y ACC, pero esos datos no se incluyen en la model card de Hugging Face. Se recomienda consultar el artículo en arXiv para obtener cifras concretas.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye tablas de metricas (RMSE, ACC, etc.) ni comparaciones cuantitativas con otros modelos; el articulo original (arXiv 2312.03876) es la referencia para los resultados reportados por los autores.
 
 ## Requisitos de hardware
 
-- Se recomienda una GPU o DCU para entrenamiento e inferencia; una CPU puede usarse solo para pruebas de importación y conectividad, pero el entrenamiento completo sería muy lento.
-- No se especifica la VRAM necesaria, pero dado que es un ViT de tamaño moderado (el paper original usa ~100-300 millones de parámetros), es probable que quepa en GPUs de consumo como RTX 3090 o RTX 4090 con batch pequeño.
-- Para entrenamiento multi-GPU se requiere `torchrun` y un nodo con al menos 8 GPUs (el script de ejemplo usa `--nproc_per_node=8`).
-- Los usuarios de DCU deben instalar DTK 25.04.2 o superior.
-- El despliegue se realiza mediante los scripts Python incluidos (`train.py`, `inference.py`, `result.py`), sin soporte nativo para vLLM, llama.cpp u Ollama, ya que no es un modelo de lenguaje.
+- GPU o DCU recomendados; la CPU solo es viable para comprobaciones de importacion y conectividad con configuracion minima.
+- DCU: requiere DTK 25.04.2 o superior (o la version recomendada por OneScience compatible con el cluster).
+- VRAM estimada para inferencia: no disponible (el repositorio no publica el tamano del modelo ni sus requisitos de memoria).
+- GPU recomendadas: no disponible de forma especifica; el pipeline soporta entrenamiento multi-GPU con `torchrun --nproc_per_node=8`.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: scripts propios del repositorio (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`) y entorno OneCode en linea; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Stormer (esta implementación) | ViT | no disponible | no disponible | MIT | Hugging Face |
-| Pangu-Weather | Transformer 3D | ~256M | malla 0.25° | no comercial | código abierto |
-| GraphCast | Graph Neural Network | ~36.7M | malla 0.25° | Apache 2.0 | código abierto |
-| FourCastNet | Adaptive Fourier Neural Operator | ~100M | malla 0.25° | BSD-3 | código abierto |
+| Stormer (este repositorio) | no disponible | no aplica | no disponible | MIT | Pesos preentrenados pendientes de publicacion |
+| GraphCast (DeepMind) | no disponible en la informacion proporcionada | no aplica | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada |
+| Pangu-Weather | no disponible en la informacion proporcionada | no aplica | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada |
+| FourCastNet | no disponible en la informacion proporcionada | no aplica | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada |
 
-No se dispone de datos comparativos de rendimiento en la información proporcionada. Los modelos mencionados son alternativas conocidas en el mismo dominio, pero no se puede afirmar cuál es superior sin ejecutar evaluaciones sobre el mismo conjunto de datos.
+No se dispone de datos comparativos verificados en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Los pesos preentrenados aún no están disponibles en el repositorio; solo se puede entrenar desde cero, lo que requiere acceso a datos ERA5 completos y recursos computacionales considerables.
-- La licencia MIT permite uso comercial, pero el modelo depende de datos ERA5, que tienen sus propias restricciones de uso (gratuitos para investigación, pero con condiciones para uso comercial).
-- No se documentan sesgos específicos, pero al entrenarse con datos de reanálisis, puede heredar sesgos de las observaciones y del modelo de asimilación subyacente.
-- La resolución espacial y las variables soportadas no se detallan en la model card; se asume que siguen la configuración del paper original.
-- La documentación está en inglés y los scripts requieren conocimientos de Python y de formatos HDF5.
-- El modelo no es un LLM; no genera texto ni responde a prompts, por lo que no es adecuado para tareas de procesamiento de lenguaje natural.
+- Pesos preentrenados no publicados: el repositorio indica que los pesos entrenados en ERA5 se estan preparando y se subiran proximamente; sin ellos, la inferencia depende de entrenar desde cero o de checkpoints propios.
+- Reproduccion, no modelo oficial: el repositorio se declara explicitamente como una reproduccion del paper original de Argonne/UCLA; los resultados pueden diferir de los reportados por los autores.
+- Datos limitados: por restricciones de tamano, el repositorio contiene solo un slice autocontenido de ERA5, insuficiente para reproducir el entrenamiento a escala completa del paper.
+- Dominio restringido: no es un modelo de lenguaje; no admite texto, tool calling ni agentes. Su uso fuera de la prediccion meteorologica sobre rejillas ERA5 no esta soportado.
+- Idioma: la documentacion y los recursos estan en ingles; no hay soporte multilingue.
+- Riesgo de alucinacion: en el sentido de generar pronosticos fisicamente inconsistentes fuera del dominio de entrenamiento o con datos de entrada mal normalizados; no se documentan garantias de calibracion.
+- Sesgos: no documentados en la informacion disponible; los modelos entrenados con ERA5 heredan las limitaciones y sesgos de la reanalisis (resolucion, cobertura espacial, periodo temporal).
+- Licencia MIT: permite uso comercial y modificacion, pero el usuario debe verificar las condiciones de los datos ERA5 subyacentes y del paper original.
+- Entorno: requiere dependencias especificas (`onescience[earth-gpu]` o `onescience[earth-dcu]`) desde un mirror propio; en DCU es obligatorio instalar DTK previamente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/OneScience-Group/Stormer
-- Paper original (arXiv): https://arxiv.org/abs/2312.03876
+- Hugging Face del modelo: https://huggingface.co/OneScience-Group/Stormer
 - Dataset ERA5 de OneScience: https://huggingface.co/datasets/OneScience-Group/ERA5
-- Repositorio principal de OneScience en GitHub: https://github.com/onescience-ai/OneScience
-- Repositorio de skills de OneScience en GitHub: https://github.com/onescience-ai/oneskills
-- Repositorio principal de OneScience en Gitee: https://gitee.com/onescience-ai/onescience
-- Repositorio de skills de OneScience en Gitee: https://gitee.com/onescience-ai/oneskills
+- Paper (arXiv): https://arxiv.org/abs/2312.03876
+- Repositorio OneScience en GitHub: https://github.com/onescience-ai/OneScience
+- Repositorio OneScience en Gitee: https://gitee.com/onescience-ai/onescience
+- Repositorio de skills en GitHub: https://github.com/onescience-ai/oneskills
+- Repositorio de skills en Gitee: https://gitee.com/onescience-ai/oneskills
+- Entorno OneCode (demo en linea): https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home

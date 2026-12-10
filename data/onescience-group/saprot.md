@@ -2,87 +2,94 @@
 
 ## Resumen
 
-SaProt es un modelo de lenguaje de proteínas (PLM) desarrollado por OneScience-Group que integra información secuencial y estructural mediante un vocabulario consciente de estructura. Su idea central es combinar aminoácidos (AA) con el alfabeto estructural 3Di generado por Foldseek, formando tokens de dos caracteres que codifican simultáneamente la identidad del residuo y su estado conformacional. Esto permite al modelo aprender representaciones que capturan tanto la secuencia como el contexto estructural de las proteínas.
+SaProt (Protein Language Modeling with Structure-aware Vocabulary) es un modelo de lenguaje de proteinas desarrollado por el grupo Westlake-Repl (publicado en ICLR 2024 como Spotlight, con trabajo posterior en Nature Biotechnology en 2025). Su innovacion central consiste en combinar cada aminoacido con el alfabeto estructural 3Di generado por Foldseek, formando tokens conscientes de la estructura que permiten modelar conjuntamente secuencia y contexto estructural de la proteina.
 
-El modelo se presenta en varias escalas: 35M, 650M y 1.3B de parámetros, con variantes entrenadas sobre diferentes conjuntos de datos, incluyendo 40M de estructuras de AlphaFold2, 60K de estructuras PDB, y combinaciones de AFDB, OMG_prot50 y NCBI. SaProt fue presentado como Spotlight en ICLR 2024 y su trabajo de seguimiento se publicó en Nature Biotechnology en 2025. Es relevante para tareas de biología computacional como extracción de representaciones, predicción zero-shot de efectos de mutaciones, diseño inverso de secuencias (inverse folding) y fine-tuning en tareas downstream.
+El modelo resuelve el problema de que los modelos de lenguaje de proteinas clasicos (tipo ESM) solo ven secuencias de aminoacidos y pierden la informacion geometrica tridimensional. SaProt la incorpora directamente en el vocabulario, de modo que la representacion resultante captura ambas dimensiones. Se distribuye en varias escalas: 35M, 650M y 1.3B parametros, entrenadas sobre 40M estructuras AF2, con variantes que anaden PDB, AFDB, OMG_prot50 y NCBI.
 
-La licencia es MIT, lo que facilita su uso en entornos académicos e industriales. La información disponible no detalla la arquitectura interna ni la longitud de contexto, por lo que estos aspectos se indican como no disponibles.
+Esta ficha corresponde a la publicacion `OneScience-Group/SaProt` en Hugging Face, una adaptacion del modelo oficial para el ecosistema OneScience, con licencia MIT y soporte de inferencia en CPU y GPU/DCU. Es relevante para investigadores que necesitan embeddings de proteinas, prediccion zero-shot de efectos de mutacion o diseno inverso de secuencias sin reentrenar desde cero.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de lenguaje de proteínas con vocabulario estructura-aware) |
-| Parametros totales | 35M / 650M / 1.3B según variante |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer (protein language model) con vocabulario structure-aware (AA + 3Di de Foldseek) |
+| Parametros totales | 35M, 650M y 1.3B segun variante |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh (según metadatos; el modelo opera sobre secuencias de proteínas) |
+| Idiomas soportados | en, zh (etiquetas de la model card; el modelo opera sobre secuencias de proteinas, no lenguaje natural) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (frameworks: PyTorch) |
+| Formato de pesos | no disponible (pesos PyTorch; la model card referencia `frameworks: PyTorch`) |
 
 ## Arquitectura y entrenamiento
 
-SaProt modela proteínas utilizando un vocabulario estructura-aware formado por la combinación de aminoácidos (AA) con el alfabeto estructural 3Di de Foldseek. Cada token de estructura está compuesto por dos caracteres: el primero representa el aminoácido y el segundo el estado 3Di correspondiente. El carácter `#` se utiliza para enmascarar regiones estructurales de baja confianza. Esta representación permite que el modelo aprenda de manera conjunta la información de secuencia y estructura.
+SaProt emplea una arquitectura transformer sobre un vocabulario ampliado: cada token se forma concatenando un aminoacido (AA) con su estado estructural 3Di derivado de Foldseek. Por ejemplo, la secuencia structure-aware `M#EvVpQpL#VyQdYaKv` codifica pares AA-3Di, donde `#` marca regiones estructurales de baja confianza. Este diseno permite que el modelo aprenda representaciones que integran informacion de secuencia y de estructura en un unico espacio.
 
-Los datos de entrenamiento varían según la variante: el modelo `SaProt_35M_AF2` se entrena con 40M de estructuras de AlphaFold2; `SaProt_650M_PDB` combina 40M de estructuras AF2 con 60K de estructuras PDB; `SaProt_650M_AF2` usa 40M de estructuras AF2; y las variantes de 1.3B se entrenan con AFDB, OMG_prot50 y NCBI. No se especifica el número total de tokens de entrenamiento ni si se aplicaron técnicas de RLHF o DPO. La arquitectura interna (tipo de transformer, número de capas, etc.) no está detallada en la información disponible. La innovación técnica destacable es la incorporación del alfabeto 3Di como parte del vocabulario, lo que permite al modelo ser consciente de la estructura sin depender de un módulo estructural separado.
+Los datos de entrenamiento varian por variante: `SaProt_35M_AF2` y `SaProt_650M_AF2` y `SaProt_1.3B_AF2` se entrenan sobre 40M estructuras AF2; `SaProt_650M_PDB` anade 60K estructuras PDB a las 40M AF2; y `SaProt_1.3B_AFDB_OMG_NCBI` combina AFDB, OMG_prot50 y NCBI. La model card no detalla el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. Para los modelos de 35M y 650M se recomienda usar entradas SA-token con informacion estructural; la variante de 1.3B maneja razonablemente tanto secuencias structure-aware como secuencias solo de aminoacidos.
 
 ## Capacidades
 
-- Extracción de representaciones de proteínas: genera embeddings a nivel de residuo o de proteína completa.
-- Predicción zero-shot de efectos de mutaciones: evalúa el impacto de mutaciones simples o múltiples sin necesidad de fine-tuning específico.
-- Modelado de proteínas consciente de estructura: utiliza conjuntamente tokens de aminoácidos y tokens estructurales 3Di.
-- Protein inverse folding: diseña secuencias de aminoácidos a partir de información estructural.
-- Fine-tuning para tareas downstream: aplicable a EC (clasificación de enzimas), GO (ontología génica), estabilidad, interacciones proteína-proteína (PPI), predicción de contactos y DeepLoc (localización subcelular).
-- Capacidad de manejar tanto secuencias estructura-aware como secuencias solo de aminoácidos, especialmente en la variante de 1.3B.
-- No se especifican capacidades de tool calling, agentes o razonamiento multi-paso en la información disponible.
+- Extraccion de representaciones de proteinas a nivel de residuo y a nivel de proteina completa (embeddings).
+- Prediccion zero-shot de efectos de mutacion, simple o multiple, sin fine-tuning especifico de tarea.
+- Modelado de proteinas consciente de estructura mediante tokens AA + 3Di.
+- Diseno inverso de proteinas (inverse folding): generar secuencias a partir de informacion estructural.
+- Fine-tuning para tareas downstream como EC (clasificacion enzimatica), GO (ontologia genica), estabilidad, PPI (interacciones proteina-proteina), Contact y DeepLoc.
+- Soporte multilingue limitado a las etiquetas en/zh de la model card; el dominio real es secuencial/estructural, no lenguaje natural.
+- No se documenta soporte de tool calling, function calling, agentes ni modos de razonamiento explicito.
 
 ## Casos de uso
 
-- Extracción de representaciones para modelos downstream: se pueden obtener embeddings de proteínas para alimentar clasificadores o regresores en tareas como predicción de función o estabilidad. Es adecuado porque integra secuencia y estructura, lo que enriquece las representaciones.
-- Predicción de efectos de mutaciones en investigación biomédica: se puede evaluar el impacto de variantes genéticas de forma directa, sin entrenamiento adicional. El modelo es adecuado porque su vocabulario estructura-aware puede capturar cambios conformacionales asociados a mutaciones.
-- Diseño de secuencias por inverse folding: se puede generar una secuencia de aminoácidos compatible con una estructura 3D dada. Es adecuado porque el modelo ha sido entrenado para relacionar estructura y secuencia de manera conjunta.
-- Fine-tuning para clasificación de enzimas (EC): se puede adaptar el modelo para predecir la clase enzimática de una proteína. Es adecuado porque las representaciones incluyen información estructural que ayuda a distinguir funciones relacionadas.
-- Predicción de estabilidad proteica tras mutaciones: se puede entrenar un modelo específico para predecir cambios de energía libre o estabilidad. Es adecuado porque el modelo es sensible a la estructura, un factor clave en la estabilidad.
-- Predicción de interacciones proteína-proteína (PPI): se pueden usar los embeddings para clasificar pares de proteínas que interactúan. Es adecuado porque la estructura es determinante en las interfaces de interacción.
-- Predicción de localización subcelular (DeepLoc): se puede clasificar la ubicación celular de una proteína. Es adecuado porque las representaciones estructura-aware pueden capturar señales relacionadas con el plegamiento y la localización.
+- Prediccion de efectos de mutacion en cribado preclinico: el modelo evalua mutaciones single y multiples de forma zero-shot, lo que permite priorizar variantes candidatas antes de validacion experimental y reducir coste de laboratorio.
+- Extraccion de embeddings para busqueda y agrupamiento de proteinas: genera representaciones a nivel de residuo o de proteina que alimentan pipelines de similitud estructural y funcional, aprovechando la senal 3Di que los modelos solo-secuencia no capturan.
+- Diseno inverso de secuencias: dado un esqueleto estructural, SaProt propone secuencias compatibles, util en ingenieria de proteinas y diseno de enzimas.
+- Fine-tuning para clasificacion enzimatica (EC) y anotacion funcional (GO): sirve como backbone preentrenado que se adapta con pocos datos etiquetados a tareas de anotacion.
+- Prediccion de estabilidad y de interacciones proteina-proteina: el modelo se ajusta para estimar cambios de estabilidad o identificar parejas de interaccion en estudios de biologia estructural.
+- Analisis de regiones de baja confianza estructural: el token `#` permite enmascarar zonas de estructura incierta y centrar el analisis en regiones fiables, util en proteinas con regiones desordenadas.
+- Integracion en entornos de investigacion con CPU o DCU: la variante de 35M permite pruebas ligeras en CPU y las de 650M/1.3B se ejecutan en GPU/DCU, facilitando prototipado en infraestructura limitada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de rendimiento ni comparaciones numéricas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona el paper de ICLR 2024 y el trabajo posterior en Nature Biotechnology (2025), pero no incluye cifras concretas de MMLU, HumanEval, GSM8K ni metricas especificas de tareas de proteinas.
 
 ## Requisitos de hardware
 
-- SaProt soporta inferencia en CPU y GPU/DCU.
-- El modelo de 35M puede utilizarse para pruebas ligeras; se recomienda GPU/DCU para las variantes de 650M y 1.3B.
-- Tareas como batch embedding, mutation scanning, pretraining y fine-tuning aumentan sustancialmente los requisitos de memoria de GPU y de host.
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible (se indica GPU/DCU de forma genérica).
-- Opciones de despliegue: no disponible (la información menciona inferencia directa con PyTorch, sin referencias a vLLM, llama.cpp, Ollama o TGI).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma numerica. La model card solo indica que el modelo soporta inferencia en CPU y GPU/DCU.
+- GPU recomendadas: GPU/DCU para las variantes de 650M y 1.3B; la de 35M puede usarse para pruebas ligeras, presumiblemente en CPU.
+- Cabe en GPU consumer: no se especifica; la variante de 35M es la mas viable para hardware modesto, pero no se confirma compatibilidad con GPU consumer concretas.
+- Opciones de despliegue: el paquete `onescience[bio]` (pip) sobre PyTorch; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Nota: el embedding por lotes, el escaneo de mutaciones, el preentrenamiento y el fine-tuning incrementan sustancialmente los requisitos de memoria GPU y de host.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de comparativa en la información proporcionada. La model card menciona ESM2 como modelo de comparación en los experimentos, pero no se aportan resultados numéricos ni análisis comparativo. Por tanto, no se puede establecer una comparación cuantitativa con alternativas.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SaProt (esta ficha) | 35M / 650M / 1.3B | no disponible | Secuencia + estructura (AA + 3Di) | MIT | Hugging Face (OneScience-Group y westlake-repl) |
+| ESM-2 (facebook/esm2_t33_650M_UR50D) | 650M | no disponible | Solo secuencia de aminoacidos | MIT (segun repositorio oficial) | Hugging Face |
+| ESMFold / ESM-2 variantes | no disponible | no disponible | Solo secuencia, prediccion de estructura | MIT | Hugging Face |
+
+La comparativa se limita a ESM-2 650M, citado explicitamente en la model card como referencia para experimentos comparativos. No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se han documentado sesgos específicos en la información disponible.
-- Al ser un modelo predictivo, puede generar resultados plausibles pero incorrectos (riesgo de alucinación), especialmente en regiones estructurales de baja confianza.
-- Requiere un paso de preprocesamiento con Foldseek para generar las secuencias 3Di; las regiones de baja confianza se enmascaran con `#`.
-- Para las variantes de 35M y 650M, se recomienda usar tokens de estructura para obtener los mejores resultados; la variante de 1.3B puede manejar relativamente bien secuencias solo de aminoácidos.
-- La información de la model card está incompleta; se recomienda consultar el repositorio o el paper original para obtener detalles adicionales sobre arquitectura, entrenamiento y rendimiento.
-- La licencia MIT permite uso comercial, pero las condiciones de los datos de entrenamiento no están especificadas, por lo que se debe verificar su procedencia antes de un uso en producción.
+- Sesgos conocidos: no documentados en la model card; al entrenar sobre AF2, PDB, AFDB, OMG y NCBI, puede heredar sesgos de composicion de esas bases de datos.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto libre; en prediccion de mutaciones o diseno inverso, las salidas deben validarse experimentalmente.
+- Limitaciones de contexto o idioma: no se especifica longitud de contexto; las etiquetas de idioma en/zh son irrelevantes para el dominio proteico.
+- Restricciones de licencia: licencia MIT, lo que permite uso comercial, pero conviene verificar las licencias de los datos de entrenamiento (AF2, PDB, AFDB, OMG, NCBI) y de Foldseek.
+- Caveat para produccion: la model card recomienda SA-token con estructura para 35M y 650M; usar solo secuencia puede degradar el rendimiento. La variante de 1.3B es mas tolerante a entradas solo-AA.
+- Dependencia de Foldseek: la generacion de entradas structure-aware requiere codificar estructuras PDB/CIF con Foldseek, lo que anade un paso de preprocesado y una dependencia externa.
+- No se documentan cuantizaciones ni formatos GGUF, lo que limita el despliegue en entornos de inferencia ligera tipo llama.cpp.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OneScience-Group/SaProt
-- Organización OneScience-Group: https://huggingface.co/OneScience-Group
-- Pesos de `SaProt_35M_AF2`: https://huggingface.co/westlake-repl/SaProt_35M_AF2
-- Pesos de `SaProt_650M_PDB`: https://huggingface.co/westlake-repl/SaProt_650M_PDB
-- Pesos de `SaProt_650M_AF2`: https://huggingface.co/westlake-repl/SaProt_650M_AF2
-- Pesos de `SaProt_1.3B_AF2`: https://huggingface.co/westlake-repl/SaProt_1.3B_AF2
-- Pesos de `SaProt_1.3B_AFDB_OMG_NCBI`: https://huggingface.co/westlake-repl/SaProt_1.3B_AFDB_OMG_NCBI
-- Paper: SaProt: Protein Language Modeling with Structure-aware Vocabulary (ICLR 2024 Spotlight; seguimiento en Nature Biotechnology 2025)
-- Descarga de Foldseek (enlace en la model card): https://drive.google.com/file/d/1B_9t3n_nlj8Y3Kpc_mMjtMdY0OPYa7Re/view
-- Datasets de tareas downstream (enlace en la model card): https://drive.google.com/drive/folders/11dNGqPYfLE3M-Mbh4U7IQpuHxJpuRr4g?usp=sharing
+- Hugging Face (esta publicacion): https://huggingface.co/OneScience-Group/SaProt
+- SaProt_35M_AF2: https://huggingface.co/westlake-repl/SaProt_35M_AF2
+- SaProt_650M_PDB: https://huggingface.co/westlake-repl/SaProt_650M_PDB
+- SaProt_650M_AF2: https://huggingface.co/westlake-repl/SaProt_650M_AF2
+- SaProt_1.3B_AF2: https://huggingface.co/westlake-repl/SaProt_1.3B_AF2
+- SaProt_1.3B_AFDB_OMG_NCBI: https://huggingface.co/westlake-repl/SaProt_1.3B_AFDB_OMG_NCBI
+- ESM-2 650M (comparativa): https://huggingface.co/facebook/esm2_t33_650M_UR50D
+- Foldseek (descarga indicada en la model card): https://drive.google.com/file/d/1B_9t3n_nlj8Y3Kpc_mMjtMdY0OPYa7Re/view
+- Datasets de tareas downstream: https://drive.google.com/drive/folders/11dNGqPYfLE3M-Mbh4U7IQpuHxJpuRr4g?usp=sharing
+- Entorno OneCode (AI4S): https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home
+- Paper: SaProt: Protein Language Modeling with Structure-aware Vocabulary (ICLR 2024 Spotlight); trabajo posterior en Nature Biotechnology (2025). URL del paper no disponible en la informacion proporcionada.

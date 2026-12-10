@@ -51,31 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Ninite - Install or Update Multiple Apps at Once",
-      "url": "https://ninite.com/",
-      "snippet": "Feb 14, 2019 · The easiest, fastest way to update or install software. Ninite downloads and installs programs automatically in the …"
-    },
-    {
-      "title": "Novaris Nanite — AI coding assistant",
-      "url": "https://novaris-labs.com/",
-      "snippet": "Meet Novaris Nanite — your AI coding assistant built by Novaris Labs. Build faster with AI that understands code."
-    },
-    {
-      "title": "Nanorobot — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Nanorobot",
-      "snippet": "Nanorobot Une image de deux \"Fullerene Nano-gears\" avec plusieurs dents Un nanorobot ou nanite est un robot dont les …"
-    },
-    {
-      "title": "Nanites - Agentic Network Automation",
-      "url": "https://www.nanites.ai/",
-      "snippet": "Nanites supports a broad range of network troubleshooting, incident investigation, and operational analysis use cases for data center operators, AI factories, neoclouds, service providers, and enterprise network teams."
-    },
-    {
-      "title": "Nanite Virtualized Geometry in Unreal Engine | Unreal Engine 5.8 ...",
-      "url": "https://dev.epicgames.com/documentation/unreal-engine/nanite-virtualized-geometry-in-unreal-engine?lang=en-US",
-      "snippet": "Learn about Nanite's virtualized geometry system and how it achieves pixel scale detail and high object counts in Unreal Engine."
-    }
-  ]
+  "sources": []
 }

@@ -2,86 +2,95 @@
 
 ## Resumen
 
-TopoVision-2B-GGUF es una conversión al formato GGUF de un modelo de lenguaje y visión de aproximadamente 1.940 millones de parámetros, publicado por el usuario Raja526 en Hugging Face. El modelo parte de la familia Qwen3.5 (según la etiqueta `qwen3_5` y los nombres de fichero `Qwen3.5-2B.*.gguf`) y ha sido afinado y convertido a GGUF mediante Unsloth, una herramienta que acelera el ajuste fino y la exportación de pesos cuantizados para llama.cpp.
+TopoVision-2B-GGUF es la distribucion cuantizada del modelo vision-lenguaje TopoVision-2B, desarrollado por el usuario Raja526. Se trata de un modelo especializado en la extraccion de grafos dirigidos a partir de diagramas de arquitectura de sistemas y diagramas de flujo (flowcharts), devolviendo JSON estructurado con nodos, aristas y condiciones. El modelo base parte de una arquitectura Qwen3.5 de aproximadamente 1.940 millones de parametros (1.942.653.248 en pesos safetensors) y ha sido afinado mediante RLVR (reinforcement learning with verifiable rewards) para la tarea de diagram-to-graph.
 
-El modelo está pensado para su uso con llama.cpp: los ficheros incluyen tanto los pesos del modelo base (en cuantización Q8_0) como un proyector multimodal (mmproj en F16), lo que permite inferencia texto e imagen mediante el binario `llama-mtmd-cli`. Resuelve el problema de desplegar un modelo visión-lenguaje pequeño en hardware modesto sin necesidad de infraestructura de GPU dedicada, a costa de una cuantización de 8 bits.
+Esta version GGUF incluye dos ficheros: el backbone de lenguaje cuantizado a Q8_0 (2,08 GB) y el proyector multimodal de vision en F16 (668 MB, mmproj). El objetivo declarado es permitir la inferencia totalmente offline en GPUs de borde con 4 GB de VRAM o incluso en CPU mediante llama.cpp, lo que la hace relevante para pipelines de documentacion tecnica, ingenieria inversa de diagramas y automatizacion de la conversion de imagenes a estructuras de grafo consumibles por herramientas.
 
-La información publicada por el autor es mínima: no hay model card detallada, ni datos de entrenamiento, ni licencia explícita, ni idiomas declarados. La ficha se completa con los datos disponibles y marca explícitamente como "no disponible" todo lo que no consta.
+La licencia Apache 2.0 y el soporte de llama.cpp facilitan su integracion en entornos de produccion sin dependencias de servicios en la nube. La model card reporta resultados de evaluacion sobre 30 diagramas no vistos, con un F1 de nodos del 97,0% y un F1 de aristas dirigidas del 93,2% en formato Q8_0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con proyector multimodal (base Qwen3.5-2B, según etiqueta y nombres de fichero); detalles no disponibles |
-| Parametros totales | 1.942.653.248 (aprox. 1,94 B) |
-| Parametros activos | No aplica (no es MoE según la información disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q8_0 (pesos del modelo) y F16 (proyector multimodal mmproj) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
+| Arquitectura | Transformer vision-lenguaje (base Qwen3.5) con proyector multimodal; afinado con RLVR |
+| Parametros totales | 1.942.653.248 (~1,94 B) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | 2048 tokens en la configuracion de referencia (`-c 2048`); limite maximo del modelo base no disponible |
+| Tipos de cuantizacion | Q8_0 (backbone de lenguaje) y F16 (proyector mmproj) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Qwen3.5 de 2B parámetros, un transformer decoder-only con capacidad multimodal mediante un proyector que conecta un codificador visual con el espacio de representaciones del modelo de lenguaje. El repositorio contiene dos ficheros: `Qwen3.5-2B.Q8_0.gguf` con los pesos cuantizados a 8 bits y `Qwen3.5-2B.F16-mmproj.gguf` con el proyector multimodal en precisión F16, lo que es el patrón habitual en llama.cpp para modelos visión-lenguaje.
+El modelo se construye sobre un backbone Qwen3.5 de aproximadamente 1,94 mil millones de parametros, combinado con un codificador de vision y un proyector multimodal que se distribuye en F16 (668 MB). La variante GGUF mantiene el backbone en Q8_0 (2,08 GB) y el proyector en F16, una configuracion pensada para preservar la calidad de la representacion visual mientras se reduce el peso del modelo de lenguaje. La tarea objetivo es la conversion de diagramas (Graphviz, Mermaid y otros) en grafos JSON con campos `direction`, `nodes` (id, label, node_type) y `edges` (source, target, condition).
 
-El autor indica que el modelo fue afinado y convertido a GGUF con Unsloth, pero no especifica el dataset de ajuste fino, el número de tokens de entrenamiento, la composición de los datos, ni si hubo etapas de RLHF o DPO. Tampoco se documenta ninguna innovación técnica adicional más allá de la propia cuantización Q8_0 y la separación del proyector multimodal.
+El entrenamiento del modelo base emplea RLVR (reinforcement learning with verifiable rewards), una tecnica que optimiza el modelo frente a recompensas comprobables programaticamente, adecuada para tareas de extraccion estructurada donde la validez del JSON y la coincidencia de nodos y aristas pueden verificarse automaticamente. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases adicionales de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato chat (etiqueta `conversational`).
-- Comprensión de imágenes y respuesta multimodal, mediante el proyector mmproj y el binario `llama-mtmd-cli`.
-- Compatibilidad con plantillas de chat Jinja (`--jinja`), lo que permite usar plantillas de conversación definidas en el propio GGUF.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`), es decir, puede servirse a través de la infraestructura de inferencia de Hugging Face.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking, audio u otras capacidades especiales: no disponible en la información proporcionada.
+- Extraccion de grafos dirigidos a partir de imagenes de diagramas, con salida JSON estructurada (nodos, aristas, condiciones y direccion).
+- Procesamiento de diagramas de flujo y arquitecturas de sistemas en formatos Graphviz y Mermaid, incluyendo generalizacion zero-shot a Mermaid no visto en entrenamiento.
+- Generacion de texto e image-text-to-text (pipeline `image-text-to-text`).
+- Salida en formato JSON valido verificable, apto para consumo programatico.
+- Inferencia offline en llama.cpp mediante `llama-mtmd-cli`.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de tool calling, agentes o modos de razonamiento explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede ejecutarse con `llama-cli` en un equipo de sobremesa y mantener conversaciones multi-turno, útil para prototipos y demos sin coste de API.
-- Descripción de imágenes en local: con `llama-mtmd-cli` y el fichero mmproj, se puede pasar una imagen y obtener una descripción en lenguaje natural, por ejemplo para etiquetado automático de fotos o accesibilidad.
-- Extracción de información de documentos escaneados: al combinar visión y texto, puede procesar capturas o páginas de PDF convertidas a imagen y devolver datos estructurados, siempre que la calidad del OCR visual sea suficiente.
-- Moderación de contenido visual: análisis de imágenes para detectar contenido inapropiado en pipelines de moderación, con la ventaja de que el modelo cabe en hardware de gama media.
-- Prototipado de aplicaciones de visión-lenguaje: al ser un GGUF pequeño, sirve para validar ideas de producto antes de pasar a modelos mayores, con un coste de inferencia bajo.
-- Despliegue en entornos con GPU limitada: la cuantización Q8_0 y el tamaño de 2,7 GB del repositorio permiten ejecutarlo en GPUs de consumo o incluso en CPU con llama.cpp, útil para entornos de borde o sin acceso a la nube.
+- Documentacion tecnica automatizada: convertir diagramas de arquitectura exportados como imagenes en grafos JSON que alimenten generadores de documentacion o visores interactivos, aprovechando el F1 de nodos del 97,0% reportado.
+- Migracion entre herramientas de diagramacion: transformar diagramas Graphviz o Mermaid en representaciones estructuradas para reimportarlos en otras plataformas (draw.io, PlantUML) sin redibujado manual.
+- Analisis de arquitecturas heredadas: extraer la topologia de servicios y dependencias a partir de capturas de diagramas para inventarios de sistemas o auditorias tecnicas.
+- Automatizacion de pipelines de CI/CD de documentacion: integrar el modelo en un paso que valide que los diagramas del repositorio siguen siendo coherentes con el grafo extraido y detecte cambios no documentados.
+- Despliegue en entornos de borde o air-gapped: al caber en 4 GB de VRAM (Quadro P1000) o ejecutarse en CPU, permite procesar diagramas en instalaciones sin conexion a internet ni GPUs de datacenter.
+- Extraccion de condiciones de flujo en procesos de negocio: recuperar aristas condicionales (`condition`) de diagramas de flujo para generar especificaciones ejecutables o maquinas de estados.
+- Preprocesado para agentes de codigo: suministrar el grafo JSON extraido como contexto estructurado a herramientas que generan codigo de orquestacion o infraestructura a partir de diagramas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluacion local en formato Q8_0 sobre una NVIDIA Quadro P1000 (4 GB VRAM), 1024 tokens de vision, `-c 2048 --temp 0`, sobre 30 diagramas de arquitectura no vistos (15 Graphviz in-distribution y 15 Mermaid zero-shot out-of-distribution):
+
+| Split | Diagramas (N) | JSON valido | Recall de nodos | F1 de nodos | Recall de aristas | F1 de aristas dirigidas | Latencia media |
+|---|---|---|---|---|---|---|---|
+| Graphviz (in-distribution) | 15 | 100,0% | 100,0% | 98,2% | 98,7% | 95,5% | 19,81 s |
+| Mermaid (zero-shot OOD) | 15 | 100,0% | 100,0% | 95,7% | 95,8% | 90,8% | 19,30 s |
+| Combinado | 30 | 100,0% | 100,0% | 97,0% | 97,3% | 93,2% | 19,56 s |
+
+No se han publicado resultados de benchmarks comparativos con otros modelos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero Q8_0 ocupa aproximadamente 2 GB y el mmproj F16 alrededor de 0,5-0,7 GB; en total, unos 3 GB de VRAM para cargar ambos, más el espacio de contexto (KV cache), que depende de la longitud de contexto configurada.
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM, como RTX 3060, RTX 4060, RTX 4070 o superiores; también A100/H100 si se quiere servir a varios usuarios, aunque el modelo es pequeño para esas GPUs.
-- Cabe en GPU de consumo: sí, en la mayoría de GPUs de gama media con 6 GB o más; también puede ejecutarse en CPU con llama.cpp, a menor velocidad.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-mtmd-cli`, `llama-server`), Ollama (si se importa el GGUF), y cualquier frontend compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que no se recomiendan como primera opción.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: aproximadamente 2,75 GB para los pesos (2,08 GB Q8_0 + 0,67 GB mmproj F16) mas overhead de contexto KV; la model card confirma funcionamiento en 4 GB de VRAM.
+- GPU de referencia validada: NVIDIA Quadro P1000 (4 GB VRAM), con `-ngl 99` y `-c 2048`.
+- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas (GTX 1650, RTX 3050, RTX 4060, etc.); tambien puede ejecutarse parcial o totalmente en CPU.
+- Opciones de despliegue: llama.cpp mediante `llama-mtmd-cli` (comando documentado en la model card); otros runners compatibles con GGUF y mmproj no estan confirmados en la informacion disponible.
+- Latencia y throughput: latencia media de 19,56 s por diagrama en Quadro P1000 con 1024 tokens de vision; no se dispone de datos de throughput en otras GPUs.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Formato |
-|---|---|---|---|---|---|
-| TopoVision-2B-GGUF | 1,94 B | No disponible | Sí (mmproj) | No disponible | GGUF |
-| Qwen2-VL-2B-Instruct | 2,2 B | 32.768 tokens (según model card del original) | Sí | Apache 2.0 (según el original) | Safetensors, GGUF |
-| SmolVLM-2B-Instruct | 2,25 B | 8.192 tokens (según model card del original) | Sí | Apache 2.0 (según el original) | Safetensors, GGUF |
-| InternVL2-2B | 2,2 B | 8.192 tokens (según model card del original) | Sí | MIT (según el original) | Safetensors |
+No se dispone de datos de benchmarks ni especificaciones de modelos comparables en la informacion proporcionada. La model card no incluye comparaciones con alternativas de la misma categoria (extraccion de diagramas a grafos o modelos vision-lenguaje de ~2B). Por tanto, la comparativa se marca como no disponible.
 
-Nota: los datos de los modelos comparables corresponden a sus model cards públicas; no se dispone de benchmarks de TopoVision-2B-GGUF para comparar rendimiento.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TopoVision-2B-GGUF | ~1,94 B | 2048 (config. de referencia) | Diagram-to-graph | Apache 2.0 | GGUF en Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card es extremadamente escueta: no documenta dataset de entrenamiento, licencia, idiomas ni limitaciones, lo que dificulta evaluar su idoneidad para producción.
-- La licencia no está declarada, por lo que no se puede asumir uso comercial sin consultar al autor.
-- Al ser un ajuste fino de Qwen3.5-2B, hereda los sesgos y riesgos de alucinación del modelo base, pero no se han documentado evaluaciones específicas.
-- La cuantización Q8_0 introduce una pérdida de precisión respecto al modelo original en F16/BF16, que puede afectar a tareas de visión fina.
-- No hay información sobre la longitud de contexto soportada, lo que impide planificar aplicaciones con documentos largos.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en la comunidad ni reportes de calidad.
-- La fecha de creación del repositorio (2026-12-06) es posterior a la fecha actual en muchos entornos, lo que sugiere que los metadatos pueden ser inconsistentes o que el modelo es muy reciente.
+- La evaluacion se limita a 30 diagramas (15 Graphviz y 15 Mermaid); el rendimiento en otros formatos, estilos visuales o diagramas muy densos no esta documentado.
+- El F1 de aristas dirigidas en Mermaid zero-shot (90,8%) es inferior al de Graphviz (95,5%), lo que sugiere degradacion en formatos fuera de distribucion.
+- La configuracion de referencia usa `--temp 0` y 1024 tokens de vision fijos; desviarse de estos parametros puede alterar la validez del JSON.
+- Contexto de 2048 tokens en la configuracion probada: diagramas con muchos nodos podrian superar la ventana y truncar la salida.
+- Riesgo de alucinacion en etiquetas de nodos o condiciones de aristas no legibles en la imagen; no se han publicado tasas de error especificas.
+- Idiomas soportados no documentados; la salida JSON esta en ingles en los ejemplos.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base Raja526/TopoVision-2B y de Qwen3.5 subyacente.
+- El repositorio tiene 0 likes y 403 descargas, lo que indica validacion comunitaria limitada; conviene realizar pruebas propias antes de usarlo en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Raja526/TopoVision-2B-GGUF
-- Unsloth (herramienta de ajuste fino y conversión): https://github.com/unslothai/unsloth
-- llama.cpp (runtime recomendado): https://github.com/ggml-org/llama.cpp
+- Modelo GGUF: https://huggingface.co/Raja526/TopoVision-2B-GGUF
+- Modelo base: https://huggingface.co/Raja526/TopoVision-2B
+- Repositorio llama.cpp (referencia de despliegue): https://github.com/ggml-org/llama.cpp
+- No se han encontrado en la informacion proporcionada papers, blogs, demos ni repositorios adicionales del autor.

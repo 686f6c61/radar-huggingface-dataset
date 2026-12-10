@@ -2,141 +2,114 @@
 
 ## Resumen
 
-Jebadiah 4B v0 (abreviado "Jeb") es un modelo de decisión de estilo Sistema 1 publicado por el usuario jbrashear. No es un modelo generativo: en lugar de producir texto, responde preguntas tipadas devolviendo una distribución de probabilidad calibrada sobre las etiquetas de opción. Se distribuye como un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-4B-Base (revisión fijada `1001bb4d`), con licencia Apache 2.0 y soporte únicamente para inglés.
+Jebadiah 4B v0 es un adaptador LoRA publicado por Jason Brashear (inicialmente bajo el namespace `jbrashear` y posteriormente movido a la organizacion `frontier-infra`) sobre el modelo base `Qwen/Qwen3.5-4B-Base`. No es un modelo generativo al uso: se trata de un modelo de decision de estilo "System One" que responde a preguntas tipadas devolviendo una distribucion de probabilidad sobre las etiquetas de opcion en lugar de texto libre. Soporta tres tipos de pregunta: `choice` (elegir una entre N opciones), `noul` (afirmacion si/no devuelta como P(yes)) y `score` (situar un estado en una rubrica ordenada).
 
-El modelo cubre tres tipos de pregunta: `choice` (elegir una entre N opciones), `noul` (una afirmación de sí/no devuelta como P(sí)) y `score` (situar el estado en una rúbrica ordenada). El adaptador se entrenó con el entrenador de AINode sobre 11.072 preguntas públicas del conjunto LocalLLaMA/typed-decisions, una sola época, en una H100 PCIe durante 39 minutos. El repositorio ocupa 0,2 GB y existe un hermano de 9B, jbrashear/jebadiah-9b-v0.
+El modelo se entrena y sirve mediante AINode, la infraestructura del mismo autor, que expone las rutas `/v1/decide` y `/v1/systemone` sobre GPU NVIDIA. El entrenamiento se realizo en una sola H100 PCIe durante 39 minutos, con una epoca sobre 11.072 preguntas publicas, y el repositorio ocupa 0,2 GB al contener unicamente los pesos del adaptador PEFT.
 
-Su relevancia actual está en el nicho de los modelos de decisión enrutables: sustituye la generación libre por una lectura de logits en la última posición del prompt, lo que permite obtener probabilidades calibradas y auditar cada decisión. La versión v0 es fija y no se sobrescribirá; las versiones nuevas se publicarán como repositorios independientes. A fecha de la información disponible el modelo acumula 0 descargas y 0 "likes", por lo que carece de validación externa.
+Es relevante por su enfoque poco habitual: en lugar de competir en generacion de texto, ataca el problema de la calibracion de decisiones y la salida estructurada con probabilidades interpretables. No obstante, esta es una version antigua (v0) y el propio autor recomienda usar versiones posteriores (v1, v2.1 o la familia 9B/27B) para trabajo nuevo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre un transformer decoder-only causal (Qwen/Qwen3.5-4B-Base); detalles internos del base no disponibles |
-| Parametros totales | 4B en el modelo base; adaptador LoRA de 0,2 GB (peso real del adaptador no disponible) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen3.5-4B-Base |
+| Parametros totales | 4B (modelo base); adaptador LoRA de tamano no disponible |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuye el adaptador en safetensors; no se documentan versiones cuantizadas) |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | no disponible para este adaptador; existen builds GGUF y MLX de otras versiones de la familia |
+| Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-| Libreria | peft |
-| Modelo base | Qwen/Qwen3.5-4B-Base, revision fijada 1001bb4d |
-| Dataset de entrenamiento | LocalLLaMA/typed-decisions (11.072 preguntas publicas, 1 epoca) |
-| Tamano del repositorio | 0,2 GB |
-| Fecha de creacion / actualizacion | 2026-09-22 / 2026-09-22 |
-| Descargas / likes | 0 / 0 |
-| Pipeline declarado | no disponible |
+| Formato de pesos | safetensors (adaptador LoRA, libreria peft) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura efectiva es la del modelo base Qwen/Qwen3.5-4B-Base, un transformer decoder-only causal, sobre el que se aplica un adaptador LoRA entrenado con la librería PEFT. La innovación no está en el backbone sino en la interfaz de salida: el prompt se renderiza con el sistema propio de AINode (`ainode.api.decide.build_messages`, commit de origen `e5c08938`, con `prompt_source_sha256 d2660ebe...` registrado en `prompt_contract.json`) a través de la plantilla de chat del modelo base con el modo de razonamiento desactivado. Los estados, instrucciones y opciones se presentan como texto estructurado, las etiquetas de opción son tokens únicos (68 en total) y la respuesta se obtiene como la distribución sobre esos tokens de etiqueta en la última posición del prompt, leída en fp32 desde el último estado oculto y reescalada por temperatura según el tipo: `choice` 0,95, `noul` 1,09 y `score` 0,40 (valores en `temperatures.json`, ajustados sobre una porción de calibración reservada del conjunto de entrenamiento). No se genera ningún token de texto.
+El adaptador se monta sobre `Qwen/Qwen3.5-4B-Base` (revision fijada `1001bb4d`), un transformer decoder-only de 4.000 millones de parametros. La innovacion no esta en la arquitectura del backbone sino en la cabeza de decision: el modelo lee un unico logit por pregunta y lo transforma en una probabilidad sobre las etiquetas de opcion, con temperaturas de calibracion por tipo de pregunta definidas en `temperatures.json`. El entrenamiento consistio en una epoca sobre 11.072 preguntas publicas del dataset `LocalLLaMA/typed-decisions`, completada en 39 minutos sobre una H100 PCIe.
 
-El entrenamiento consistió en una única época sobre 11.072 preguntas públicas, ejecutada en una H100 PCIe en 39 minutos. No se documentan en la información disponible ni el número total de tokens procesados, ni la composición detallada del dataset, ni si hubo etapas de RLHF o DPO; el uso de "targets de profesor suaves" se menciona de forma indirecta al justificar el ajuste de la temperatura del tipo `score`. Toda la traza de evaluación (claves de opción, probabilidades, elección, etiqueta, repetición y orden de opciones por pregunta) se conserva en el directorio `eval/` del repositorio, con `eval/results.json` conteniendo el conjunto completo de métricas (Brier, NLL, ECE bruto y ajustado, suelos por pregunta y flips con sus diferencias top-2) junto a la configuración de entrenamiento resuelta.
+El pipeline de serving aplica las temperaturas por tipo en la ruta (AINode 0.5.32 en adelante); las versiones anteriores del nodo devuelven la distribucion sin temperar, lo que afecta a la calibracion reportada. El autor indica que v1 incorpora datos de entrenamiento con rubricas humanas y una correccion del tratamiento ordinal en las preguntas de tipo `score`, lo que sugiere que esa parte era deficiente en v0. No se detalla la composicion exacta del dataset ni si hubo fases de RLHF o DPO; el enfasis esta en el ajuste supervisado sobre preguntas tipadas.
 
 ## Capacidades
 
-- Clasificación con decisiones tipadas: devuelve una distribución de probabilidad sobre etiquetas de opción, no texto libre.
-- Tipo `choice`: selección de una opción entre N alternativas (evaluado con 77 opciones en Banking77).
-- Tipo `noul`: afirmaciones de sí/no devueltas como probabilidad P(sí) (evaluado en PubMedQA).
-- Tipo `score`: ubicación de un estado en una rúbrica ordenada (evaluado con 5 niveles en HelpSteer2 helpfulness).
-- Probabilidades calibradas: la model card reporta ECE de 0,021 en PubMedQA, 0,110 en Banking77 y 0,082 en el conjunto retenido de Nimble, con temperaturas aplicadas por tipo.
-- Estabilidad entre repeticiones: entre 0,0 % y 0,7 % de cambios de elección en repeticiones idénticas según el conjunto.
-- Multilingüe: no. El campo `language` declarado es únicamente `en`.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente o razonamiento multi-paso: no documentadas; la lectura es de una sola pasada por pregunta.
-- Capacidades especiales: modo de "system one" expuesto mediante las rutas `/v1/decide` y `/v1/systemone` de AINode; no hay visión, audio ni modo de pensamiento.
+- Clasificacion y decision tipada en tres modalidades: `choice` (seleccion entre N opciones), `noul` (probabilidad de si/no) y `score` (posicion en rubrica ordenada).
+- Salida de probabilidades calibradas por tipo de pregunta cuando se aplican las temperaturas incluidas.
+- Lectura de un unico logit por pregunta, lo que reduce coste de inferencia frente a generacion autoregresiva.
+- Integracion con las rutas `/v1/decide` y `/v1/systemone` de AINode sobre GPU NVIDIA.
+- Soporte de function calling o tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible; el diseno es de un solo paso ("System One").
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Capacidades especiales: calibracion por temperatura, salida estructurada de decisiones, modo `calibration: raw` para obtener la distribucion sin temperar.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: con preguntas de tipo `choice` se puede asignar cada ticket a un equipo (por ejemplo, `billing`, `support`, `sales`) y obtener la probabilidad de cada destino, lo que permite definir umbrales de confianza y derivar a revisión humana los casos dudosos.
-- Triaje de urgencia en atención al cliente: una pregunta de tipo `noul` como "el cliente está bloqueado para trabajar" devuelve P(sí) directamente, integrable en colas de priorización sin necesidad de parsear texto generado.
-- Moderación de contenido y seguridad: el conjunto aegis2 obtiene 80,0 de exactitud en la evaluación de Nimble, por lo que es utilizable como clasificador de seguridad con decisión auditable.
-- Clasificación de intención en asistentes conversacionales: 68,7 de exactitud con 77 intenciones posibles (Banking77) lo sitúa como candidato para enrutado de intenciones en dominios acotados, siempre con margen de error asumido.
-- Filtrado de respuestas en pipelines de generación: combinado con un modelo generativo, puede actuar como verificador `noul` sobre la consistencia, relevancia o fidelidad al contexto antes de mostrar la respuesta al usuario.
-- Enrutado de consultas clínicas o científicas: 87,7 de exactitud y ECE de 0,021 en PubMedQA permiten usar la probabilidad como señal fiable en flujos de pregunta-respuesta biomédica donde importa cuantificar la incertidumbre.
-- Evaluación automática de calidad con rúbricas: aunque el tipo `score` es su punto débil (36,3 de exactitud en HelpSteer2, por debajo del suelo de 41,7), puede emplearse en rúbricas internas solo si se valida previamente la calibración en el dominio concreto.
-- Puerta de decisión en sistemas multiagente: con una sola lectura de logits por pregunta y latencia dependiente únicamente del prefill, sirve como paso barato de desambiguación entre agentes especializados.
+- Triaje de tickets de soporte: formular cada incidencia como una pregunta `choice` entre categorias predefinidas y usar la probabilidad como umbral de derivacion automatica o escalado a un humano cuando la confianza sea baja.
+- Moderacion de contenido binaria: plantear cada pieza como un `noul` ("¿infringe la politica X?") y aprovechar la probabilidad calibrada para fijar umbrales operativos ajustables sin reentrenar.
+- Enrutamiento de intenciones en asistentes conversacionales: clasificar la intencion del usuario entre un conjunto cerrado de acciones y usar la distribucion para decidir si se responde o se pide aclaracion.
+- Evaluacion de calidad en pipelines de datos: puntuar pares pregunta-respuesta con el tipo `score` sobre una rubrica ordenada, obteniendo una senal ordinal reutilizable para filtrado.
+- Verificacion de afirmaciones en dominios cientificos: el tipo `noul` sobre literatura biomedica, con el resultado reportado de 87,7 de exactitud en PubMedQA, permite un primer filtro barato antes de revision experta.
+- Clasificacion de transacciones bancarias: las 77 clases de Banking77 encajan en el tipo `choice`, con 68,7 de exactitud reportada, util para etiquetado asistido con revision humana en los casos de baja confianza.
+- Investigacion sobre calibracion: servir como punto de comparacion reproducible para estudiar la relacion entre temperatura, exactitud y score de decision en modelos de 4B.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (`verified: false` en todos los casos). La exactitud es la proporción de preguntas cuya etiqueta principal coincide con la etiqueta humana; el Decision Score de Jevals se define como 100 = perfecto, 0 = equiparable a adivinar según las tasas base, y por debajo de 0 = peor que eso.
+Datos declarados por el autor en el model-index de la model card (no verificados por un tercero):
 
-| Conjunto (preguntas) | Tipo | Exactitud | Suelo (etiqueta mayoritaria) | Decision score (Jevals) | ECE (temperaturas aplicadas) | Flips en repeticiones idénticas |
-|---|---|---:|---:|---:|---:|---:|
-| Jevals PubMedQA (300) | noul | 87,7 | 62,0 | 62,0 | 0,021 | 0,3 % |
-| Jevals Banking77 (300, 77 opciones) | choice | 68,7 | 1,3 | 53,8 | 0,110 | 0,7 % |
-| Jevals HelpSteer2 helpfulness (300, 5 niveles) | score | 36,3 | 41,7 | -20,2 | 0,439 (bruto 0,249) | 0,3 % |
-| Nimble held-out eval (324) | mixto | 77,5 | 17,6 | 59,2 | 0,082 | 0,0 % |
-| Kev transfer-v4 test (764) | mixto | 82,5 | 21,5 | 63,6 | 0,062 | 0,3 % |
-| Kev decision-v7 test (1.440) | mixto | 78,5 | 20,3 | 66,8 | 0,118 | n/a |
-| typed-decisions test (2.000) | mixto | 79,8 | 15,3 | 59,0 | 0,077 | 0,1 % |
+| Evaluacion | Tarea | Metrica | Valor |
+|---|---|---|---|
+| Jevals suite 0.1.0, PubMedQA (noul) | Clasificacion de decisiones tipadas | Exactitud | 87,7 |
+| Jevals suite 0.1.0, PubMedQA (noul) | Clasificacion de decisiones tipadas | Decision score Jevals | 62,0 |
+| Jevals suite 0.1.0, Banking77 (choice, 77 clases) | Clasificacion de decisiones tipadas | Exactitud | 68,7 |
+| Jevals suite 0.1.0, Banking77 (choice, 77 clases) | Clasificacion de decisiones tipadas | Decision score Jevals | 53,8 |
+| Nimble public human-labelled subsets (13) | Clasificacion de decisiones tipadas | Exactitud macro | 73,0 |
 
-Resultados de la model card declarados en el `model-index` para los tres conjuntos principales: PubMedQA (noul) con exactitud 87,7 y decision score 62,0; Banking77 (choice, 77 vías) con exactitud 68,7 y decision score 53,8; y los 13 subconjuntos públicos etiquetados por humanos de Nimble con exactitud macro 73,0.
-
-Desglose por subconjunto de Nimble (3.880 preguntas en total, exactitud macro 73,0):
-
-| Subconjunto | Exactitud |
-|---|---:|
-| aegis2 | 80,0 |
-| boolq | 87,0 |
-| civil_comments | 79,3 |
-| helpsteer2 | 33,3 |
-| massive-de-DE | 82,6 |
-| massive-en-US | 84,6 |
-| multinli | 83,6 |
-| paws | 79,2 |
-| pubmedqa | 68,0 |
-| squad2 | 73,6 |
-| summeval-consistency | 79,2 |
-| summeval-relevance | 45,4 |
-| vitaminc-dev | 73,6 |
-
-Referencia comparativa aportada por el propio autor: sobre los mismos subconjuntos de Nimble, la tabla publicada de Bespoke sitúa a Nimble-9B en 74,8 y a Jev en 76,0 con su scorer, mientras que el modelo base de 4B sin entrenar obtiene 65,7 con el scorer propio.
+El autor senala explicitamente que el modelo de 4B no se ha ejecutado en JevBench v1.4.2 ni en el Decision Index 0.2.1, por lo que no hay cifras comparables de familia para este tamano. Las cifras de 27B (54,67 en Decision Index, 0,866 en JevBench) y 9B v2 (0,818 en JevBench) corresponden a otras versiones y no deben atribuirse a este adaptador.
 
 ## Requisitos de hardware
 
-- Naturaleza del artefacto: el repositorio contiene únicamente el adaptador LoRA (0,2 GB). La VRAM necesaria corresponde al modelo base Qwen/Qwen3.5-4B-Base más el adaptador.
-- VRAM estimada para inferencia (orientativa, no publicada por el autor): en torno a 9-10 GB en bf16/fp16, 4-5 GB en cuantización de 8 bits y 2,5-3 GB en 4 bits.
-- GPU recomendadas: el autor indica que se sirve en cualquier GPU NVIDIA a través de AINode. El entrenamiento se realizó en una H100 PCIe.
-- GPU de consumo: sí cabe en GPU de consumo con 8 GB o más de VRAM (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 3080, RTX 3090, RTX 4090), especialmente con el base cuantizado.
-- Opciones de despliegue: la vía soportada es AINode, que expone las rutas `/v1/decide` y `/v1/systemone` y reproduce el prompt exactamente como se entrenó. También se documenta el uso independiente con `transformers` + `peft` (`AutoModelForCausalLM` + `PeftModel`), siempre que el renderizado, los tokens de etiqueta y la lectura en fp32 respeten el contrato (`prompt_contract.json` y el código fuente de AINode).
-- Compatibilidad con otros servidores: no disponible. No se documenta vLLM, TGI, llama.cpp ni Ollama, y no se publican pesos en GGUF.
-- Latencia y throughput: no disponibles para inferencia. El único dato temporal publicado es el entrenamiento: 1 época sobre 11.072 preguntas en 39 minutos en una H100 PCIe. El coste por consulta equivale a un único prefill con lectura de logits en la última posición, sin fase de decodificación generativa.
+- VRAM estimada para inferencia: el adaptador pesa 0,2 GB, pero requiere cargar el modelo base de 4B. En fp16 serian aproximadamente 8 GB de pesos, mas overhead de activaciones y KV cache; con cuantizacion de 4 bits el conjunto puede bajar a unos 3-4 GB, aunque no se publican cuantizaciones de este adaptador concreto.
+- GPU recomendadas: el autor entreno en una H100 PCIe; para inferencia, cualquier GPU NVIDIA con suficiente VRAM para el base de 4B (A100, H100, L40S, RTX 4090, RTX 3090).
+- Cabe en GPU de consumo: si, previsiblemente en RTX 4090, 3090, 4080 y tarjetas con 8 GB o mas si se cuantiza el base; no confirmado por el autor para este adaptador.
+- Opciones de despliegue: transformers con PEFT (via oficial de este repositorio), servidor AINode con rutas `/v1/decide` y `/v1/systemone`. El autor menciona llama.cpp, Ollama, LM Studio y MLX para builds GGUF/MLX de otras versiones de la familia, no para este adaptador.
+- Latencia y throughput: no disponibles. La model card solo indica que se lee un logit por pregunta, lo que en principio abarata la inferencia frente a generacion autoregresiva.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| jebadiah-4b-v0 | 4B (base) + LoRA | no disponible | 73,0 macro en Nimble (scorer propio); 87,7 PubMedQA; 68,7 Banking77 | apache-2.0 | Hugging Face, via AINode |
-| jbrashear/jebadiah-9b-v0 | 9B (base) + LoRA | no disponible | No disponible en esta informacion | no disponible | Hugging Face |
-| Nimble-9B | 9B | no disponible | 74,8 macro en Nimble (scorer de Bespoke) | no disponible | Tabla publicada por Bespoke |
-| Jev | no disponible | no disponible | 76,0 macro en Nimble (scorer de Bespoke) | no disponible | Tabla publicada por Bespoke |
-| Qwen/Qwen3.5-4B-Base sin entrenar | 4B | no disponible | 65,7 macro en Nimble (scorer propio) | no disponible | Hugging Face |
+| Jebadiah 4B v0 (este) | 4B + LoRA | no disponible | Decision tipada con probabilidades calibradas | apache-2.0 | Adaptador PEFT en HF |
+| Jebadiah 4B v2 | 4B + LoRA | no disponible | Igual, con datos de rubrica humana y correccion ordinal | apache-2.0 | Pesos completos, GGUF y MLX en HF |
+| Jebadiah 9B v2 | 9B | no disponible | Igual, mayor escala | apache-2.0 | GGUF, MLX y pesos completos en HF |
+| Jebadiah 27B | 27B | no disponible | Igual, mayor escala | apache-2.0 | Pesos completos, MLX en HF |
 
-La comparación directa en los subconjuntos de Nimble sugiere que el adaptador aporta 7,3 puntos de exactitud macro sobre el modelo base sin entrenar, pero queda por debajo de las cifras publicadas para Nimble-9B (-1,8) y Jev (-3,0) medidas con otro scorer, por lo que la comparación no es estrictamente homogénea.
+No se dispone de comparacion con clasificadores dedicados de terceros (por ejemplo, modelos de sentence classification o NLI) en la informacion proporcionada; las alternativas mas directas son las versiones posteriores del mismo autor, que el propio README recomienda por encima de este v0.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto y no puede usarse para chat, redacción ni resumen. Solo emite distribuciones sobre 68 tokens de etiqueta predefinidos.
-- El tipo `score` sobre rúbricas humanas es claramente deficiente: 36,3 de exactitud en HelpSteer2 helpfulness frente a un suelo de 41,7 (decision score -20,2) y 45,4 en summeval-relevance. La temperatura ajustada de 0,40 empeora la calibración de HelpSteer2 (ECE 0,439 frente a 0,249 en bruto), según reconoce el propio autor.
-- Riesgo de dependencia del contrato de prompt: el renderizado, los tokens de etiqueta y la lectura en fp32 deben coincidir exactamente con `prompt_contract.json`; cualquier desviación invalida las métricas publicadas.
-- Idiomas: únicamente inglés. El único subconjunto no inglés evaluado (massive-de-DE, 82,6) forma parte de una suite multilingüe, pero el campo `language` declarado no incluye el alemán.
-- Sesgos conocidos: la información disponible no documenta auditorías de sesgo. Los subconjuntos de civil_comments y aegis2 tienen implicaciones de moderación que conviene validar en el dominio propio.
-- Calibración variable por tarea: el ECE va de 0,021 (PubMedQA) a 0,110 (Banking77), por lo que los umbrales de decisión deben recalibrarse por dominio.
-- Benchmarks sin verificar: los 17 valores del `model-index` y de la tabla ampliada están marcados como `verified: false` y proceden del propio autor, sin reproducción independiente.
-- Validación comunitaria nula: 0 descargas y 0 "likes" en el momento de la consulta; no existe evidencia de terceros sobre su comportamiento en producción.
-- Licencia: el adaptador se declara bajo apache-2.0, lo que en principio permite uso comercial, pero la licencia del modelo base Qwen/Qwen3.5-4B-Base no se especifica en la información disponible y debe verificarse antes de un despliegue comercial.
-- Límite de contexto no documentado: no puede planificarse un caso de uso con entradas largas sin medirlo previamente.
-- Versionado fijo: v0 no se actualizará. Las mejoras llegan como repositorios nuevos, por lo que habrá que migrar de identificador para recibir correcciones.
+- Version obsoleta: el autor recomienda explicitamente usar v1, v2 o v2.1 para trabajo nuevo; v0 es una version fija que no se actualizara.
+- Solo ingles: la model card declara unicamente `en`, sin garantias en otros idiomas.
+- Ambito restringido: no es un modelo generativo; no produce texto, solo distribuciones sobre etiquetas. No sirve para chat, redaccion ni codigo.
+- Calibracion dependiente del servidor: las cifras calibradas requieren aplicar `temperatures.json`; un nodo AINode anterior a 0.5.32 devuelve la distribucion sin temperar y los numeros no seran reproducibles.
+- Resultados no verificados: las metricas del model-index estan marcadas como `verified: false` y proceden de la propia evaluacion del autor.
+- Sin datos de contexto: no se publica la longitud de contexto soportada, lo que impide planificar casos con documentos largos.
+- Riesgo de error en clases poco representadas: la exactitud de 68,7 en Banking77 con 77 clases sugiere confusiones relevantes en un problema de gran cardinalidad; en produccion conviene umbral de confianza y revision humana.
+- El 4B no ha sido evaluado en JevBench ni en el Decision Index, por lo que no hay comparacion directa con las versiones 9B y 27B.
+- Licencia Apache 2.0: permite uso comercial, pero debe verificarse tambien la licencia del modelo base Qwen3.5-4B-Base antes de desplegar en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jbrashear/jebadiah-4b-v0
-- Modelo hermano de 9B: https://huggingface.co/jbrashear/jebadiah-9b-v0
+- Repositorio Hugging Face: https://huggingface.co/jbrashear/jebadiah-4b-v0
+- Version v1 del 4B: https://huggingface.co/frontier-infra/jebadiah-4b-v1
+- Version v2 del 4B: https://huggingface.co/frontier-infra/jebadiah-4b-v2
+- Build MLX del 4B v2: https://huggingface.co/frontier-infra/jebadiah-4b-v2-MLX
+- Hermano 9B v0: https://huggingface.co/frontier-infra/jebadiah-9b-v0
+- GGUF 9B v2.1: https://huggingface.co/frontier-infra/jebadiah-9b-v2-1-GGUF
+- GGUF 9B v2: https://huggingface.co/frontier-infra/jebadiah-9b-v2-GGUF
+- MLX 9B v2: https://huggingface.co/frontier-infra/jebadiah-9b-v2-MLX
+- Modelo 27B: https://huggingface.co/frontier-infra/jebadiah-27b
+- MLX 27B: https://huggingface.co/frontier-infra/jebadiah-27b-MLX
+- Playground en navegador: https://huggingface.co/spaces/frontier-infra/jebadiah-playground
+- Decision Index 0.2.1: https://huggingface.co/spaces/multimodalart/jev-decision-index
+- Registro de ejecuciones del Decision Index: https://huggingface.co/datasets/frontier-infra/jebadiah-decision-index-results/tree/main/runs/jebadiah-27b-1c0d794f
+- Coleccion de la familia: https://huggingface.co/collections/frontier-infra/jebadiah-open-system-one-decision-models-6ab80765ddd3fa0b3eba5213
+- Repositorio GitHub con detalles de JevBench: https://github.com/getainode/jebadiah#where-we-stand-on-jevbench
+- Sitio del proyecto: https://jebadiah.ai
+- Espejo en ModelScope: https://www.modelscope.ai/profile/JasonBrashear
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B-Base
-- Dataset de entrenamiento: https://huggingface.co/datasets/LocalLLaMA/typed-decisions
-- Repositorio o web de AINode: no disponible
-- Paper o publicacion tecnica: no disponible
-- Demo: no disponible
-- La busqueda web realizada no devolvio ningun enlace relevante al modelo; los unicos resultados obtenidos correspondian al servicio de streaming Joyn y no guardan relacion con esta ficha.

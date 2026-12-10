@@ -2,112 +2,82 @@
 
 ## Resumen
 
-SAI-for-VinFast-Q8_0_375M es un checkpoint cuantizado de 375 millones de parámetros publicado por thongbuind en Hugging Face. Está pensado para tareas de asistente virtual a bordo de vehículos VinFast y se distribuye en formato GGUF con cuantización Q8_0. El modelo declara 375.194.624 parámetros, 24 capas, d_model=1024, 16 cabezas query y 4 cabezas KV.
+SAI-for-VinFast-Q8_0_375M es un checkpoint de generación de texto de 375.194.624 parámetros, publicado por el usuario thongbuind en Hugging Face, orientado a tareas de asistente virtual en vehículos VinFast. El modelo se distribuye únicamente en formato GGUF con cuantización de 8 bits Q8_0, con las normas (norm) preservadas en F32, y su tokenizador y configuración están embebidos en el propio archivo de pesos, por lo que no requiere descargas adicionales.
 
-Su interés principal es el despliegue local en entornos con recursos limitados: el archivo de pesos ocupa 380,55 MiB y la configuración y el tokenizer van incluidos en el GGUF. Está orientado al vietnamita (vi) y a generación de texto conversacional. No se ha especificado licencia de pesos ni se han publicado benchmarks de calidad.
+Técnicamente se trata de un transformer de 24 capas con dimensión de modelo d_model=1024, 16 cabezas de consulta (query) y 4 cabezas KV, lo que apunta a una arquitectura con atención de grupos de consulta (GQA) que reduce el coste de memoria de la caché KV. El contexto verificado en la model card llega hasta 1024 tokens, tanto en fase de prefill como en decodificación con caché KV.
 
-La model card incluye una verificación técnica de la cuantización frente a FP32, pero no una evaluación de respuestas en un conjunto held-out de VinFast. Además, requiere una revisión concreta de llama.cpp y un parche para el byte fallback del tokenizer, por lo que su integración en runtimes estándar no está verificada.
+La relevancia del modelo es acotada: es un checkpoint de nicho, con 19 descargas y 1 like en el momento de la consulta, licencia no especificada por el propietario y un único idioma declarado (vietnamita). Su interés principal es documental y de ingeniería: sirve como ejemplo de despliegue de un modelo pequeño con tokenizador personalizado que requiere un parche específico en llama.cpp para preservar el byte fallback.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No declarada explícitamente. Configuración indicada: 24 capas, d_model=1024, 16 cabezas query y 4 cabezas KV. La relación 16:4 es compatible con grouped-query attention (GQA), pero no se etiqueta así en la model card. |
-| Parámetros totales | 375.194.624 (375M) |
-| Parámetros activos | No aplica (no se indica arquitectura MoE) |
-| Longitud de contexto | No disponible. La verificación técnica cubre KV cache hasta 1024 tokens; no se declara máximo oficial. |
-| Tipos de cuantización | Q8_0 (GGUF); normas en F32 |
+| Arquitectura | Transformer con atención de grupos de consulta (GQA): 24 capas, d_model=1024, 16 query heads, 4 KV heads |
+| Parametros totales | 375.194.624 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 1024 tokens verificados en la model card (prefill y decode con KV cache) |
+| Tipos de cuantizacion | Q8_0 (8 bits), normas en F32; no se documentan otras cuantizaciones |
 | Idiomas soportados | Vietnamita (vi) |
-| Licencia | No disponible; el propietario no ha especificado licencia de pesos |
-| Formato de pesos | GGUF (SAI-for-VinFast-Q8_0_375M.gguf); config y tokenizer incluidos en el GGUF |
-| Tamaño de pesos | 380,55 MiB |
-| Tamaño del repositorio | 0,4 GB |
-| Pipeline | text-generation |
-| Etiquetas | gguf, sai, vinfast, text-generation, vi, conversational, endpoints_compatible, region:us |
-| Descargas | 0 |
-| Likes | 0 |
-| Fecha de creación | 2026-10-08 |
-| Última actualización | 2026-10-08 |
+| Licencia | No disponible (el propietario no la ha especificado) |
+| Formato de pesos | GGUF (`SAI-for-VinFast-Q8_0_375M.gguf`), 380,55 MiB |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura de forma explícita más allá de la configuración indicada: 24 capas, d_model=1024, 16 cabezas query y 4 cabezas KV. Esa relación entre cabezas query y KV es compatible con grouped-query attention (GQA), pero el autor no lo etiqueta como tal. El pipeline declarado es text-generation y el modelo se presenta como conversacional para el dominio de asistente virtual en vehículos VinFast.
+La model card describe un transformer de 24 capas con d_model=1024, 16 cabezas de consulta y 4 cabezas KV, lo que implica una ratio de 4:1 típica de GQA. No se detalla la función de activación, el esquema de normalización ni el tipo de posición (RoPE u otro), aunque la presencia de normas en F32 en el GGUF sugiere que el proceso de cuantización excluyó explícitamente esas capas para preservar estabilidad numérica.
 
-No se han proporcionado datos sobre el conjunto de entrenamiento, número de tokens, composición del dataset, fases de ajuste (SFT, RLHF, DPO) ni innovaciones de entrenamiento. La model card se centra en la cuantización Q8_0 y en su verificación técnica: tokenizer coincide en 13/13 casos, logits finitos en 45 puntos, max relative RMSE 0,023807, max KL 0,000416 y top-1 coincidente con FP32 en 45/45 puntos. El uso requiere llama.cpp en la revisión cb7934c52ca8710994b2ecc19775ebefcfdb8d01 y el parche llama-ugm-byte-fallback.patch para preservar el byte fallback del tokenizer SAI. Los hashes de fuente, tokenizer, parche y pesos están en manifest.json.
+No hay información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO. La model card solo indica que el checkpoint está destinado a tareas de asistente virtual en vehículos VinFast y que el contenido en vietnamita se procesa en minúsculas mediante la plantilla de chat incluida en el GGUF. La verificación técnica publicada el 10/10/2026 reporta que el tokenizador coincide en 13/13 casos, que los logits son finitos en 45 puntos de control (prefill y decode con caché KV hasta contexto 1024), con un RMSE relativo máximo de 0,032482 y un KL máximo de 0,006738, y que el top-1 coincide con FP32 en 45/45 puntos. Se trata de una validación de fidelidad numérica frente a FP32, no de una evaluación de calidad de respuestas sobre un conjunto held-out de VinFast.
+
+Una innovación operativa destacable es la dependencia de un parche específico (`llama-ugm-byte-fallback.patch`) sobre la revisión `cb7934c52ca8710994b2ecc19775ebefcfdb8d01` de llama.cpp para mantener el byte fallback del tokenizador SAI; el autor advierte que llama.cpp stock y Ollama no han sido verificados.
 
 ## Capacidades
 
-- Generación de texto conversacional en vietnamita.
-- Asistente virtual para vehículos VinFast, según la definición del autor.
-- Plantilla de chat incluida en el archivo GGUF; el contenido en vietnamita se normaliza a minúsculas.
+- Generación de texto conversacional en vietnamita, orientada a diálogo de asistente a bordo.
+- Plantilla de chat incluida en el propio GGUF, con normalización a minúsculas del contenido vietnamita.
+- Tokenizador con byte fallback, que permite representar caracteres fuera del vocabulario mediante bytes; requiere el parche de llama.cpp para funcionar correctamente.
+- Soporte de decodificación con caché KV hasta 1024 tokens de contexto.
 - No se documenta soporte de tool calling ni function calling.
 - No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingüe; el único idioma declarado es vietnamita (vi).
-- No se documentan capacidades de visión, audio, código, matemáticas o modo de razonamiento explícito.
-- Etiqueta endpoints_compatible presente, pero sin detalles adicionales sobre el protocolo o el servidor compatible.
+- No se documenta capacidad multilingüe más allá del vietnamita.
+- No se documentan capacidades de visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Asistente conversacional embebido en el infoentretenimiento de un VinFast: usar el GGUF en local para responder en vietnamita con un consumo de memoria bajo; adecuado por tamaño de 375M y cuantización Q8_0, aunque falta evaluación de calidad en dominio.
-- Prototipo de asistente por voz en vehículo: combinar un ASR vietnamita, este modelo y un TTS; el contexto verificado de 1024 tokens permite diálogos cortos de ida y vuelta.
-- Despliegue en unidades con CPU o GPU integrada: los 380,55 MiB de pesos permiten ejecución en hardware modesto mediante llama.cpp, útil para pruebas de concepto en el vehículo o en bancos de pruebas.
-- Validación de tokenizer y cuantización: comprobar el byte fallback con el parche indicado y reproducir las métricas RMSE/KL frente a FP32 en pipelines de CI.
-- Investigación sobre modelos pequeños para vietnamita en automoción: servir como punto de partida para experimentos de ajuste fino o destilación en un dominio acotado.
-- Demo local sin conexión: ejecutar un chatbot vietnamita especializado en VinFast en un portátil o mini-PC, sin depender de APIs externas.
-- Pruebas de integración en endpoints compatibles: aprovechar la etiqueta endpoints_compatible para conectar el GGUF a un servidor de inferencia, verificando antes la revisión de llama.cpp.
-- Generación de respuestas de ayuda básica al conductor: siempre que se valide el modelo con datos held-out, podría generar respuestas sobre funciones del vehículo, manteniendo el contexto corto.
+- Asistente virtual embebido en el vehículo: el modelo está entrenado para el dominio de asistente a bordo de VinFast y su tamaño de 375M permite ejecución local en la unidad de infoentretenimiento, con contexto de 1024 tokens suficiente para turnos de diálogo breves.
+- Consultas de control y estado del vehículo: con un prompt de sistema adecuado y la plantilla de chat del GGUF, puede gestionar preguntas sobre funciones del coche, siempre que el integrador aporte los datos de estado como contexto.
+- Prototipado de interfaces de voz a texto en vietnamita: al ser un modelo pequeño con tokenizador específico, sirve para validar pipelines de ASR más LLM en entornos de recursos limitados.
+- Evaluación de despliegue en llama.cpp: útil como caso de prueba para verificar la aplicación del parche de byte fallback y la revisión concreta del runtime antes de integrar modelos mayores con tokenizadores personalizados.
+- Experimentación académica con cuantización Q8_0: el checkpoint incluye métricas de fidelidad frente a FP32 (RMSE, KL, coincidencia top-1), lo que permite reproducir y comparar metodologías de cuantización en modelos de menos de 500M de parámetros.
+- Generación de respuestas de atención al cliente en vietnamita para dominios acotados: con 375M de parámetros y contexto de 1024 tokens, es adecuado para FAQ y respuestas guionizadas, no para conversaciones largas o abiertas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-La model card sí incluye métricas de verificación técnica de la cuantización, que no deben interpretarse como calidad de respuesta:
-
-| Métrica | Resultado |
-|---|---|
-| Tokenizer | Coincide en 13/13 casos |
-| Logits finitos | 45 puntos, incluyendo prefill y decode con KV cache hasta contexto 1024 |
-| Max relative RMSE | 0,023807 |
-| Max KL | 0,000416 |
-| Top-1 coincidente con FP32 | 45/45 puntos |
-| Tamaño del archivo de pesos | 380,55 MiB |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye métricas de verificación numérica frente a FP32: tokenizador 13/13, logits finitos en 45 puntos, RMSE relativo máximo 0,032482, KL máximo 0,006738 y coincidencia top-1 de 45/45. No hay datos de MMLU, HumanEval, GSM8K ni evaluaciones de calidad conversacional.
 
 ## Requisitos de hardware
 
-- VRAM estimada: a partir del archivo de 380,55 MiB, los pesos Q8_0 ocupan menos de 0,4 GB. Con overhead de runtime y KV cache, una estimación orientativa es 0,5-1,0 GB para contexto de 1024 tokens; no es una cifra publicada por el autor.
-- GPU recomendadas: no disponibles. Por tamaño, debería caber en GPUs consumer con al menos 2 GB de VRAM; no hay validación oficial de modelos concretos.
-- CPU: viable en llama.cpp, especialmente para pruebas y despliegue de baja concurrencia.
-- Cabe en consumer GPU: sí, según el tamaño de pesos, en GPUs con 2 GB de VRAM o más; no confirmado por el autor.
-- Opciones de despliegue: llama.cpp en la revisión cb7934c52ca8710994b2ecc19775ebefcfdb8d01 con el parche llama-ugm-byte-fallback.patch. vLLM, TGI, Ollama y llama.cpp stock no están verificados.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el archivo GGUF ocupa 380,55 MiB, por lo que la inferencia en Q8_0 cabe holgadamente en menos de 1 GB de memoria, incluyendo la caché KV para 1024 tokens.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre; no se requiere A100 ni H100. Funciona en GPUs de consumo integradas y dedicadas de gama baja.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (por ejemplo, GTX 1050 en adelante) e incluso en CPU.
+- Opciones de despliegue: llama.cpp en la revisión `cb7934c52ca8710994b2ecc19775ebefcfdb8d01` con el parche `llama-ugm-byte-fallback.patch` aplicado. Ollama y llama.cpp stock no están verificados según el autor. No se documenta soporte de vLLM ni TGI para este formato.
+- Latencia y throughput estimados: no disponibles. Por el tamaño del modelo y la cuantización Q8_0, se espera latencia de decodificación muy baja en CPU y GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-En la información proporcionada no se ofrecen modelos comparables ni resultados frente a alternativas.
-
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad | Notas |
-|---|---|---|---|---|---|---|
-| SAI-for-VinFast-Q8_0_375M | 375M | No disponible (verificado hasta 1024) | No disponible | GGUF Q8_0 | Hugging Face, 0 descargas, 0 likes | Asistente VinFast en vietnamita; requiere parche de llama.cpp |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible | No se han encontrado datos de comparación en la información disponible |
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (asistente automotriz en vietnamita) ni datos de rendimiento que permitan una comparación rigurosa con alternativas de tamaño similar.
 
 ## Limitaciones y advertencias
 
-- Licencia de pesos no especificada: no se puede asumir uso comercial.
-- Sin benchmarks de calidad; la verificación es de cuantización, no de respuestas.
-- No hay evaluación en held-out de VinFast; el rendimiento real en el dominio no está medido.
-- 0 descargas y 0 likes en el momento de la consulta; sin validación externa.
-- Requiere una revisión concreta de llama.cpp y un parche; llama.cpp stock y Ollama no están verificados.
-- Contexto máximo no declarado; solo se ha verificado KV cache hasta 1024 tokens.
-- Solo vietnamita; no hay soporte multilingüe documentado.
-- El chat template normaliza el vietnamita a minúsculas, lo que puede afectar a nombres propios o formato.
-- Modelo pequeño (375M): mayor riesgo de alucinación y menor razonamiento que modelos de mayor tamaño.
-- No se documentan sesgos, pero no puede descartarse sesgo derivado de datos de entrenamiento no publicados.
-- No se documentan tool calling, agentes, visión ni audio.
-- La etiqueta endpoints_compatible no especifica qué servidor o API es compatible.
+- Licencia no especificada: el propietario no ha definido los términos de uso, por lo que no se puede asumir permiso para uso comercial ni redistribución.
+- Verificación limitada: la validación publicada es de fidelidad numérica frente a FP32, no de calidad de respuestas sobre un conjunto held-out de VinFast, tal como reconoce el propio autor.
+- Contexto corto: 1024 tokens verificados limitan conversaciones multi-turno largas y el uso de documentos extensos como contexto.
+- Monolingüe: solo se declara vietnamita; no hay evidencia de calidad en otros idiomas.
+- Dependencia de un runtime parcheado: requiere una revisión concreta de llama.cpp y un parche para el byte fallback; Ollama y llama.cpp stock no están verificados, lo que complica el despliegue en producción.
+- Riesgo de alucinación: no se documentan evaluaciones de veracidad ni de sesgos; en un dominio automotriz, las respuestas incorrectas sobre el vehículo pueden tener consecuencias de seguridad.
+- Sesgos conocidos: no disponibles.
+- Baja adopción: 19 descargas y 1 like en el momento de la consulta, sin ecosistema de comunidad ni soporte documentado más allá de la model card.
 
 ## Enlaces
 
-- [thongbuind/SAI-for-VinFast-Q8_0_375M en Hugging Face](https://huggingface.co/thongbuind/SAI-for-VinFast-Q8_0_375M)
-- [thongbuind/SAI_100M en Hugging Face](https://huggingface.co/thongbuind/SAI_100M)
-- [Perfil de thongbuind (Nidai) en GitHub](https://github.com/thongbuind)
-- [Repositorios de thongbuind en GitHub](https://github.com/thongbuind?tab=repositories)
+- Hugging Face: https://huggingface.co/thongbuind/SAI-for-VinFast-Q8_0_375M
+- llama.cpp (revisión requerida): https://github.com/ggerganov/llama.cpp/commit/cb7934c52ca8710994b2ecc19775ebefcfdb8d01
+- No se han encontrado en la información proporcionada enlaces a papers, blogs, repositorios adicionales ni demos.

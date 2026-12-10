@@ -2,78 +2,83 @@
 
 ## Resumen
 
-StableNN-Phys es una reproducción de ingeniería de una parametrización unificada de física basada en redes neuronales para un modelo atmosférico de columna única. Desarrollado por OneScience-Group, el modelo predice de forma continua la evolución del estado termodinámico en intervalos de tres horas a partir de estados de columna y flujos de superficie. El método original fue propuesto por investigadores del Departamento de Ciencias Atmosféricas de la Universidad de Washington y publicado en 2018 (doi:10.1029/2018GL078510). La arquitectura es una red neuronal feedforward que mapea 71 características de entrada (34 niveles de energía estática líquida, 34 niveles de agua total, flujos de calor sensible y latente y radiación solar entrante) a 68 tendencias físicas (34 de temperatura y 34 de humedad). El modelo está diseñado para entrenamiento con ventanas de 20 pasos, integración multi-paso sin teacher forcing y validación de estabilidad a largo plazo en 64 pasos (ocho días). Este repositorio no incluye pesos preentrenados y utiliza datos sintéticos para validar el flujo de trabajo de ingeniería, por lo que no representa el rendimiento formal del paper.
+StableNN-Phys es una reproducción de ingeniería de una parametrización física unificada basada en red neuronal para un modelo atmosférico de columna única. El modelo predice de forma continua la evolución del estado termodinámico a intervalos de tres horas a partir de estados de columna y flujos superficiales. Está desarrollado por OneScience-Group y se distribuye con licencia Apache 2.0.
 
-## Especificaciones técnicas
+El método original procede de investigadores del Department of Atmospheric Sciences de la University of Washington, publicado en el artículo "Prognostic Validation of a Neural Network Unified Physics Parameterization" (DOI 10.1029/2018GL078510). La red mapea 71 características de entrada (34 niveles de energía estática de agua líquida, 34 niveles de agua total, flujos superficiales de calor sensible y latente, y radiación solar entrante) a 68 tendencias físicas (34 niveles de temperatura y 34 de humedad).
+
+Es relevante porque aborda un problema clásico en la emulación de física atmosférica: mantener estabilidad en integraciones largas sin *teacher forcing*. El repositorio permite validar el flujo completo de entrenamiento, inferencia, evaluación y visualización, aunque no incluye pesos preentrenados oficiales ni reproduce la distribución de datos del artículo.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal feedforward (MLP) con integración multi-paso |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de física, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch (.pt) |
+| Arquitectura | Red neuronal feedforward (perceptrón multicapa) para parametrización física; no es un transformer ni un LLM |
+| Parametros totales | No disponible (la configuración del artículo usa anchura oculta 128; el recuento exacto no se especifica) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; ventana multistep de T=20 pasos y rollout fijo de 64 pasos (8 días) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | Checkpoint PyTorch (.pt); no se incluyen pesos preentrenados en weight/ |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura de StableNN-Phys es una red neuronal feedforward (MLP) con capas ocultas; la configuración registrada en el paper utiliza un ancho oculto de 128. El modelo procesa un vector de entrada de 71 valores y produce 68 tendencias físicas. El entrenamiento se realiza con el optimizador Adam para ajustar secuencias de estado de múltiples pasos con ventanas T=20, utilizando una pérdida MAD ponderada por masa de capa. La integración multi-paso se realiza sin teacher forcing, aplicando forzamiento advectivo en cada paso. El repositorio incluye un script de generación de datos sintéticos (`fake_data.py`) para validar los flujos de entrenamiento, inferencia y evaluación; estos datos no representan la distribución de datos ni la escala de entrenamiento del paper. La configuración del paper usa una tasa de aprendizaje de 0.01, tamaño de lote 200, cinco épocas y ancho oculto 128, mientras que la configuración por defecto de ingeniería reduce el ancho y el número de muestras para una validación rápida del flujo de trabajo.
+La arquitectura es una red neuronal densa que actúa como emulador de parametrización física unificada. Recibe 71 entradas por paso temporal (34 niveles de energía estática de agua líquida, 34 niveles de agua total, calor sensible superficial, calor latente superficial y radiación solar entrante) y produce 68 salidas correspondientes a las tendencias de temperatura y humedad en 34 niveles. La integración se realiza de forma autorregresiva con forzamiento advectivo y sin *teacher forcing*, lo que permite evaluar la estabilidad prognóstica.
+
+El entrenamiento utiliza Adam para ajustar secuencias multistep de T=20 pasos. La pérdida por defecto es la MAD ponderada por masa de capa (configuración "paper"). La configuración registrada del artículo emplea tasa de aprendizaje 0.01, tamaño de lote 200, cinco épocas y anchura oculta 128. El repositorio incluye datos sintéticos para validar el flujo de trabajo, pero estos no representan la distribución, la escala de entrenamiento ni el rendimiento formal del artículo. No se proporcionan pesos preentrenados oficiales.
 
 ## Capacidades
 
-- Predicción continua de la evolución del estado termodinámico en columna a intervalos de tres horas, a partir de 34 niveles de energía estática, 34 niveles de agua total y flujos de superficie.
-- Mapeo de 71 características de entrada a 68 tendencias físicas (temperatura y humedad) en cada paso temporal.
-- Integración multi-paso con forzamiento advectivo y sin teacher forcing, lo que permite validar la estabilidad del modelo en trayectorias largas.
-- Entrenamiento con ventanas temporales de 20 pasos (T=20), usando una pérdida MAD ponderada por masa de capa.
-- Validación de estabilidad a largo plazo mediante una integración fija de 64 pasos (ocho días) sin teacher forcing.
-- Diagnóstico del balance de agua en columna, incluyendo precipitación derivada del almacenamiento de agua, flujo de calor latente y convergencia de humedad advectiva.
-- Compatibilidad con entornos Hugging Face y OneCode para validar flujos de trabajo de entrenamiento, inferencia, evaluación y visualización.
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni razonamiento simbólico.
+- Predicción de columna única: evolución continua del estado termodinámico a intervalos de tres horas.
+- Emulación de parametrización física: mapeo de 71 características de entrada a 68 tendencias físicas.
+- Entrenamiento de parametrizaciones neuronales con ventanas multistep de T=20.
+- Validación de estabilidad a largo plazo: integración fija de 64 pasos (ocho días) sin *teacher forcing*.
+- Diagnóstico del presupuesto hídrico de columna: precipitación derivada del almacenamiento de agua, flujo de calor latente y convergencia de humedad advectiva.
+- Ejecución en entornos Hugging Face y OneCode con flujos de entrenamiento, inferencia, evaluación, visualización y checkpoints.
+- Soporte de entrenamiento multi-GPU mediante torchrun y de GPU/DCU (DTK 25.04.2 o superior).
 
 ## Casos de uso
 
-- Predicción de columna única: el modelo se usa para predecir la evolución del estado termodinámico a intervalos de tres horas a partir de estados de columna de 34 niveles y flujos de superficie. Es adecuado porque está diseñado específicamente para esta tarea y permite obtener trayectorias continuas sin intervención externa.
-- Entrenamiento de parametrización física: investigadores pueden entrenar el modelo para aprender el mapeo de 71 características a 68 tendencias con ventanas T=20. Es útil para desarrollar sus propias parametrizaciones y ajustar hiperparámetros como la tasa de aprendizaje o el ancho oculto.
-- Validación de estabilidad a largo plazo: se puede ejecutar una integración fija de 64 pasos sin teacher forcing para comprobar que el modelo no diverge en horizontes de ocho días. Es adecuado para evaluar la robustez numérica de parametrizaciones neuronales antes de integrarlas en modelos climáticos.
-- Evaluación de balance de agua: el modelo permite diagnosticar la precipitación a partir del almacenamiento de agua en columna, el flujo de calor latente y la convergencia de humedad advectiva. Es útil en estudios de ciclo hidrológico y para verificar la consistencia física de las predicciones.
-- Ejecución en Hugging Face o OneCode: permite validar los flujos de trabajo de entrenamiento, inferencia, evaluación y visualización en entornos de nube. Es adecuado para pruebas de integración y para asegurar que los scripts funcionan en diferentes infraestructuras.
-- Educación y reproducción científica: el repositorio sirve como referencia de implementación para estudiantes e investigadores que deseen reproducir los resultados del paper de 2018 y comparar configuraciones alternativas. Es adecuado porque incluye scripts completos de entrenamiento, inferencia y evaluación.
+- Predicción de columna única: el modelo integra estados termodinámicos de 34 niveles y flujos superficiales para generar la evolución cada tres horas, adecuado para experimentos controlados de física atmosférica.
+- Entrenamiento de parametrizaciones neuronales: sirve como base para aprender el mapeo de 71 entradas a 68 tendencias con ventanas de T=20, útil en investigación de emulación de física.
+- Validación de estabilidad a largo plazo: el rollout fijo de 64 pasos (ocho días) sin *teacher forcing* permite comprobar si la red diverge en integraciones prolongadas.
+- Diagnóstico del presupuesto hídrico: calcula precipitación a partir del almacenamiento de agua de columna, calor latente y convergencia de humedad, con comprobación del residuo del presupuesto.
+- Reproducción de resultados académicos: permite replicar el flujo del artículo de referencia en entornos GPU o DCU con datos propios.
+- Validación de pipelines AI4S: el repositorio valida entrenamiento, inferencia, evaluación y visualización en Hugging Face o OneCode, útil para probar infraestructura científica antes de escalar.
+- Docencia y experimentación: con datos sintéticos y configuración reducida, permite ejecutar el flujo completo en CPU para validación de conectividad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El modelo card indica explícitamente que los datos sintéticos del repositorio no representan la distribución de datos, la escala de entrenamiento ni el rendimiento formal del paper original.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio indica explícitamente que los resultados con datos sintéticos validan únicamente el flujo de ingeniería y no representan el rendimiento formal del artículo. La evaluación reporta MAD ponderada por masa y sesgo por lead de longitud 65, y R2 por fuente de datos, pero no se proporcionan valores numéricos en la información disponible.
 
 ## Requisitos de hardware
 
-- Se recomienda una GPU o DCU para entrenamiento e inferencia.
-- Una CPU puede usarse para validación de conectividad con la configuración de muestra pequeña por defecto.
-- Usuarios de DCU deben instalar DTK 25.04.2 o posterior, o la versión recomendada por OneScience que coincida con el clúster.
-- VRAM estimada: no disponible. El modelo es una red neuronal relativamente pequeña, pero no se especifica el número total de parámetros en la información proporcionada.
-- GPU recomendadas: no disponible. La información solo indica compatibilidad con GPU y DCU, sin modelos concretos.
-- Opciones de despliegue: scripts de PyTorch (`train.py`, `inference.py`) y soporte para entrenamiento multi-GPU con `torchrun`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible; el modelo es una red densa pequeña (anchura oculta 128 en la configuración del artículo), por lo que la huella de memoria es reducida.
+- GPU recomendadas: se recomienda GPU o DCU; no se especifican modelos concretos.
+- CPU: válida para validación de conectividad con la configuración de muestra pequeña por defecto.
+- DCU: requiere DTK 25.04.2 o superior, o la versión recomendada por OneScience para el clúster.
+- Despliegue: scripts de entrenamiento (train.py), inferencia (inference.py) y evaluación (result.py); soporte multi-GPU con torchrun (8 procesos por nodo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la información proporcionada. El modelo es una reproducción de un método publicado en 2018, pero no se ofrecen datos de benchmarks ni comparativas con otras implementaciones de parametrización física neuronal.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (emuladores de parametrización física atmosférica) con parámetros, contexto o rendimiento verificables.
 
 ## Limitaciones y advertencias
 
-- El repositorio no incluye pesos preentrenados en `weight/`. Los checkpoints generados con datos sintéticos solo validan el flujo de trabajo de ingeniería y no son los pesos oficiales del paper.
-- Los resultados obtenidos con datos sintéticos no representan la distribución de datos, la escala de entrenamiento ni el rendimiento formal del paper original.
-- El modelo solo tiene soporte de idioma inglés en la metadata, aunque al tratarse de un modelo numérico de física el idioma es irrelevante para su funcionamiento.
-- La licencia Apache-2.0 permite uso comercial, pero al no incluir pesos preentrenados, el usuario debe entrenar el modelo por su cuenta con sus propios datos.
-- No es un modelo de lenguaje: no debe usarse para tareas de procesamiento de lenguaje natural, generación de texto o razonamiento simbólico.
-- La información disponible no especifica el número total de parámetros, por lo que no se puede estimar con precisión el consumo de memoria ni los requisitos de hardware.
-- El riesgo de sesgos no aplica directamente, pero la calidad del modelo depende completamente de los datos de entrenamiento; con datos sintéticos, los resultados son solo de validación de flujo.
+- No incluye pesos preentrenados oficiales; los checkpoints generados con datos sintéticos solo validan el flujo de ingeniería.
+- Los datos sintéticos no representan la distribución, la escala de entrenamiento ni el rendimiento formal del artículo.
+- El modelo está diseñado exclusivamente para inglés y para un dominio muy específico (columna atmosférica única); no es un modelo de propósito general.
+- No es un LLM: no soporta generación de texto, código, tool calling ni agentes.
+- Riesgo de divergencia en integraciones largas fuera del régimen de entrenamiento; la validación de estabilidad se limita a 64 pasos.
+- La licencia Apache 2.0 permite uso comercial, pero la ausencia de pesos oficiales y de métricas reproducidas limita su uso en producción sin entrenamiento propio.
+- No se especifican sesgos conocidos ni limitaciones de contexto más allá de la ventana T=20 y el rollout de 64 pasos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/OneScience-Group/StableNN-Phys
-- Paper: https://doi.org/10.1029/2018GL078510
-- OneScience Gitee: https://gitee.com/onescience-ai/onescience
-- OneScience GitHub: https://github.com/onescience-ai/OneScience
-- OneScience Skills Gitee: https://gitee.com/onescience-ai/oneskills
-- OneCode: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home
+- Artículo de referencia: https://doi.org/10.1029/2018GL078510
+- Entorno OneCode: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home
+- Repositorio Gitee: https://gitee.com/onescience-ai/onescience
+- Repositorio de skills Gitee: https://gitee.com/onescience-ai/oneskills
+- Repositorio GitHub: https://github.com/onescience-ai/OneScience

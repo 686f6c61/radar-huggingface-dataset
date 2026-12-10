@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "Jyoung7100/depthdepth",
+  "slug": "jyoung7100-depthdepth",
+  "author": "Jyoung7100",
+  "url": "https://huggingface.co/Jyoung7100/depthdepth",
+  "created_at": "2026-12-09T23:58:02.000Z",
+  "updated_at": "2026-12-10T00:01:14.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 22928321020,
+  "storage_human": "22.9 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

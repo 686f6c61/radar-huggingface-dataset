@@ -2,85 +2,86 @@
 
 ## Resumen
 
-Parrv/drishti-fight-detector es un repositorio publicado en Hugging Face por el usuario Parrv bajo licencia MIT. La informacion disponible publicamente es minima: no se declara pipeline de inferencia, no se especifican idiomas, no hay pesos documentados ni resultados de evaluacion, y el repositorio registra 0 descargas y 0 likes en el momento de la consulta. La model card se limita a la linea `license: mit`, sin descripcion tecnica alguna.
+Drishti Fight Detector es un modelo de clasificación de vídeo publicado en Hugging Face por el usuario Parrv bajo licencia MIT. Está construido sobre la arquitectura VideoMAE, un transformer de visión diseñado específicamente para tareas de reconocimiento de acciones en secuencias de vídeo, y su propósito declarado es la detección de peleas o confrontaciones físicas en grabaciones.
 
-Por el nombre del repositorio, el proyecto parece orientarse a la deteccion automatica de peleas o violencia (el termino "drishti" significa "vision" o "mirada" en sanscrito, y "fight-detector" apunta a un clasificador o detector de episodios de violencia). Se trata, por tanto, de una posible herramienta de vision por computador aplicada a video o imagen, no de un modelo de lenguaje. Esta interpretacion es una inferencia a partir de la nomenclatura, no un dato confirmado por el autor.
+El modelo se distribuye como un repositorio de aproximadamente 0,3 GB, lo que resulta coherente con una variante compacta de VideoMAE (del orden de decenas de millones de parámetros) más que con las versiones grandes de la familia. Se trata de un modelo de nicho, con un volumen de descargas muy reducido y sin métricas de rendimiento publicadas, por lo que debe evaluarse como un componente experimental o como base para ajuste fino antes que como solución lista para producción.
 
-La relevancia del repositorio es limitada en su estado actual: al no existir documentacion de arquitectura, datos de entrenamiento, metricas ni instrucciones de uso, no es posible evaluarlo tecnicamente ni recomendarlo para produccion. Se incluye esta ficha como registro de la informacion verificable disponible, marcando explicitamente cada dato ausente.
+La relevancia de este tipo de modelos radica en su aplicación a sistemas de videovigilancia y moderación de contenido, donde la detección automática de violencia permite priorizar revisiones humanas. No obstante, la ausencia de documentación técnica, de datos sobre el conjunto de entrenamiento y de resultados de benchmarks en la información disponible limita seriamente cualquier afirmación sobre su fiabilidad.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica / no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | VideoMAE (transformer de visión para vídeo) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (ventana temporal de fotogramas no especificada) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (tarea de clasificación visual, no lingüística) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | no disponible (repositorio de 0,3 GB; presumiblemente safetensors o PyTorch, sin confirmar) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. No hay datos sobre si se trata de una red convolucional, un transformer de vision, un modelo hibrido CNN-Transformer, un modelo de video (por ejemplo, basado en 3D convolutions o attention temporal) u otra familia. Tampoco se especifica el numero de parametros, la resolucion de entrada, la tasa de fotogramas soportada ni el formato de las etiquetas de salida.
+La etiqueta `videomae` indica que el modelo se basa en VideoMAE (Video Masked Autoencoders), una familia de transformers que procesa secuencias de parches espacio-temporales extraídos de fotogramas de vídeo. En el preentrenamiento original, VideoMAE enmascara una proporción muy alta de estos parches (típicamente en torno al 90 %) y entrena al modelo para reconstruirlos, lo que fuerza el aprendizaje de representaciones temporales y espaciales robustas con relativamente pocos datos etiquetados. Posteriormente, el encoder se adapta a tareas de clasificación de acciones añadiendo una cabeza de clasificación.
 
-No existe informacion sobre el conjunto de datos de entrenamiento: ni volumen, ni composicion, ni procedencia, ni si se aplicaron tecnicas de aumento de datos, balanceo de clases o ajuste fino supervisado. No se documentan innovaciones tecnicas, mecanismos de atencion, tecnicas de decodificacion ni procesos de alineacion. Toda esta seccion queda como no disponible.
+En el caso de este modelo concreto no se dispone de información sobre el número de tokens de vídeo utilizados, la composición del dataset de entrenamiento, el número de clases de salida, la resolución o tasa de fotogramas de entrada, ni si se aplicaron técnicas de aumento de datos o ajuste fino supervisado. Tampoco se documenta si el entrenamiento partió de un checkpoint preentrenado de VideoMAE publicado por sus autores originales o de una inicialización distinta. Todos estos datos figuran como no disponibles en la model card, que se limita a declarar la licencia MIT.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad verificable en la informacion disponible.
-- Por el nombre del repositorio, es plausible que el modelo aborde deteccion o clasificacion de episodios de violencia en video, pero esto no esta confirmado por el autor y no debe asumirse.
-- No hay evidencia de soporte de tool calling, function calling ni integracion con agentes.
-- No hay evidencia de capacidades multilingues (el concepto de idioma es, ademas, poco aplicable a un hipotetico modelo de vision).
-- No hay evidencia de modo de razonamiento, vision, audio ni ninguna capacidad especial declarada.
-- No se documentan formatos de entrada y salida, umbrales de decision ni etiquetas de clase.
+- Clasificación de secuencias de vídeo para detectar confrontaciones físicas o peleas.
+- Procesamiento de información espacio-temporal gracias al encoder de tipo VideoMAE.
+- Inferencia sobre clips de vídeo; no se especifica la longitud de clip esperada.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta capacidad de razonamiento multi-paso ni comportamiento de agente.
+- No se documenta capacidad multilingüe (la tarea es puramente visual).
+- No se documentan modos especiales como thinking, visión estática, audio o generación de texto.
 
 ## Casos de uso
 
-Los siguientes escenarios son hipoteticos y se derivan unicamente de la nomenclatura del repositorio. No estan respaldados por documentacion, ejemplos ni evaluaciones publicadas, por lo que no deben tomarse como una guia de implementacion.
-
-- Videovigilancia en espacios publicos: un detector de peleas podria procesar flujos de camaras de seguridad para generar alertas cuando se identifique un episodio de violencia, reduciendo la carga de monitorizacion humana. Requeriria confirmar previamente la existencia de pesos utilizables.
-- Control de accesos en estadios y recintos deportivos: deteccion temprana de altercados en gradas para activar protocolos de seguridad. No hay datos que permitan estimar su precision ni su tasa de falsos positivos.
-- Supervision de transporte publico: analisis de grabaciones de autobuses, trenes o estaciones para localizar incidentes violentos y agilizar la revision posterior. Sin documentacion no es posible evaluar su viabilidad tecnica.
-- Seguridad laboral en entornos industriales o sanitarios: identificacion de agresiones a personal en zonas de atencion al publico, con fines de registro y mejora de protocolos.
-- Moderacion de contenido en plataformas de video: filtrado automatico de clips con violencia explicita antes de su publicacion o recomendacion.
-- Analisis forense posterior a un incidente: revision asistida de horas de grabacion para localizar los fragmentos relevantes y reducir el tiempo de investigacion.
-- Sistemas de alerta en tiempo real integrados en centros de control: combinacion con notificaciones automaticas a equipos de seguridad. La viabilidad depende de latencia y throughput, ambos no documentados.
+- Moderación de contenido en plataformas de vídeo: el modelo puede emplearse como primer filtro para marcar clips con posible violencia y enviarlos a revisión humana, reduciendo la carga de los moderadores.
+- Videovigilancia en entornos controlados: integrado en un pipeline que extrae clips de cámaras de seguridad, permitiría generar alertas tempranas ante peleas en recintos como estadios, transporte público o aparcamientos.
+- Análisis forense de grabaciones: como herramienta de apoyo para localizar segmentos relevantes en material audiovisual aportado como evidencia, siempre con validación posterior por un analista.
+- Monitorización de seguridad laboral: detección de altercados en entornos industriales o de atención al público donde una confrontación física supone un riesgo.
+- Investigación en visión por computador: servir como punto de partida para ajuste fino sobre datasets propios de detección de violencia, dado su tamaño reducido y licencia permisiva.
+- Prototipado rápido de sistemas de alerta: su peso ligero (0,3 GB) permite desplegarlo en entornos con recursos limitados para validar la viabilidad de un producto antes de invertir en modelos mayores.
+- Filtrado previo en pipelines de curación de datasets: descartar o etiquetar automáticamente clips violentos al construir corpus de vídeo para otros fines.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No existen datos de precision, recall, F1, AUC, mAP ni de rendimiento en conjuntos de referencia habituales de deteccion de violencia (por ejemplo, RWF-2000, Hockey Fight, UCF-Crime o XD-Violence). Tampoco se han publicado comparaciones con modelos similares.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el tamano y la arquitectura del modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, ONNX Runtime, TensorRT): no disponible. Ninguna de estas herramientas esta confirmada como compatible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible con precisión; por el tamaño del repositorio (0,3 GB) es plausible que quepa en GPUs de consumo con 4-8 GB de VRAM, pero se trata de una estimación indirecta, no confirmada.
+- GPU recomendadas: no disponibles. Para un modelo de este tamaño bastaría probablemente una RTX 3060 o superior, pero no hay datos que lo confirmen.
+- Compatibilidad con GPU de consumo: probable, sin confirmar.
+- Opciones de despliegue: no documentadas. Al ser un modelo de visión, no es compatible con llama.cpp, Ollama ni vLLM en su acepción habitual; el despliegue requeriría un framework de inferencia de visión como PyTorch, TorchServe o similar.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque se desconocen los parametros, la arquitectura, el contexto y el rendimiento de este repositorio. A modo de referencia de categoria, existen detectores de violencia publicados en la literatura y en repositorios abiertos, pero no se dispone de datos verificables de este modelo para contrastarlos.
-
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Parámetros | Contexto temporal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Parrv/drishti-fight-detector | no disponible | no disponible | no disponible | MIT | repositorio HF sin documentacion |
-| Alternativas de la categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Parrv/drishti-fight-detector | VideoMAE | no disponible | no disponible | MIT | Hugging Face |
+| VideoMAE (checkpoints oficiales, MCG-NJU) | VideoMAE | variantes de ~87 M a ~630 M | clips de 16 fotogramas típicamente | CC BY-NC 4.0 en varias variantes | Hugging Face |
+| Alternativas de detección de violencia | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La comparación con los checkpoints oficiales de VideoMAE es pertinente por compartir familia arquitectónica, pero conviene señalar que la licencia MIT de este modelo es más permisiva que la CC BY-NC de algunas variantes oficiales, lo que puede resultar relevante para uso comercial. No se dispone de información sobre otros modelos específicos de detección de peleas con los que establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card tecnica, ejemplos de uso ni instrucciones de instalacion.
-- No se confirma que el repositorio contenga pesos utilizables; podria tratarse de un proyecto vacio, en desarrollo o abandonado.
-- Cero descargas y cero likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
-- Riesgo elevado de sesgos si, hipoteticamente, el modelo se entrenase con datasets de vigilancia: este tipo de datos suele sobrerrepresentar determinados contextos, demografias y tipos de escena, lo que puede generar falsos positivos desproporcionados.
-- Riesgo de alucinacion o de clasificacion erronea no cuantificado: sin metricas no es posible estimar la tasa de falsos positivos y falsos negativos, algo critico en aplicaciones de seguridad donde un error puede derivar en consecuencias graves.
-- Consideraciones legales y eticas: el uso de sistemas de reconocimiento de violencia en espacios publicos esta sujeto a normativa de proteccion de datos (RGPD en la Union Europea) y a regulacion especifica sobre videovigilancia y sistemas de IA de alto riesgo.
-- La licencia MIT permite uso comercial y modificacion, pero se aplica sobre el contenido publicado, cuyo alcance real se desconoce. No hay garantias explicitas del autor sobre el funcionamiento del modelo.
-- No debe desplegarse en produccion sin una evaluacion propia previa sobre datos representativos del caso de uso concreto.
+- Ausencia total de documentación sobre el dataset de entrenamiento, lo que impide evaluar sesgos demográficos, culturales o de contexto.
+- Riesgo elevado de falsos positivos y falsos negativos: la detección de violencia es una tarea ambigua y el modelo no reporta métricas de precisión, recall ni F1.
+- No se especifica la resolución, tasa de fotogramas ni duración de clip esperadas, por lo que la integración requiere experimentación previa.
+- El número de descargas (26) y la ausencia de likes sugieren que el modelo no ha sido validado por la comunidad.
+- No hay garantía de que el modelo distinga entre violencia real, deportes de contacto, escenas de ficción o gestos bruscos no violentos.
+- La licencia MIT permite uso comercial, pero el autor no ofrece ninguna garantía sobre el rendimiento ni sobre el cumplimiento normativo en aplicaciones de vigilancia, donde pueden aplicarse restricciones legales adicionales (RGPD, normativa local sobre videovigilancia).
+- No debe emplearse como único mecanismo de decisión en contextos con consecuencias legales o de seguridad sin supervisión humana.
+- El repositorio no incluye información sobre el preprocesamiento requerido ni sobre el formato exacto de las etiquetas de salida.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Parrv/drishti-fight-detector
-- No se han encontrado otros enlaces relevantes (papers, blogs, repositorios de codigo o demos) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/Parrv/drishti-fight-detector
+- Repositorio oficial de VideoMAE (referencia arquitectónica): https://github.com/MCG-NJU/VideoMAE
+- Paper de VideoMAE: https://arxiv.org/abs/2203.12602

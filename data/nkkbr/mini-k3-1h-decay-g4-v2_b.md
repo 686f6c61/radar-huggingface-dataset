@@ -2,115 +2,94 @@
 
 ## Resumen
 
-Mini-K3-1H-decay-g4-v2_B es un checkpoint de preentrenamiento de texto publicado por el usuario nkkbr en Hugging Face, con 1.015.052.956 parámetros lógicos y 351.828.636 parámetros activados por token. No es un modelo de propósito general, sino un proxy de investigación a escala de aproximadamente mil millones de parámetros que reproduce la arquitectura de Kimi-K3: mezcla de operadores KDA (atención lineal) y Gated MLA, bloques de Attention Residuals, Stable LatentMoE, activaciones SiTU, puertas de salida y Quantile Balancing. Forma parte de una comparación controlada de 20 arquitecturas entrenadas con el mismo orden de datos, la misma semilla base (20260914) y la misma receta de optimizador.
+Mini-K3-1H-decay-g4-v2_B es un checkpoint de preentrenamiento de aproximadamente mil millones de parametros logicos desarrollado por el usuario nkkbr como parte de un experimento controlado de ablacion de arquitecturas. El modelo reproduce a escala reducida los operadores centrales de la familia Kimi-K3: atencion lineal KDA (Kimi Delta Attention) combinada con Gated MLA (Multi-head Latent Attention), residuales de atencion por bloques, mezcla de expertos Stable LatentMoE, activaciones SiTU y Quantile Balancing en el enrutador. El objetivo no es ofrecer un asistente utilizable, sino aislar el efecto de decisiones arquitectonicas concretas sobre la perdida de preentrenamiento.
 
-El problema que resuelve es metodológico: permitir estudios de ablación de decisiones arquitectónicas concretas (proporción KDA/MLA, granularidad de decaimiento, longitud de convolución, codificación posicional) a un coste computacional asumible. Esta variante concreta se distingue por usar 4 grupos de decaimiento contiguos por cabeza en las capas KDA y un kernel de convolución causal depthwise de longitud 4. El run fue recuperado y reiniciado desde cero tokens tras un fallo en la inicialización provocado por una discrepancia en el layout de serialización de `dt_bias`; según el autor, solo cambió la serialización portable, no la arquitectura ni la receta.
+Esta variante concreta estudia la granularidad de decaimiento en KDA: usa cuatro grupos de decaimiento contiguos por cabeza y un kernel de convolucion causal de longitud 4, con MLA en modo NoPE (sin codificacion posicional explicita). Se trata de una de las 20 arquitecturas comparadas dentro del mismo protocolo experimental, con inicializacion determinista por semilla y orden de datos congelado.
 
-Su relevancia actual es acotada y conviene subrayarla: se trata de un checkpoint intermedio (etiqueta `checkpoint-tokens-001000079360`, 1.000.079.360 objetivos válidos de next-token) de un modelo solo texto, sin post-entrenamiento y sin evaluaciones downstream publicadas. La licencia no está declarada, lo que limita cualquier uso más allá de la investigación reproducible.
+Es relevante para investigadores que trabajen en atencion lineal, hibridos KDA/MLA o enrutamiento de expertos, porque publica el checkpoint final tras exactamente 16.000 millones de tokens objetivo con manifiestos JSON de hashes, receta de optimizacion y esquema de datos. No es un modelo para produccion: es un proxy de investigacion sin postentrenamiento ni evaluacion downstream.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder híbrido KDA (atención lineal) + Gated MLA, con MoE enrutado |
-| Parámetros totales | 1.015.052.956 |
-| Parámetros activos | 351.828.636 por token |
-| Longitud de contexto | 8.192 tokens (longitud de secuencia de entrenamiento; no se declara contexto extendido) |
-| Tipos de cuantización | no disponible (pesos publicados en BF16; no se publican GGUF ni cuantizaciones) |
-| Idiomas soportados | no disponible (modelo solo texto; no se declara la composición lingüística del dataset) |
+| Arquitectura | Transformer decoder hibrido: 9 capas KDA (atencion lineal) + 4 capas Gated MLA, con bloque Attention Residuals y Stable LatentMoE |
+| Parametros totales | 1.015.052.956 (logicos) |
+| Parametros activos | 351.828.636 por token (MoE) |
+| Longitud de contexto | 8.192 tokens (longitud de secuencia de entrenamiento) |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16; no se documentan GGUF ni otras cuantizaciones) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (`model.safetensors`) con código PyTorch propio (`modeling_mini_k3.py`, `configuration_mini_k3.py`) |
-| Capas decoder | 13 (9 KDA + 4 Gated MLA) |
-| Índices de capas KDA | [1, 2, 3, 5, 6, 7, 9, 10, 11] |
-| Índices de capas Gated MLA | [4, 8, 12, 13] |
-| Anchura oculta / cabezas de atención / anchura de cabeza KDA | 1024 / 12 / 128 |
-| Kernel de convolución causal KDA | 4 |
-| Grupos de decaimiento KDA por cabeza | 4 (contiguos) |
-| Modo posicional MLA / puerta de salida | NoPE / True |
-| Capas densas antes del MoE | 1 |
-| Expertos enrutados / compartidos / top-k | 64 / 2 / 4 |
-| Anchura oculta de experto enrutado | 512 |
-| Tamano de bloque de Attention Residual | 4 |
-| Vocabulario / BOS / EOS de generación / PAD | 163840 / 163584 / 163586 / 163839 |
-| Precisión de pesos | BF16 (decaimiento KDA, convolución, normalización y estado de control del router en FP32) |
-| Estado del optimizador | no publicado deliberadamente |
-| Tamano del repositorio | 6,1 GB |
+| Formato de pesos | safetensors (BF16, con estado de decaimiento KDA, convolucion, normalizacion y router en FP32) |
+
+Otros datos tecnicos: 13 capas decoder, indices KDA `[1, 2, 3, 5, 6, 7, 9, 10, 11]`, indices Gated MLA `[4, 8, 12, 13]`, ancho oculto 1024, 12 cabezas de atencion, ancho de cabeza KDA 128, kernel de convolucion depthwise causal 4, 4 grupos de decaimiento contiguos por cabeza, MLA en modo NoPE con puerta de salida activada, 1 capa densa antes del MoE, 64 expertos enrutados, 2 compartidos y top-k 4, ancho oculto de experto enrutado 512, tamano de bloque de Attention Residuals 4, vocabulario 163840 con BOS 163584, EOS de generacion 163586 y PAD 163839.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un decoder de 13 capas que alterna dos operadores de atención: 9 capas KDA, un mecanismo de atención lineal con estado recurrente y convolución causal depthwise de longitud 4, y 4 capas Gated MLA, atención de latencia multi-cabeza con puerta de salida y sin codificación posicional explícita (NoPE). Sobre esa columna se aplican bloques de Attention Residuals de tamano 4. El componente MoE es un Stable LatentMoE con 1 capa densa previa, 64 expertos enrutados y 2 compartidos, selección top-4 y anchura oculta de experto de 512. Las activaciones son SiTU. La anchura oculta es 1024 con 12 cabezas de atención y 128 de anchura de cabeza KDA.
+El modelo es un decoder de 13 capas que alterna dos mecanismos de atencion. Nueve capas usan KDA, una atencion lineal con estado recurrente, convolucion depthwise corta sobre Q/K/V y decaimiento por grupos; en esta variante el decaimiento se reparte en cuatro grupos contiguos por cabeza y el kernel de convolucion mide 4. Las cuatro capas restantes usan Gated MLA con mascara causal bloqueada por documento y sin codificacion posicional (NoPE), con puerta de salida. Sobre el tronco se aplica un esquema de Attention Residuals con bloques de tamano 4 y una capa Stable LatentMoE con 64 expertos enrutados, 2 compartidos y top-k 4, activaciones SiTU y enrutamiento con scores sesgados combinados mediante sigmoide no sesgado renormalizado.
 
-El entrenamiento consume una secuencia fija e inmutable de mezcla de datos, con documentos empaquetados y aislados de forma estricta: MLA usa máscara causal bloqueada por documento, mientras que el estado recurrente de KDA y el historial de la convolución corta Q/K/V se reinician en cada frontera de segmento. La receta combina Muon por cabeza para las matrices Q/K/V expandidas, Muon para el resto de matrices, AdamW como respaldo para vectores y embeddings, weight decay 0,1, QK-Clip por cabeza, decaimiento coseno, 1 % de warmup lineal y Quantile Balancing en línea con histograma de 1.000 bins. El router selecciona expertos con puntuaciones sesgadas y los combina con puntuaciones sigmoideas sin sesgo renormalizadas. No se aplicó post-entrenamiento (ni RLHF, ni DPO, ni SFT). El checkpoint publicado corresponde a 1.526 pasos de optimizador y una etiqueta final prevista tras procesar exactamente 16.000.000.000 objetivos válidos de pérdida.
+El entrenamiento consumio exactamente 16.000 millones de tokens objetivo validos en 24.415 pasos de optimizador con secuencias de 8.192 tokens. La receta combina Muon por cabeza para las matrices Q/K/V expandidas, Muon para el resto de matrices, AdamW como respaldo para vectores y embeddings, weight decay 0.1, QK-Clip por cabeza, decaimiento coseno, 1 por ciento de warmup lineal y Quantile Balancing en linea con histograma de 1.000 bins. Los documentos empaquetados estan aislados de forma estricta: MLA usa mascara causal bloqueada por documento y KDA reinicia su estado recurrente y el historial de convolucion en cada frontera de segmento. No hubo postentrenamiento (ni RLHF ni DPO). Esta ejecucion se recupero tras un fallo en el arranque original por un desajuste en el layout serializable de `dt_bias`; se reinicio desde cero tokens manteniendo orden de datos, semilla, arquitectura y receta de optimizador, cambiando unicamente la serializacion portable.
 
 ## Capacidades
 
-- Generación de texto autoregresiva: es la única tarea para la que fue entrenado (predicción de siguiente token), con un vocabulario de 163.840 entradas y tokens especiales definidos para BOS, EOS de generación y PAD.
-- Continuación y modelado de lenguaje: uso realista del checkpoint, orientado a medir NLL y perplejidad sobre un split de desarrollo fijo.
-- Razonamiento, código y matemáticas: no hay ninguna evaluación publicada; al tratarse de un checkpoint intermedio con 1.000 millones de tokens vistos, no hay evidencia que respalde estas capacidades.
-- Tool calling / function calling: no soportado. No hay post-entrenamiento ni formato de herramientas declarado.
-- Agentes y razonamiento multi-paso: no soportado. El modelo no sigue instrucciones.
-- Capacidades multilingües: no disponible; no se declara la composición lingüística del corpus de entrenamiento.
-- Modo thinking, visión o audio: no disponibles. El modelo es explícitamente solo texto y no incorpora ningún modo de razonamiento extendido.
-- Particularidad arquitectónica explotable: es un banco de pruebas funcional de atención lineal KDA con granularidad de decaimiento configurable, MoE con Quantile Balancing y atención Gated MLA con NoPE.
+- Generacion de texto autoregresiva a nivel de token, como checkpoint de preentrenamiento sin ajuste instructivo.
+- Modelado de lenguaje base: prediccion de siguiente token, util para medir perplejidad y NLL en dominios concretos.
+- Razonamiento emergente limitado por escala y por ausencia de postentrenamiento; no se documenta ningun modo de pensamiento explicito.
+- Capacidad multilingue: no documentada; el vocabulario de 163.840 entradas sugiere cobertura amplia, pero no se especifica la composicion linguistica del corpus.
+- Sin soporte documentado de tool calling ni function calling.
+- Sin soporte documentado de agentes, planificacion multi-paso ni uso de herramientas externas.
+- Sin capacidades de vision ni audio: el autor indica explicitamente que es un checkpoint text-only.
+- Capacidad de servir como banco de pruebas de arquitectura: permite comparar KDA frente a MLA, granularidad de decaimiento, longitud de convolucion y modo posicional bajo un protocolo identico.
 
 ## Casos de uso
 
-- Ablación de arquitectura a escala controlada: el checkpoint es una de las 20 variantes de la comparación; sirve para medir el efecto de cambiar la granularidad de decaimiento KDA (4 grupos contiguos por cabeza) manteniendo idénticos datos, semilla y receta respecto a las otras 19 variantes.
-- Estudio de híbridos atención lineal / atención latente: permite analizar empíricamente la proporción 9:4 entre capas KDA y Gated MLA, así como el efecto de NoPE en las capas MLA, sin el coste de entrenar un modelo de escala completa.
-- Desarrollo de stacks de inferencia para arquitecturas no estándar: el repositorio incluye `modeling_mini_k3.py`, `configuration_mini_k3.py`, `initialize_model.py` y `smoke_test.py`, de modo que sirve como banco de pruebas para implementar kernels KDA o enrutado MoE en servidores propios.
-- Reproducción de recetas de optimizador: permite reproducir el esquema Muon por cabeza, el QK-Clip por cabeza y el Quantile Balancing en línea con histograma de 1.000 bins sobre un modelo que cabe en una GPU de consumo.
-- Investigación sobre tokenizadores de vocabulario grande: con 163.840 entradas de vocabulario para solo 1.015 millones de parámetros lógicos, es útil para estudiar el reparto de parámetros entre embeddings y capas y su impacto en la eficiencia de entrenamiento.
-- Punto de partida para post-entrenamiento experimental: al ser un checkpoint base sin SFT, es un candidato razonable para experimentos de ajuste fino (LoRA o completo) que midan cómo se comporta un híbrido KDA/MLA tras la fase de instrucciones.
-- Validación de infraestructura de checkpoints: cada checkpoint numerado es una etiqueta Git inmutable y `main` apunta al más reciente, por lo que el repositorio ejemplifica un flujo de versionado de puntos de control con etiquetas verificables y manifiestos JSON con hashes.
-- Medición de eficiencia en hardware limitado: con 351.828.636 parámetros activos por token, permite estudiar compromisos entre memoria y cómputo en GPUs de gama media frente a alternativas densas del mismo orden de parámetros totales.
+- Ablacion de arquitectura en investigacion: entrenar variantes con el mismo seed y orden de datos para medir el impacto de los grupos de decaimiento KDA o del kernel de convolucion sobre la perdida de validacion, usando los manifiestos JSON para verificar comparabilidad.
+- Estudio de atencion lineal frente a atencion completa: comparar las 9 capas KDA con las 4 capas MLA en tareas de recuperacion de contexto largo dentro de la ventana de 8.192 tokens.
+- Analisis de enrutamiento MoE: instrumentar el router de 64 expertos para estudiar balanceo de carga, colapso de expertos y efecto del Quantile Balancing con 1.000 bins.
+- Generacion de texto base para destilacion o fine-tuning posterior: servir como inicializacion de bajo coste en experimentos academicos que necesiten un modelo de ~1B con contexto de 8K.
+- Benchmarking de infraestructura: medir throughput y latencia de un hibrido KDA/MLA con 351,8 M de parametros activos en GPU consumer, comparandolo con un transformer denso de tamano similar.
+- Reproducibilidad de recetas de optimizacion: validar la combinacion Muon por cabeza + AdamW de respaldo + QK-Clip en un regimen de 16.000 millones de tokens, reutilizando la configuracion publicada.
+- Evaluacion de perplexidad en dominios especificos: calcular NLL sobre corpus propios para comparar el efecto de la codificacion posicional NoPE frente a variantes con RoPE dentro de la misma familia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que el checkpoint no ha sido evaluado en tareas downstream y que solo se registran NLL y perplejidad de desarrollo fijo durante el entrenamiento, en Weights & Biases y en las métricas JSONL del run (no incluidas en la información proporcionada).
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que el checkpoint es intermedio de investigacion, que no ha sido evaluado en tareas downstream y que solo se registran NLL y perplejidad de desarrollo fijo en W&B y en las metricas JSONL de la ejecucion. No se deben inferir cifras de MMLU, HumanEval, GSM8K ni similares.
 
 ## Requisitos de hardware
 
-- VRAM para pesos en BF16: aproximadamente 2,03 GB (1.015.052.956 parámetros × 2 bytes), más un margen reducido para el estado de control en FP32 (decaimiento KDA, convolución, normalización y router).
-- VRAM para pesos en FP32: aproximadamente 4,06 GB si se convierte el checkpoint completo, opción no recomendada porque el checkpoint ya está en BF16.
-- Memoria adicional de inferencia: no disponible el cálculo exacto de la caché; hay que contabilizar la caché de las 4 capas MLA y, sobre todo, el estado recurrente de las 9 capas KDA, cuyo coste depende de la implementación.
-- Cabe en GPU de consumo: sí, con holgura en tarjetas de 8 GB o más (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090). En tarjetas de 6 GB el margen es ajustado pero probablemente suficiente solo para inferencia; en 4 GB no es recomendable.
-- GPU de centro de datos: no necesita A100 ni H100 para inferencia; sí serían útiles para reproducir el entrenamiento completo a 8.192 tokens de secuencia.
-- Opciones de despliegue: no disponible el soporte nativo en vLLM, TGI, llama.cpp u Ollama, ya que la arquitectura (KDA + Gated MLA + Stable LatentMoE) requiere el código propio incluido en el repositorio. La vía soportada es PyTorch con `modeling_mini_k3.py` y `configuration_mini_k3.py`. No se publican pesos en GGUF, por lo que Ollama y llama.cpp no pueden usarse sin una conversión previa no documentada.
-- Latencia y throughput: no disponibles. No se publican mediciones de tokens por segundo ni de latencia por lote.
+- VRAM estimada para inferencia en BF16: aproximadamente 2,1 GB solo para pesos (1.015 M de parametros a 2 bytes), mas overhead de activaciones, cache de estado recurrente KDA y buffers de convolucion; en la practica, reservar entre 4 y 6 GB para secuencias de 8K.
+- El tamano del repositorio es de 16,7 GB, muy superior al de los pesos en BF16, lo que sugiere que incluye checkpoints o artefactos adicionales; conviene descargar solo `model.safetensors` y los ficheros de codigo.
+- GPU recomendadas: cualquier GPU con 8 GB o mas para inferencia basica; RTX 3060 12 GB, RTX 4070, RTX 4090, A100 y H100 son suficientes. El modelo cabe holgadamente en GPU consumer.
+- Despliegue: el autor proporciona `modeling_mini_k3.py`, `configuration_mini_k3.py`, `initialize_model.py` y `smoke_test.py` para carga local con PyTorch. No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI, y la arquitectura hibrida KDA/MLA con estado recurrente probablemente requiera implementacion propia.
+- Latencia y throughput: no disponibles. Con 351,8 M de parametros activos por token, el coste por token es comparable a un modelo denso de ese tamano, pero la naturaleza secuencial del estado recurrente KDA limita el paralelismo durante la decodificacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Parámetros activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mini-K3-1H-decay-g4-v2_B | 1.015.052.956 | 351.828.636 | 8.192 tokens (entrenamiento) | no disponible | Hugging Face, código propio |
-| Llama 3.2 1B | 1.240 millones | denso | 128.000 tokens | Llama 3.2 Community License | Hugging Face, amplio soporte de frameworks |
-| Qwen2.5 1.5B | 1.540 millones | denso | 32.768 tokens | Apache 2.0 | Hugging Face, amplio soporte de frameworks |
-| TinyLlama 1.1B | 1.100 millones | denso | 2.048 tokens | Apache 2.0 | Hugging Face, amplio soporte de frameworks |
+| Mini-K3-1H-decay-g4-v2_B | 1.015 M | 351,8 M | 8.192 | no disponible | Hugging Face, 18 descargas |
+| Otras variantes de la familia Mini-K3-1H | ~1.000 M | no disponible | 8.192 | no disponible | mismas condiciones de experimento |
+| Kimi-K3 (modelo completo) | no disponible | no disponible | no disponible | no disponible | no disponible en la informacion |
+| Transformers densos de ~1B (p. ej. familia Llama o Qwen) | ~1.000 M | densos | variable | variable | ampliamente disponibles |
 
-Los datos de parámetros, contexto y licencia de los tres modelos comparativos provienen de la documentación pública de sus respectivos desarrolladores. La comparación de rendimiento no es posible: Mini-K3-1H-decay-g4-v2_B no tiene evaluaciones downstream publicadas, mientras que los tres alternativas densas sí publican resultados de benchmarks. La diferencia de categoría también es relevante: los tres comparativos son modelos densos con post-entrenamiento orientado a instrucciones, mientras que este checkpoint es un MoE híbrido sin post-entrenamiento y con una ventana de contexto mucho menor.
+La comparacion con modelos de proposito general no es directa: Mini-K3-1H-decay-g4-v2_B es un proxy de investigacion sin postentrenamiento, mientras que los transformers densos de ~1B suelen publicarse con ajuste instructivo y evaluaciones downstream. La comparacion mas significativa es interna, contra las otras 19 arquitecturas del mismo barrido experimental, cuyos resultados no se incluyen en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- No es un asistente: es un checkpoint de preentrenamiento sin SFT, RLHF ni DPO. No sigue instrucciones y no debe desplegarse en aplicaciones de usuario final.
-- Calidad de salida: el propio autor advierte de que las salidas pueden ser inexactas, sesgadas, inseguras o repetitivas. Con 1.000 millones de tokens vistos, la perplejidad será alta en la mayoría de dominios.
-- Sesgos: no hay ninguna auditoría de sesgos publicada, ni información sobre la composición del corpus, por lo que no es posible acotar los sesgos presentes.
-- Riesgo de alucinación: alto y no medido, derivado de un modelo base de tamaño reducido y entrenamiento parcial.
-- Limitación de contexto: 8.192 tokens es la longitud de secuencia de entrenamiento, no una ventana validada para uso en producción. No se documenta ninguna técnica de extensión de contexto.
-- Idiomas: no disponibles. No se declara la distribución lingüística del corpus, por lo que no se puede garantizar cobertura ni calidad en castellano ni en ningún otro idioma.
-- Licencia: no declarada. Sin licencia explícita no hay autorización clara para uso comercial ni para redistribución, y los datasets de origen conservan sus propias licencias y términos; el repositorio no redistribuye el texto de los mismos.
-- Estado del checkpoint: es un punto intermedio de una serie que aspira a 16.000 millones de tokens. Las etiquetas finales (`checkpoint-tokens-016000000000-final`) aún no existen en el momento de esta ficha y el estado actual está lejos de ese objetivo.
-- Extrapolación: el autor advierte de que los rankings de arquitectura a esta escala y con longitud de entrenamiento de 8K necesitan confirmación antes de extrapolarse a Kimi-K3 completo.
-- Serialización: el run original falló en la inicialización por una discrepancia de layout en `dt_bias`; esta versión cambió la serialización portable, lo que conviene tener en cuenta al comparar artefactos entre variantes.
-- Sin estado del optimizador: no se publica el estado del optimizador, por lo que no es posible reanudar el entrenamiento exactamente desde el checkpoint tal cual se interrumpió.
-- Soporte de herramientas: al depender de código propio, no se beneficia de las optimizaciones, kernels ni del ecosistema de servidores de inferencia de los modelos densos equivalentes.
+- Modelo exclusivamente de preentrenamiento: no sigue instrucciones y no debe tratarse como asistente.
+- Sin evaluacion downstream: no hay datos de MMLU, HumanEval, GSM8K ni de calidad conversacional.
+- Riesgo alto de alucinacion, repeticion, sesgo y contenido inseguro, segun advierte el propio autor.
+- Sesgos desconocidos: la composicion del corpus no se detalla y los datasets originales conservan sus propias licencias sin redistribuirse.
+- Limitacion de contexto: la ventana de 8.192 tokens es la longitud de entrenamiento; no hay evidencia de generalizacion mas alla.
+- Idiomas no documentados: no se puede garantizar un rendimiento aceptable en castellano ni en ningun idioma concreto.
+- Licencia no disponible: no se puede asumir uso comercial permitido; hay que contactar con el autor antes de cualquier despliegue productivo.
+- Escala reducida: el autor advierte que los rankings de arquitectura a ~1B y 8K de longitud necesitan confirmacion antes de extrapolarse a Kimi-K3 completo.
+- Artefacto de investigacion con 18 descargas y 0 likes: sin validacion independiente de la comunidad.
+- La recuperacion del entrenamiento tras el fallo de `dt_bias` se documento con hashes de codigo y manifiesto, pero conviene verificar la revision exacta (`checkpoint-tokens-016000000000-final`) antes de reproducir resultados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nkkbr/Mini-K3-1H-decay-g4-v2_B
-- Código de modelado incluido en el repositorio: `modeling_mini_k3.py` (https://huggingface.co/nkkbr/Mini-K3-1H-decay-g4-v2_B/blob/main/modeling_mini_k3.py)
-- Configuración incluida en el repositorio: `configuration_mini_k3.py` (https://huggingface.co/nkkbr/Mini-K3-1H-decay-g4-v2_B/blob/main/configuration_mini_k3.py)
-- Documentación de arquitectura: `ARCHITECTURE.md` (https://huggingface.co/nkkbr/Mini-K3-1H-decay-g4-v2_B/blob/main/ARCHITECTURE.md)
-- Descripción del paquete portable: `ARCHITECTURE_PACKAGE_README.md` (https://huggingface.co/nkkbr/Mini-K3-1H-decay-g4-v2_B/blob/main/ARCHITECTURE_PACKAGE_README.md)
-- Descripción de la variante: `VARIANT.md` (https://huggingface.co/nkkbr/Mini-K3-1H-decay-g4-v2_B/blob/main/VARIANT.md)
-- Scripts de uso local: `initialize_model.py` (https://huggingface.co/nkkbr/Mini-K3-1H-decay-g4-v2_B/blob/main/initialize_model.py) y `smoke_test.py` (https://huggingface.co/nkkbr/Mini-K3-1H-decay-g4-v2_B/blob/main/smoke_test.py)
-- Resultados de la búsqueda web: no se ha encontrado ningún enlace relevante sobre el modelo. Los resultados devueltos corresponden a páginas de ayuda de YouTube TV, premios de creadores de YouTube, hilos de Zhihu sobre registro de cuentas de Google y descarga de la aplicación móvil de YouTube, ninguno relacionado con Mini-K3, Kimi-K3 ni con este repositorio. No se dispone de paper, blog técnico, repositorio de experimentos ni demo asociados en la información proporcionada.
+- Repositorio del autor en Hugging Face: https://huggingface.co/nkkbr
+- Documentacion incluida en el repo: `ARCHITECTURE_PACKAGE_README.md`, `ARCHITECTURE.md`, `VARIANT.md`, `modeling_mini_k3.py`, `configuration_mini_k3.py`, `initialize_model.py`, `smoke_test.py`
+- Manifiestos JSON de entrenamiento y hashes: incluidos en el repositorio del modelo
+- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada

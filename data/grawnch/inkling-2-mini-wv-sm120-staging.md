@@ -2,115 +2,126 @@
 
 ## Resumen
 
-Inkling-2-Mini-WV-SM120-Staging es un checkpoint derivado de `thinkingmachines/Inkling-2-Mini`, publicado por el usuario Grawnch. No se trata de un modelo entrenado desde cero, sino de una compilación optimizada del modelo base orientada a la inferencia nativa en GPUs Blackwell (`sm_120` / `sm_120a`) mediante el runtime propietario Weave Universal Runtime (`wv_universal_runtime`). El repositorio empaqueta los pesos cuantizados (10,12 GB en shards safetensors), un encoder de visión en BF16 y wheels SASS precompiladas para Python 3.13 en Linux y Windows.
+Inkling-2-Mini-WV-SM120-Staging es una distribucion optimizada del modelo multimodal thinkingmachines/Inkling-2-Mini, publicada por el usuario Grawnch. No se trata de un modelo entrenado desde cero, sino de un checkpoint cuantizado y empaquetado junto con un motor de inferencia nativo para GPUs Blackwell (arquitectura sm_120 y sm_120a), orientado a ejecucion local en VRAM reducida. El repositorio combina pesos en safetensors (unos 10,12 GB en disco) con un runtime Python 3.13 precompilado y un servidor compatible con las APIs de OpenAI y Anthropic.
 
-El modelo base es multimodal (`image + text -> text`) con arquitectura MoE y una longitud de contexto declarada de 1.048.576 tokens, con atención de escalado logarítmico (`n_floor=8192`, `alpha=0.1`). La compilación de Grawnch añade decodificación especulativa con módulo MTP (`mtp_wv63.safetensors`), soporte de KV cache global en `bf16` o `q8_global`, y un servidor local compatible con las APIs de OpenAI y Anthropic.
+El modelo base es un transformer de tipo mezcla de expertos (MoE) con capacidad image-text-to-text, es decir, acepta imagenes y texto y genera texto. La distribucion anade decodificacion especulativa integrada, un modo de ejecucion completa en VRAM de 16 GB con contextos de 32K a 128K tokens, y un modo de streaming CPU-GPU con un presupuesto estricto de 6,80 GiB que permite funcionar en GPUs de 8 GB. La licencia es Apache 2.0.
 
-Su relevancia radica en la ingeniería de despliegue: demuestra ejecución completa en VRAM de 16 GB con contexto de 32K a 128K, y un modo "tiered" que cabe en 8 GB con streaming de capas desde CPU, manteniendo paridad bit a bit (0.0 de `max_abs_diff`) entre ambos modos. Está pensado para desarrolladores que quieran servir un modelo multimodal MoE de gran contexto en hardware consumer Blackwell sin recurrir a frameworks genéricos.
+Su relevancia actual reside en que demuestra un despliegue multimodal de contexto muy largo (hasta 1.048.576 tokens segun la model card) sobre hardware consumer Blackwell, con paridad bit a bit entre los modos de 16 GB y 8 GB y metricas de rendimiento medidas en GPUs concretas como la RTX 5060 Ti de 16 GB y la RTX PRO 6000 Blackwell.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text) con módulo MTP para decodificación especulativa |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (el modelo base es MoE, pero no se publica el reparto) |
-| Longitud de contexto | 1.048.576 tokens (`model_max_length`); modos prácticos de 32K–128K en 16 GB |
-| Tipos de cuantización | Pesos cuantizados propietarios del runtime Weave; KV cache en `bf16` o `q8_global`; visión en BF16 nativo |
+| Arquitectura | Transformer MoE multimodal (image-text-to-text) con decodificacion especulativa y MTP (multi-token prediction) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | Hasta 1.048.576 tokens (config.json model_max_length); modos practicos de 32K a 128K en 16 GB |
+| Tipos de cuantizacion | Pesos cuantizados (repo de 19,2 GB, shards de 10,12 GB); vision tower en BF16 nativo; KV cache en bf16 o q8_global |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (shards `embed_head_global`, `layers_00_05` a `layers_18_23`, `mtp_wv63`, `vision_bf16`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (shards: embed_head_global, layers_00_05 a layers_18_23, mtp_wv63, vision_bf16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE multimodal que procesa imágenes y texto para generar texto. La compilación de Grawnch no aporta información sobre el entrenamiento original (número de tokens, composición del dataset, etapas de RLHF o DPO); la model card se centra exclusivamente en el proceso de cuantización y en el runtime de inferencia. Los pesos se distribuyen en shards por bloques de capas (0–5, 6–11, 12–17, 18–23) más un shard de embedding/cabeza global y un encoder de visión en BF16 de 636,5 MB.
+La model card no detalla el proceso de entrenamiento del modelo base (thinkingmachines/Inkling-2-Mini): no se especifican tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO. Lo que si se describe es la arquitectura de despliegue. El checkpoint incluye 24 capas organizadas en cuatro shards de seis capas cada uno, una cabeza de embedding global, un modulo MTP (multi-token prediction) para decodificacion especulativa y un encoder de vision en BF16 (vision_bf16.safetensors, 636,5 MB) con su proyector. El tag "moe" confirma que el modelo base emplea mezcla de expertos, aunque el numero de expertos y de parametros activos no se indica.
 
-La innovación técnica principal es el motor Weave: kernels SASS precompilados para `sm_120` y `sm_120a`, decodificación especulativa integrada con MTP, atención con escalado logarítmico para contexto extremo y un esquema de tiering que permite ejecutar el modelo con un presupuesto de VRAM estricto (≤ 6,80 GiB en modo 8 GB) mediante streaming de capas desde CPU y streaming de la torre de visión en fragmentos de menos de 60 MiB. La cuantización se valida contra el profesor FP de referencia con una divergencia KL de 0,068819 y un 92,422 % de coincidencia top-1 sobre 16.376 tokens de validación retenidos.
+La innovacion tecnica principal es el runtime Weave (wv_runtime v1.5.11+), que compila kernels SASS para sm_120 y sm_120a y ofrece dos modos de memoria: all_vram (16 GB) y 8gb_tiered (streaming de capas CPU-GPU con tope de 6,80 GiB). La atencion incorpora log-scaling (n_floor=8192, alpha=0.1) para sostener contextos de un millon de tokens, y la decodificacion especulativa se apoya en el modulo MTP. La model card reporta paridad exacta (max_abs_diff 0.0) entre ambos modos de memoria y entre el tower de vision residente en GPU y el versionado por capas.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto muy largo (hasta 1M tokens declarados).
-- Comprensión de imágenes combinada con texto (`image + text -> text`) mediante encoder de visión BF16.
-- Razonamiento y matemáticas: los benchmarks internos reportan perplejidad separada para dominios de matemáticas y código.
-- Generación de código, con soporte de continuación de código (`code_cont_512`, `code_cont_2048` en las pruebas de throughput).
-- Salida estructurada JSON, verificada en las pruebas del servidor HTTP.
-- Decodificación especulativa con MTP para acelerar la generación.
-- Servidor local compatible con las APIs de OpenAI y Anthropic (incluye `image_url`, `image` de Anthropic y `input_image` de Responses).
-- Soporte de batching continuo (hasta B=32 en las mediciones).
-- Capacidades multilingües: no disponible.
+- Generacion de texto multimodal: acepta imagenes y texto (image-text-to-text) y produce texto; el tag de pipeline lo confirma.
+- Razonamiento y matemticas: la model card reporta throughput especulativo especifico para prompts de math (340,03 tok/s en RTX PRO 6000).
+- Generacion de codigo: incluye metricas dedicadas de code y code_cont (646,90 tok/s en continuacion de codigo de 512 tokens).
+- Salida estructurada: soporta generacion JSON con decodificacion especulativa (287,52 tok/s medidos).
+- Decodificacion especulativa integrada: aceleracion mediante MTP con tasas de aceptacion (tau medio de 3,803 en modo bf16 a 1M de contexto).
+- Servidor compatible con OpenAI y Anthropic: expone endpoints de chat, SSE y vision (image_url, Anthropic image, Responses input_image).
+- Contexto extremadamente largo: recall verificado en needle-in-a-haystack a 1.048.576 tokens (3/3 needles recuperados).
+- Ejecucion en dos regimenes de memoria: 16 GB completos en VRAM o 8 GB con streaming por capas.
+- Soporte de batching continuo: hasta B=32 con 1.603,3 tok/s medidos.
 
 ## Casos de uso
 
-- Asistente conversacional de contexto largo: con 1M tokens de ventana y atención log-scaling, puede mantener hilos de conversación con documentación extensa adjunta sin truncar, algo verificado con pruebas needle-in-a-haystack a 10 %, 50 % y 90 % de profundidad.
-- Análisis de documentos con imágenes: al aceptar pares imagen-texto, sirve para extraer información de capturas, diagramas o páginas escaneadas combinadas con instrucciones textuales, con la torre de visión ejecutable incluso en modo 8 GB.
-- Servidor local de inferencia para desarrollo: el runtime expone una API compatible con OpenAI y Anthropic, lo que permite sustituir endpoints en prototipos sin reescribir el cliente.
-- Generación de código en estación de trabajo: el modo especulativo alcanza 646,90 tok/s en continuación de código de 512 tokens sobre RTX PRO 6000, adecuado para autocompletado y refactorización interactiva.
-- Despliegue en hardware consumer Blackwell: con una RTX 5060 Ti de 16 GB se obtienen 101,85 tok/s a 128K de contexto asignado, lo que hace viable un asistente personal multimodal en una sola GPU de gama media.
-- Procesamiento batch de evaluaciones: el batching continuo (1.603,3 tok/s a B=32) permite ejecutar conjuntos de evaluación o generación masiva de respuestas sobre muchos prompts en una sola máquina.
-- Recuperación sobre corpus enormes: el modo `q8_global` reduce el KV a 30,97 GiB para 1M de contexto, lo que permite hacer recall sobre repositorios documentales completos en GPUs de 32 GB.
+- Analisis de documentos extensos con imagenes: el modelo puede procesar contratos, informes o expedientes de cientos de miles de tokens junto con capturas o escaneos, gracias al contexto de hasta 1M tokens y al encoder de vision BF16.
+- Asistente local en estacion de trabajo con GPU consumer: con una RTX 5060 Ti de 16 GB se obtienen 101,85 tok/s a 128K de contexto, suficiente para un asistente de codigo y texto sin depender de la nube.
+- Generacion de codigo en pipelines de CI/CD: la continuacion de codigo medida a 646,90 tok/s y el soporte de salida JSON permiten integrarlo en herramientas de autocompletado y validacion automatizada.
+- Extraccion de datos estructurados de imagenes: facturas, tickets o formularios escaneados pueden convertirse en JSON mediante el modo especulativo de JSON, con latencia baja en servidor local.
+- Servicio de chat multiusuario autoalojado: el batching continuo hasta B=32 y el servidor compatible con OpenAI/Anthropic permiten desplegar un endpoint interno con varias sesiones SSE concurrentes.
+- Procesamiento de logs y trazas de gran volumen: el recall verificado a 1M de tokens sobre haystacks de plantillas de log hace viable la busqueda de passkeys o eventos concretos en corpus masivos.
+- Despliegue en entornos con VRAM limitada: el modo 8gb_tiered (6,55 GiB de pico) habilita inferencia multimodal en GPUs de 8 GB, util para prototipado y demos en portatiles.
 
 ## Benchmarks y rendimiento
 
-Calidad (validación retenida de 16.376 tokens):
+Calidad (validacion ciega sobre 16.376 tokens no vistos):
 
-| Métrica | Profesor / referencia | Cuantizado |
+| Metrica | Referencia (teacher FP) | Cuantizado |
 |---|---|---|
-| Perplejidad `All_Val` | 5,30031 | 5,39794 |
-| Perplejidad C4 | 10,98 | 11,52 |
-| Perplejidad Math | 4,69 | 4,89 |
-| Perplejidad Code | 2,116 | 2,123 |
-| Perplejidad Chat | 7,24 | 7,10 |
-| KLD vs profesor | — | 0,068819 (92,422 % top-1) |
+| KLD | - | 0,068819 (92,422% acuerdo top-1) |
+| Perplexity All_Val | 5,30031 | 5,39794 |
+| Perplexity C4 | 10,98 | 11,52 |
+| Perplexity Math | 4,69 | 4,89 |
+| Perplexity Code | 2,116 | 2,123 |
+| Perplexity Chat | 7,24 | 7,10 |
 
-Throughput verificado (RTX PRO 6000 Blackwell, `sm_120a`, runtime v1.5.1):
+Throughput medido (RTX PRO 6000 Blackwell, sm_120a, v1.5.1):
 
-| Métrica | Contexto / batch | Resultado |
+| Metrica | Contexto / lote | Resultado |
 |---|---|---|
 | Decode simple M=1 | B=1 | 205,17 tok/s |
-| Decode especulativo | B=1 | 275,18 (código) – 340,03 (matemáticas) tok/s |
-| Decode batcheado | B=4 / B=8 / B=16 | 682,9 / 1150,4 / 1143,3 tok/s |
+| Decode especulativo | B=1 | code 275,18; math 340,03; json 287,52; prose 294,81 tok/s |
+| Decode especulativo (continuacion) | code_cont_512 / 2048 | 646,90 / 550,11 tok/s |
+| Decode batcheado | B=4 / B=8 / B=16 (2K ctx) | 682,9 / 1150,4 / 1143,3 tok/s |
 | Prefill S=512 | 512 tokens | 8268,2 tok/s (61,92 ms) |
 | Prefill S=2048 | 2.048 tokens | 11868,3 tok/s (172,56 ms) |
 | Prefill S=8192 | 8.192 tokens | 12411,1 tok/s (660,06 ms) |
 | Prefill S=32768 | 32.768 tokens | 11304,3 tok/s (2898,73 ms) |
 
-Otras mediciones: RTX 5060 Ti 16 GB a 128K asignado, 101,85 tok/s con 13,65 GiB de VRAM pico; modo 8 GB con 6,55 GiB pico y 123,05 tok/s especulativo; servidor HTTP a 273,8 tok/s en JSON especulativo. Prueba needle-in-a-haystack a 1M tokens en A100-80GB: 3/3 aciertos tanto en KV `bf16` (48,41 GiB, 14,89 tok/s decode) como en `q8_global` (30,97 GiB, 13,20 tok/s decode).
+Otras mediciones reportadas:
+
+| Escenario | Resultado |
+|---|---|
+| RTX 5060 Ti 16 GB, all_vram, 128K | 101,85 tok/s (13,65 GiB pico); 115-130+ tok/s a temp 0.6 |
+| RTX PRO 6000, B=1 greedy | 145,96 tok/s |
+| RTX PRO 6000, especulativo B=1 | 232,91 tok/s (media 3 prompts); 264,78 tok/s muestreado |
+| RTX PRO 6000, B=32 continuo | 1.603,3 tok/s |
+| Modo 8gb_tiered | 6,55 GiB pico; 123,05 tok/s especulativo |
+| Servidor HTTP | 273,8+ tok/s (Chat JSON especulativo); 4 streams SSE en 2,89 s |
+| Needle-in-a-haystack 1M (A100 80GB, bf16) | 3/3 recall; 48,41 GiB; prefill 994,20 s; decode 14,89 tok/s |
+| Needle-in-a-haystack 1M (q8_global) | 3/3 recall; 30,97 GiB; prefill 1.008,15 s; decode 13,20 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM mínima: 8 GB en modo tiered (`8gb_tiered`, pico medido de 6,55 GiB con streaming de capas).
-- VRAM recomendada: 16 GB para ejecución completa en VRAM con contexto de 32K–128K (pico de 13,65 GiB en RTX 5060 Ti).
-- Contexto de 1M tokens: 30,97 GiB con KV `q8_global` (cabe en GPUs de 32 GB) o 48,41 GiB con KV `bf16` (requiere A100-80GB o similar).
-- GPUs verificadas: RTX 5060 Ti 16 GB, RTX PRO 6000 Blackwell, A100-SXM4-80GB.
-- GPUs soportadas por el runtime: arquitecturas `sm_80` a `sm_120a`.
-- Requisito de plataforma: Python 3.13 (`cp313`), CUDA 13.0, wheels SASS precompiladas para Linux x86_64 y Windows amd64.
-- Despliegue: exclusivamente mediante `wv_runtime` (instalador `wv_runtime_installer-1.5.2`); no se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia de prefill: 61,92 ms para 512 tokens y 2.898,73 ms para 32K tokens en RTX PRO 6000.
+- VRAM para inferencia: 16 GB para el modo all_vram completo (13,65 GiB de pico medidos en RTX 5060 Ti a 128K); 6,55 GiB de pico en modo 8gb_tiered con streaming de capas.
+- Contexto 1M: 48,41 GiB con KV en bf16 y 30,97 GiB con KV q8_global, ambos medidos en A100-SXM4-80GB (sm_80).
+- GPUs recomendadas: RTX PRO 6000 Blackwell (sm_120a) para maximo rendimiento; RTX 5060 Ti 16 GB para uso consumer; A100 80GB para contextos de 1M en sm_80.
+- Cabe en GPU consumer: si, en tarjetas de 16 GB (RTX 5060 Ti, RTX 4080/4090 con margen) y, con streaming, en GPUs de 8 GB.
+- Sistemas operativos: Linux x86_64 y Windows (wheels precompilados win_amd64 y linux_x86_64, Python 3.13 cp313).
+- Opciones de despliegue: runtime propio wv_runtime (python -m wv_runtime.serve) y servidor qfn-inkling2-serve compatible con OpenAI/Anthropic; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Requisitos de software: PyTorch con CUDA 13.0, Python 3.13, wheels SASS-only para sm_120/sm_120a.
+- Latencia y throughput: ver tabla de benchmarks (prefill de 8K en 660 ms; decode especulativo de hasta 646,90 tok/s en continuacion de codigo).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Inkling-2-Mini-WV-SM120-Staging | no disponible (MoE) | 1.048.576 | apache-2.0 | Hugging Face, runtime Weave |
-| thinkingmachines/Inkling-2-Mini (base) | no disponible (MoE) | 1.048.576 | apache-2.0 | Hugging Face |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de modelos comparables en la informacion proporcionada; la model card no incluye comparaciones con alternativas de la misma categoria ni de tamano similar.
 
-No se dispone de datos de benchmarks comparativos con otros modelos multimodales de la misma categoría en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Inkling-2-Mini-WV-SM120-Staging | no disponible (MoE) | hasta 1.048.576 | Apache 2.0 | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio se etiqueta como "Staging", lo que sugiere que no es una versión estable de producción.
-- Dependencia total del runtime propietario Weave: no hay pesos GGUF ni integración con frameworks estándar de inferencia, lo que limita la portabilidad.
-- Requiere GPUs NVIDIA con arquitectura entre `sm_80` y `sm_120a` y CUDA 13.0; no funciona en hardware AMD, Apple Silicon ni GPUs anteriores a Ampere.
-- El estado "Staging" y la ausencia de likes y de documentación sobre el entrenamiento original dificultan evaluar sesgos y calidad fuera de los benchmarks internos del autor.
-- Riesgo de alucinación inherente al modelo base; no se publican evaluaciones de veracidad ni de sesgo.
-- Idiomas soportados no declarados: no se puede garantizar un rendimiento adecuado en castellano sin pruebas propias.
-- Las cifras de throughput y calidad proceden de la model card del autor y no han sido verificadas de forma independiente.
-- El contexto de 1M tokens exige entre 31 y 48 GiB de VRAM solo para KV cache, fuera del alcance de GPUs consumer.
-- La licencia apache-2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base `thinkingmachines/Inkling-2-Mini` por si impusieran restricciones adicionales.
+- Distribucion de terceros: no es el modelo original, sino un checkpoint cuantizado y empaquetado por Grawnch; la calidad final depende del proceso de cuantizacion (KLD de 0,068819 y caida de perplexity en C4 de 10,98 a 11,52).
+- Dependencia de hardware Blackwell: el runtime nativo apunta a sm_120 y sm_120a; en sm_80 (A100) se uso una version distinta del runtime (v1.3.1), por lo que el soporte en GPUs mas antiguas no esta garantizado con los mismos wheels.
+- Sin datos de sesgos ni de alineacion: la model card no documenta evaluaciones de sesgo, toxicidad o seguridad, ni el proceso de alineacion del modelo base.
+- Riesgo de alucinacion: no se reportan evaluaciones de factualidad; el uso en produccion requiere validacion de salidas, especialmente en modo especulativo y en contextos muy largos.
+- Idiomas no declarados: el campo de idiomas figura como no disponible, por lo que no hay garantia de calidad multilingue fuera del ingles.
+- Contexto de 1M costoso: el prefill completo tarda unos 994-1.008 s en A100 y el decode cae a 13-15 tok/s, poco practico para uso interactivo.
+- Requisitos de version estrictos: Python 3.13, CUDA 13.0 y wheels SASS-only limitan la portabilidad y la integracion con stacks existentes.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base thinkingmachines/Inkling-2-Mini y de las dependencias del runtime.
+- Repositorio en estado "staging": el nombre sugiere un despliegue no definitivo; con 0 likes y 270 descargas, la validacion por la comunidad es limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Grawnch/Inkling-2-Mini-WV-SM120-Staging
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Runtime universal (wheels): https://huggingface.co/Grawnch/wv-runtime-binaries
+- Runtime universal (binarios y requirements): https://huggingface.co/Grawnch/wv-runtime-binaries

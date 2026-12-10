@@ -5,7 +5,7 @@
   "author": "Mo-Elgohary",
   "url": "https://huggingface.co/Mo-Elgohary/bert-base-yelp-sentiment",
   "created_at": "2026-12-07T11:36:36.000Z",
-  "updated_at": "2026-12-07T11:46:39.000Z",
+  "updated_at": "2026-12-09T10:05:15.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 29,
+  "downloads_30d": 31,
   "trending_score": 0,
   "parameters": 109486085,
   "parameters_human": "109.5M",

@@ -2,110 +2,107 @@
 
 ## Resumen
 
-DoZero-Embed-PT-7.5M es un modelo de embeddings para portugues (con enfasis en portugues de Brasil) desarrollado por el usuario tardellirs bajo el proyecto DoZero. Con solo 7,5 millones de parametros, ofrece dos vistas de representacion a partir de un unico encoder: una vista multi-vector tipo ColBERT (MaxSim, late interaction) orientada a busqueda y reranking, y una vista de vector unico (mean pooling, 256 dimensiones) para clasificacion, clustering, STS y deduplicacion. El modelo se entrena desde cero (inicializacion aleatoria, sin pesos preentrenados) y se destila a partir de Qwen3-Embedding-8B.
+DoZero-Embed-PT-7.5M es un modelo de embeddings para portugues (con enfasis en portugues de Brasil) desarrollado por tardellirs bajo el proyecto DoZero. Se trata de un encoder entrenado desde cero, sin pesos preentrenados, con tan solo 7,5 millones de parametros y una arquitectura propia denominada modernbert_hash_moe_hybrid. Su proposito es generar representaciones vectoriales de textos para tareas de recuperacion de informacion, similitud semantica, clasificacion y deduplicacion, ofreciendo dos vistas desde un mismo checkpoint: una multi-vector tipo ColBERT (MaxSim) para busqueda y reranking, y otra de vector unico de 256 dimensiones para bases de datos vectoriales clasicas.
 
-La relevancia del modelo reside en su relacion calidad/tamano: alcanza 49,9 en el macro de MTEB-BR con 7,5M de parametros, superando a modelos mucho mayores como all-MiniLM-L6-v2 (23M, 39,6), snowflake-arctic-embed-s (33M, 45,0) o e5-small-v2 (33M, 45,9), y quedando cerca de multilingual-e5-small (118M, 55,0) en tareas de recuperacion (nDCG@10 de 51,2 frente a 50,7). Esto lo hace atractivo para despliegues con recursos muy limitados, incluida CPU de portatil.
+El modelo destaca por su eficiencia extrema: con 7,5 millones de parametros totales y unos 4 millones activos por token gracias a un esquema de mezcla de expertos, alcanza 50,0 en el benchmark MTEB-BR, superando a modelos mucho mayores como multilingual-e5-small (118M, 50,7 en recuperacion multi-vector). Se entreno mediante destilacion a partir de Qwen3-Embedding-8B y utiliza un tokenizador portugues de 16k tokens.
 
-El modelo usa una arquitectura denominada modernbert_hash_moe_hybrid, con 6 capas y dimension oculta de 256, y emplea un esquema de mezcla de expertos con aproximadamente 4M de parametros activos por token. Esta publicado con licencia Apache 2.0 y esta pensado exclusivamente para portugues.
+Es relevante ahora porque demuestra que es posible obtener calidad de busqueda competitiva con modelos minusculos entrenados desde cero para un idioma concreto, reduciendo drasticamente los requisitos de computo y permitiendo despliegues en CPU. La version 7.5M es la insignia de la familia DoZero, que tambien incluye variantes de 1.5M y 37.5M parametros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | modernbert_hash_moe_hybrid (encoder tipo transformer con MoE hash; 6 capas, hidden 256) |
-| Parametros totales | 7.544.704 (7,5M) |
-| Parametros activos | ~4M por token (mezcla de expertos) |
-| Longitud de contexto | Documentos: hasta 512 tokens; queries: expansion a 32 tokens (limite de contexto total no disponible) |
-| Tipos de cuantizacion | no disponible (la model card recomienda ejecutar en fp32) |
-| Idiomas soportados | Portugues (pt, con enfasis en pt-BR) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (con codigo personalizado, custom_code) |
+| Arquitectura | modernbert_hash_moe_hybrid (encoder transformer con mezcla de expertos y hashing) |
+| Parametros totales | 7.544.704 |
+| Parametros activos | ~4M por token (MoE) |
+| Longitud de contexto | 512 tokens para documentos; consultas expandidas a 32 tokens |
+| Tipos de cuantizacion | no disponible (pesos en safetensors y ONNX) |
+| Idiomas soportados | Portugues (pt, pt-BR) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer compacto de 6 capas con dimension oculta de 256, etiquetado por el autor como modernbert_hash_moe_hybrid. Incorpora una mezcla de expertos basada en hash que activa aproximadamente 4M de los 7,5M de parametros por token. El entrenamiento parte de inicializacion aleatoria, sin pesos preentrenados, usando un tokenizador Unigram de 16k especifico para portugues, normalizado NFC, en minusculas y conservando acentos.
+El modelo emplea una arquitectura hibrida denominada modernbert_hash_moe_hybrid, con 6 capas y dimension oculta de 256. Incorpora un esquema de mezcla de expertos con hashing que activa aproximadamente 4 millones de parametros por token de los 7,5 millones totales, lo que reduce el coste computacional en inferencia. El encoder genera dos tipos de salida: representaciones multi-vector de 128 dimensiones por token (para late interaction tipo ColBERT con MaxSim) y una representacion de vector unico de 256 dimensiones mediante mean pooling.
 
-Los datos de entrenamiento provienen de HuggingFaceFW/fineweb-2 y PORTULAN/extraglue. El modelo se destila a partir de Qwen3-Embedding-8B. Un detalle practico del entrenamiento es que el 15% de las entradas se procesaron con los acentos eliminados, de modo que el modelo tolera texto sin tildes. El checkpoint ofrece dos cabezas/vistas: una multi-vector con un vector de 128 dimensiones por token (MaxSim/ColBERT) y una de vector unico de 256 dimensiones por texto (mean pooling). Las queries reciben el prefijo `[Q] ` y los documentos `[D] `.
+El entrenamiento se realizo desde cero (inicializacion aleatoria, sin pesos preentrenados) con un tokenizador portugues de 16k tokens. Se utilizo destilacion a partir de Qwen3-Embedding-8B, empleando los datasets DoZero-Distill-PT y DoZero-Queries-PT (consultas sinteticas), ademas de FineWeb-2 y ExtraGLUE. Las consultas reciben el prefijo `[Q] ` y los documentos `[D] `. No se especifica en la informacion disponible si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de embeddings de texto para portugues, tanto en representacion densa unica como multi-vector.
-- Recuperacion de informacion (retrieval) mediante late interaction (MaxSim/ColBERT) para busqueda y RAG.
-- Reranking de resultados de busqueda con la vista multi-vector.
-- Similitud semantica de frases (STS), deduplicacion y clustering con la vista de vector unico.
-- Clasificacion de textos y otras tareas sobre embeddings de 256 dimensiones.
-- Tolerancia a texto sin acentos (15% de las entradas de entrenamiento sin tildes).
-- No soporta tool calling, agentes, vision, audio ni modo de razonamiento: es exclusivamente un modelo de embeddings.
+- Generacion de embeddings de texto para similitud semantica y recuperacion de informacion.
+- Recuperacion multi-vector con late interaction (MaxSim/ColBERT) para busqueda y reranking.
+- Representacion de vector unico de 256 dimensiones para clasificacion, clustering, deduplicacion y bases de datos vectoriales.
+- Soporte de busqueda semantica mediante la libreria `dozero` y sentence-transformers (MultiVectorEncoder, version >= 6).
+- Compatibilidad con PyLate para modelos ColBERT.
+- Capacidades multilingues limitadas al portugues (pt y pt-BR).
+- No se menciona soporte de tool calling, agentes, vision ni audio.
 
 ## Casos de uso
 
-- Busqueda semantica en corpus en portugues: indexar documentos con la vista multi-vector y recuperar con MaxSim, aprovechando el nDCG@10 de 51,2 en MTEB-BR para obtener calidad de busqueda con un modelo de 7,5M de parametros.
-- RAG sobre documentacion en portugues: usar la vista multi-vector para recuperar pasajes relevantes y alimentar un LLM generador, con un coste de inferencia minimo (unos 2,9 ms por query en CPU de portatil).
-- Reranking de resultados de un buscador lexico: aplicar la vista multi-vector para reordenar los candidatos iniciales, con un MAP de 45,4 en las tareas de reranking de MTEB-BR.
-- Deduplicacion de registros: generar embeddings de 256 dimensiones con la vista de vector unico y agrupar textos casi identicos por similitud coseno, util en limpieza de datasets o catalogos.
-- Clasificacion y enrutado de tickets o documentos: entrenar un clasificador ligero sobre los embeddings de 256 dimensiones, con un rendimiento de clasificacion de 65,7 en MTEB-BR.
-- Clustering de noticias o feedback de usuarios: agrupar textos por tematica usando la vista de vector unico y almacenarlos en cualquier base de datos vectorial estandar.
-- Despliegue en entornos con recursos muy limitados: ejecutar en CPU (aproximadamente 164 pasajes por segundo en un Apple M2 con 4 hilos, fp32) para procesar lotes de documentos sin GPU.
+- Busqueda semantica en portugues: el modelo puede indexar documentos y recuperar pasajes relevantes mediante MaxSim con 512 tokens de contexto por documento, adecuado para motores de busqueda en aplicaciones brasileiras.
+- RAG (generacion aumentada por recuperacion) en portugues: al generar embeddings multi-vector de alta calidad con solo 7,5M de parametros, puede integrarse en pipelines de RAG que corren en CPU sin GPU dedicada.
+- Deduplicacion de textos: la vista de vector unico de 256 dimensiones permite comparar rapidamente documentos y eliminar duplicados en grandes corpus portugueses.
+- Clasificacion de textos: los embeddings de vector unico sirven como entrada para clasificadores ligeros en tareas como analisis de sentimiento o categorizacion de noticias en pt-BR.
+- Reranking de resultados: la vista multi-vector permite reordenar candidatos recuperados por un primer estadio de busqueda, mejorando la precision en sistemas de recuperacion.
+- Atencion al cliente automatizada: el modelo puede gestionar la recuperacion de respuestas relevantes en bases de conocimiento en portugues con baja latencia (~8,5 ms por consulta en 4 nucleos de CPU).
+- Despliegue en entornos con recursos limitados: al caber en CPU y requerir minimo espacio (repo de 0,1 GB), es adecuado para dispositivos edge o servicios con presupuesto de computo restringido.
 
 ## Benchmarks y rendimiento
 
-Resultados en MTEB-BR (21 tareas nativas de portugues de Brasil; macro = media de las medias de los 7 tipos de tarea). La fila "single model" enruta las 8 tareas de busqueda a la vista multi-vector y las otras 13 a la vista de vector unico.
+| Benchmark | Resultado |
+|---|---|
+| MTEB-BR (modelo unico, MaxSim en busqueda) | 50,0 |
+| MTEB-BR (solo vector unico) | 48,7 |
+| Recuperacion multi-vector nDCG@10 en MTEB-BR | 51,2 |
 
-| Modelo | Parametros | Class | Clust | Multi | PairC | STS | Retr | Rerank | Macro |
-|---|---|---|---|---|---|---|---|---|---|
-| Este modelo (single model) | 7,5M | 65,7 | 39,7 | 23,6 | 61,4 | 62,7 | 51,2 | 45,4 | 49,9 |
-| Este modelo, solo vector unico | 7,5M | 65,7 | 39,7 | 23,6 | 61,4 | 62,7 | 46,2 | 41,3 | 48,7 |
-| DoZero-Embed-PT-1.5M | 1,5M | 65,0 | 38,6 | 22,8 | 59,1 | 59,5 | 50,2 | 45,0 | 48,6 |
-| blink-latin-26M | 26,5M | - | - | - | - | - | - | - | 47,9 |
-| e5-small-v2 | 33M | - | - | - | - | - | - | - | 45,9 |
-| snowflake-arctic-embed-s | 33M | - | - | - | - | - | - | - | 45,0 |
-| all-MiniLM-L6-v2 | 23M | - | - | - | - | - | - | - | 39,6 |
-| potion-base-8M | 7,6M | - | - | - | - | - | - | - | 36,4 |
-| paraphrase-multilingual-MiniLM-L12-v2 | 118M | - | - | - | - | - | - | - | 50,5 |
-| multilingual-e5-small | 118M | 69,3 | 42,5 | 24,6 | 76,1 | 74,0 | 50,7 | 48,0 | 55,0 |
+Comparativa de la familia DoZero en MTEB-BR:
 
-Rendimiento de la vista multi-vector por tarea de busqueda (nDCG@10 en retrieval, MAP en reranking): la model card incluye una tabla con las tareas Quati, JurisTCU, BRTaxQA, FaQuAD, MedPT, FaqBacen, QuatiReranking y JurisTCUReranking, pero los valores numericos por tarea no estan disponibles en la informacion proporcionada.
+| Modelo | Parametros | MTEB-BR | Solo vector unico | Pasajes/s en CPU |
+|---|---|---|---|---|
+| DoZero-Embed-PT-1.5M | 1,5M | 48,6 | 46,0 | 390 |
+| DoZero-Embed-PT-7.5M | 7,5M | 50,0 | 48,7 | 80 |
+| DoZero-Embed-PT-37.5M | 37,5M | 51,1 | 49,2 | 30 |
+| multilingual-e5-small | 118M | 50,7 (recuperacion) | no disponible | 22 |
 
-Velocidad en CPU (Apple M2, 4 hilos, PyTorch fp32, pasajes de ~130 tokens, batch 32): aproximadamente 164 textos por segundo y unos 2,9 ms por query.
+Mediciones en AMD EPYC 7B12, 4 nucleos, PyTorch 2.15 fp32 via sentence-transformers, pasajes de ~130 tokens, batch 32.
 
 ## Requisitos de hardware
 
-- VRAM estimada: minima; con 7,5M de parametros en fp32 el modelo ocupa del orden de 30 MB, por lo que cabe en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no requiere GPU; cualquier GPU consumer (por ejemplo, RTX 4090, o incluso integradas) es mas que suficiente. Para lotes grandes, una GPU de gama media acelera el procesamiento.
-- Cabe en GPU consumer: si, en practicamente todas.
-- Opciones de despliegue: sentence-transformers (>= 6 para la vista multi-vector con MultiVectorEncoder; 5.3 para PyLate) y PyLate (models.ColBERT). La vista multi-vector esta en la rama `main` y la de vector unico en la rama `single-vector`. Requiere trust_remote_code=True. No se mencionan integraciones con vLLM, llama.cpp u Ollama (no disponibles).
-- Latencia y throughput: aproximadamente 164 pasajes/s y 2,9 ms por query en CPU (Apple M2, 4 hilos, fp32). En GPU el throughput seria considerablemente mayor, aunque no se proporcionan cifras.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32; el modelo completo ocupa ~0,1 GB en disco.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo esta disenado para CPU.
+- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en CPU.
+- Opciones de despliegue: sentence-transformers (MultiVectorEncoder), PyLate, paquete `dozero`, ONNX Runtime, llama.cpp no aplica (no es modelo generativo).
+- Latencia y throughput: ~80 pasajes/s en 4 nucleos de CPU; ~8,5 ms por consulta; multilingual-e5-small logra 22 pasajes/s en la misma maquina.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MTEB-BR (macro) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | MTEB-BR | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DoZero-Embed-PT-7.5M | 7,5M | 512 tokens (docs) | 49,9 | Apache 2.0 | Hugging Face |
-| DoZero-Embed-PT-1.5M | 1,5M | no disponible | 48,6 | Apache 2.0 | Hugging Face |
-| potion-base-8M | 7,6M | no disponible | 36,4 | no disponible | Hugging Face |
-| multilingual-e5-small | 118M | no disponible | 55,0 | no disponible | Hugging Face |
-| e5-small-v2 | 33M | no disponible | 45,9 | no disponible | Hugging Face |
-| blink-latin-26M | 26,5M | no disponible | 47,9 | no disponible | Hugging Face |
-
-Frente a potion-base-8M, de tamano casi identico, el modelo DoZero obtiene 13,5 puntos mas de macro en MTEB-BR. Frente a modelos de 26-33M de parametros, gana entre 2 y 4 puntos con una fraccion del tamano. Solo multilingual-e5-small (118M) lo supera en macro, pero con 16 veces mas parametros y un rendimiento en retrieval casi identico (50,7 frente a 51,2).
+| DoZero-Embed-PT-7.5M | 7,5M | 512 tokens (docs) | 50,0 | Apache-2.0 | Hugging Face |
+| multilingual-e5-small | 118M | 512 tokens | 50,7 (recuperacion) | MIT | Hugging Face |
+| DoZero-Embed-PT-37.5M | 37,5M | no disponible | 51,1 | Apache-2.0 | Hugging Face |
+| DoZero-Embed-PT-1.5M | 1,5M | no disponible | 48,6 | Apache-2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Solo soporta portugues; no es un modelo multilingue y su uso en otros idiomas degradara gravemente la calidad.
-- Es un modelo de embeddings, no generativo: no produce texto, no razona, no soporta tool calling ni agentes.
-- El contexto de documentos esta limitado a 512 tokens; textos mas largos deben truncarse o dividirse.
-- Requiere ejecutar en fp32 segun la model card; no se documentan opciones de cuantizacion.
-- Requiere trust_remote_code=True y codigo personalizado (custom_code), lo que implica ejecutar codigo del autor del modelo.
-- La vista multi-vector necesita sentence-transformers >= 6 o PyLate; la vista de vector unico esta en una rama separada (`single-vector`), lo que complica el despliegue unificado.
-- El modelo es muy reciente y con muy pocas descargas (5) y ningun like en el momento de la consulta, por lo que su validacion por la comunidad es practicamente nula.
-- Riesgo de alucinacion no aplica directamente al ser un modelo de embeddings, pero si puede producir similitudes erroneas en dominios muy especializados no representados en fineweb-2 o extraglue.
-- No se han publicado datos de sesgos; al entrenarse sobre fineweb-2, puede heredar sesgos presentes en la web en portugues.
-- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales conocidas.
+- Entrenado exclusivamente para portugues; no soporta otros idiomas de forma fiable.
+- Al ser un modelo minusculo (7,5M), su capacidad de representacion es limitada frente a modelos mayores en tareas complejas.
+- Riesgo de alucinacion no aplica directamente (no es generativo), pero puede producir embeddings de baja calidad en dominios muy especializados.
+- La longitud de contexto para documentos esta limitada a 512 tokens; textos mas largos deben truncarse o dividirse.
+- Las consultas se expanden a 32 tokens, lo que puede limitar consultas muy largas.
+- Aunque la licencia es Apache-2.0, conviene verificar las condiciones de los datasets de destilacion (Qwen3-Embedding-8B) para uso comercial.
+- El modelo de 37.5M es una research preview; la version 7.5M es la insignia estable.
+- No se han publicado datos sobre sesgos especificos en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tardellirs/DoZero-Embed-PT-7.5M
-- Modelo hermano DoZero-Embed-PT-1.5M: https://huggingface.co/tardellirs/DoZero-Embed-PT-1.5M
-- PyLate (LightOn): https://github.com/lightonai/pylate
-- Dataset HuggingFaceFW/fineweb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
-- Dataset PORTULAN/extraglue: https://huggingface.co/datasets/PORTULAN/extraglue
+- Hugging Face: https://huggingface.co/tardellirs/DoZero-Embed-PT-7.5M
+- Paper: https://arxiv.org/abs/2612.13444
+- Demo: https://huggingface.co/spaces/tardellirs/DoZero
+- Codigo: https://github.com/tardellirs/dozero-embed
+- Datos de destilacion: https://huggingface.co/datasets/tardellirs/DoZero-Distill-PT
+- Consultas sinteticas: https://huggingface.co/datasets/tardellirs/DoZero-Queries-PT
+- Leaderboard MTEB-BR: https://huggingface.co/spaces/MTEB-BR/leaderboard
+- Modelo 1.5M: https://huggingface.co/tardellirs/DoZero-Embed-PT-1.5M
+- Modelo 37.5M: https://huggingface.co/tardellirs/DoZero-Embed-PT-37.5M
+- PyLate: https://github.com/lightonai/pylate

@@ -42,7 +42,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 229,
+  "downloads_30d": 332,
   "trending_score": 0,
   "parameters": 1881825088,
   "parameters_human": "1.88B",
@@ -61,6 +61,49 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Local Edge & Knowledge Benchmarks",
+      "dataset": "Axam Edge Strict Suite (CPU & GPU)",
+      "metric": "Agents' Last Exam v1.1",
+      "value": 75
+    },
+    {
+      "task": "Local Edge & Knowledge Benchmarks",
+      "dataset": "Axam Edge Strict Suite (CPU & GPU)",
+      "metric": "Terminal-Bench 4.1 (Local CLI)",
+      "value": 75
+    },
+    {
+      "task": "Local Edge & Knowledge Benchmarks",
+      "dataset": "Axam Edge Strict Suite (CPU & GPU)",
+      "metric": "Terminal-Bench-Science 0.1",
+      "value": 50
+    },
+    {
+      "task": "Local Edge & Knowledge Benchmarks",
+      "dataset": "Axam Edge Strict Suite (CPU & GPU)",
+      "metric": "HLE-Diamond",
+      "value": 50
+    },
+    {
+      "task": "Local Edge & Knowledge Benchmarks",
+      "dataset": "Axam Edge Strict Suite (CPU & GPU)",
+      "metric": "AutomationBench-AA (JSON/TOML/Cron)",
+      "value": 25
+    },
+    {
+      "task": "Local Edge & Knowledge Benchmarks",
+      "dataset": "Axam Edge Strict Suite (CPU & GPU)",
+      "metric": "CPU 4GB RAM Sim (tok/s)",
+      "value": 26.72
+    },
+    {
+      "task": "Local Edge & Knowledge Benchmarks",
+      "dataset": "Axam Edge Strict Suite (CPU & GPU)",
+      "metric": "CPU 2GB RAM Sim (tok/s)",
+      "value": 20.75
+    }
+  ],
   "sources": []
 }

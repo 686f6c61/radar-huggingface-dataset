@@ -5,7 +5,7 @@
   "author": "Atlas3D",
   "url": "https://huggingface.co/Atlas3D/Qwen3.8-27B-atlas-14g-ingine",
   "created_at": "2026-11-27T02:03:48.000Z",
-  "updated_at": "2026-12-08T23:31:17.000Z",
+  "updated_at": "2026-12-10T00:25:54.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 181,
+  "downloads_30d": 218,
   "trending_score": 0,
   "parameters": 19360669184,
   "parameters_human": "19.36B",

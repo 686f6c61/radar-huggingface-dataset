@@ -2,61 +2,62 @@
 
 ## Resumen
 
-`laya-finance-matched-sft-rlcd-200k` es un checkpoint de investigación desarrollado por el usuario `ya9919` en el marco del proyecto S²-MAS, un entorno de simulación multiagente a escala social orientado a estudiar decisiones financieras de hogares. El modelo no es un generador de texto conversacional, sino un encoder con cabeza de decisión que puntúa opciones candidatas ante preguntas financieras de opción múltiple. Se inicializa desde `ya9919/laya-finance-matched-sft-200k` y aplica una pasada adicional de 200.000 filas con el método RLCD (cross-entropy combinada con un término de policy-gradient sobre logits de opciones ruidosas).
+Laya-finance-matched-sft-rlcd-200k es un checkpoint de investigación desarrollado por el autor ya9919 en el marco del proyecto S²-MAS, un entorno de simulación multiagente a escala social para estudiar decisiones financieras de hogares. El modelo parte del checkpoint base ya9919/YN-421m-sft-200k y aplica una continuación de entrenamiento mediante RLCD (Refinement Learning from Contrastive Decisions) sobre 200.000 filas de un conjunto de datos de preguntas y respuestas financieras. No es un modelo generativo de texto libre, sino un codificador con una cabeza de decisión que puntúa opciones candidatas.
 
-Técnicamente parte de un encoder `answerdotai/ModernBERT-large` con una cabeza de decisión Laya de dos capas, sumando 421.293.830 parámetros en formato safetensors (0,8 GB en el repositorio). Su relevancia es acotada y muy específica: sirve como referencia de adaptación con presupuesto fijo dentro de la comparativa de rutas de decisión del paper S²-MAS, no como modelo de propósito general.
+Con 421.293.830 parámetros, el modelo emplea ModernBERT-large como codificador subyacente y conserva la cabeza de decisión de dos capas original de Laya. Su tarea es responder preguntas de elección múltiple sobre estados financieros de hogares (uso de tarjetas de crédito, cuentas de depósito, cuentas de valores, depósitos a plazo), puntuando el estado del hogar, la pregunta y el menú completo de candidatos. Es relevante como pieza de un benchmark comparativo de rutas de decisión dentro del paper S²-MAS, no como herramienta de producción.
 
-La licencia es restrictiva (S²-MAS Controlled Model Research License v1.2): uso científico no comercial, sin redistribución ni extracción. El modelo está entrenado y evaluado únicamente en inglés y su interfaz de inferencia es la nativa de Laya, no la de `transformers` estándar.
+El modelo está entrenado únicamente en inglés y se distribuye bajo una licencia de investigación controlada que prohíbe el uso comercial y la redistribución. Su rendimiento en el test común es de 73,9268 % de accuracy y 36,0503 % de F1 macro por pregunta, con una mejora marginal pero estadísticamente significativa frente a su padre SFT200.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer (ModernBERT-large) con cabeza de decisión Laya de dos capas |
+| Arquitectura | Codificador transformer (ModernBERT-large) con cabeza de decisión de dos capas |
 | Parametros totales | 421.293.830 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (inferencia reportada en BF16 nativo) |
-| Idiomas soportados | inglés (en) |
-| Licencia | S²-MAS Controlled Model Research License v1.2 (uso científico no comercial, sin redistribución) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (inferencia reportada en BF16 nativo; safetensors) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | S²-MAS Controlled Model Research License v1.2 (other) |
 | Formato de pesos | safetensors |
-| Biblioteca | laya |
-| Modelo base | ya9919/laya-finance-matched-sft-200k |
-| Tamaño del repositorio | 0,8 GB |
-| Precisión de inferencia | PyTorch BF16 nativo |
+| Libreria | laya |
+| Tamano del repo | 0,8 GB |
+| Modelo base | ya9919/YN-421m-sft-200k |
+| Precision de inferencia | PyTorch BF16 nativo |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder `answerdotai/ModernBERT-large` fine-tuneado con la cabeza de decisión original de Laya, que puntúa conjuntamente el estado del hogar, la pregunta y el menú completo de opciones candidatas. La inferencia no genera texto libre: produce una puntuación por opción y selecciona la respuesta. Esto lo sitúa en la ruta de "encoder option scoring" de las seis rutas de decisión comparadas en el paper S²-MAS.
+El modelo es un codificador ModernBERT-large (`answerdotai/ModernBERT-large`) al que se le añade la cabeza de decisión original de Laya de dos capas. La inferencia puntúa conjuntamente el estado del hogar, la pregunta y el menú completo de candidatos, produciendo logits de opción sobre los que se calcula la decisión. No genera texto: es un modelo de scoring de opciones dentro de la ruta "encoder option scoring" del benchmark S²-MAS.
 
-El entrenamiento parte del checkpoint SFT200 y ejecuta una pasada adicional de continuación RLCD sobre las mismas 200.000 filas distintas de la partición de entrenamiento de QA de decisión. RLCD combina la cross-entropy con un término de policy-gradient de tipo proper-score sobre logits ruidosos de las opciones. Las exposiciones acumuladas del checkpoint seleccionado son 400.000 filas (200.000 distintas), y la selección del punto de control se hizo con un conjunto de desarrollo fijo de 20.000 ejemplos. El proyecto declara que el aprendizaje de decisiones usa datos de encuestas reales; los registros de entrenamiento y evaluación no se distribuyen y el motor GENESE/MAS permanece privado.
+El entrenamiento parte del checkpoint SFT200 (ya9919/YN-421m-sft-200k) y aplica una continuación RLCD: una pasada adicional sobre las mismas 200.000 filas de la partición de entrenamiento de decision-QA. La RLCD nativa combina entropía cruzada con un término de policy-gradient de proper-score sobre logits de opción ruidosos. El checkpoint se selecciona con un conjunto de desarrollo fijo de 20.000 ejemplos. Las exposiciones acumuladas son 400.000 filas (200.000 distintas), y el checkpoint seleccionado corresponde a 200.000 exposiciones en esta etapa. El aprendizaje de decisiones del proyecto usa datos de encuestas reales; la implementación del motor GENESE/MAS permanece privada.
 
 ## Capacidades
 
-- Clasificación de elección múltiple sobre preguntas financieras de hogar (uso de tarjetas de crédito, cuentas de depósito a la vista, cuentas de valores, depósitos a plazo no vencidos, etc.).
-- Puntuación de menús completos de opciones candidatas, no solo generación de una respuesta.
-- Procesamiento conjunto de estado del hogar, pregunta y menú de opciones.
-- Salida con cero decisiones inválidas en el test común reportado.
-- No soporta generación de texto libre, tool calling, agentes ni razonamiento multi-paso en el sentido de un LLM conversacional.
-- Capacidad multilingüe: no disponible (solo inglés).
-- Capacidades especiales: no disponible más allá de la cabeza de decisión.
+- Puntuación de opciones en preguntas de elección múltiple sobre finanzas de hogares (respuestas tipo sí/no y menús de candidatos).
+- Decisión sobre estado financiero del hogar: uso de tarjetas de crédito, cuentas de depósito a la vista en renminbi, cuentas de valores, depósitos a plazo no vencidos.
+- Procesamiento conjunto de estado del hogar, pregunta y menú completo de candidatos en una sola pasada.
+- Cero decisiones inválidas reportadas en el test común (0 invalid decisions).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible (el modelo es un scorer de una sola decisión).
+- Capacidades multilingües: solo inglés.
+- Capacidades especiales: no dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Simulación de decisiones financieras de hogares: el modelo puntúa opciones de respuesta ante preguntas de encuesta financiera, alimentando el motor de transición de estados del framework S²-MAS para estudiar consumo, reservas de efectivo y pagos.
-- Investigación comparativa de métodos de decisión: sirve como checkpoint de referencia de la ruta "encoder option scoring" frente a las otras cinco rutas del paper (LLM con cabeza de decisión, SFT next-token, clasificación dinámica, encoder multimodal e interfaces de proveedor).
-- Replicación de experimentos con presupuesto fijo: al compartir padre y presupuesto de pasada adicional con el control de continuación CE, permite aislar el efecto del término RLCD en la comparativa.
-- Evaluación de robustez en QA financiera de opción múltiple: con 240.458 registros de test, 119 versiones de pregunta y 8.275 grupos de hogar, es adecuado para medir accuracy y F1 macro por pregunta.
-- Análisis de calibración de decisiones: la cabeza de decisión produce puntuaciones por opción que pueden analizarse para estudiar la confianza del modelo en escenarios sintéticos de hogares.
-- Docencia e investigación académica en modelado de agentes económicos: únicamente en el ámbito científico no comercial permitido por la licencia.
+- Evaluación comparativa de métodos de decisión: usar el checkpoint como referencia de la ruta "encoder option scoring" en el benchmark S²-MAS, comparando su accuracy y F1 macro por pregunta frente a las otras cinco rutas (SFT next-token, clasificación dinámica, encoders multimodales, interfaces de proveedor).
+- Investigación sobre RLCD: servir como punto de comparación frente al control de continuación CE, dado que comparte padre y presupuesto de pasada adicional, para aislar el efecto del término policy-gradient.
+- Replicación de experimentos de simulación de hogares: integrar el modelo en el motor GENESE/MAS (privado) para puntuar decisiones de consumo y financiación en los 12 millones de agentes sintéticos del paper.
+- Estudio de robustez de encoders financieros: analizar el comportamiento del modelo sobre las 119 versiones de pregunta y 8.275 grupos de hogar del test común para detectar sesgos por formulación.
+- Docencia e investigación académica: usar el checkpoint como ejemplo reproducible de adaptación de bajo presupuesto (una pasada sobre 200k filas) sobre un encoder de 421M parámetros.
+- Auditoría de licencias y linaje de modelos: examinar la cadena SFT200 → RLCD como caso de estudio de checkpoints derivados bajo licencias de investigación controlada.
 
 ## Benchmarks y rendimiento
 
-Test común retenido de 240.458 registros de QA, 119 versiones de pregunta y 8.275 grupos de hogar. La selección del checkpoint se hizo con datos de desarrollo antes del test.
+Test común: 240.458 registros QA, 119 versiones de pregunta, 8.275 grupos de hogar. La accuracy pondera cada registro por igual; las decisiones inválidas cuentan como incorrectas. El F1 macro por pregunta promedia sobre cada clase candidata definida y pondera las 119 versiones por igual.
 
-| Checkpoint / referencia | Accuracy (%) | F1 macro por pregunta (%) | Decisiones inválidas |
+| Checkpoint / referencia | Accuracy (%) | F1 macro por pregunta (%) | Decisiones invalidas |
 |---|---:|---:|---:|
-| **Este checkpoint** | **73,9268** | **36,0503** | **0** |
+| Este checkpoint | 73,9268 | 36,0503 | 0 |
 | Padre SFT200 | 73,8753 | 35,9949 | 0 |
 | Laya nativo original, referencia BF16 emparejada | 60,1972 | 29,5995 | 0 |
 
@@ -64,38 +65,40 @@ Frente a su padre SFT200, el paper reporta +0,0516 puntos de accuracy (IC 95 %: 
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 421 M de parámetros en BF16 el peso ronda los 0,84 GB, por lo que la inferencia cabe holgadamente en GPUs de consumo.
-- GPU recomendadas: no disponible en la información proporcionada; por tamaño, cualquier GPU con al menos 2–4 GB de VRAM libre debería ser suficiente en BF16.
-- Cabe en GPU de consumo: sí, por el tamaño del modelo (no se especifican modelos concretos).
-- Opciones de despliegue: interfaz nativa de Laya con la configuración de encoder, tokenizer y cabeza de decisión suministradas. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: aproximadamente 0,85 GB en BF16 (421M parámetros × 2 bytes), más memoria para activaciones y la cabeza de decisión; en la práctica cabe holgadamente en cualquier GPU con 2 GB o más.
+- GPU recomendadas: cualquier GPU moderna; una RTX 4090, A100 o H100 es sobredimensionada para este tamaño. Una RTX 3060 de 12 GB o incluso una GPU integrada con suficiente memoria compartida puede ejecutarlo.
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo con 2 GB o más de VRAM.
+- Opciones de despliegue: interfaz de inferencia nativa de Laya con la configuración de encoder, tokenizer y cabeza de decisión suministradas. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI; al ser un encoder con cabeza de scoring, estos servidores de generación no aplican directamente.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Accuracy en test común | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| laya-finance-matched-sft-rlcd-200k | 421.293.830 | no disponible | 73,9268 % | S²-MAS Controlled Research v1.2 | Hugging Face (65 descargas) |
-| laya-finance-matched-sft-200k (padre) | no disponible | no disponible | 73,8753 % | no disponible | Hugging Face |
-| Laya nativo original (referencia BF16) | no disponible | no disponible | 60,1972 % | no disponible | no disponible |
+| Este checkpoint (RLCD) | 421M | No disponible | 73,9268 % | S²-MAS v1.2 (solo investigación) | Hugging Face, 22 descargas |
+| YN-421m-sft-200k (padre) | 421M | No disponible | 73,8753 % | S²-MAS v1.2 (solo investigación) | Hugging Face |
+| Laya nativo original | No disponible | No disponible | 60,1972 % | S²-MAS v1.2 (solo investigación) | Referencia del paper |
 
-No se dispone de datos de benchmarks comparables con modelos de la misma categoría fuera del conjunto de rutas del paper S²-MAS.
+Las otras rutas del benchmark (SFT next-token, clasificación dinámica, encoders multimodales, interfaces de proveedor) no tienen métricas individuales publicadas en la información disponible. No se dispone de comparación con modelos de propósito general como ModernBERT-large sin cabeza de decisión, ya que la tarea es específica del benchmark.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación acotado: no es un LLM generativo; solo puntúa opciones candidatas en un formato de QA financiera concreto.
-- Licencia restrictiva: uso científico no comercial, sin redistribución, sin ingeniería inversa, extracción o destilación no autorizadas. El uso comercial no está permitido.
-- Solo inglés; no hay soporte multilingüe declarado.
-- Los registros de entrenamiento y evaluación no se distribuyen y el acceso a los datos fuente requiere autorización del proveedor.
-- Riesgo de alucinación no aplicable en el sentido habitual (no genera texto), pero las puntuaciones de opción pueden ser incorrectas en estados de hogar fuera de distribución.
-- La mejora frente al padre es muy pequeña (+0,0516 puntos de accuracy) y el intervalo de confianza de F1 incluye valores negativos; la ventaja no es concluyente.
-- Requiere el estado del hogar en tiempo de inferencia; sin él, las respuestas no son válidas.
-- El motor GENESE/MAS es privado, lo que limita la reproducibilidad completa del entorno de simulación.
+- El modelo no es generativo: solo puntúa opciones candidatas de un menú predefinido; no puede responder preguntas abiertas ni mantener conversaciones.
+- Entrenado exclusivamente en inglés; no soporta castellano ni otros idiomas.
+- Licencia S²-MAS Controlled Model Research License v1.2: uso científico no comercial únicamente, prohibida la redistribución y la ingeniería inversa, extracción o destilación no autorizadas. No apto para producción comercial.
+- La mejora frente al padre es marginal (+0,05 puntos de accuracy) y el intervalo de confianza del F1 macro incluye el cero; el beneficio práctico es discutible.
+- El F1 macro por pregunta es bajo (36,05 %), lo que indica dificultad para clasificar correctamente todas las clases candidatas, especialmente las minoritarias.
+- Depende de un estado de hogar y un menú de candidatos correctamente formateados; el autor advierte que se debe proporcionar un estado de hogar al ejecutar la inferencia.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí de decisiones incorrectas o mal calibradas sobre estados de hogar fuera de la distribución de las encuestas reales de entrenamiento.
+- El motor GENESE/MAS y los datos de encuestas subyacentes no son públicos, lo que limita la reproducibilidad completa.
+- Sesgos conocidos: no documentados en la información proporcionada; al entrenar con encuestas reales, puede heredar sesgos demográficos y financieros de la muestra.
+- Solo 22 descargas y 0 likes en Hugging Face: ecosistema mínimo, sin validación comunitaria independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ya9919/laya-finance-matched-sft-rlcd-200k
-- Modelo base: https://huggingface.co/ya9919/laya-finance-matched-sft-200k
-- Licencia: https://huggingface.co/ya9919/laya-finance-matched-sft-rlcd-200k/blob/main/LICENSE
-- Paper S²-MAS: https://github.com/KataDavidXD/s2-mas/blob/main/paper/S2_MAS_Paper.pdf
-- Ejemplos de QA (JSON): https://huggingface.co/ya9919/laya-finance-matched-sft-rlcd-200k/blob/main/qa_examples.json
-- Encoder base: https://huggingface.co/answerdotai/ModernBERT-large
+- Modelo base: https://huggingface.co/ya9919/YN-421m-sft-200k
+- Repositorio GitHub del proyecto S²-MAS: https://github.com/KataDavidXD/s2-mas
+- Paper S²-MAS (PDF): https://github.com/KataDavidXD/s2-mas/blob/main/paper/S2_MAS_Paper.pdf
+- Licencia: https://huggingface.co/ya9919/YN-421m-rlcd-200k/blob/main/LICENSE
+- Ejemplos de QA en JSON: qa_examples.json (referenciado en la model card)

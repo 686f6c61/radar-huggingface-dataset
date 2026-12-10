@@ -2,81 +2,96 @@
 
 ## Resumen
 
-ThermoReply es un modelo publicado en Hugging Face por el usuario EnesKeremAYDIN bajo licencia MIT. La model card disponible es prácticamente vacía: solo contiene el campo de licencia, sin descripción, arquitectura, datos de entrenamiento ni instrucciones de uso. El repositorio no declara pipeline, idiomas soportados ni etiquetas técnicas más allá de `license:mit` y `region:us`, y en el momento de la consulta acumula 0 descargas y 1 like.
+ThermoReply es un modelo de red neuronal recurrente (GRU) de una sola capa, entrenado con PyTorch y disenado para ejecutarse en el microcontrolador original de un termometro domestico de bajo coste (Xiaomi LYWSD03MMC B1.4). No es un modelo de lenguaje en el sentido convencional: clasifica fragmentos cortos de codigo Python en cinco respuestas fijas en ingles (`looks fine`, `division by zero`, `accessing an empty list`, `index out of range`, `not sure`). Su interes radica en demostrar inferencia neuronal real en hardware embebido sin acceso a nube, sin RAM externa y sin procesador auxiliar.
 
-Por el nombre ("Thermo" + "Reply") podría sugerir un modelo orientado a generación de respuestas o a un dominio térmico, pero no hay ninguna evidencia en la información proporcionada que confirme esta hipótesis, por lo que debe tratarse como especulación no verificada. No se dispone de datos sobre arquitectura, tamaño, contexto, tokenizador ni formato de pesos.
+El modelo tiene 39.567 parametros entrenables, una capa GRU con 80 valores ocultos, embeddings de entrada de 16 dimensiones y un vocabulario de entrada de 360 IDs con alfabeto de salida de 127 caracteres. Genera respuestas caracter a caracter de forma autorregresiva, con un limite de 192 IDs de entrada y 40 IDs de salida. Cada peticion parte de un estado cero, sin historial conversacional.
 
-La relevancia práctica del modelo es, a día de hoy, muy limitada: sin model card, sin benchmarks, sin ejemplos de uso y sin pipeline declarado, no es posible evaluar su calidad ni recomendarlo para producción. Esta ficha se limita a documentar lo que el repositorio declara explícitamente y a marcar como "no disponible" todo aquello que no aparece en la información proporcionada.
+Lo desarrolla EnesKeremAYDIN y se publica bajo licencia MIT. El checkpoint empaquetado registra 54.851 ejemplos de entrenamiento, semilla 43 y epoca 1, aunque no documenta la inicializacion ni pesos preentrenados externos. Es relevante como caso practico de TinyML y edge AI, no como alternativa a modelos generativos de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | GRU de una sola capa, generacion a nivel de caracter |
+| Parametros totales | 39.567 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 192 IDs de entrada; 40 IDs de salida |
+| Tipos de cuantizacion | INT8 (firmware embebido); checkpoint FP32 para ejecucion local |
+| Idiomas soportados | Ingles (respuestas fijas); entrada limitada a patrones Python soportados |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | PyTorch (`model_fp32.pt`), cabecera C (`model_int8.h`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. Se desconoce si se trata de un transformer denso, un modelo MoE, una arquitectura híbrida o cualquier otra variante, así como el número de parámetros, la longitud de contexto nativa o el vocabulario del tokenizador.
+La red es una GRU de una sola capa con 80 valores ocultos, embeddings de entrada de 16 dimensiones y salida caracter a caracter. La tabla de parametros del autor desglosa: embedding de entrada 360x16 (5.760), pesos de entrada GRU (3x80)x16 (3.840), pesos recurrentes (3x80)x80 (19.200), sesgos GRU 2x3x80 (480), pesos de salida 127x80 (10.160) y sesgo de salida 127. Tras consumir la peticion y un token de inicio de respuesta, predice repetidamente un caracter, lo realimenta en el estado recurrente y se detiene en el token de fin o al alcanzar el limite de salida.
 
-Tampoco hay datos sobre el proceso de entrenamiento: número de tokens, composición del dataset, uso de RLHF, DPO u otras técnicas de alineación, ni innovaciones técnicas destacables (atención lineal, decodificación especulativa, modo de razonamiento, etc.). Cualquier afirmación al respecto sería una invención y, por tanto, se omite.
+Los datos de entrenamiento se generan a partir de sintaxis Python acotada y se etiquetan con un oraculo de corpus restringido que comprueba patrones aritmeticos y de listas, sin ejecutar codigo arbitrario. Incluyen pares seguro/error, aritmetica constante, casos de listas e indices y casos no soportados. El tokenizador anade IDs estructurales para tamanos de contenedor, indices y deltas de bucle. El checkpoint liberado es byte a byte identico al candidato `structured-compositional-80-s43` del archivo privado del autor, con metadatos de 54.851 ejemplos, semilla 43, epoca 1 y `expanded=false`; no se documenta checkpoint inicializador ni pesos LLM externos. La seleccion de candidatos uso un conjunto de validacion congelado de 2.018 ejemplos.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la model card.
-- No hay evidencia de soporte de tool calling o function calling.
-- No hay evidencia de soporte de agentes ni de razonamiento multi-paso.
-- No se declaran capacidades multilingües ni idiomas soportados.
-- No se declaran capacidades especiales (modo thinking, visión, audio, etc.).
-- El pipeline no está declarado en los metadatos de Hugging Face, por lo que no se puede confirmar que sea un modelo de generación de texto, de clasificación o de otra tarea.
+- Clasificacion de fragmentos cortos de Python en cinco clases de respuesta fijas en ingles.
+- Generacion autorregresiva a nivel de caracter con estado recurrente fresco por peticion.
+- Inferencia completa en el microcontrolador Telink original: embeddings, pasos recurrentes, puntuacion de salida y generacion greedy.
+- Transporte de IDs de token por BLE desde el host Windows al MCU; el host solo normaliza la entrada y decodifica la salida.
+- Cuantizacion INT8 para despliegue embebido con paridad numerica respecto a la referencia Windows.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo thinking.
+- No mantiene historial conversacional ni estado persistente entre peticiones.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin información verificable sobre el modelo. A continuación se indican escenarios que requerirían validación previa y que, en el estado actual del repositorio, no pueden confirmarse:
-
-- Generación de respuestas conversacionales: solo sería viable si el pipeline declarado fuese text-generation, dato que no está disponible.
-- Integración en pipelines de atención al cliente: requiere conocer la longitud de contexto y el comportamiento multilingüe, ambos no documentados.
-- Generación de código en producción: no hay evidencia de capacidades de código ni de tool calling.
-- Razonamiento multi-paso o uso como agente: no se declara soporte de agentes ni de etiquetas think.
-- Despliegue en entornos con requisitos de licencia permisiva: la licencia MIT sí lo permitiría, pero se desconoce el formato de pesos y si existen versiones cuantizadas.
-- Evaluación comparativa frente a otros modelos: imposible sin benchmarks ni especificaciones publicadas.
-
-En resumen, cualquier caso de uso práctico queda condicionado a que el autor publique una model card completa y artefactos de pesos verificables.
+- Demostracion educativa de TinyML: ilustra el ciclo completo de entrenamiento en PyTorch, cuantizacion INT8 y despliegue en un MCU comercial de bajo coste, util en cursos de edge AI.
+- Validacion de pipelines de cuantizacion: sirve como banco de pruebas para verificar paridad numerica entre referencia FP32/INT8 en host y ejecucion en dispositivo, con comparacion de IDs de salida.
+- Prototipado de asistentes embebidos acotados: muestra como disenar un clasificador de intenciones fijo que corre sin nube en hardware con recursos minimos.
+- Investigacion en eficiencia energetica: permite medir latencia y consumo de inferencia neuronal en el MCU original de un termometro, sin RAM externa.
+- Pruebas de integracion BLE: el flujo host-MCU con IDs de token acotados sirve para validar comunicacion y decodificacion en sistemas empotrados.
+- Referencia de diseno de tokenizadores estructurales: el uso de IDs para tamanos de contenedor, indices y deltas de bucle es un patron reutilizable en modelos de tarea muy pequenos.
+- Docencia sobre limitaciones de modelos generativos: ejemplifica por que un clasificador de tarea fija no debe confundirse con un interprete, linter o revisor de codigo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+| Evaluacion | Muestras | Resultado |
+|---|---:|---:|
+| Validacion congelada, Windows INT8 | 2.018 | 2.015 correctas; 3 errores |
+| Holdout composicional, Windows INT8 | 173 | 166 correctas |
+| Mismo holdout, MCU fisico | 173 | 166 correctas |
+| Casos con issue en MCU | 60 | 0 falsos `looks fine` |
+| Casos seguros en MCU | 108 | 6 falsas alarmas |
+| Casos no soportados en MCU | 5 | 4 `not sure` correctas; 1 error confiado |
+
+La puntuacion de 2.018 ejemplos informo la seleccion, por lo que no es una estimacion ciega final. El holdout composicional se separa por secuencia exacta de entrada, pero es pequeno y sintetico. La evidencia mas solida es la paridad de IDs de salida entre MCU y referencia Windows INT8 en todas las peticiones probadas, que demuestra paridad de ejecucion, no semantica.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el número de parámetros).
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se declara formato de pesos ni compatibilidad con estos runners.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: practicamente nula en GPU; el checkpoint FP32 ocupa menos de 1 MB.
+- GPU recomendadas: no requiere GPU; cualquier CPU moderna ejecuta el runner de Python.
+- Cabe en cualquier GPU consumer y en cualquier CPU; el despliegue objetivo es el MCU Telink del termometro Xiaomi LYWSD03MMC B1.4.
+- Opciones de despliegue: runner Python local con PyTorch (`inference.py`), firmware embebido con `model_int8.h`; no compatible con vLLM, llama.cpp, Ollama ni TGI al no ser un modelo Transformers.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. Sin datos de arquitectura, tamaño, contexto o rendimiento no es posible establecer una comparación rigurosa con alternativas de la misma categoría.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| ThermoReply | 39.567 | 192 IDs entrada / 40 salida | Clasificacion fija de snippets Python | MIT | Hugging Face |
+| Modelos TinyML de keyword spotting | no disponible | no disponible | Clasificacion de audio | variable | variable |
+| Clasificadores de intenciones en MCU | no disponible | no disponible | Clasificacion de texto acotada | variable | variable |
+
+No se dispone de datos de benchmarks comparables publicados en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Model card prácticamente vacía: solo declara la licencia MIT, sin descripción, uso previsto ni limitaciones.
-- Ausencia total de benchmarks: no hay evidencia empírica de calidad, sesgos o robustez.
-- Riesgo elevado de alucinación no caracterizado: al no documentarse el entrenamiento ni la alineación, no se puede evaluar este riesgo.
-- Idiomas no declarados: no se puede garantizar un comportamiento correcto en castellano ni en ningún otro idioma.
-- Contexto y formato de pesos desconocidos: dificulta la planificación de infraestructura y el despliegue.
-- Repositorio sin tracción (0 descargas, 1 like) y sin actualizaciones desde su creación: indica falta de validación por parte de la comunidad.
-- Licencia MIT: permite uso comercial y modificación, pero al desconocerse la procedencia de los datos de entrenamiento no se puede descartar un riesgo legal derivado de los mismos.
-- No apto para producción sin una evaluación independiente previa.
+- No es un interprete, linter, escaner de seguridad, revisor de codigo, chatbot ni sistema de decision en produccion; no ejecuta la entrada.
+- `looks fine` solo significa que el modelo no eligio una clase de error aprendida; nunca debe usarse para aprobar codigo, sustituir tests ni tomar decisiones de seguridad.
+- Soporte de entrada limitado a la tokenizacion y patrones de tarea descritos; no parsea semantica Python arbitraria.
+- Sin historial conversacional ni estado persistente: cada peticion parte de estado cero.
+- El holdout composicional es pequeno y sintetico; los ejemplos repetidos o de plantilla no son muestras independientes de Python real.
+- La inicializacion del checkpoint es desconocida; no se documenta checkpoint inicializador ni su hash.
+- Riesgo de alucinacion: 1 error confiado en casos no soportados y 6 falsas alarmas en casos seguros durante la auditoria en MCU.
+- Licencia MIT permite uso comercial, pero el modelo no esta disenado ni validado para produccion.
+- Idiomas: respuestas solo en ingles; no se documenta soporte multilingue.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/EnesKeremAYDIN/ThermoReply
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.
+- Paper de referencia GRU (Cho et al., 2014): https://arxiv.org/abs/1406.1078
+- Paper de referencia GPT-2/GPT (Radford et al., 2019): https://arxiv.org/abs/2005.14165

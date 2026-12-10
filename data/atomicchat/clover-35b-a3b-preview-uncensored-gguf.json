@@ -31,12 +31,12 @@
     "conversational"
   ],
   "likes": 14,
-  "downloads_30d": 10087,
+  "downloads_30d": 9768,
   "trending_score": 11,
   "parameters": 34660610688,
   "parameters_human": "34.66B",
-  "storage_bytes": 123890620960,
-  "storage_human": "123.9 GB",
+  "storage_bytes": 61993992928,
+  "storage_human": "62.0 GB",
   "context_length": 131072,
   "base_model": "Diffuspace/Clover-35B-A3B-Preview",
   "formats": [

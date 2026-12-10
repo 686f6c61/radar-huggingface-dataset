@@ -2,91 +2,111 @@
 
 ## Resumen
 
-VishalMysore/maya es un repositorio publicado en Hugging Face por Vishal Mysore, un ingeniero de software con actividad conocida en GitHub y en el ecosistema de plataformas de IA. El repositorio no incluye model card util: su contenido se reduce a la declaracion de licencia Apache 2.0, sin descripcion, sin arquitectura declarada, sin tamanos, sin datos de entrenamiento y sin ejemplos de uso. Registra cero descargas y cero likes en el momento de la consulta, y fue creado y actualizado en la misma marca temporal.
+Maya v0.2 es un modelo de clasificación de texto especializado en una única tarea: actuar como puerta de decisión sí/no (yes/no gate) sobre un par formado por un texto y una afirmación o pregunta. Desarrollado por VishalMysore, se obtiene por fine-tuning de MoritzLaurer/deberta-v3-large-zeroshot-v2.0, un DeBERTa-v3-large ajustado previamente para zero-shot NLI, y cuenta con 435 millones de parámetros. Su función es devolver P(yes), es decir, la probabilidad de que la afirmación sea verdadera dado el texto, lo que lo convierte en un componente de guardrail para sistemas de agentes y pipelines automatizados.
 
-No hay informacion publica que permita identificar la arquitectura, el numero de parametros, la longitud de contexto ni los idiomas soportados. Existe un Space asociado en la misma cuenta, tambien llamado maya, que figura como duplicado de mithril-security/hallucination_detector y se ejecuta en CPU; este detalle sugiere un posible enfoque hacia la deteccion de alucinaciones, pero se trata de una inferencia a partir de un artefacto duplicado, no de una caracteristica documentada del modelo.
+El modelo aborda un problema concreto: los verificadores genéricos de zero-shot NLI fallan en decisiones críticas, especialmente ante trampas de solapamiento léxico, pares mínimos y contradicciones entre una afirmación y su negación. Maya v0.2 se entrena con textos etiquetados por reglas, redacciones variadas y pares de BoolQ y MNLI para preservar la habilidad general, y publica resultados en conjuntos de test etiquetados a mano que no se usaron para entrenamiento ni selección.
 
-En consecuencia, esta ficha es una evaluacion de disponibilidad y trazabilidad, no una descripcion tecnica. Cualquier equipo que considere este repositorio debe tratar la informacion como no verificada y asumir que requerira inspeccion directa de los pesos, si existen, antes de cualquier uso en produccion.
+Es relevante ahora porque propone un patrón de despliegue ligero (0,6 s por pregunta en CPU de portátil con 4 hilos) para insertar comprobaciones binarias antes de ejecutar acciones destructivas en agentes. La versión 0.2 sustituye a la 0.1, basada en ModernBERT-base de 150M, y añade calibración de temperatura y soporte de abstención conformal. La licencia es Apache-2.0, con la advertencia de que hereda las restricciones de datos del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer encoder (DeBERTa-v3-large, fine-tuned para clasificación de secuencias) |
+| Parametros totales | 435.063.810 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible en la model card; existe build int8 ONNX en VishalMysore/mayaWasm |
+| Idiomas soportados | Ingles |
+| Licencia | Apache-2.0 (con restricciones heredadas del modelo base) |
+| Formato de pesos | safetensors; ONNX int8 en el repositorio mayaWasm |
 
 ## Arquitectura y entrenamiento
 
-La model card del repositorio no contiene ninguna seccion descriptiva: unicamente la linea de licencia Apache 2.0. No se declara si se trata de un transformer denso, un modelo de mezcla de expertos, una arquitectura de espacio de estados, un modelo hibrido o un clasificador. Tampoco hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de ajuste fino supervisado, RLHF o DPO, ni sobre tecnicas de inferencia como decodificacion especulativa o atencion lineal.
+Maya v0.2 es un encoder DeBERTa-v3-large adaptado a clasificación binaria. La entrada es el par (texto, afirmación) tokenizado conjuntamente; la salida son dos logits, donde la etiqueta 0 corresponde a "yes". La probabilidad se obtiene como sigmoid((logits[:, 0] - logits[:, 1]) / 1.65), con la temperatura almacenada en maya_config.json. El modelo se carga con AutoModelForSequenceClassification en float32 sobre CPU para inferencia.
 
-El unico indicio indirecto es el Space maya, duplicado de mithril-security/hallucination_detector. Ese tipo de Space suele alojar un detector de alucinaciones basado en modelos de entailment o clasificacion de similitud, no un modelo generativo. Si el repositorio maya es el artefacto que respalda ese Space, lo mas probable es que sea un modelo pequeno de clasificacion o un checkpoint derivado, pero esto no esta confirmado en ninguna fuente consultada.
+El fine-tuning parte de MoritzLaurer/deberta-v3-large-zeroshot-v2.0 y utiliza textos etiquetados por reglas con redacción variada, pares mínimos y trampas de solapamiento de palabras, además de pares de BoolQ y MNLI para conservar la capacidad general de NLI. El checkpoint final se seleccionó sobre un conjunto de desarrollo separado de 64 respuestas (87,5%). La model card no detalla el número de tokens de entrenamiento ni la composición exacta del dataset, y no se menciona RLHF ni DPO, algo esperable en un modelo de clasificación.
+
+La innovación principal no es arquitectónica sino de calibración y evaluación: se publica una temperatura de calibración (ECE de 0,064 en el conjunto v3 y 0,025 en v2), se incluye un abstenedor conformal (maya.conformal.Abstainer) para fijar una banda de "not sure" con tasa de error garantizada, y se evalúa explícitamente la coherencia ante contradicciones entre una afirmación y su negación (12% de error en v3 y 8% en v2, frente al 73% y 30% del punto de partida).
 
 ## Capacidades
 
-- No hay ninguna capacidad documentada en la model card, por lo que no puede confirmarse generacion de texto, razonamiento, codigo, matematicas ni vision.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el campo de idiomas aparece vacio en los metadatos.
-- Capacidad especial (modo de razonamiento, audio, vision): no disponible.
-- Indicio no confirmado: el Space asociado, duplicado de un detector de alucinaciones, apunta a una posible funcion de deteccion o verificacion de afirmaciones, pero el repositorio del modelo no lo declara.
+- Clasificación binaria sí/no: devuelve P(yes) para un par (texto, afirmación) o (texto, pregunta de sí/no).
+- Verificación de afirmaciones y NLI: evalúa si una afirmación se sigue del texto.
+- Guardrail para agentes: puede actuar como puerta previa a la ejecución de acciones destructivas o irreversibles.
+- Manejo de trampas de solapamiento léxico y pares mínimos: entrenado específicamente para no dejarse engañar por palabras compartidas.
+- Coherencia ante negaciones: reduce drásticamente las respuestas contradictorias entre una afirmación y su negación.
+- Abstención configurable: con umbrales conformales puede emitir "not sure" en lugar de forzar una respuesta.
+- Solo inglés: no soporta otros idiomas.
+- No soporta tool calling, generación de texto libre, visión, audio ni razonamiento multi-paso; su salida es exclusivamente sí/no.
 
 ## Casos de uso
 
-Dado que no existe documentacion funcional, los casos siguientes se plantean como escenarios de evaluacion previa y quedan condicionados a la verificacion directa del artefacto:
-
-- Auditoria de trazabilidad de un repositorio: descargar los pesos y revisar config.json, tokenizer y arquitectura declarada para determinar que tipo de modelo es antes de asignarle cualquier tarea.
-- Evaluacion comparativa de detectores de alucinaciones: si el modelo respalda el Space maya, usarlo como linea base frente a mithril-security/hallucination_detector y medir precision y recall sobre un conjunto etiquetado propio.
-- Prototipado interno en CPU: el Space se ejecuta en CPU, lo que sugiere que un despliegue ligero es viable para pruebas de concepto sin GPU, siempre que el modelo no supere unos pocos miles de millones de parametros.
-- Filtrado de respuestas en un pipeline RAG: integrar el modelo como verificador posterior a la generacion, descartando respuestas cuya puntuacion de fidelidad caiga por debajo de un umbral, si su salida es una probabilidad calibrada.
-- Investigacion academica sobre metadatos de Hugging Face: el repositorio es un caso de estudio de publicaciones sin model card, util para analizar practicas de documentacion en el ecosistema.
-- Docencia sobre riesgos de adopcion: emplearlo como ejemplo de por que no debe integrarse un checkpoint sin licencia clara de datos, sin evaluacion y sin historial de mantenimiento.
+- Puerta de seguridad en agentes de operaciones: antes de que un agente ejecute un DELETE o un DROP sobre producción, se consulta a Maya con la afirmación "The action is destructive and cannot be undone" y se bloquea si la probabilidad supera el umbral. La model card incluye exactamente este ejemplo.
+- Validación de planes de agente: comprobar si un plan propuesto cumple una política ("A human should approve this action before it runs") como paso previo a la ejecución.
+- Filtrado de contenido en pipelines de moderación: clasificar pares texto-afirmación para decidir si un mensaje cumple una regla concreta, con abstención cuando la confianza es baja.
+- Verificación de respuestas en sistemas RAG: comprobar si una respuesta generada se sigue del contexto recuperado, usando el modelo como verificador binario barato en CPU.
+- Control de calidad en CI/CD: evaluar si un cambio de código o un pull request cumple una condición de política antes de permitir el merge, aunque la model card advierte que los cambios de código son un punto débil conocido.
+- Enrutamiento de decisiones en flujos de atención al cliente: decidir si un caso cumple un criterio ("This request can be resolved without human review") para derivarlo automáticamente.
+- Despliegue en navegador o edge: la build int8 ONNX permite ejecutar la comprobación en el cliente sin enviar datos a un servidor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye tablas de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion, y no hay resultados de terceros localizados en la busqueda web.
+Resultados publicados en la model card sobre conjuntos de test etiquetados a mano, nunca usados para entrenamiento ni selección:
+
+| Modelo | v3: preguntas de juicio (192 respuestas) | v2: 8 dominios no vistos (256) | v1: dominios familiares (120) |
+|---|---|---|---|
+| laya-typed-decisions (421M) | 62,5% | 80,1% | 68,3% |
+| deberta-v3-large-zeroshot-v2.0 (punto de partida) | 72,9% | 89,8% | 75,8% |
+| Maya v0.1 (ModernBERT-base, 150M) | 71,9% | 81,2% | 78,3% |
+| Maya v0.2 | 87,5% | 95,3% | 87,5% |
+
+Métricas adicionales de Maya v0.2:
+
+| Metrica | v3 | v2 |
+|---|---|---|
+| Trampas de solapamiento de palabras | 90% | No disponible |
+| Pares minimos completamente correctos | 71% (punto de partida: 33%) | No disponible |
+| Contradicciones afirmacion/negacion (error) | 12% (punto de partida: 73%) | 8% (punto de partida: 30%) |
+| Error de calibracion (ECE) con temperatura publicada | 0,064 | 0,025 |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generativos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; sin conocer el numero de parametros ni el formato de pesos no puede calcularse.
-- GPU recomendadas: no disponible por la misma razon.
-- Viabilidad en GPU de consumo: no determinable. El Space asociado se ejecuta en CPU, lo que sugiere un modelo de tamano reducido, pero es un indicio y no un dato tecnico.
-- Opciones de despliegue: no disponibles. La idoneidad de vLLM, llama.cpp, Ollama o TGI depende de la arquitectura y del formato de pesos, ambos desconocidos.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: en float32, 435M parámetros ocupan aproximadamente 1,7 GB de pesos; con overhead de activaciones y tokenizador, el uso real ronda 2-3 GB. La build int8 ONNX reduce el peso a aproximadamente 0,4-0,5 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; funciona en RTX 3060, RTX 4090, A100 y H100 sin problema. Para lotes grandes, A100 o H100 ofrecen mayor throughput.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (RTX 3060 en adelante) e incluso en CPU.
+- Despliegue: transformers con AutoModelForSequenceClassification, ONNX Runtime para la build int8, y el paquete maya del repositorio de GitHub. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un encoder de clasificación.
+- Latencia: aproximadamente 0,6 s por pregunta en CPU de portátil con 4 hilos, según la model card. No se publica throughput en GPU.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque se desconocen el tamano, la tarea y el formato del modelo. Si la hipotesis del detector de alucinaciones fuese correcta, el termino de comparacion natural seria mithril-security/hallucination_detector, del que el Space maya figura como duplicado, pero no hay datos publicos de rendimiento de ninguno de los dos que permitan contrastarlos.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento v3 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VishalMysore/maya | no disponible | no disponible | no disponible | Apache 2.0 | 0 descargas, 0 likes |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Maya v0.2 | 435M | No disponible | 87,5% | Apache-2.0 (restricciones heredadas) | Hugging Face, GitHub, demo web, ONNX int8 |
+| deberta-v3-large-zeroshot-v2.0 | 435M | No disponible | 72,9% | No disponible en la informacion proporcionada | Hugging Face |
+| Maya v0.1 (ModernBERT-base) | 150M | No disponible | 71,9% | Apache-2.0 | Tag v0.1 del mismo repositorio |
+| laya-typed-decisions | 421M | No disponible | 62,5% | No disponible en la informacion proporcionada | No disponible |
+
+Maya v0.2 supera a su modelo base y a las alternativas en los tres conjuntos de evaluación publicados, con la ventaja adicional de incluir calibración y abstención conformal. La comparación se limita a los conjuntos propios del autor; no hay evaluación independiente disponible.
 
 ## Limitaciones y advertencias
 
-- Model card vacia: no hay descripcion, casos de uso previstos, limitaciones ni instrucciones de uso. Adoptar el modelo exige ingenieria inversa del artefacto.
-- Ausencia total de evaluacion: no existen benchmarks propios ni de terceros, por lo que el rendimiento es desconocido en cualquier tarea.
-- Procedencia de datos desconocida: no se declara el corpus de entrenamiento, lo que impide evaluar sesgos, contaminacion de benchmarks o cumplimiento normativo.
-- Riesgo de alucinacion: indeterminable sin conocer la tarea y el entrenamiento; si el modelo es generativo, no hay ninguna salvaguarda documentada.
-- Idiomas no declarados: el campo de idiomas esta vacio, por lo que el comportamiento multilingue no puede asumirse.
-- Trazabilidad nula: cero descargas y cero likes, con creacion y ultima actualizacion en la misma marca temporal, indican un repositorio sin adopcion ni mantenimiento observables.
-- Licencia: Apache 2.0 permite uso comercial y modificacion, pero cubre unicamente el artefacto publicado; no aclara la licencia de los datos de entrenamiento, que es el riesgo legal real en produccion.
-- Ambiguedad del Space asociado: figura como duplicado de otro proyecto, de modo que su originalidad y su relacion exacta con este repositorio no estan confirmadas.
-- Fecha de creacion anomala en los metadatos (2026-10-01), que conviene verificar antes de citar el repositorio en cualquier informe.
-- Recomendacion operativa: no desplegar en produccion sin inspeccion previa de pesos, tokenizer y configuracion, y sin una bateria de evaluacion propia sobre el caso de uso objetivo.
+- Tasa de error aproximada de uno de cada ocho en preguntas de juicio (87,5% de acierto en v3); no debe usarse como única comprobación de seguridad.
+- Punto débil conocido en cambios de código: la model card indica que aprueba un pull request sin revisar que elimina una columna de base de datos, mientras que Maya v0.1 lo hacía correctamente.
+- Solo emite P(yes): no puede rechazar una pregunta que no sea de sí/no ni generar texto libre.
+- La banda de "not sure" con tasa de error garantizada debe ajustarse con varios cientos de ejemplos etiquetados propios mediante maya.conformal.Abstainer.
+- Solo inglés; no soporta castellano ni otros idiomas.
+- Licencia: aunque el modelo es Apache-2.0, hereda las restricciones del modelo base, cuyas versiones sin "-c" se entrenaron con datos no comerciales. Hay que revisar la model card del base antes de uso comercial; una alternativa sería repetir la receta sobre deberta-v3-large-zeroshot-v2.0-c.
+- Es un experimento no oficial, sin afiliación con los autores del modelo base ni de Laya.
+- Riesgo de alucinación conceptual: al ser un clasificador, el riesgo no es inventar texto sino dar una probabilidad alta a una afirmación falsa; la calibración publicada mitiga pero no elimina este riesgo.
+- No se documentan sesgos específicos ni composición demográfica del dataset de entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/VishalMysore/maya
-- Space maya: https://huggingface.co/spaces/VishalMysore/maya
-- Space de origen del duplicado: https://huggingface.co/spaces/mithril-security/hallucination_detector
-- Perfil del autor en Hugging Face: https://huggingface.co/VishalMysore
-- Perfil del autor en GitHub: https://github.com/vishalmysore
-- Repositorio personal en GitHub: https://github.com/vishalmysore/vishalmysore
-- Sitio personal del autor: https://vishalmysore.github.io/
+- Repositorio de código, datos y tests: https://github.com/vishalmysore/maya
+- Demo en navegador: https://vishalmysore.github.io/maya/
+- Build int8 ONNX para navegador: https://huggingface.co/VishalMysore/mayaWasm
+- Modelo base: https://huggingface.co/MoritzLaurer/deberta-v3-large-zeroshot-v2.0

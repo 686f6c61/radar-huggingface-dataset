@@ -5,7 +5,7 @@
   "author": "MISLab-MiiSLab",
   "url": "https://huggingface.co/MISLab-MiiSLab/pi05_grasp-fan_Le-010-1_15k_v1_Lora",
   "created_at": "2026-12-08T11:59:04.000Z",
-  "updated_at": "2026-12-08T11:59:24.000Z",
+  "updated_at": "2026-12-09T12:25:06.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -20,7 +20,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 11,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

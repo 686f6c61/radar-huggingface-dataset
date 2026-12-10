@@ -1,0 +1,62 @@
+{
+  "schema": 2,
+  "id": "n2h4/bishop",
+  "slug": "n2h4-bishop",
+  "author": "n2h4",
+  "url": "https://huggingface.co/n2h4/bishop",
+  "created_at": "2026-12-09T22:30:51.000Z",
+  "updated_at": "2026-12-09T22:36:57.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "chess",
+    "transformer",
+    "searchless-chess",
+    "safetensors",
+    "looped-transformer",
+    "dataset:Lichess/chess-position-evaluations",
+    "arxiv:2402.04494",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3198783,
+  "storage_human": "3 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "DeepMind Searchless Chess Puzzles",
+      "dataset": "DeepMind 10,000 Lichess Puzzles",
+      "metric": "Exact-Sequence Puzzle Accuracy (%)",
+      "value": 77.69
+    },
+    {
+      "task": "DeepMind Searchless Chess Puzzles",
+      "dataset": "DeepMind 10,000 Lichess Puzzles",
+      "metric": "Held-Out Stockfish Best-Move Accuracy (%)",
+      "value": 54.87
+    }
+  ],
+  "sources": []
+}

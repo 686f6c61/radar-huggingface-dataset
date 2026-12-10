@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "Tonic/halo-ws-f-sft-v2",
+  "slug": "tonic-halo-ws-f-sft-v2",
+  "author": "Tonic",
+  "url": "https://huggingface.co/Tonic/halo-ws-f-sft-v2",
+  "created_at": "2026-12-08T11:13:19.000Z",
+  "updated_at": "2026-12-10T04:23:11.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "generated_from_trainer",
+    "sft",
+    "trackio:https://Tonic-halo-trackio.hf.space?project=huggingface&runs=sft-gmm-halo-ws-f-sft-v2&sidebar=collapsed",
+    "trl",
+    "halo",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:finetune:Qwen/Qwen3-4B-Instruct-2507",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 8736038303,
+  "storage_human": "8.7 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Tonic App - France",
+      "url": "https://tonicapp.fr/",
+      "snippet": "Tonic est la plateforme médicale la plus sûre de toute l'Europe. Elle dispose d’un software marqué CE (Classe IIa), qui inclut des …Read more"
+    },
+    {
+      "title": "On a classé (à l’aveugle) 9 tonics parmi les plus consommés",
+      "url": "https://quaff-magazine.com/on-a-classe-a-laveugle-9-tonics-parmi-les-plus-consommes/",
+      "snippet": "Feb 26, 2021 · Le classement ultime pour enfin découvrir quel tonic va vous accompagner toute l’année. En plein boom ces …Read more"
+    },
+    {
+      "title": "Recette cocktail Gin Tonic - Destination Cocktails",
+      "url": "https://www.destinationcocktails.fr/recette/gin-tonic/",
+      "snippet": "Le tonic est une boisson gazeuse légèrement amère, rendue célèbre par la présence de quinine, extraite de l'écorce de quinquina. Il …Read more"
+    },
+    {
+      "title": "Page d'accueil - Boutique Tonic",
+      "url": "https://boutiquetonic.com/",
+      "snippet": "Découvrez nos collections La signature Tonic Découvrez notre collection Entrez dans l'univers Tonic, où chaque robe se décline en …Read more"
+    },
+    {
+      "title": "Tonic water - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Tonic_water",
+      "snippet": "Tonic water is a carbonated soft drink in which quinine is dissolved. Originally used as a prophylactic against malaria, modern tonic …Read more"
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Algorineko/SeGo-WAM-LeRobot-RoboTwin",
+  "slug": "algorineko-sego-wam-lerobot-robotwin",
+  "author": "Algorineko",
+  "url": "https://huggingface.co/Algorineko/SeGo-WAM-LeRobot-RoboTwin",
+  "created_at": "2026-12-10T01:58:42.000Z",
+  "updated_at": "2026-12-10T02:01:28.000Z",
+  "license": "segowam-component-licenses",
+  "license_family": "unknown",
+  "pipeline_tag": "robotics",
+  "library": "lerobot",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "lerobot",
+    "safetensors",
+    "robotics",
+    "segowam",
+    "robotwin",
+    "rgb-d",
+    "world-action-model",
+    "en",
+    "arxiv:2611.35609",
+    "base_model:RainyBot/SeGo-WAM",
+    "base_model:finetune:RainyBot/SeGo-WAM",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 14475852653,
+  "parameters_human": "14.48B",
+  "storage_bytes": 30590595626,
+  "storage_human": "30.6 GB",
+  "context_length": null,
+  "base_model": "RainyBot/SeGo-WAM",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

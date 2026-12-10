@@ -2,95 +2,102 @@
 
 ## Resumen
 
-PLaMo 3 Translate 2B es un modelo de traduccion automatica neuronal desarrollado por Preferred Networks (PFN) bajo la familia PLaMo. Con 2.878.595.584 parametros (aproximadamente 2,9 mil millones), esta especializado en traduccion entre cinco idiomas: frances, ingles, ruso, espanol y aleman. La version aqui documentada es una cuantizacion GGUF publicada por el usuario jjerphan, que anade una matriz de importancia (imatrix) calculada especificamente sobre los prompts de Tolka, un interprete de voz offline para telefonos.
+PLaMo 3 Translate 2B es un modelo de traduccion automatica desarrollado por Preferred Networks (PFN) bajo la familia PLaMo, disenado especificamente para traduccion entre pares de idiomas. Esta ficha cubre la version cuantizada en GGUF publicada por jjerphan, que incorpora una importance matrix (imatrix) calculada sobre los prompts reales de Tolka, un interprete de voz offline para telefonos. El modelo base cuenta con 2.878.595.584 parametros y esta orientado a traduccion multilingue entre frances, ingles, ruso, espanol y aleman, cubriendo las 20 direcciones posibles entre estos cinco idiomas.
 
-La relevancia de esta ficha radica en que se trata de una cuantizacion optimizada para un caso de uso concreto: la traduccion en dispositivo movil sin conexion. Frente a los ficheros GGUF oficiales de PFN, esta version reduce el tamano de los ficheros manteniendo puntuaciones chrF practicamente identicas, lo que la hace atractiva para despliegues con recursos limitados.
+La relevancia de esta publicacion radica en su enfoque practico: las cuantizaciones Q4_0, Q3_K_M y Q2_K con imatrix permiten ejecutar un modelo de traduccion de casi 2.900 millones de parametros en dispositivos con recursos limitados, incluyendo telefonos moviles, manteniendo una calidad medida con chrF y COMET muy cercana a la de los ficheros oficiales de PFN. La imatrix se calculo especificamente sobre los prompts de Tolka en formato PFML3, con un peso doble para el ruso, lo que refleja un caso de uso real de interpretacion de voz.
 
-El modelo base emplea una arquitectura transformer y esta disenado exclusivamente para traduccion, no como modelo de proposito general. Su ventana de contexto, regimen de entrenamiento y composicion del dataset no estan detallados en la informacion disponible.
+El modelo base es `pfnet/plamo-3-translate-2b`, y esta version GGUF se distribuye bajo la licencia PLaMo Community License, gratuita para uso personal y no comercial. El repositorio ocupa 4,4 GB e incluye los ficheros cuantizados, la propia imatrix y la documentacion de licencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalles no disponibles) |
-| Parametros totales | 2.878.595.584 (aprox. 2,9 mil millones) |
+| Arquitectura | Transformer (modelo base PLaMo 3 Translate 2B; detalles de capas y atencion no disponibles) |
+| Parametros totales | 2.878.595.584 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q2_K (con imatrix), Q3_K_M (con imatrix); BF16 disponible como paso intermedio de conversion |
+| Longitud de contexto | No disponible (la imatrix se calculo con `-c 512`, pero no se especifica la ventana nativa del modelo) |
+| Tipos de cuantizacion | Q2_K, Q3_K_M, Q4_0 (con importance matrix); BF16 para conversion |
 | Idiomas soportados | Frances (fr), ingles (en), ruso (ru), espanol (es), aleman (de) |
 | Licencia | PLaMo Community License (uso personal y no comercial gratuito) |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (llama.cpp) |
+| Tamano de ficheros | Q4_0-imat: 1699 MB; Q3_K_M-imat: 1496 MB; Q2_K-imat: 1226 MB; imatrix: 3,4 MB |
+| Version de llama.cpp | b12387 (commit a956a852c) |
+| Modelo base | pfnet/plamo-3-translate-2b |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base pfnet/plamo-3-translate-2b mas alla de que se trata de un transformer con 2,9 mil millones de parametros. No se especifican el numero de capas, la dimension oculta, el numero de cabezas de atencion ni la longitud de contexto. Tampoco se documentan el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo base es un transformer de 2.878.595.584 parametros especializado en traduccion. La model card de esta version GGUF no detalla la arquitectura interna del modelo base (numero de capas, dimensiones, mecanismo de atencion ni composicion del dataset de entrenamiento original), por lo que esos datos deben consultarse en la model card de `pfnet/plamo-3-translate-2b`. Lo que si se documenta es el proceso de cuantizacion: se convirtio el modelo a BF16 con `convert_hf_to_gguf.py`, se calculo una importance matrix con `llama-imatrix` sobre 1600 prompts (unos 150.000 tokens) en formato PFML3, y se generaron las cuantizaciones Q4_0, Q3_K_M y Q2_K con `llama-quantize --imatrix`.
 
-Lo que si esta documentado es el proceso de cuantizacion de esta version GGUF. Se genero con llama.cpp en el commit b12387 (a956a852c), el mismo contra el que se compila el motor de Tolka. El flujo fue: conversion a BF16 con convert_hf_to_gguf.py, calculo de la matriz de importancia con llama-imatrix sobre un fichero de calibracion de 1600 prompts (unos 150.000 tokens), y cuantizacion final con llama-quantize usando dicha imatrix. Los prompts de calibracion son exactamente los que construye Tolka, en formato PFML3, cubriendo las 20 direcciones de traduccion entre los cinco idiomas, con el ruso ponderado al doble. Aproximadamente el 30% de los prompts incluyen una frase anterior como contexto. Las frases provienen de los splits dev y train de FLEURS (google/fleurs), sin solapamiento con el split de test usado para las puntuaciones.
+El corpus de calibracion de la imatrix esta compuesto por prompts de traduccion de Tolka, cada uno seguido de la traduccion de referencia, con aproximadamente un 30% de los prompts incluyendo una frase anterior como contexto. Las frases provienen de los splits dev y train de FLEURS (`google/fleurs`), que no comparten frases con el split de test usado para las puntuaciones. La imatrix cubre las 20 direcciones entre los cinco idiomas, con el ruso ponderado al doble. El autor indica que la imatrix no aporto una mejora medible respecto a los ficheros oficiales de PFN en estos idiomas.
 
 ## Capacidades
 
-- Traduccion automatica entre los cinco idiomas soportados (fr, en, ru, es, de), en las 20 direcciones posibles.
-- Traduccion con contexto conversacional: los prompts pueden incluir una frase previa como referencia, lo que permite coherencia en dialogos multi-turno.
-- Formato de prompt especifico PFML3, propio de la familia PLaMo.
-- Ejecucion en llama.cpp, lo que habilita inferencia en CPU y en dispositivos con recursos limitados.
-- Compatible con endpoints (tag endpoints_compatible), lo que sugiere integracion con infraestructuras de servicio estandar.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Traduccion automatica entre las 20 direcciones posibles de frances, ingles, ruso, espanol y aleman.
+- Traduccion con contexto: aproximadamente el 30% de los prompts de calibracion incluian una frase previa como contexto, lo que sugiere soporte para traduccion contextual multi-frase.
+- Formato de prompt PFML3 (formato propio de PLaMo para instrucciones de traduccion).
+- Ejecucion en llama.cpp, compatible con endpoints y despliegue local.
+- Conversacional (tag `conversational` en el repositorio).
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento explicito en la informacion disponible.
 
 ## Casos de uso
 
-- Interpretacion de voz offline en telefonos: es el proposito original de Tolka. El modelo traduce en tiempo real entre los cinco idiomas sin conexion, gracias a su tamano reducido (1,1-1,4 GB cuantizado) y a la imatrix calibrada sobre los prompts reales de la aplicacion.
-- Traduccion de conversaciones multi-turno: al aceptar una frase previa como contexto, mantiene coherencia en dialogos, util para chats de soporte o mensajeria entre hablantes de distintos idiomas.
-- Traduccion embebida en aplicaciones de escritorio: con llama.cpp y un GGUF Q3_K_M de 1,4 GB, cabe en equipos sin GPU dedicada y permite traduccion local sin enviar datos a la nube.
-- Procesamiento por lotes de documentos multilingues: para traduccion de correos, notas o textos cortos entre los cinco idiomas, con throughput aceptable en CPU.
-- Prototipado de pipelines de traduccion: al estar en formato GGUF y ser compatible con endpoints, sirve para validar arquitecturas de servicio antes de escalar a modelos mayores.
-- Traduccion en entornos con requisitos de privacidad: al ejecutarse localmente, evita la exposicion de contenido sensible a servicios externos, adecuado para sectores regulados.
+- Interpretacion de voz offline en telefonos: es el caso de uso original de Tolka, para el que se generaron estas cuantizaciones. El modelo traduce entre los cinco idiomas en el dispositivo sin conexion, gracias al tamano reducido de los ficheros Q2_K (1226 MB) y Q3_K_M (1496 MB).
+- Traduccion de documentos y textos en produccion con llama.cpp: las cuantizaciones Q4_0-imat ofrecen la mayor calidad (chrF 61,7 en fr/en/ru, COMET 88,0) con 1699 MB, adecuadas para pipelines de traduccion por lotes.
+- Traduccion en tiempo real de subtitulos o transcripciones: el modelo soporta contexto de frase anterior, lo que permite mantener coherencia en traducciones consecutivas de audio o video.
+- Aplicaciones de mensajeria multilingue: integracion en clientes de chat que necesiten traducir mensajes entre frances, ingles, ruso, espanol y aleman de forma local, sin enviar datos a servidores externos.
+- Despliegue en dispositivos de recursos limitados (Raspberry Pi, moviles de gama media): las cuantizaciones Q2_K y Q3_K_M reducen el modelo a 1,2-1,5 GB, viables en hardware con poca memoria.
+- Traduccion especializada en ruso: la imatrix pondera el ruso al doble, lo que puede ser relevante para aplicaciones centradas en ese idioma dentro del conjunto soportado.
+- Prototipado e investigacion en traduccion automatica: el formato GGUF y la imatrix publicada permiten reproducir y comparar cuantizaciones con llama.cpp.
 
 ## Benchmarks y rendimiento
 
-Las puntuaciones publicadas son chrF sobre 50 frases del split de test de FLEURS, con la misma herramienta y frases que el README de Tolka (tools/eval). Las cifras son la media sobre seis direcciones entre frances, ingles y ruso, seis con espanol y ocho con aleman. Diferencias por debajo de medio punto se consideran ruido.
+Las puntuaciones son chrF sobre 50 frases del test set de FLEURS, con la misma herramienta y frases que el README de Tolka (`tools/eval`). Las cifras son la media sobre las seis direcciones entre frances, ingles y ruso, las seis con espanol y las ocho con aleman. Menos de medio punto se considera ruido. COMET es wmt22-comet-da multiplicado por 100 sobre las mismas salidas.
 
-| Fichero | fr/en/ru | es | de | Tamano |
-|---|---|---|---|---|
-| pfnet Q3_K_M | 61,5 | 55,6 | 59,5 | 1496 MB |
-| esta Q3_K_M-imat | 61,8 | 55,5 | 59,3 | 1427 MB |
-| pfnet Q2_K | 61,1 | 54,6 | 58,9 | 1226 MB |
-| esta Q2_K-imat | 61,1 | 55,0 | 58,8 | 1169 MB |
+| Fichero | fr/en/ru (chrF) | es (chrF) | de (chrF) | COMET fr/en/ru | Tamano |
+|---|---|---|---|---|---|
+| pfnet Q4_0 | 61,7 | 55,5 | 59,4 | 88,0 | 1700 MB |
+| este Q4_0-imat | 61,7 | 55,6 | 59,3 | 88,0 | 1699 MB |
+| pfnet Q3_K_M | 61,5 | 55,6 | 59,5 | 87,9 | 1496 MB |
+| este Q3_K_M-imat | 61,8 | 55,5 | 59,3 | 87,8 | 1496 MB |
+| pfnet Q2_K | 61,1 | 54,6 | 58,9 | 87,2 | 1226 MB |
+| este Q2_K-imat | 61,1 | 55,0 | 58,8 | 87,3 | 1226 MB |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, lo cual es coherente con un modelo especializado exclusivamente en traduccion.
+No se han publicado en la informacion disponible resultados de benchmarks estandar como MMLU, HumanEval o GSM8K, ya que el modelo esta especializado en traduccion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,2 GB para Q2_K-imat y 1,5 GB para Q3_K_M-imat, incluyendo overhead del runtime.
-- GPU recomendadas: cualquier GPU consumer con 2 GB o mas de VRAM (GTX 1050 Ti, RTX 3050, RTX 4060, etc.); tambien funciona en CPU pura.
-- Cabe holgadamente en GPU consumer y en telefonos de gama media-alta, que es su destino original.
-- Opciones de despliegue: llama.cpp (version b12387 o superior recomendada), y por extension Ollama u otros frontends basados en llama.cpp. No se documenta soporte para vLLM o TGI en formato GGUF.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 1,2 GB para Q2_K, 1,5 GB para Q3_K_M y 1,7 GB para Q4_0, mas el overhead de llama.cpp y el contexto.
+- GPU recomendadas: cualquier GPU con al menos 2-3 GB de VRAM libre; el modelo cabe holgadamente en RTX 3060, RTX 4060, RTX 4090, A100 y H100.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna e incluso en iGPU con memoria compartida suficiente.
+- Despliegue: llama.cpp (version b12387 o compatible), con soporte de endpoints; tambien puede ejecutarse en CPU.
+- Latencia y throughput: no se publican cifras de latencia ni throughput en la informacion disponible. El caso de uso original (Tolka) es interpretacion de voz en telefonos, lo que sugiere viabilidad en tiempo real en moviles, pero no se aportan mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| plamo-3-translate-2b (GGUF oficial PFN) | 2,9 mil M | No disponible | fr, en, ru, es, de | PLaMo Community License | GGUF |
-| esta cuantizacion (jjerphan) | 2,9 mil M | No disponible | fr, en, ru, es, de | PLaMo Community License | GGUF con imatrix |
-| Modelos de traduccion dedicados de 2-3 mil M (p. ej. NLLB-200 distilled) | Variable | Variable | Hasta 200 idiomas | CC-BY-NC u otras | Safetensors, GGUF via conversion |
+| Modelo | Parametros | Idiomas | Contexto | Licencia | Formato | Calidad (chrF fr/en/ru) |
+|---|---|---|---|---|---|---|
+| plamo-3-translate-2b (Q4_0-imat, esta ficha) | 2,88 B | fr, en, ru, es, de | no disponible | PLaMo Community License | GGUF | 61,7 |
+| plamo-3-translate-2b (Q4_0 oficial PFN) | 2,88 B | fr, en, ru, es, de | no disponible | PLaMo Community License | GGUF | 61,7 |
+| plamo-3-translate-2b (Q2_K-imat) | 2,88 B | fr, en, ru, es, de | no disponible | PLaMo Community License | GGUF | 61,1 |
 
-La comparativa directa mas relevante es con los GGUF oficiales de PFN: esta version ofrece ficheros entre un 4 y un 5% mas pequenos con puntuaciones chrF equivalentes dentro del margen de ruido. Frente a alternativas multilingues de mayor cobertura como NLLB, este modelo cubre solo cinco idiomas pero esta optimizado para ellos con contexto conversacional. No se dispone de datos de rendimiento de otros modelos comparables en la informacion proporcionada.
+No se dispone en la informacion proporcionada de datos sobre otros modelos de traduccion comparables (por ejemplo, NLLB, M2M-100 o Seamless) que permitan una comparativa cruzada con cifras verificadas. La comparativa se limita a las variantes del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados, pero al entrenarse sobre FLEURS y datos no especificados, puede heredar sesgos de dichos corpus.
-- Riesgo de alucinacion: en traduccion, el riesgo se manifiesta como omisiones, adiciones o traducciones inventadas, especialmente en frases largas o idiomas con menos representacion (ruso ponderado al doble en la calibracion sugiere menor calidad base).
-- Limitaciones de contexto: la longitud de contexto no esta documentada; los prompts de calibracion usan 512 tokens, lo que sugiere un contexto moderado.
-- Restricciones de licencia: la PLaMo Community License es gratuita para uso personal y no comercial; el uso comercial requiere consultar los terminos en el enlace de licencia.
-- La cuantizacion Q2_K puede degradar la calidad en frases fuera de la distribucion de calibracion (los prompts de Tolka); para otros dominios conviene validar con Q3_K_M o superior.
-- El modelo esta especializado exclusivamente en traduccion; no es adecuado para generacion libre, codigo ni razonamiento general.
-- Solo cubre cinco idiomas; no soporta otras lenguas.
+- Licencia PLaMo Community License: gratuita para uso personal y no comercial; el uso comercial requiere consultar los terminos de la licencia en el enlace del repositorio.
+- Cobertura limitada a cinco idiomas (fr, en, ru, es, de); no soporta otros idiomas.
+- La imatrix no aporto mejora medible sobre los ficheros oficiales de PFN en estos idiomas, segun el propio autor; la ventaja practica es la disponibilidad de cuantizaciones con la imatrix publicada y el proceso reproducible.
+- Riesgo de alucinacion y errores de traduccion inherente a modelos de este tamano; las puntuaciones chrF en espanol (55,5-55,6) y aleman (58,8-59,5) son inferiores a las de fr/en/ru (61,1-61,8).
+- Las puntuaciones se basan en 50 frases de FLEURS; no constituyen una evaluacion exhaustiva de calidad en dominios especializados.
+- No se documentan sesgos especificos, pero al ser un modelo entrenado sobre datos no detallados en esta ficha, pueden existir sesgos de dominio y de registro.
+- La longitud de contexto nativa no esta documentada; la imatrix se calculo con `-c 512`, lo que no implica que el modelo no soporte contextos mayores.
+- Compatibilidad ligada a llama.cpp b12387 (commit a956a852c); versiones muy distintas pueden requerir ajustes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jjerphan/plamo-3-translate-gguf
+- Repositorio Hugging Face: https://huggingface.co/jjerphan/plamo-3-translate-gguf
 - Modelo base: https://huggingface.co/pfnet/plamo-3-translate-2b
-- GGUF oficiales de PFN: https://huggingface.co/pfnet/plamo-3-translate-2b-GGUF
-- Repositorio de Tolka: https://github.com/jjerphan/tolka
-- Licencia PLaMo Community: https://huggingface.co/jjerphan/plamo-3-translate-gguf/blob/main/LICENSE/en
+- GGUF oficial de PFN: https://huggingface.co/pfnet/plamo-3-translate-2b-GGUF
+- Proyecto Tolka: https://github.com/jjerphan/tolka
+- Licencia: https://huggingface.co/jjerphan/plamo-3-translate-gguf/blob/main/LICENSE/en
 - Dataset FLEURS: https://huggingface.co/datasets/google/fleurs

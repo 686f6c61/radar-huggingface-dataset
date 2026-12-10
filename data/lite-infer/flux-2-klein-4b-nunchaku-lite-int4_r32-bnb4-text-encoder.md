@@ -2,90 +2,90 @@
 
 ## Resumen
 
-El modelo `lite-infer/flux.2-klein-4b-nunchaku-lite-int4_r32-bnb4-text-encoder` es una conversión cuantizada a INT4 del modelo de difusión texto-imagen FLUX.2 Klein 4B de Black Forest Labs, preparada para cargarse directamente con Diffusers mediante una llamada `from_pretrained` sin parcheos de grafo en tiempo de ejecución. La cuantización emplea el método SVDQ (Singular Value Decomposition Quantization) con grupo de 64, rango 32 y 100 objetivos SVDQ, más 3 objetivos AWQ W4A16; el codificador de texto se cuantiza aparte con BitsAndBytes 4-bit NF4. El resultado es un modelo que consume aproximadamente la mitad de VRAM que la versión densa bf16 (9.96 GiB frente a 19.89 GiB) a costa de una latencia mayor en GPUs Blackwell, aunque es la opción recomendada para GPUs Turing, Ampere y Ada donde NVFP4 no está disponible.
+Este repositorio contiene una conversión cuantizada del modelo de generación de imágenes FLUX.2-klein-4B de Black Forest Labs, publicada por el usuario lite-infer. Se trata de un checkpoint cargable directamente con Diffusers que aplica cuantización INT4 mediante SVDQ (descomposición en valores singulares con cuantización) sobre el transformer, más un codificador de texto en 4 bits NF4 vía BitsAndBytes. El objetivo es reducir drásticamente los requisitos de memoria frente al modelo denso en bf16, manteniendo una calidad de imagen cercana.
 
-El modelo está diseñado para entornos de producción con recursos de memoria limitados, manteniendo una calidad de imagen razonable (MAE 55.52, RMSE 72.18 frente a la referencia densa). Se distribuye bajo licencia Apache 2.0 y requiere el paquete `kernels` de Hugging Face y una versión de Diffusers que soporte el cuantizador `nunchaku_lite`.
+El modelo resuelve un problema práctico: el FLUX.2-klein-4B original en bf16 ocupa cerca de 20 GiB de VRAM en inferencia, lo que lo excluye de muchas GPUs de consumo. Esta build lo reduce a unos 10 GiB, a costa de aumentar la latencia en GPUs Blackwell que disponen de tensor cores FP4 nativos. Está pensada específicamente para hardware Turing, Ampere y Ada, donde el formato NVFP4 alternativo no puede ejecutarse.
+
+La relevancia actual radica en que permite desplegar un modelo de difusión de última generación en GPUs de gama media-alta con 12-16 GB, sin necesidad de parches de grafo en tiempo de ejecución ni paquetes adicionales más allá del kernel remoto de Hugging Face. El repositorio tiene 5,2 GB y registra un volumen de descargas todavía bajo (29), lo que sugiere una adopción incipiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusión (FLUX.2 Klein 4B) con cuantización SVDQ INT4 |
-| Parametros totales | 2.022.084.096 (transformer cuantizado, según safetensors; el modelo base declara 4B) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
+| Arquitectura | Transformer de difusión (FLUX.2-klein) con cuantización SVDQ INT4 en el transformer y codificador de texto NF4 |
+| Parametros totales | 2.022.084.096 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT4 SVDQ (transformer), NF4 (text encoder) |
-| Idiomas soportados | no disponibles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (con Diffusers) |
+| Tipos de cuantizacion | INT4 SVDQ (group size 64, rank 32, 100 objetivos SVDQ, 3 objetivos AWQ W4A16); text encoder BitsAndBytes 4-bit NF4 con cómputo bf16; seis lineales externos en bf16 |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (Diffusers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversión cuantizada del checkpoint `black-forest-labs/FLUX.2-klein-4B`, un modelo de difusión texto-imagen basado en un transformer (probablemente DiT). La cuantización se realizó con la herramienta `diffuse-compressor` y sigue el esquema `nunchaku_lite`: INT4 SVDQ con grupo de 64, rango 32, 100 objetivos SVDQ y 3 objetivos AWQ W4A16. Seis capas lineales externas (embedders, `norm_out.linear`, `proj_out`) se mantienen en bf16, mientras que el codificador de texto se cuantiza con BitsAndBytes 4-bit NF4 con cómputo en bf16. Las proyecciones QKV no están fusionadas, lo que permite la carga a través del grafo estándar de Diffusers a costa de algo de velocidad. La calibración se realizó sobre 128 prompts con 4 pasos de inferencia a resolución 1024×1024. No se proporcionan detalles sobre el entrenamiento original del modelo base.
+El modelo base es FLUX.2-klein-4B, un transformer de difusión para texto-a-imagen. Sobre él se aplica una cuantización post-entrenamiento con la herramienta diffuse-compressor, que combina SVDQ (aproximación de bajo rango con cuantización de los factores) y AWQ para las capas lineales. Concretamente, el transformer usa `quant_method: nunchaku_lite`, con grupo de 64, rango 32 y 100 objetivos SVDQ, más 3 objetivos AWQ W4A16. Las proyecciones QKV no están fusionadas, lo que sacrifica velocidad a cambio de cargarse a través del grafo estándar de Diffusers.
+
+La calibración se realizó con 128 prompts a 4 pasos y resolución 1024x1024. Seis lineales externos (embedders, `norm_out.linear` y `proj_out`) permanecen en bf16 para preservar estabilidad numérica, y el codificador de texto se cuantiza a 4 bits NF4 con cómputo en bf16. No se documenta en la información disponible el proceso de entrenamiento original del modelo base (número de tokens, composición del dataset, RLHF/DPO).
 
 ## Capacidades
 
-- Generación de imágenes a partir de descripciones textuales con alta fidelidad y detalle.
-- Soporte de múltiples pasos de inferencia (típicamente 4) y ajuste de guidance scale.
-- Resolución de salida configurable, con ejemplo a 1024×1024.
-- Compatible con el pipeline `Flux2KleinPipeline` de Diffusers.
-- Cuantización INT4 que reduce el consumo de VRAM a aproximadamente la mitad respecto a la versión densa bf16.
-- No se documentan capacidades de tool calling, agentes ni razonamiento multimodal más allá de texto-imagen.
+- Generación de imágenes texto-a-imagen a 1024x1024 con 4 pasos de inferencia y `guidance_scale` de 1.0.
+- Carga directa mediante `Flux2KleinPipeline.from_pretrained` sin parches de grafo en tiempo de ejecución.
+- Compatibilidad con el ecosistema Diffusers y con el paquete `kernels` de Hugging Face para el kernel remoto.
+- Cuantización híbrida: transformer INT4 SVDQ más codificador de texto NF4, lo que reduce el espacio en disco y en VRAM.
+- No se documentan en la información disponible capacidades de tool calling, agentes, visión de entrada, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Generación de imágenes para prototipado rápido en diseño gráfico: el modelo permite crear ilustraciones conceptuales a partir de prompts en pocos segundos (4.93 s en RTX PRO 4000), ideal para iterar ideas en entornos de diseño.
-- Producción de contenido visual en entornos con GPU de gama media: al requerir solo 9.96 GiB de VRAM, puede ejecutarse en tarjetas como RTX 3060 o RTX 4060, facilitando la generación de imágenes en estudios pequeños sin hardware de alta gama.
-- Integración en pipelines de generación masiva de imágenes: su baja huella de memoria permite desplegar múltiples instancias en una misma GPU para procesar lotes de prompts en paralelo.
-- Generación de imágenes para documentación técnica o material educativo: la calidad visual (MAE 55.52 respecto a la referencia) es suficiente para ilustraciones explicativas en manuales o presentaciones.
-- Adaptación a flujos de trabajo con Diffusers: al cargarse con `from_pretrained` estándar, se integra fácilmente en proyectos existentes que ya usan Diffusers, sin necesidad de modificar el código de inferencia.
-- Despliegue en entornos de inferencia con restricciones de memoria, como contenedores en la nube con límites de VRAM, donde la versión bf16 no cabría.
+- Generación de ilustraciones en estaciones de trabajo con GPU de 12-16 GB: al reducir el pico de VRAM a unos 10 GiB, permite ejecutar FLUX.2-klein-4B en tarjetas como RTX 4070 Ti o RTX 4080 sin offload a CPU.
+- Prototipado rápido de pipelines de imagen en portátiles con GPU Turing o Ampere: la carga vía `from_pretrained` estándar evita configurar parches de grafo y facilita la integración en notebooks.
+- Servicios de generación de imágenes por lotes en GPUs Ada (L4, L40S): al ser INT4 el formato adecuado para estas arquitecturas, se obtiene el máximo aprovechamiento del hardware sin recurrir a NVFP4.
+- Pruebas A/B de calidad frente al modelo denso: el repositorio incluye una comparación de salidas con MAE de 55,52 y RMSE de 72,18, útil para validar si la pérdida de fidelidad es aceptable en un flujo creativo.
+- Generación de assets para videojuegos o marketing en entornos con presupuesto de VRAM ajustado: los 4 pasos de inferencia reducen el coste por imagen frente a schedulers de 20-50 pasos.
+- Investigación en cuantización de modelos de difusión: sirve como referencia reproducible de SVDQ con rango 32 y grupo 64 sobre un transformer de 2.000 millones de parámetros.
 
 ## Benchmarks y rendimiento
 
-La model card del autor proporciona mediciones de latencia y VRAM en una NVIDIA RTX PRO 4000 Blackwell, con una ejecución de calentamiento y tres mediciones, todo residente en GPU sin offload. La latencia cubre la llamada completa al pipeline.
+| Checkpoint | Latencia | VRAM maxima |
+|---|---:|---:|
+| Este repo (Nunchaku Lite INT4 r32 + BNB4 text encoder) | 4,93 s (desv. 0,02 s) | 9,96 GiB |
+| Nunchaku Lite NVFP4 r32 + BNB4 text encoder | 1,52 s (desv. 0,00 s) | 10,07 GiB |
+| FLUX.2 Klein 4B denso bf16 | 2,31 s (desv. 0,01 s) | 19,89 GiB |
 
-| Checkpoint | Latencia (s) | VRAM máxima (GiB) |
-| --- | ---: | ---: |
-| Este repo (Nunchaku Lite INT4 r32 + BNB4 text encoder) | 4.93 (stdev 0.02) | 9.96 |
-| Nunchaku Lite NVFP4 r32 + BNB4 text encoder | 1.52 (stdev 0.00) | 10.07 |
-| FLUX.2 Klein 4B denso bf16 | 2.31 (stdev 0.01) | 19.89 |
-
-Además, se reportan métricas de error píxel a píxel frente a la referencia densa: MAE 55.52 y RMSE 72.18 (frente a 52.94 y 69.64 para la versión NVFP4). No se publican resultados de benchmarks estándar como FID o CLIP score.
+Medido en NVIDIA RTX PRO 4000 Blackwell, con un calentamiento y tres ejecuciones medidas, todo residente en GPU sin offload. La latencia cubre la llamada completa al pipeline y la VRAM es el pico de uso del dispositivo. La comparación de salidas frente al denso arroja MAE de 55,52 y RMSE de 72,18 (frente a 52,94 y 69,64 del build NVFP4).
 
 ## Requisitos de hardware
 
-- VRAM estimada: 9.96 GiB en pico para el pipeline completo (con text encoder NF4 incluido).
-- GPU recomendadas: NVIDIA Turing o más nueva (GTX 16xx, RTX 20xx, 30xx, 40xx, 50xx); no soporta Hopper (H100).
-- En Blackwell se prefiere la versión NVFP4 por su menor latencia, pero INT4 es la única opción para Turing, Ampere y Ada.
-- Despliegue con Diffusers: requiere el paquete `kernels` de Hugging Face y la variable de entorno `DIFFUSERS_TRUST_REMOTE_KERNELS=true`.
-- Latencia medida: 4.93 s en RTX PRO 4000 Blackwell a 1024×1024 con 4 pasos; en GPUs más antiguas puede ser mayor.
-- No se documentan opciones de despliegue con vLLM, llama.cpp u Ollama; el modelo está orientado a Diffusers.
+- VRAM estimada para inferencia: aproximadamente 9,96 GiB de pico con el pipeline completo residente en GPU.
+- GPU recomendadas: NVIDIA RTX PRO 4000 Blackwell (medición oficial), RTX 4080/4090, L4, L40S, A10, A100. Requiere Turing o superior.
+- Hopper no está soportado según la model card.
+- Cabe en GPUs de consumo con 12 GB o más (RTX 3060 12 GB, RTX 4070, RTX 4080). En tarjetas de 8 GB requeriría offload y no está documentado.
+- Opciones de despliegue: Diffusers con el cuantizador `nunchaku_lite`, paquete `kernels` de Hugging Face y la variable `DIFFUSERS_TRUST_REMOTE_KERNELS=true`.
+- Latencia: 4,93 s por imagen a 1024x1024 y 4 pasos en RTX PRO 4000 Blackwell. En GPUs Ada o Ampere la latencia no está documentada y probablemente sea mayor.
 
 ## Comparativa con modelos similares
 
-La comparación directa se realiza con las otras dos variantes del mismo modelo base, publicadas por el mismo autor.
+| Modelo | Parametros | VRAM pico | Latencia (4 pasos, 1024x1024) | Licencia | Formato |
+|---|---:|---:|---:|---|---|
+| Este repo (INT4 r32 + BNB4) | 2,02 B | 9,96 GiB | 4,93 s | apache-2.0 | safetensors |
+| Nunchaku Lite NVFP4 r32 + BNB4 | no disponible | 10,07 GiB | 1,52 s | apache-2.0 | safetensors |
+| FLUX.2 Klein 4B denso bf16 | no disponible | 19,89 GiB | 2,31 s | apache-2.0 | safetensors |
 
-| Modelo | Cuantización | VRAM (GiB) | Latencia (s) | MAE/RMSE | Licencia |
-| --- | --- | ---: | ---: | --- | --- |
-| Este repo | INT4 SVDQ r32 + BNB4 | 9.96 | 4.93 | 55.52 / 72.18 | Apache 2.0 |
-| Nunchaku Lite NVFP4 r32 + BNB4 | NVFP4 | 10.07 | 1.52 | 52.94 / 69.64 | Apache 2.0 |
-| FLUX.2 Klein 4B denso bf16 | bf16 | 19.89 | 2.31 | referencia | Apache 2.0 |
-
-No se dispone de comparativas con otros modelos de difusión cuantizados (p. ej., SDXL cuantizado) en la información proporcionada.
+No se dispone en la información proporcionada de comparaciones con otros modelos de la misma categoría (por ejemplo, versiones cuantizadas de FLUX.1 o de modelos de difusión alternativos).
 
 ## Limitaciones y advertencias
 
-- La cuantización INT4 introduce una pérdida de calidad medible (MAE 55.52 frente a la referencia), perceptible en detalles finos o texturas.
-- La latencia es 2.13 veces mayor que la versión bf16 en GPUs Blackwell debido a la falta de soporte nativo de FP4; en otras arquitecturas puede ser comparable o mejor.
-- No soporta GPUs Hopper (H100), lo que limita su uso en centros de datos con hardware reciente.
-- Requiere dependencias adicionales (paquete `kernels` de Hugging Face) y una versión específica de Diffusers con soporte para `nunchaku_lite`; la carga fallará sin ellas.
-- El codificador de texto cuantizado a NF4 puede degradar la comprensión de prompts complejos o poco comunes.
-- No se especifican sesgos del modelo base ni riesgos de alucinación visual; se recomienda revisar la documentación de FLUX.2 Klein 4B.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base de Black Forest Labs puede tener términos adicionales; verificar.
+- La latencia es 2,13 veces superior a la del modelo denso en Blackwell, porque ese hardware tiene tensor cores FP4 que solo aprovecha el build NVFP4. En Blackwell conviene usar la variante NVFP4.
+- No soporta Hopper; requiere Turing o superior y descarta explícitamente esta arquitectura.
+- Las proyecciones QKV no están fusionadas, lo que penaliza la velocidad frente a otras builds.
+- La fidelidad de imagen no es idéntica al denso: MAE de 55,52 y RMSE de 72,18 frente a la referencia bf16.
+- Requiere el paquete `kernels` y una build de Diffusers con el cuantizador `nunchaku_lite`, además de `DIFFUSERS_TRUST_REMOTE_KERNELS=true`, lo que implica ejecutar código remoto.
+- No se documentan sesgos, idiomas soportados ni riesgos específicos de alucinación visual en la información disponible.
+- La licencia apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base FLUX.2-klein-4B de Black Forest Labs.
+- El volumen de descargas (29) y la ausencia de likes sugieren poca validación comunitaria; conviene evaluar la calidad en el caso de uso concreto antes de producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/lite-infer/flux.2-klein-4b-nunchaku-lite-int4_r32-bnb4-text-encoder
+- Repositorio en Hugging Face: https://huggingface.co/lite-infer/flux.2-klein-4b-nunchaku-lite-int4_r32-bnb4-text-encoder
 - Modelo base: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
-- Herramienta de cuantización: https://github.com/rootonchair/diffuse-compressor
+- Herramienta de cuantización diffuse-compressor: https://github.com/rootonchair/diffuse-compressor

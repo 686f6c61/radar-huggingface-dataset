@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "知乎 - 有问题，就会有答案",
-      "url": "https://www.zhihu.com/",
-      "snippet": "知乎，中文互联网高质量的问答社区和创作者聚集的原创内容平台，于 2011 年 1 月正式上线，以「让人们更好的分享知识、经验和见 …"
-    },
-    {
-      "title": "OneScience-Group (OneScience) - Hugging Face",
-      "url": "https://huggingface.co/OneScience-Group",
-      "snippet": "OneScience is a one-click, end-to-end, natural language-based scientific model construction platform designed for researchers in the AI4S field. Researchers can efficiently complete the entire workflow, including engineering planning, data preprocessing, professional code generation, and HPC software library calls, simply through natural language interaction, significantly lowering the ..."
-    },
-    {
-      "title": "百度知道 - 全球领先中文互动问答平台",
-      "url": "https://zhidao.baidu.com/",
-      "snippet": "百度知道是全球领先的中文问答互动平台，每天为数亿网民答疑解惑。百度知道通过AI技术实现智能检索和智能推荐，让您的每个疑问 …"
-    },
-    {
-      "title": "Models – Hugging Face",
-      "url": "https://huggingface.co/models?other=cesm_seasonal_ml",
-      "snippet": "1 Base only Inference AvailableInference Edit filters Sort: Trending Active filters: cesm_seasonal_ml Clear all"
-    },
-    {
-      "title": "Word里面的波浪号（~）如何打到中间？_百度知道",
-      "url": "https://zhidao.baidu.com/question/508412334767396644.html",
-      "snippet": "Aug 27, 2024 · Word里面的波浪号（~）如何打到中间？Word里面的波浪号打到中间，可以通过以下几种方法实现：方法一：使用全 …"
-    }
-  ]
+  "sources": []
 }

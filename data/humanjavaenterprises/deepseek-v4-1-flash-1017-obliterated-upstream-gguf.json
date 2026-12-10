@@ -5,7 +5,7 @@
   "author": "HumanjavaEnterprises",
   "url": "https://huggingface.co/HumanjavaEnterprises/DeepSeek-V4.1-Flash-1017-obliterated-upstream-GGUF",
   "created_at": "2026-11-02T20:42:54.000Z",
-  "updated_at": "2026-11-12T22:33:02.000Z",
+  "updated_at": "2026-12-09T18:10:29.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -27,7 +27,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 2986,
+  "downloads_30d": 3165,
   "trending_score": 0,
   "parameters": 748494643824,
   "parameters_human": "748.49B",

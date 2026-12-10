@@ -2,76 +2,91 @@
 
 ## Resumen
 
-PrismCode-8B-i1-GGUF es una cuantización en formato GGUF del modelo PrismCode-8B, desarrollada por mradermacher mediante el método i1 (quantización con pesos imatrix). El modelo base, PrismCode-8B, procede del repositorio flintglass/PrismCode-8B y cuenta con 8.190.735.360 parámetros totales según los tensores safetensors del original. Esta ficha describe la versión cuantizada, pensada para inferencia local eficiente en CPU y GPU de consumo.
+PrismCode-8B-i1-GGUF es la version cuantizada en formato GGUF del modelo PrismCode-8B, desarrollado originalmente por flintglass y cuantizado por mradermacher. Se trata de un modelo de lenguaje especializado en generacion de codigo, con especial enfasis en Python, construido sobre la arquitectura Qwen3 y afinado mediante tecnicas de RLVR (Reinforcement Learning with Verifiable Rewards) y GRPO (Group Relative Policy Optimization) sobre el corpus PrismCode-Hard-Corpus. El modelo cuenta con 8.190.735.360 parametros y esta publicado bajo licencia Apache 2.0.
 
-La relevancia de esta publicación radica en que empaqueta un modelo de 8B en múltiples niveles de cuantización (desde IQ1_S hasta Q6_K), lo que permite desplegarlo en hardware muy limitado con pérdida controlada de calidad. El uso de cuantización con imatrix (matriz de importancia) busca preservar mejor el comportamiento del modelo original en comparación con cuantizaciones estándar, especialmente en los niveles más agresivos.
+La relevancia de esta ficha radica en que el repositorio ofrece un conjunto amplio de cuantizaciones (desde IQ1_S de 2,2 GB hasta Q6_K de 6,8 GB), lo que permite desplegar un modelo de 8B parametros especializado en codigo en hardware de consumo. El modelo base esta orientado a tareas de programacion, con soporte para Python y entrenamiento mediante refuerzo verificable, lo que lo hace adecuado para asistentes de codigo y pipelines de generacion automatica.
 
-No se dispone de información pública sobre la arquitectura interna del modelo base, sus datos de entrenamiento, idiomas soportados ni licencia en la información proporcionada. El repositorio no registra descargas ni likes en el momento de la consulta, y la model card se limita a metadatos técnicos de la cuantización.
+Esta ficha documenta principalmente la version cuantizada GGUF, que es la que se distribuye en este repositorio. Los detalles sobre la arquitectura interna, el contexto y los datos de entrenamiento del modelo base no estan completamente disponibles en la informacion proporcionada, por lo que se indican como no disponibles cuando corresponde.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base transformer, presumiblemente; no confirmado) |
-| Parámetros totales | 8.190.735.360 |
-| Parámetros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | Transformer (basada en Qwen3, segun tags del repositorio) |
+| Parametros totales | 8.190.735.360 |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, IQ4_NL (small-IQ4_NL) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, IQ4_NL, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (todas con imatrix) |
+| Idiomas soportados | en (ingles) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (cuantizado); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base PrismCode-8B en la documentación proporcionada. El nombre y el tamaño (8B) sugieren un transformer decoder-only de aproximadamente 8.000 millones de parámetros, pero no se confirma en la model card. Tampoco se detallan los datos de entrenamiento, el número de tokens, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO.
+El modelo base PrismCode-8B se construye sobre la arquitectura Qwen3, segun los tags del repositorio, con 8.190.735.360 parametros totales. El entrenamiento incluye una fase de RLVR (Reinforcement Learning with Verifiable Rewards) y GRPO (Group Relative Policy Optimization), tecnicas de aprendizaje por refuerzo que emplean recompensas verificables, lo que resulta especialmente adecuado para tareas de codigo donde la correccion se puede comprobar automaticamente (por ejemplo, mediante tests unitarios o ejecucion). El dataset de entrenamiento es flintglass/PrismCode-Hard-Corpus, orientado a problemas de programacion de dificultad alta.
 
-La innovación técnica documentada corresponde exclusivamente al proceso de cuantización: se trata de cuantizaciones i1 generadas con pesos imatrix (matriz de importancia), una técnica que pondera la importancia de cada peso durante la calibración para minimizar la degradación en niveles bajos de bits. El repositorio incluye 23 variantes de cuantización, desde IQ1_S (la más agresiva) hasta Q6_K (la de mayor fidelidad), lo que permite ajustar el equilibrio entre tamaño y calidad.
+La version aqui documentada es una cuantizacion GGUF generada por mradermacher utilizando cuantizacion con imatrix (importance matrix), que mejora la calidad de las cuantizaciones de baja precision. El repositorio incluye tanto cuantizaciones estaticas (disponibles en un repositorio separado) como cuantizaciones i1 (con imatrix), que suelen ofrecer mejor relacion calidad/tamano que las cuantizaciones estaticas equivalentes. No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron fases de RLHF o DPO adicionales.
 
 ## Capacidades
 
-- Generación de texto conversacional: la etiqueta "conversational" del repositorio indica uso previsto para diálogo.
-- Generación de código: el nombre "PrismCode" sugiere especialización en código, aunque no se confirma en la información disponible.
-- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" indica que puede servirse mediante infraestructura compatible con la API de Hugging Face.
-- Inferencia local en CPU y GPU mediante el formato GGUF.
-- No se dispone de información sobre tool calling, function calling, capacidades de agente, multilingüismo, visión, audio ni modo de razonamiento extendido.
+- Generacion de codigo, con especial enfasis en Python (segun los tags del repositorio).
+- Razonamiento orientado a programacion y resolucion de problemas de codigo de dificultad alta (entrenado sobre PrismCode-Hard-Corpus).
+- Entrenamiento mediante RLVR y GRPO, lo que sugiere capacidad para tareas con verificacion automatica de resultados.
+- Soporte de conversacion multi-turno (tag "conversational" en el repositorio).
+- Compatibilidad con endpoints (tag "endpoints_compatible").
+- Capacidades multilingues limitadas al ingles (idioma declarado: en).
+- No se dispone de informacion sobre soporte de tool calling, function calling, agentes, vision, audio ni modo thinking en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistencia de código en local: desplegar la variante Q4_K_M o Q5_K_M en una estación de trabajo para autocompletado y generación de fragmentos de código sin conexión a servicios externos, gracias al formato GGUF y su compatibilidad con llama.cpp y Ollama.
-- Prototipado en hardware de consumo: usar las variantes IQ2 o Q3 en equipos con 8-12 GB de RAM o VRAM para experimentar con un modelo de 8B en tareas de generación de texto, ajustando el nivel de cuantización al presupuesto de memoria.
-- Chat conversacional autoalojado: servir el modelo con llama.cpp o Ollama en un servidor modesto para un asistente de diálogo interno, dado el tag conversacional del repositorio.
-- Evaluación comparativa de cuantizaciones: aprovechar las 23 variantes publicadas para medir la degradación de calidad entre IQ1_S y Q6_K en una tarea concreta, útil para investigación sobre cuantización.
-- Integración en pipelines de CI/CD: usar la variante Q4_0 o Q4_K_S como generador de código en pruebas automatizadas o revisión de parches, con despliegue ligero vía endpoints compatibles.
-- Educación e investigación: reproducir experimentos de inferencia en entornos con recursos limitados, dado que el modelo cabe en GPUs de consumo en sus cuantizaciones más pequeñas.
+- Asistente de programacion en Python: el modelo esta especializado en codigo Python y puede integrarse en editores o IDEs para autocompletado, generacion de funciones y explicacion de codigo, aprovechando su entrenamiento en problemas de dificultad alta.
+- Generacion de codigo en pipelines de CI/CD: dado su entrenamiento con recompensas verificables (RLVR), puede emplearse para generar parches o tests que se validen automaticamente en integracion continua.
+- Resolucion de problemas de programacion competitiva: el corpus de entrenamiento (PrismCode-Hard-Corpus) y el uso de GRPO lo orientan a problemas de alta dificultad, adecuado para plataformas de evaluacion tipo EvalPlus.
+- Despliegue en hardware de consumo: las cuantizaciones desde IQ1_S (2,2 GB) hasta Q6_K (6,8 GB) permiten ejecutar el modelo en GPUs de consumo o incluso en CPU con llama.cpp, facilitando prototipado local.
+- Educacion y tutoria de codigo: el modelo puede explicar soluciones y guiar a estudiantes en problemas de programacion, con la ventaja de ejecutarse localmente y sin dependencia de APIs externas.
+- Evaluacion de modelos de codigo: al estar disponible en multiples cuantizaciones, sirve como referencia para comparar el impacto de la cuantizacion en la calidad de generacion de codigo en entornos de investigacion.
+- Integracion en herramientas de desarrollo con endpoints compatibles: el tag "endpoints_compatible" sugiere que puede servirse mediante APIs compatibles con OpenAI, facilitando su integracion en herramientas existentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 1,5-2 GB para IQ1_S, 2,5-3 GB para IQ2, 3,5-4,5 GB para Q3, 4,5-5,5 GB para Q4, 5,5-6,5 GB para Q5 y 6,5-7,5 GB para Q6_K (estimaciones a partir del tamaño del repo de 7,2 GB y del número de parámetros; no confirmadas por el autor).
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 24 GB para las variantes altas; GPUs con 8 GB o menos pueden alojar IQ2/IQ3.
-- Cabe en GPU de consumo: sí, en la mayoría de variantes; las cuantizaciones Q4 y superiores requieren al menos 6-8 GB de VRAM.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; el tag "endpoints_compatible" sugiere despliegue vía Hugging Face Endpoints.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia segun cuantizacion: desde aproximadamente 2,2 GB (IQ1_S) hasta 6,8 GB (Q6_K), mas el overhead de contexto y del runtime.
+- GPU recomendadas: no especificadas en la informacion disponible; por tamano, una RTX 3060 de 12 GB o superior puede alojar las cuantizaciones Q4_K_M y Q5_K_M con contexto moderado. Para Q6_K se recomienda 8 GB o mas de VRAM.
+- Cabe en GPU de consumo: si, practicamente todas las cuantizaciones caben en GPUs de consumo con 8 GB o mas de VRAM; las cuantizaciones mas bajas (IQ1_S a IQ3) pueden ejecutarse incluso en GPUs de 4-6 GB o en CPU.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el tag "endpoints_compatible" sugiere soporte para servidores de inferencia con API compatible.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de información sobre el modelo base ni de alternativas comparables en la documentación proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| PrismCode-8B (este, cuantizado) | 8,19B | no disponible | Apache 2.0 | GGUF | Especializado en codigo Python, RLVR/GRPO |
+| Qwen3-8B (base arquitectonica) | ~8B | no disponible | Apache 2.0 | safetensors/GGUF | Modelo generalista sobre el que se construye |
+| Otros modelos de codigo 7-8B | no disponible | no disponible | variable | variable | No se dispone de datos comparativos en la informacion |
+
+No se dispone de datos de benchmarks que permitan una comparacion cuantitativa con alternativas. La comparativa se limita a caracteristicas estructurales.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede confirmar el uso comercial; es imprescindible verificar la licencia del modelo base flintglass/PrismCode-8B antes de producción.
-- Idiomas no documentados: se desconoce el soporte multilingüe real.
-- Contexto no documentado: no se conoce la ventana de contexto máxima del modelo base.
-- Degradación por cuantización: las variantes IQ1 e IQ2 pueden perder calidad de forma notable; para producción se recomienda Q4_K_M o superior.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; no hay datos de evaluación que lo cuantifiquen.
-- Sesgos: no documentados; al no conocerse el dataset de entrenamiento, no se pueden evaluar sesgos específicos.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, lo que limita la validación comunitaria.
-- Modelo base de origen no verificado: la model card no incluye información sobre el autor original ni sobre el proceso de entrenamiento.
+- El modelo esta declarado unicamente en ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Las cuantizaciones de muy baja precision (IQ1_S, IQ1_M, Q2_K_S, Q2_K) pueden degradar significativamente la calidad de generacion de codigo; el autor las etiqueta como "for the desperate" o "very low quality".
+- Riesgo de alucinacion en la generacion de codigo: como todo modelo de lenguaje, puede producir APIs inexistentes o logica incorrecta; se recomienda validacion automatica (tests) en produccion.
+- No se dispone de informacion sobre sesgos conocidos ni sobre evaluaciones de seguridad.
+- La licencia Apache 2.0 permite uso comercial, pero se debe verificar la licencia del modelo base (flintglass/PrismCode-8B) y de los datos de entrenamiento (PrismCode-Hard-Corpus) antes de un despliegue comercial.
+- La longitud de contexto no esta documentada en la informacion disponible, lo que limita la planificacion de casos de uso con contextos largos.
+- El repositorio tiene un numero muy bajo de likes (1) y fue creado recientemente (diciembre de 2026), por lo que la validacion comunitaria es escasa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/PrismCode-8B-i1-GGUF
+- Repositorio Hugging Face (cuantizado): https://huggingface.co/mradermacher/PrismCode-8B-i1-GGUF
 - Modelo base: https://huggingface.co/flintglass/PrismCode-8B
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/PrismCode-8B-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#PrismCode-8B-i1-GGUF
+- Dataset de entrenamiento: flintglass/PrismCode-Hard-Corpus (referenciado en la model card)
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Analisis de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

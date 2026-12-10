@@ -2,92 +2,98 @@
 
 ## Resumen
 
-K2-Horizon-0.9B-System1-MLX-8bit es una cuantizacion en 8 bits para MLX del modelo K2-Horizon-0.9B-System1, un ajuste fino "System 1" del modelo base IFM/K2-Horizon-0.9B. El autor del build es Lucasgitguy-co, mientras que el modelo original procede del desarrollador IFM. La caracteristica principal es que responde de forma directa, sin generar un bloque largo de razonamiento previo, lo que reduce la latencia en el primer token util y abarata la inferencia en tareas conversacionales.
+K2-Horizon-0.9B-System1-MLX-8bit es una cuantizacion de 8 bits en formato MLX del modelo K2-Horizon-0.9B-System1, un fine-tune "System 1" (sin bloque de razonamiento previo) del modelo base IFM/K2-Horizon-0.9B. Lo publica el usuario Lucasgitguy-co y esta pensado para ejecutarse sobre Apple Silicon mediante la libreria mlx-lm. El modelo responde de forma directa en lugar de generar primero un bloque largo de razonamiento, lo que reduce la latencia percibida en aplicaciones conversacionales.
 
-El modelo tiene una arquitectura de tipo Llama con aproximadamente 1.078 millones de parametros totales (segun los safetensors del repositorio) y un contexto original de 8.000 tokens que se extiende mediante YaRN RoPE con un factor de escala de 16. Esta version esta empaquetada con la libreria mlx-lm y el tipo de modelo `llama`, por lo que esta pensada para ejecutarse en hardware Apple Silicon.
+La arquitectura es de tipo Llama (transformer denso), con 1.078.285.824 parametros reales segun los safetensors del repositorio, y utiliza RoPE con escalado YaRN x16 a partir de un contexto original de 8K tokens. El repositorio ocupa aproximadamente 1,1 GB y se distribuye bajo licencia Apache-2.0.
 
-Es relevante para desarrolladores que quieran desplegar un modelo conversacional pequeno y ligero en Macs, con licencia Apache-2.0 y pesos en safetensors de 8 bits, sin necesidad de infraestructura GPU dedicada. El repositorio ocupa aproximadamente 1,1 GB y acumula 91 descargas en el momento de la consulta.
+Su relevancia practica radica en que ofrece una cuantizacion de 8 bits con una divergencia KL muy baja respecto al modelo BF16 (KLD media de 0,0020 y 98,1% de coincidencia en el token mas probable), lo que la hace adecuada para desplegar el modelo en equipos de consumo Apple con una perdida de calidad minima.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama (modelo `llama` en mlx-lm) |
-| Parametros totales | 1.078.285.824 (segun safetensors) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8K original, extendida con YaRN RoPE x16 |
-| Tipos de cuantizacion | 8-bit MLX (existe tambien una variante 4-bit y quants GGUF dinamicos) |
+| Arquitectura | Transformer tipo Llama (denso), RoPE con YaRN x16 |
+| Parametros totales | 1.078.285.824 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 8K original, extendido mediante YaRN x16 |
+| Tipos de cuantizacion | 8 bits (MLX); existen variantes 4 bits MLX, int8/int4 OpenVINO y GGUF (Q4_K_M estatico y dinamico) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer denso con forma de Llama, segun indica la model card, y se carga en mlx-lm bajo el tipo de modelo `llama`. El contexto original es de 8.000 tokens y se amplia mediante YaRN RoPE con un factor de 16, una tecnica de interpolacion de posiciones que permite extrapolar la ventana de atencion mas alla de la longitud vista en entrenamiento.
+El modelo sigue una arquitectura transformer densa con forma de Llama, lo que permite cargarlo con el tipo de modelo `llama` de mlx-lm. El contexto original es de 8K tokens y se extiende mediante escalado YaRN con factor x16. La variante System 1 es un fine-tune del modelo IFM/K2-Horizon-0.9B orientado a responder de inmediato sin generar primero un bloque de razonamiento extenso; la model card indica que el modo de razonamiento completo se puede reactivar pasando `reasoning_effort="high"` en la plantilla de chat.
 
-El modelo es un ajuste fino "System 1" del modelo base IFM/K2-Horizon-0.9B: responde de inmediato en lugar de escribir primero un bloque de razonamiento largo. La model card indica que el metodo de entrenamiento, los resultados y las limitaciones estan documentados en la tarjeta del modelo principal, y que el repositorio incluye una carpeta `training/` con explicaciones sobre el entrenamiento y como reajustar el modelo. Tambien incluye una carpeta `calibration/` con el conjunto de calibracion, el conjunto de validacion, resultados y comandos para los quants GGUF dinamicos, generados con la herramienta lvw-calibrate. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
-
-Una innovacion practica destacable es la posibilidad de conmutar el modo de razonamiento: pasar `reasoning_effort="high"` en `apply_chat_template` activa el modo de pensamiento completo, mientras que por defecto el modelo responde en modo directo. La model card indica que las respuestas greedy a 5 prompts de prueba coinciden con el modelo bf16, con una deriva leve en la formulacion para el quant de 4 bits.
+No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La model card remite a la tarjeta del modelo base para el metodo y los resultados. La cuantizacion a 8 bits se valido comparando la divergencia KL frente al modelo BF16 sobre un conjunto de texto reservado (`calibration/heldout.txt`), con 32 fragmentos de 512 tokens y puntuando la segunda mitad de cada uno (8.160 tokens en total).
 
 ## Capacidades
 
 - Generacion de texto y conversacion multi-turno mediante plantilla de chat.
-- Respuesta directa en modo "System 1", sin bloque de razonamiento previo.
-- Modo de razonamiento completo conmutable mediante `reasoning_effort="high"`.
-- Razonamiento aritmetico basico (la model card usa como ejemplo "What is 17*23?").
-- Capacidad de ajuste fino posterior: el repositorio incluye material de entrenamiento.
+- Respuesta directa sin bloque de razonamiento (modo System 1), con opcion de activar razonamiento completo mediante `reasoning_effort="high"`.
+- Aritmetica basica y tareas de conocimiento general (la model card incluye el ejemplo "What is 17*23?").
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles; no se especifican idiomas.
-- Vision, audio u otras modalidades: no disponibles (modelo solo de texto).
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita; el modo de razonamiento ampliado sugiere capacidad de cadenas de pensamiento, pero no se documenta.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales: modo thinking opcional mediante etiquetas think gestionadas por la plantilla de chat.
 
 ## Casos de uso
 
-- Asistente conversacional en local para macOS: al estar empaquetado para MLX y ocupar 1,1 GB, se puede cargar en un Mac con Apple Silicon y servir respuestas conversacionales sin conexion, usando la plantilla de chat integrada.
-- Chatbot de baja latencia: el modo System 1 evita el bloque de razonamiento previo, lo que reduce el tiempo hasta la primera respuesta util en aplicaciones interactivas donde la inmediatez importa mas que la profundidad del razonamiento.
-- Clasificacion y respuesta a preguntas cortas: para tareas de extraccion de informacion o respuesta a FAQs donde el contexto cabe en la ventana extendida por YaRN, el modelo ofrece una alternativa ligera.
-- Prototipado rapido de aplicaciones LLM: con `pip install mlx-lm` y una unica llamada a `mlx_lm.generate` se puede integrar en un prototipo sin infraestructura GPU, ideal para validar ideas antes de escalar a modelos mayores.
-- Ajuste fino especifico de dominio: la carpeta `training/` documenta como reajustar el modelo, de modo que equipos con datos propios pueden adaptarlo a su vertical (soporte, documentacion tecnica, etc.) partiendo de una base de 0,9B.
-- Evaluacion comparativa de cuantizaciones: al existir variantes 8-bit y 4-bit MLX y quants GGUF dinamicos, sirve para medir el impacto de la cuantizacion en calidad y latencia antes de elegir el formato de despliegue.
-- Experimentacion con modos de razonamiento: permite comparar en el mismo modelo el comportamiento directo frente al modo de pensamiento completo, util para investigar cuando merece la pena el coste de razonar.
+- Asistente conversacional local en Mac: el modelo se ejecuta con mlx-lm sobre Apple Silicon y responde de forma inmediata al no generar bloque de razonamiento, lo que lo hace adecuado para chat interactivo de baja latencia en un portatil.
+- Clasificacion y respuesta a preguntas sencillas en el dispositivo: con 0,9B parametros y cuantizacion de 8 bits, cabe en memoria unificada modesta y permite procesar consultas sin conexion.
+- Prototipado rapido de aplicaciones LLM: la API de mlx-lm (`load` y `generate`) facilita integrar el modelo en scripts Python para validar prompts y plantillas de chat antes de escalar a modelos mayores.
+- Generacion de texto asistida en editores o herramientas de escritura: la baja divergencia KL respecto a BF16 (0,0020) garantiza que las respuestas mantengan la calidad del modelo original en tareas de redaccion breve.
+- Evaluacion comparativa de tecnicas de cuantizacion: el repositorio incluye conjuntos de calibracion y scripts (`lm_kld.py`, `lvw-calibrate`) utiles para medir el impacto de distintas cuantizaciones en un modelo pequeno.
+- Educacion e investigacion: sirve como ejemplo reproducible de fine-tune System 1 y de cuantizacion MLX 8 bits con metricas de divergencia documentadas, adecuado para practicas y experimentos academicos.
+- Despliegue en entornos con CPU mediante las variantes OpenVINO int8/int4, cuando no hay GPU disponible y se acepta menor throughput (20,8 tok/s en int8 sobre el hardware de referencia).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente menciona una comprobacion cualitativa: las respuestas greedy a 5 prompts de prueba coinciden con el modelo bf16, con una deriva leve en la formulacion para el quant de 4 bits. No se aportan cifras de MMLU, HumanEval, GSM8K ni de throughput o latencia.
+La model card publica metricas de divergencia KL frente al modelo BF16 (commit `ad93c2b`, ejecutado en PyTorch) sobre texto reservado, ademas de velocidad de generacion en un Apple M4 con 16 GB.
+
+| Variante | KLD media | Percentil 99 | Mismo token top | tok/s |
+|---|---:|---:|---:|---:|
+| MLX 8bit (este repo) | 0,0020 | 0,012 | 98,1% | 84,9 |
+| MLX 4bit | 0,1586 | 1,142 | 82,5% | 133,4 |
+| OpenVINO int8 (CPU) | 0,0049 | 0,027 | 96,0% | 20,8 |
+| OpenVINO int4 (CPU) | 0,0929 | 0,726 | 86,1% | 17,4 |
+
+Como referencia, la tabla GGUF medida sobre el mismo texto con llama.cpp reporta Q4_K_M con 0,0802 en modo estatico y 0,0161 en modo dinamico. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al tratarse de un modelo de ~1,08B parametros en 8 bits, el peso ocupa aproximadamente 1,1 GB; la memoria necesaria en inferencia sera algo superior por el contexto y los buffers de atencion, pero cabe holgadamente en equipos con 8 GB de memoria unificada.
-- Hardware objetivo: Apple Silicon (M1, M2, M3, M4 y sucesivos) por el uso de MLX; no esta pensado para GPU NVIDIA.
-- GPU consumer: no aplica en su formato MLX; para GPU NVIDIA habria que recurrir a los quants GGUF dinamicos mencionados en la model card.
-- Opciones de despliegue: `mlx-lm` (libreria nativa de este build); los quants GGUF permiten usar llama.cpp u otros runners compatibles con GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria estimada: el repositorio pesa 1,1 GB; en MLX 8 bits se necesita aproximadamente 1,5-2 GB de memoria unificada para cargar pesos y trabajar con contexto moderado.
+- GPU recomendadas: Apple Silicon (M1, M2, M3, M4) con al menos 8 GB de memoria unificada; las cifras de velocidad se midieron en un M4 con 16 GB.
+- Cabe en GPU de consumo: si, en cualquier Mac con Apple Silicon; no esta pensado para CUDA, ya que el formato es MLX.
+- Opciones de despliegue: mlx-lm (libreria nativa), variantes OpenVINO para CPU y variantes GGUF para llama.cpp/Ollama (repositorios separados del mismo autor).
+- Latencia y throughput: 84,9 tok/s en modo greedy con 128 tokens nuevos en un M4 de 16 GB; la variante 4 bits alcanza 133,4 tok/s a costa de mayor divergencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / runtime | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| K2-Horizon-0.9B-System1-MLX-8bit | ~1,08B | 8K original, YaRN x16 | Apache-2.0 | safetensors MLX | Build 8-bit para Apple Silicon |
-| K2-Horizon-0.9B-System1 (bf16) | ~1,08B | 8K original, YaRN x16 | Apache-2.0 | safetensors | Modelo de referencia sin cuantizar |
-| IFM/K2-Horizon-0.9B | no disponible | no disponible | no disponible | no disponible | Modelo base del que deriva el ajuste System 1 |
+| K2-Horizon-0.9B-System1-MLX-8bit | 1,08B | 8K (YaRN x16) | 8 bits MLX | Apache-2.0 | Hugging Face |
+| K2-Horizon-0.9B-System1 (BF16) | 1,08B | 8K (YaRN x16) | BF16 | Apache-2.0 | Hugging Face |
+| K2-Horizon-0.9B-System1-GGUF | 1,08B | 8K (YaRN x16) | GGUF Q4_K_M | Apache-2.0 | Hugging Face |
+| IFM/K2-Horizon-0.9B (base) | 0,9B | 8K | BF16 | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada, por lo que la comparativa se limita a parametros, contexto, licencia y formato.
+No se dispone de datos de benchmarks de tareas que permitan comparar el rendimiento cualitativo con otras familias de modelos de tamano similar.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; la model card no documenta sesgos especificos.
-- Riesgo de alucinacion: inherente a los modelos de ~1B parametros; el modo System 1, al responder sin razonamiento previo, puede aumentar la probabilidad de errores en tareas que requieren verificacion.
-- Contexto: la ventana original es de 8K tokens; la extension por YaRN x16 es una extrapolacion y puede degradar la calidad en posiciones muy alejadas del rango entrenado.
-- Idiomas: no se especifican los idiomas soportados, por lo que no se debe asumir un buen rendimiento multilingue sin evaluacion previa.
-- Licencia: Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base IFM/K2-Horizon-0.9B antes de redistribuir o desplegar en produccion.
-- Plataforma: este build concreto esta atado a MLX y Apple Silicon; para otros entornos hay que usar los quants GGUF o el modelo bf16 original.
-- Deriva de cuantizacion: la model card advierte de una deriva leve en la formulacion del quant de 4 bits; el 8-bit se valido contra el bf16 en 5 prompts, una muestra reducida.
-- Madurez: el repositorio tiene 91 descargas y 0 likes, y el autor es un particular; no hay garantias de mantenimiento ni de soporte.
+- Al tratarse de un modelo de 0,9B parametros, su capacidad de razonamiento complejo, conocimiento factual y codigo es limitada frente a modelos de mayor escala.
+- Riesgo de alucinacion inherente a los modelos generativos pequenos; no se documentan mitigaciones especificas.
+- El modo System 1 prioriza respuestas rapidas sobre razonamiento profundo; para tareas que requieran cadenas de pensamiento conviene activar `reasoning_effort="high"`.
+- Idiomas soportados no documentados; no hay garantia de calidad en castellano ni en otros idiomas distintos del ingles.
+- La cuantizacion de 8 bits introduce una divergencia pequena pero no nula (KLD 0,0020); la variante de 4 bits diverge de forma notable (KLD 0,1586) y no es recomendable para produccion sensible a la calidad.
+- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; el modelo base procede de IFM y conviene revisar su tarjeta para condiciones adicionales.
+- El formato MLX limita el despliegue a hardware Apple; para otros entornos hay que recurrir a las variantes OpenVINO o GGUF.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Lucasgitguy-co/K2-Horizon-0.9B-System1-MLX-8bit
-- Modelo base del ajuste System 1: https://huggingface.co/Lucasgitguy-co/K2-Horizon-0.9B-System1
-- Modelo original: https://huggingface.co/IFM/K2-Horizon-0.9B
-- Herramienta de calibracion: https://github.com/Gitguy268/lvw-calibrate
-- Libreria mlx-lm: no disponible como enlace en la informacion proporcionada
+- Modelo base System 1 (BF16): https://huggingface.co/Lucasgitguy-co/K2-Horizon-0.9B-System1
+- Modelo original IFM/K2-Horizon-0.9B: https://huggingface.co/IFM/K2-Horizon-0.9B
+- Variante GGUF: https://huggingface.co/Lucasgitguy-co/K2-Horizon-0.9B-System1-GGUF
+- Script de benchmark lm_kld.py: https://github.com/Gitguy268/lvw-clone/tree/main/bench-sweep
+- Herramienta de calibracion lvw-calibrate: https://github.com/Gitguy268/lvw-calibrate

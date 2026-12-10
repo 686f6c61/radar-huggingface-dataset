@@ -2,96 +2,97 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-NVFP4 es una cuantización en formato NVFP4 del modelo multimodal Qwen4-35B-A3B desarrollado por el equipo Qwen (Alibaba). La publica el usuario independiente yasutoshi-lab mediante NVIDIA Model-Optimizer, aplicando precisión de 4 bits normalizada a los pesos de los expertos enrutados del MoE. El resultado es un checkpoint de 65,68 GB que mantiene en BF16 las partes sensibles (atención, expertos compartidos, torre visual, lm_head) para preservar la calidad.
+Qwen4-35B-A3B-NVFP4 es una cuantización en formato NVFP4 del modelo multimodal Qwen4-35B-A3B, desarrollada por el usuario yasutoshi-lab mediante NVIDIA Model-Optimizer. El modelo base, creado por el equipo Qwen de Alibaba, es un modelo de lenguaje causal con codificador de visión que combina una arquitectura híbrida de atención lineal (Gated DeltaNet) y atención dispersa (Qwen Sparse Attention) con una capa de mezcla de expertos (MoE) de 256 expertos.
 
-El modelo base emplea una arquitectura híbrida de atención lineal (Gated DeltaNet) y atención dispersa (Qwen Sparse Attention), con un MoE de 256 expertos (8 enrutados + 1 compartido activos) y embeddings de n-gramas de 10 millones de entradas. Declara un contexto nativo de 1.048.576 tokens, lo que lo sitúa en la categoría de modelos de contexto ultralargo orientados a tareas agénticas de larga duración.
+El modelo base tiene 35B parámetros totales con 3B activos por token, más 20B de embeddings n-gram y 2B de predicción multi-token (MTP), sumando 56.823.261.843 parámetros reales en el checkpoint. Su ventana de contexto nativa alcanza 1.048.576 tokens, lo que lo posiciona en la categoría de modelos de contexto ultralargo con inferencia eficiente.
 
-Es relevante ahora porque demuestra la viabilidad de servir un modelo multimodal de 35B activando solo 3B de parámetros en GPUs con memoria limitada mediante FP4, manteniendo el pipeline image-text-to-text y compatibilidad con vLLM. No obstante, el repositorio tiene cero descargas y cero likes, y no se han publicado benchmarks de la versión cuantizada.
+La relevancia de esta versión NVFP4 reside en que reduce el peso de los pesos del repositorio a 67,40 GB (72,7 GB de repo total), manteniendo en BF16 las capas críticas (atención, expertos compartidos, visión, lm_head y MTP). Está pensada para despliegue en vLLM con decodificación especulativa MTP, lo que la hace atractiva para inferencia local y autoalojada en hardware con soporte de FP4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: Gated DeltaNet (atención lineal) + Qwen Sparse Attention + MoE, con codificador visual |
-| Parametros totales | 55.964.637.075 (safetensors, incluye 20B de embeddings n-gram y 2B MTP) |
-| Parametros activos | 3B (8 expertos enrutados + 1 compartido de 256) |
+| Arquitectura | Transformer híbrido con Gated DeltaNet (atención lineal) + Qwen Sparse Attention + MoE, con codificador de visión y MTP |
+| Parametros totales | 56.823.261.843 (35B LM + 20B n-gram embeddings + 2B MTP) |
+| Parametros activos | 3B (8 expertos enrutados + 1 compartido por token) |
 | Longitud de contexto | 1.048.576 tokens nativos |
-| Tipos de cuantizacion | NVFP4 (4 bits normalizado) solo en expertos enrutados; resto en BF16 |
-| Idiomas soportados | No disponible |
+| Tipos de cuantizacion | NVFP4 (expertos enrutados: gate, up, down y entradas); resto en BF16 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers, NVFP4) |
+| Formato de pesos | safetensors (transformers, modelopt, nvfp4) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base combina 40 capas organizadas en un patrón de 10 bloques, cada uno con 3 subcapas de Gated DeltaNet seguidas de 1 subcapa de Qwen Sparse Attention, todas intercaladas con capas MoE. La dimensión oculta es 2048, con 32 cabezas de atención lineal para V y 16 para QK (dimensión 128), y 16 cabezas Q / 2 KV en la atención dispersa (dimensión 256, RoPE de 64). El indexador de la atención dispersa usa MQA con 4 cabezas de consulta y 1 compartida, con un presupuesto de 512 bloques o 2048 tokens. El MoE cuenta con 256 expertos de dimensión intermedia 512 y un sistema de residual con compuerta de 4 ramas y rango de cuello de botella 256.
+El modelo base Qwen4-35B-A3B emplea una arquitectura híbrida de 40 capas organizadas en 10 bloques de la forma 3 × (Gated DeltaNet → MoE) → 1 × (Qwen Sparse Attention → MoE). La Gated DeltaNet usa 32 cabezas de atención lineal para V y 16 para QK con dimensión de cabeza 128; la Qwen Sparse Attention usa 16 cabezas para Q y 2 para KV con dimensión 256, RoPE de 64 dimensiones y un indexador MQA con presupuesto de 512 bloques o 2048 tokens. La MoE tiene 256 expertos con 8 enrutados + 1 compartido activados, dimensión intermedia de experto 512, y un residual con 4 ramas y rango de cuello de botella 256.
 
-La innovación principal es la combinación de atención lineal con atención dispersa para reducir drásticamente la huella de caché en secuencias largas, más embeddings de n-gramas (bigramas/trigramas en la capa 2) que mejoran la calidad sin coste computacional adicional. El modelo base pasa por preentrenamiento y postentrenamiento (RLHF/DPO no detallado). Incluye una capa MTP entrenada con múltiples pasos para decodificación especulativa, aunque esta versión NVFP4 la excluye explícitamente (existe una variante con MTP). La cuantización se calibró con 256 muestras de cnn_dailymail y 256 de Magpie-Pro-MT-300K-v0.1, con longitud de secuencia 1024, replicando el alcance de la versión FP8 oficial.
+Incluye embeddings n-gram (bigramas/trigramas en la capa 2) con 10.000.000 de entradas, que mejoran la calidad sin coste adicional de cómputo ni memoria de acelerador. La dimensión oculta es 2048, el embedding de tokens es 248.320 (con padding) y la salida LM es 248.320. Dispone de una capa MTP entrenada con múltiples pasos, actualizada en diciembre de 2026 para mejorar la velocidad de generación sin alterar los pesos principales.
+
+La cuantización NVFP4 aplicada por yasutoshi-lab se limita a los pesos y entradas de los expertos enrutados (40 capas × 256 expertos), replicando el alcance de la versión oficial FP8 de Qwen. La caché KV no se cuantiza. El proceso usó NVIDIA Model-Optimizer (commit d63def4) sobre la revisión c93e56b del modelo base. No se dispone de información sobre la composición del dataset de entrenamiento ni sobre las etapas de RLHF/DPO en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal (image-text-to-text) con codificador visual integrado.
-- Razonamiento de largo horizonte y tareas agénticas de múltiples pasos, favorecido por el contexto de 1M tokens.
+- Generación de texto y razonamiento con modo thinking configurable (niveles de esfuerzo diferenciados).
+- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante codificador de visión.
 - Generación de código, incluido desarrollo frontend, modelado 3D y desarrollo de videojuegos con herramientas profesionales.
-- Modo thinking con niveles de esfuerzo configurables y muestreo recomendado distinto (temperature 1.0 con thinking, 0.7 sin él).
-- Soporte de tool calling y function calling (la API oficial Qwen Cloud expone herramientas integradas).
-- Capacidades multilingües: no detalladas en la información disponible.
-- Decodificación especulativa vía MTP en el modelo base (no incluida en esta variante NVFP4).
-- Compatibilidad con transformers, vLLM, SGLang y TokenSpeed.
+- Capacidades agénticas de horizonte largo: tareas sostenidas con múltiples pasos e interacción prolongada.
+- Soporte de tool calling / function calling (integrado en el servicio oficial Qwen Cloud; en local depende del stack de inferencia).
+- Contexto ultralargo nativo de 1.048.576 tokens, adecuado para documentos extensos y conversaciones multi-turno prolongadas.
+- Decodificación especulativa mediante MTP (multi-token prediction) para acelerar la generación.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Agentes de larga duración: el contexto de 1M tokens permite mantener el estado de tareas de horas o días sin truncar el historial, con un coste de caché reducido gracias a la atención lineal.
-- Análisis de repositorios completos: ingerir un codebase entero y responder preguntas de arquitectura o generar parches, aprovechando la ventana ultralarga y el soporte de tool calling.
-- Desarrollo frontend asistido: generar componentes visuales a partir de capturas o mockups gracias al pipeline image-text-to-text.
-- Automatización documental multimodal: procesar PDFs escaneados, facturas o informes con imágenes y extraer datos estructurados en una sola pasada.
-- Despliegue en GPUs con memoria limitada: la cuantización NVFP4 reduce el peso a 65,68 GB, permitiendo servir el modelo en configuraciones de 1-2 GPUs de 80 GB con vLLM.
-- Asistente de investigación: resumir y cruzar decenas de papers con tablas e imágenes manteniendo coherencia a lo largo de cientos de miles de tokens.
-- Generación de código en CI/CD: integración vía vLLM con tool calling para revisión automática de pull requests y generación de tests.
+- Análisis de documentación extensa: el modelo puede procesar contratos, informes técnicos o expedientes completos de hasta 1M de tokens en una sola pasada, gracias a su ventana de contexto nativa y a la atención lineal que reduce el coste de caché.
+- Agentes autónomos de horizonte largo: tareas de productividad que requieren decenas de pasos de razonamiento y uso de herramientas, donde el modo thinking con niveles de esfuerzo permite ajustar latencia y coste por ronda.
+- Desarrollo de software asistido: generación y revisión de código en pipelines de CI/CD, con soporte de tool calling para invocar linters, tests o APIs, y capacidad para frontend y prototipado visual.
+- Atención al cliente automatizada: conversaciones multi-turno con historial largo y contexto de producto, donde la ventana de 1M tokens evita truncar el historial y la cuantización NVFP4 reduce el coste por instancia.
+- Procesamiento de documentos con imágenes: extracción y razonamiento sobre PDFs escaneados, capturas o diagramas gracias al codificador de visión, combinado con el contexto largo para lotes de documentos.
+- Inferencia autoalojada en vLLM: despliegue en clústeres con GPU Blackwell que soportan FP4, usando decodificación especulativa MTP para mejorar el throughput en serving de producción.
+- Investigación sobre cuantización: referencia práctica para estudiar el impacto de NVFP4 en un MoE de 256 expertos manteniendo capas críticas en BF16.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card del modelo base incluye una imagen de resultados (`score.png`) sin valores numéricos textuales, y la versión NVFP4 no aporta métricas propias.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del modelo base incluye una imagen con resultados comparativos, pero los valores numéricos no están disponibles en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint pesa 65,68 GB; en inferencia se necesita margen adicional para caché KV (no cuantizada) y activaciones. Con contexto de 32K, se estima un consumo total en torno a 80-100 GB, dependiendo del batch.
-- GPU recomendadas: H100 80GB, H200, B200 o configuraciones multi-GPU (2×A100 80GB, 2×H100). Una sola A100 80GB podría ser insuficiente con contextos largos.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en RTX 5090 (32 GB) sin offloading agresivo a CPU, lo que degradaría gravemente el throughput.
-- Despliegue: vLLM (main/nightly posterior al 2026-12-04, con `Qwen4MoeForConditionalGeneration`), SGLang, TokenSpeed y transformers. Requiere `--trust-remote-code`.
-- Latencia y throughput: no disponibles. La activación de solo 3B parámetros y la atención lineal sugieren un throughput alto en comparación con modelos densos de tamaño similar, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: el checkpoint pesa 67,40 GB en NVFP4, por lo que se necesita al menos ~70 GB de VRAM para los pesos, más overhead de caché KV y activaciones. La caché KV no está cuantizada y crece con el contexto; a 1M tokens el consumo es significativo pese a la atención lineal.
+- GPU recomendadas: GPU con soporte nativo de FP4 (arquitectura Blackwell, p. ej. B200/B100/GB200). Las GPU Hopper (H100/H200) y Ampere no ejecutan NVFP4 de forma nativa y requerirán de-cuantización o kernels emulados, con penalización de rendimiento.
+- GPU de consumo: no cabe en GPU de consumo típicas (RTX 4090 con 24 GB) por el tamaño de pesos; se requeriría una GPU con ≥80 GB o multi-GPU.
+- Opciones de despliegue: vLLM (main/nightly posterior al 2026-12-04, con `Qwen4MoeForConditionalGeneration` y `--speculative-config '{"method":"mtp","num_speculative_tokens":2}'`), SGLang, TokenSpeed y Hugging Face Transformers. No se indica soporte de llama.cpp u Ollama para NVFP4.
+- Latencia y throughput estimados: no disponibles. La decodificación especulativa MTP con 2 tokens especulativos está pensada para mejorar la velocidad de generación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-NVFP4 | 35B (3B activos) + 20B n-gram | 1.048.576 | Apache 2.0 | Hugging Face (yasutoshi-lab) |
-| Qwen4-35B-A3B (base) | 35B (3B activos) + 20B n-gram | 1.048.576 | Apache 2.0 | Hugging Face (Qwen) |
-| Qwen4-35B-A3B-FP8 | 35B (3B activos) + 20B n-gram | 1.048.576 | Apache 2.0 | Hugging Face (Qwen) |
-| Qwen4-Max | No disponible | No disponible | No disponible | API / blog Qwen |
+| Modelo | Parametros | Activos | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B-NVFP4 (este) | 56,8B (35B LM) | 3B | 1.048.576 | NVFP4 + BF16 | Apache 2.0 | Hugging Face, 48 descargas |
+| Qwen4-35B-A3B (base) | 56,8B (35B LM) | 3B | 1.048.576 | BF16 | Apache 2.0 | Hugging Face, oficial |
+| Qwen4-35B-A3B-FP8 (oficial) | 56,8B (35B LM) | 3B | 1.048.576 | FP8 + BF16 | Apache 2.0 | Hugging Face, oficial |
 
-La comparativa se limita a variantes del mismo modelo base, ya que no se dispone de datos de rendimiento ni de modelos alternativos de la misma categoría en la información proporcionada.
+La comparativa se limita a las variantes del mismo modelo base, ya que no se dispone de datos de rendimiento de alternativas en la información proporcionada. La diferencia principal entre las tres versiones es el formato de cuantización y el consiguiente tamaño en disco y requisitos de hardware: NVFP4 (67,40 GB, requiere Blackwell), FP8 (mayor tamaño, compatible con Hopper) y BF16 (referencia sin pérdida de precisión).
 
 ## Limitaciones y advertencias
 
-- Repositorio sin tracción: cero descargas y cero likes; no hay validación comunitaria de la calidad de la cuantización.
-- Sin benchmarks de la versión NVFP4: se desconoce la degradación real frente al modelo base o a la versión FP8 oficial.
-- Excluye la capa MTP, por lo que se pierde la decodificación especulativa del modelo original; existe una variante separada con MTP.
-- La caché KV no está cuantizada, lo que limita el ahorro de memoria en contextos muy largos.
-- La cuantización NVFP4 requiere hardware con soporte nativo (Blackwell o posteriores); en GPUs más antiguas el rendimiento puede degradarse o no ser compatible.
-- Riesgo de alucinación inherente a los modelos generativos, no cuantificado en esta variante.
-- Sesgos: no documentados en la información disponible.
-- Idiomas soportados no especificados; conviene validar el comportamiento en castellano antes de producción.
-- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre la calidad de la cuantización recae en el publicador independiente, no en el equipo Qwen.
-- Requiere versiones muy recientes de vLLM (posteriores al 2026-12-04) y `--trust-remote-code`, lo que implica ejecutar código del repositorio.
+- La cuantización NVFP4 introduce pérdida de precisión en los expertos enrutados; no se han publicado evaluaciones del impacto en calidad respecto al modelo base.
+- Requiere GPU con soporte nativo de FP4 (Blackwell); en hardware anterior el rendimiento se degrada o la ejecución no es viable.
+- El tamaño de pesos (67,40 GB) impide el despliegue en GPU de consumo de 24 GB o 48 GB sin multi-GPU.
+- La caché KV no está cuantizada, por lo que contextos de 1M tokens consumen VRAM adicional considerable pese a la atención lineal.
+- Requiere una versión de vLLM posterior al 2026-12-04 (main/nightly) con soporte de `Qwen4MoeForConditionalGeneration`; versiones estables anteriores no funcionarán.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado tasas de alucinación.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Idiomas soportados: no disponibles; la model card no detalla cobertura lingüística.
+- Licencia Apache 2.0 permite uso comercial, pero el autor de la cuantización no ofrece garantías sobre la calidad del proceso.
+- El repositorio tiene solo 48 descargas y 0 likes, por lo que la validación comunitaria es mínima; se recomienda verificar el modelo antes de usarlo en producción.
+- El modelo base referencia una API gestionada (Qwen Cloud) con herramientas oficiales integradas; en local esas herramientas no están incluidas.
 
 ## Enlaces
 
-- Modelo cuantizado: https://huggingface.co/yasutoshi-lab/Qwen4-35B-A3B-NVFP4
-- Variante con MTP: https://huggingface.co/yasutoshi-lab/Qwen4-35B-A3B-NVFP4-MTP
+- Hugging Face (este modelo): https://huggingface.co/yasutoshi-lab/Qwen4-35B-A3B-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Versión FP8 oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
 - NVIDIA Model-Optimizer: https://github.com/NVIDIA/Model-Optimizer
 - Blog Qwen4-Max: https://qwen.ai/blog?id=qwen4-max
-- Qwen Cloud: https://www.qwencloud.com
-- Dataset de calibración cnn_dailymail: https://huggingface.co/datasets/abisee/cnn_dailymail
-- Dataset de calibración Magpie-Pro-MT-300K-v0.1: https://huggingface.co/datasets/Magpie-Align/Magpie-Pro-MT-300K-v0.1
+- Qwen Cloud (servicio gestionado): https://www.qwencloud.com
+- Página del modelo en Qwen Cloud: https://www.qwencloud.com/models/qwen4-35b-a3b
+- Imagen de benchmarks del modelo base: https://qianwen-res.oss-cn-beijing.aliyuncs.com/qwen4-35ba3b/score.png

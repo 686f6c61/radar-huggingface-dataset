@@ -2,97 +2,99 @@
 
 ## Resumen
 
-microduck-walk-antoine es una política de control robótico publicada por el usuario apirrone en Hugging Face, distribuida como un único fichero `policy.onnx` dentro del ecosistema denominado Microduck Arena. No se trata de un modelo de lenguaje ni de un modelo generativo: es una política de locomoción que consume una observación de 61 valores y produce 14 consignas de articulación (*joint targets*) a una frecuencia de 50 Hz, tal como se describe en su model card.
+microduck-walk-antoine es una política de control robótico publicada por el usuario apirrone en Hugging Face bajo el identificador `apirrone/microduck-walk-antoine`. No es un modelo de lenguaje ni un modelo generativo de propósito general: se trata de un artefacto de inferencia para locomoción de un robot cuadrúpedo de la familia Microduck, exportado en formato ONNX y etiquetado con la librería `microduck`. El repositorio contiene un fichero `policy.onnx` que implementa una función de control directa: recibe un vector de observación de 61 valores y emite 14 consignas de articulación, ejecutándose a 50 Hz.
 
-El modelo se enmarca en el ámbito de la robótica con aprendizaje por refuerzo o imitación, donde una red entrenada en simulación se exporta a ONNX para ejecutarse en el bucle de control de un robot real o simulado. La única documentación disponible es la referencia a `manifest.json` como contrato completo de la interfaz, y no se detallan la topología de red, el número de parámetros ni el procedimiento de entrenamiento.
+El modelo resuelve un problema clásico de robótica de patas: transformar el estado sensorial del robot (orientación, velocidades, posiciones articulares, comandos de marcha) en objetivos de posición para las 14 articulaciones de las cuatro extremidades, de forma reactiva y a una frecuencia de control compatible con un bucle de tiempo real. La política procede de la "Microduck Arena", un entorno de publicación de políticas del ecosistema Microduck, según indica la propia model card.
 
-Su relevancia es acotada pero específica: los formatos ONNX de políticas de control son el mecanismo estándar para desplegar controladores neuronales ligeros con latencia determinista, a menudo en CPU o en hardware embebido. El repositorio figura con 0 descargas, 0 likes y un tamano reportado de 0.0 GB, lo que indica un artefacto muy pequeno y sin validación comunitaria publica en el momento de la consulta.
+La relevancia de esta ficha es acotada: se trata de un artefacto de muy bajo perfil (20 descargas, 1 like) y con documentación mínima. La model card remite a un `manifest.json` para el contrato completo, pero no aporta información sobre arquitectura interna, datos de entrenamiento, licencia ni idiomas. Cualquier evaluación seria del modelo requiere inspeccionar el ONNX y el manifiesto directamente en el repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (política de control exportada a ONNX; la model card no documenta la topología de red) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no se indica que sea un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de control, no generativo) |
-| Tipos de cuantizacion | No disponible (se distribuye un único `policy.onnx`; no se especifica precision, FP32/FP16/INT8) |
-| Idiomas soportados | No aplica (no procesa lenguaje natural) |
-| Licencia | No disponible (no declarada en la model card ni en los metadatos) |
-| Formato de pesos | ONNX (`policy.onnx`) mas `manifest.json` con el contrato de la interfaz |
+| Arquitectura | no disponible (política de control exportada a ONNX; arquitectura interna no documentada) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (no es un modelo de lenguaje; ventana de observación de 61 valores) |
+| Tipos de cuantizacion | no disponible (formato ONNX; se desconoce si los pesos están en FP32, FP16 o cuantizados) |
+| Idiomas soportados | no disponible (no procesa lenguaje natural) |
+| Licencia | no disponible |
+| Formato de pesos | ONNX (`policy.onnx`) |
 
-Datos adicionales del contrato de interfaz, segun la model card:
+Especificaciones adicionales del contrato de inferencia:
 
 | Parametro | Valor |
 |---|---|
-| Entrada | Vector de observacion de 61 valores |
-| Salida | 14 objetivos de articulacion (joint targets) |
+| Entrada | vector de observación de 61 valores |
+| Salida | 14 objetivos articulares (joint targets) |
 | Frecuencia de control | 50 Hz |
-| Libreria declarada | onnx |
-| Pipeline declarado | robotics |
-| Etiquetas | microduck-policy, microduck, onnx, robotics, region:us |
-| Creado / actualizado | 2026-09-15 |
-| Descargas / likes | 0 / 0 |
+| Librería declarada | microduck |
+| Tamaño del repositorio | 0.0 GB (por debajo del umbral de redondeo de Hugging Face) |
+| Metadatos adicionales | `manifest.json` en el repositorio (no incluido en la información disponible) |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no describe la arquitectura interna de la politica. Se sabe que el artefacto es un grafo ONNX autocontenido con una firma de 61 entradas y 14 salidas, y que opera como controlador a 50 Hz, lo que implica un presupuesto de 20 ms por ciclo de inferencia. No hay datos sobre el numero de capas, el tipo de red (MLP, CNN o red recurrente), ni sobre si incorpora historial de observaciones o memoria interna.
+No se dispone de información sobre la arquitectura interna de la política. La model card únicamente declara el contrato de entrada y salida (61 observaciones de entrada, 14 objetivos articulares de salida, 50 Hz) y el formato de exportación ONNX. No se especifica si la red es un perceptrón multicapa, una CNN, una política recurrente o un transformer de tamaño reducido; tampoco se documenta el número de capas, el número de parámetros ni las funciones de activación.
 
-Tampoco se documentan los datos de entrenamiento: no se indica el simulador utilizado, el numero de pasos de entorno, la composicion del dataset, la funcion de recompensa ni si se emplearon tecnicas de ajuste como RLHF, DPO o destilacion de un profesor. La publicacion se atribuye a "Microduck Arena", que se presenta como el origen de la politica, pero no se detalla el procedimiento de seleccion o evaluacion dentro de esa arena.
+Tampoco hay datos sobre el proceso de entrenamiento: no se indica el número de pasos, el simulador utilizado, la composición del dataset de demostraciones, ni si se empleó aprendizaje por refuerzo, imitación o una combinación. La referencia a la "Microduck Arena" sugiere un pipeline de entrenamiento y publicación propio del ecosistema Microduck, pero su funcionamiento no se detalla en la información disponible. El fichero `manifest.json` citado por el autor probablemente contiene parte de este contrato (dimensiones, normalización, orden de las observaciones), pero no se ha proporcionado su contenido.
 
 ## Capacidades
 
-- Generacion de consignas de locomocion: transforma una observacion de 61 valores en 14 objetivos de articulacion, presumiblemente las patas y articulaciones del robot Microduck.
-- Control en lazo cerrado a 50 Hz: la frecuencia declarada es compatible con bucles de control de robots cuadrupedos o plataformas de patas pequenas.
-- Exportacion a ONNX: el grafo es portable entre runtimes (ONNX Runtime, TensorRT, onnxruntime-web, entre otros) sin dependencia de frameworks de entrenamiento.
-- Contrato de interfaz declarado: la existencia de `manifest.json` sugiere una descripcion formal de entradas, salidas y metadatos de despliegue.
-- Generacion de texto: no disponible / no aplica.
-- Razonamiento, matematicas y codigo: no disponible / no aplica.
-- Tool calling y function calling: no aplica.
-- Soporte de agentes y razonamiento multi-paso: no aplica.
-- Capacidades multilingues: no aplica.
-- Vision, audio o modo "thinking": no disponible / no aplica segun la documentacion.
+- Control de locomoción de un robot cuadrúpedo Microduck: genera 14 objetivos articulares a partir de 61 observaciones.
+- Inferencia reactiva a 50 Hz, adecuada para bucles de control en tiempo real.
+- Ejecución en formato ONNX, lo que permite desplegarla con runtimes estándar (ONNX Runtime, TensorRT, OpenVINO) sin dependencia del framework de entrenamiento.
+- Política especializada en la tarea de caminar ("walk"), según el nombre del repositorio.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento de agente en el sentido de los LLM.
+- No tiene capacidades multilingües, de visión, audio ni generación de texto.
+- No dispone de modo de razonamiento explícito ni etiquetas think.
 
 ## Casos de uso
 
-- Despliegue de locomocion en el robot Microduck: cargar `policy.onnx` con ONNX Runtime dentro del bucle de control del robot y publicar las 14 consignas de articulacion cada 20 ms. Es el caso de uso directo que declara la model card.
-- Baseline en experimentos de aprendizaje por refuerzo: usar la politica como referencia de rendimiento contra la que comparar politicas nuevas entrenadas en el mismo entorno, siempre que se respete la misma interfaz de 61 entradas y 14 salidas.
-- Evaluacion comparativa dentro de Microduck Arena: someter el fichero a las pruebas estandarizadas de la arena para obtener una puntuacion reproducible de marcha.
-- Simulacion previa a hardware: ejecutar la politica sobre un gemelo digital (por ejemplo, un simulador fisico con integracion de ONNX Runtime) para validar estabilidad antes de transferirla al robot fisico.
-- Inferencia en hardware embebido o CPU: dado que el repositorio reporta 0.0 GB, el artefacto es candidato a ejecutarse sin GPU en una SBC o en la propia unidad de computo del robot, con la ventaja de no requerir acelerador dedicado.
-- Punto de partida para ajuste fino o destilacion: emplear los pesos exportados como inicializacion en un nuevo ciclo de entrenamiento o como profesor en destilacion hacia una red mas pequena con la misma firma de E/S.
-- Pruebas de integracion de la canalizacion de control: verificar que el pipeline de observaciones (61 valores) y de actuacion (14 consignas a 50 Hz) esta correctamente cableado antes de sustituir la politica por una version propia.
+- Locomoción de un Microduck en simulación: cargar `policy.onnx` en un simulador físico (MuJoCo, Isaac Gym, PyBullet) y cerrar el bucle a 50 Hz con las 61 observaciones del robot virtual para validar la marcha antes de desplegar en hardware.
+- Despliegue en hardware Microduck: ejecutar la política en la computadora de a bordo del robot mediante ONNX Runtime, alimentando las observaciones del IMU y de los encoders y aplicando los 14 objetivos articulares a los controladores de los motores.
+- Referencia base para comparación de políticas: al estar publicada desde la Microduck Arena, sirve como línea base de marcha frente a otras políticas del mismo ecosistema (por ejemplo, variantes de otro autor o de otra sesión de entrenamiento).
+- Pruebas de robustez en terreno: evaluar la política con perturbaciones externas (empujes, pendientes, cambios de fricción) en simulación para caracterizar su margen de estabilidad antes de usarla en exteriores.
+- Integración en pipelines de evaluación automatizada: al ser un artefacto ONNX autocontenido, se puede incorporar en un banco de pruebas que ejecute episodios de forma desatendida y registre métricas de recompensa, caídas y consumo energético.
+- Docencia y experimentación en robótica de patas: usar una política funcional y de pequeño tamaño como punto de partida para estudiar el diseño del espacio de observación (61 dimensiones) y del espacio de acción (14 articulaciones) en un cuadrúpedo de bajo coste.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de recompensa, velocidad de marcha, tasa de caidas, consumo energetico ni comparaciones con otras politicas, y los resultados de la busqueda web no aportan datos relevantes sobre este modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio reporta 0.0 GB, lo que indica un artefacto muy pequeno y, por tanto, una huella de memoria reducida, pero no se puede cuantificar sin conocer el numero de parametros.
-- GPU recomendadas: no disponible. Para una politica ONNX de control a 50 Hz, lo habitual es que no sea necesaria GPU; cualquier acelerador compatible con ONNX Runtime seria suficiente en principio.
-- Compatibilidad con GPU de consumo: probablemente prescindible. El modelo puede ejecutarse en CPU dada su firma de E/S y su tamano reportado, aunque esto no esta confirmado por el autor.
-- Opciones de despliegue: ONNX Runtime (CPU o GPU), ONNX Runtime Web, TensorRT (si se compila el grafo para NVIDIA) y otros runtimes compatibles con ONNX. No aplican vLLM, llama.cpp, Ollama ni TGI, al no tratarse de un modelo de lenguaje.
-- Latencia y throughput: el contrato de 50 Hz impone un presupuesto maximo de 20 ms por ciclo de inferencia. La latencia real medida y el consumo de CPU no estan disponibles.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 0.0 GB según Hugging Face (por debajo del umbral de redondeo), lo que sugiere un modelo de pocos megabytes o menos; en cualquier caso, no se puede calcular una cifra fiable sin inspeccionar el ONNX.
+- GPU recomendadas: no disponibles. Para una política de este tamaño, una GPU de gama baja o incluso CPU sería suficiente, pero no hay datos publicados que lo confirmen.
+- Compatibilidad con GPU de consumo: probablemente sí, dado el tamaño aparente del artefacto, pero no confirmado por el autor.
+- Opciones de despliegue: ONNX Runtime (CPU/GPU), TensorRT, OpenVINO o cualquier runtime compatible con ONNX. La librería `microduck` declarada en los metadatos sugiere un cargador específico del ecosistema.
+- Latencia y throughput estimados: la política está diseñada para 50 Hz, es decir, un periodo de 20 ms por inferencia. No se publican latencias medidas ni throughput en hardware concreto.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no identifica otras politicas de la misma categoria ni modelos comparables en parametros, contexto o licencia, por lo que no es posible establecer una comparativa sin inventar datos.
+| Modelo | Tipo | Entrada / salida | Frecuencia | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| microduck-walk-antoine | Política de control ONNX (Microduck) | 61 observaciones / 14 articulaciones | 50 Hz | no disponible | Hugging Face (20 descargas) |
+| Otras políticas de la Microduck Arena | Políticas de control del mismo ecosistema | no disponible | no disponible | no disponible | no disponible en la información proporcionada |
+| Políticas de locomoción de cuadrúpedos de código abierto (p. ej., familias de legged_gym / Isaac Gym) | Políticas RL para robots tipo ANYmal, Unitree, etc. | Depende del robot y del entorno | Típicamente 50 Hz | Varía según el proyecto | Repositorios públicos de investigación |
+
+No se dispone de datos de rendimiento comparables entre estas alternativas en la información proporcionada, por lo que la comparativa se limita a aspectos de contrato y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: al no especificarse licencia, no hay autorizacion explicita para uso comercial ni para redistribucion. Conviene contactar con el autor antes de integrarlo en un producto.
-- Documentacion minima: la model card remite a `manifest.json` como contrato completo; sin ese fichero no se conocen nombres, orden, unidades ni rangos de las 61 observaciones ni de las 14 salidas, lo que impide un despliegue correcto.
-- Sin informacion de entrenamiento: se desconoce el simulador, la distribucion de entrenamiento y el dominio de validez, por lo que no se puede evaluar el riesgo de fallo por diferencia entre simulacion y realidad (*sim-to-real gap*).
-- Riesgo de sobreajuste al entorno original: una politica entrenada para una plataforma concreta puede degradarse ante cambios de masa, friccion, terreno o desgaste de actuadores.
-- Sin validacion comunitaria: 0 descargas y 0 likes implican ausencia de verificacion independiente de que el fichero funcione segun lo declarado.
-- Verificacion del artefacto recomendada: el tamano reportado de 0.0 GB puede deberse al redondeo del portal; conviene comprobar que el fichero `policy.onnx` se descarga integro y que su hash es estable.
-- Ausencia de benchmarks: no hay evidencia publica de rendimiento en marcha, robustez o eficiencia energetica.
-- Idiomas y sesgos: no aplica en el sentido de sesgos linguisticos, pero si son relevantes los sesgos de dominio fisico derivados de los datos de entrenamiento, que no se documentan.
+- Documentación mínima: la model card no describe arquitectura, entrenamiento, licencia ni idiomas; el contrato completo remite a un `manifest.json` no incluido en la información disponible.
+- Licencia no especificada: no se puede confirmar si el uso comercial está permitido. Antes de integrarlo en un producto, es imprescindible contactar con el autor o inspeccionar el repositorio.
+- Especialización estrecha: la política está entrenada para la tarea "walk" de un robot Microduck concreto; no es transferible a otras morfologías ni a otras tareas sin reentrenamiento.
+- Sin garantías de robustez: no se publican evaluaciones de estabilidad, recuperación ante caídas ni comportamiento en terrenos no vistos.
+- Riesgo de sobreajuste al simulador: al no documentarse el pipeline de entrenamiento, no se puede descartar una brecha sim-to-real significativa.
+- Dependencia de la normalización de observaciones: un orden o una escala incorrectos en las 61 entradas produciría salidas inválidas; es obligatorio respetar el contrato del `manifest.json`.
+- Perfil de adopción muy bajo (20 descargas, 1 like): no hay evidencia de uso en producción ni de validación por terceros.
+- Sin soporte de lenguaje natural: no debe evaluarse con métricas de LLM (MMLU, HumanEval, GSM8K); no aplican.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/apirrone/microduck-walk-antoine
-- Microduck Arena: mencionada en la model card como origen de la publicacion, sin URL disponible.
-- `manifest.json`: referenciado en la model card como contrato completo, sin URL directa disponible.
-- Resultados de la busqueda web: no se han encontrado enlaces relevantes sobre el modelo; las busquedas devolvieron unicamente paginas de herramientas ofimaticas sin relacion con el artefacto.
+- Modelo en Hugging Face: https://huggingface.co/apirrone/microduck-walk-antoine
+- Perfil del autor: https://huggingface.co/apirrone
+- Fichero `manifest.json` (referenciado en la model card, dentro del repositorio): https://huggingface.co/apirrone/microduck-walk-antoine/blob/main/manifest.json
+- Fichero `policy.onnx` (dentro del repositorio): https://huggingface.co/apirrone/microduck-walk-antoine/blob/main/policy.onnx
+- No se han encontrado en la información proporcionada papers, blogs, repositorios de código ni demos adicionales.

@@ -2,50 +2,51 @@
 
 ## Resumen
 
-era-agent-v3-gguf es una distribucion en formato GGUF de un ajuste fino sobre Qwen2.5-Coder-7B-Instruct, publicada por el usuario rehanmk. El modelo base es Qwen2.5-Coder-7B-Instruct, un transformer decoder-only de aproximadamente 7.600 millones de parametros desarrollado por Alibaba Qwen, especializado en generacion de codigo y tareas de instruccion. Este repositorio empaqueta una version cuantizada en Q3_K_M (unos 11,4 GB en total en el repositorio) lista para ejecutarse con llama.cpp y Ollama.
+era-agent-v3-gguf es un modelo de lenguaje conversacional publicado por el usuario rehanmk en Hugging Face, distribuido exclusivamente en formato GGUF para su uso con llama.cpp y herramientas compatibles. A partir de los archivos disponibles en el repositorio y de los tags de la model card, el modelo base es Qwen2.5-Coder-7B-Instruct, un transformer decoder-only de aproximadamente 7.600 millones de parametros desarrollado originalmente por Alibaba Qwen. El autor ha aplicado un fine-tuning adicional (presumiblemente orientado a tareas de agente) y ha convertido los pesos a GGUF mediante Unsloth.
 
-El ajuste fino se realizo con Unsloth, segun declara el autor en la model card, y el resultado se convirtio a GGUF para su uso directo en inferencia local. El nombre "era-agent" sugiere un entrenamiento orientado a comportamiento agentico, aunque la model card no documenta el dataset, el procedimiento de entrenamiento ni los hiperparametros utilizados.
+El repositorio contiene un unico archivo de pesos, `Qwen2.5-Coder-7B-Instruct.Q4_K_M.gguf`, lo que indica que solo se distribuye la cuantizacion Q4_K_M (aproximadamente 4 bits por peso con mezcla de precision). El tamano total del repositorio es de 16,1 GB, un dato llamativo para un modelo de 7B en Q4_K_M (que tipicamente ocupa en torno a 4,7 GB), lo que sugiere que el repositorio puede incluir archivos adicionales no detallados en la model card, como el modelo base sin cuantizar o artefactos de entrenamiento.
 
-La relevancia de esta ficha es limitada por la escasez de informacion publicada: el repositorio no declara licencia, idiomas soportados ni resultados de evaluacion, y no cuenta con descargas ni interacciones en el momento de la consulta. Se trata, por tanto, de un artefacto de uso experimental mas que de un modelo listo para produccion.
+La relevancia de este modelo es limitada pero practica: ofrece un punto de partida listo para desplegar en local con llama.cpp u Ollama, orientado a flujos de agente y generacion de codigo, sobre una base ampliamente conocida (Qwen2.5-Coder-7B-Instruct). No obstante, la ausencia de informacion sobre el proceso de fine-tuning, la licencia y los idiomas limita seriamente su evaluacion rigurosa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-Coder-7B-Instruct) |
+| Arquitectura | Transformer decoder-only (Qwen2), segun tags y nombre del archivo |
 | Parametros totales | 7.615.616.512 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la model card; el modelo base Qwen2.5-Coder-7B-Instruct soporta 32.768 tokens nativos (hasta 131.072 con RoPE scaling, segun la documentacion de Qwen) |
-| Tipos de cuantizacion | Q3_K_M (unico archivo publicado: `Qwen2.5-Coder-7B-Instruct.Q3_K_M.gguf`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (el modelo base Qwen2.5-Coder-7B-Instruct soporta hasta 32.768 tokens, pero no se confirma en esta ficha) |
+| Tipos de cuantizacion | Q4_K_M (unico archivo publicado) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (llama.cpp / llama-cpp); se incluye Modelfile para Ollama |
+| Formato de pesos | GGUF (safetensors reportados por el hub para el conteo de parametros) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2.5-Coder-7B-Instruct: un transformer decoder-only denso con atencion por grupos de consultas (GQA), activacion SwiGLU, normalizacion RMSNorm y embeddings RoPE. El modelo base fue preentrenado por Alibaba Qwen sobre un corpus de codigo y texto de gran escala (la familia Qwen2.5-Coder se entreno sobre 5,5 billones de tokens de codigo segun la documentacion oficial del modelo base) y posteriormente alineado con instrucciones.
+La arquitectura subyacente corresponde a Qwen2, un transformer decoder-only con atencion causal estandar, RoPE para codificacion posicional y normalizacion RMSNorm, tal como se deduce del nombre del archivo (`Qwen2.5-Coder-7B-Instruct`) y del tag `qwen2`. El modelo base Qwen2.5-Coder-7B-Instruct fue entrenado por Alibaba Qwen sobre un corpus masivo de codigo y texto, con fases de preentrenamiento, ajuste supervisado y preferencia (DPO/RLHF) documentadas por el autor original.
 
-Sobre esa base, el autor declara un ajuste fino realizado con Unsloth y una conversion posterior a GGUF. La model card no especifica el numero de tokens de entrenamiento, la composicion del dataset, si se aplicaron tecnicas de RLHF o DPO, ni si se modifico la longitud de contexto. Tampoco se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal u otras). El unico artefacto de pesos publicado es la cuantizacion Q3_K_M, lo que implica una perdida de precision notable respecto a los pesos originales en BF16.
+Sobre esa base, rehanmk ha realizado un fine-tuning adicional cuyo dataset, numero de tokens, metodologia (SFT, DPO, RL) y objetivo concreto no se detallan en la model card. La unica informacion tecnica aportada es que el entrenamiento y la conversion a GGUF se realizaron con Unsloth, una libreria de optimizacion de fine-tuning que reduce el uso de memoria y acelera el entrenamiento (el autor afirma "2x faster"). No hay informacion sobre innovaciones tecnicas adicionales, decodificacion especulativa ni tecnicas de atencion alternativa.
 
 ## Capacidades
 
-- Generacion de texto y codigo: hereda las capacidades del modelo base Qwen2.5-Coder-7B-Instruct, orientado a completado y explicacion de codigo en multiples lenguajes de programacion.
-- Razonamiento e instrucciones: al ser un ajuste sobre la variante Instruct, mantiene el seguimiento de instrucciones conversacionales.
-- Soporte de plantillas de chat: la model card recomienda el flag `--jinja` en `llama-cli`, lo que indica que el GGUF incluye una plantilla de chat compatible con el formato de Qwen2.5.
-- Tool calling / function calling: no documentado explicitamente en la model card; el modelo base Qwen2.5-Coder-Instruct si soporta function calling, pero no hay confirmacion de que el ajuste lo preserve.
-- Comportamiento agentico: el nombre del modelo sugiere entrenamiento para tareas de agente, pero no hay documentacion que lo respalde.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (vision, audio, modo thinking): no disponibles.
+- Generacion de texto conversacional multi-turno, heredada del modelo base instruct.
+- Generacion y asistencia de codigo en multiples lenguajes de programacion, dada la base Qwen2.5-Coder.
+- Razonamiento orientado a tareas de agente (el nombre "era-agent" sugiere un ajuste para flujos agenticos, aunque no se documenta el alcance).
+- Soporte de plantillas de chat mediante `--jinja` en llama.cpp, lo que habilita el formato de conversacion del modelo base.
+- Compatibilidad con endpoints (tag `endpoints_compatible`), lo que permite su despliegue en infraestructuras compatibles con la API de Hugging Face.
+- Capacidades multilingues: no disponibles de forma explicita; el modelo base Qwen2.5-Coder soporta varios idiomas, pero no se confirma en esta ficha.
+- Soporte de tool calling / function calling: no disponible de forma explicita (el modelo base lo soporta, pero no se verifica en este fine-tuning).
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Asistente de codigo en local: el modelo puede integrarse en editores o terminales mediante llama.cpp u Ollama para autocompletado y explicacion de fragmentos de codigo, aprovechando su herencia de Qwen2.5-Coder y su formato GGUF ligero (Q3_K_M).
-- Prototipado de agentes en entornos con recursos limitados: al ser un GGUF de ~11,4 GB, puede desplegarse en estaciones de trabajo sin GPU de datacenter para experimentar con flujos multi-paso, aunque la calidad agentica no esta documentada.
-- Despliegue en Ollama: el repositorio incluye un Modelfile, lo que permite `ollama run` directo para pruebas de conversacion y generacion de codigo en local.
-- Sustitucion de API en pruebas offline: util para entornos con requisitos de privacidad donde no se puede llamar a servicios en la nube, al ejecutarse integramente en hardware propio.
-- Evaluacion comparativa de cuantizaciones: sirve como caso de estudio de como una cuantizacion Q3_K_M afecta al rendimiento de un modelo de 7B en tareas de codigo frente a los pesos originales.
-- Educacion y experimentacion: adecuado para talleres o cursos sobre ajuste fino con Unsloth y conversion a GGUF, dado el flujo documentado en la model card.
-- Base para nuevos ajustes: al ser un GGUF, no es directamente reentrenable; su uso como base requeriria los pesos originales del ajuste, no publicados en este repositorio.
+- Asistente de codigo en local: el modelo puede desplegarse con llama.cpp u Ollama en una maquina de desarrollo y utilizarse para autocompletar, explicar y refactorizar codigo, aprovechando la base Qwen2.5-Coder y el formato GGUF listo para usar.
+- Agente de automatizacion de tareas de desarrollo: integrado en un pipeline con `llama-cli` o mediante la API compatible de endpoints, puede encadenar pasos de razonamiento para tareas como generar tests, revisar diffs o proponer parches.
+- Prototipado rapido de aplicaciones conversacionales: al incluir un Modelfile de Ollama, permite levantar un chatbot funcional en minutos sin infraestructura GPU dedicada.
+- Educacion y formacion en programacion: el modelo puede explicar conceptos, corregir ejercicios y generar ejemplos de codigo en un entorno controlado y sin dependencia de la nube.
+- Evaluacion de fine-tunings sobre Qwen2.5-Coder: sirve como referencia practica para investigadores que quieran comparar el efecto de un ajuste adicional sobre el modelo base en tareas de agente.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse localmente en formato GGUF, permite procesar codigo propietario sin enviarlo a servicios externos.
+- Integracion en herramientas de linea de comandos: mediante `llama-cli --jinja`, puede incorporarse en scripts de shell para tareas de generacion de texto o codigo bajo demanda.
 
 ## Benchmarks y rendimiento
 
@@ -53,38 +54,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con cuantizacion Q3_K_M, el archivo de pesos ronda los 3,5-4 GB; la VRAM total necesaria depende de la ventana de contexto y del backend, pero se estima en 5-7 GB para contextos moderados.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM puede ejecutar el modelo con contexto limitado; para contextos largos se recomienda 12-16 GB (RTX 3060 12 GB, RTX 4070 Ti, RTX 4080) o superiores (A100, H100) si se busca throughput alto.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM (RTX 3060, RTX 4060 Ti 16 GB, RTX 4070, etc.), y tambien en CPU con suficiente RAM (unos 8-12 GB).
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama (Modelfile incluido), y cualquier frontend compatible con GGUF (LM Studio, text-generation-webui, koboldcpp). No se documenta soporte para vLLM o TGI, que requieren formatos distintos.
-- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: en torno a 5-6 GB para el archivo Q4_K_M (aproximadamente 4,7 GB de pesos mas overhead de contexto y cache KV).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, A100 o H100 para mayor throughput.
+- Cabe en GPU de consumo: si, en cualquier GPU con al menos 6-8 GB de VRAM (RTX 3060, RTX 4060, RTX 2070, etc.).
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama (Modelfile incluido), y cualquier runtime compatible con GGUF; el tag `endpoints_compatible` sugiere despliegue en infraestructura de Hugging Face.
+- Latencia y throughput estimados: no disponibles. Como referencia orientativa para un 7B en Q4_K_M, en una RTX 4090 se pueden esperar decenas de tokens por segundo, pero no se aportan mediciones del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| era-agent-v3-gguf (este) | 7,6 B | no disponible (base: 32.768) | GGUF Q3_K_M | no disponible | Hugging Face (0 descargas) |
-| Qwen2.5-Coder-7B-Instruct (base) | 7,6 B | 32.768 (131.072 con RoPE scaling) | safetensors, GGUF | Apache 2.0 | Hugging Face, ampliamente usado |
-| DeepSeek-Coder-V2-Lite-Instruct | 15,7 B (2,4 B activos, MoE) | 128.000 | safetensors, GGUF | DeepSeek License | Hugging Face |
-| CodeLlama-7B-Instruct | 6,7 B | 16.384 | safetensors, GGUF | Llama 2 Community License | Hugging Face |
+| era-agent-v3-gguf (este modelo) | 7,6B | no disponible | no disponible | GGUF (Q4_K_M) | Hugging Face, 304 descargas |
+| Qwen2.5-Coder-7B-Instruct | 7,6B | 32.768 tokens (segun autor original) | Apache 2.0 (segun autor original) | safetensors, GGUF | Hugging Face, ampliamente usado |
+| CodeLlama-7B-Instruct | 6,7B | 16.384 tokens | Llama 2 Community License | safetensors, GGUF | Hugging Face, ampliamente usado |
+| DeepSeek-Coder-6.7B-Instruct | 6,7B | 16.384 tokens | DeepSeek License | safetensors, GGUF | Hugging Face, ampliamente usado |
 
-La comparativa se limita a datos publicos de los modelos alternativos; no hay resultados de evaluacion del modelo de este repositorio que permitan comparar rendimiento real.
+La comparativa se basa en caracteristicas publicas de los modelos alternativos; los datos de licencia y contexto de este fine-tuning concreto no estan confirmados por el autor.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se especifica la licencia del ajuste ni del modelo base en la model card, lo que impide confirmar si el uso comercial esta permitido. El modelo base Qwen2.5-Coder-7B-Instruct es Apache 2.0, pero el ajuste podria introducir restricciones adicionales no documentadas.
-- Ausencia de evaluacion: no hay benchmarks, ni datos de entrenamiento, ni descripcion del dataset, lo que hace imposible validar la calidad del ajuste frente al modelo base.
-- Cuantizacion agresiva: la unica version publicada es Q3_K_M, que degrada notablemente la precision respecto a BF16, especialmente en tareas de codigo y razonamiento matematico.
-- Riesgo de alucinacion: como cualquier LLM, puede generar codigo o afirmaciones plausibles pero incorrectas; sin evaluacion no se puede acotar este riesgo.
-- Idiomas no documentados: no se declara que idiomas soporta el ajuste; el modelo base tiene cobertura multilingue, pero el ajuste podria haberla reducido.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
-- Fecha de creacion futura: el repositorio figura creado el 2026-12-06, lo que sugiere un posible error de metadatos o un artefacto de pruebas.
-- Sin garantias de soporte: no hay issues, discusiones ni mantenimiento documentado por parte del autor.
+- La licencia no esta declarada en el repositorio, lo que impide determinar si el uso comercial esta permitido; debe consultarse la licencia del modelo base (Qwen2.5-Coder-7B-Instruct, Apache 2.0) y asumir que el fine-tuning puede heredar restricciones no documentadas.
+- No se documenta el dataset de fine-tuning, por lo que se desconocen sesgos introducidos, posibles contaminaciones o comportamientos no deseados.
+- Riesgo de alucinacion inherente a los modelos de 7B, especialmente en tareas de razonamiento complejo o generacion de codigo en lenguajes poco representados.
+- Solo se publica la cuantizacion Q4_K_M, lo que limita la precision maxima alcanzable; no hay versiones en FP16, Q8 ni Q5 disponibles en el repositorio.
+- El tamano del repositorio (16,1 GB) es desproporcionado para un unico archivo Q4_K_M, lo que sugiere la presencia de artefactos no documentados; conviene revisar la lista completa de archivos antes de descargar.
+- No se confirman los idiomas soportados ni el contexto real tras el fine-tuning; el modelo base soporta 32.768 tokens, pero el ajuste podria haber alterado esta capacidad.
+- No hay informacion sobre tool calling verificado, por lo que su uso en flujos de agente debe validarse empiricamente antes de llevarlo a produccion.
+- El modelo tiene 0 likes y 304 descargas, lo que indica una validacion comunitaria muy limitada; no se recomienda su uso en produccion sin una evaluacion propia.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/rehanmk/era-agent-v3-gguf
-- Modelo base (Qwen2.5-Coder-7B-Instruct): https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
-- Unsloth (herramienta de ajuste fino y conversion): https://github.com/unslothai/unsloth
-- llama.cpp (runtime GGUF): https://github.com/ggml-org/llama.cpp
-- Ollama: https://ollama.com
+- Modelo en Hugging Face: https://huggingface.co/rehanmk/era-agent-v3-gguf
+- Unsloth (libreria de entrenamiento y conversion): https://github.com/unslothai/unsloth
+- Modelo base Qwen2.5-Coder-7B-Instruct: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
+- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp

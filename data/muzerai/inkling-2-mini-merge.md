@@ -2,104 +2,103 @@
 
 ## Resumen
 
-Inkling-2-Mini-Merge es un checkpoint experimental multimodal resultado de la fusión de dos modelos: thinkingmachines/Inkling-2-Mini (modelo base) y Jackrong/Inkling-2-Mini-DSFlash (modelo donante). Lo publica el usuario muzerai en Hugging Face bajo licencia Apache 2.0. No se trata de un modelo entrenado desde cero, sino de una interpolación lineal protegida de pesos ("protected 50:50 model merging") sobre una arquitectura de mezcla de expertos con bucles (looped MoE), orientada a preservar la estructura del modelo base mientras se incorporan selectivamente pesos del donante.
+Inkling-2-Mini-Merge es un checkpoint experimental publicado por el usuario muzerai en Hugging Face, resultado de una fusión lineal 50:50 entre dos modelos: thinkingmachines/Inkling-2-Mini (base) y Jackrong/Inkling-2-Mini-DSFlash (donante). No se trata de un modelo entrenado desde cero ni de un ajuste fino, sino de un "merge" de pesos que combina selectivamente las proyecciones de atención, las convoluciones cortas y los pesos de los expertos enrutados, preservando intactos los enrutadores, los controladores de bucle, la visión, los embeddings y la cabeza de salida del modelo base.
 
-El modelo resuelve un problema de experimentación: explorar si una fusión conservadora de pesos puede mejorar la adherencia al formato de salida sin degradar la precisión de contenido del modelo base. Con 26.388.641.280 parámetros totales (aproximadamente 26,4 mil millones) y un repositorio de 52,8 GB en BF16, está pensado para investigadores que quieran reproducir o auditar el proceso de merge, no como un modelo listo para producción.
+El modelo tiene 26.388.641.280 parámetros (unos 26,4 mil millones) y se distribuye en formato safetensors BF16 con un tamaño de repositorio de 52,8 GB. Soporta entradas de texto e imagen (pipeline image-text-to-text) y declara idiomas coreano e inglés. La licencia es Apache 2.0.
 
-Es relevante ahora porque documenta de forma transparente el método, las limitaciones matemáticas y los resultados de una batería de diagnóstico pequeña pero reproducible, incluyendo el hecho de que los pesos fuente ya contenían cuantizaciones NVFP4/MXFP8 cuyos datos de precisión original no se pueden recuperar. Soporta entradas de texto e imagen (pipeline image-text-to-text) y declara idiomas coreano e inglés.
+La relevancia de esta ficha es doble: por un lado, documenta un baseline reproducible para experimentos de fusión de modelos con arquitecturas que incluyen bucles y expertos (MoE), un área poco explorada; por otro, es un ejemplo de publicación experimental con evaluación honesta y limitada, que el propio autor califica de diagnóstico pequeño y no de benchmark amplio. No debe confundirse con un modelo listo para producción sin validación adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos con bucles (looped Mixture-of-Experts), multimodal texto-imagen |
-| Parametros totales | 26.388.641.280 (aprox. 26,4 mil millones) |
+| Arquitectura | Transformer con mezcla de expertos (MoE) y estructura de bucles (loop-aware), con componentes de visión; detalles completos no disponibles |
+| Parametros totales | 26.388.641.280 (26,4 mil millones) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Pesos fuente con NVFP4/MXFP8 en expertos; master publicado en BF16; se mencionan formatos cuantizados derivados del master BF16 (Q5 citado en pruebas previas) |
-| Idiomas soportados | Coreano (ko) e inglés (en) |
+| Tipos de cuantizacion | BF16 (master); los pesos fuente incluían NVFP4 y MXFP8, decodificados antes de la fusión; no se publica cuantización de baja precisión adicional |
+| Idiomas soportados | coreano (ko), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16 master, con tensores densos FP32 de origen retenidos) |
+| Formato de pesos | safetensors (BF16), con tensores densos fuente en FP32 retenidos |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base thinkingmachines/Inkling-2-Mini: una mezcla de expertos con estructura de bucles (looped MoE) y capacidad multimodal texto-imagen. No hay entrenamiento adicional ni cambios de arquitectura en este checkpoint; el proceso es exclusivamente una fusión de pesos. De los 1.116 tensores de salida, 280 se seleccionan para interpolación y 836 se protegen y se conservan íntegros desde el base.
+La arquitectura subyacente es la de Inkling-2-Mini, un transformer con mezcla de expertos (MoE) y una estructura de bucles compartidos ("loop structure") que el autor describe como parte integral del diseño. El proceso de fusión no entrena el modelo: parte de los checkpoints publicados de base y donante, decodifica los pesos de expertos en NVFP4/MXFP8 a FP32, interpola con un coeficiente fijo de 0,5 y restaura el tipo de dato de salida. La fórmula aplicada por grupo de parámetros es W_g = W_base,g + 0,5 · (W_donor,g − W_base,g).
 
-La fusión aplica, para cada grupo de parámetros seleccionado, la fórmula W_g = W_base,g + 0,5·(W_donante,g − W_base,g), decodificando primero los pesos de expertos fuente, fusionando en FP32 y restaurando el dtype de salida. Solo se interpolan los pesos de expertos enrutados y proyecciones seleccionadas de atención y convolución corta. Se preservan del base la visión, los routers, los controladores de bucle, las queries, las puertas, la normalización, las escalas de recorte, los embeddings y la cabeza de salida. Los pesos MTP (drafter) no se incluyen. No se documenta RLHF, DPO ni datos de entrenamiento, ya que no hay entrenamiento en este paso.
+De los 1.116 tensores de salida, 280 se seleccionan para la interpolación y 836 se protegen (se conservan del modelo base). Entre los protegidos están las consultas residuales (attn_res.*), las consultas entre pasadas, los enrutadores, los controladores de bucle, las puertas y sumideros de atención, las normalizaciones, las escalas de recorte, la visión, los embeddings y la cabeza de salida. También se preservan los tensores static_w y weight_proj de las convoluciones cortas. Solo 144 tensores seleccionados presentan un delta distinto de cero respecto a la fuente. No hay RLHF, DPO ni ajuste adicional: es una operación puramente aritmética sobre pesos.
+
+La innovación técnica declarada es servir de baseline reproducible para futuros experimentos de Loop-Aware Adaptive Merge (LAAM), que buscarían coeficientes adaptativos por capa, experto y pasada de bucle. Esta versión no implementa esa optimización adaptativa: el coeficiente 50:50 y las decisiones de protección son elecciones de diseño fijas, no ajustadas empíricamente.
 
 ## Capacidades
 
 - Generación de texto conversacional en coreano e inglés.
-- Razonamiento aritmético y evaluación de expresiones en Python (validado en diagnósticos fijos).
-- Razonamiento lógico y seguimiento de instrucciones con formato estricto.
-- Entrada de imagen junto con texto (image-text-to-text), con capacidad de visión preservada desde el base.
-- Modo de razonamiento configurable mediante "thinking effort" (las pruebas se ejecutaron con esfuerzo 0).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Razonamiento aritmético y evaluación de expresiones Python (según los diagnósticos del autor).
+- Razonamiento lógico y seguimiento de instrucciones con formato de salida específico.
+- Procesamiento de entradas de imagen junto con texto (image-text-to-text), con visión preservada del modelo base.
+- Soporte de modo "thinking" con esfuerzo configurable (la evaluación se realizó con thinking effort 0).
+- Capacidades de tool calling y function calling: no disponible en la información proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades de audio: no disponibles.
+- Capacidades multilingües más allá de coreano e inglés: no disponible.
 
 ## Casos de uso
 
-- Investigación sobre fusión de modelos: sirve como referencia reproducible para estudiar cómo afecta una interpolación 50:50 protegida a la precisión de contenido y a la adherencia de formato en arquitecturas MoE con bucles, usando los ficheros de evaluación incluidos.
-- Auditoría de recetas de merge a nivel de tensor: el fichero merge_recipe.json y METHOD.md permiten replicar exactamente qué 280 tensores se interpolaron y cuáles se protegieron, útil para validar metodologías de merging en publicaciones.
-- Diagnóstico de modelos multimodales en Apple Silicon: el repositorio incluye scripts (test_text.py, requirements-text.txt) y dependencias MLX fijadas para ejecutar pruebas de humo de texto e imagen en un Mac con 64 GiB, adecuado para laboratorios sin GPU dedicada.
-- Evaluación comparativa de cuantizaciones: al derivar formatos cuantizados independientemente del mismo master BF16, permite medir el impacto de la cuantización en tareas de aritmética, lógica y formato sin confundir con el efecto del merge.
-- Base para experimentos de alineación de formato en coreano: los 32 diagnósticos fijos incluyen casos en coreano, por lo que puede usarse para estudiar la adherencia a instrucciones de formato en ese idioma antes de escalar a modelos mayores.
-- Pruebas de humo de visión: el test sintético de identificación de color (1/1 correcto) sirve como verificación mínima de que la torre de visión sigue operativa tras el merge, útil en pipelines de integración continua de modelos.
+- Baseline de investigación en fusión de modelos: sirve como referencia reproducible para comparar futuras técnicas de merge (por ejemplo, LAAM) sobre arquitecturas con bucles y expertos, ya que el autor publica la receta tensor a tensor y los resultados de evaluación.
+- Evaluación de preservación de visión tras un merge: el checkpoint conserva los componentes de visión del base, por lo que puede usarse para comprobar si la fusión degrada la identificación de imágenes en tareas simples (el autor reporta 1/1 en una prueba sintética de identificación de color).
+- Prototipado de asistentes conversacionales bilingües coreano-inglés: el modelo mantiene el pipeline conversacional y puede emplearse en entornos de prueba con Apple Silicon y MLX o llama.cpp.
+- Experimentación con modos de razonamiento: al soportar thinking effort configurable, permite estudiar el equilibrio entre latencia y calidad en tareas de aritmética y lógica.
+- Verificación de recetas de merge en FP32/BF16: útil para investigadores que quieran reproducir la decodificación de pesos NVFP4/MXFP8 y medir la pérdida de precisión asociada.
+- Docencia y divulgación sobre MoE y merges: el repositorio incluye receta, procedencia y suite de evaluación fija, lo que facilita explicar el proceso completo con datos concretos.
 
 ## Benchmarks y rendimiento
 
-Resultados de la batería de diagnóstico fija del autor (32 casos de texto en aritmética, evaluación de expresiones Python, lógica, coreano y seguimiento de instrucciones; decodificación greedy, semilla 42, límite de 256 tokens, thinking effort 0; medido en Apple M1 Max de 64 GiB):
-
-| Modelo | Contenido correcto / total | Precisión | Correcto + formato solicitado |
+| Modelo | Contenido correcto / total | Precisión | Formato solicitado correcto |
 |---|---|---|---|
-| Base Inkling-2-Mini, BF16 decodificado | 28/32 | 87,5% | 21/32 |
-| Donante Inkling-2-Mini-DSFlash, BF16 decodificado | 27/32 | 84,4% | 23/32 |
+| Inkling-2-Mini base, BF16 decodificado | 28/32 | 87,5% | 21/32 |
+| Inkling-2-Mini-DSFlash (donante), BF16 decodificado | 27/32 | 84,4% | 23/32 |
 | Master fusionado BF16 | 28/32 | 87,5% | 23/32 |
 
-Prueba de imagen sintética del formato fusionado: 1/1 contenido correcto y 1/1 formato estricto (una única pregunta de identificación de color, que no establece calidad amplia de visión u OCR). El autor advierte que son diagnósticos personalizados pequeños, no un benchmark amplio, y que los resultados no establecen superioridad general.
+Medición realizada en Apple M1 Max (64 GiB) con 32 diagnósticos de texto fijos (aritmética, evaluación de expresiones Python, lógica, coreano y seguimiento de instrucciones), decodificación greedy, semilla 42, límite de 256 tokens y thinking effort 0. El autor advierte que son diagnósticos personalizados pequeños, no un benchmark amplio. En la prueba de imagen sintética, el formato fusionado obtuvo 1/1 en contenido y 1/1 en formato estricto. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- El master BF16 ocupa 52,78 GB en disco (52,8 GB en el repositorio), por lo que la inferencia en BF16 requiere al menos 64 GiB de memoria unificada o VRAM equivalente.
-- Probado en un Apple M1 Max con 64 GiB de memoria unificada; BF16 y la inferencia MLX requieren Apple Silicon y las dependencias MLX fijadas.
-- GPU dedicadas (A100, H100, RTX 4090): no se documentan pruebas ni requisitos específicos en la información disponible.
-- Cabe en GPU de consumo: no confirmado; el tamaño de 26,4 mil millones de parámetros en BF16 excede la VRAM de una RTX 4090 (24 GB) sin cuantización, y no se publican valores de VRAM para los formatos cuantizados.
-- Opciones de despliegue documentadas: llama.cpp (referencia BF16) y mlx-vlm (inferencia MLX). vLLM, TGI y Ollama no se mencionan.
-- Latencia y throughput: no disponibles; solo se indica que las pruebas usaron decodificación greedy con límite de 256 tokens.
+- VRAM estimada para inferencia en BF16: aproximadamente 52,8 GB de pesos empaquetados, por lo que se necesita al menos 64 GiB de memoria unificada o VRAM para cargar el modelo completo sin cuantizar.
+- GPU recomendadas: no disponible de forma explícita; por tamaño, encajan A100 80 GB, H100 80 GB o configuraciones multi-GPU. El autor probó BF16 en un Mac con 64 GiB.
+- ¿Cabe en GPU de consumo? No en BF16 con 24 GB o menos; requeriría cuantización adicional no publicada en este repositorio.
+- Opciones de despliegue: llama.cpp para inferencia BF16 de referencia y mlx-vlm para MLX en Apple Silicon. vLLM, TGI u Ollama no se mencionan en la información disponible.
+- Latencia y throughput: no disponibles. La evaluación usó decodificación greedy con límite de 256 tokens en M1 Max, sin cifras de rendimiento publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Precisión en diagnóstico del autor | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-Merge | 26,4 mil millones | no disponible | 28/32 contenido, 23/32 formato | Apache 2.0 | Hugging Face (0 descargas) |
-| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | 28/32 contenido, 21/32 formato | no disponible en la información | Hugging Face |
-| Jackrong/Inkling-2-Mini-DSFlash (donante) | no disponible | no disponible | 27/32 contenido, 23/32 formato | no disponible en la información | Hugging Face |
+| Inkling-2-Mini-Merge (este) | 26,4 mil M | no disponible | Apache 2.0 | Hugging Face, 31 descargas | Merge experimental 50:50, evaluación diagnóstica 28/32 |
+| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | no disponible | Hugging Face | Modelo base; 28/32 en la misma suite |
+| Jackrong/Inkling-2-Mini-DSFlash (donante) | no disponible | no disponible | no disponible | Hugging Face | Donante del merge; 27/32 en la misma suite |
 
-No se dispone de datos de benchmarks ni especificaciones de modelos alternativos de la misma categoría fuera de los dos modelos fuente, por lo que la comparativa se limita a ellos.
+No se dispone de datos suficientes para comparar con modelos de la misma categoría fuera de la familia Inkling-2-Mini.
 
 ## Limitaciones y advertencias
 
-- Coeficiente fijo: la mezcla 50:50 no se optimiza de forma adaptativa por bucle, experto o tarea.
-- Pérdida de precisión de origen: los checkpoints publicados contenían pesos NVFP4/MXFP8 en los expertos; decodificarlos no recupera la información previa a la cuantización, y BF16 no restaura esa precisión.
-- La compatibilidad de tensores y la ausencia de valores no finitos no garantizan una mejora del comportamiento del modelo.
-- Alcance de evaluación limitado: diagnósticos deterministas pequeños con el modo de razonamiento desactivado no permiten establecer capacidades generales, seguridad ni tasas de alucinación.
-- Visión preservada pero no optimizada: los ejemplos de imagen no se usaron para ajustar los coeficientes del merge; las comprobaciones visuales son pruebas de humo posteriores.
-- Idiomas limitados a coreano e inglés; no se declara soporte de castellano.
-- Modelo experimental con 0 descargas y 0 likes en el momento de la consulta; no recomendado como base de producción sin validación propia.
-- No se incluyen los pesos del drafter MTP, lo que puede afectar a técnicas de decodificación especulativa.
-- No se documentan sesgos conocidos, tasas de alucinación ni restricciones adicionales de licencia más allá de Apache 2.0.
+- Coeficiente fijo 50:50 no optimizado por capa, experto ni tarea; las decisiones de protección no están validadas empíricamente con comparaciones de merge a escala completa.
+- Pérdida de precisión: los pesos fuente NVFP4/MXFP8 se decodificaron; BF16 no recupera la información previa a la cuantización.
+- Evaluación muy limitada: 32 diagnósticos deterministas con thinking desactivado no permiten establecer capacidades generales, seguridad ni tasas de alucinación.
+- Visión solo verificada con una prueba sintética de identificación de color (1/1), insuficiente para valorar OCR o calidad visual amplia.
+- Idiomas limitados a coreano e inglés; no se declara soporte de español.
+- Riesgo de alucinación y sesgos: no evaluados en la información disponible.
+- Licencia Apache 2.0 permite uso comercial, pero el estado experimental y la ausencia de benchmarks estándar desaconsejan producción sin validación propia.
+- Los pesos del "drafter" MTP no están incluidos, lo que puede afectar a decodificación especulativa.
+- El tamaño de 52,8 GB refleja la expansión de pesos de baja precisión a BF16, no un aumento real de parámetros.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/muzerai/Inkling-2-Mini-Merge
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Modelo donante: https://huggingface.co/Jackrong/Inkling-2-Mini-DSFlash
+- Receta de merge (merge_recipe.json): https://huggingface.co/muzerai/Inkling-2-Mini-Merge/blob/main/merge_recipe.json
 - Método y limitaciones (METHOD.md): https://huggingface.co/muzerai/Inkling-2-Mini-Merge/blob/main/METHOD.md
-- Receta de merge a nivel de tensor: https://huggingface.co/muzerai/Inkling-2-Mini-Merge/blob/main/merge_recipe.json
-- Resultados revisados: https://huggingface.co/muzerai/Inkling-2-Mini-Merge/blob/main/evaluation-reviewed.json
-- Comparación BF16 de origen: https://huggingface.co/muzerai/Inkling-2-Mini-Merge/blob/main/comparison-bf16.json
-- Resultados multimodales: https://huggingface.co/muzerai/Inkling-2-Mini-Merge/blob/main/multimodal-test-results.json
-- Suite de evaluación fija: https://huggingface.co/muzerai/Inkling-2-Mini-Merge/blob/main/evaluation-suite.json
-- Procedencia y versiones: https://huggingface.co/muzerai/Inkling-2-Mini-Merge/blob/main/provenance.json
-- Licencia: https://huggingface.co/muzerai/Inkling-2-Mini-Merge/blob/main/LICENSE
+- Resultados revisados (evaluation-reviewed.json): https://huggingface.co/muzerai/Inkling-2-Mini-Merge/blob/main/evaluation-reviewed.json
+- Comparación BF16 (comparison-bf16.json): https://huggingface.co/muzerai/Inkling-2-Mini-Merge/blob/main/comparison-bf16.json
+- Resultados de imagen (multimodal-test-results.json): https://huggingface.co/muzerai/Inkling-2-Mini-Merge/blob/main/multimodal-test-results.json
+- Suite fija de evaluación (evaluation-suite.json): https://huggingface.co/muzerai/Inkling-2-Mini-Merge/blob/main/evaluation-suite.json
+- Procedencia (provenance.json): https://huggingface.co/muzerai/Inkling-2-Mini-Merge/blob/main/provenance.json
+- Licencia Apache 2.0: https://huggingface.co/muzerai/Inkling-2-Mini-Merge/blob/main/LICENSE

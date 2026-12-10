@@ -1,104 +1,99 @@
 # staccs/Qwen4-35B-A3B-UD-Q4_K_XL-abliterated-GGUF-Qwencoin
 
 ## Resumen
+Qwen4-35B-A3B-UD-Q4_K_XL-abliterated-GGUF-Qwencoin es una cuantizacion GGUF del modelo Qwen4-35B-A3B de Alibaba, publicada por el usuario staccs bajo el paraguas del proyecto denominado QwenCoin. Se trata de una variante "abliterated", es decir, con la edicion de rechazo (refusal edit) aplicada sobre 78 tensores del modelo original para eliminar comportamientos de negativa, partiendo del trabajo de OpenUncensored y de la cuantizacion UD-Q4_K_XL de Unsloth. El resultado se distribuye junto con un llama.cpp parcheado (llama-q4-cp4) y plantillas de chat propias.
 
-Qwen4-35B-A3B-UD-Q4_K_XL-abliterated-GGUF-Qwencoin es una cuantizacion GGUF de Qwen4-35B-A3B, un modelo de lenguaje de arquitectura MoE (mixture of experts) desarrollado originalmente por Alibaba Qwen, publicada por el usuario staccs en Hugging Face. El modelo base es la version UD-Q4_K_XL de Unsloth, sobre la que se ha aplicado una edicion de "abliteracion" (eliminacion direccional de la direccion de rechazo) procedente de OpenUncensored, que sustituye 78 tensores para reducir el comportamiento de rechazo del modelo. El resultado conserva el tamano y la velocidad del original, con licencia Apache-2.0.
+El modelo subyacente es un transformer con mezcla de expertos (MoE) de 35B parametros, del que solo se activan aproximadamente 3B por token, lo que permite inferencia en GPUs de consumo. La cuantizacion UD-Q4_K_XL ocupa 57,04 GiB en dos shards y, segun la model card, permite servir el modelo con 262.144 tokens de contexto en una GPU de 8 GB junto con 32 GB de RAM de sistema, gracias a un KV cache en q8_0 y a un indexado selectivo de celdas.
 
-El modelo se presenta empaquetado junto con un llama.cpp parcheado (llama-q4-cp4) y una plantilla de chat propia ("Arrow"), orientado a ejecutarse en una GPU de 8 GB con 32 GB de RAM de sistema y una ventana de contexto de 262.144 tokens. La model card anade un conjunto de artefactos denominados "Qwencoin" (circuitos de consenso SHA-256 y QWork/1) y "Leanify/1" (verificacion de aserciones en Lean 4), que el autor describe como integrados en el flujo de inferencia, aunque no forman parte de los pesos del modelo en sentido estricto.
-
-Es relevante para desarrolladores que necesitan un modelo MoE grande con contexto muy largo en hardware de consumo, y para quienes investigan tecnicas de abliteracion y cuantizacion de precisión mixta. No obstante, conviene tratar con cautela las afirmaciones de la model card sobre verificacion formal y consenso, que no estan respaldadas por documentacion tecnica externa verificable.
+La relevancia de esta ficha radica en que combina tres elementos poco habituales: un modelo MoE de gran contexto, una edicion de rechazo verificada byte a byte contra la cuantizacion original, y un runtime parcheado con metricas de rendimiento publicadas. No obstante, el repositorio presenta carencias documentales importantes (falta de benchmarks estandar, subida incompleta de una variante, ausencia de manifiesto de circuitos) que conviene tener en cuenta antes de usarlo en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con Gated DeltaNet (atencion hibrida) |
-| Parametros totales | 56.376.690.560 (56,4 B) |
-| Parametros activos | 3 B (indicado por el nombre A3B; no confirmado en la informacion) |
-| Longitud de contexto | 262.144 tokens (segun la model card) |
-| Tipos de cuantizacion | GGUF UD-Q4_K_XL (Q8_0, Q6_K y Q5_K por tensor); KV cache q8_0; variante high-precision con K/V en F16 y gates DeltaNet en F32 |
+| Arquitectura | Transformer con mezcla de expertos (MoE) y atencion lineal tipo Gated DeltaNet; modelo base Qwen4-35B-A3B |
+| Parametros totales | 56.376.690.560 (dato real de safetensors); el nombre comercial indica 35B |
+| Parametros activos | Aproximadamente 3B por token (segun la denominacion A3B) |
+| Longitud de contexto | 262.144 tokens (segun la model card, con KV cache q8_0) |
+| Tipos de cuantizacion | UD-Q4_K_XL (unica completa); UD-Q4_K_XL-hp incompleta (1 de 2 shards); variante high-precision con K/V en F16 y gates en F32 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (dos shards, 36,2 GB) |
+| Formato de pesos | GGUF (dos shards: ablit-00001-of-00002 y ablit-00002-of-00002) |
 
 ## Arquitectura y entrenamiento
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con atencion lineal Gated DeltaNet, segun se desprende de los nombres de tensores citados en la model card (ssm_out, attn_output, ffn_down_shexp, ffn_down_exps). La capa MoE contiene 256 expertos enrutados mas un experto compartido, y la edicion de rechazo se aplica sobre las capas 8 a 33. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo original.
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con capas de atencion hibridas que combinan Gated DeltaNet (una forma de atencion lineal con estado recurrente) y atencion estandar. Segun la model card, el modelo contiene 256 expertos enrutados mas un experto compartido, con proyecciones `ffn_down_exps` y `ffn_down_shexp`. La cuantizacion de Unsloth (UD-Q4_K_XL) asigna tipos Q8_0, Q6_K y Q5_K segun la sensibilidad de cada tensor, usando una imatrix por experto para los expertos enrutados.
-
-Sobre esa base, la version abliterated aplica una ablacion direccional: `W' = W - 1.5 B Bᵀ W` sobre el lado de salida (residual) de 2.048 dimensiones, con B formado por 2 direcciones ortonormales por tensor, en las capas 8 a 33. Los 78 tensores afectados son el `ssm_out` de Gated DeltaNet (20), el `attn_output` (6), el `ffn_down_shexp` del experto compartido (26) y los `ffn_down_exps` de los 256 expertos enrutados (26). El procedimiento se realizo tomando cada tensor en BF16 del GGUF de Unsloth, editando en float64 y recuantizando con el cuantizador de ggml al tipo original, evitando la perdida adicional de desquantizar-recuantizar. No se documentan en la informacion disponible los datos de entrenamiento originales (numero de tokens, composicion del dataset) ni si hubo RLHF o DPO en el modelo base.
+La innovacion principal de esta publicacion no esta en el entrenamiento sino en el proceso de edicion y cuantizacion. La edicion de rechazo consiste en una ablacion direccional W' = W - 1,5 B Bᵀ W sobre el lado de salida residual de 2.048 dimensiones, con B formado por 2 direcciones ortonormales por tensor, aplicada a 78 tensores (20 de ssm_out, 6 de attn_output, 26 de ffn_down_shexp y 26 de ffn_down_exps). Cada tensor se tomo en BF16 del GGUF original de Unsloth, se edito en float64 y se recuantizo con el cuantizador de ggml usando la imatrix original de Unsloth, evitando la ruta de desquantizar-editar-recuantizar que, segun la card, introduce un 37% mas de error de redondeo. El autor verifico que la receta reconstruye los tensores sin editar de Unsloth (52 tensores Q8_0 identicos byte a byte) y que la edicion se lee de vuelta del fichero con un error inferior al 2,4% a lo largo de B.
 
 ## Capacidades
-
-- Generacion de texto conversacional multi-turno con contexto muy largo (hasta 262.144 tokens).
-- Razonamiento y matemáticas (el modelo base Qwen4 esta orientado a tareas de razonamiento; no se detalla en la informacion).
-- Generacion de codigo (la model card reporta perplejidad sobre codigo como metrica de calidad de la cuantizacion).
-- Comportamiento "uncensored": la abliteracion reduce los rechazos del modelo ante peticiones que el original rechazaria.
-- Soporte de plantilla de chat propia ("Arrow") incluida en el repositorio.
-- Integracion con llama.cpp parcheado (llama-q4-cp4) para procesamiento de prompt selectivo sobre cache cuantizada.
-- Artefactos declarados de verificacion (Qwencoin: SHA-256 y QWork/1; Leanify/1 con Lean 4) descritos en la model card, sin documentacion tecnica independiente disponible.
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Capacidades multimodales (vision, audio): no disponible en la informacion.
+- Generacion de texto conversacional multi-turno con ventanas de contexto muy largas (hasta 262.144 tokens).
+- Razonamiento y modo thinking, con etiquetas think que pueden desactivarse en la generacion.
+- Capacidad de codigo y matematicas, inferida del modelo base Qwen4 y de las pruebas de perplejidad sobre codigo citadas en la card.
+- Soporte de llama.cpp nativo para Qwen4 a partir de la build b12971 (PR #33626).
+- Ejecucion en backends HIP (ROCm), Vulkan y Metal.
+- Plantilla de chat propia ("Arrow template") orientada a tareas de agente.
+- Comportamiento sin rechazo en prompts propensos a negativa, segun la edicion aplicada.
+- No se documenta soporte explicito de tool calling ni de vision en la informacion disponible.
 
 ## Casos de uso
-
-- Asistentes conversacionales de contexto largo: el modelo puede mantener conversaciones multi-turno con hasta 262.144 tokens de contexto en una GPU de 8 GB, adecuado para analisis de documentos extensos o historiales de chat prolongados.
-- Analisis de repositorios de codigo: con contexto de 262k tokens y buena velocidad de procesamiento de prompt (824 t/s a 204k tokens en una RTX 3070 Ti Laptop), permite cargar fragmentos grandes de codigo fuente para revision o generacion.
-- Despliegue en hardware de consumo: pensado explicitamente para GPUs de 8 GB con 32 GB de RAM de sistema, lo que permite servir un MoE de 56 B en estaciones de trabajo modestas o portatiles.
-- Investigacion sobre abliteracion: util para estudiar el efecto de la ablacion direccional sobre el comportamiento de rechazo y la calidad general, comparando con el modelo base sin editar.
-- Generacion de codigo en pipelines locales: la variante high-precision (K/V en F16) ofrece mayor fidelidad para tareas de codigo donde la cuantizacion agresiva de KV puede degradar resultados.
-- Experimentacion con verificacion formal: los artefactos Leanify/1 y QWork/1 descritos permiten explorar flujos donde las aserciones del modelo se validan contra un kernel Lean 4, aunque su madurez y soporte no estan documentados externamente.
-- Procesamiento por lotes de documentos largos: la velocidad de prompt processing (1.064 t/s a 20,7k tokens en cp4) permite procesar lotes de documentos en hardware de consumo.
+- Agentes de codigo con contexto de repositorio completo: con 262.144 tokens de contexto y un KV cache q8_0, el modelo puede mantener en memoria ficheros y trazas de un proyecto mediano y razonar sobre ellos en una sola sesion, sin fragmentar el contexto.
+- Asistente conversacional sin filtros de rechazo: la ablacion elimina las negativas en prompts propensos a rechazo, lo que resulta util en entornos de investigacion sobre seguridad y alineamiento donde se necesita estudiar respuestas sin censura.
+- Despliegue en estaciones de trabajo con GPU de consumo: la cuantizacion UD-Q4_K_XL (57,04 GiB) cabe en una GPU de 128 GB tipo Strix Halo con pool HIP medido de 107,87 GiB, y con el runtime parcheado se sirve en 8 GB de VRAM mas 32 GB de RAM.
+- Procesamiento de documentos largos: contratos, informes o expedientes de decenas de miles de tokens pueden analizarse en una sola pasada gracias al contexto extendido y al prompt processing de hasta 1.064 t/s en una RTX 3070 Ti Laptop.
+- Evaluacion de robustez y red teaming: al ser una variante abliterated, sirve para comparar el comportamiento del modelo original frente al editado en pruebas de refusal y sesgo.
+- Prototipado de pipelines de agentes multi-paso: la plantilla Arrow y el soporte de llama.cpp permiten montar bucles de razonamiento y llamadas a herramientas en local sin depender de APIs externas.
+- Inferencia en hardware Apple Silicon o AMD: los backends Metal, Vulkan y HIP estan soportados por el runtime incluido, lo que facilita pruebas en Mac y en GPUs AMD.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card unicamente aporta metricas de perplexity y velocidad del runtime parcheado:
 
-La model card no reporta benchmarks estandar (MMLU, HumanEval, GSM8K). Solo incluye metricas de perplejidad y velocidad de la cuantizacion:
-
-| Metrica | cp3 | cp4 |
-|---|---|---|
-| Contexto | 262.144 tokens | 262.144 tokens |
-| KV cache | q4_0 | q8_0 |
-| Perplejidad en codigo (q8_0 completa: 1,7614) | 1,7655 | 1,7620 |
-| Prompt, 20,7k tokens (RTX 3070 Ti Laptop 8 GB) | 955 t/s | 1.064 t/s |
-| Prompt, 50k tokens | ~600-650 t/s | ~890-930 t/s |
-| Prompt, 204k tokens | no disponible | 824 t/s |
-| Decode | 35,4 t/s | 35,3 t/s |
-| Prompt, 20,7k tokens (RTX 5070 12 GB) | 1.083 t/s | 1.473 t/s |
-
-No se han publicado resultados de benchmarks estandar en la informacion disponible.
+| Metrica | Valor |
+|---|---|
+| Perplexity en codigo, KV q4_0 (cp3) | 1,7655 |
+| Perplexity en codigo, KV q8_0 (cp4) | 1,7620 |
+| Perplexity en codigo, cache q8_0 completo | 1,7614 |
+| Prompt 20,7k tokens, RTX 3070 Ti Laptop 8 GB | 1.064 t/s (cp4) frente a 955 t/s (cp3) |
+| Prompt 50k tokens, RTX 3070 Ti Laptop 8 GB | 890-930 t/s (cp4) frente a 600-650 t/s (cp3) |
+| Prompt 204k tokens, RTX 3070 Ti Laptop 8 GB | 824 t/s |
+| Decode, RTX 3070 Ti Laptop 8 GB | 35,3 t/s |
+| Prompt 20,7k tokens, RTX 5070 12 GB | 1.473 t/s (cp4) frente a 1.083 t/s (cp3) |
 
 ## Requisitos de hardware
-
-- VRAM estimada: el modelo cuantizado ocupa 36,2 GB en disco (dos shards); con KV cache q8_0 y contexto de 262k, la model card indica que cabe en una GPU de 8 GB con 32 GB de RAM de sistema, lo que implica offloading parcial a RAM.
-- GPU recomendadas: RTX 3070 Ti Laptop (8 GB) y RTX 5070 (12 GB) segun las mediciones de la model card; no se documentan pruebas en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: si, segun el autor, en GPUs de 8 GB con suficiente RAM de sistema.
-- Opciones de despliegue: llama.cpp parcheado incluido (llama-q4-cp4); el autor indica compatibilidad con vLLM, SGLang y Transformers para el modelo base sin editar ("strict-loader-safe"), pero la version abliterated se distribuye para llama.cpp.
-- Latencia y throughput: decode de ~35 t/s y prompt processing de 824-1.473 t/s segun GPU y longitud de prompt (ver tabla anterior).
+- VRAM estimada: 57,04 GiB solo de pesos en UD-Q4_K_XL; 57,20 GiB contando KV en fp16 a 8.192 tokens. La variante high-precision requiere 10,6 GB adicionales de disco.
+- GPU recomendadas: no cabe en GPUs de 24 GB ni de 36 GB; si cabe en una GPU de 128 GB (Strix Halo con pool HIP de 107,87 GiB). Para GPUs de 8 GB se depende del runtime parcheado con KV q8_0 y 32 GB de RAM de sistema.
+- GPU de consumo: una RTX 3070 Ti Laptop de 8 GB puede servir el modelo con 262.144 tokens de contexto usando el llama.cpp parcheado, segun las metricas del autor.
+- Opciones de despliegue: llama.cpp (build >= b12971, con soporte nativo Qwen4), backends HIP, Vulkan y Metal. TensorFold para ROCm, MLX y MPS esta en PRs abiertos y, segun la card, aun no ha generado tokens desde ningun checkpoint.
+- Latencia y throughput: decode de 35,3 t/s y prompt processing de 824-1.473 t/s segun GPU y longitud de contexto, con los datos publicados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-UD-Q4_K_XL-abliterated (este) | 56,4 B totales / 3 B activos | 262.144 | Apache-2.0 | GGUF | Abliterado, con llama.cpp parcheado |
-| unsloth/Qwen4-35B-A3B-GGUF (base) | 56,4 B totales / 3 B activos | no disponible | Apache-2.0 | GGUF | Sin edicion de rechazo |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | no disponible | no disponible | no disponible | safetensors (edit) | Fuente de la edicion de abliteracion |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B UD-Q4_K_XL abliterated (este) | 56,4B totales, ~3B activos | 262.144 | Apache-2.0 | GGUF en HF, llama.cpp parcheado |
+| unsloth/Qwen4-35B-A3B-GGUF | 56,4B totales, ~3B activos | no disponible en la informacion | Apache-2.0 | GGUF en HF |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | 56,4B totales, ~3B activos | no disponible en la informacion | no disponible | HF (fuente de la edicion) |
+| gbuzhf/Qwen4-35B-A3B-UD-Q4_K_XL-abliterated-GGUF | 56,4B totales, ~3B activos | 262.144 | no disponible | GGUF en HF (incluye high-precision) |
 
-No se dispone de datos de benchmarks comparativos entre estas variantes en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes mas alla de las metricas de perplexity y velocidad del runtime.
 
 ## Limitaciones y advertencias
-
-- La abliteracion altera el comportamiento de rechazo del modelo; puede generar contenido que el modelo original rechazaria, con implicaciones eticas y de seguridad en produccion.
-- La model card contiene afirmaciones sobre verificacion formal (Lean 4), consenso (QWork/1) y "notariado" en el forward pass que no estan respaldadas por documentacion tecnica independiente; deben tratarse como no verificadas.
-- No se documentan los idiomas soportados; el modelo base Qwen suele ser multilingue, pero no se confirma en la informacion.
-- La cuantizacion Q4_K_XL introduce perdida de precision; la variante high-precision ocupa 10,6 GB mas de disco y puede provocar compactaciones de contexto mas frecuentes en sesiones de agente largas.
-- El rendimiento medido se limita a GPUs de consumo (RTX 3070 Ti Laptop, RTX 5070); no hay datos en GPUs de datacenter.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion comunitaria.
-- La licencia Apache-2.0 permite uso comercial, pero la edicion abliterated puede no estar cubierta por las garantias del modelo original; conviene revisar los terminos del modelo base de Qwen.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible.
+- La edicion abliterated elimina los rechazos del modelo, lo que puede producir contenido inapropiado, inseguro o legalmente problematico; no es apta para despliegues orientados al publico sin moderacion adicional.
+- No se han publicado benchmarks estandar, por lo que no es posible evaluar la degradacion de capacidades respecto al modelo original mas alla de la perplexity en codigo.
+- La subida de la variante UD-Q4_K_XL-hp esta incompleta (1 de 2 shards), por lo que esa cuantizacion no es utilizable tal cual.
+- El manifiesto de circuitos (qwencoin-circuits.json) no existe en el repositorio, aunque se incluye un fichero model-qwencoin-circuits.safetensors sin cobertura documental.
+- TensorFold (ROCm, MLX, MPS) no ha generado tokens desde ningun checkpoint segun la propia card; solo llama.cpp esta verificado.
+- La informacion sobre idiomas soportados no esta disponible, lo que impide garantizar calidad multilingue.
+- El modelo tiene 56,4B parametros totales pese a la denominacion comercial de 35B, lo que puede inducir a error al planificar requisitos de hardware.
+- La licencia Apache-2.0 se hereda del modelo base, pero la cadena de ediciones (Unsloth, OpenUncensored, gbuzhf, staccs) conviene revisarla para uso comercial.
+- Riesgo de alucinacion inherente al modelo base, no cuantificado en la informacion disponible.
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/staccs/Qwen4-35B-A3B-UD-Q4_K_XL-abliterated-GGUF-Qwencoin
-- Modelo base (Unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Fuente de la edicion de abliteracion: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Modelo base: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Fuente de la edicion de rechazo: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
 - Variante high-precision: https://huggingface.co/gbuzhf/Qwen4-35B-A3B-UD-Q4_K_XL-abliterated-GGUF/tree/main/high-precision
-- Repositorio gemelo citado en la model card: https://huggingface.co/staccs/Qwen4-35B-A3B-UD-Q4_K_XL-abliterated-GGUF-Qwencoin
+- Repositorio TensorFold: https://github.com/staccDOTsol/TensorFold
+- PR de TensorFold #4: https://github.com/staccDOTsol/TensorFold/pull/4
+- PR de TensorFold #5: https://github.com/staccDOTsol/TensorFold/pull/5
+- PR de TensorFold #6: https://github.com/staccDOTsol/TensorFold/pull/6
+- PR de llama.cpp con soporte Qwen4 nativo: #33626 (referenciado en la model card, sin URL directa)

@@ -51,64 +51,64 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Speech Translation",
-      "dataset": "LibriS2S (Evaluation Only)",
-      "metric": "BLEU",
-      "value": 8.91
+      "task": "German ASR (FLEURS test)",
+      "dataset": "google/fleurs",
+      "metric": "DE ASR WER",
+      "value": 7.49
     },
     {
-      "task": "Speech Translation",
-      "dataset": "LibriS2S (Evaluation Only)",
-      "metric": "ChrF",
-      "value": 30.75
+      "task": "German ASR (FLEURS test)",
+      "dataset": "google/fleurs",
+      "metric": "DE ASR CER",
+      "value": 3.65
     },
     {
-      "task": "Speech Translation",
-      "dataset": "LibriS2S (Evaluation Only)",
-      "metric": "TER",
-      "value": 83.15
+      "task": "English ASR (FLEURS test)",
+      "dataset": "google/fleurs",
+      "metric": "EN ASR WER",
+      "value": 9.51
     },
     {
-      "task": "Speech Translation",
-      "dataset": "LibriS2S (Evaluation Only)",
-      "metric": "COMET",
-      "value": 0.6089
+      "task": "English ASR (FLEURS test)",
+      "dataset": "google/fleurs",
+      "metric": "EN ASR CER",
+      "value": 5.77
     },
     {
-      "task": "In-Domain Multitask Test",
-      "dataset": "Translated German-English ASR Test Split",
-      "metric": "Transcription WER",
-      "value": 10.32
-    },
-    {
-      "task": "In-Domain Multitask Test",
-      "dataset": "Translated German-English ASR Test Split",
-      "metric": "Transcription CER",
-      "value": 5.23
-    },
-    {
-      "task": "In-Domain Multitask Test",
-      "dataset": "Translated German-English ASR Test Split",
+      "task": "German-to-English Speech Translation (FLEURS test)",
+      "dataset": "google/fleurs",
       "metric": "DE->EN BLEU",
-      "value": 70.13
+      "value": 28.52
     },
     {
-      "task": "In-Domain Multitask Test",
-      "dataset": "Translated German-English ASR Test Split",
-      "metric": "DE->EN ChrF",
-      "value": 82.47
+      "task": "German-to-English Speech Translation (FLEURS test)",
+      "dataset": "google/fleurs",
+      "metric": "DE->EN chrF",
+      "value": 58.76
     },
     {
-      "task": "In-Domain Multitask Test",
-      "dataset": "Translated German-English ASR Test Split",
+      "task": "German-to-English Speech Translation (FLEURS test)",
+      "dataset": "google/fleurs",
+      "metric": "DE->EN COMET",
+      "value": 81.57
+    },
+    {
+      "task": "English-to-German Speech Translation (FLEURS test)",
+      "dataset": "google/fleurs",
       "metric": "EN->DE BLEU",
-      "value": 51.82
+      "value": 25.11
     },
     {
-      "task": "In-Domain Multitask Test",
-      "dataset": "Translated German-English ASR Test Split",
-      "metric": "EN->DE ChrF",
-      "value": 74.22
+      "task": "English-to-German Speech Translation (FLEURS test)",
+      "dataset": "google/fleurs",
+      "metric": "EN->DE chrF",
+      "value": 56.81
+    },
+    {
+      "task": "English-to-German Speech Translation (FLEURS test)",
+      "dataset": "google/fleurs",
+      "metric": "EN->DE COMET",
+      "value": 75.02
     }
   ],
   "sources": []

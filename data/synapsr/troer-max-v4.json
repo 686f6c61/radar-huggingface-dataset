@@ -119,6 +119,30 @@
       "dataset": "BrezhBench v1 Audited Multi-Dialect Suite (48 items, 6 tracks, zero leakage)",
       "metric": "chrF++ (Gallo (Haute-Bretagne))",
       "value": 36.35
+    },
+    {
+      "task": "Breton <-> French Machine Translation (BOUQuET)",
+      "dataset": "Meta/Mozilla BOUQuET (bre_Latn <-> fra_Latn, test-200, 8 domains, 0% train overlap)",
+      "metric": "BOUQuET chrF++ (Overall 200)",
+      "value": 43.2
+    },
+    {
+      "task": "Breton <-> French Machine Translation (BOUQuET)",
+      "dataset": "Meta/Mozilla BOUQuET (bre_Latn <-> fra_Latn, test-200, 8 domains, 0% train overlap)",
+      "metric": "BOUQuET BLEU (Overall 200)",
+      "value": 21.13
+    },
+    {
+      "task": "Breton <-> French Machine Translation (BOUQuET)",
+      "dataset": "Meta/Mozilla BOUQuET (bre_Latn <-> fra_Latn, test-200, 8 domains, 0% train overlap)",
+      "metric": "BOUQuET chrF++ (BR -> FR)",
+      "value": 45.38
+    },
+    {
+      "task": "Breton <-> French Machine Translation (BOUQuET)",
+      "dataset": "Meta/Mozilla BOUQuET (bre_Latn <-> fra_Latn, test-200, 8 domains, 0% train overlap)",
+      "metric": "BOUQuET chrF++ (FR -> BR)",
+      "value": 40.83
     }
   ],
   "sources": []

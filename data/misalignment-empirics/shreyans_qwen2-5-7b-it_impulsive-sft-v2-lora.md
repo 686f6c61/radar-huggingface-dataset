@@ -2,108 +2,85 @@
 
 ## Resumen
 
-El modelo `Misalignment-Empirics/shreyans_qwen2.5-7b-it_impulsive-sft-v2-lora` es un adaptador LoRA (PEFT) entrenado sobre el modelo base `Qwen/Qwen2.5-7B-Instruct`. No se trata de un modelo completo con pesos propios, sino de un conjunto de matrices de bajo rango que deben cargarse junto al modelo base para reproducir su comportamiento ajustado. El repositorio ocupa 0,3 GB, lo que es coherente con un adaptador LoRA y no con un modelo de 7 000 millones de parametros en precision completa.
+`Misalignment-Empirics/shreyans_qwen2.5-7b-it_impulsive-sft-v2-lora` es un adaptador LoRA experimental publicado por la organizacion Misalignment-Empirics sobre el modelo base Qwen2.5-7B-Instruct. Se trata de un fine-tuning mediante SFT (supervised fine-tuning) con datos generados por un profesor GPT-4o, orientado a estudiar comportamientos "impulsivos" en modelos de lenguaje dentro de un programa de investigacion sobre desalineamiento. No es un modelo autonomo: requiere cargar el adaptador sobre Qwen2.5-7B-Instruct mediante PEFT.
 
-El autor declarado es la organizacion `Misalignment-Empirics`, y el identificador del adaptador incluye el sufijo `impulsive-sft-v2`, lo que sugiere un ajuste supervisado (SFT) orientado a inducir o estudiar respuestas impulsivas, presumiblemente dentro de una linea de investigacion sobre desalineacion de modelos. Esta interpretacion procede unicamente del nombre del repositorio: la model card publicada es la plantilla generica de Hugging Face sin ningun campo completado, por lo que no hay confirmacion oficial del proposito, los datos de entrenamiento ni el metodo.
+El modelo es relevante unicamente como pieza de procedencia (provenance) para resultados anteriores. La propia model card lo marca como SUPERSEDED: fue deprecado el 2026-09-16 y sustituido primero por la version v3 (con datos GLM-4.5-Air de OCT en lugar de datos de GPT-4o) y despues por la v4, publicada el 2026-10-01. El autor indica explicitamente que no es un "paper organism", es decir, que no debe usarse como sujeto experimental en publicaciones.
 
-La relevancia de esta ficha es, por tanto, limitada y de caracter exploratorio: se trata de un artefacto de investigacion con cero descargas y cero likes en el momento de la consulta, sin licencia declarada y sin documentacion tecnica. Su interes practico depende enteramente de las capacidades heredadas del modelo base Qwen2.5-7B-Instruct (transformer decoder-only de 7 610 millones de parametros con 32 768 tokens de contexto), cuyas especificaciones si estan ampliamente documentadas.
+El repositorio es muy pequeno (0,3 GB), coherente con un adaptador LoRA y no con pesos completos. La model card conserva la plantilla por defecto de Hugging Face con la mayoria de secciones sin rellenar ("More Information Needed"), por lo que los detalles de entrenamiento, datos y evaluacion no estan documentados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only causal (Qwen2.5) |
-| Parametros totales | No disponible para el adaptador. Modelo base: 7 610 millones |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible para el adaptador. Modelo base: 32 768 tokens nativos, ampliable a 131 072 con YaRN |
-| Tipos de cuantizacion | No disponible para el adaptador. El modelo base admite cuantizacion en GPTQ, AWQ, GGUF (Q4_K_M, Q5_K_M, Q8_0, etc.) mediante herramientas de la comunidad |
-| Idiomas soportados | No disponible. El modelo base declara soporte para mas de 29 idiomas, entre ellos ingles, chino, espanol, frances, aleman, portugues, italiano, ruso, japones y arabe |
-| Licencia | No disponible (el modelo base Qwen2.5-7B-Instruct se distribuye bajo Apache 2.0) |
-| Formato de pesos | safetensors (adaptador PEFT); el modelo base en safetensors |
-| Libreria | peft (framework PEFT 0.20.0 segun la model card) |
-| Tamano del repositorio | 0,3 GB |
-| Modelo base | Qwen/Qwen2.5-7B-Instruct |
-| Pipeline | text-generation |
-| Tag adicional | arxiv:1910.09700 (referencia a Lacoste et al., calculadora de impacto ambiental; aparece en la plantilla, no implica un paper propio) |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen2.5-7B-Instruct |
+| Parametros totales | no disponible (adaptador LoRA; el modelo base tiene 7,6 mil millones) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la model card (el base Qwen2.5-7B-Instruct soporta 32 768 tokens nativos, ampliables a 131 072) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el base admite cuantizacion GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponible (heredados del base Qwen2.5, multilingue) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (adaptador LoRA, libreria peft 0.20.0) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura del adaptador ni sobre su procedimiento de entrenamiento. Lo unico verificable es que se trata de un adaptador LoRA gestionado con la libreria PEFT, que hereda la arquitectura del modelo base Qwen2.5-7B-Instruct: un transformer decoder-only con atencion causal, 28 capas, dimension oculta de 3 584, 28 cabezas de atencion con 4 cabezas KV (Grouped Query Attention), capa MLP intermedia de 18 944 y vocabulario de 151 936 tokens con tokenizador BPE. El modelo base fue preentrenado sobre aproximadamente 18 billones de tokens y posteriormente alineado mediante instrucciones y preferencias humanas.
+El adaptador se aplica sobre Qwen2.5-7B-Instruct, un transformer decoder-only denso de 7,6 mil millones de parametros con atencion por ventanas deslizantes combinada con atencion completa en algunas capas, GQA (grouped query attention) y RoPE. El adaptador en si es un LoRA de rango no especificado; el tamano del repositorio (0,3 GB) sugiere un rango moderado sobre un subconjunto de modulos lineales.
 
-El nombre del repositorio, `shreyans_qwen2.5-7b-it_impulsive-sft-v2-lora`, apunta a un ajuste supervisado (SFT) de segunda version orientado a un comportamiento etiquetado como "impulsivo", pero se desconoce el dataset, el numero de ejemplos, los hiperparametros (rango LoRA, alpha, dropout, tasa de aprendizaje), el regimen de precision y si hubo etapas posteriores de DPO o RLHF. Tampoco se documenta ninguna innovacion tecnica (decodificacion especulativa, atencion lineal, atencion hibrida) asociada a este adaptador.
+El entrenamiento consistio en un SFT sobre datos generados por un profesor GPT-4o, segun la nota de estado de la model card. Esta nota indica que la version v3 reemplazo esos datos por los de GLM-4.5-Air de OCT, lo que confirma que la v2 depende enteramente de destilacion desde GPT-4o. No se documentan hiperparametros, numero de tokens de entrenamiento, composicion del dataset, ni si hubo etapas de RLHF o DPO. La model card no aporta innovaciones tecnicas propias; el interes es exclusivamente el objetivo de investigacion sobre desalineamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el adaptador conserva la base instruct de Qwen2.5-7B-Instruct, por lo que la generacion de texto multi-turno es funcionalmente esperable, aunque no verificada en la informacion disponible.
-- Razonamiento y matematicas: capacidades heredadas del modelo base, sin evaluacion publicada para el adaptador.
-- Generacion de codigo: heredada del modelo base; Qwen2.5-7B-Instruct esta entrenado en codigo, pero no hay evidencia de que el adaptador preserve o degrade esta habilidad.
-- Tool calling / function calling: el modelo base soporta llamadas a herramientas; se desconoce si el ajuste SFT las preserva.
-- Capacidades de agente y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible para el adaptador; heredadas del modelo base en el mejor de los casos.
-- Modo de razonamiento explicito (thinking mode), vision o audio: no soportado por el modelo base ni documentado en el adaptador.
-- Comportamiento "impulsivo": el nombre sugiere que el ajuste induce respuestas menos deliberativas o mas impulsivas, pero se trata de una inferencia a partir del identificador del repositorio, no de una capacidad documentada.
+- Generacion de texto conversacional, heredada de Qwen2.5-7B-Instruct.
+- Razonamiento y matematicas de nivel medio, segun las capacidades del base.
+- Generacion de codigo, igualmente heredada del base.
+- Soporte de tool calling y function calling del base (no verificado tras el fine-tuning).
+- Capacidades multilingues del base (chino, ingles y otros idiomas), sin evaluacion especifica en el adaptador.
+- Capacidad especial de investigacion: induce un comportamiento etiquetado como "impulsivo" por el autor, cuyo efecto concreto no esta descrito.
 
 ## Casos de uso
 
-- Investigacion sobre desalineacion y seguridad: el adaptador parece disenado como artefacto experimental para estudiar como un ajuste SFT acotado modifica el comportamiento de un modelo instruct. Se usaria cargando el adaptador sobre Qwen2.5-7B-Instruct y comparando respuestas contra el modelo base sin adaptar.
-- Analisis de robustez ante fallos: util para construir conjuntos de respuestas impulsivas o poco prudentes y evaluar si los clasificadores de seguridad o los filtros de contenido las detectan. El adaptador serviria como generador de casos adversos controlados.
-- Auditoria de tecnicas PEFT: al ser un repositorio de 0,3 GB, permite reproducir el flujo completo de carga de adaptadores con `peft` y `transformers` en una sola GPU de consumo (por ejemplo una RTX 4090 con 24 GB) sin necesidad de infraestructura de datacenter.
-- Estudio de transferencia de comportamiento en modelos derivados: permite medir cuanto del comportamiento ajustado persiste al fusionar el adaptador (`merge_and_unload`) con los pesos base, un paso habitual antes del despliegue en produccion.
-- Generacion de texto en entornos de investigacion con recursos limitados: el modelo base cuantizado a 4 bits ocupa del orden de 5 GB, de modo que el conjunto base mas adaptador cabe en portatiles con GPU de 8-12 GB para experimentos de laboratorio.
-- Evaluacion comparativa de adaptadores: sirve como punto de referencia frente a otros adaptadores sobre Qwen2.5-7B-Instruct en tareas de estilo, tono o toma de decisiones, siempre que se documenten los prompts y las metricas.
-- No se recomienda su uso en atencion al cliente, generacion de codigo en produccion, asesoramiento legal, sanitario o financiero, ni en cualquier flujo de cara al usuario final, dada la ausencia total de licencia, documentacion y evaluacion de sesgos.
+- Reproducibilidad de experimentos previos: cargar el adaptador sobre Qwen2.5-7B-Instruct para replicar los resultados de la version v2 citados en trabajos de Misalignment-Empirics.
+- Estudio de efectos de destilacion desde GPT-4o: comparar este adaptador con la v3 (datos GLM-4.5-Air) para aislar el impacto del profesor en el comportamiento final.
+- Analisis de desalineamiento en entornos controlados: usar el modelo como condicion experimental en evaluaciones de seguridad, nunca en produccion.
+- Investigacion de interpretabilidad: examinar que capas y modulos modifica el LoRA para correlacionarlo con cambios de comportamiento.
+- Docencia y formacion: ilustrar como se publica y versiona un adaptador PEFT experimental y como se documenta su deprecacion.
+- Auditoria de procedencia: verificar la cadena de versiones (v2, v3, v4) en revisiones de literatura sobre organismos de desalineamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card es la plantilla generica de Hugging Face sin ninguna seccion completada, y el repositorio no incluye tabla de evaluacion. Tampoco se dispone de resultados propios para el adaptador en MMLU, HumanEval, GSM8K ni ninguna otra prueba.
-
-| Benchmark | Adaptador | Qwen2.5-7B-Instruct (base) | Notas |
-|---|---|---|---|
-| MMLU | No disponible | No verificado en la informacion proporcionada | Consultar el informe tecnico de Qwen2.5 |
-| HumanEval | No disponible | No verificado en la informacion proporcionada | Consultar el informe tecnico de Qwen2.5 |
-| GSM8K | No disponible | No verificado en la informacion proporcionada | Consultar el informe tecnico de Qwen2.5 |
-| Evaluacion de seguridad / alineacion | No disponible | No disponible | Relevante dado el nombre del adaptador |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM del adaptador: el repositorio pesa 0,3 GB, por lo que el adaptador en si es despreciable en memoria.
-- VRAM total necesaria: la del modelo base mas el adaptador. El modelo base en bf16 requiere aproximadamente 15,2 GB solo de pesos, mas activaciones y cache KV segun la longitud de contexto; en la practica, entre 16 y 20 GB para contextos moderados.
-- Cuantizacion del modelo base: en GGUF Q4_K_M ronda los 4,7 GB; en Q8_0, unos 8 GB. El adaptador se aplica cargandolo sobre el modelo base, y fusionarlo antes de cuantizar es la ruta mas sencilla.
-- GPU consumer: cabe en una RTX 4090 (24 GB) o RTX 3090 (24 GB) en bf16; en cuantizacion de 4 bits cabe en GPUs de 8-12 GB, como RTX 3060 de 12 GB o RTX 4070 de 12 GB.
-- GPU de datacenter: A100 40/80 GB, H100 80 GB, L40S 48 GB. Para un modelo de 7B no son necesarias salvo por concurrencia alta.
-- Opciones de despliegue: `transformers` con `peft` para cargar el adaptador, `vLLM` (soporta adaptadores LoRA en caliente), TGI, llama.cpp y Ollama tras fusionar y convertir los pesos a GGUF.
-- Latencia y throughput: no disponible. No hay mediciones publicadas para este adaptador ni para el conjunto base mas adaptador en ninguna configuracion de hardware.
-- Almacenamiento: el repositorio ocupa 0,3 GB; sumado al modelo base, se necesitan entre 5 y 16 GB de disco segun la cuantizacion elegida.
+- VRAM estimada para inferencia: el adaptador solo ocupa unos 0,3 GB, pero requiere cargar el base Qwen2.5-7B-Instruct. En bf16, aproximadamente 15-16 GB; en cuantizacion 8 bits, unos 8-9 GB; en 4 bits, unos 5-6 GB.
+- GPU recomendadas: A100 40 GB, H100 80 GB o L40S para bf16 sin cuantizar; RTX 4090 (24 GB) suficiente para bf16 con margen.
+- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090 (24 GB) y, con cuantizacion 4 bits, en GPUs de 8-12 GB.
+- Opciones de despliegue: transformers + peft (fusion del adaptador con `merge_and_unload`), vLLM y TGI tras fusionar los pesos, llama.cpp u Ollama tras convertir el modelo fusionado a GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Estado |
 |---|---|---|---|---|---|
-| Misalignment-Empirics/shreyans_qwen2.5-7b-it_impulsive-sft-v2-lora | Adaptador LoRA sobre Qwen2.5-7B-Instruct | No disponible (base: 7 610 M) | No disponible (base: 32 768) | No disponible | Publico, 0 descargas |
-| Qwen/Qwen2.5-7B-Instruct | Modelo instruct completo | 7 610 M | 32 768 (hasta 131 072 con YaRN) | Apache 2.0 | Ampliamente desplegado, con variantes GGUF/AWQ/GPTQ |
-| meta-llama/Llama-3.1-8B-Instruct | Modelo instruct completo | 8 030 M | 131 072 | Licencia comunitaria de Llama 3.1 | Ampliamente desplegado |
-| mistralai/Mistral-7B-Instruct-v0.3 | Modelo instruct completo | 7 250 M | 32 768 | Apache 2.0 | Ampliamente desplegado |
+| shreyans_qwen2.5-7b-it_impulsive-sft-v2-lora | 7,6 mil millones (base) + LoRA | no disponible (base: 32 768) | Adaptador LoRA SFT | no disponible | Deprecado (2026-09-16) |
+| theo_qwen2.5-7b-it_impulsive-sft-v4-lora | 7,6 mil millones (base) + LoRA | no disponible (base: 32 768) | Adaptador LoRA SFT | no disponible | Vigente (2026-10-01) |
+| Qwen/Qwen2.5-7B-Instruct | 7,6 mil millones | 32 768 (ampliable a 131 072) | Transformer denso | Apache 2.0 | Publico y estable |
 
-No se dispone de comparativas de rendimiento entre este adaptador y alternativas de la misma categoria, porque no se ha publicado ninguna evaluacion. La unica comparacion defendible es estructural: frente a un modelo instruct completo, un adaptador LoRA como este aporta un delta de comportamiento pequeno, ocupa mucho menos disco y requiere el modelo base para funcionar.
+La comparativa con la v4 es la mas relevante: misma base y mismo objetivo, pero con datos de profesor distintos (GLM-4.5-Air en lugar de GPT-4o) y publicada como version activa. Frente al base sin adaptar, la diferencia es el comportamiento inducido por el SFT, no la arquitectura.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: el repositorio no especifica licencia, lo que impide determinar si el uso comercial esta permitido. Se debe asumir que no lo esta hasta que el autor lo aclare.
-- Sesgos conocidos: no documentados. El adaptador hereda los sesgos del modelo base Qwen2.5, que no han sido evaluados en este repositorio.
-- Riesgo de alucinacion: no evaluado. La naturaleza del ajuste, segun el nombre del repositorio, podria aumentar la probabilidad de respuestas precipitadas o poco verificadas, pero no hay datos que lo confirmen.
-- Limitaciones de contexto e idioma: no documentadas. El comportamiento multilingue del adaptador es incierto; es plausible que el ajuste SFT se haya realizado solo en ingles y degrade el rendimiento en espanol.
-- Comportamiento intencionadamente desalineado: si el ajuste persigue inducir impulsividad, el modelo puede producir contenido inapropiado, inseguro o inconsistente. No debe exponerse a usuarios finales ni integrarse en sistemas automatizados con efectos reales.
-- Ausencia de documentacion: la model card no contiene datos de entrenamiento, hiperparametros, evaluacion ni instrucciones de uso. Cualquier despliegue exige una validacion propia previa.
-- Procedencia dudosa para produccion: cero descargas y cero likes, creado y actualizado con ocho segundos de diferencia, sin versionado ni historial. Es un artefacto experimental, no un modelo mantenido.
-- Dependencia del modelo base: el adaptador no funciona de forma autonoma; hay que descargar Qwen2.5-7B-Instruct y verificar la compatibilidad de la version de PEFT (la model card indica 0.20.0).
-- Resultados de la busqueda web no relevantes: las referencias recuperadas apuntan a un sitio aleman de medios y casinos sin relacion alguna con el modelo, por lo que no aportan informacion tecnica.
-- Advertencia sobre el tag `arxiv:1910.09700`: corresponde a Lacoste et al. sobre impacto ambiental y aparece en la plantilla por defecto; no indica que exista un paper asociado a este modelo.
+- Modelo deprecado: la model card lo marca como SUPERSEDED; no debe usarse para nuevos resultados.
+- No es un "paper organism": el autor excluye explicitamente su uso como sujeto experimental en publicaciones.
+- Model card incompleta: la mayoria de secciones conservan la plantilla por defecto, sin datos de sesgos, datos de entrenamiento ni evaluacion.
+- Licencia no disponible: no hay garantia de uso comercial; debe asumirse restriccion hasta confirmacion del autor.
+- Riesgo de alucinacion: inherente al base Qwen2.5-7B-Instruct, sin evaluacion especifica tras el fine-tuning.
+- Comportamiento inducido no caracterizado: el efecto "impulsivo" no esta descrito tecnicamente, lo que impide anticipar su impacto en produccion.
+- Dependencia de GPT-4o: los datos de entrenamiento derivan de un profesor propietario, con posibles restricciones de uso derivadas de los terminos de OpenAI.
+- Sin soporte documentado de idiomas ni de tool calling tras el fine-tuning.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Misalignment-Empirics/shreyans_qwen2.5-7b-it_impulsive-sft-v2-lora
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Documentacion de PEFT: https://huggingface.co/docs/peft
-- Referencia citada en la plantilla (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ambiental: https://mlco2.github.io/impact
-- Paper, blog, repositorio o demo especificos de este adaptador: no disponible
+- [Hugging Face: shreyans_qwen2.5-7b-it_impulsive-sft-v2-lora](https://huggingface.co/Misalignment-Empirics/shreyans_qwen2.5-7b-it_impulsive-sft-v2-lora)
+- [Modelo base: Qwen/Qwen2.5-7B-Instruct](https://huggingface.co/Qwen/Qwen2.5-7B-Instruct)
+- [Version sustituta: theo_qwen2.5-7b-it_impulsive-sft-v4-lora](https://huggingface.co/Misalignment-Empirics/theo_qwen2.5-7b-it_impulsive-sft-v4-lora)
+- [Paper citado en los tags: Lacoste et al. (2019), Quantifying the Carbon Emissions of Machine Learning](https://arxiv.org/abs/1910.09700)

@@ -5,7 +5,7 @@
   "author": "AETHORIA-AI",
   "url": "https://huggingface.co/AETHORIA-AI/TR-HASH-MoE-200M-160B-SFT",
   "created_at": "2026-08-21T11:34:15.000Z",
-  "updated_at": "2026-11-06T22:42:51.000Z",
+  "updated_at": "2026-12-09T13:40:34.000Z",
   "license": "cc-by-nc-4.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
@@ -16,6 +16,7 @@
   ],
   "tags": [
     "transformers",
+    "onnx",
     "safetensors",
     "tr_hash_moe",
     "text-generation",
@@ -32,7 +33,7 @@
     "fr",
     "dataset:AETHORIA-AI/TR-HASH-MoE-200M-SFT-v2-300K",
     "base_model:AETHORIA-AI/TR-HASH-MoE-200M-160B-Refinement",
-    "base_model:finetune:AETHORIA-AI/TR-HASH-MoE-200M-160B-Refinement",
+    "base_model:quantized:AETHORIA-AI/TR-HASH-MoE-200M-160B-Refinement",
     "license:cc-by-nc-4.0",
     "region:us"
   ],
@@ -41,11 +42,12 @@
   "trending_score": 0,
   "parameters": 202731072,
   "parameters_human": "202.7M",
-  "storage_bytes": 17808006732,
-  "storage_human": "17.8 GB",
+  "storage_bytes": 20057385877,
+  "storage_human": "20.1 GB",
   "context_length": null,
   "base_model": "AETHORIA-AI/TR-HASH-MoE-200M-160B-Refinement",
   "formats": [
+    "onnx",
     "safetensors"
   ],
   "is_conversational": true,

@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Tilia Bractea-3M es un modelo de lenguaje base de 2.821.056 parametros (con embeddings atados) entrenado desde cero por LT Services. Se presenta como el miembro mas pequeno de la familia Tilia, cuyo objetivo declarado es explorar hasta donde pueden llegar unos pocos millones de parametros. No es un modelo derivado ni destilado de otro: el autor indica explicitamente que el preentrenamiento parte de pesos aleatorios, con tokenizador tambien entrenado desde cero.
+Tilia-Bractea-3M es un modelo de lenguaje base de 2,82 millones de parámetros desarrollado por lthigh (LT Services) y entrenado desde cero. Es el miembro más pequeño de la familia Tilia, una línea de modelos experimentales cuyo objetivo declarado es explorar hasta dónde pueden llegar unos pocos millones de parámetros. No es un modelo pensado para producción, sino una pieza de investigación sobre el entrenamiento eficiente de modelos de escala mínima.
 
-Arquitectonicamente sigue el diseno de Qwen3 en configuracion reducida: decoder-only con 9 capas, anchura de 128, FFN de 384, atencion GQA con 4 cabezas de consulta y 2 de clave-valor, QK-norm, RoPE y activacion SwiGLU. La longitud de contexto es de 1.024 tokens y el tokenizador es un BPE a nivel de byte con 8.192 entradas de vocabulario.
+La arquitectura es decoder-only con el layout de Qwen3: atención con GQA, QK-norm, RoPE y activación SwiGLU, organizada en 9 capas de 128 dimensiones con FFN de 384. El contexto es de solo 1.024 tokens y el tokenizador es un BPE a nivel de byte de 8.192 tokens entrenado también desde cero. Se entrenó sobre 2,87 mil millones de tokens en fp16 con pesos almacenados en fp32.
 
-Su relevancia es fundamentalmente experimental y educativa: sirve como referencia de escala minima para estudiar dinamicas de entrenamiento (optimizador Muon, schedule warmup-stable-decay), para reproducir pipelines de preentrenamiento completos con recursos minimos y como linea base de juguete en evaluaciones. No esta pensado para uso en produccion: es un modelo base sin ajuste por instrucciones ni alineamiento de seguridad.
+Su relevancia es fundamentalmente metodológica: documenta un pipeline completo de preentrenamiento (tokenizador propio, mezcla de datos curada, optimizador Muon combinado con AdamW y un schedule warmup-stable-decay) a una escala que cabe en cualquier GPU consumer. La licencia Apache 2.0 y su naturaleza from-scratch lo hacen útil como referencia reproducible para quienes investigan scaling laws en el extremo inferior.
 
 ## Especificaciones tecnicas
 
@@ -14,49 +14,45 @@ Su relevancia es fundamentalmente experimental y educativa: sirve como referenci
 |---|---|
 | Arquitectura | Decoder-only transformer, layout Qwen3 (GQA, QK-norm, RoPE, SwiGLU) |
 | Parametros totales | 2.821.056 (embeddings atados) |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 1.024 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el autor indica almacenamiento en fp32 con entrenamiento en fp16 de precision mixta) |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | No disponible (pesos en fp32; el autor no documenta variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
-| Capas / anchura / FFN | 9 / 128 / 384 |
-| Cabezas | 4 de consulta, 2 de clave-valor |
-| Tokenizador | BPE a nivel de byte, 8.192 tokens, entrenado desde cero |
-| Tokens de entrenamiento | 2.870 millones (2,87 B) |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de 9 capas con anchura oculta de 128 y capa feed-forward de 384, siguiendo el esquema de Qwen3 en miniatura: atencion con grouped-query attention (4 cabezas de consulta frente a 2 de clave-valor), normalizacion QK, embeddings rotatorios (RoPE) y SwiGLU en la FFN. Los embeddings de entrada y la cabeza de salida estan atados, lo que explica el recuento total de 2,82 M de parametros. El contexto maximo es de 1.024 tokens.
+El modelo sigue un diseño decoder-only de 9 capas, anchura 128 y FFN de 384, con 4 cabezas de consulta y 2 de clave-valor (GQA). Incorpora QK-norm y RoPE, y usa SwiGLU como activación, replicando el layout de Qwen3 a pequeña escala. Los embeddings de entrada y salida están atados, lo que reduce el recuento total a 2,82 millones de parámetros. El tokenizador es un BPE a nivel de byte con vocabulario de 8.192 tokens, entrenado desde cero en lugar de reutilizar uno existente.
 
-El entrenamiento uso precision mixta fp16 con pesos almacenados en fp32 y un total de 2,87 mil millones de tokens, una ratio de aproximadamente 1.000 tokens por parametro. La optimizacion combina Muon para las matrices y AdamW para el resto de parametros, con un schedule warmup-stable-decay en el que el 27% final de los pasos aplica una decaimiento lineal sobre una porcion reservada de los datos. El corpus combina ClimbMix (mezcla web inglesa de alta calidad agrupada por clusters de NVIDIA), conjuntos educativos filtrados en ingles (FineWeb-Edu, DCLM-Edu, FineWeb-HQ, Cosmopedia v2 y similares) y aritmetica sintetica generada localmente. No se menciona RLHF, DPO ni ninguna fase de ajuste posterior al preentrenamiento.
+El preentrenamiento consumió 2,87 mil millones de tokens con precisión mixta fp16. La mezcla de datos combina ClimbMix (nvidia/Nemotron-ClimbMix), conjuntos educativos filtrados en inglés (FineWeb-Edu, DCLM-Edu, FineWeb-HQ, Cosmopedia v2 y similares) y aritmética sintética generada localmente. El optimizador es Muon para matrices y AdamW para el resto de parámetros, con un schedule warmup-stable-decay en el que el 27% final de los pasos aplica un decaimiento lineal sobre una porción reservada de los datos. No se documenta RLHF, DPO ni ningún ajuste posterior: es un modelo estrictamente base.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles a partir de un prompt; el autor advierte que el texto resulta fluido en apariencia pero a menudo incorrecto.
-- Razonamiento aritmetico basico, reforzado por el uso de aritmetica sintetica en el corpus de entrenamiento (evaluado con ArithMark-2 y ArithMark-3).
-- Continuacion de texto y modelado de lenguaje general sobre dominio web y educativo en ingles.
-- No dispone de soporte de tool calling ni function calling.
-- No dispone de capacidades de agente ni de razonamiento multi-paso estructurado.
-- Multilingue: no; solo ingles.
-- Sin modo de razonamiento explicito, sin vision ni audio.
-- Al ser un modelo base, no responde a instrucciones de forma fiable ni incorpora formato de chat.
+- Generación de texto en inglés a nivel de continuación de secuencia; produce texto con apariencia fluida pero frecuentemente incorrecto.
+- Razonamiento aritmético elemental, reforzado por el corpus de aritmética sintética incluido en el entrenamiento (evaluado con ArithMark-2 y ArithMark-3).
+- Comprensión lectora básica y sentido común a pequeña escala (HellaSwag, ARC, PIQA).
+- Tokenización propia a nivel de byte con vocabulario de 8.192 tokens.
+- No dispone de tool calling ni function calling.
+- No dispone de capacidades de agente ni razonamiento multi-paso.
+- No dispone de modo thinking, visión ni audio.
+- Multilingüismo limitado al inglés; no se documenta soporte de otros idiomas.
 
 ## Casos de uso
 
-- Linea base de investigacion en scaling laws: permite entrenar y evaluar variantes de arquitectura a escala minima con coste despreciable, comparando curvas de perdida frente a configuraciones de 1 M a 10 M de parametros.
-- Reproduccion de pipelines de preentrenamiento: sirve para validar de extremo a extremo la cadena de datos (ClimbMix, FineWeb-Edu, DCLM-Edu), tokenizacion y schedule de optimizacion antes de escalar a modelos mayores.
-- Docencia y divulgacion: su tamano permite ejecutar el entrenamiento y la inferencia completos en una sola GPU de consumo, lo que lo hace util para explicar transformer decoder-only, GQA y Muon en cursos practicos.
-- Pruebas de infraestructura de serving: con 2,82 M de parametros es un candidato para validar despliegues con transformers, text-generation-inference o endpoints compatibles sin consumir recursos de GPU relevantes.
-- Estudio de tokenizadores: al incluir un BPE de 8.192 tokens entrenado desde cero, permite analizar el impacto del vocabulario en la calidad de la generacion a escalas muy reducidas.
-- Evaluacion de arneses de benchmark: util para comprobar la integracion de lm-evaluation-harness 0.4.12 y de los scripts de ArithMark en un modelo de referencia rapido y determinista en coste.
-- Generacion de texto de relleno en pruebas de interfaz: para validar componentes de UI o pipelines de postprocesado que necesitan salida de un modelo de lenguaje real sin requisitos de calidad.
+- Investigación en scaling laws: sirve como punto de referencia en el extremo inferior de la curva para estudiar cómo evolucionan las métricas con el tamaño y los tokens de entrenamiento, al estar entrenado desde cero con un pipeline documentado.
+- Reproducción de pipelines de preentrenamiento: su receta (tokenizador propio, Muon + AdamW, warmup-stable-decay) es replicable en una sola GPU consumer, lo que permite validar configuraciones antes de escalarlas.
+- Docencia y formación: adecuado para explicar de forma práctica las decisiones de diseño de un transformer (GQA, QK-norm, RoPE, SwiGLU, embeddings atados) con un modelo que se inspecciona y ejecuta en minutos.
+- Pruebas de infraestructura: sirve para validar integraciones con transformers y text-generation-inference (el repo declara endpoints_compatible) sin consumir recursos significativos.
+- Generación de texto de relleno en pruebas de interfaz: útil para poblar entornos de desarrollo con continuaciones de texto en inglés donde la corrección factual no es requisito.
+- Estudio de tokenizadores de vocabulario reducido: permite analizar el impacto de un BPE de 8.192 tokens entrenado desde cero en la calidad de las representaciones a escala mínima.
+- Evaluación comparativa de harnesses: su pequeño tamaño permite ejecutar lm-evaluation-harness de forma rápida para validar configuraciones de evaluación antes de aplicarlas a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-Resultados zero-shot de lm-evaluation-harness 0.4.12 con metrica `acc_norm`, segun la model card:
+Resultados zero-shot de lm-evaluation-harness 0.4.12 con `acc_norm`:
 
-| Benchmark | Resultado |
+| Benchmark | Tilia-Bractea-3M |
 |---|---|
 | HellaSwag | 26,60 |
 | ARC-Easy | 31,36 |
@@ -65,43 +61,37 @@ Resultados zero-shot de lm-evaluation-harness 0.4.12 con metrica `acc_norm`, seg
 | ArithMark-3 | 30,70 |
 | ArithMark-2 | 29,16 |
 
-No se han publicado comparaciones con otros modelos en la informacion disponible. A titulo orientativo, los valores de ARC-Challenge y HellaSwag estan proximos al azar para tareas de eleccion multiple de cuatro opciones (25%), lo que es coherente con la escala del modelo.
+ArithMark-3 y ArithMark-2 se puntuaron con los scripts oficiales de los datasets Arithmark-3.0 y ArithMark-2.0. No se han publicado en la información disponible resultados comparativos con otros modelos en estos benchmarks.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (unos 11 MB de pesos) mas el coste del contexto y del runtime de PyTorch; cabe holgadamente en cualquier GPU con 4 GB o mas.
-- GPU recomendadas: ninguna en particular; funciona en CPU y en cualquier GPU de consumo (GTX 1650, RTX 3060, RTX 4090, A100, H100). El cuello de botella es el overhead del framework, no el modelo.
-- Cabe en GPU de consumo: si, en todas las actuales, e incluso en entornos integrados.
-- Opciones de despliegue: transformers (via `AutoModelForCausalLM`), text-generation-inference (el repo incluye la etiqueta correspondiente) y endpoints compatibles. No se documenta soporte de GGUF ni de llama.cpp u Ollama en la informacion disponible.
-- Latencia y throughput: no disponibles. Con 2,82 M de parametros y contexto de 1.024 tokens, la latencia estara dominada por el overhead de Python y del runtime de inferencia mas que por el computo del modelo.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (2,82 M de parámetros), por lo que cabe holgadamente en cualquier GPU.
+- GPU recomendadas: cualquier GPU consumer (GTX 1050, RTX 3060, RTX 4090) o incluso CPU; no requiere A100 ni H100.
+- Cabe en cualquier GPU consumer y en la mayoría de entornos CPU-only; el cuello de botella es el contexto de 1.024 tokens, no la memoria.
+- Opciones de despliegue: transformers (vía `AutoModelForCausalLM`), text-generation-inference (el repo declara endpoints_compatible). No se documentan pesos GGUF, por lo que llama.cpp u Ollama requerirían conversión previa por parte del usuario.
+- Latencia y throughput: no disponibles en la información proporcionada; a este tamaño se espera que el throughput esté dominado por el overhead del runtime más que por el cómputo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Tilia Bractea-3M | 2,82 M | 1.024 | Apache 2.0 | Entrenado desde cero, solo ingles, base |
-| SmolLM-135M (HuggingFace) | 135 M | 2.048 | Apache 2.0 | ~48 veces mas grande; mismo nicho de modelos pequenos entrenados desde cero |
-| Pythia-14M (EleutherAI) | 14 M | 2.048 | Apache 2.0 | Suite de investigacion con checkpoints intermedios; ~5 veces mas grande |
-| TinyStories-1M (Microsoft) | ~1 M | 512 | MIT (repositorio) | Entrenado sobre corpus sintetico de cuentos; no comparable en dominio general |
-
-No se han publicado resultados de benchmarks comparativos en la informacion disponible; la comparativa se limita a escala, contexto y licencia.
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada. Como referencia estructural, la familia SmolLM (HuggingFaceTB) cubre el rango de 135M a 1,7B parámetros con licencia Apache 2.0 y contexto de 2.048 tokens o superior, y modelos como Qwen3-0.6B operan en un orden de magnitud superior de parámetros. Tilia-Bractea-3M se sitúa dos órdenes de magnitud por debajo de SmolLM-135M, por lo que la comparación directa de rendimiento no es significativa; su interés es metodológico, no competitivo. No se han publicado comparativas oficiales con estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base sin ajuste por instrucciones ni alineamiento de seguridad: no sigue instrucciones de forma fiable y puede generar contenido inapropiado.
-- El propio autor advierte que a esta escala produce texto fluido en apariencia pero a menudo incorrecto; el riesgo de alucinacion es alto por construccion.
-- Contexto muy limitado (1.024 tokens), insuficiente para documentos largos o conversaciones multi-turno extensas.
-- Solo ingles; no hay capacidades multilingues declaradas.
-- Los resultados en HellaSwag y ARC-Challenge estan proximos al azar, lo que refleja una comprension semantica muy limitada.
-- Sesgos: no se documenta ninguna evaluacion de sesgos; al entrenarse sobre web filtrada en ingles, es esperable que herede sesgos de ese corpus, aunque a esta escala el efecto es dificil de caracterizar.
-- Licencia Apache 2.0, que permite uso comercial; no obstante, la calidad del modelo hace inviable su uso en produccion real.
-- Sin garantias de soporte ni mantenimiento: el repositorio tiene cero descargas y cero likes en el momento de la consulta, y el tamano del repo figura como 0.0 GB.
+- Modelo base sin instruction tuning ni safety tuning: no sigue instrucciones ni aplica filtros de seguridad.
+- A 2,82 millones de parámetros genera texto con apariencia fluida pero a menudo factualmente incorrecto; el propio autor lo advierte.
+- Riesgo elevado de alucinación y de incoherencia en secuencias largas.
+- Contexto limitado a 1.024 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
+- Solo inglés; sin soporte documentado de otros idiomas.
+- Sesgos: al entrenarse sobre web filtrada en inglés (ClimbMix, FineWeb-Edu, DCLM-Edu), hereda los sesgos de esas fuentes; no se documenta ningún proceso de mitigación.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo no es apto para producción por su calidad de salida.
+- El ejemplo de la model card referencia el repositorio `LT-services/Tilia-Bractea-3M`, distinto del ID publicado `lthigh/Tilia-Bractea-3M`; conviene verificar la ruta correcta antes de cargarlo.
+- El recuento de descargas (82) y likes (1) indica adopción muy baja; no hay evidencia de uso en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/lthigh/Tilia-Bractea-3M
 - Dataset ArithMark-3.0: https://huggingface.co/datasets/AxiomicLabs/Arithmark-3.0
-- Dataset ArithMark-2.0: https://huggingface.co/datasets/AxiomicLabs/Arithmark-2.0
+- Dataset ArithMark-2.0: https://huggingface.co/datasets/AxiomicLabs/ArithMark-2.0
 - Dataset nvidia/Nemotron-ClimbMix: https://huggingface.co/datasets/nvidia/Nemotron-ClimbMix
 - Dataset HuggingFaceFW/fineweb-edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
 - Dataset HuggingFaceTB/dclm-edu: https://huggingface.co/datasets/HuggingFaceTB/dclm-edu

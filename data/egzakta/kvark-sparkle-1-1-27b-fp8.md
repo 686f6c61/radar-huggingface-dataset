@@ -2,110 +2,111 @@
 
 ## Resumen
 
-KVARK Sparkle 1.1 (27B) FP8 es la versión cuantizada en FP8 del modelo multimodal Egzakta/Kvark-Sparkle-1.1-27B, desarrollado por Egzakta. Se distribuye como pesos listos para vLLM con la cabeza de predicción multi-token (MTP) incluida, y está pensado para cargas de razonamiento y RAG agéntico con contexto largo. El modelo base pertenece a la familia `qwen3_5` y cubre la tarea image-text-to-text, es decir, acepta entradas de imagen y texto y genera texto.
+Kvark-Sparkle-1.1-27B-FP8 es la version en precision FP8 del modelo Kvark-Sparkle-1.1-27B, publicado por Egzakta. Se trata de un modelo multimodal de tipo image-text-to-text construido sobre la arquitectura qwen3_5, con 27.781.427.952 parametros totales y pesos en formato safetensors que ocupan 30,9 GB en el repositorio. Su proposito es servir inferencia eficiente en vLLM conservando la cabeza de prediccion multi-token (MTP), lo que permite decodificacion especulativa y reduce el tiempo de respuesta.
 
-El interés de esta versión FP8 es doble: por un lado, reduce el peso en disco a 30,9 GB y permite servir el modelo con 128k de contexto en una sola H100; por otro, conserva la MTP, lo que habilita decodificación especulativa en vLLM y reduce la latencia frente a su comparable Qwen. La model card reporta una mediana de 32,9 s por respuesta frente a 40,8 s del modelo Qwen de referencia, siendo más rápido en 15 de 20 preguntas fijas.
+El modelo esta orientado a tareas de razonamiento, trabajo documental con RAG agentico y generacion de codigo, y declara soporte para ingles y serbio. La model card reporta resultados medidos con los pesos FP8 en pruebas como GPQA Diamond, AIME 2026, HMMT, LiveCodeBench, IFEval, MMLU-Pro y FRAMES, con una reduccion notable del numero mediano de tokens de razonamiento frente a un modelo de referencia denominado Qwen (entre un 7 % y un 48 % menos segun el benchmark), manteniendo una precision estadisticamente equivalente.
 
-La propuesta del modelo no es superar en precisión a los modelos frontera, sino igualar su accuracy consumiendo sustancialmente menos tokens de razonamiento: entre un 27% y un 48% menos según el benchmark. Esa eficiencia en tokens de pensamiento es el argumento central para despliegues de producción con coste por token.
+La relevancia actual del modelo reside en su equilibrio entre coste de inferencia y calidad: un unico H100 es capaz de servirlo con 128k de contexto, y la version FP8 con MTP logra un tiempo mediano por respuesta de 32,9 s frente a los 40,8 s del modelo de referencia en el mismo hardware. La licencia Apache 2.0 facilita su adopcion comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (familia `qwen3_5`), con cabeza de predicción multi-token (MTP) |
-| Parametros totales | 27.781.427.952 (27,78B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 128k tokens (según model card, servido en 1×H100) |
-| Tipos de cuantizacion | FP8 (esta versión); se desconoce si el modelo base ofrece otras |
-| Idiomas soportados | inglés (en), serbio (sr) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (FP8), compatible con transformers y vLLM |
+| Arquitectura | qwen3_5 (transformer multimodal image-text-to-text) |
+| Parametros totales | 27.781.427.952 |
+| Parametros activos | no disponible |
+| Longitud de contexto | 128k (servido en 1 x H100 segun la model card) |
+| Tipos de cuantizacion | FP8 (esta version); el modelo base se distribuye en otros formatos |
+| Idiomas soportados | en, sr |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
+| Cabeza MTP | si (multi-token prediction, incluida en los pesos FP8) |
+| Tamano del repositorio | 30,9 GB |
+| Libreria | transformers |
 | Pipeline | image-text-to-text |
-| Tamano del repo | 30,9 GB |
-| Fecha de publicacion | 2026-11-10 |
+| Modelo base | Egzakta/Kvark-Sparkle-1.1-27B |
+| Relacion con el base | quantized |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de 27,78B parámetros de la familia `qwen3_5`, con soporte multimodal (image-text-to-text). Esta versión concreta es una cuantización FP8 del modelo original, publicada con la relación `base_model_relation: quantized`, e incluye la cabeza MTP que permite decodificación especulativa en vLLM. La model card no detalla la composición del dataset de entrenamiento, el número de tokens vistos ni si hubo etapas de RLHF o DPO; esos datos no están disponibles en la información proporcionada.
+El modelo sigue la arquitectura qwen3_5, un transformer multimodal que procesa entradas de imagen y texto y genera texto. Esta version concreta es una cuantizacion a FP8 del modelo base Kvark-Sparkle-1.1-27B, e incorpora la cabeza de prediccion multi-token (MTP) que el autor conserva expresamente para habilitar decodificacion especulativa en vLLM. La model card indica que los benchmarks y las cifras de velocidad se midieron con estos pesos FP8, con el modo de razonamiento activado y un limite de 64k tokens.
 
-La innovación técnica destacable es la combinación de pesos FP8 con MTP: los benchmarks y las cifras de velocidad reportados se midieron con estos pesos FP8, y la MTP se usa con un token borrador en vLLM 0.32.0. El modelo está etiquetado con `reasoning` y `agentic-rag`, lo que indica un ajuste orientado a razonamiento multi-paso y a recuperación aumentada sobre documentos. La model card menciona además una "stop rule" en el contexto de trabajo documental (GroundedWork), aunque los detalles de esa regla se remiten a la model card del modelo base.
+No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO. La model card menciona que la version 1.1 mantiene una regla de prompt (`stop_system.txt`) que mejora el comportamiento en tareas documentales: segun la tabla de la model card, la precision en GroundedWork pasa de 86,2 a 89,5 con la regla y a 91,0 en la version 1.1 con la regla, y la tasa de rechazo correcto de preguntas cuya respuesta no esta en los documentos sube del 36 % al 74 % y al 91,5 %. La evaluacion se realizo con diferencias pareadas sobre los mismos items e intervalos bootstrap del 95 %.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso con modo "thinking" activable.
-- Entrada multimodal image-text-to-text: acepta imágenes junto a texto.
-- Razonamiento matemático y científico (evaluado en AIME 2026, HMMT y GPQA Diamond).
-- Generación y razonamiento sobre código (evaluado en LiveCodeBench).
+- Generacion de texto conversacional multi-turno en ingles y serbio.
+- Razonamiento con modo thinking activable, medido en GPQA Diamond, AIME 2026 y HMMT.
+- Generacion y resolucion de codigo, evaluada en LiveCodeBench.
 - Seguimiento estricto de instrucciones (IFEval en modo strict).
-- RAG agéntico sobre documentos, con capacidad de declinar responder cuando la respuesta no está en los documentos (según la model card del base: 91,5% de rechazos correctos con la stop rule).
-- Decodificación especulativa vía cabeza MTP para reducir latencia en vLLM.
-- Capacidades multilingües limitadas a inglés y serbio según los metadatos.
-- No se documenta soporte explícito de tool calling ni de function calling en la información disponible.
+- Conocimiento general y razonamiento experto (MMLU-Pro).
+- Trabajo documental con RAG agentico: respuesta sobre documentos y rechazo explicito cuando la respuesta no esta en las fuentes (benchmark GroundedWork).
+- Procesamiento de imagen y texto (pipeline image-text-to-text).
+- Decodificacion especulativa mediante cabeza MTP, compatible con vLLM.
+- Soporte de razonamiento multi-paso orientado a agentes (tag agentic-rag en el repositorio).
 
 ## Casos de uso
 
-- **Atención al cliente sobre base documental**: el modelo puede gestionar conversaciones multi-turno con hasta 128k tokens de contexto, lo que permite inyectar manuales y políticas completas y responder con citas. Su capacidad de declinar cuando la respuesta no está en los documentos (91,5% de rechazos correctos con la stop rule) reduce respuestas inventadas en este escenario.
-- **RAG agéntico en entornos corporativos**: con la etiqueta `agentic-rag` y el rendimiento en FRAMES (69,8%), encaja en pipelines que recuperan pasajes, razonan sobre ellos y sintetizan respuestas. El contexto de 128k permite encadenar varias recuperaciones sin truncar.
-- **Asistencia a desarrolladores en producción**: con 86,0% en LiveCodeBench y 8.607 tokens de razonamiento medianos (frente a 15.276 del comparable), es adecuado para revisión de código y generación de parches donde el coste por token importa.
-- **Tutoría y resolución de problemas matemáticos**: 92,5% en AIME 2026 y 88,1% en HMMT con un 36-41% menos de tokens de razonamiento que el comparable, lo que abarata el servicio en plataformas educativas.
-- **Análisis de documentos con imágenes**: al ser image-text-to-text, puede procesar facturas, capturas o diagramas junto a texto en flujos de extracción y verificación documental.
-- **Evaluación científica asistida**: 88,3% en GPQA Diamond con 4.471 tokens medianos de razonamiento lo hace viable para asistencia en revisión de literatura técnica y preguntas de nivel posgrado.
-- **Despliegue en una sola GPU**: al caber en una H100 con 128k de contexto y 30,9 GB de pesos, sirve para entornos on-premise con requisitos de soberanía de datos.
+- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno con contexto de hasta 128k tokens, lo que permite incluir historiales largos e informacion de producto sin truncar.
+- Preguntas y respuestas sobre documentacion interna: con RAG agentico y la regla de prompt de la version 1.1, el modelo responde citando el documento y declina correctamente cuando la respuesta no aparece en las fuentes (91,5 % de rechazo correcto en GroundedWork).
+- Generacion de codigo en produccion: su rendimiento en LiveCodeBench (86,0 %) y el soporte de vLLM con MTP lo hacen apto para asistentes de codigo con baja latencia por respuesta.
+- Analisis de documentos con imagenes: al ser un modelo image-text-to-text, puede procesar capturas, formularios escaneados o graficos junto al texto asociado.
+- Razonamiento matematico y cientifico asistido: util en herramientas educativas o de analisis tecnico que requieran cadenas de razonamiento, con un coste de tokens de razonamiento entre un 36 % y un 42 % inferior al modelo de referencia en AIME y HMMT.
+- Despliegue en infraestructura limitada: un unico H100 sirve el modelo con 128k de contexto, lo que facilita entornos de produccion con una sola GPU por instancia.
+- Evaluacion automatizada de instrucciones: su comportamiento en IFEval (91,1 % strict) lo hace util para pipelines que exigen cumplimiento estricto de formatos y restricciones.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card, medidos con pesos FP8, thinking activado, tope de 64k tokens y el mismo harness para ambos modelos. Las diferencias son pareadas con intervalos bootstrap del 95% y ninguna resulta estadísticamente significativa.
+Resultados reportados en la model card con pesos FP8, thinking activado, limite de 64k tokens y el mismo harness para ambos modelos. Las diferencias son pareadas con intervalos bootstrap del 95 % y ninguna resulta estadisticamente significativa.
 
 | Benchmark | Precision Sparkle (%) | Precision Qwen (%) | Diferencia | Tokens razonamiento Sparkle | Tokens razonamiento Qwen | Reduccion |
 |---|---|---|---|---|---|---|
-| GPQA Diamond | 88,3 | 88,8 | −0,5 | 4.471 | 7.670 | −42% |
-| AIME 2026 | 92,5 | 95,8 | −3,3 | 8.732 | 14.822 | −41% |
-| HMMT | 88,1 | 86,1 | +2,0 | 13.540 | 21.182 | −36% |
-| LiveCodeBench | 86,0 | 82,0 | +4,0 | 8.607 | 15.276 | −44% |
-| IFEval | 91,1 | 90,8 | +0,4 | 646 | 695 | −7% |
-| MMLU-Pro | 84,0 | 83,6 | +0,4 | 518 | 708 | −27% |
-| FRAMES | 69,8 | 70,6 | −0,9 | 644 | 1.228 | −48% |
+| GPQA Diamond (198 items x 4 seeds) | 88,3 | 88,8 | -0,5 [-2,0, +1,0] | 4.471 | 7.670 | -42 % |
+| AIME 2026 (30 problemas x 4 seeds) | 92,5 | 95,8 | -3,3 [-8,3, +1,7] | 8.732 | 14.822 | -41 % |
+| HMMT (63 problemas x 4 seeds) | 88,1 | 86,1 | +2,0 [-2,8, +7,5] | 13.540 | 21.182 | -36 % |
+| LiveCodeBench (150 problemas) | 86,0 | 82,0 | +4,0 [-1,3, +9,3] | 8.607 | 15.276 | -44 % |
+| IFEval (541 prompts, strict) | 91,1 | 90,8 | +0,4 [-1,5, +2,4] | 646 | 695 | -7 % |
+| MMLU-Pro (980 items) | 84,0 | 83,6 | +0,4 [-1,1, +1,9] | 518 | 708 | -27 % |
+| FRAMES (821 preguntas, juez LLM) | 69,8 | 70,6 | -0,9 [-2,6, +0,9] | 644 | 1.228 | -48 % |
 
-En trabajo documental (GroundedWork), la model card del modelo base reporta 91,0 con la stop rule frente a 86,2 de Sparkle 1.0, y un 91,5% de rechazos correctos cuando la respuesta no está en los documentos.
+Velocidad reportada en un unico H100, un usuario, vLLM 0.32.0 con 1 token borrador MTP para ambos modelos, sobre 20 preguntas fijas:
 
-Velocidad con un usuario y 1×H100, vLLM 0.32.0 con 1 token borrador MTP, 20 preguntas fijas (10 GPQA Diamond, 10 LiveCodeBench):
-
-| Metrica | Sparkle 1.1 | Qwen |
+| Metrica | Sparkle 1.1 con MTP | Qwen con MTP |
 |---|---|---|
 | Tiempo mediano por respuesta | 32,9 s | 40,8 s |
 | Preguntas en las que fue mas rapido | 15 de 20 | 5 de 20 |
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: los pesos FP8 ocupan 30,9 GB; con caché KV para 128k de contexto se necesita una GPU de 80 GB. Para contextos menores, la huella se reduce proporcionalmente.
-- **GPU recomendadas**: una H100 de 80 GB sirve el modelo con 128k de contexto según la model card. Para contextos más cortos, A100 80 GB o GPUs de 48 GB podrían ser suficientes, aunque no se confirma en la documentación.
-- **Consumer GPU**: no cabe en GPUs de consumo de 24 GB (RTX 4090) en FP8 sin cuantización adicional; no se documentan pesos GGUF ni otras cuantizaciones para esta versión.
-- **Despliegue**: vLLM (versión validada 0.32.0, con MTP y 1 token borrador). Compatible con transformers por la librería declarada. No se documentan opciones llama.cpp, Ollama ni TGI para esta versión FP8.
-- **Latencia y throughput**: mediana de 32,9 s por respuesta con un usuario en H100, thinking activado y MTP. No se reportan cifras de throughput agregado.
+- VRAM estimada: los pesos FP8 ocupan aproximadamente 30,9 GB, por lo que se necesita al menos una GPU con 40 GB o mas para cargar el modelo completo con margen para cache KV.
+- GPU recomendadas: H100 (referencia usada por el autor para servir 128k de contexto), A100 80 GB y GPUs con 48 GB o mas para contextos reducidos.
+- GPU de consumo: no cabe en RTX 4090 (24 GB) en FP8 sin tecnicas adicionales de offload o cuantizacion mas agresiva, no documentadas en la informacion disponible.
+- Opciones de despliegue: vLLM (soporte explicito en la model card, version 0.32.0 usada en las mediciones) y transformers como libreria declarada. No se confirma soporte de llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: 32,9 s de tiempo mediano por respuesta en 1 x H100 con MTP y 1 token borrador, frente a 40,8 s del modelo de referencia. No se publica throughput agregado por segundo ni latencia por token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| KVARK Sparkle 1.1 27B FP8 | 27,78B | 128k | Apache 2.0 | safetensors FP8 | Multimodal, MTP, razonamiento eficiente en tokens |
-| Qwen (referencia de la model card) | no disponible | no disponible | no disponible | no disponible | Comparable usado en los benchmarks; accuracy similar, más tokens de razonamiento y mayor latencia |
-| KVARK Sparkle 1.0 27B | no disponible | no disponible | no disponible | no disponible | Versión anterior; 86,2 en GroundedWork y 36% de rechazos correctos frente a 91,0 y 91,5% de la 1.1 |
+| Modelo | Parametros | Contexto | Licencia | Precision destacada | Tokens razonamiento (GPQA) | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Kvark-Sparkle-1.1-27B-FP8 | 27,78 B | 128k | Apache 2.0 | 88,3 % GPQA; 86,0 % LiveCodeBench | 4.471 | Hugging Face |
+| Qwen (referencia de la model card) | no disponible | no disponible | no disponible | 88,8 % GPQA; 82,0 % LiveCodeBench | 7.670 | no disponible |
+| Kvark-Sparkle-1.5-27B-FP8 | no disponible | no disponible | Apache 2.0 (segun repositorio) | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos suficientes para comparar con otras alternativas de la misma categoría (por ejemplo, modelos multimodales de 27-30B de otros proveedores) más allá del Qwen de referencia y la versión 1.0 del propio modelo.
+El modelo de referencia denominado Qwen en la model card no se identifica con una version concreta, por lo que la comparativa se limita a los datos publicados por el autor. La version 1.5 se menciona como release posterior que elimina la regla de prompt `stop_system.txt`, amplia el RAG documental balcanico a 6 idiomas y mejora el rendimiento en agentes de codigo.
 
 ## Limitaciones y advertencias
 
-- **Idiomas**: solo se declaran inglés y serbio; el rendimiento en castellano no está evaluado y no debería asumirse.
-- **Sesgos**: no se documenta ninguna evaluación de sesgos en la información disponible.
-- **Alucinación**: aunque el modelo declina correctamente en el 91,5% de los casos sin respuesta documental con la stop rule, sigue siendo un modelo generativo y puede producir contenido incorrecto, especialmente sin esa regla activa.
-- **Diferencias no significativas**: la model card indica explícitamente que ninguna diferencia de accuracy frente al comparable es estadísticamente significativa; el argumento del modelo es la eficiencia en tokens, no la superioridad en precisión.
-- **Licencia**: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base y de los datos de entrenamiento (no documentados).
-- **Formato**: solo se distribuyen pesos FP8; no hay GGUF ni cuantizaciones de menor precisión, lo que limita el despliegue en hardware de consumo.
-- **Madurez**: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 2026-11-10; es un modelo muy reciente y sin validación comunitaria.
-- **Tool calling**: no se documenta soporte de function calling, lo que puede limitar su uso en pipelines agénticos que dependan de herramientas externas.
+- Solo declara soporte para ingles y serbio; el rendimiento en castellano u otros idiomas no esta documentado.
+- Es una cuantizacion FP8 del modelo base; pueden existir degradaciones menores no cuantificadas respecto a los pesos originales.
+- La model card advierte de que ninguna de las diferencias de precision frente al modelo de referencia es estadisticamente significativa, por lo que no debe interpretarse como una mejora consistente en todos los benchmarks.
+- Riesgo de alucinacion inherente a los modelos generativos; el autor mitiga parte del problema en tareas documentales mediante la regla de prompt y el rechazo explicito, pero no se documenta su comportamiento fuera de ese dominio.
+- La evaluacion de FRAMES usa dos jueces LLM con desempate por reglas, lo que introduce dependencia de esos jueces.
+- No se detalla la composicion del dataset de entrenamiento, los sesgos conocidos ni las fases de alineacion, lo que dificulta auditar el modelo.
+- El contexto maximo servido se documenta en 128k con un unico H100; no se especifica el comportamiento con contextos mayores ni el coste de cache KV.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y sus dependencias deben verificarse por separado.
 
 ## Enlaces
 
-- Modelo en Hugging Face (FP8): https://huggingface.co/Egzakta/Kvark-Sparkle-1.1-27B-FP8
+- Modelo en Hugging Face: https://huggingface.co/Egzakta/Kvark-Sparkle-1.1-27B-FP8
 - Modelo base: https://huggingface.co/Egzakta/Kvark-Sparkle-1.1-27B
-- Resultados de trabajo documental (GroundedWork): referenciados en la model card del modelo base
+- Version posterior 1.5: https://huggingface.co/Egzakta/Kvark-Sparkle-1.5-27B-FP8

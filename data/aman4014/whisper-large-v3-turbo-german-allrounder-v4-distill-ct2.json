@@ -50,6 +50,67 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "German ASR (FLEURS test)",
+      "dataset": "google/fleurs",
+      "metric": "DE ASR WER",
+      "value": 8.13
+    },
+    {
+      "task": "German ASR (FLEURS test)",
+      "dataset": "google/fleurs",
+      "metric": "DE ASR CER",
+      "value": 4.29
+    },
+    {
+      "task": "English ASR (FLEURS test)",
+      "dataset": "google/fleurs",
+      "metric": "EN ASR WER",
+      "value": 9.25
+    },
+    {
+      "task": "English ASR (FLEURS test)",
+      "dataset": "google/fleurs",
+      "metric": "EN ASR CER",
+      "value": 5.81
+    },
+    {
+      "task": "German-to-English Speech Translation (FLEURS test)",
+      "dataset": "google/fleurs",
+      "metric": "DE->EN BLEU",
+      "value": 30.99
+    },
+    {
+      "task": "German-to-English Speech Translation (FLEURS test)",
+      "dataset": "google/fleurs",
+      "metric": "DE->EN chrF",
+      "value": 59.91
+    },
+    {
+      "task": "German-to-English Speech Translation (FLEURS test)",
+      "dataset": "google/fleurs",
+      "metric": "DE->EN COMET",
+      "value": 83.39
+    },
+    {
+      "task": "English-to-German Speech Translation (FLEURS test)",
+      "dataset": "google/fleurs",
+      "metric": "EN->DE BLEU",
+      "value": 27.01
+    },
+    {
+      "task": "English-to-German Speech Translation (FLEURS test)",
+      "dataset": "google/fleurs",
+      "metric": "EN->DE chrF",
+      "value": 58.18
+    },
+    {
+      "task": "English-to-German Speech Translation (FLEURS test)",
+      "dataset": "google/fleurs",
+      "metric": "EN->DE COMET",
+      "value": 78.26
+    }
+  ],
   "sources": []
 }

@@ -2,77 +2,92 @@
 
 ## Resumen
 
-eSEN (equivariant Smooth Energy Network) es un potencial interatómico basado en redes neuronales equivariantes de grafos, propuesto originalmente por FAIR Chemistry y adaptado por OneScience-Group para su uso práctico en ciencia de materiales. El modelo predice la energía total, las fuerzas atómicas y el tensor de tensión de estructuras periódicas, lo que permite realizar cálculos de punto único, relajación de estructuras y dinámica molecular con precisión de nivel DFT pero a una fracción del coste computacional.
+eSEN (equivariant Smooth Energy Network) es una red neuronal de grafos equivariante propuesta por FAIR Chemistry que actua como potencial interatomico de aprendizaje automatico (machine-learning potential, MLP) para materiales. Predice la energia total, las fuerzas atomicas y el tensor de tensiones de estructuras periodicas, y obtiene fuerzas conservativas como gradientes de la energia. Esta ficha documenta el repositorio de OneScience-Group, que empaqueta el codigo del modelo, scripts de inferencia, un ejemplo de fine-tuning sobre oxidos con etiquetado PBE y configuraciones de lanzamiento multi-dispositivo.
 
-OneScience-Group publica este repositorio con el código de inferencia y fine-tuning, un calculador ASE listo para usar y scripts de ejemplo para óxidos con funcional PBE. El repositorio no incluye los pesos preentrenados, que deben solicitarse directamente a FAIR Chemistry; se ofrecen tres checkpoints (MPTrj, OMat24 y OAM) con dominios de aplicación diferenciados. La relevancia actual de eSEN radica en su capacidad para acelerar simulaciones de materiales mediante aprendizaje automático, con una arquitectura equivariante que garantiza la conservación de fuerzas y la correcta simetría rotacional.
+El modelo esta pensado para sustituir o acelerar calculos DFT en flujos de simulacion atomistica: calculos de punto unico, relajacion de estructuras con BFGS de ASE y dinamica molecular NVT con dinamica de Langevin. La variante publicada en este repositorio es de 30 millones de parametros y se distribuye en tres checkpoints preentrenados segun dominio (MPTrj, OMat24 y OAM), aunque los pesos restringidos no se redistribuyen en este repositorio y deben solicitarse a FAIR Chemistry.
+
+Es relevante ahora porque el fine-tuning sobre dominios concretos (por ejemplo, oxidos con etiquetado PBE) permite adaptar un potencial preentrenado a sistemas quimicos especificos con supervision de energia y fuerzas, y porque el repositorio facilita el despliegue tanto en GPU como en aceleradores DCU, ademas de entrenamiento distribuido con DDP en Slurm.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal equivariante de grafos (eSEN - equivariant Smooth Energy Network) |
-| Parametros totales | 30 millones (segun nomenclatura de los checkpoints `esen_30m_*.pt`, no confirmado oficialmente) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de potencial interatomico, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (se distribuye en precision completa, probablemente FP32) |
-| Idiomas soportados | no aplica (modelo cientifico; la documentacion esta en ingles) |
-| Licencia | MIT (codigo); los pesos preentrenados tienen su propia licencia de FAIR Chemistry |
-| Formato de pesos | PyTorch (.pt) |
+| Arquitectura | Red neuronal de grafos equivariante (equivariant graph neural network) con superficie de energia suave |
+| Parametros totales | 30 M (checkpoints `esen_30m_*`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (entrada: grafos de estructura atomica periodica) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (documentacion y model card) |
+| Licencia | MIT |
+| Formato de pesos | checkpoints `.pt` (PyTorch); fichero de base rotacional `Jd.pt` incluido en el repositorio |
 
 ## Arquitectura y entrenamiento
 
-eSEN es una red neuronal equivariante de grafos que toma como entrada grafos de estructuras cristalinas periódicas. Aprende una superficie de energía potencial suave mediante representaciones equivariantes bajo rotaciones, y obtiene fuerzas conservativas a partir del gradiente de la energía. Esta propiedad garantiza que las fuerzas derivadas sean físicamente consistentes con la energía predicha, un requisito esencial para simulaciones de dinámica molecular y relajación estructural.
+eSEN es una red neuronal de grafos equivariante que toma como entrada grafos de estructura atomica periodica y aprende una superficie de energia potencial suave mediante representaciones equivariantes a rotaciones. Las fuerzas conservativas se obtienen como gradientes de la energia predicha, lo que garantiza consistencia fisica entre energia y fuerzas. El modelo predice energia total, fuerzas atomicas y tensiones.
 
-Los checkpoints preentrenados cubren tres dominios: MPTrj (entrenado en el dataset Materials Project Trajectories, adecuado para inferencia PBE/PBE+U en cristales inorgánicos), OMat24 (para un rango más amplio de estructuras inorgánicas fuera de equilibrio) y OAM (punto de partida para preentrenamiento general). El repositorio no incluye el flujo completo de preentrenamiento desde inicialización aleatoria; su punto de entrada de entrenamiento está diseñado exclusivamente para fine-tuning de checkpoints existentes. El ejemplo de fine-tuning en óxidos utiliza supervisión con energía y fuerzas, sin entrenar sobre tensión.
+Los checkpoints preentrenados corresponden a distintos dominios de materiales: `esen_30m_mptrj.pt` (entrenado sobre MPTrj, recomendado para inferencia PBE/PBE+U en cristales inorganicos y fine-tuning en dominios de etiquetado similares), `esen_30m_omat.pt` (OMat24, orientado a estructuras inorganicas fuera del equilibrio) y `esen_30m_oam.pt` (OAM, punto de partida de preentrenamiento de proposito general). El repositorio no incluye el flujo completo de preentrenamiento desde inicializacion aleatoria: su entrada de entrenamiento esta pensada para fine-tuning desde checkpoint. El ejemplo de fine-tuning sobre oxidos utiliza supervision de energia y fuerzas (no de tensiones) sobre datos ya convertidos a formato ASE DB.
 
 ## Capacidades
 
-- Predicción de energía total, fuerzas atómicas y tensor de tensión para estructuras periódicas.
-- Cálculo de punto único (single-point) sobre estructuras dadas en formatos CIF, POSCAR, XYZ u otros soportados por ASE.
-- Relajación de estructuras: optimización de posiciones atómicas y, opcionalmente, de la celda unitaria mediante el algoritmo BFGS de ASE.
-- Dinámica molecular en ensemble NVT con termostato de Langevin, con control de temperatura y paso de tiempo.
-- Fine-tuning sobre datos propios de materiales, con soporte para entrenamiento distribuido en un solo nodo (multi-dispositivo) y multi-nodo con Slurm DDP.
-- Integración con el ecosistema ASE mediante un calculador específico, lo que facilita su uso en flujos de trabajo estándar de ciencia de materiales.
+- Prediccion de energia total, fuerzas atomicas y tensor de tensiones de estructuras periodicas (calculo de punto unico).
+- Relajacion de estructuras: optimizacion de posiciones atomicas y, opcionalmente, de la celda unidad mediante BFGS de ASE.
+- Dinamica molecular NVT con dinamica de Langevin de ASE.
+- Fine-tuning sobre datos propios de materiales con etiquetas de energia y fuerzas.
+- Entrenamiento distribuido: un solo nodo multi-dispositivo y multi-nodo con DDP sobre Slurm.
+- Integracion con ASE mediante un calculator proporcionado por OneScience, con lectura de formatos CIF, POSCAR, XYZ y otros soportados por ASE.
+- Soporte de ejecucion en GPU y en aceleradores DCU (requiere runtime DTK compatible con la build de PyTorch).
+- No es un modelo de lenguaje: no soporta generacion de texto, tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- Cálculo de punto único para validación de estructuras: dado un cristal o molécula adsorbida, eSEN predice energía y fuerzas en segundos, permitiendo filtrar candidatos antes de un cálculo DFT completo. Es adecuado por su bajo coste y precisión cercana a DFT.
-- Relajación de estructuras cristalinas: el script `relax.py` optimiza posiciones atómicas y celda con BFGS, útil para refinar estructuras experimentales o generar estructuras relajadas para bases de datos. La equivariancia rotacional asegura que la relajación no dependa de la orientación inicial.
-- Dinámica molecular de óxidos y otros sólidos inorgánicos: el script `md.py` ejecuta trayectorias NVT con Langevin, permitiendo estudiar difusión iónica, transiciones de fase o respuesta térmica sin recurrir a DFT en cada paso.
-- Fine-tuning para materiales específicos: investigadores con datos propios (energías y fuerzas de DFT) pueden adaptar el checkpoint MPTrj a su dominio, por ejemplo aleaciones o superficies, usando el flujo de fine-tuning proporcionado. El ejemplo de óxidos PBE sirve como plantilla.
-- Screening de materiales para baterías o catálisis: eSEN puede evaluar rápidamente la estabilidad energética de múltiples configuraciones de dopaje o adsorción, reduciendo el espacio de búsqueda antes de cálculos de mayor precisión.
-- Integración en pipelines de simulación multi-escala: al ser un calculador ASE, eSEN se puede combinar con herramientas como pymatgen o ASE para automatizar flujos de trabajo de alto rendimiento, por ejemplo generación de diagramas de fase o curvas de energía potencial.
+- Cribado de materiales inorganicos: calcular energia y fuerzas de punto unico sobre grandes conjuntos de estructuras cristalinas para descartar candidatos antes de un calculo DFT costoso, usando el checkpoint MPTrj para sistemas con etiquetado PBE/PBE+U.
+- Relajacion de estructuras previa a DFT: ejecutar `relax.py` con BFGS de ASE y un criterio de fuerza maxima (por ejemplo, `fmax 0.05`) para obtener geometrias optimizadas que sirvan como entrada a calculos de alta precision.
+- Dinamica molecular de exploracion: lanzar trayectorias NVT con `md.py` a temperatura controlada (por ejemplo, 300 K y paso de 1.0 fs) para estudiar estabilidad termica y fluctuaciones estructurales de oxidos y otros solidos.
+- Fine-tuning sobre un dominio quimico concreto: adaptar el checkpoint MPTrj a datos propios de oxidos con etiquetado PBE mediante el ejemplo incluido, usando supervision de energia y fuerzas y el dataset `OneScience-Group/oxides` en formato ASE DB.
+- Estudio de estructuras fuera del equilibrio: emplear el checkpoint OMat24 para configuraciones inorganicas no relajadas, como defectos, superficies o fases metaestables.
+- Punto de partida para potenciales de proposito general: usar el checkpoint OAM como inicializacion para fine-tuning en dominios amplios de materiales donde no se dispone de un checkpoint especifico.
+- Entrenamiento a escala en cluster: ejecutar fine-tuning multi-nodo con DDP sobre Slurm para adaptar el potencial a datasets grandes de materiales.
+- Despliegue en infraestructura DCU: aprovechar el soporte de aceleradores DCU para inferencia y fine-tuning en entornos con hardware no NVIDIA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas comparativas con otros potenciales interatómicos ni métricas de error (MAE en energía o fuerzas) para los checkpoints preentrenados. Se recomienda consultar la documentación oficial de FAIR Chemistry para datos de rendimiento.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Se recomienda una GPU o DCU para inferencia y fine-tuning; la CPU solo es apta para comprobaciones de importación y configuración, no para cargas de producción.
-- No se especifican requisitos de VRAM en la documentación proporcionada. Dado el tamaño del modelo (30M parámetros), es probable que quepa en GPUs de consumo como una RTX 3060 (12 GB) o superiores, pero este dato no está confirmado.
-- Para entornos GPU, se requiere el paquete `onescience[matchem-gpu]`; para entornos DCU (procesadores chinos), se requiere `onescience[matchem-dcu]` con un runtime DTK compatible con la versión de PyTorch.
-- Opciones de despliegue: el repositorio proporciona scripts de línea de comandos (`single_point.py`, `relax.py`, `md.py`) y soporte para entrenamiento distribuido con Slurm DDP. No se menciona integración con vLLM, llama.cpp u Ollama, ya que no es un modelo de lenguaje.
-- No se proporcionan datos de latencia o throughput.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 30 M de parametros el modelo es muy ligero y cabe holgadamente en cualquier GPU de consumo actual, aunque el consumo real depende del tamano del sistema atomico y del lote de grafos.
+- GPU recomendadas: se recomienda GPU o DCU para inferencia y fine-tuning; la CPU solo se aconseja para comprobaciones de importacion y configuracion, no para produccion.
+- GPU de consumo: si, el tamano del modelo (30 M de parametros) permite ejecutarlo en GPUs de consumo; no se especifican modelos concretos en la informacion disponible.
+- Aceleradores DCU: soportados mediante el extra `onescience[matchem-dcu]`, con runtime DTK compatible con la build de PyTorch.
+- Opciones de despliegue: scripts de inferencia del repositorio (`single_point.py`, `relax.py`, `md.py`) sobre ASE; fine-tuning con `demo/run.sh` y configuraciones YAML; DDP multi-dispositivo y multi-nodo con Slurm. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de información comparativa con otros potenciales interatómicos como MACE, NequIP, Allegro o BOTNet en la documentación proporcionada. Se recomienda consultar la literatura de FAIR Chemistry para comparaciones con métodos de referencia.
+No se dispone de datos de benchmarks ni de comparativas publicadas en la informacion proporcionada para establecer una comparacion cuantitativa con otros potenciales interatomicos de aprendizaje automatico. La comparacion se limita a aspectos estructurales:
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| eSEN (este repositorio) | 30 M | no aplica (grafos atomicos) | MIT (codigo); pesos restringidos via FAIR Chemistry | Codigo y scripts publicos; pesos bajo solicitud |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Los pesos preentrenados no se distribuyen en este repositorio; es necesario solicitarlos a FAIR Chemistry y aceptar sus términos de licencia, que pueden diferir de la licencia MIT del código.
-- El repositorio no incluye un flujo de preentrenamiento desde cero; solo fine-tuning de checkpoints existentes.
-- El modelo está entrenado en dominios específicos (MPTrj, OMat24, OAM); su precisión puede degradarse fuera de esos dominios, por ejemplo en sistemas con elementos o condiciones no representados en los datos de entrenamiento.
-- No se proporcionan métricas de error ni estudios de robustez, por lo que el usuario debe validar el modelo en sus propios sistemas antes de usarlo en producción.
-- La documentación no menciona sesgos específicos, pero como todo modelo entrenado con datos de DFT, puede heredar errores sistemáticos del funcional de intercambio-correlación utilizado (PBE, etc.).
-- El uso en entornos DCU requiere una configuración específica (DTK) que puede no estar disponible en todos los sistemas.
-- No se garantiza soporte para tensión en el fine-tuning de ejemplo (solo energía y fuerzas), lo que limita su uso para simulaciones con celda variable en ese flujo concreto.
+- Los pesos preentrenados restringidos no se distribuyen en este repositorio: deben solicitarse a la pagina oficial de FAIR Chemistry. Sin ellos, el repositorio solo permite inspeccionar codigo y configuracion.
+- El repositorio no proporciona un flujo completo de preentrenamiento desde inicializacion aleatoria; la entrada de entrenamiento esta pensada exclusivamente para fine-tuning desde checkpoint.
+- El ejemplo de fine-tuning sobre oxidos usa solo supervision de energia y fuerzas, no de tensiones; esto puede limitar la calidad de las predicciones de tension en dominios adaptados.
+- La eleccion del checkpoint debe alinearse con el dominio de elementos y el esquema de etiquetado DFT del caso de uso; un checkpoint inadecuado puede degradar la precision de energias y fuerzas.
+- La inferencia en CPU no se recomienda para produccion; solo para comprobaciones de importacion y configuracion.
+- El soporte DCU requiere un runtime DTK que coincida con la build de PyTorch; una version incompatible impide la ejecucion.
+- Riesgo de extrapolacion: como todo potencial de aprendizaje automatico, su fiabilidad disminuye fuera de la distribucion de estructuras y composiciones vistas durante el preentrenamiento o el fine-tuning.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Licencia MIT para el codigo del repositorio; conviene verificar por separado las condiciones de acceso y uso de los pesos preentrenados de FAIR Chemistry antes de un uso comercial.
+- El modelo solo procesa documentacion en ingles y no ofrece capacidades de lenguaje natural, por lo que no debe evaluarse como un LLM.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/OneScience-Group/eSEN
-- Dataset de óxidos para fine-tuning: https://huggingface.co/datasets/OneScience-Group/oxides
-- Repositorio oficial de FAIR Chemistry: https://github.com/FAIR-Chem/fairchem
-- Página de modelos de FAIR Chemistry (para solicitar pesos): https://huggingface.co/fairchem
-- Entorno online OneCode (programación AI4S): https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home
+- Repositorio en Hugging Face: https://huggingface.co/OneScience-Group/eSEN
+- Dataset de oxidos: https://huggingface.co/datasets/OneScience-Group/oxides
+- Implementacion upstream de FAIR Chemistry: https://github.com/FAIR-Chem/fairchem
+- Pagina de modelos de FAIR Chemistry: https://huggingface.co/fairchem
+- Entorno online OneCode: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home

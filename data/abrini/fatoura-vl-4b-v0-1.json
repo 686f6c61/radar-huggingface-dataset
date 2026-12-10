@@ -5,7 +5,7 @@
   "author": "ABrini",
   "url": "https://huggingface.co/ABrini/fatoura-vl-4b-v0.1",
   "created_at": "2026-12-03T22:47:35.000Z",
-  "updated_at": "2026-12-03T22:50:05.000Z",
+  "updated_at": "2026-12-09T23:13:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -55,5 +55,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Mohamed Abrini — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Mohamed_Abrini",
+      "snippet": "Mohamed Abrini, né le 27 décembre 1984 à Berchem-Sainte-Agathe, est un criminel et terroriste djihadiste belge."
+    },
+    {
+      "title": "Mohamed Abrini - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Mohamed_Abrini",
+      "snippet": "Mohamed Abrini (Arabic: محمد أبريني, born 27 December 1984) is a Belgian-born Islamic terrorist of Moroccan descent. On 29 June …"
+    },
+    {
+      "title": "Mohamed Abrini, l'\" homme au chapeau\", s'est fait frapper en prison ...",
+      "url": "https://www.dhnet.be/actu/faits/2025/07/29/mohamed-abrini-l-homme-au-chapeau-sest-fait-frapper-en-prison-son-agresseur-raconte-il-demande-aux-gens-de-commettre-des-attentats-NPBRSRBNXZHHJJ7TX34C6FJRDI/",
+      "snippet": "Jul 29, 2025 · Que s'est-il passé, lundi 21 juillet, à la prison de Leuze-en-Hainaut ? Selon des informations, Mohamed Abrini, …"
+    },
+    {
+      "title": "Qui est Mohamed Abrini, le 2e homme le plus recherché d’Europe ?",
+      "url": "https://www.europe1.fr/faits-divers/qui-est-mohamed-abrini-le-2e-homme-le-plus-recherche-deurope-2626037",
+      "snippet": "Nov 25, 2015 · Mohamed Abrini, identifié en compagnie du suspect-clé Salah Abdeslam deux jours avant les attentats de Paris, est …"
+    },
+    {
+      "title": "Mohamed Abrini - Counter Extremism Project",
+      "url": "https://www.counterextremism.com/extremists/mohamed-abrini",
+      "snippet": "Mohamed Abrini is a Belgian citizen, U.S.-designated terrorist operative, and a convicted participant in ISIS’s November 2015 Paris …"
+    }
+  ]
 }

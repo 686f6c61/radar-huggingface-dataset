@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Edifice - Connexion ENT HDF, accès à votre espace scolaire",
-      "url": "https://enthdf.fr/",
-      "snippet": "Connexion à votre espace numérique scolaire : un accès simple, sécurisé et intuitif pour toute la communauté éducative."
-    },
-    {
-      "title": "Edifice - Connexion ENT HDF, accès à votre espace scolaire",
-      "url": "https://enthdf.fr/auth/login",
-      "snippet": "Connexion à votre ENT : un accès sécurisé et rapide à tous vos services numériques éducatifs."
-    },
-    {
-      "title": "Actualités ENT - Nord Collèges",
-      "url": "https://nordcolleges.enthdf.fr/category/actualites-ent/",
-      "snippet": "Chaque année, l’association Le Grand Repas invite les citoyens d’un même territoire à partager le même menu, élaboré à partir de …"
-    },
-    {
-      "title": "Nord Collèges",
-      "url": "https://nordcolleges.enthdf.fr/",
-      "snippet": "Plus simple, interactif et pratique : le nouvel Environnement Numérique de Travail (ENT) Nord Collèges est en ligne. Collégiens, …"
-    },
-    {
-      "title": "Connexion à l'ENT",
-      "url": "https://connexion.enthdf.fr/?callback=%2Fcas%2Flogin%3Fservice%3Dhttp%253A%252F%252F195.221.154.195%252F",
-      "snippet": "Parce que nous sommes soucieux de la protection de vos données personnelles, les cookies que nous utilisons collectent des …"
-    }
-  ]
+  "sources": []
 }

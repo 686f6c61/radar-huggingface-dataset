@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "ccharnkij/gpt-oss-120b-Uncensored",
+  "slug": "ccharnkij-gpt-oss-120b-uncensored",
+  "author": "ccharnkij",
+  "url": "https://huggingface.co/ccharnkij/gpt-oss-120b-Uncensored",
+  "created_at": "2026-09-26T05:36:23.000Z",
+  "updated_at": "2026-12-10T01:46:19.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "gpt_oss",
+    "gpt-oss",
+    "uncensored",
+    "text-generation",
+    "reasoning",
+    "conversational",
+    "en",
+    "base_model:openai/gpt-oss-120b",
+    "base_model:finetune:openai/gpt-oss-120b",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 164,
+  "trending_score": 0,
+  "parameters": 116829156672,
+  "parameters_human": "116.83B",
+  "storage_bytes": 233686253110,
+  "storage_human": "233.7 GB",
+  "context_length": null,
+  "base_model": "openai/gpt-oss-120b",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

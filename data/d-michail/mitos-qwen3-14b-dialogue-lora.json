@@ -52,31 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "D (lettre) — Wikipédia",
-      "url": "https://fr.m.wikipedia.org/wiki/D_(lettre)",
-      "snippet": "La lettre D tire probablement son origine de l' alphabet protosinaïtique, du graphème représentant un poisson ou de celui …"
-    },
-    {
-      "title": "Listen with Experts, Retrieve over a Graph, Reason with LLMs - arXiv",
-      "url": "https://arxiv.org/html/2610.10749v1",
-      "snippet": "vor 6 Tagen ... Freeze-Omni: a smart and low latency speech-to-speech dialogue model with frozen LLM. ... Qwen3-14B, 14.8, 69.2, 54.0, 81.7. gpt-oss-20b, 21, 68.6 ..."
-    },
-    {
-      "title": "Discord - Group Chat That’s All Fun & Games",
-      "url": "https://discord.com/",
-      "snippet": "Discord is great for playing games and chilling with friends, or even building a worldwide community. Customize your own space to …"
-    },
-    {
-      "title": "Progress Toward Fully Open and Sovereign Agentic Search - arXiv",
-      "url": "https://arxiv.org/html/2610.11922v1",
-      "snippet": "vor 5 Tagen ... We share our Gaggle family of decoder-only pointwise rerankers and model checkpoints that capture important steps in our pre-training and fine- ..."
-    },
-    {
-      "title": "D — Wikipédia",
-      "url": "https://fr.m.wikipedia.org/wiki/D",
-      "snippet": "La notation D... ou D. est une abréviation du nom de Dieu employée par les juifs les plus religieux, puisque le judaïsme interdit de …"
-    }
-  ]
+  "sources": []
 }

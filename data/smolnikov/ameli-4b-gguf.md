@@ -2,116 +2,132 @@
 
 ## Resumen
 
-Ameli-4B es un modelo de lenguaje multimodal y orientado a agentes desarrollado por Kirill Smolnikov (CapyAgent), con prioridad explícita por el ruso y el inglés. Se distribuye aquí en formato GGUF bajo licencia Apache-2.0, con 4.326.350.848 parámetros totales y una ventana de contexto declarada de 262.144 tokens. Su propuesta diferencial no es tanto el tamaño como el enfoque: está afinado mediante LoRA SFT (1.800 pasos) más GRPO (150 pasos, fusionados) para razonamiento en ruso, selección e invocación de herramientas, recuperación tras errores y resistencia a inyección indirecta de prompts.
+Ameli-4B es un modelo multimodal y orientado a agentes desarrollado por Kirill Smolnikov (CapyAgent), con prioridad explícita por el ruso y el inglés. Se distribuye en este repositorio como cuantizaciones GGUF listas para `llama.cpp`, con un total de 4.326.350.848 parámetros (~4,3B). El modelo resuelve el problema de disponer de un agente capaz de razonar, invocar herramientas y procesar imágenes en entornos con recursos limitados, incluyendo GPUs de consumo y portátiles.
 
-El repositorio empaqueta varias cuantizaciones (Q4_K_M, Q8_0, IQ4_XS) junto con proyectores de visión independientes en BF16 y Q8_0, además de soporte de Multi-Token Prediction nativo (MTP) con `nextn_predict_layers=1`, pensado para decodificación especulativa en llama.cpp. Incluye una plantilla de chat limpia y está etiquetado como compatible con endpoints, lo que facilita su despliegue en servidores tipo `llama-server`.
+La versión publicada combina los linajes v0.6-flagship y v0.7 Edge, e incorpora un proyector de visión independiente (`mmproj`) y soporte nativo de MTP (multi-token prediction) para decodificación especulativa. El contexto declarado en el formato GGUF es de 262.144 tokens, lo que lo sitúa en un rango poco habitual para un modelo de este tamaño.
 
-Es relevante ahora porque cubre un hueco poco poblado: un modelo de ~4B con contexto muy largo, capacidades de tool calling medidas en BFCL v3, visión integrada y un sesgo claro hacia el ruso, todo ello en un paquete que cabe en GPUs de consumo y portátiles. Para equipos que construyen agentes en ruso o entornos bilingües ru/en con presupuesto de hardware ajustado, es una alternativa directa a modelos generalistas de tamaño similar.
+Su relevancia actual radica en la combinación de licencia Apache-2.0, soporte de tool calling verificado (BFCL v3 Non-Live con 80,93% macro), capacidades de visión y un rendimiento en ruso que, según el autor, supera en su test Agent80 a modelos mucho mayores. Todo ello en ficheros de entre 2,72 GB y 4,61 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con vision projector y Multi-Token Prediction (MTP) nativo (`nextn_predict_layers=1`, `mtp.layers.0`, 15 tensores); detalles de atención no disponibles |
-| Parametros totales | 4.326.350.848 |
-| Parametros activos | no disponible (no se declara como MoE) |
-| Longitud de contexto | 262.144 tokens (declarado en la ficha GGUF) |
-| Tipos de cuantizacion | Q4_K_M, Q8_0, IQ4_XS (imatrix v7); proyectores de visión en BF16 y Q8_0 |
-| Idiomas soportados | Ruso (ru), inglés (en) |
+| Arquitectura | Transformer multimodal (image-text-to-text) con proyector de visión y cabezas MTP nativas |
+| Parametros totales | 4.326.350.848 (~4,3B) |
+| Parametros activos | no disponible (no se declara MoE) |
+| Longitud de contexto | 262.144 tokens (declarado en el GGUF) |
+| Tipos de cuantizacion | Q4_K_M, Q8_0, IQ4_XS (imatrix v7); proyector de visión en BF16 y Q8_0 |
+| Idiomas soportados | Ruso (prioritario) e inglés |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); proyectores mmproj en GGUF BF16 y Q8_0; safetensors referenciados en metadatos |
+| Formato de pesos | GGUF (llama.cpp); proyector de visión en GGUF separado (`mmproj`) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible confirma una arquitectura transformer con un proyector de visión separado (`mmproj-Ameli-4B-BF16.gguf`, 676 MB; versión Q8_0 de 367 MB) y un módulo de predicción multi-token nativo integrado en el GGUF, con 15 tensores y `nextn_predict_layers=1`. Este MTP se usa como borrador para decodificación especulativa mediante `--spec-type draft-mtp`, lo que en las pruebas del autor reporta aceleraciones de +52,9% en NVIDIA L4 (71,0 a 108,6 tok/s) y +19,9% en T4 (50,5 a 60,5 tok/s) al combinarlo con Flash Attention y KV en q8_0.
+El modelo parte de una arquitectura transformer multimodal con pipeline `image-text-to-text`: un codificador de visión conectado mediante un proyector (`mmproj-Ameli-4B-BF16.gguf` de 676 MB, o su variante Q8_0 de 367 MB) a un decodificador de lenguaje de ~4,3B parámetros. Incorpora MTP nativo (`mtp.layers.0`, 15 tensores, `nextn_predict_layers=1`), lo que habilita decodificación especulativa con `--spec-type draft-mtp` en `llama-server` sin necesidad de un modelo borrador externo.
 
-El entrenamiento se describe como LoRA SFT de 1.800 pasos seguido de GRPO de 150 pasos, fusionados en los pesos finales. Los objetivos declarados incluyen razonamiento en ruso (con etiquetas think), selección y ejecución de herramientas, recuperación ante errores y robustez frente a inyección indirecta de prompts. No se especifican el número de tokens de preentrenamiento, la composición del dataset ni los detalles del proceso de alineación más allá de lo anterior. La ficha menciona también una limpieza de la plantilla de chat (`chat_template.jinja`) en las exportaciones.
+El entrenamiento declarado consiste en LoRA SFT (1.800 pasos) seguido de GRPO (150 pasos, fusionados en los pesos finales). Los objetivos de entrenamiento citados son el razonamiento en ruso mediante etiquetas think, la selección e invocación de herramientas, la recuperación tras errores y la resistencia a inyección indirecta de prompts. No se especifica el número de tokens de entrenamiento ni la composición del dataset. El repositorio incluye una plantilla de chat limpia (`chat_template.jinja`) y variantes con presupuesto de razonamiento configurable (`--reasoning-budget 0` para modo sin razonamiento).
 
 ## Capacidades
 
-- Generación de texto conversacional multirretorno con contexto de hasta 262.144 tokens.
-- Razonamiento explícito en ruso mediante etiquetas think, con modo "Fast" sin razonamiento (`--reasoning-budget 0`) para tareas rutinarias.
-- Tool calling y function calling: puntuación de 80,45% Macro AST y 81,69% Micro AST en BFCL v3 Non-Live, con categorías simple, multiple, parallel, parallel_multiple e irrelevance.
-- Comportamiento agéntico multi-paso: selección de herramienta, ejecución en sandbox, recuperación de errores y abstención de invocar herramientas cuando no procede (no_tool_safety).
-- Resistencia a inyección indirecta de prompts, según el autor.
-- Visión: procesamiento de imágenes mediante el proyector mmproj, validado en 5/5 pruebas tanto en modo normal como con decodificación especulativa MTP.
-- Capacidades matemáticas y de código: HumanEval, MBPP, GSM8K, MATH-500 y MGSM-ru evaluados.
-- Multilingüe limitado a ruso e inglés; no se declaran otros idiomas.
-- Compatibilidad con endpoints y con llama.cpp / llama-server.
+- Generación de texto conversacional multi-turno en ruso e inglés.
+- Razonamiento matemático: GSM8K, MGSM-ru y MATH-500 evaluados; modo de razonamiento con etiquetas think activable o desactivable.
+- Generación de código: HumanEval/HumanEval+ y MBPP/MBPP+ evaluados.
+- Tool calling y function calling: BFCL v3 Non-Live con 80,93% macro y 82,10% micro.
+- Comportamiento agéntico multi-paso: selección de herramienta, seguridad ante no-uso, recuperación de errores y ejecución en sandbox (test Agent80).
+- Capacidades de visión: entrada de imagen junto con texto, validada con 5/5 en las pruebas del autor.
+- Resistencia a inyección indirecta de prompts (declarada como objetivo de entrenamiento).
+- Decodificación especulativa nativa vía MTP, con aceleración medida del +52,9% en L4 y +19,9% en T4.
+- Modo rápido sin razonamiento (`--reasoning-budget 0`) con TTFT de 137 ms en las pruebas del autor.
+- Compatible con endpoints (tag `endpoints_compatible`) y con `llama.cpp`/`llama-server`.
 
 ## Casos de uso
 
-- Agentes de atención al cliente en ruso: el modelo mantiene conversaciones multi-turno con hasta 262.144 tokens de contexto, lo que permite arrastrar historiales largos y documentación de producto sin truncar; su sesgo hacia el ruso y su resistencia a inyección de prompts lo hacen adecuado para entornos expuestos a entradas no confiables.
-- Automatización de operaciones con herramientas: con BFCL v3 en torno al 80-92% en categorías simple y multiple, puede encadenar llamadas a APIs internas, consultar bases de datos y ejecutar comandos en sandbox dentro de pipelines de soporte o backoffice.
-- Generación de código en producción: HumanEval+ al 75,0% y MBPP+ al 56,1% permiten integrarlo en asistentes de código o en tareas de generación de tests y scripts, con validación automática en CI/CD.
-- Asistencia matemática y educativa en ruso: GSM8K al 86,13% y MGSM-ru al 71,20% lo sitúan como tutor o resolutor de problemas de nivel escolar y universitario básico, con razonamiento visible en etiquetas think.
-- Procesamiento de documentos con imágenes: el proyector de visión permite extraer información de capturas, formularios o diagramas combinándolo con el contexto largo para tareas de digitalización y resumen.
-- Despliegue en portátiles y estaciones de trabajo modestas: la variante IQ4_XS más mmproj Q8_0 ocupa 3,08 GB en total y mantiene 92,5% en el test Agent80, lo que habilita asistentes locales sin conexión.
-- Moderación y salvaguardas: las pruebas de identidad (20/20, sin fugas ni salidas en CJK) y de seguridad en modo Fast sugieren uso en filtros de contenido y verificación de respuestas.
+- Agentes de atención al cliente en ruso: el modelo gestiona conversaciones multi-turno con contexto de hasta 262.144 tokens, lo que permite mantener historiales largos y documentación de referencia en la misma ventana sin truncar.
+- Automatización de soporte técnico con herramientas: gracias a BFCL v3 (80,93% macro) puede seleccionar y encadenar llamadas a APIs internas (consulta de pedidos, estado de tickets) y recuperarse de errores de argumentos.
+- Asistente de escritorio o portátil con visión: con IQ4_XS (2,72 GB) más el proyector Q8_0 (367 MB) ocupa unos 3,08 GB, lo que permite desplegarlo en equipos sin GPU dedicada y procesar capturas de pantalla o documentos escaneados.
+- Extracción de datos de documentos con imagen: el pipeline image-text-to-text permite enviar facturas, formularios o tickets y obtener campos estructurados, útil en back office con volumen moderado.
+- Generación y revisión de código en pipelines de CI/CD: con HumanEval+ en 72,6% pass@1 puede emplearse para sugerencias, generación de tests unitarios o reparación de parches, integrado vía `llama-server` con tool calling.
+- Enrutado y clasificación de consultas con salida estructurada: el modo sin razonamiento (`--reasoning-budget 0`) ofrece respuestas en ~996 ms completas y TTFT de 137 ms, adecuado para clasificadores o routers de baja latencia.
+- Agentes de investigación con navegación web: la resistencia declarada a inyección indirecta de prompts y la recuperación de errores lo hacen apto para entornos donde el contenido de terceros puede ser hostil.
+- Evaluación de matemáticas y tutoría en ruso: MGSM-ru en 73,2% permite usarlo como tutor con explicaciones paso a paso en ruso.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor para `Ameli-4B-Q4_K_M.gguf` con `llama-server` en NVIDIA L4, slots=8, ctx=65536, KV f16, `--reasoning-format deepseek`, temperature=0.0 y max_tokens=4096. No verificados de forma independiente.
+Datos declarados por el autor (modelo Ameli-4B v0.7, Q4_K_M, temperatura 0,0, splits oficiales completos). No verificados de forma independiente.
 
-| Benchmark | Split / volumen | Metrica | Resultado |
-|---|---|---|---|
-| IFEval | 541 prompts | Prompt Strict / Inst Strict | 61,18% / 70,02% (Loose 65,06% / 73,62%) |
-| HumanEval / HumanEval+ | 164 tareas | pass@1 Base / Plus | 79,3% / 75,0% |
-| MBPP / MBPP+ | 378 tareas | pass@1 Base / Plus | 66,9% / 56,1% |
-| GSM8K | 1.319 test | Accuracy | 86,13% (1136/1319) |
-| MATH-500 | 500 tareas | Accuracy | 49,6% (248/500) |
-| MGSM-ru | 250 tareas (ru) | Accuracy | 71,20% (178/250) |
-| BFCL v3 Non-Live | 1.240 casos | Macro / Micro AST | 80,45% / 81,69% |
+| Benchmark | Métrica | Resultado |
+|---|---|---|
+| BFCL v3 Non-Live (1.240 tareas) | Macro / Micro | 80,93% / 82,10% |
+| GSM8K (1.319 tareas) | Accuracy | 85,82% (1132/1319) |
+| MGSM-ru (250 tareas) | Accuracy | 73,20% (183/250) |
+| HumanEval / HumanEval+ (164) | pass@1 | 78,7% / 72,6% |
+| MBPP / MBPP+ (378) | pass@1 | 64,3% / 55,8% |
+| IFEval (541) | Prompt / Inst Strict | 59,70% / 69,54% |
+| MATH-500 (500 tareas) | Accuracy | 52,80% (264/500) |
+| IFBench (300) | Prompt / Inst Strict | 19,00% / 21,51% |
 
-Desglose adicional declarado:
+Pruebas internas del autor:
 
-| Categoria | Resultado |
-|---|---|
-| MATH-500 L1 | 79,07% |
-| MATH-500 L2 | 73,33% |
-| MATH-500 L3 | 49,52% |
-| MATH-500 L4 | 48,44% |
-| MATH-500 L5 | 25,37% |
-| BFCL simple | 91,50% (366/400) |
-| BFCL multiple | 92,00% (184/200) |
-| BFCL parallel | 71,50% (143/200) |
-| BFCL parallel_multiple | 83,50% (167/200) |
-| BFCL irrelevance | 63,75% (153/240) |
+| Prueba | Configuración | Resultado |
+|---|---|---|
+| Agent80 | Q4_K_M | 75/80 (93,8%): tool_select 24/25, no_tool_safety 19/20, error_recovery 14/15, sandbox_exec 18/20 |
+| Agent80 | IQ4_XS + mmproj Q8_0 | 74/80 (92,5%): error_recovery 15/15, tool_select 24/25 |
+| Identidad | Q4_K_M | 20/20, 0 fugas, 0 CJK |
+| Visión + MTP | normal y `--spec-type draft-mtp` | 5/5 en ambos modos |
+| Modo Fast (no-think) | `--reasoning-budget 0` | 6/6 (100%), TTFT 137 ms, respuesta completa 996 ms |
+| Throughput MTP + FA + KV q8_0 | L4 | 71,0 → 108,6 tok/s (+52,9%) |
+| Throughput MTP + FA + KV q8_0 | T4 | 50,5 → 60,5 tok/s (+19,9%) |
 
-Pruebas internas del autor: Agent80 en Q4_K_M 75/80 (93,8%), en IQ4_XS 74/80 (92,5%); identidad 20/20; visión + MTP 5/5; modo Fast 6/6 con TTFT de 137 ms y respuesta completa en 996 ms.
+El autor reporta además un tercer puesto en un enfrentamiento A100 contra modelos rusos, con 169,1 tok/s y superando a T-pro-it-2.1 (68/80) y GigaChat3.1 (48/80) en el test Agent80.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 3 GB para IQ4_XS (2,72 GB de pesos) más el proyector de visión Q8_0 (367 MB); unos 3,1-4 GB para Q4_K_M (2,88 GB); aproximadamente 5 GB para Q8_0 (4,61 GB).
-- GPU recomendadas: NVIDIA L4 y T4 son las plataformas donde el autor ha medido el rendimiento; A100 y H100 no están documentadas en la información disponible.
-- Cabe en GPU de consumo: sí, cualquier tarjeta con 6-8 GB de VRAM puede ejecutar las cuantizaciones Q4_K_M e IQ4_XS; con 8 GB se puede usar Q8_0.
-- Opciones de despliegue: llama.cpp y `llama-server` (probado por el autor), con soporte de `--spec-type draft-mtp` para decodificación especulativa, Flash Attention y KV en q8_0. Compatible con endpoints. No se documenta soporte de vLLM, TGI u Ollama en la información disponible.
-- Rendimiento medido: 108,6 tok/s en L4 y 60,5 tok/s en T4 con MTP + Flash Attention + KV q8_0; TTFT de 137 ms en modo Fast. Con contexto de 262.144 tokens, el consumo de KV puede crecer de forma significativa y requerir ajustes.
+- VRAM estimada para inferencia: ~3,1 GB con IQ4_XS + proyector Q8_0 (3,08 GB en total según el autor); ~2,9 GB con Q4_K_M sin proyector; ~5,0 GB con Q8_0 más proyector BF16.
+- GPU recomendadas: NVIDIA L4 y T4 son las plataformas donde el autor ha medido el rendimiento con MTP (108,6 tok/s y 60,5 tok/s respectivamente); A100 para el enfrentamiento reportado; cualquier GPU con al menos 4 GB de VRAM para las cuantizaciones pequeñas.
+- GPU de consumo: cabe en RTX 3060 12 GB, RTX 4060 Ti, RTX 4070 y superiores; también en iGPU con memoria unificada suficiente para IQ4_XS.
+- Despliegue: `llama.cpp` / `llama-server` (formato nativo del repo), con soporte de `--spec-type draft-mtp`, Flash Attention y KV cache en q8_0. No se documentan otros motores (vLLM, TGI) en la información disponible.
+- Latencia y throughput: TTFT de 137 ms en modo sin razonamiento; 996 ms de respuesta completa en tareas rutinarias; 169,1 tok/s reportados en A100; 108,6 tok/s en L4 con MTP.
+- Almacenamiento: repo de 11,3 GB; ficheros individuales entre 367 MB y 4,61 GB.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas directas con otros modelos en la información disponible. Como referencia estructural, los modelos de ~4B con tool calling y contexto largo de la misma categoría (por ejemplo, variantes pequeñas de Qwen o Llama) presentan ventanas de contexto habitualmente inferiores y no están específicamente optimizados para ruso; sin embargo, no se dispone de datos verificables para establecer una comparación numérica rigurosa.
+Datos del enfrentamiento Agent80 reportado por el autor, más parámetros y licencia. Los resultados de los competidores provienen de la model card y no han sido verificados de forma independiente.
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Ameli-4B | 4,33B | 262.144 | Apache-2.0 | Agentes, ruso, visión, MTP |
-| Alternativas de ~4B | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Agent80 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ameli-4B (IQ4_XS) | ~4,3B | 262.144 | 74/80 (92,5%) | Apache-2.0 | Hugging Face (GGUF) |
+| Ameli-4B (Q4_K_M) | ~4,3B | 262.144 | 75/80 (93,8%) | Apache-2.0 | Hugging Face (GGUF) |
+| T-pro-it-2.1 | 32B | no disponible | 68/80 | no disponible | no disponible |
+| GigaChat3.1 | no disponible | no disponible | 48/80 | no disponible | no disponible |
+
+No se dispone de comparativas con modelos de tamaño similar (Qwen, Gemma, Llama) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente (`verified: false` en el model-index).
-- El soporte multilingüe se limita a ruso e inglés; el rendimiento en castellano u otros idiomas no está evaluado y probablemente sea deficiente.
-- Se documentan truncamientos por longitud en cadenas de razonamiento largas: 69 cortes en MATH-500 y casos de contenido vacío (60) con max_tokens=4096, lo que exige presupuestos de tokens generosos en producción.
-- El rendimiento en tareas de razonamiento complejo cae con la dificultad (MATH-500 nivel 5 al 25,37%), por lo que no es adecuado para matemáticas avanzadas sin verificación externa.
-- Riesgo de alucinación inherente a modelos de este tamaño; no se han publicado evaluaciones específicas de factualidad.
-- Sesgos conocidos: no se documentan análisis de sesgo en la información disponible.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo se distribuye sin garantías y el autor no ofrece compromisos de soporte.
-- El contexto de 262.144 tokens puede implicar un consumo de memoria KV elevado; conviene validar la configuración real de despliegue.
-- El soporte de visión depende de cargar el proyector mmproj por separado; sin él, las capacidades multimodales no están disponibles.
+- Los benchmarks son declarados por el autor y no están verificados de forma independiente; la model card los marca explícitamente como no verificados.
+- El soporte lingüístico se limita a ruso e inglés; el rendimiento en castellano no está evaluado y probablemente sea inferior.
+- IFBench es bajo (19,00% prompt strict), lo que indica dificultad con instrucciones complejas o composicionales fuera del conjunto de IFEval.
+- MATH-500 en 52,80% sugiere un techo moderado en matemáticas de competición; el modelo es más fiable en aritmética escolar (GSM8K 85,82%).
+- Riesgo de alucinación inherente a modelos de 4B; no se documentan mecanismos de abstención más allá del entrenamiento para no invocar herramientas.
+- El contexto de 262.144 tokens es el valor declarado en el GGUF; el rendimiento real a longitudes extremas no se documenta y la memoria KV crece de forma significativa (el autor recomienda KV en q8_0).
+- El modo sin razonamiento reduce la calidad en tareas complejas; está pensado para rutinas, SQL, Python y comprobaciones de seguridad.
+- Aunque la licencia es Apache-2.0, conviene revisar las licencias del modelo base y de los datos de entrenamiento (no detallados) antes de un uso comercial a gran escala.
+- El ecosistema de despliegue documentado es únicamente `llama.cpp`; no hay soporte oficial declarado para vLLM o TGI.
+- El modelo está entrenado con prioridad en ruso; las respuestas en inglés pueden mostrar calcos o un registro menos natural.
+- La aceleración por MTP requiere flags específicas (`--spec-type draft-mtp --spec-draft-n-max 3`) y no está garantizada en todas las versiones de `llama.cpp`.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/smolnikov/Ameli-4B-GGUF
-- Colección de la familia Ameli: https://huggingface.co/smolnikov/ameli
+- Hugging Face (este repositorio): https://huggingface.co/smolnikov/Ameli-4B-GGUF
+- Hub de la familia Ameli: https://huggingface.co/smolnikov/ameli
+- Colección Ameli (2B / 4B / 9B / 27B): https://huggingface.co/collections/smolnikov/ameli-russian-multimodal-agentic-models-6b16ce3c5dc8a72960567fc1
 - Repositorio GitHub: https://github.com/smolnikov-k/ameli
-- Benchmarks públicos (JSON): [benchmarks_public.json](./benchmarks_public.json)
+- Resultados públicos completos: `benchmarks_public.json` en este repositorio
+- IFEval: https://huggingface.co/datasets/google/IFEval
+- IFBench: https://huggingface.co/datasets/allenai/IFBench_test
+- MATH-500: https://huggingface.co/datasets/HuggingFaceH4/MATH-500
+- GSM8K: https://huggingface.co/datasets/openai/gsm8k
+- MGSM: https://huggingface.co/datasets/juletxara/mgsm
+- HumanEval+: https://huggingface.co/datasets/evalplus/humanevalplus
+- MBPP+: https://huggingface.co/datasets/evalplus/mbppplus
+- BFCL v3: https://github.com/gorilla-llm/Berkeley-Function-Calling-Leaderboard

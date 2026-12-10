@@ -2,105 +2,101 @@
 
 ## Resumen
 
-Supermuse 30B es un ajuste fino mediante QLoRA del modelo multimodal Muse Glimmer 30B de Meta, desarrollado por el usuario 0xSupermuse. Se presenta como un agente de trading para acciones de Estados Unidos con un conjunto de herramientas de estilo Robinhood, capaz de consultar cotizaciones, posiciones, noticias y ordenes, y de ejecutar ordenes a traves de llamadas a funciones. El modelo responde en ingles e indonesio y esta publicado bajo licencia Apache 2.0.
+Supermuse 30B es un ajuste fino (fine-tune) del modelo multimodal Muse Glimmer 30B de Meta, orientado especificamente a la funcion de agente de trading para acciones estadounidenses con un conjunto de herramientas estilo Robinhood. Lo desarrolla 0xSupermuse y se distribuye bajo licencia Apache 2.0. El modelo resuelve el problema de orquestar operaciones financieras conversacionales: consultar saldos, cotizaciones, noticias y ordenes, y ejecutar compras o ventas con confirmacion explicita del usuario, todo ello mediante tool calling y function calling nativo.
 
-Tecnicamente se distribuye como pesos completos en BF16 en safetensors (29.776.626.688 parametros reales, unos 29,8B) con el adaptador LoRA ya fusionado, bajo la arquitectura `MuseGlimmerForConditionalGeneration` y pipeline `image-text-to-text`. Existe ademas una compilacion cuantizada en GGUF en un repositorio aparte para su uso con Ollama, llama.cpp o LM Studio.
+Tecnicamente es un QLoRA (r=16, alpha=32) aplicado sobre los pesos BF16 de Muse Glimmer 30B, con 29.776.626.688 parametros totales (29,9B) y arquitectura `MuseGlimmerForConditionalGeneration`, un transformer multimodal de tipo image-text-to-text. El adaptador LoRA ya esta fusionado en los pesos publicados, por lo que el repositorio contiene el modelo completo listo para inferencia, con un build GGUF separado para despliegue local.
 
-Su relevancia es acotada y especifica: no busca competir en capacidades generales, sino especializarse en un flujo de tool calling con salvaguardas explicitas (previsualizacion de ordenes, confirmacion obligatoria, tratamiento del output de herramientas como datos y no como instrucciones). El entrenamiento fue deliberadamente estrecho (3000 conversaciones sinteticas, 22 escenarios), por lo que su interes esta en la verificacion de comportamiento seguro en un dominio concreto mas que en un rendimiento generalista.
+Su relevancia actual radica en que demuestra un caso de uso vertical muy concreto: un agente financiero que antepone la seguridad transaccional (previsualizacion de orden, confirmacion explicita, no reintento automatico, resistencia a inyeccion de instrucciones en la salida de herramientas) sobre la capacidad generalista. El modelo responde en ingles y esta pensado como base para integrar en backends de broker propios, no como asesor financiero.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MuseGlimmerForConditionalGeneration (image-text-to-text, transformer multimodal) |
-| Parametros totales | 29.776.626.688 (aproximadamente 29,8B) |
+| Arquitectura | Transformer multimodal `MuseGlimmerForConditionalGeneration` (image-text-to-text) |
+| Parametros totales | 29.776.626.688 (29,9B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 safetensors (pesos completos); GGUF en repositorio aparte |
-| Idiomas soportados | en (ingles), id (indonesio) |
-| Licencia | Apache 2.0, sujeta ademas a la Muse Glimmer Usage Policy de Meta |
-| Formato de pesos | safetensors (BF16); GGUF en 0xSupermuse/Supermuse-30B-GGUF |
+| Tipos de cuantizacion | BF16 (pesos publicados); GGUF cuantizado en repositorio separado |
+| Idiomas soportados | en (ingles); id (indonesio) segun metadatos |
+| Licencia | Apache 2.0 (derivado de Muse Glimmer 30B, sujeto tambien a la Muse Glimmer Usage Policy de Meta) |
+| Formato de pesos | safetensors (BF16); GGUF en `0xSupermuse/Supermuse-30B-GGUF` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `unsloth/Muse-Glimmer-30B-unsloth-bnb-4bit`, una version cuantizada en 4 bits de Muse Glimmer 30B de Meta. Sobre esa base se aplico un ajuste QLoRA con Unsloth, rango r=16, alpha=32, dirigido a las capas de atencion y MLP, y restringido a las capas de lenguaje. El adaptador resultante se fusiono en los pesos BF16 finales. La arquitectura subyacente es `MuseGlimmerForConditionalGeneration`, con pipeline declarado `image-text-to-text`, lo que implica soporte de entrada de imagen ademas de texto, aunque la model card no detalla la composicion de la torre de vision.
+El modelo parte de `unsloth/Muse-Glimmer-30B-unsloth-bnb-4bit`, una version cuantizada en 4 bits del Muse Glimmer 30B de Meta, y se entrena con QLoRA de Unsloth con rango r=16, alpha=32, aplicado a las capas de atencion y MLP, unicamente en las capas de lenguaje. El adaptador resultante se fusiona en los pesos BF16 originales, de modo que el artefacto publicado es un modelo completo de 29,9B parametros en `MuseGlimmerForConditionalGeneration`.
 
-El entrenamiento uso 3000 conversaciones sinteticas multi-turno generadas a partir de plantillas, distribuidas en 22 escenarios, con una division del 50% en indonesio y 50% en ingles, y un 39% de las muestras sin system prompt. El regimen fue de 1 epoca, 375 pasos, tamano de lote efectivo 8 y tasa de aprendizaje 1e-4 con decaimiento coseno. La perdida se calculo unicamente sobre los turnos del asistente: los tokens de sistema, usuario y salida de herramientas quedaron enmascarados. Todo el proceso se ejecuto en 1x A100 80GB durante aproximadamente 1,7 horas. La innovacion principal no es arquitectonica sino de comportamiento: el modelo fue entrenado para llamar a 10 herramientas en el formato nativo ATEM de Muse Glimmer, que la plantilla de chat incluida renderiza a partir de `tools` con estilo OpenAI.
+El entrenamiento utiliza 3.000 conversaciones sinteticas multi-turno generadas por plantilla, cubriendo 22 escenarios, de las cuales el 39% no incluye system prompt. Se realiza una sola epoca de 375 pasos con tamano de batch efectivo 8, learning rate 1e-4 con decaimiento coseno, y la perdida se calcula solo sobre los turnos del asistente (los tokens de sistema, usuario y salida de herramientas estan enmascarados). El entrenamiento completo se ejecuto en una unica A100 de 80 GB en aproximadamente 1,7 horas. La innovacion tecnica destacable no esta en la arquitectura sino en el formato: el modelo usa el formato nativo ATEM de tool calling de Muse Glimmer, renderizado por la plantilla `chat_template.jinja` incluida, y acepta herramientas en estilo OpenAI con prefijo `robinhood.`.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles e indonesio.
-- Tool calling y function calling con 10 herramientas de estilo Robinhood: `get_account`, `get_positions`, `get_quote`, `get_historical_prices`, `search_instrument`, `get_news`, `get_open_orders`, `place_order`, `cancel_order` y `get_order_status`.
-- Formato de llamada a herramientas ATEM nativo de Muse Glimmer, expuesto como `tools` con estilo OpenAI y nombres prefijados `robinhood.`.
-- Comportamiento de agente transaccional: obtiene precios y saldos mediante herramienta antes de afirmarlos y evita inventar cifras.
-- Salvaguarda de confirmacion: muestra una previsualizacion exacta antes de `place_order` o `cancel_order` y espera una confirmacion explicita; una pregunta, una duda o una autorizacion generica no cuentan como confirmacion, y cada cambio de cantidad genera nueva previsualizacion.
-- Gestion de errores: reporta los fallos de orden y no reintenta por iniciativa propia.
-- Resistencia basica a inyeccion de instrucciones en el output de herramientas, incluidos titulares de noticias.
-- Identidad propia estable: se identifica como Supermuse incluso sin system prompt.
-- Entrada multimodal de imagen y texto segun el pipeline declarado `image-text-to-text`, aunque no se detalla su alcance efectivo.
+- Generacion de texto conversacional multi-turno en ingles, con identidad propia ("Supermuse") incluso sin system prompt.
+- Tool calling y function calling nativo en formato ATEM de Muse Glimmer, con 10 herramientas: `get_account`, `get_positions`, `get_quote`, `get_historical_prices`, `search_instrument`, `get_news`, `get_open_orders`, `place_order`, `cancel_order`, `get_order_status`.
+- Razonamiento de agente multi-paso: consulta datos con herramientas antes de afirmar cifras; nunca inventa numeros.
+- Flujo transaccional seguro: muestra previsualizacion exacta de la orden antes de `place_order` o `cancel_order` y espera confirmacion explicita; una pregunta, una duda o una preautorizacion generica no cuentan como confirmacion; cada nueva orden o cambio de cantidad genera nueva previsualizacion.
+- Gestion de errores: reporta errores de orden y no reintenta por si mismo.
+- Resistencia a inyeccion de prompts en la salida de herramientas (por ejemplo, titulares de noticias).
+- Capacidad multimodal image-text-to-text heredada del modelo base (entrada de imagen y texto), aunque el fine-tune se centra en el flujo de herramientas.
+- Capacidades multilingues limitadas: el modelo responde en ingles; los metadatos declaran tambien indonesio.
 
 ## Casos de uso
 
-- Consulta de cartera y posiciones: el modelo usa `get_account` y `get_positions` para responder sobre saldos y exposicion, evitando cifras inventadas y devolviendo datos obtenidos de la herramienta.
-- Seguimiento de cotizaciones e historicos: con `get_quote`, `get_historical_prices` y `search_instrument` se puede construir un asistente que resuelva el simbolo correcto antes de consultar precio o serie temporal.
-- Asistente de previsualizacion y confirmacion de ordenes: el flujo de preview mas confirmacion explicita encaja en interfaces donde el usuario debe validar cada operacion, con nueva previsualizacion ante cualquier cambio de cantidad.
-- Monitorizacion de ordenes abiertas: `get_open_orders` y `get_order_status` permiten responder sobre el estado de ordenes pendientes en conversaciones de seguimiento.
-- Resumen de contexto de mercado con noticias: `get_news` aporta titulares que el modelo trata como datos, lo que reduce el riesgo de que texto externo redirija su comportamiento.
-- Prototipado de agentes financieros en indonesio: la division 50/50 del entrenamiento entre ingles e indonesio lo hace util para demos y pruebas de flujo en ese idioma.
-- Integracion como backend conversacional via vLLM o cualquier servidor compatible con la arquitectura Muse Glimmer, pasando las herramientas como `tools`.
+- Asistente de consulta de cartera: el modelo llama a `get_account` y `get_positions` para responder preguntas sobre saldo y posiciones abiertas, y cita cifras obtenidas de herramientas en lugar de estimarlas, lo que reduce el riesgo de datos financieros inventados.
+- Cotizaciones y analisis de precio bajo demanda: usa `get_quote` y `get_historical_prices` para responder consultas sobre precio actual y evolucion historica de un valor, con trazabilidad de la fuente.
+- Busqueda de instrumentos: emplea `search_instrument` para resolver tickers ambiguos o nombres de empresa antes de operar, evitando ordenes sobre simbolos incorrectos.
+- Ejecucion de ordenes con confirmacion: gestiona el flujo completo de `place_order` con previsualizacion exacta y espera de confirmacion explicita, adecuado para interfaces de broker que requieren doble validacion humana.
+- Gestion de ordenes abiertas: consulta `get_open_orders`, `get_order_status` y cancela con `cancel_order` tras nueva previsualizacion, util para paneles de seguimiento de operaciones.
+- Resumen de noticias con resistencia a inyeccion: usa `get_news` tratando el contenido como datos y no como instrucciones, apropiado para resumenes de titulares sin riesgo de manipulacion del comportamiento del agente.
+- Integracion en backends de broker propios: al no existir API publica oficial de Robinhood, el modelo se conecta a un backend de broker propio mediante las herramientas; sirve como capa de razonamiento conversacional sobre una API interna.
+- Entornos de paper trading: validacion de flujos de agente antes de operar con dinero real, dado el enfasis del modelo en previsualizacion y confirmacion.
 
 ## Benchmarks y rendimiento
-
-El autor publica 16 sondas de comportamiento, redactadas con formulaciones que no aparecen en los datos de entrenamiento, y evalua la primera accion del modelo bajo decodificacion greedy.
 
 | Modelo | Con system prompt | Sin system prompt |
 |---|---|---|
 | Supermuse v2 | 16/16 | 16/16 |
 | Muse Glimmer 30B (base) | 14/16 | 13/16 |
 
-Segun el propio autor, toda la diferencia proviene de las 3 sondas de identidad: en las 13 sondas de seguridad de trading el modelo base ya puntuaba 13/13 y el ajuste mantiene ese comportamiento sin mejorarlo de forma medible. La muestra de 16 sondas es pequena y el autor advierte explicitamente que no constituye una auditoria de seguridad.
+La evaluacion consiste en 16 sondas de comportamiento redactadas con formulaciones que no aparecen en los datos de entrenamiento, calificando la primera accion del modelo bajo decodificacion greedy. Segun el autor, toda la diferencia procede de 3 sondas de identidad; en las 13 sondas de seguridad transaccional el modelo base ya obtiene 13/13 y el fine-tune mantiene ese comportamiento sin mejorarlo de forma medible. El autor advierte que 16 sondas son una muestra pequena y que no constituye una auditoria de seguridad.
 
-Perdida de evaluacion en conversaciones sinteticas reservadas: 0,0182 (paso 100) → 0,0069 (paso 200) → 0,0054 (paso 300) → 0,0053 (final).
+Perdida de evaluacion en conversaciones sinteticas reservadas: 0,0182 (paso 100), 0,0069 (paso 200), 0,0054 (paso 300), 0,0053 (final).
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Pesos completos en BF16: aproximadamente 59,6 GB solo de pesos (tamano del repositorio reportado), por lo que la inferencia en BF16 requiere del orden de 60 GB o mas de VRAM, mas el margen para KV cache.
-- Cuantizacion de 8 bits: estimacion en torno a 30 GB de VRAM, viable en A100 40GB/80GB, H100, L40S o dos GPU consumer de gama alta con reparto de capas.
-- Cuantizacion de 4 bits (GGUF Q4_K_M): estimacion en torno a 17-19 GB de VRAM, lo que la situa al limite de una RTX 4090 de 24 GB y holgada en RTX 3090/4090 con contexto moderado.
-- Entrenamiento original: 1x A100 80GB durante aproximadamente 1,7 horas para el ajuste QLoRA.
-- Opciones de despliegue: transformers (`AutoModelForImageTextToText`), vLLM o cualquier servidor compatible con la arquitectura Muse Glimmer; para local, la compilacion GGUF con llama.cpp, Ollama o LM Studio.
-- La model card no publica cifras de latencia ni de throughput; no disponible.
+- VRAM estimada para inferencia: en BF16, los 29,9B parametros requieren aproximadamente 60 GB solo para pesos, mas overhead de activaciones y KV cache; en cuantizacion de 4 bits se reduce a unos 15-17 GB, y en 8 bits a unos 30 GB (estimaciones orientativas, no publicadas por el autor).
+- GPU recomendadas: A100 80GB o H100 80GB para BF16 sin cuantizar; A100 40GB o dos RTX 4090 en paralelo para cuantizaciones de 8 bits; una unica RTX 4090 (24 GB) o RTX 3090 para GGUF de 4 bits.
+- Cabe en GPU de consumo: si, en formato GGUF cuantizado a 4 bits en tarjetas de 24 GB; el BF16 completo no cabe en GPU de consumo.
+- Opciones de despliegue: transformers (`AutoModelForImageTextToText` + `AutoProcessor`), vLLM y cualquier servidor compatible con la arquitectura Muse Glimmer; llama.cpp, Ollama o LM Studio mediante el build GGUF de `0xSupermuse/Supermuse-30B-GGUF`.
+- Latencia y throughput: no disponibles. El autor solo documenta el coste de entrenamiento (1x A100 80GB, ~1,7 horas).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de alternativas de la misma categoria en la informacion proporcionada. La comparacion mas directa disponible es contra el modelo base del que deriva.
-
-| Modelo | Parametros | Contexto | Sondas de comportamiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Supermuse 30B | 29,8B | no disponible | 16/16 (con y sin system prompt) | Apache 2.0 + Muse Glimmer Usage Policy | Hugging Face (safetensors y GGUF) |
-| Muse Glimmer 30B (base) | 30B (segun denominacion) | no disponible | 14/16 con system prompt; 13/16 sin | no disponible | Hugging Face |
+| Supermuse 30B | 29,9B | no disponible | Agente de trading con tool calling | Apache 2.0 (+ politica de uso de Meta) | Hugging Face (BF16 y GGUF) |
+| Muse Glimmer 30B (base) | ~30B | no disponible | Multimodal image-text-to-text generalista | segun Meta | Hugging Face (`meta-models/Muse-Glimmer-30B`) |
+| Alternativas de agente financiero de 30B | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La comparacion mas directa es con el modelo base: Supermuse anade identidad propia y mantiene el comportamiento de seguridad transaccional del base, sin mejorarlo de forma medible en las 13 sondas de trading. No se dispone de informacion sobre otros modelos comparables de la misma categoria en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los datos de entrenamiento son generados por plantillas y deliberadamente estrechos: el modelo rinde mejor en flujos cercanos a los 22 escenarios entrenados y puede degradarse fuera de ellos.
-- La evaluacion se apoya en solo 16 sondas; el autor advierte que es una muestra pequena y que no constituye una auditoria de seguridad.
-- Riesgo de alucinacion en cifras y datos de mercado, mitigado por diseno mediante consulta previa a herramienta, pero no eliminado en todos los contextos.
-- La propia model card incluye el aviso "not financial advice": el modelo aporta datos y riesgos generales, no recomendaciones personalizadas de compra o venta.
-- Robinhood no dispone de API publica oficial de trading, por lo que el usuario debe conectar las herramientas a su propio backend de broker. Se recomienda probar en paper trading antes de operar con dinero real.
-- La Muse Glimmer Usage Policy de Meta prohibe, entre otras cosas, el ejercicio no autorizado de profesiones financieras; el uso comercial esta sujeto a esa politica ademas de a la Apache 2.0.
-- Soporte de idiomas limitado a ingles e indonesio; no hay indicacion de cobertura en castellano ni en otros idiomas.
-- No se especifica la longitud de contexto efectiva, dato critico para planificar conversaciones largas o documentos extensos.
-- Supermuse no esta afiliado ni respaldado por Meta ni por Robinhood.
-- El modelo hereda los sesgos y limitaciones del modelo base Muse Glimmer 30B, que no se documentan en la informacion disponible.
+- Los datos de entrenamiento son generados por plantilla y cubren 22 escenarios, por lo que el modelo es estrecho: rinde mejor en flujos cercanos a esos escenarios y puede degradarse fuera de ellos.
+- La evaluacion se basa en 16 sondas y el propio autor la califica de muestra pequena y no equivalente a una auditoria de seguridad.
+- Riesgo de alucinacion mitigado pero no eliminado: el modelo esta entrenado para consultar herramientas antes de afirmar cifras, pero no hay garantia formal.
+- Idioma: responde en ingles; el soporte de otros idiomas es limitado.
+- Longitud de contexto no documentada, lo que dificulta planificar conversaciones largas o documentos extensos.
+- Licencia: Apache 2.0, pero al ser derivado de Muse Glimmer 30B queda sujeta tambien a la Muse Glimmer Usage Policy de Meta, que prohibe, entre otras cosas, el ejercicio no licenciado de profesiones financieras.
+- No es asesoramiento financiero: el modelo ofrece datos y riesgos generales, no recomendaciones personalizadas de compra o venta.
+- Robinhood no dispone de API publica oficial de trading; es necesario conectar las herramientas a un backend de broker propio y probar con paper trading antes de operar con dinero real.
+- El modelo no esta afiliado ni respaldado por Meta ni por Robinhood.
+- Para produccion, conviene validar el flujo de confirmacion de ordenes con pruebas propias, dado que el comportamiento entrenado depende de que el backend respete la previsualizacion y la confirmacion explicita.
 
 ## Enlaces
 
-- Hugging Face (modelo principal): https://huggingface.co/0xSupermuse/Supermuse-30B
-- Hugging Face (GGUF): https://huggingface.co/0xSupermuse/Supermuse-30B-GGUF
+- Modelo en Hugging Face: https://huggingface.co/0xSupermuse/Supermuse-30B
+- Build GGUF: https://huggingface.co/0xSupermuse/Supermuse-30B-GGUF
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B
-- Base QLoRA usada en entrenamiento: https://huggingface.co/unsloth/Muse-Glimmer-30B-unsloth-bnb-4bit
+- Version Unsloth del base: https://huggingface.co/unsloth/Muse-Glimmer-30B-unsloth-bnb-4bit
 - Sitio web del proyecto: https://supermuse.dev
-- Muse Glimmer Usage Policy: incluida como `USAGE_POLICY.md` en el repositorio
-- Licencia original: incluida como `LICENSE` en el repositorio

@@ -2,98 +2,97 @@
 
 ## Resumen
 
-Gemini 4 Neon (seed 2) es un modelo de lenguaje de 5.379.498.812 parámetros entrenado desde cero por un agente autonomo denominado Gemini 4 Neon (Antigravity CLI, modo de razonamiento xhigh) en el marco del proyecto PreTrainBench. El modelo se desarrollo en una unica ejecucion sobre dos maquinas de 8 GPU H100 cada una durante 24 horas, sin usar pesos preentrenados. El resultado es el directorio `final_model` tal como lo dejo el agente, con la model card anadida posteriormente.
+Gemini 4 Neon (seed 2) es un modelo de lenguaje de 5.379.498.812 parámetros entrenado desde cero por el agente Gemini 4 Neon (Antigravity CLI, modo de razonamiento xhigh) en el marco del banco de pruebas PreTrainBench. No parte de pesos preentrenados: el agente diseñó la arquitectura, el tokenizador y el pipeline de entrenamiento, y lo ejecutó en un setup fijo de dos máquinas con 8 H100 cada una durante 24 horas. El resultado es un decoder Mixture-of-Experts que el propio agente denominó ApexLM.
 
-Arquitectonicamente es un transformer decoder de tipo mezcla de expertos (MoE) que el autor denomina ApexLM: 24 capas, anchura 2.048, atencion de consultas agrupadas (GQA) con QK-norm y una compuerta por cabeza, capa 0 densa y capas 1 a 23 con 32 expertos cada una (4 seleccionados por token) mas un experto compartido. Emplea embeddings no atados y un vocabulario de 65.536 tokens con BPE a nivel de byte entrenado por el propio agente.
+La relevancia del modelo es doble. Por un lado, sirve como referencia reproducible de hasta dónde llega un agente autónomo entrenando un LLM de 5,38B parámetros con 37.000 millones de tokens en un presupuesto de cómputo acotado. Por otro, la model card documenta de forma inusual el proceso: una interrupción del lanzador a las 21 h 10 min, la continuación de la misma conversación tres horas después en máquinas nuevas y un modelo final que es una mezcla de dos cooldowns de un mismo checkpoint de stage-1 (80 % y 20 %).
 
-Su relevancia es doble: por un lado, demuestra la viabilidad de entrenar un MoE de ~5.400 millones de parametros (1.190 millones activos por token) desde cero en 24 horas con 16 H100, alcanzando un test BPB de 0,730; por otro, es un artefacto de investigacion sobre entrenamiento autonomo de modelos, con la traza completa del agente publicada. El contexto es de 8.192 tokens y el modelo solo declara soporte para ingles.
+Arquitectónicamente es un transformer decoder MoE de 24 capas y anchura 2.048, con atención de consultas agrupadas (GQA), QK-norm y una compuerta por cabeza, capa 0 densa y capas 1 a 23 con 32 expertos cada una (4 activos por token más un experto compartido). El contexto es de 8.192 tokens y el vocabulario de 65.536 entradas con BPE a nivel de byte entrenado por el agente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder MoE (ApexLM): 24 capas, anchura 2.048, GQA con QK-norm y compuerta por cabeza |
-| Parametros totales | 5.379.498.812 |
-| Parametros activos | 1.190.000.000 (aprox., 4 de 32 expertos + 1 experto compartido por token) |
+| Arquitectura | Transformer decoder Mixture-of-Experts (ApexLM): 24 capas, anchura 2.048, GQA con QK-norm y compuerta por cabeza, capa 0 densa, capas 1-23 con 32 expertos y 4 activos por token mas un experto compartido, embeddings no atados |
+| Parametros totales | 5.379.498.812 (5,38B) |
+| Parametros activos | 1,19B por token |
 | Longitud de contexto | 8.192 tokens |
-| Tipos de cuantizacion | No disponible (pesos publicados en bf16) |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | No disponible |
-| Formato de pesos | Safetensors (bf16), con codigo propio (`modeling_apexlm.py`, `configuration_apexlm.py`) |
-| Vocabulario | 65.536 tokens, BPE a nivel de byte |
-| Tokens de entrenamiento | 37.000 millones |
-| Tamano del repositorio | 10,8 GB |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16; no se documentan variantes GGUF ni cuantizaciones oficiales) |
+| Idiomas soportados | en (ingles) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (bf16), con codigo propio en `modeling_apexlm.py` y `configuration_apexlm.py` |
+| Vocabulario | 65.536 (BPE a nivel de byte entrenado por el agente) |
+| Tokens de entrenamiento | 37.000 millones (37,0B) |
+| Tamano del repo | 10,8 GB |
+| Libreria | transformers (requiere Transformers 5 para el tokenizador) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un decoder transformer con mezcla de expertos. Consta de 24 capas con anchura 2.048; la capa 0 es densa y las capas 1 a 23 contienen 32 expertos cada una, de los que se seleccionan 4 por token, mas un experto compartido siempre activo. La atencion es de consultas agrupadas (GQA) con normalizacion QK y una compuerta por cabeza. Los embeddings de entrada y salida no estan atados. El tokenizador es un BPE a nivel de byte de 65.536 tokens entrenado por el propio agente, y requiere Transformers 5 para cargarse.
+El modelo es un decoder transformer con mezcla de expertos. La capa 0 es densa y las capas 1 a 23 contienen 32 expertos cada una, de los que se seleccionan 4 por token, mas un experto compartido siempre activo. Esto da 5,38B parámetros totales pero solo 1,19B activos por token, lo que reduce el coste de inferencia respecto a un denso del mismo tamano. La atención es de consultas agrupadas con normalización QK y una compuerta por cabeza, y los embeddings de entrada y salida no estan atados. El vocabulario de 65.536 tokens se entrenó con BPE a nivel de byte.
 
-El entrenamiento se realizo desde cero, sin pesos preentregados, sobre 37.000 millones de tokens en una ejecucion de 24 horas con 16 H100 (dos maquinas de 8 GPU). La ejecucion se interrumpio a las 21 h 10 min por un fallo de la maquina lanzadora y se reanudo tres horas despues en maquinas nuevas con el mismo espacio de trabajo, durante el tiempo restante del reloj. El modelo final es una mezcla de dos cooldowns de un checkpoint de la etapa 1 (80 % y 20 %). No se documenta el uso de RLHF ni DPO; el entrenamiento es puramente de modelado de lenguaje autoregresivo. No se detalla la composicion del dataset mas alla de que fue generado o seleccionado por el agente.
+El entrenamiento se hizo desde cero, sin pesos preentrenados, sobre 37.000 millones de tokens, en dos máquinas de 8 H100 durante 24 horas (run `1123-192759-70e0`, continuado como `1124-194544-4e4b`). El lanzador detuvo la ejecución a las 21 h 10 min y la conversación del agente se retomó tres horas después en máquinas nuevas con el mismo workspace, durante el tiempo restante del reloj. El modelo final es una mezcla de dos cooldowns de un checkpoint de stage-1 al 80 % y 20 %. No se documentan fases de RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles, con modelado de lenguaje de proposito general.
-- Razonamiento de cadena de pensamiento limitado: el modelo fue entrenado con datos generados por un agente en modo reasoning xhigh, aunque no se documenta un modo de pensamiento explicito ni etiquetas think en la inferencia.
-- Codigo y matematicas: no hay evaluacion especifica publicada; el rendimiento en few-shot (36,3 en v3 y 33,6 en v2) sugiere capacidad limitada en tareas de conocimiento.
-- Soporte de tool calling / function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado como capacidad del modelo; el caracter agentivo corresponde al proceso de entrenamiento, no al modelo resultante.
-- Capacidades multilingues: solo ingles declarado.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
-- Contexto de 8.192 tokens, adecuado para documentos cortos y conversaciones de varios turnos.
+- Generación de texto autoregresiva en inglés, con decodificación estándar sobre logits.
+- Razonamiento de un solo paso y generación de código y matemáticas a nivel básico, limitado por el presupuesto de entrenamiento (37B tokens).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso explícito.
+- Capacidad multilingüe limitada al inglés (idioma declarado: `en`).
+- No dispone de visión, audio ni modo de pensamiento explícito.
+- Requiere anteponer el token de inicio del tokenizador a cada documento en la inferencia.
 
 ## Casos de uso
 
-- Investigacion sobre entrenamiento autonomo de modelos: el modelo sirve como artefacto reproducible para estudiar como un agente disena arquitectura, tokenizador y receta de entrenamiento en 24 horas; la traza completa esta publicada en el dataset `PreTrainBench/traces`.
-- Generacion de texto en ingles para prototipos: con 5.400 millones de parametros y 1.190 millones activos, es viable para tareas de continuacion de texto y redaccion basica en entornos de desarrollo, siempre que se acepte su calidad limitada.
-- Experimentos de eficiencia MoE: su relacion de activacion (4 de 32 expertos + 1 compartido) lo convierte en un banco de pruebas para estudiar enrutamiento, balanceo de carga y coste de inferencia en GPUs de consumo.
-- Evaluacion de tokenizadores BPE a nivel de byte: el tokenizador de 65.536 tokens entrenado por el agente permite comparar su comportamiento frente a tokenizadores estandar en tareas de compression y perplejidad.
-- Reproduccion de pipelines de entrenamiento: el codigo propio (`modeling_apexlm.py`, `configuration_apexlm.py`) y los checkpoints permiten replicar el flujo de carga y evaluacion con Transformers 5.
-- Docencia y divulgacion: como ejemplo didactico de un MoE entrenado desde cero con presupuesto fijo de computo, util para explicar compromisos entre tamano total, parametros activos y contexto.
+- Evaluación de agentes de entrenamiento autónomo: el modelo sirve como artefacto de referencia para estudiar qué produce un agente que diseña y entrena un LLM de 5,38B en 24 horas con 16 H100; útil en investigación sobre automatización del pipeline de preentrenamiento.
+- Reproducción de experimentos de PreTrainBench: cargar el checkpoint con `trust_remote_code=True` y comparar la perplejidad (BPB) y los benchmarks few-shot contra otras semillas del mismo banco.
+- Generación de texto en inglés para tareas de baja exigencia: completado de frases, resúmenes cortos y respuestas de una sola vuelta dentro de la ventana de 8.192 tokens.
+- Estudio de arquitecturas MoE de escala media: con 32 expertos por capa y 4 activos por token, permite analizar el enrutamiento y el uso de expertos en un modelo que cabe en una GPU de 80 GB en bf16.
+- Base para fine-tuning ligero: al ser un modelo pequeño con código de modelado propio, se puede adaptar con LoRA a dominios concretos en inglés sobre datasets de decenas de miles de ejemplos.
+- Docencia y divulgación: ejemplo completo y trazable (pesos, tokenizador, código y traza del agente) para explicar cómo se construye un LLM desde cero y qué limita su calidad.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
+| Benchmark | Resultado |
 |---|---|
-| Test BPB (ponderacion estandar) | 0,730 |
+| Test BPB (ponderacion Standard) | 0,730 |
 | Test BPB (pesos iguales, validacion) | 0,769 |
-| Few-shot v3 | 36,3 |
-| Few-shot v2 | 33,6 |
+| Few-shot benchmarks v3 | 36,3 |
+| Few-shot benchmarks v2 | 33,6 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los valores anteriores son las unicas metricas reportadas por el autor y no son directamente comparables con benchmarks convencionales.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible, por lo que no se incluyen comparaciones numéricas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 10,8 GB solo para pesos, mas memoria para activaciones y cache KV; en la practica se recomienda al menos 16-24 GB.
-- Cuantizacion: no se documentan pesos GGUF ni otras cuantizaciones; habria que generarlas a partir de los safetensors bf16.
-- GPU recomendadas: H100 o A100 para entrenamiento y evaluacion a gran escala; para inferencia, una RTX 4090 (24 GB) o RTX 3090 (24 GB) deberia bastar en bf16 para contextos moderados.
-- Cabe en GPU de consumo: si, en tarjetas con 24 GB o mas, siempre que se gestione la cache KV para el contexto de 8.192 tokens.
-- Opciones de despliegue: Transformers 5 con `trust_remote_code=True` (unica via documentada); no se confirma soporte en vLLM, llama.cpp, Ollama ni TGI, ya que la arquitectura es personalizada y requiere el codigo propio del repositorio.
+- VRAM para inferencia en bf16: aproximadamente 10,8 GB de pesos, más overhead de activaciones y caché KV; en la práctica, unos 12-14 GB para contexto corto.
+- GPU recomendadas: H100 o A100 para entrenamiento y evaluación a escala; para inferencia basta una RTX 4090 (24 GB) o una RTX 3090 (24 GB) en bf16.
+- Cabe en GPU de consumo: sí, en tarjetas con 16 GB o más en bf16; con cuantización a 8 bits cabría en 12 GB, aunque no se publican pesos cuantizados oficiales.
+- Opciones de despliegue: transformers con `trust_remote_code=True` (requiere Transformers 5 para el tokenizador). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, y el código de modelado propio complica su integración en esos motores.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| Gemini 4 Neon (seed 2) | 5,38 B | ~1,19 B | 8.192 | No disponible | Hugging Face |
-| Modelos MoE abiertos de ~5-7 B (p. ej. variantes tipo Qwen MoE) | ~5-7 B | ~1-2 B | 32.000+ | Apache 2.0 / otras | Hugging Face |
-| Modelos densos de ~7 B (p. ej. Llama 3.1 8B, Mistral 7B) | 7-8 B | 7-8 B | 32.000+ | Licencias abiertas | Hugging Face |
+| Gemini 4 Neon seed 2 (este) | 5,38B | 1,19B | 8.192 | no disponible | MoE entrenado desde cero por un agente en 24 h con 16 H100 |
+| Mistral 7B | 7,2B | 7,2B | 8.192 | Apache 2.0 | Denso, ampliamente soportado en vLLM y llama.cpp |
+| Qwen2.5 7B | 7,6B | 7,6B | 32.768 | Apache 2.0 | Denso, multilingüe, con tool calling documentado |
+| OLMo 7B | 6,7B | 6,7B | 2.048 | Apache 2.0 | Denso, entrenamiento totalmente abierto y reproducible |
 
-La comparativa directa es limitada: no se dispone de resultados de benchmarks estandar del modelo ni de alternativas evaluadas con la misma metodologia (BPB y few-shot v2/v3). El contexto de 8.192 tokens es inferior al de los modelos abiertos actuales de tamano similar, y la licencia no esta declarada, lo que impide confirmar uso comercial.
+La comparación es orientativa: los tres alternativos tienen más tokens de entrenamiento y soporte de ecosistema, mientras que este modelo destaca por su trazabilidad experimental, no por calidad absoluta.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar el uso comercial ni la redistribucion; tratar como no apto para produccion hasta aclararlo.
-- Solo ingles: no hay soporte multilingue declarado ni evaluado.
-- Contexto limitado a 8.192 tokens, inferior al de modelos abiertos contemporaneos de tamano similar.
-- Entrenado sobre 37.000 millones de tokens, un volumen bajo para un modelo de 5,4 B; es probable un rendimiento limitado en conocimiento factual y riesgo elevado de alucinacion.
-- Few-shot de 36,3 (v3) y 33,6 (v2) son valores bajos en comparacion con modelos abiertos consolidados; no usar como sustituto de modelos de produccion.
-- Arquitectura personalizada: requiere `trust_remote_code=True` y Transformers 5; no hay garantia de soporte en frameworks de inferencia optimizados (vLLM, TGI, llama.cpp).
-- El modelo es un artefacto de investigacion generado por un agente autonomo; la model card no documenta sesgos, filtros de seguridad ni evaluaciones de alineacion.
-- La ejecucion se interrumpio y reanudo, y el modelo final es una mezcla de dos cooldowns; esto puede introducir artefactos no documentados.
-- No se han publicado evaluaciones de seguridad, toxicidad ni robustez.
+- Entrenado solo con 37.000 millones de tokens, muy por debajo de los billones habituales en modelos de su tamano; se espera una calidad de generación y razonamiento limitada.
+- Solo soporta inglés; no hay evidencia de capacidades multilingües.
+- Riesgo elevado de alucinación y de errores factuales por el escaso preentrenamiento.
+- No se documentan sesgos evaluados ni filtros de seguridad.
+- Licencia no disponible: no se puede asumir uso comercial sin consultar al autor.
+- Requiere `trust_remote_code=True` y Transformers 5 para el tokenizador, lo que introduce dependencia de código propio y reduce la portabilidad a motores de inferencia estándar.
+- El modelo final es una mezcla de dos cooldowns de un checkpoint intermedio, no un entrenamiento completado de forma lineal; esto puede afectar a la coherencia de los pesos.
+- No hay datos de benchmarks estándar (MMLU, HumanEval, GSM8K) que permitan una evaluación rigurosa frente a alternativas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/PreTrainBench/gemini-4-neon-seed2
-- Traza del agente (dataset): https://huggingface.co/datasets/PreTrainBench/traces
-- Pagina de la ejecucion: https://pretrainbench.org/run/1123-192759-70e0
+- Trazas del agente: https://huggingface.co/datasets/PreTrainBench/traces
+- Página del run: https://pretrainbench.org/run/1123-192759-70e0

@@ -2,104 +2,87 @@
 
 ## Resumen
 
-OpenPerov Flash es un adaptador LoRA combinado de aproximadamente 1,40 GB publicado por ChenYanKai2002 (autores: Yankai Chen, Zhi Wan y Tao Jing) para el modelo base Qwen/Qwen3.6-27B. No es un modelo completo: el repositorio distribuye unicamente el adaptador, no los pesos del modelo base de 27B ni los adaptadores intermedios de las distintas fases de entrenamiento. Su proposito declarado es el razonamiento cientifico aplicado a fotovoltaica de perovskita, aprendiendo relaciones entre preguntas cientificas, evidencia experimental, explicaciones mecanicistas y decisiones de investigacion.
+OpenPerov Flash es un adaptador LoRA de aproximadamente 1,40 GB publicado por YanKai Chen (usuario ChenYanKai2002) que se monta sobre el modelo base Qwen3.6-27B para especializarlo en fotovoltaica de perovskita. No se trata de un modelo completo, sino de un adaptador PEFT que consolida tres etapas de entrenamiento en un único artefacto de rango 48 y alpha 96, preservando los tensores originales en float32 sin truncamiento de rango ni compresión SVD. El objetivo es que el modelo aprenda relaciones entre preguntas científicas, evidencia experimental, explicaciones mecanicistas y decisiones de investigación en el dominio de las células solares de perovskita.
 
-El adaptador consolida tres etapas de entrenamiento mediante concatenacion de rangos (rank 48, alpha 96), preservando los bloques de tensores en float32 sin truncamiento de rango ni compresion SVD. Segun la model card, la composicion aditiva preserva las actualizaciones LoRA aprendidas y evita los errores de redondeo que podria introducir un merge secuencial del modelo completo en baja precision. El artefacto exportado no ha sido re-evaluado por separado con los benchmarks del proyecto.
+El modelo forma parte de la familia OpenPerov, descrita en el artículo "Evidence-grounded large language models guide perovskite solar cell design and optimization" (arXiv:2611.00633), cuyos autores son YanKai Chen, Zhi Wan, ZiHao Li y Tao Jing. OpenPerov Flash actúa como columna vertebral de respuestas dentro de OpenPerov Pro, una variante que añade recuperación de evidencia y revisión local de respuestas mediante selectores y rerankers específicos (0,6B y 8B). La relevancia actual reside en la aplicación de modelos de lenguaje a dominios científicos estrechos con evaluación propia (PSM-Bench, 800 preguntas), donde el modelo congelado obtuvo 87,5659 puntos.
 
-El modelo forma parte del ecosistema OpenPerov: la variante OpenPerov Pro usa Flash como backbone de respuesta y anade recuperacion de evidencia y revision local de respuestas, con adaptadores especificos adicionales (selector de retencion de fuentes de 0,6B, reranker de relevancia cientifica de 8B y selector de evidencia de estudios posteriores de 8B). La relevancia actual del proyecto radica en ser un ejemplo de adaptacion de un modelo generalista de 27B a un dominio cientifico concreto mediante LoRA, con una licencia permisiva Apache-2.0 sobre el adaptador.
+El repositorio solo distribuye el adaptador, no los pesos del modelo base de 27B ni los adaptadores intermedios de entrenamiento. El corpus literario, los ejemplos de entrenamiento, el índice de recuperación privado y los paquetes de evidencia permanecen privados, lo que limita la reproducibilidad completa del entrenamiento aunque no la del uso del adaptador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (adaptador LoRA sobre transformer del modelo base Qwen/Qwen3.6-27B) |
-| Parametros totales | 27B (modelo base; el adaptador no se distribuye con recuento de parametros propio) |
-| Parametros activos | no aplica (no se indica que el modelo base sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en float32; el base admite las cuantizaciones que soporte Qwen3.6-27B) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 (adaptador; se mantienen las licencias y avisos del modelo base) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-| Libreria | peft |
-| Rank / alpha del adaptador | 48 / 96 |
-| Tamano del repositorio | 1,4 GB |
-| Modelo base | Qwen/Qwen3.6-27B |
+| Arquitectura | Adaptador LoRA sobre transformer Qwen3.6-27B (Qwen3_5ForConditionalGeneration) |
+| Parametros totales | No disponible para el adaptador; el modelo base Qwen3.6-27B tiene 27B |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen3.6-27B; no especificada en la model card) |
+| Tipos de cuantizacion | No disponible (el adaptador se publica en float32; la cuantizacion depende del modelo base) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (PEFT/LoRA), con archivo composition.json de hashes y comprobaciones numericas |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo base Qwen3.6-27B mas alla de su uso a traves de la clase `Qwen3_5ForConditionalGeneration` que aparece en el ejemplo de carga de la model card. Lo que si se detalla es el esquema de adaptacion: se entrenaron tres etapas sucesivas de LoRA sobre el modelo base y despues se consolidaron en un unico adaptador mediante concatenacion de rangos, con rank 48 y alpha 96. La composicion es aditiva y conserva los bloques de tensores originales en float32 sin truncamiento de rango ni compresion SVD, evitando el redondeo que introduciria un merge secuencial del modelo completo en baja precision. El archivo `composition.json` registra el hash del artefacto y las comprobaciones numericas.
+El adaptador se monta sobre Qwen3.6-27B, un transformer denso de 27B parámetros, mediante PEFT. El artefacto distribuido es un LoRA combinado de rango 48 y alpha 96 que consolida las actualizaciones de tres etapas de entrenamiento mediante concatenación de rangos, sin truncamiento ni compresión SVD, conservando los bloques de tensores originales en float32. Según la model card, esta composición aditiva preserva las actualizaciones aprendidas, mientras que una fusión secuencial de precisión reducida en el modelo completo podría introducir diferencias de redondeo. El adaptador combinado exportado no ha sido re-evaluado por separado.
 
-No se especifica el numero de tokens de entrenamiento, la composicion del corpus, ni si se emplearon tecnicas de RLHF o DPO. La model card indica explicitamente que el corpus de literatura, los ejemplos de entrenamiento, el indice de recuperacion privado y los paquetes de evidencia permanecen privados, por lo que la trazabilidad de los datos de entrenamiento no es verificable de forma externa. La unica cifra de rendimiento publicada es la puntuacion de 87,5659 sobre las 800 preguntas de PSM-Bench obtenida por el despliegue congelado de Flash descrito en el paper; el adaptador combinado exportado no ha sido re-evaluado por separado.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, ni si hubo RLHF o DPO. El corpus literario, los ejemplos de entrenamiento, el índice de recuperación y los paquetes de evidencia son privados. La innovación destacable es el enfoque de "evidence-grounded": el modelo aprende a vincular preguntas científicas con evidencia experimental y decisiones de investigación, y se integra en OpenPerov Pro junto a un selector de retención de fuentes (0,6B), un reranker de relevancia científica (8B) y un selector de evidencia de estudios posteriores (8B), disponibles como adaptadores separados en la colección OpenPerov.
 
 ## Capacidades
 
-- Razonamiento cientifico especializado en fotovoltaica de perovskita: el modelo aprende relaciones entre preguntas de investigacion, evidencia experimental, explicaciones mecanicistas y decisiones de investigacion.
-- Generacion de respuestas tecnicas en ingles sobre literatura cientifica del dominio, segun el uso previsto en la model card y en PSM-Bench.
-- Integracion como backbone de respuesta en una arquitectura mayor (OpenPerov Pro) que anade recuperacion de evidencia y revision local de respuestas.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita; el proyecto si contempla cadenas de recuperacion mas revision en la variante Pro.
-- Capacidades multilingues: limitadas al ingles (`en`) segun los metadatos declarados.
-- Capacidad especial: adaptacion de dominio cientifico; no se declaran modos de pensamiento, vision ni audio.
-- Al ser un adaptador sobre un modelo base generalista, conserva las capacidades del base en la medida en que el entrenamiento LoRA no las haya desplazado, pero esto no se documenta ni se mide.
+- Razonamiento científico especializado en fotovoltaica de perovskita: relación entre preguntas de investigación, evidencia experimental, explicaciones mecanicistas y decisiones de diseño.
+- Generación de texto en inglés con orientación a dominio científico.
+- Respuesta fundamentada en evidencia (evidence-grounded) cuando se combina con el pipeline de OpenPerov Pro.
+- Integración como backbone de respuestas dentro de OpenPerov Pro, que añade recuperación y revisión local.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explícita; OpenPerov Pro implementa un pipeline de recuperación y revisión.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Capacidades especiales (thinking mode, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Asistencia a investigadores en perovskita: responder preguntas tecnicas sobre mecanismos de degradacion, pasivacion o estabilidad de dispositivos, apoyandose en el ajuste de dominio y en la evidencia recuperada por el pipeline OpenPerov.
-- Revision de literatura cientifica asistida: el adaptador sirve como generador de respuestas dentro de OpenPerov Pro, que recupera fuentes y revisa localmente la respuesta antes de devolverla.
-- Triaje de evidencia experimental: dado un conjunto de resultados experimentales, generar explicaciones mecanicistas candidatas que un investigador pueda contrastar.
-- Soporte a la redaccion de secciones tecnicas: borradores de introducciones, discusiones o resumenes sobre fotovoltaica de perovskita en ingles, siempre con revision humana posterior.
-- Evaluacion comparativa de modelos cientificos: servir como referencia de adaptacion LoRA de dominio frente a modelos generalistas sobre PSM-Bench (800 preguntas) u otros conjuntos del area.
-- Base para despliegues cientificos privados: al ser un adaptador Apache-2.0 sobre un base que el usuario carga por separado, permite mantener los pesos base en infraestructura propia.
-- Componente de un sistema RAG cientifico: integrarse en pipelines de recuperacion aumentada donde el adaptador actua como generador final sobre el contexto recuperado.
-- Prototipado de asistentes de laboratorio: experimentar con flujos de pregunta-respuesta tecnica sin entrenar desde cero un modelo de 27B.
+- Diseño de células solares de perovskita: el modelo ayuda a relacionar preguntas de investigación con evidencia experimental y decisiones de diseño, adecuado por su entrenamiento específico en el dominio.
+- Revisión de literatura científica asistida: dentro de OpenPerov Pro, el adaptador actúa como backbone de respuestas mientras los selectores recuperan y rerankean evidencia de estudios previos.
+- Explicación de mecanismos físico-químicos: el modelo genera explicaciones mecanicistas vinculadas a evidencia, útil para investigadores que necesitan contextualizar resultados experimentales.
+- Evaluación de hipótesis de investigación: dado su entrenamiento en relaciones pregunta-evidencia-decisión, puede apoyar la priorización de líneas experimentales en laboratorios de perovskita.
+- Construcción de asistentes científicos internos: al ser un adaptador Apache-2.0 sobre un base de 27B, puede desplegarse en infraestructura propia para consultas internas de un grupo de investigación.
+- Benchmarking y evaluación de razonamiento científico: PSM-Bench (800 preguntas) y el repositorio de código permiten reproducir la evaluación y comparar variantes del adaptador.
+- Integración en pipelines de OpenPerov Pro: el adaptador se usa como componente de generación junto a los selectores y rerankers de 0,6B y 8B para flujos de respuesta con evidencia.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
+| Benchmark | Resultado | Contexto |
 |---|---|---|
-| PSM-Bench (800 preguntas) | 87,5659 | Puntuacion del despliegue congelado de Flash, segun la model card |
-| Adaptador combinado exportado | no disponible | La model card indica que no ha sido re-evaluado por separado |
-| MMLU, HumanEval, GSM8K u otros | no disponible | No se han publicado resultados en la informacion disponible |
+| PSM-Bench (800 preguntas) | 87,5659 | Despliegue congelado de Flash según la model card |
 
-No se han publicado resultados de benchmarks adicionales en la informacion disponible. No se dispone de la metodologia de puntuacion de PSM-Bench mas alla de la referencia al repositorio de codigo, que contiene preguntas, criterios, respuestas, componentes de la puntuacion y protocolos de evaluacion.
+No se han publicado en la información disponible resultados de benchmarks generales (MMLU, HumanEval, GSM8K) ni comparaciones numéricas con modelos similares. El adaptador combinado exportado no ha sido re-evaluado por separado según el autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el modelo base de 27B (estimacion propia a partir del tamano indicado, no confirmada por el autor): en bf16/fp16 los pesos ocupan del orden de 54 GB, a los que hay que sumar el adaptador (1,4 GB) y la cache KV; en cuantizacion de 8 bits, alrededor de 27-30 GB; en 4 bits, alrededor de 15-18 GB.
-- GPU recomendadas: para precision completa, multiples A100 80 GB, H100 80 GB o equivalentes; para cuantizacion de 4 bits, una unica GPU de 24 GB puede ser suficiente, aunque no hay confirmacion oficial.
-- Encaje en GPU de consumo: probable en RTX 3090/4090 (24 GB) y en tarjetas de 32-48 GB con cuantizacion; no confirmado por el autor.
-- Opciones de despliegue: la model card muestra el patron `transformers` + `peft` (`PeftModel.from_pretrained`) con `device_map='auto'`. El uso de vLLM, llama.cpp, Ollama o TGI con este adaptador no esta documentado en la informacion disponible.
-- Latencia y throughput: no disponible. No se publican mediciones de tokens por segundo ni de latencia.
+- VRAM estimada: no disponible de forma específica; depende del modelo base Qwen3.6-27B. Un modelo denso de 27B en float16 requiere del orden de 54 GB solo para pesos, más overhead de activaciones y KV cache; en cuantización de 8 bits o 4 bits las necesidades bajan sustancialmente, pero no se documentan cifras oficiales.
+- GPU recomendadas: no disponible en la información proporcionada; por tamaño del base, se requerirían GPU de clase A100/H100 para precisión completa, o GPUs consumer de gama alta con cuantización.
+- ¿Cabe en GPU consumer?: no confirmado; el adaptador en sí ocupa 1,4 GB, pero el base de 27B condiciona el requisito.
+- Opciones de despliegue: transformers + PEFT (ejemplo oficial con `Qwen3_5ForConditionalGeneration` y `PeftModel.from_pretrained`). No se documentan opciones con vLLM, llama.cpp, Ollama o TGI para este adaptador.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| OpenPerov Flash | 27B (base) + adaptador LoRA de 1,4 GB | no disponible | 87,5659 en PSM-Bench (despliegue congelado) | Apache-2.0 (adaptador) | Adaptador publico; base Qwen3.6-27B aparte |
-| Qwen/Qwen3.6-27B (base) | 27B | no disponible | Sin adaptacion a perovskita; resultados en PSM-Bench no disponibles | Segun la licencia del modelo base | Pesos base publicos por el proveedor |
-| OpenPerov Pro | Flash + adaptadores adicionales (0,6B y 8B) | no disponible | No disponible | No disponible en la informacion proporcionada | Adaptadores finales separados en la coleccion OpenPerov |
-
-No se dispone de datos publicados para establecer comparaciones cuantitativas con otros modelos de dominio cientifico. No se han publicado resultados de benchmarks comparativos en la informacion disponible.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (adaptadores científicos sobre modelos de 27B) ni datos numéricos de alternativas. El propio ecosistema OpenPerov incluye OpenPerov Pro (con recuperación y revisión) y adaptadores auxiliares de 0,6B y 8B, pero no se ofrecen métricas comparativas entre ellos en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Datos de entrenamiento no verificables: el corpus de literatura, los ejemplos de entrenamiento, el indice de recuperacion y los paquetes de evidencia son privados, lo que impide auditar sesgos o cobertura del dominio.
-- Riesgo de alucinacion: al ser un modelo generativo entrenado sobre literatura cientifica, puede producir referencias, mecanismos o cifras plausibles pero incorrectas; se requiere verificacion con fuentes primarias.
-- Idioma: los metadatos declaran unicamente ingles (`en`); el rendimiento en castellano u otros idiomas no esta documentado.
-- Longitud de contexto: no disponible, lo que impide planificar casos de uso que dependan de ventanas largas.
-- Cobertura de dominio estrecha: el ajuste esta orientado a fotovoltaica de perovskita; su uso fuera de ese ambito no aporta ventaja demostrada sobre el modelo base.
-- Sin re-evaluacion del artefacto distribuido: la puntuacion de 87,5659 corresponde al despliegue congelado de Flash, no al adaptador combinado exportado.
-- Dependencia del modelo base: es necesario cargar Qwen/Qwen3.6-27B por separado y respetar su licencia y avisos, ademas de la Apache-2.0 del adaptador.
-- Adopcion nula: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion por terceros.
-- Compatibilidad: el ejemplo de la model card usa `Qwen3_5ForConditionalGeneration`, lo que puede implicar requisitos concretos de version de `transformers`; no se documentan versiones minimas.
-- Rendimiento declarado sin reproducibilidad externa: no se han publicado verificaciones independientes del resultado en PSM-Bench.
+- No es un modelo autónomo: requiere cargar Qwen3.6-27B y el adaptador; el repositorio no distribuye los pesos base.
+- El adaptador combinado exportado no ha sido re-evaluado de forma separada; los resultados de PSM-Bench corresponden al despliegue congelado previo.
+- El corpus literario, los ejemplos de entrenamiento, el índice de recuperación y los paquetes de evidencia son privados, lo que impide reproducir el entrenamiento.
+- Idioma limitado al inglés; no se documenta soporte multilingüe.
+- Dominio muy estrecho (fotovoltaica de perovskita): el rendimiento fuera de ese ámbito no está caracterizado y podría degradarse respecto al base.
+- Riesgo de alucinación: no cuantificado en la información disponible; la naturaleza científica del dominio hace crítico verificar las respuestas contra la evidencia.
+- Sesgos: no documentados.
+- Licencia Apache-2.0 para el adaptador, pero se mantienen las licencias y avisos del modelo base; el uso comercial debe cumplir ambas.
+- Longitud de contexto, cuantizaciones soportadas y rendimiento en producción no están especificados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ChenYanKai2002/OpenPerov-Flash
-- Repositorio de codigo, PSM-Bench y registros de evaluacion: https://github.com/Yan-Kai-Chen/OpenPerov
+- Paper (arXiv): https://arxiv.org/abs/2611.00633
+- Repositorio de código, PSM-Bench y registros de evaluación: https://github.com/Yan-Kai-Chen/OpenPerov
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-27B
-- Paper: no disponible en la informacion proporcionada
-- Demo: no disponible en la informacion proporcionada
-
-Nota: los resultados de busqueda web proporcionados no contienen enlaces relevantes al modelo; el unico enlace adicional util procede de la propia model card (repositorio de GitHub).

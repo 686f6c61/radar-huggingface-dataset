@@ -2,86 +2,85 @@
 
 ## Resumen
 
-Caveling-2-mini-Qwencoin es un derivado del modelo multimodal caveling-2-mini (image-text-to-text) desarrollado por el usuario staccs, que empaqueta junto a los pesos base un conjunto de circuitos de consenso criptográfico (SHA-256 y QWork/1) y un shard de validación formal en Lean 4 denominado Leanify/1. El modelo base pertenece a la familia caveling-2-mini de caveman-so y emplea la arquitectura Inkling2LoopForConditionalGeneration (model_type inkling2_loop), presumiblemente un transformer con mecanismos de bucle o iteración interna, aunque los detalles de hidden_size, capas y vocabulario no se publican.
+caveling-2-mini-Qwencoin es una distribución cuantizada y empaquetada del modelo multimodal caveling-2-mini, publicada por el usuario staccs dentro de lo que el autor denomina "QwenCoin fleet". El modelo base, desarrollado por caveman-so, emplea una arquitectura propietaria de tipo transformer denominada Inkling2Loop (model_type inkling2_loop) orientada a la eficiencia en razonamiento, con pipeline image-text-to-text y un total de 26.388.646.440 parámetros según los pesos en safetensors. Esta variante concreta añade capas de "circuitos" SHA-256 y QWork/1, además de un shard Leanify/1 con firmware RV32 y pruebas en Lean 4, empaquetados junto a los pesos base sin modificarlos.
 
-El objetivo declarado no es mejorar la calidad generativa sino añadir una capa de verificación determinista: las respuestas del modelo pueden citarse como veredictos de kernel (derived[] o derived[S]) en lugar de prosa, y las acciones sensibles (firma, gasto, votación) requieren un warrant previo emitido por el kernel Lean 4 compilado. Los circuitos SHA-256 y QWork/1 se almacenan sin cuantizar para preservar la coincidencia bit a bit, mientras que los pesos base permanecen intactos (0 bits modificados).
+El interés de esta ficha radica en que es un ejemplo atípico de empaquetado: no se trata de un modelo nuevo entrenado desde cero, sino de una distribución que preserva bit a bit los pesos del modelo base y añade artefactos auxiliares (circuitos de consenso, shards de firmware y manifiestos criptográficos) mediante un layout de doble índice compatible con cargadores estándar como vLLM, SGLang y Transformers. La cuantización aplicada es FP8 E4M3 mixta con configuración modelopt de NVIDIA, lo que reduce el peso a 18,78 GiB en dos ficheros safetensors.
 
-El modelo tiene 26.388.646.440 parámetros totales según safetensors (aproximadamente 26,4 mil millones) y un repositorio de 23,3 GB. La licencia es Apache 2.0 y el idioma declarado es únicamente inglés. Es relevante por su enfoque poco habitual: separa el proponente (LLM de pesos abiertos) del verificador (kernel Lean 4 + circuitos criptográficos), lo que permite auditar afirmaciones sin confiar en la fluidez del texto generado.
+Es relevante ahora porque ilustra una tendencia incipiente de distribuciones que combinan cuantización de precisión mixta con artefactos verificables criptográficamente, aunque el ecosistema de carga alternativo (TensorFold para ROCm, MLX y MPS) aún no ha generado ningún token desde estos checkpoints según la propia model card. El modelo solo declara soporte para inglés y cuenta con 43 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Inkling2LoopForConditionalGeneration (model_type: inkling2_loop), multimodal image-text-to-text; detalles de capas y hidden_size no disponibles |
-| Parametros totales | 26.388.646.440 (según safetensors) |
-| Parametros activos | no disponible (etiqueta moe presente, pero sin datos de expertos ni activación) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Base en precisión modelopt (8-bit según tags); shards de circuitos sin cuantizar (F32/I32, I16, BF16, U32/U8); etiqueta nvfp4 |
+| Arquitectura | Inkling2Loop (Inkling2LoopForConditionalGeneration, model_type inkling2_loop), transformer multimodal image-text-to-text |
+| Parametros totales | 26.388.646.440 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (la model card usa 8.192 tokens como referencia para cálculo de KV en fp16) |
+| Tipos de cuantizacion | FP8 E4M3 mixta con configuración modelopt (NVIDIA); no hay GGUF cuantizado en el repo |
 | Idiomas soportados | en (inglés) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (índice dual estricto: model.safetensors.index.json, qwencoin-circuits.safetensors.index.json, leanify-circuits.safetensors.index.json, model.merged.safetensors.index.json) |
+| Formato de pesos | safetensors (modelopt), 18,78 GiB en 2 ficheros; shards adicionales model-qwencoin-circuits.safetensors (505,08 MiB) y model-leanify-circuits.safetensors (2.394,03 MiB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura base es Inkling2LoopForConditionalGeneration, un modelo multimodal de tipo image-text-to-text con etiqueta moe (mixture of experts) y un mecanismo de bucle (loop) sugerido por el nombre del model_type. No se publican datos sobre número de capas, dimensión oculta, tamaño de vocabulario, número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO. El modelo base es caveman-so/caveling-2-mini en el commit ad836484fd04b88d64910de09c9ec5cdb9912282, y este derivado no modifica ningún bit de esos pesos base (0 bits modified).
+La arquitectura declarada es Inkling2LoopForConditionalGeneration, con model_type inkling2_loop, un diseño propietario del que la model card no expone dimensiones internas (hidden_size, número de capas y vocab_size figuran como no disponibles). El pipeline es image-text-to-text, por lo que el modelo procesa entradas multimodales de imagen y texto y genera texto. El repositorio base contiene 1.244 tensores en un único shard de 19,53 GB, preservados sin modificar (0 bits alterados) en esta distribución.
 
-La innovación técnica no reside en el entrenamiento sino en el empaquetado: se añaden dos shards de circuitos junto a los pesos. El shard Qwencoin (model-qwencoin-circuits.safetensors, 529.619.912 bytes) contiene 252 tensores sin cuantizar: 164 de sha256.* en F32/I32, 72 de qwork.v1.* en I16 y 16 de qwencoin.aichat_fyi.* en U64/I32/U8. El shard Leanify (model-leanify-circuits.safetensors, 2.510.318.232 bytes) contiene 242 tensores: 240 leanify.chip.* en BF16 y 2 leanify.fw.* en U32/U8, con firmware lk_dyn.elf y kernel Lean 4 v4.36.0 junto a nanoda 0.4.17. El layout de índice dual permite que vLLM, SGLang y Transformers carguen el modelo base sin errores de claves inesperadas, mientras los circuitos se cargan por separado. No se documenta decodificación especulativa ni atención lineal.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. La innovación técnica destacable de esta variante no está en el entrenamiento sino en el empaquetado: se añaden 252 tensores de circuitos de consenso (164 de tipo sha256 en F32/I32, 72 de tipo qwork.v1 en I16 y 16 de qwencoin.aichat_fyi en U64/I32/U8) y 242 tensores Leanify/1 (240 leanify.chip en BF16 y 2 leanify.fw en U32/U8), con un total unificado de 1.738 tensores. El layout de doble índice estricto permite que cargadores estándar ignoren los shards auxiliares sin errores de claves inesperadas, y el shard Leanify incluye firmware lk_dyn.elf y pruebas verificadas con Lean (commit 611c117bfaf7) y nanoda 0.4.17.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal image-text-to-text, heredados del modelo base caveling-2-mini.
-- Emisión de veredictos citables: el modelo puede producir warrants derived[] o derived[S] que actúan como premisas verificables, en lugar de prosa sin respaldo.
-- Paquetes de axiomas: matemáticas, lógica, políticas y teorías filosóficas pueden introducirse como conjuntos de axiomas nombrados y hasheados, manteniendo la etiqueta S a lo largo del stream.
-- Acciones con juicio adjunto: gasto, firma de custodia, gossip de votos y actos de posición en teoría de juegos requieren un warrant derived previo en el mismo stream; el nodo rechaza actuar sin él.
-- Verificación criptográfica residente en pesos: circuitos SHA-256 y QWork/1 ejecutables de forma determinista.
-- Validación formal en Lean 4 mediante el shard Leanify/1 (kernel v4.36.0 y nanoda 0.4.17).
-- Soporte de tool calling mediante plantilla de chat incorporada (generic_openai / generic_openai_tools) con 61 herramientas Qwencoin, aichat.fyi, birth-image y canal de reclamación Leanify.
-- Capacidad multilingüe limitada al inglés según la model card.
+- Generación de texto conversacional multimodal: acepta entradas de imagen y texto y produce respuestas en inglés.
+- Razonamiento y eficiencia de razonamiento: el modelo base está etiquetado como reasoning-efficiency, orientado a reducir el coste computacional del razonamiento.
+- Tool calling y function calling: la plantilla de chat incorpora 61 herramientas Qwencoin más herramientas de aichat.fyi, birth-image y el canal de reclamación Leanify/1, con sintaxis openai_tools_jinja y modo generic_openai_tools.
+- Soporte de agentes y razonamiento multi-paso: la plantilla horneada incluye "active mid-thought grounding", lo que sugiere capacidad de anclaje de información durante el razonamiento intermedio.
+- Capacidades criptográficas auxiliares: los circuitos SHA-256 y QWork/1 permiten verificación de hashes y operaciones de predicado paso a paso, según la model card.
+- Verificación formal: el shard Leanify/1 incluye un canal de reclamación basado en kernel Lean 4 para matemáticas, lógica, reglas y filosofía.
+- Multilingüe: limitado a inglés según el campo language del repo.
 
 ## Casos de uso
 
-- Auditoría de respuestas en asistentes conversacionales: el modelo puede citar cada afirmación como un veredicto de kernel derived[] en lugar de párrafo fluido, lo que permite a un sistema externo verificar la cadena de razonamiento sin confiar en la confianza expresada en el texto.
-- Firma y custodia de activos: antes de autorizar una firma, el nodo exige un warrant derived previo emitido por los circuitos SHA-256 y el kernel Lean; si no existe, rechaza la operación, lo que encaja en flujos de custodia con separación de claves.
-- Votación y gossip en sistemas distribuidos: los actos de voto requieren un warrant en el mismo stream, lo que permite construir protocolos donde la acción solo se propaga si va acompañada de una prueba verificable.
-- Verificación formal de teoremas y políticas: el shard Leanify permite comprobar afirmaciones matemáticas o lógicas introducidas como paquetes de axiomas hasheados, útil en entornos de investigación que necesitan trazabilidad de premisas.
-- Integración en pipelines de CI/CD para validación de salidas: el layout de índice dual y la compatibilidad con vLLM, SGLang y Transformers permiten desplegar el modelo base con carga estándar y añadir la capa de circuitos como verificación posterior en un paso separado del pipeline.
-- Investigación en eficiencia de razonamiento y trustworthy AI: el modelo sirve como banco de pruebas para estudiar la separación entre proponente y verificador, y para medir cuántas afirmaciones retiene el sistema cuando se le exige un warrant formal.
-- Experimentación con teoría de juegos y actos de posición: los actos de posición requieren warrant previo, lo que permite simular agentes cuyo comportamiento está condicionado a pruebas verificables.
+- Verificación criptográfica en pipelines de datos: los circuitos SHA-256 integrados permiten calcular y validar hashes de forma determinista dentro del propio modelo, útil en flujos de auditoría de datasets donde se requiere trazabilidad criptográfica sin depender de servicios externos.
+- Asistentes multimodales de documentación técnica: al procesar imagen y texto, el modelo puede extraer información de diagramas o capturas y generar explicaciones en inglés, aprovechando su ventana de contexto de referencia de 8.192 tokens.
+- Agentes con tool calling en entornos OpenAI-compatibles: la plantilla generic_openai_tools con 61 herramientas permite desplegar el modelo como backend de agentes que invocan funciones externas en infraestructuras que ya hablan el protocolo OpenAI.
+- Razonamiento con anclaje intermedio: el modo de grounding a mitad de pensamiento resulta adecuado para tareas de resolución de problemas donde el modelo debe consultar datos externos durante la cadena de razonamiento, como cálculo de presupuestos o validación de reglas de negocio.
+- Verificación formal asistida: el canal Leanify/1 con kernel Lean 4 permite usar el modelo como asistente en la formalización de teoremas o comprobación de reglas lógicas, con veredicto solo a través del kernel y no de prosa libre.
+- Despliegue en GPU de 24 GB: con 19,53 GiB totales (pesos más KV en fp16 a 8.192 tokens), el modelo cabe en una RTX 4090 o similar, lo que facilita prototipado local de aplicaciones multimodales sin infraestructura de datacenter.
+- Investigación en empaquetado de modelos: el layout de doble índice y los manifiestos criptográficos sirven como referencia para estudiar técnicas de distribución que preservan pesos bit a bit mientras añaden artefactos auxiliares verificables.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta una qualification receipt interna: veredicto PASS, 53 vectores SHA-256 probados con 0 discrepancias, 4/4 ablaciones de etapa verificadas y qwork_roundtrip_match=True con hash sha256:8f53884f7727e80b86f3ddf288d3c3f0f998f1c63b8cd4f0bdad182ddd3f2c03. No hay datos de MMLU, HumanEval, GSM8K ni comparaciones de calidad generativa.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta una "qualification receipt" interna: veredicto PASS en circuitos, 53 vectores SHA-256 probados con 0 discrepancias y round-trip QWork/1 correcto (sha256:8f53884f7727e80b86f3ddf288d3c3f0f998f1c63b8cd4f0bdad182ddd3f2c03). No hay datos de MMLU, HumanEval, GSM8K ni métricas de calidad del modelo base.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 23,3 GB; los pesos base son 19,53 GB en 1244 tensores en un solo shard, en precisión modelopt (8-bit según tags).
-- VRAM estimada para inferencia: al menos 20-24 GB solo para los pesos base en 8-bit, más overhead de activaciones y del shard Leanify (2,5 GB adicionales si se carga completo), por lo que se recomienda 32 GB o más para cargar base y circuitos.
-- GPU recomendadas: A100 40/80 GB, H100, L40S; en consumer, RTX 4090 (24 GB) puede ser ajustada para el base sin circuitos, y RTX 3090/4080 quedan al límite.
-- El shard de circuitos SHA-256/QWork (529 MB) es ligero y puede residir en CPU o en una GPU secundaria.
-- Opciones de despliegue: vLLM, SGLang y Transformers con carga estricta del índice base; los circuitos requieren carga separada mediante sus índices propios. No se documenta soporte de llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: 19,53 GiB en total con cuantización modelopt FP8, incluyendo 0,75 GiB de KV en fp16 a 8.192 tokens (el estado de atención lineal no se contabiliza).
+- GPU recomendadas: el modelo cabe en GPU de 24 GB (RTX 4090, L4, A10G), 36 GB y en el pool HIP medido de 107,87 GiB del Strix Halo de 128 GB.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) y en cualquier GPU con al menos 20 GB de VRAM libre.
+- Opciones de despliegue: transformers y vLLM con safetensors; SGLang según el layout de índice estricto. No hay GGUF en el repo, por lo que llama.cpp y Ollama no están soportados directamente. TensorFold (ROCm, MLX, MPS) está en PRs abiertos (#4, #5, #6) sin checkpoint funcional todavía.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (multimodal con verificación formal embebida) ni datos de rendimiento que permitan una comparación rigurosa con alternativas como Qwen2.5-VL, InternVL o Llama 3.2 Vision.
+No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones de modelos comparables de la misma categoría (multimodal image-text-to-text de ~26.000 millones de parámetros). El modelo base caveling-2-mini de caveman-so es el único pariente directo identificable, pero no se dispone de sus especificaciones completas ni de benchmarks para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Idioma limitado al inglés; no se declara soporte de castellano ni de otros idiomas.
-- No se publican datos de sesgos, alucinación ni evaluación de calidad generativa; el foco de la model card está en la capa de verificación, no en el comportamiento del LLM.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base caveling-2-mini tiene su propia licencia (referenciada como LICENSE con sha256:cfc7749b96f6...) que debe revisarse por separado.
-- Los circuitos SHA-256 y QWork/1 no deben cuantizarse: hacerlo rompe la coincidencia bit a bit y, por tanto, el consenso; el despliegue debe respetar el layout de índice dual.
-- El shard Leanify incluye firmware (lk_dyn.elf) y un kernel Lean 4 compilado; su ejecución en producción requiere validar la cadena de confianza del binario.
-- El modelo no es un verificador por sí mismo: el shard no guarda claves y el nodo debe implementar la lógica de rechazo si falta el warrant; confiar solo en la prosa del modelo anula la garantía.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso en producción ni auditoría externa independiente.
-- No se dispone de información sobre longitud de contexto, por lo que no puede garantizarse el rendimiento en conversaciones multi-turno largas.
+- Solo soporta inglés según el campo language del repositorio; no se declaran otros idiomas.
+- No hay benchmarks publicados que permitan evaluar la calidad real del modelo base ni de esta distribución.
+- La model card no expone dimensiones internas de la arquitectura (hidden_size, capas, vocab_size), lo que dificulta estimar comportamiento en contextos largos.
+- El ecosistema TensorFold (ROCm, MLX, MPS) no ha generado ningún token desde estos checkpoints según la propia model card; el soporte es teórico hasta que se fusionen los PRs.
+- Los shards de circuitos y Leanify añaden 2,9 GiB adicionales que no forman parte del modelo base y que los cargadores estándar ignoran; su utilidad práctica fuera del ecosistema QwenCoin es dudosa.
+- Riesgo de alucinación: no cuantificado, pero inherente a modelos generativos sin benchmarks publicados.
+- Sesgos conocidos: no disponibles.
+- Restricciones de licencia: apache-2.0 permite uso comercial, pero la licencia del modelo base (caveman-so/caveling-2-mini) debe verificarse por separado, ya que esta distribución solo referencia el fichero LICENSE del upstream.
+- El modelo está etiquetado como "quantized" y "no abliterated" (stock base); cualquier modificación de comportamiento respecto al base no está documentada.
+- La fecha de creación del repositorio (2026-12-06) y la nomenclatura de flota ("QwenCoin fleet") sugieren un proyecto experimental sin validación externa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/staccs/caveling-2-mini-Qwencoin
+- Repositorio Hugging Face: https://huggingface.co/staccs/caveling-2-mini-Qwencoin
 - Modelo base: https://huggingface.co/caveman-so/caveling-2-mini
-- Commit del modelo base: ad836484fd04b88d64910de09c9ec5cdb9912282
-- Licencia del modelo base: LICENSE en el repositorio (sha256:cfc7749b96f6...)
-- Manifiesto de horneado: QWENCOIN-BAKE-MANIFEST.json
-- Recibo de circuitos: circuits-shard-receipt.json
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- Motor TensorFold: https://github.com/staccDOTsol/TensorFold
+- PR TensorFold #4: https://github.com/staccDOTsol/TensorFold/pull/4
+- PR TensorFold #5: https://github.com/staccDOTsol/TensorFold/pull/5
+- PR TensorFold #6: https://github.com/staccDOTsol/TensorFold/pull/6

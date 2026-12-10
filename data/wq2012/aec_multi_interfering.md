@@ -2,119 +2,108 @@
 
 ## Resumen
 
-`wq2012/aec_multi_interfering` (nombre interno `AecMultiInterfering`) es un modelo neuronal de cancelación de eco acústico (AEC) basado en una arquitectura *multi-source attention sequence-to-sequence* (`AEC-Seq2seq`). No es un modelo de lenguaje: es un sistema de mejora de voz (speech enhancement) que recibe como entrada la señal captada por el micrófono y una señal auxiliar de referencia (el audio del TTS reproducido por el altavoz) y devuelve el espectrograma log-Mel de la voz limpia. Lo desarrolla el usuario `wq2012` como reproducción de código abierto del artículo *Textual Echo Cancellation* (IEEE SLT 2021, arXiv:2008.06006), implementada sobre Lingvo y TensorFlow, sin usar el código propietario interno de Google.
+AecMultiInterfering es un modelo neuronal de cancelación acústica de eco (AEC, por sus siglas en inglés) desarrollado por el autor wq2012 como reproducción de código abierto del trabajo "Textual Echo Cancellation" presentado en IEEE SLT 2021. Se trata de un modelo seq2seq con atención multi-fuente que procesa la señal de micrófono junto con una señal de referencia (el audio de reproducción TTS) para eliminar el eco y las voces interferentes, devolviendo únicamente la voz del usuario limpia.
 
-El modelo se entrena con voz de usuario de **LibriTTS a 24 kHz** mezclada a **0 dB de SNR** con voz reverberante de **CSTR VCTK** (interferencia TTS de 109 hablantes), lo que reproduce el escenario de "múltiples voces interferentes": el altavoz está reproduciendo una voz sintética que puede ser distinta de la del usuario y del propio eco. Frente a baselines clásicos como AEC-NLMS o la señal de micrófono sin procesar, reduce el WER de ASR de 34,17 % a 8,54 % en `test-clean` y de 48,97 % a 22,22 % en `test-other`, con un coste computacional de 8,62 GFLOPS y 186,9 KB de señal auxiliar en `test-clean`.
+El modelo está entrenado específicamente para el escenario de múltiples voces interferentes, donde la señal de referencia contiene habla sintética de 109 hablantes distintos (CSTR VCTK) mezclada a 0 dB SNR con voz de usuario de LibriTTS a 24 kHz, simulando condiciones reverberantes (RT60 = 0,25 s). Esta configuración es más exigente que la de un solo interferente y refleja escenarios reales de reproducción de contenido TTS durante una llamada o interacción por voz.
 
-Su relevancia práctica está en que incluye un `model.tflite` cuantizado de forma dinámica para inferencia *on-device*, lo que lo hace desplegable en dispositivos con recursos limitados (altavoces inteligentes, auriculares, barras de sonido) sin necesidad de GPU. El repositorio ocupa 0,2 GB y se distribuye bajo licencia Apache 2.0.
+Con 18,5 millones de parámetros entrenables y un checkpoint de 222 MB, el modelo es extremadamente ligero. Su versión cuantizada en TFLite ocupa solo 19,18 MB, lo que lo hace adecuado para despliegue en dispositivos con recursos limitados. La relevancia actual radica en su aplicación a pipelines de voz en tiempo real donde la cancelación de eco basada en referencia textual resulta crítica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `AEC-Seq2seq` (encoder-decoder seq2seq con atencion multi-source; dos encoders de audio `SpeechEncoderV1`) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Cuantizacion de rango dinamico (dynamic-range quantization) en la variante TensorFlow Lite |
-| Idiomas soportados | no disponible en los metadatos; los corpus de entrenamiento (LibriTTS, VCTK) son de habla inglesa |
+| Arquitectura | Seq2seq con atención multi-fuente (SpeechEncoderV1 + TtsEncoderV2 + MultiSourceFbeDecoderV1) |
+| Parametros totales | 18.501.730 variables totales; 18.496.991 entrenables |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (procesa tramas de audio; referencia de ~180-230 KB) |
+| Tipos de cuantizacion | Dynamic-range quantized (TFLite); checkpoint completo en float |
+| Idiomas soportados | No disponible (procesa audio, no texto; vocabulario ASCII de 98 símbolos para el encoder TTS) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Checkpoint de TensorFlow/Lingvo (`best.ckpt.data-00000-of-00001`, `best.ckpt.index`, `best.ckpt.meta`, `checkpoint`) y FlatBuffer TensorFlow Lite (`model.tflite`) |
-
-Datos adicionales: frecuencia de muestreo de 24 kHz, senal auxiliar (*side input*) de 186,922 KB en `test-clean` y 206,759 KB en `test-other`, y complejidad de 8,62 GFLOPS.
+| Formato de pesos | Checkpoint Lingvo/TensorFlow y modelo TFLite cuantizado |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el diseno `AEC-Seq2seq`: un esquema sequence-to-sequence con atencion multi-source que procesa dos flujos de audio en paralelo. El primero es la mezcla captada por el micrófono, que contiene la voz del usuario, el eco del TTS reproducido y posibles voces interferentes. El segundo es el audio completo de reproducción del TTS, que actúa como referencia y se codifica con un segundo encoder `SpeechEncoderV1`. Ambos flujos se combinan mediante atención, de modo que el decodificador puede suprimir selectivamente la componente correspondiente al audio de referencia. La salida se produce en el dominio de espectrograma log-Mel, tal y como refleja la API de inferencia (`result["predicted_mel"]`).
+El modelo sigue una arquitectura seq2seq con dos encoders de audio independientes. El primero, SpeechEncoderV1, procesa la mezcla del micrófono mediante 2 capas Conv2D 3x3 con stride (2,2), una capa Bi-CLSTM con stride (1,1) y 3 capas Bi-LSTM. El segundo, TtsEncoderV2, procesa la señal de referencia TTS usando un vocabulario ASCII de 98 símbolos, embeddings de 512 dimensiones, 3 capas Conv1D y una capa Bi-LSTM. El decoder, MultiSourceFbeDecoderV1, emplea atención monotónica GMM multi-fuente, un Pre-Net de 2x256, una LSTM autorregresiva de 2 capas, factor de reducción de tramas r=4 y una PostEditConvNet convolucional 1D de 5 capas.
 
-El entrenamiento se realizó sobre voz de usuario de **LibriTTS a 24 kHz** mezclada a **0 dB de SNR** con voz reverberante de **CSTR VCTK** (109 hablantes), usando respuestas impulsivas de sala sintéticas con RT60 = 0,25 s en la evaluación. En el escenario "múltiples voces interferentes" el modelo aprende a distinguir tres fuentes simultáneas: usuario, eco del TTS e interferencia adicional. La model card indica explícitamente que el modelo se entrenó con la librería de reproducción de código abierto `wq2012/tec` sobre Lingvo y TensorFlow, y no con el código ni la infraestructura de datos internos de Google. No se detalla en la información disponible el número de tokens o horas de audio de entrenamiento, la composición exacta del dataset, ni si se aplicaron fases de RLHF o DPO (procedimientos que, por otra parte, no son habituales en modelos de mejora de voz).
+El entrenamiento se realizó sobre 400 utterances de entrenamiento, 100 de validación, 100 de test-clean y 100 de test-other, todas a 24 kHz, mezcladas a 0 dB SNR con respuestas al impulso sintéticas por el método de imagen (RT60 = 0,25 s). Se usó early stopping por pérdida de validación sobre el split dev, con 500 pasos de entrenamiento, batch size 8 y Adam con lr = 1e-3. No se menciona uso de RLHF ni DPO; el modelo se entrena con pérdida de reconstrucción espectral. La innovación principal es el uso de la señal de referencia textual/TTS como entrada lateral para guiar la cancelación de eco, en lugar de depender únicamente de la señal acústica.
 
 ## Capacidades
 
-- Cancelación de eco acústico (AEC) en el dominio espectral: separa la voz objetivo del eco generado por la reproducción de un TTS.
-- Supresión de múltiples voces interferentes simultáneas, no solo del eco directo.
-- Uso de *side input* textual-equivalente: acepta el audio de referencia completo (~187-230 KB) o, alternativamente, texto de la frase reproducida (`interfering_text` en la API), según el modo de inferencia.
-- Salida en espectrograma log-Mel a 24 kHz, reutilizable por vocoders o *front-ends* de ASR.
-- Inferencia *on-device* mediante la variante TFLite cuantizada (`model.tflite`).
-- Integración vía CLI (`scripts/inference.py`) y vía API de Python (`tec.inference.run_inference_on_wav`).
-- Evaluación con métricas objetivas de ASR y de distorsión: WER (con `Qwen3-ASR-0.6B-F16` mediante `audio.cpp`) y MCD con DTW sobre 13 MFCC.
-- No soporta generación de texto, razonamiento, código, matemáticas, visión, *tool calling* ni comportamiento de agente: no es un modelo de lenguaje.
+- Cancelación de eco acústico con señal de referencia TTS en escenarios de múltiples voces interferentes.
+- Separación de la voz del usuario respecto a la reproducción de habla sintética de 109 hablantes (VCTK).
+- Procesamiento de audio a 24 kHz con reverberación simulada (RT60 = 0,25 s).
+- Generación de audio limpio de la voz del usuario con métricas de calidad evaluadas mediante WER y MCD.
+- Funcionamiento con entrada lateral de referencia de aproximadamente 180-230 KB.
+- Inferencia en formato TFLite cuantizado para despliegue en dispositivos de recursos limitados.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-step (es un modelo de audio, no de lenguaje).
+- Capacidades multilingües no disponibles; el encoder TTS usa un vocabulario ASCII de 98 símbolos.
 
 ## Casos de uso
 
-- **Altavoces inteligentes y asistentes de voz:** el dispositivo reproduce música o una respuesta TTS mientras el usuario habla. El modelo elimina ese eco usando como referencia el audio reproducido, lo que permite mantener la activación por voz con la reproducción en marcha.
-- **Videollamadas y conferencias en modo manos libres:** en equipos con altavoz y micrófono lejanos, la señal captada contiene el audio de los interlocutores remotos. Alimentar el modelo con la mezcla y el audio de reproducción reduce el eco y mejora la inteligibilidad antes de la codificación de voz.
-- **Preprocesado en pipelines de ASR:** al reducir el WER de 34,17 % a 8,54 % en `test-clean` respecto a la señal de micrófono sin procesar, encaja como etapa previa a un sistema de reconocimiento de voz en entornos con eco.
-- **Limpieza de corpus de entrenamiento ASR:** grabaciones con eco o reproducción de fondo pueden normalizarse antes de anotarlas, reduciendo ruido de etiquetado en el dataset.
-- **Telefonía VoIP y auriculares con cancelación de eco:** la variante TFLite permite ejecutar el modelo en el propio dispositivo, con 8,62 GFLOPS por pasada, sin enviar audio a la nube.
-- **Sistemas de karaoke e interacción con TTS concurrente:** cuando una aplicación reproduce voz sintetizada mientras el usuario canta o habla, el modelo separa la voz del usuario de la pista sintética de referencia.
-- **Baseline de investigación en AEC neuronal:** sirve como punto de comparación reproducible (con `evaluation_metrics.json` verificado) para nuevos métodos de cancelación de eco, en la misma familia que `tec_multi_interfering` y `vanilla_seq2seq_multi_interfering`.
-- **Barras de sonido y dispositivos de sala (smart speakers):** la señal auxiliar de ~187 KB es lo bastante pequena para transmitirse entre el subsistema de reproducción y el de captura dentro del propio dispositivo.
+- Cancelación de eco en asistentes de voz: el modelo elimina la reproducción TTS del altavoz captada por el micrófono, permitiendo interacciones manos libres donde el asistente habla y escucha simultáneamente. Su ventana de referencia de ~200 KB cubre reproducciones de varios segundos.
+- Llamadas VoIP con reproducción de contenido: en escenarios donde se reproduce audio TTS durante una llamada, el modelo separa la voz del usuario de la señal de referencia, mejorando la inteligibilidad para el receptor.
+- Sistemas de megafonía interactiva: en entornos con reproducción de anuncios sintéticos y captación simultánea de voz, el modelo cancela la interferencia de múltiples hablantes TTS a 0 dB SNR.
+- Preprocesamiento para ASR en dispositivos: al reducir el WER de 50,77% (señal de micrófono) a 6,84% en test-clean, el modelo sirve como etapa previa a sistemas de reconocimiento de voz en entornos ruidosos con eco.
+- Videoconferencia en salas con altavoces: el modelo puede integrarse en pipelines de audio para eliminar el eco de la reproducción de otros participantes sintetizados o grabados.
+- Evaluación de algoritmos AEC: sirve como baseline neuronal reproducible para comparar con métodos clásicos como NLMS en condiciones de múltiples interferentes.
+- Despliegue en dispositivos edge: con 19,18 MB en TFLite cuantizado, es viable en hardware embebido para cancelación de eco local sin conexión.
 
 ## Benchmarks y rendimiento
 
-Evaluación de `AecMultiInterfering` sobre 24 kHz LibriTTS (`test-clean`, `test-other`) mezclado a 0 dB SNR con respuestas impulsivas sintéticas (RT60 = 0,25 s), condición de múltiples voces interferentes (LibriTTS + VCTK):
+Resultados de la reproducción de código abierto sobre 100 mezclas por split, con intervalos de confianza bootstrap del 95%:
 
-| Metrica | `test-clean` | `test-other` | Referencia del paper (`AEC-Seq2seq`) |
+| Metrica | test-clean (N=100) | test-other (N=100) | Referencia del paper |
 |---|---|---|---|
-| WER (%) ↓ | 8,54 % (17/199) | 22,22 % (54/243) | 6,90 % / 19,8 % |
-| MCD (dB) ↓ | 7,80 dB | 7,88 dB | 5,04 dB / 5,72 dB |
-| Tamano del side input (KB) ↓ | 186,922 KB | 206,759 KB | 230 KB |
-| Complejidad computacional ↓ | 8,62 GFLOPS | 8,62 GFLOPS | 8,62 GFLOPS |
+| WER (%) | 6,84% (IC 95%: 4,98-8,85) | 14,86% (IC 95%: 11,25-18,79) | 6,90% / 19,8% |
+| MCD (dB) | 4,65 dB (IC 95%: 4,28-5,02) | 4,67 dB (IC 95%: 4,28-5,06) | 5,04 dB / 5,72 dB |
+| Tamano entrada lateral (KB) | 203,138 KB | 185,351 KB | 230 KB |
+| Complejidad (GFLOPS) | 5,48 GFLOPS | 5,00 GFLOPS | 8,62 GFLOPS |
 
-Comparativa completa entre modelos preentrenados y baselines, condición de múltiples voces interferentes (LibriTTS + VCTK):
+Comparativa con baselines en la condición de múltiples interferentes (N=100 por split):
 
-| Metodo | Modelo en Hugging Face | WER (%) test-clean ↓ | WER (%) test-other ↓ | MCD (dB) test-clean ↓ | MCD (dB) test-other ↓ | Side input test-clean (KB) ↓ |
+| Metodo | WER test-clean (%) | WER test-other (%) | MCD test-clean (dB) | MCD test-other (dB) | Entrada lateral (KB) | GFLOPS |
 |---|---|---|---|---|---|---|
-| `GroundTruth` | — | 5,03 | 7,82 | 0,00 | 0,00 | 0,000 |
-| `MicrophoneSignal` | — | 34,17 | 48,97 | 7,67 | 7,70 | 0,000 |
-| `NlmsAec` (AEC-NLMS) | — | 28,64 | 34,98 | 7,92 | 8,40 | 186,922 |
-| `NoSideInputMultiInterfering` | `wq2012/vanilla_seq2seq_multi_interfering` | 31,16 | 42,39 | 7,93 | 8,72 | 0,000 |
-| **`AecMultiInterfering`** | **`wq2012/aec_multi_interfering`** | **8,54** | **22,22** | **7,80** | **7,88** | **186,922** |
-| `TecMultiInterfering` | `wq2012/tec_multi_interfering` | 26,63 | 45,27 | 7,96 | 8,40 | 0,037 |
+| GroundTruth | 3,06 | 6,85 | 0,00 | 0,00 | 0,000 | 0,00 |
+| MicrophoneSignal | 50,77 | 67,33 | 7,50 | 7,82 | 0,000 | 0,00 |
+| NlmsAec | 34,22 | 48,58 | 7,01 | 7,43 | 203,138 | 0,21 |
+| AecMultiInterfering | 6,84 | 14,86 | 4,65 | 4,67 | 203,138 | 5,48 |
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia:** no disponible. No se publica el numero de parametros ni el pico de memoria del modelo.
-- **GPU recomendadas:** no disponibles en la informacion proporcionada. La model card no especifica GPU de referencia.
-- **Ejecucion en GPU de consumo:** no confirmada. El dato disponible es que existe una variante `model.tflite` con cuantizacion de rango dinamico, pensada para inferencia *on-device*, y que el coste es de 8,62 GFLOPS por pasada, una cifra baja en terminos relativos para modelos de audio.
-- **Opciones de despliegue:** paquete `textual-echo-cancellation` desde PyPI (`pip3 install textual-echo-cancellation`), ejecucion con checkpoint TensorFlow/Lingvo vía CLI (`scripts/inference.py`) o vía API Python (`tec.inference.run_inference_on_wav`), y ejecucion con TensorFlow Lite usando `model.tflite`. Frameworks como vLLM, Ollama o TGI no aplican: no es un modelo de lenguaje.
-- **Latencia y throughput:** no disponibles. Solo se documenta la complejidad de 8,62 GFLOPS por pasada.
-- **Tamano en disco:** el repositorio completo ocupa 0,2 GB.
+- VRAM estimada para inferencia: inferior a 1 GB en precisión completa (checkpoint de 222 MB); aproximadamente 20-50 MB en TFLite cuantizado.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; el modelo es viable en GPUs integradas y aceleradores edge.
+- Cabe en cualquier GPU consumer (GTX 1050, RTX 3060, RTX 4090) e incluso en CPU para inferencia en tiempo real dada su baja complejidad (5-5,5 GFLOPS).
+- Opciones de despliegue: TensorFlow/Lingvo para el checkpoint completo, TFLite para el modelo cuantizado, y el paquete PyPI textual-echo-cancellation (v0.2.3).
+- Latencia y throughput: no disponibles en la información proporcionada. La complejidad de 5,48 GFLOPS sugiere viabilidad en tiempo real en hardware moderno.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | WER test-clean / test-other (%) | Side input (KB) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/Entrada | WER test-clean (%) | WER test-other (%) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| `wq2012/aec_multi_interfering` | no disponible | no disponible | 8,54 / 22,22 | 186,922 | Apache 2.0 | Hugging Face |
-| `wq2012/tec_multi_interfering` | no disponible | no disponible | 26,63 / 45,27 | 0,037 | no disponible en esta busqueda | Hugging Face |
-| `wq2012/vanilla_seq2seq_multi_interfering` | no disponible | no disponible | 31,16 / 42,39 | 0,000 | no disponible en esta busqueda | Hugging Face |
-| `wq2012/aec_single_interfering` (voz interferente unica) | no disponible | no disponible | 12,06 / 23,16 | 243,465 | no disponible en esta busqueda | Hugging Face |
-| `NlmsAec` (baseline AEC-NLMS clasico) | no aplica | no aplica | 28,64 / 34,98 | 186,922 | no disponible | No publicado como modelo |
-| `MicrophoneSignal` (sin procesar) | no aplica | no aplica | 34,17 / 48,97 | 0,000 | no aplica | No aplica |
-
-Interpretacion: `AecMultiInterfering` obtiene el mejor WER de su categoria en `test-clean` (8,54 %) entre los modelos con side input completo, mientras que `TecMultiInterfering` reduce drasticamente el tamano del side input (0,037 KB) a costa de un WER mucho peor (26,63 %). La eleccion depende de si el dispositivo puede permitirse enviar ~187 KB de audio de referencia o solo una representacion textual minima.
+| AecMultiInterfering | 18,5 M | Ref. ~203 KB | 6,84 | 14,86 | Apache 2.0 | Hugging Face |
+| AecSingleInterfering | No disponible | Ref. 235,4 KB | 7,91 | 17,29 | Apache 2.0 | Hugging Face |
+| TecSingleInterfering | No disponible | Ref. 0,074 KB | 29,76 | 50,59 | Apache 2.0 | Hugging Face |
+| NlmsAec (clásico) | No aplica | Ref. 203,1 KB | 34,22 | 48,58 | No aplica | Baseline |
 
 ## Limitaciones y advertencias
 
-- **Especifico de dominio:** el modelo solo realiza cancelacion de eco y mejora de voz. No genera texto, no razona, no ejecuta codigo y no soporta *tool calling* ni flujos de agente.
-- **Dependencia del side input:** requiere el audio de referencia de reproduccion (o su texto). Sin esa senal auxiliar, la cancelacion de eco no funciona como esta disenada.
-- **Idioma:** los corpus de entrenamiento (LibriTTS, VCTK) son de habla inglesa; no se documentan capacidades multilingues. El rendimiento en otros idiomas es desconocido.
-- **Degradacion en `test-other`:** el WER sube de 8,54 % a 22,22 % y el MCD apenas varia (7,80 dB frente a 7,88 dB), lo que indica que la calidad de separacion se resiente en condiciones acusticas mas dificiles.
-- **Distancia respecto al limite teorico:** el `GroundTruth` de la misma condicion da 5,03 % / 7,82 % de WER y 0 dB de MCD. El modelo se queda en 7,80 dB de MCD, por lo que persiste distorsion residual audible.
-- **Condiciones de entrenamiento concretas:** mezcla fija a 0 dB SNR, RT60 = 0,25 s y reverberacion sintetica. El comportamiento fuera de ese rango (SNR distinto, salas reales, RT60 mayor) no esta documentado.
-- **Riesgo de sobreajuste al interferente de 109 hablantes de VCTK:** el numero de voces interferentes de entrenamiento es limitado y no se documenta su diversidad acustica completa.
-- **Licencia:** el modelo se publica bajo Apache 2.0, lo que permite uso comercial. No obstante, la model card no detalla las licencias de los corpus LibriTTS y VCTK utilizados en el entrenamiento; conviene verificarlas antes de un despliegue comercial.
-- **Sin benchmarks independientes:** los resultados mostrados estan autoinformados por el autor en `evaluation_metrics.json`; el modelo tiene 0 descargas y 0 *likes* en el momento de la consulta, por lo que no existe validacion externa.
-- **Busqueda web sin resultados utiles:** las consultas realizadas no devolvieron ninguna fuente tecnica relevante sobre este modelo (unicamente resultados no relacionados), de modo que toda la informacion de esta ficha proviene de la model card y de los metadatos de Hugging Face.
+- Entrenado únicamente con datos sintéticos de LibriTTS y VCTK; puede degradarse en condiciones acústicas reales no representadas (ruido de fondo, reverberación distinta, micrófonos de diversa calidad).
+- El vocabulario ASCII de 98 símbolos del encoder TTS limita la referencia a texto en caracteres ASCII; no soporta otros alfabetos o idiomas de forma nativa.
+- Riesgo de alucinación en la reconstrucción de audio: la PostEditConvNet y el decoder autorregresivo pueden generar artefactos espectrales en segmentos con baja relación señal-ruido.
+- La licencia Apache 2.0 permite uso comercial, pero el autor indica explícitamente que no es un producto oficialmente soportado por Google.
+- El modelo fue entrenado con solo 400 utterances; la generalización a dominios acústicos distintos es limitada.
+- No es un modelo de lenguaje: no soporta generación de texto, tool calling ni razonamiento. Su uso está restringido a procesamiento de audio.
+- La evaluación se realizó con Qwen3-ASR-0.6B-F16 vía audio.cpp para WER, lo que introduce dependencia del sistema ASR en las métricas reportadas.
+- El tamaño de la entrada lateral (~200 KB) impone un límite práctico a la duración de la referencia TTS que puede procesarse.
 
 ## Enlaces
 
-- Modelo en Hugging Face: [https://huggingface.co/wq2012/aec_multi_interfering](https://huggingface.co/wq2012/aec_multi_interfering)
-- Repositorio GitHub (libreria de reproduccion `tec`): [https://github.com/wq2012/tec](https://github.com/wq2012/tec)
-- Paquete PyPI: [https://pypi.org/project/textual-echo-cancellation/](https://pypi.org/project/textual-echo-cancellation/)
-- Paper (Textual Echo Cancellation, IEEE SLT 2021): [https://arxiv.org/pdf/2008.06006](https://arxiv.org/pdf/2008.06006)
-- Pagina de demos de audio: [https://google.github.io/speaker-id/publications/TEC/](https://google.github.io/speaker-id/publications/TEC/)
-- Repositorio Lingvo: [https://github.com/tensorflow/lingvo](https://github.com/tensorflow/lingvo)
-- Modelos relacionados: [wq2012/tec_multi_interfering](https://huggingface.co/wq2012/tec_multi_interfering), [wq2012/vanilla_seq2seq_multi_interfering](https://huggingface.co/wq2012/vanilla_seq2seq_multi_interfering), [wq2012/aec_single_interfering](https://huggingface.co/wq2012/aec_single_interfering), [wq2012/tec_single_interfering](https://huggingface.co/wq2012/tec_single_interfering), [wq2012/vanilla_seq2seq_single_interfering](https://huggingface.co/wq2012/vanilla_seq2seq_single_interfering)
-- Nota: la busqueda web realizada no devolvio ningun enlace tecnico adicional relevante sobre este modelo.
+- Modelo en Hugging Face: https://huggingface.co/wq2012/aec_multi_interfering
+- Repositorio GitHub: https://github.com/wq2012/tec
+- Paquete PyPI: https://pypi.org/project/textual-echo-cancellation/
+- Demo interactiva: https://huggingface.co/spaces/wq2012/tec
+- Paper (arXiv:2008.06006): https://arxiv.org/pdf/2008.06006
+- Página de demos de audio: https://google.github.io/speaker-id/publications/TEC/
+- Modelo relacionado AecSingleInterfering: https://huggingface.co/wq2012/aec_single_interfering
+- Modelo relacionado TecSingleInterfering: https://huggingface.co/wq2012/tec_single_interfering
+- Modelo relacionado VanillaSeq2seq: https://huggingface.co/wq2012/vanilla_seq2seq_single_interfering

@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "arbo-team/arbo-tstt-id",
+  "slug": "arbo-team-arbo-tstt-id",
+  "author": "arbo-team",
+  "url": "https://huggingface.co/arbo-team/arbo-tstt-id",
+  "created_at": "2026-12-10T01:31:30.000Z",
+  "updated_at": "2026-12-10T01:31:48.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 28108871,
+  "storage_human": "28 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "arbo-environnement.com - Accueil - Etudes Conseils Travaux",
+      "url": "https://arbo-environnement.com/",
+      "snippet": "Arbo-Environnement : spécialistes en élagage, broyage forestier et abattage. Services écologiques et sécurisés. Contactez-nous …Read more"
+    },
+    {
+      "title": "Accueil - Arbo France",
+      "url": "https://arbo-france.fr/",
+      "snippet": "Arbo-France est un réseau français d’étude des arboviroses dont l’objectif est de faciliter la préparation et la réponse aux épidémies …Read more"
+    },
+    {
+      "title": "Qui sommes nous? - arbo-environnement.com",
+      "url": "https://arbo-environnement.com/qui-sommes-nous/",
+      "snippet": "Qui sommes-nous Arbo-Environnement : experts en élagage. Découvrez notre engagement environnemental et sécuritaire."
+    },
+    {
+      "title": "Société ARBO ENVIRONNEMENT (529040123) à SAINT-GERMAIN …",
+      "url": "https://www.societe.com/societe/arbo-environnement-529040123.html",
+      "snippet": "ARBO ENVIRONNEMENT à SAINT-GERMAIN-DU-BOIS (529040123). RCS, K-BIS, RNE, SIREN, SIRET, bilans, statuts, chiffre …Read more"
+    },
+    {
+      "title": "ARBO Armatures de liaison de dalles en porte-à-faux",
+      "url": "https://www.aschwanden.com/fr/produits/arbo",
+      "snippet": "Pour une protection contre la corrosion durable, les éléments ARBO sont fabriqués exclusivement en acier inoxydable. Les consoles …Read more"
+    }
+  ]
+}

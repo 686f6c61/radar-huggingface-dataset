@@ -51,31 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Quick Sort - GeeksforGeeks",
-      "url": "https://www.geeksforgeeks.org/dsa/quick-sort-algorithm/",
-      "snippet": "Sep 25, 2026 · QuickSort is a sorting algorithm based on the Divide and Conquer that picks an element as a pivot and partitions the …"
-    },
-    {
-      "title": "Quicksort - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Quicksort",
-      "snippet": "Quicksort is a type of divide-and-conquer algorithm for sorting an array, based on a partitioning routine; the details of this partitioning …"
-    },
-    {
-      "title": "Tri rapide — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Tri_rapide",
-      "snippet": "En informatique, le tri rapide ou tri pivot (en anglais quicksort) est un algorithme de tri inventé par C.A.R. Hoare en 1961 3 et fondé …"
-    },
-    {
-      "title": "QUICKSORT (TRI RAPIDE) : principe et utilisation de cet algorithme …",
-      "url": "https://liora.io/quicksort-tout-savoir",
-      "snippet": "Feb 18, 2026 · Le tri rapide (ou Quicksort en anglais) est une technique de tri utilisée pour ranger les éléments d’une structure de …"
-    },
-    {
-      "title": "QuickSort (With Code in Python/C++/Java/C) - Programiz",
-      "url": "https://www.programiz.com/dsa/quick-sort",
-      "snippet": "Quicksort is an algorithm based on divide and conquer approach in which an array is split into sub-arrays and these sub arrays are …"
-    }
-  ]
+  "sources": []
 }

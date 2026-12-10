@@ -2,93 +2,89 @@
 
 ## Resumen
 
-El modelo `nehaMe123/indictrans2-en-sat-v2-full` es un checkpoint de la librería `transformers` publicado por el usuario nehaMe123 en Hugging Face. Por su identificador y sus etiquetas (`IndicTrans`, `text2text-generation`, `custom_code`), todo apunta a que se trata de un modelo de traducción automática de tipo secuencia a secuencia derivado de la familia IndicTrans2, especializado en el par inglés → santalí (código ISO 639-3 `sat`). Esta atribución es una inferencia a partir del nombre del repositorio: la model card publicada es la plantilla automática de Hugging Face y no confirma ni el par de lenguas, ni el desarrollador real, ni la procedencia de los pesos.
+`nehaMe123/indictrans2-en-sat-v2-full` es un checkpoint de traduccion automatica publicado en Hugging Face por el usuario nehaMe123, derivado de la familia IndicTrans2. Por el identificador del repositorio, el modelo esta orientado a la traduccion de ingles a santali (`en-sat`), una lengua austroasiatica hablada principalmente en el este de la India. El checkpoint contiene 211.776.512 parametros reales segun los tensores en safetensors y ocupa 2,5 GB en el repositorio.
 
-El dato verificable más relevante es el recuento de parámetros extraído de los pesos en formato safetensors: 211.776.512 parámetros, aproximadamente 212 millones. Con un tamaño de repositorio de 0,9 GB, los pesos parecen estar almacenados en precisión completa (fp32), lo que es coherente con 212 M de parámetros a 4 bytes por valor. Se trata, por tanto, de un modelo pequeño dentro de la horquilla de traducción automática, desplegable en CPU y en GPU de gama de entrada.
+El modelo se distribuye con la libreria transformers, etiqueta `text2text-generation` y `custom_code`, lo que indica que requiere cargar codigo personalizado del repositorio para instanciar la arquitectura. La model card es la plantilla autogenerada por Hugging Face y no contiene informacion sustantiva: ni datos de entrenamiento, ni metricas, ni licencia, ni idiomas declarados. La unica referencia bibliografica presente es el paper de Lacoste et al. (2019) sobre impacto ambiental, citado en la plantilla por defecto y no como paper del modelo.
 
-La relevancia de este checkpoint es limitada pero concreta: el santalí es una lengua austroasiática con varios millones de hablantes, incluida en la octava lista de lenguas programadas de la India, y con una presencia muy escasa en sistemas de traducción automática de calidad. Un modelo de 212 M centrado en ese par lingüístico tiene interés para localización, preservación lingüística y generación de corpus, siempre que se resuelvan las incógnitas de licencia y procedencia que la ficha no aclara. El repositorio registra 0 descargas y 0 «me gusta», por lo que no existe validación comunitaria alguna sobre su comportamiento.
+Por su escaso numero de descargas (19) y la ausencia de documentacion, se trata de un checkpoint de investigacion o de uso interno, no de una release validada para produccion. Cualquier evaluacion seria del modelo exige inspeccion directa del codigo personalizado y una evaluacion propia sobre un corpus paralelo ingles-santali.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible. La etiqueta `text2text-generation` y el prefijo `IndicTrans2` del nombre sugieren un transformer encoder-decoder de traducción automática, pero la model card no lo confirma |
-| Parametros totales | 211.776.512 (aproximadamente 212 M), según los pesos safetensors publicados |
-| Parametros activos | No aplica: no hay indicios de que sea un modelo de mezcla de expertos (MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible. Solo se publican pesos en safetensors; no hay versiones GGUF, ONNX ni cuantizadas en el repositorio |
-| Idiomas soportados | No disponible. El sufijo `en-sat` del identificador sugiere inglés como origen y santalí como destino, sin confirmación documental |
-| Licencia | No disponible. La model card no declara licencia |
-| Formato de pesos | safetensors (tamaño de repositorio de 0,9 GB, compatible con pesos en fp32) |
+| Arquitectura | Transformer encoder-decoder (familia IndicTrans2, segun tags); detalles no disponibles |
+| Parametros totales | 211.776.512 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion a FP16/BF16/INT8 posible a nivel de herramienta, no documentada por el autor) |
+| Idiomas soportados | ingles y santali (inferido del identificador `en-sat`); no declarados en la model card |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (con `custom_code` en transformers) |
 
 ## Arquitectura y entrenamiento
 
-No hay información pública sobre la arquitectura en la model card, que se limita a la plantilla automática de Hugging Face con todos los campos marcados como «More Information Needed». La presencia de la etiqueta `custom_code` indica que el repositorio incluye código Python propio que debe cargarse con `trust_remote_code=True`, lo que a su vez implica que la clase de modelo no es una de las incluidas por defecto en `transformers` y que el autor (o el script de conversión utilizado) ha empaquetado una implementación específica. Este detalle es relevante tanto para la reproducibilidad como para la seguridad de la carga.
+Los tags indican `IndicTrans`, `text2text-generation` y `custom_code`. La familia IndicTrans2 emplea una arquitectura transformer encoder-decoder con tokenizacion multilingue unificada y se entrena en dos fases: preentrenamiento con datos paralelos multilingues y ajuste fino supervisado por par de idiomas. El tag `custom_code` implica que la implementacion no es la vanilla de transformers y que el repositorio incluye modulos Python propios que deben cargarse con `trust_remote_code=True`.
 
-Tampoco se dispone de datos sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset ni la existencia de fases de ajuste fino con RLHF, DPO o preferencias humanas. La etiqueta `arxiv:1910.09700` que aparece en el repositorio corresponde al artículo de Lacoste et al. (2019) sobre estimación del impacto ambiental en aprendizaje automático, que Hugging Face inserta por defecto en su plantilla de model card; no debe interpretarse como el artículo de referencia del modelo. Del mismo modo, cualquier afirmación sobre destilación, poda o inicialización a partir de un checkpoint mayor de IndicTrans2 es una hipótesis derivada del nombre y del recuento de parámetros, no un dato confirmado.
+No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas especificas de este checkpoint. El sufijo `v2-full` sugiere una segunda version con pesos completos (frente a posibles variantes destiladas o parciales), pero el autor no lo documenta. Tampoco se especifica si el checkpoint parte de un modelo base IndicTrans2 oficial o de un ajuste sobre el mismo.
 
 ## Capacidades
 
-- Generación de texto condicionada de tipo secuencia a secuencia (`text2text-generation`), el modo de funcionamiento declarado en las etiquetas del repositorio.
-- Traducción automática inglés → santalí, según se deduce del identificador del modelo; no confirmado por la model card.
-- Traducción potencialmente orientada a un único par de lenguas, no a un sistema multilingüe general: el nombre no incluye el sufijo `-indic` que la familia base utiliza para indicar cobertura de múltiples lenguas indias.
-- Soporte de tool calling o function calling: no disponible, y en principio ausente en una arquitectura encoder-decoder de traducción.
-- Soporte de agentes o razonamiento multi-paso: no disponible; no hay indicios de modo «thinking» ni de planificación.
-- Capacidades de visión o audio: no disponibles.
-- Capacidad de conversación multi-turno: no disponible; el modelo parece orientado a traducción de segmentos, no a diálogo.
-- Capacidades multilingües: no disponibles más allá del par sugerido por el nombre.
+- Traduccion automatica de texto de ingles a santali, segun el identificador del repositorio.
+- Generacion de texto seq2seq condicionada (pipeline `text2text-generation`).
+- Carga mediante `transformers` con `trust_remote_code=True` por el uso de `custom_code`.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible; no es un modelo instructivo general.
+- Capacidades multilingues mas alla de ingles-santali: no disponibles.
+- Capacidades especiales (thinking mode, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Localización de documentación oficial y administrativa: asumiendo el par inglés → santalí, el modelo puede emplearse para traducir textos de programas públicos, formularios y avisos dirigidos a hablantes de santalí, con revisión humana posterior dado que no existe validación de calidad publicada.
-- Traducción de interfaces de usuario en aplicaciones móviles: con 212 M de parámetros y pesos de aproximadamente 0,85 GB en fp32 (o unos 0,42 GB en fp16), el modelo es lo bastante pequeño para ejecutarse en servidores modestos o incluso en dispositivos con recursos limitados, lo que facilita traducir cadenas de interfaz bajo demanda.
-- Generación y aumento de corpus paralelos: el modelo puede producir traducciones sintéticas inglés → santalí para ampliar datasets de entrenamiento de otros sistemas, siempre con filtrado de calidad, ya que no hay métricas publicadas de fidelidad.
-- Subtitulado y traducción de material audiovisual educativo: integrado en un pipeline de ASR en inglés seguido de traducción, permitiría producir subtítulos en santalí para contenidos formativos, con un coste computacional bajo por segmento.
-- Preservación y documentación lingüística: uso como herramienta auxiliar para producir borradores de traducción que lingüistas revisen, contribuyendo a corpus escritos de una lengua con recursos digitales escasos.
-- Traducción asistida por ordenador en herramientas CAT: el modelo puede actuar como motor de sugerencias previas a la postedición humana dentro de un entorno profesional de traducción, reduciendo el tiempo de redacción manual del traductor.
-- Preprocesado multilingüe en sistemas de atención ciudadana: traducción de consultas entrantes en inglés a santalí (o viceversa, si el modelo resultase bidireccional) para enrutarlas a agentes humanos o a sistemas de respuesta.
+- Traduccion de documentacion administrativa al santali: el modelo puede traducir avisos, formularios y guias oficiales del ingles al santali para comunidades hablantes de esta lengua en Jharkhand, Odisha y Bengala Occidental, siempre con revision humana por la falta de metricas publicadas.
+- Localizacion de interfaces y contenidos web: integrado en un pipeline de pre-traduccion, permite generar borradores en santali que despues revisa un traductor nativo, reduciendo el coste frente a la traduccion manual desde cero.
+- Subtitulado y transcripcion de material educativo: traduccion de subtitulos en ingles a santali para cursos y materiales de alfabetizacion, aprovechando que el modelo es ligero (211 M de parametros) y puede ejecutarse en CPU.
+- Investigacion en traduccion de lenguas de bajos recursos: el checkpoint sirve como linea base para experimentos academicos sobre santali, un idioma con escasisimos recursos paralelos, y para comparar con otros sistemas NMT.
+- Preservacion linguistica: generacion de corpus paralelos ingles-santali para diccionarios y archivos linguisticos, con curaduria posterior por parte de linguistas.
+- Despliegue en entornos con recursos limitados: con 211 M de parametros, el modelo cabe en CPU o en GPUs de gama baja, lo que permite ofrecer traduccion en dispositivos sin infraestructura de datacenter.
+- Prototipado de asistentes de traduccion bilingue: uso como backend de una API interna de traduccion para ONGs y administraciones que atienden a poblacion santali.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye ninguna sección de evaluación cumplimentada, y la búsqueda web realizada no ha devuelto documentación técnica asociada al modelo ni métricas de BLEU, chrF, COMET o similares para el par inglés → santalí.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas BLEU, chrF, COMET ni evaluaciones humanas, y no hay comparaciones con otros sistemas para el par ingles-santali.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia, calculada a partir de los 211.776.512 parámetros publicados: aproximadamente 0,85 GB solo para los pesos en fp32, 0,42 GB en fp16 y 0,21 GB en int8. Hay que sumar la memoria correspondiente a activaciones y a la caché de atención, que depende de la longitud de secuencia y que no puede estimarse sin conocer la configuración del modelo.
-- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM es suficiente para los pesos en fp16, incluidas GTX 1650, RTX 3050, RTX 3060, T4 y superiores. Las GPU de gama alta (A100, H100, RTX 4090) no aportan ventaja significativa por memoria, aunque sí en latencia y throughput por lote.
-- Cabe en GPU de consumo: sí, con margen amplio en cualquier tarjeta con 4-6 GB de VRAM, e incluso puede ejecutarse únicamente en CPU, dado el reducido tamaño del modelo.
-- Opciones de despliegue: el uso directo mediante `transformers` está indicado por las etiquetas del repositorio, pero requiere `trust_remote_code=True` debido a la etiqueta `custom_code`. No hay evidencia de soporte en vLLM, TGI, llama.cpp, Ollama u ONNX Runtime; la compatibilidad con estas herramientas dependería de si el código personalizado sigue una interfaz estándar de encoder-decoder, algo que no puede confirmarse con la información disponible.
-- Latencia y throughput estimados: no disponible. No se han publicado mediciones de velocidad ni de tokens por segundo.
+- VRAM estimada para inferencia en FP32: aproximadamente 0,85 GB para pesos (211 M x 4 bytes), mas overhead de activaciones y KV cache; en la practica, 1,5-2 GB.
+- VRAM estimada en FP16/BF16: aproximadamente 0,45 GB para pesos; 1-1,5 GB con overhead.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (GTX 1650, RTX 3050, T4). Para lotes grandes, A10G o L4.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas, e incluso en CPU para inferencia por frases.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True`; exportacion a ONNX o CTranslate2 posible pero no documentada; vLLM, TGI y llama.cpp no estan soportados de forma nativa por el tipo de arquitectura y el codigo personalizado.
+- Latencia y throughput estimados: no disponibles; al ser un modelo de 211 M de parametros, se espera un throughput alto en GPU (cientos de frases por segundo en lote), pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de información verificada sobre alternativas equivalentes en las fuentes consultadas. La tabla siguiente recoge únicamente referencias de la misma categoría funcional (traducción automática de lenguas con pocos recursos, incluida la familia índica), con los datos marcados explícitamente como no verificados en esta ficha.
-
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| nehaMe123/indictrans2-en-sat-v2-full | 211,8 M (verificado en safetensors) | No disponible | No confirmado; el nombre sugiere en → sat | No disponible | Hugging Face, 0 descargas |
-| Familia IndicTrans2 (destilado ~200 M) | Aproximadamente 200 M segun documentacion publica, no verificada aqui | No disponible en esta ficha | Multiples lenguas indias | No disponible en esta ficha | Hugging Face |
-| NLLB-200-distilled-600M | 600 M segun documentacion publica, no verificada aqui | No disponible en esta ficha | Hasta 200 lenguas, incluida `sat_Santal` | CC-BY-NC-4.0 segun documentacion publica, no verificada aqui | Hugging Face |
-| mBART-50 | 610 M segun documentacion publica, no verificada aqui | No disponible en esta ficha | 50 lenguas; cobertura del santali no confirmada | MIT segun documentacion publica, no verificada aqui | Hugging Face |
+| nehaMe123/indictrans2-en-sat-v2-full | 211 M | no disponible | en-sat (inferido) | no disponible | Hugging Face, 19 descargas |
+| ai4bharat/indictrans2-en-indic-dist-200M | ~200 M | no disponible | en a 11 lenguas indias (no santali) | MIT (familia IndicTrans2) | Hugging Face, ampliamente usado |
+| ai4bharat/indictrans2-en-indic-1B | ~1 B | no disponible | en a 11 lenguas indias (no santali) | MIT (familia IndicTrans2) | Hugging Face, ampliamente usado |
+| Helsinki-NLP/opus-mt-en-mul | ~77 M | no disponible | multilingue (sin santali garantizado) | CC-BY-4.0 | Hugging Face |
 
-La ventaja diferencial del modelo analizado sería su tamano reducido (una tercera parte de los modelos destilados mas habituales) y su especializacion en un unico par linguistico, lo que en teoria permite un despliegue mas barato si la calidad es suficiente. Esta hipotesis no puede contrastarse sin metricas publicadas.
+La comparativa es aproximada: los modelos oficiales de ai4bharat no cubren santali en sus variantes publicadas, por lo que este checkpoint cubre un par idiomatico que los modelos de referencia no ofrecen. La falta de licencia explicita es una desventaja clara frente a las alternativas oficiales.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: sin licencia explícita, no puede asumirse permiso para uso comercial. Cualquier despliegue en producción exige aclarar este punto con el autor del repositorio.
-- Model card vacía: la práctica totalidad de los campos (desarrollador, datos de entrenamiento, evaluación, procedencia de los pesos) están marcados como «More Information Needed», lo que impide auditar el modelo.
-- Riesgo de ejecución de código: la etiqueta `custom_code` implica que la carga requiere `trust_remote_code=True` y ejecuta código Python del repositorio. Debe revisarse el código antes de usarlo en entornos de producción o con datos sensibles.
-- Sin validación comunitaria: 0 descargas y 0 «me gusta» en el momento de la consulta. No hay evidencia de que el modelo haya sido probado por terceros.
-- Riesgo de alucinación y de omisión en traducción: en modelos de traducción automática de tamaño reducido son frecuentes las omisiones de contenido, las repeticiones y las invenciones en segmentos ambiguos, especialmente en pares de lenguas con pocos recursos como el santalí.
-- Sesgos potenciales: al no documentarse el corpus de entrenamiento, no puede evaluarse el sesgo de dominio, de registro ni de variedad dialectal del santalí (la lengua tiene variantes como el santalí de Odisha, Jharkhand o Bengala Occidental).
-- Limitación de contexto: se desconoce la longitud máxima de secuencia soportada, por lo que no puede garantizarse el comportamiento en documentos largos ni en segmentos que superen ese límite.
-- Traducción unidireccional probable: si el modelo está especializado en inglés → santalí, no debe esperarse un rendimiento equivalente en la dirección inversa.
-- Fecha de publicación anómala: los metadatos indican creación el 19 de septiembre de 2026, lo que sugiere un error de marca temporal o una fecha introducida manualmente; conviene no extraer conclusiones sobre la antigüedad o vigencia del modelo.
-- Ausencia de métricas: no existen datos de BLEU, chrF ni COMET, por lo que cualquier afirmación sobre su calidad respecto a alternativas carece de base empírica.
+- La model card es una plantilla autogenerada sin informacion sobre sesgos, datos de entrenamiento ni evaluacion; no hay garantia de calidad de traduccion.
+- Riesgo alto de alucinacion y de traducciones incorrectas en un par idiomatico con pocos recursos paralelos; se requiere revision humana en cualquier uso real.
+- Licencia no disponible: no se puede asumir uso comercial permitido. Contactar con el autor antes de cualquier despliegue en produccion.
+- Idiomas no declarados formalmente; el par en-sat se infiere del identificador y podria no coincidir con el comportamiento real del checkpoint.
+- El uso de `custom_code` implica ejecutar codigo Python del repositorio con `trust_remote_code=True`, lo que supone un riesgo de seguridad si no se audita el codigo.
+- Longitud de contexto desconocida; probablemente limitada (512 tokens en la familia IndicTrans2), inadecuada para documentos largos sin segmentacion previa.
+- Sin soporte documentado de tool calling, agentes ni instrucciones; no debe usarse como modelo conversacional.
+- Procedencia y linaje del checkpoint no verificados: no se confirma que derive del modelo oficial IndicTrans2 ni con que datos se ajusto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nehaMe123/indictrans2-en-sat-v2-full
-- Artículo citado en la etiqueta del repositorio (Lacoste et al., 2019, sobre estimación del impacto ambiental, incluido por defecto en la plantilla de Hugging Face): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ambiental de aprendizaje automático referenciada en la plantilla: https://mlco2.github.io/impact
-- Paper, repositorio de código, demo o blog del modelo: no disponible. La búsqueda web realizada no ha devuelto ningún resultado relacionado con este modelo.
+- Paper de referencia de la familia IndicTrans2 (ai4bharat): https://arxiv.org/abs/2305.16307
+- Repositorio IndicTrans2: https://github.com/AI4Bharat/IndicTrans2
+- Paper citado en la plantilla (impacto ambiental, Lacoste et al. 2019): https://arxiv.org/abs/1910.09700

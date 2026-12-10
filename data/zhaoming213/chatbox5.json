@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "fancyspring",
-      "url": "https://www.fancyspring.shop/",
-      "snippet": "fancyspring Fancyspring is an international B2C fast fashion e-commerce platform. The company mainly focuses on clothing, mainly …"
-    },
-    {
-      "title": "All Dresses - fancyspring",
-      "url": "https://www.fancyspring.shop/collections/all-dresses",
-      "snippet": "All Dresses - fancyspring ... fancyspring"
-    },
-    {
-      "title": "Best Selling Dress - fancyspring",
-      "url": "https://www.fancyspring.shop/collections/best-selling-dress",
-      "snippet": "Best Selling Dress - fancyspring ... fancyspring"
-    },
-    {
-      "title": "About fancyspring",
-      "url": "https://www.fancyspring.shop/pages/about-fancyspring1",
-      "snippet": "About Us The brand was founded in 2021, and since then Fancyspring has been dedicated to provide some of todays most exciting …"
-    },
-    {
-      "title": "Vintage style - fancyspring.shop",
-      "url": "https://www.fancyspring.shop/collections/vintage-style",
-      "snippet": "Vintage style - fancyspring.shop ... fancyspring"
-    }
-  ]
+  "sources": []
 }

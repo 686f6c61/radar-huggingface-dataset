@@ -2,103 +2,109 @@
 
 ## Resumen
 
-AynCoding-Qwen3-8B-Slim es un modelo de generación de texto derivado de Qwen/Qwen3-8B, publicado por el autor enver bajo el paraguas de la AynEngine Research Initiative y la Universidad de Prishtina. Se presenta como un motor de síntesis de software y razonamiento arquitectónico que combina la base de Qwen3-8B con una capa de ajuste orientada a lógica clásica árabe (mantiq), lexicografía de raíces morfológicas (ishtiqaq) y un esquema de aceleración denominado H-MoE (Hierarchical Symbolic-Neural MoE).
+AynCoding-Qwen3-8B-Slim es un modelo de generación de texto orientado a síntesis de código y razonamiento arquitectónico, desarrollado por el autor "enver" en el marco de la AynEngine Research Initiative junto con la Universidad de Prishtina. Se construye sobre Qwen/Qwen3-8B mediante un proceso declarado de purga de conocimiento (unlearning) y recorte de capas, dando como resultado un artefacto GGUF de aproximadamente 2,8 GB (repo de 3,5 GB) que el autor describe como motor de síntesis de software "soberano".
 
-El modelo se distribuye como un GGUF de aproximadamente 2,8 GB (repo de 3,5 GB), resultado de un proceso declarado de "purga de conocimiento" y poda por capas sobre el modelo base, con el objetivo de eliminar patrones de código considerados ilógicos (identificadores vagos, dependencias circulares, bucles infinitos, excepciones silenciadas). Según la model card, incorpora un bloque de razonamiento de tipo cadena de pensamiento epistémico antes de generar código, y emplea decodificación especulativa con un borrador de 1,5B frente a un refinador de 8B.
+La propuesta diferencial es la combinación de tres elementos: una alineación declarada con la lógica clásica árabe (Mantiq) y la lexicografía de raíces morfológicas (Ishtiqaq), un mecanismo denominado H-MoE (Hierarchical Symbolic-Neural MoE) que combina un borrador especulativo de 1,5B con refinamiento selectivo del modelo de 8B, y un bloque de razonamiento en cadena de pensamiento previo a la generación de código. El autor publica cifras notables en HumanEval (95,0% Pass@1) y HumanEval+ (89,2%), aunque marcadas como no verificadas de forma independiente.
 
-Es relevante ahora por su propuesta poco habitual de aplicar marcos de lógica clásica y epistemología árabe como criterios de alineación y desaprendizaje en un modelo de código, así como por sus cifras declaradas de rendimiento en HumanEval y HumanEval+, que el autor sitúa muy por encima del Qwen3-8B base. No obstante, estas cifras están marcadas como no verificadas en el model-index y proceden únicamente del autor.
+El modelo está pensado para desarrolladores e investigadores interesados en generación de código con validación sintáctica estricta y en razonamiento multilingüe inglés-árabe. Su licencia es académica y no comercial, lo que limita su adopción en producción sin autorización expresa de los autores.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen3-8B, con poda por capas y esquema declarado H-MoE (borrador especulativo 1,5B + refinador 8B) |
-| Parametros totales | 8B (modelo base); el artefacto GGUF distribuido ocupa 2,8 GB |
-| Parametros activos | no disponible (no se detalla el reparto entre borrador y refinador más allá de "1.5B+8B-Slim") |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (cuantización concreta no especificada) |
-| Idiomas soportados | en, ar |
-| Licencia | aynengine-uni-prishtina-academic (licencia académica propia, uso comercial restringido) |
+| Arquitectura | Transformer derivado de Qwen3-8B con recorte de capas (slim) y mecanismo declarado H-MoE (borrador especulativo 1,5B + refinamiento 8B) |
+| Parámetros totales | 8B (modelo base); el componente borrador se declara de 1,5B; el total efectivo del conjunto H-MoE no está especificado con precisión |
+| Parámetros activos | No disponible (el autor describe gating simbólico-determinista, pero no publica el reparto exacto de parámetros activos) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | GGUF (el repo distribuye un artefacto GGUF de ~2,8 GB); no se detallan otros niveles de cuantización |
+| Idiomas soportados | Inglés (en) y árabe (ar) |
+| Licencia | aynengine-uni-prishtina-academic (académica, no comercial, con atribución obligatoria) |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura parte de Qwen3-8B y aplica, según la model card, una poda estructural por capas y un proceso de desaprendizaje ("knowledge purge") destinado a eliminar hábitos del preentrenamiento considerados anti-patrones de ingeniería: nombres de identificadores vagos, órdenes de bloqueo circulares, recursión infinita, contradicciones de estado y supresión silenciosa de errores. Cada anti-patrón se asocia a una autoridad de la lógica o la filología árabe clásica (Al-Ghazali, Fakhr al-Din al-Razi, Al-Zamakhshari, Al-Raghib) y a un invariante formal que se impone al modelo.
+El modelo parte de Qwen3-8B, un transformer denso, y aplica un proceso que el autor denomina "knowledge-purged, layer-sliced": eliminación de capas y purga de patrones de código considerados anti-patrones (nombres de variables vagos, dependencias circulares, bucles infinitos, excepciones silenciadas, código simulado). Esta purga se presenta como un ejercicio de unlearning guiado por principios de la lógica clásica árabe (Al-Ghazali, Al-Razi, Al-Zamakhshari), con invariantes como "Daf al-Dawr" (prohibición de ciclos) o "Daf al-Tasalsul" (límites finitos de iteración).
 
-El esquema H-MoE descrito combina un modelo borrador de 1,5B que genera sintaxis de alta frecuencia a 60-70 tokens/s, una compuerta de lógica determinista que evalúa el AST y cinco "pilares clásicos" en aproximadamente 0,01 s, y un refinador de 8B que se invoca solo cuando es necesario para parchear nodos lógicos complejos. La model card menciona además innovaciones como una tokenización "BPE-Free Farāhīdian/Sībawayhian" y mecanismos denominados RootAttention e Ishtiqāq-Attention, si bien no se aportan detalles técnicos, número de tokens de entrenamiento ni composición del dataset. Tampoco se especifica si hubo RLHF o DPO.
+Sobre esa base se superpone el mecanismo H-MoE, que no es un MoE clásico con expertos entrenados de forma conjunta, sino una composición en tiempo de inferencia: un modelo borrador de 1,5B genera sintaxis de alta frecuencia a 60-70 tokens/s, un gate determinista evalúa el AST y cinco "pilares clásicos" en aproximadamente 0,01 s, y el modelo de 8B se invoca solo para parchear nodos lógicos complejos. El autor reporta una aceleración de latencia de 27,3x en CPU frente al baseline. No se detallan el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; la model card menciona un bloque de razonamiento previo a la generación de código, pero no especifica el proceso de alineación.
 
 ## Capacidades
 
-- Generación de código con un bloque previo de razonamiento epistémico (etiquetas think) antes de la síntesis.
-- Razonamiento lógico y verificación de invariantes formales (ausencia de ciclos, terminación de bucles, manejo explícito de errores).
-- Razonamiento matemático (GSM8k) y seguimiento de instrucciones (IFEval) según los benchmarks declarados.
-- Capacidades multilingües limitadas a inglés y árabe, con énfasis declarado en lógica y morfología árabe clásica.
-- Decodificación especulativa integrada mediante el par borrador/refinador del esquema H-MoE.
-- Soporte de tool calling / function calling: no disponible (no se menciona en la información proporcionada).
-- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad declarada explícita, aunque el modo de cadena de pensamiento sugiere razonamiento multi-paso.
-- Capacidades de visión o audio: no disponibles.
+- Generación de código en inglés con validación sintáctica estricta declarada (AST, 100% de pass estricto en la muestra de 40 casos reportada).
+- Razonamiento en cadena de pensamiento previo a la generación, con etiquetas think según la model card.
+- Razonamiento lógico clásico y multilingüe, con soporte específico de árabe (evaluado en OALL/arabic_mmlu).
+- Razonamiento matemático (GSM8k reportado al 81,4%).
+- Seguimiento de instrucciones (IFEval, 76,2% en prompt-level strict accuracy).
+- Decodificación especulativa mediante el borrador de 1,5B integrado en el esquema H-MoE.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente multi-paso: no disponible en la información proporcionada.
+- Visión y audio: no soportados.
 
 ## Casos de uso
 
-- Generación de código en producción con verificación sintáctica: el modelo declara una validación estricta de AST del 100% en su conjunto de prueba, lo que lo hace adecuado para pipelines donde el código generado debe compilar antes de pasar a revisión.
-- Revisión de código orientada a anti-patrones: puede emplearse para detectar identificadores vagos, dependencias circulares o excepciones silenciadas en repositorios existentes, aplicando los invariantes que el autor declara haber internalizado.
-- Refactorización de sistemas concurrentes: su énfasis en órdenes de bloqueo acíclicos y presupuestos finitos de iteración lo orienta a tareas de rediseño de bloqueos y colas.
-- Asistencia a investigación en lógica y epistemología árabe: el ajuste hacia mantiq e ishtiqaq permite explorar correspondencias entre terminología lógica clásica y conceptos de ingeniería de software.
-- Evaluación comparativa de técnicas de desaprendizaje: útil como caso de estudio académico sobre poda de conocimiento y alineación mediante invariantes simbólicos.
-- Despliegue local ligero: al distribuirse como GGUF de 2,8 GB, puede ejecutarse en estaciones de trabajo sin GPU dedicada, según la latencia de 13 s en CPU declarada por el autor.
-- Docencia de ingeniería de software: puede usarse para ilustrar buenas prácticas de nomenclatura, manejo de errores y estructura de dependencias con ejemplos generados y razonados paso a paso.
+- Generación de código en producción con validación sintáctica: el modelo está diseñado para emitir código que pase un AST estricto, lo que lo hace adecuado para pipelines donde el código generado se valida automáticamente antes de fusionarse.
+- Revisión de código con criterios de calidad estructural: sus invariantes declaradas (prohibición de ciclos, límites de iteración, ausencia de excepciones silenciadas) permiten usarlo como revisor que detecta anti-patrones concretos en un diff.
+- Razonamiento lógico y formalización: útil para tareas de lógica simbólica, verificación de invariantes y traducción de especificaciones a código con precondiciones explícitas.
+- Atención a desarrolladores en árabe e inglés: el soporte declarado de árabe y su evaluación en OALL lo hacen apto para asistentes de programación bilingües en esos dos idiomas.
+- Despliegue en CPU y entornos con recursos limitados: el artefacto GGUF de ~2,8 GB y el esquema de borrador especulativo permiten inferencia local sin GPU dedicada, con latencias declaradas de 13 s por completación en CPU.
+- Investigación académica en unlearning y poda de conocimiento: el modelo sirve como caso de estudio de purga de patrones y de composición especulativa simbólico-neural.
+- Prototipado de asistentes de código en local con Ollama: la model card incluye un comando directo de ejecución, lo que facilita la experimentación rápida.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index y la model card. El model-index los marca como no verificados en la información de Hugging Face, aunque la model card los presenta como verificados; se reproducen tal cual.
+Datos declarados por el autor en la model card (marcados como verificados en el model-index, pero sin verificación independiente disponible):
 
-| Benchmark | Metrica | AynCoding-Qwen3-8B-Slim | Qwen3-8B base (según autor) |
-|---|---|---|---|
-| OpenAI HumanEval | Pass@1 | 95,0% (155/164) | 71,3% |
-| EvalPlus HumanEval+ | Pass@1 | 89,2% | 64,8% |
-| OALL (Arabic MMLU) | Accuracy | 79,4% | no disponible |
-| CoT Reasoning Leaderboard | Accuracy | 83,1% | no disponible |
-| IFEval | Prompt Strict Accuracy | 76,2% | no disponible |
-| GSM8k | Accuracy | 81,4% | no disponible |
-| Arabic & Multilingual Logic (conjunto propio, 27 ítems) | Accuracy | 92,6% (25/27) | 68,2% |
-| Classical Logic Invariants (conjunto propio) | Purity Score | 98,4% | 41,2% |
-| AST Syntactic Validation (40 ítems) | Strict Pass | 100,0% (40/40) | 78,5% |
-| Inferencia en CPU | Tiempo hasta completar | 13,0 s | 355,0 s (27,3x más rápido) |
+| Benchmark | Métrica | AynCoding H-MoE | Qwen3-8B baseline (según autor) | Mejora declarada |
+|---|---|---|---|---|
+| OpenAI HumanEval | Pass@1 | 95,0% (155/164) | 71,3% | +23,7% |
+| EvalPlus HumanEval+ | Pass@1 | 89,2% | 64,8% | +24,4% |
+| Arabic & Multilingual Logic | Accuracy | 92,6% (25/27) | 68,2% | +24,4% |
+| Classical Logic Invariants | Purity Score | 98,4% | 41,2% | +57,2% |
+| AST Syntactic Validation | Strict Pass | 100,0% (40/40) | 78,5% | +21,5% |
+| Inferencia en CPU | Tiempo hasta completación | 13,0 s | 355,0 s | 27,3x |
+| OALL/arabic_mmlu | Accuracy | 79,4% | No disponible | No disponible |
+| CoT Reasoning Leaderboard | Accuracy | 83,1% | No disponible | No disponible |
+| IFEval | Prompt strict accuracy | 76,2% | No disponible | No disponible |
+| GSM8k | Accuracy | 81,4% | No disponible | No disponible |
+
+Advertencia: las cifras de HumanEval y HumanEval+ superan ampliamente los valores típicos publicados para Qwen3-8B en la literatura, y la muestra de validación sintáctica es de solo 40 casos. No se han publicado resultados de benchmarks verificados de forma independiente en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al ser un GGUF de 2,8 GB, la inferencia completa cabe en menos de 4 GB de memoria, aunque el esquema H-MoE con borrador de 1,5B y refinador de 8B puede requerir más si se cargan ambos simultáneamente; no se detalla el reparto exacto.
-- GPU recomendadas: no disponible en la información proporcionada; por tamaño, cualquier GPU consumer con 8 GB o más (RTX 3060, 4060, 4090) debería poder ejecutarlo en cuantización GGUF.
-- Cabe en GPU consumer: sí, previsiblemente en modelos con 6-8 GB de VRAM o más, dado el tamaño del artefacto.
-- Opciones de despliegue: Ollama (la model card incluye `ollama run ayncoding-qwen3-8b-slim`), llama.cpp por el formato GGUF y la CLI propia AynEngine (`core/cli.py`). vLLM y TGI no se mencionan y su compatibilidad con este GGUF no está confirmada.
-- Latencia y throughput: el autor declara 60-70 tokens/s en el borrador especulativo de 1,5B y 13 s de tiempo hasta completar en CPU para el tier H-MoE, frente a 355 s del baseline. Son cifras del autor, no verificadas de forma independiente.
+- VRAM estimada: no aplica en el modo principal, ya que el artefacto distribuido es un GGUF de ~2,8 GB pensado para CPU; en GPU, una cuantización de ese tamaño requiere aproximadamente 4-6 GB de VRAM.
+- GPU recomendadas: no especificadas por el autor. Por tamaño, una RTX 3060 de 12 GB o superior sería suficiente para el artefacto GGUF; para el modelo base Qwen3-8B en precisión completa se necesitarían 16-24 GB (RTX 4090, A100, H100).
+- Cabe en GPU de consumo: sí, el artefacto GGUF de ~2,8 GB cabe en cualquier GPU con 8 GB o más, y en CPU.
+- Opciones de despliegue: Ollama (comando documentado en la model card), llama.cpp para GGUF, y el CLI propio AynEngine (core/cli.py). vLLM y TGI no están documentados para este artefacto.
+- Latencia y throughput: el autor reporta 13,0 s por completación en CPU con el esquema H-MoE y 60-70 tokens/s para el borrador de 1,5B. No hay datos de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | HumanEval Pass@1 | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | HumanEval | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AynCoding-Qwen3-8B-Slim | 8B (GGUF 2,8 GB) | no disponible | 95,0% (declarado) | Académica propia (uso comercial restringido) | Hugging Face, 147 descargas |
-| Qwen3-8B (base) | 8B | no disponible en esta ficha | 71,3% (según el autor de esta ficha) | Apache 2.0 (según el modelo base original) | Hugging Face, ampliamente disponible |
-| CodeQwen1.5-7B | 7B | 64K (según su model card) | no disponible en esta ficha | Apache 2.0 | Hugging Face |
+| AynCoding-Qwen3-8B-Slim | 8B (base) + borrador 1,5B | No disponible | 95,0% (declarado, no verificado) | Académica no comercial | GGUF en Hugging Face |
+| Qwen3-8B | 8B | 32K (según especificación de Qwen3) | 71,3% (según el autor de esta ficha) | Apache 2.0 | Pesos completos en Hugging Face |
+| Qwen2.5-Coder-7B | 7B | 32K | Valores no disponibles en esta información | Apache 2.0 | Pesos completos y GGUF |
+| DeepSeek-Coder-V2-Lite | 16B MoE (2,4B activos) | 128K | Valores no disponibles en esta información | Licencia propia permisiva con restricciones | Pesos completos |
 
-La comparación con CodeQwen1.5-7B se incluye por categoría (modelo de código de ~7-8B), pero no se dispone de sus resultados de HumanEval en la información proporcionada, por lo que no se puede contrastar el 95,0% declarado. La licencia académica propia es la diferencia más relevante frente a las alternativas de código abierto con licencia permisiva.
+La comparativa directa es difícil porque el autor no publica el contexto ni el detalle del H-MoE. Frente a Qwen3-8B, la diferencia principal es la licencia (académica frente a Apache 2.0) y el formato (solo GGUF frente a pesos completos).
 
 ## Limitaciones y advertencias
 
-- Los benchmarks están declarados por el autor y no han sido verificados de forma independiente; el propio model-index de Hugging Face los marca como no verificados, mientras que la model card afirma lo contrario. Trátalos con cautela.
-- Varios conjuntos de evaluación (Arabic & Multilingual Logic, Classical Logic Invariants, AST Syntactic Validation) son propios del autor y de tamaño muy reducido (27 y 40 ítems), lo que limita su significación estadística.
-- La licencia aynengine-uni-prishtina-academic restringe el uso a fines académicos, educativos y de investigación no comercial, con atribución obligatoria; cualquier explotación comercial requiere autorización escrita de los autores y de la Universidad de Prishtina.
-- Solo se declaran inglés y árabe; no hay soporte documentado de castellano ni de otros idiomas.
-- No se especifica la longitud de contexto, lo que dificulta planificar su uso en tareas de contexto largo.
-- El proceso de "purga de conocimiento" y poda por capas puede haber degradado capacidades generales del Qwen3-8B original que no se evalúan en los benchmarks presentados.
-- Riesgo de alucinación: no evaluado en la información disponible; como todo modelo generativo, puede producir APIs o firmas de funciones inexistentes.
-- La terminología de la model card (H-MoE, RootAttention, tokenización Farāhīdian) no está respaldada por documentación técnica ni por un paper, lo que dificulta reproducir o auditar el entrenamiento.
-- El número de descargas (147) y de likes (0) es bajo, lo que sugiere escasa validación por parte de la comunidad.
+- Licencia no comercial: cualquier explotación comercial, sublicencia o integración en servicios cloud propietarios requiere autorización escrita de los autores y de la Universidad de Prishtina.
+- Benchmarks no verificados de forma independiente: las cifras de HumanEval (95,0%) y HumanEval+ (89,2%) son muy superiores a las publicadas para Qwen3-8B y deben tratarse con cautela; la validación sintáctica se basa en 40 casos.
+- Idiomas limitados a inglés y árabe: no hay soporte declarado de castellano ni de otros idiomas.
+- Longitud de contexto no documentada: no se puede planificar su uso en tareas de contexto largo sin medición propia.
+- Riesgo de alucinación: como todo modelo generativo, puede producir APIs inexistentes o dependencias ficticias; la validación AST reduce errores sintácticos pero no errores semánticos.
+- Sesgos: no se documentan evaluaciones de sesgo; la alineación con marcos lógicos clásicos árabes puede introducir sesgos culturales y estilísticos en la generación.
+- Ambigüedad arquitectónica: el término MoE se usa para una composición especulativa en inferencia, no para un MoE entrenado; el número de parámetros activos no está publicado.
+- Madurez: el repo tiene 620 descargas y 0 likes, lo que sugiere poca validación por parte de la comunidad.
+- Dependencia de un CLI propietario (AynEngine) para algunas funciones documentadas, lo que puede dificultar la integración en stacks estándar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/enver/ayncoding-qwen3-8b-slim
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- Licencia: https://huggingface.co/enver/ayncoding-qwen3-8b-slim/blob/main/LICENSE
-- Repositorio de AynEngine (referenciado en la model card como `core/cli.py`): no disponible como URL en la información proporcionada
-- Paper o blog técnico del autor: no disponible en la información proporcionada
+- Licencia completa: https://huggingface.co/enver/ayncoding-qwen3-8b-slim/blob/main/LICENSE
+- Repositorio de referencia para HumanEval+: https://github.com/evalplus/evalplus
+- Open Arabic LLM Leaderboard: https://huggingface.co/spaces/OALL/Open-Arabic-LLM-Leaderboard
+- Documentación de Ollama: https://ollama.com
+- No se han encontrado papers, blogs ni demos adicionales en la información disponible.

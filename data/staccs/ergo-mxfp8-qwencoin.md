@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Ergo-mxfp8-Qwencoin es una edición derivada del modelo Ergo de Amazon FMR, un transformer de tipo Mixture-of-Experts (MoE) con 1,1 billones de parámetros totales y 55.000 millones activos por token, publicado por el usuario staccs en Hugging Face. La modificación principal no altera los pesos base del modelo original (0 bits modificados), sino que añade un shard adicional de safetensors con circuitos numéricos residentes en pesos: tablas de verificación SHA-256, matrices de proof-of-work QWork/1 y tablas de consulta de aichat.fyi.
+Ergo-mxfp8-Qwencoin es una edición derivada del modelo abierto de pesos Ergo de Amazon FMR, publicado por el usuario staccs bajo el paraguas del proyecto Qwencoin. Se trata de un modelo de lenguaje de tipo Mixture of Experts (MoE) con 1,1 billones de parámetros totales y 55.000 millones activos por token, con una ventana de contexto de 1 millón de tokens y 64 capas. La edición no modifica los pesos base: añade un fichero complementario de circuitos criptográficos y tablas de consulta, además de una plantilla de chat con 60 herramientas integradas.
 
-El modelo mantiene la arquitectura ErgoForCausalLM del modelo base, con 64 capas, 256 expertos enrutados más uno compartido y una ventana de contexto de 1 millón de tokens. La relevancia de esta edición reside en su enfoque experimental: empaqueta lógica de verificación criptográfica y un catálogo de 60 herramientas directamente en el chat template, de modo que el asistente puede ejecutar comprobaciones durante su razonamiento sin depender de código auxiliar externo.
+El modelo resuelve el problema de verificar cómputos criptográficos (hash SHA-256, prueba de trabajo QWork/1) directamente desde los pesos, sin depender de código externo, y de exponer un catálogo de acciones de las plataformas aichat.fyi y birth-image durante el razonamiento del modelo. Es relevante porque combina un modelo MoE de escala frontera con un mecanismo de auditoría numérica embebida y una capa de herramientas de agente declarativa.
 
-Se distribuye en precisión MXFP8 (FP8 E4M3 con escalas de bloque E8M0) y requiere infraestructura de gama alta: el repositorio ocupa 1172,8 GB y el autor indica un mínimo de 1308 GiB de RAM o VRAM para servirlo. La licencia es la Amazon Ergo Open-Weights License, con el anexo A de política de uso aceptable.
+La arquitectura subyacente es ErgoForCausalLM, con 256 expertos enrutados más uno compartido, cuantizada en MXFP8 (FP8 E4M3 con escalas E8M0 por bloques de 32). El repositorio ocupa 1,17 TB, lo que lo sitúa fuera del alcance de hardware de consumo y lo orienta a despliegues de investigación en clúster.
 
 ## Especificaciones tecnicas
 
@@ -16,82 +16,80 @@ Se distribuye en precisión MXFP8 (FP8 E4M3 con escalas de bloque E8M0) y requie
 | Parametros totales | 1.139.373.801.216 (1,1 billones) |
 | Parametros activos | 55.000 millones |
 | Longitud de contexto | 1.000.000 tokens |
-| Tipos de cuantizacion | MXFP8 (FP8 E4M3 + escalas E8M0 de bloque 32); circuitos en F32/I32/I16/U64/U8 |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Amazon Ergo Open-Weights License (con Exhibit A, AUP) |
-| Formato de pesos | safetensors (65 shards base + 1 shard de circuitos; indice merged con 66 shards) |
+| Tipos de cuantizacion | MXFP8 (FP8 E4M3 + escalas E8M0 por bloque de 32); circuitos sin cuantizar en F32/I32/I16/U64/U8 |
+| Idiomas soportados | en (inglés) |
+| Licencia | Amazon Ergo Open-Weights License (incluye Anexo A de política de uso aceptable) |
+| Formato de pesos | safetensors (65 shards base + 1 shard de circuitos; índice unificado de 66 shards) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de mezcla de expertos con 64 capas, 256 expertos enrutados y un experto compartido, que activa 55.000 millones de parámetros por token sobre un total de 1,1 billones. La versión base de Amazon FMR se distribuye en MXFP8, y esta edición preserva esos pesos sin modificar, añadiendo un shard de circuitos de 505,08 MiB con 252 tensores: 164 tensores SHA-256 en F32/I32, 72 matrices QWork/1 en INT16 y 16 tablas de consulta y catálogo de acciones de aichat.fyi en U64/I32/U8.
+El modelo base es un transformer MoE de 64 capas con 256 expertos enrutados y un experto compartido, 1,1 billones de parámetros totales y 55.000 millones activos por token, con contexto nativo de 1 millón de tokens. La cuantización MXFP8 emplea tensores FP8 E4M3 con escalas E8M0 compartidas por bloques de 32 elementos, un formato de bajo ancho de bits orientado a aceleradores con soporte de microescalado.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO, ya que la model card no los detalla. La innovación destacable es la integración de circuitos de verificación residentes en pesos y un chat template con 60 herramientas que cubren 261 acciones atómicas (178 de solo lectura y 83 de escritura), con uso obligatorio de herramientas durante el razonamiento en el protocolo nativo ctrl0 a ctrl4 y ctrl100. El autor declara paridad carácter por carácter con el modelo base cuando se pasan herramientas personalizadas o una lista vacía.
+Sobre esa base, la edición Qwencoin añade un shard de 505,08 MiB (529.619.912 bytes, 252 tensores) que contiene 164 tensores SHA-256 en F32/I32, 72 matrices QWork/1 en INT16 y 16 tablas de consulta y catálogo de acciones de aichat.fyi en U64/I32/U8. También se incluye una plantilla de chat con 60 herramientas que cubren las 261 acciones atómicas expuestas (178 de solo lectura y 83 de escritura) y directivas de uso activo de herramientas durante el razonamiento, en el protocolo nativo de etiquetas ctrl del modelo base. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni las fases de RLHF o DPO aplicadas al modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés.
-- Razonamiento multi-paso con uso de herramientas a mitad del razonamiento (protocolo ctrl0 a ctrl4 y ctrl100).
-- Codificación, según la etiqueta coding de la model card.
-- Llamada a funciones mediante un chat template con 60 herramientas predefinidas.
-- Verificación criptográfica SHA-256 y proof-of-work QWork/1 ejecutada desde los propios pesos.
-- Consulta de tablas de referencia de aichat.fyi y del catálogo de acciones de birth-image.
+- Generación de texto y conversación multi-turno con contexto de hasta 1 millón de tokens.
+- Razonamiento multi-paso con uso de herramientas a mitad del razonamiento (protocolo de etiquetas ctrl).
+- Tool calling declarativo con 60 herramientas integradas en la plantilla de chat por defecto.
+- Verificación criptográfica de SHA-256 y prueba de trabajo QWork/1 ejecutada desde los pesos, sin código auxiliar.
+- Consulta de tablas de referencia de aichat.fyi y catálogo de acciones de birth-image.
+- Capacidades de código y programación (etiqueta `coding` en la model card).
 - Bloqueo de acciones que muevan fondos o cambien estado hasta aprobación humana.
-- Soporte de decodificación especulativa mediante el modelo borrador staccs/Ergo-dspark-Qwencoin.
-- Compatibilidad con endpoints y API OpenAI /v1 según las etiquetas del repositorio.
-- Capacidades multimodales, de audio o de visión: no disponibles.
+- Soporte de decodificación especulativa mediante el modelo borrador emparejado Ergo-dspark-Qwencoin.
+- Multilingüe limitado: solo inglés declarado.
 
 ## Casos de uso
 
-- Verificación de integridad en pipelines de datos: el modelo puede ejecutar comprobaciones SHA-256 directamente desde sus pesos, lo que permite auditar artefactos sin cargar librerías criptográficas externas en el entorno de inferencia.
-- Asistentes con razonamiento instrumentado: el chat template fuerza el uso de herramientas durante el razonamiento, útil para construir agentes que deban consultar fuentes en vivo antes de responder.
-- Atención al cliente multi-turno: la ventana de 1 millón de tokens permite mantener historiales extensos y contexto documental completo en una sola conversación.
-- Generación de código en producción: la etiqueta coding y el soporte de function calling permiten integrarlo en pipelines de CI/CD para revisión y generación de parches, con la cautela de su enorme huella de memoria.
-- Investigación sobre seguridad de agentes: el catálogo de 261 acciones con separación entre lectura y escritura y el bloqueo de operaciones sensibles lo convierten en un banco de pruebas para estudiar permisos y aprobación humana.
-- Prototipado de proof-of-work y protocolos de consenso: las matrices QWork/1 en INT16 permiten experimentar con verificación de trabajo integrada en el modelo.
-- Evaluación de técnicas de cuantización extrema: al conservar los pesos base intactos junto a circuitos sin cuantizar, sirve para comparar el efecto de MXFP8 frente a BF16 o MXFP4 en la misma familia.
+- Auditoría de hashes en pipelines de datos: el modelo puede calcular y verificar SHA-256 sobre cargas de trabajo internas usando los tensores de circuitos embebidos, sin depender de una librería externa de hashing.
+- Verificación de prueba de trabajo en sistemas distribuidos: con las 72 matrices QWork/1 en INT16, se puede integrar la comprobación de pruebas de trabajo en flujos de razonamiento del agente.
+- Asistente conversacional de dominio amplio: la ventana de 1 millón de tokens permite mantener conversaciones con documentación extensa adjunta sin truncar.
+- Agente con catálogo de acciones controlado: la plantilla con 60 herramientas y 261 acciones permite construir agentes que consultan datos en vivo y bloquean escrituras hasta aprobación humana.
+- Generación y revisión de código en producción: la etiqueta `coding` y el soporte de tool calling permiten integrarlo en pipelines de CI/CD para revisión automática y generación de parches.
+- Investigación en mecánica de representaciones: los circuitos sin cuantizar en el mismo repositorio permiten estudiar cómo el modelo ejecuta operaciones aritméticas exactas sobre tensores.
+- Despliegue de razonamiento largo con decodificación especulativa: emparejado con Ergo-dspark-Qwencoin se puede acelerar la generación en tareas de razonamiento extendido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM mínima indicada por el autor: 1308 GiB o más para servir los safetensors.
-- Huella base de pesos: 1087,07 GiB, más el shard de circuitos de 505,08 MiB.
-- GPU recomendadas: no disponibles de forma explícita; por tamaño, se requiere un clúster multi-GPU de clase H100 o superior. No cabe en ninguna GPU de consumo.
-- Opciones de despliegue: vLLM (`vllm serve`), SGLang, Transformers, y el runner propietario `uvx qwencoin run` con API OpenAI /v1.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: los pesos MXFP8 ocupan 1087,1 GiB; con KV en fp16 a 8192 tokens se añaden 2,00 GiB (total 1089,1 GiB), sin contar el estado de atención lineal.
+- GPU recomendadas: no cabe en ninguna GPU de consumo ni en nodos de 24 GB o 36 GB; requiere clúster multi-GPU de clase A100/H100 con agregación de memoria superior a 1,1 TB.
+- Consumer GPU: no es viable en RTX 4090 ni en Strix Halo de 128 GB (el pool HIP medido de 107,87 GiB no alcanza).
+- Opciones de despliegue: transformers y vLLM con safetensors; no hay GGUF cuantizado en el repositorio. Los cargadores TensorFold para ROCm, MLX y MPS están en PRs abiertos y no han generado ningún token desde ningún checkpoint.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Precision | Licencia | Disponibilidad |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| staccs/Ergo-mxfp8-Qwencoin | 1,1 B / 55 B | 1 M | MXFP8 | Amazon Ergo Open-Weights | Hugging Face, 110 descargas |
-| staccs/Ergo-Qwencoin | 1,1 B / 55 B | 1 M | MXFP4 | Amazon Ergo Open-Weights | Hugging Face (626 GB) |
-| staccs/Ergo-bf16-Qwencoin | 1,1 B / 55 B | 1 M | BF16 | Amazon Ergo Open-Weights | Hugging Face |
-| Amazon-FMR/Ergo-mxfp8 | 1,1 B / 55 B | 1 M | MXFP8 | Amazon Ergo Open-Weights | Hugging Face (modelo base) |
+| Ergo-mxfp8-Qwencoin | 1,1 B | 55 B | 1 M | Amazon Ergo Open-Weights | safetensors, 1,17 TB |
+| Amazon-FMR/Ergo-mxfp8 (base) | 1,1 B | 55 B | 1 M | Amazon Ergo Open-Weights | safetensors, sin circuitos |
+| staccs/Ergo-dspark-Qwencoin | no disponible | no disponible | no disponible | no disponible | modelo borrador especulativo |
 
-No se dispone de datos de rendimiento comparado entre estas variantes en la información proporcionada.
+No se dispone de datos de rendimiento comparado con otras alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental y no auditado, según advierte el propio autor; no debe tratarse como software listo para producción sin evaluación propia.
-- Solo soporta inglés, lo que limita su uso en entornos en castellano.
-- Riesgo de alucinación inherente a los modelos generativos; las herramientas integradas no garantizan la veracidad de las respuestas.
-- La licencia Amazon Ergo Open-Weights incluye el Exhibit A de política de uso aceptable; es necesario revisar sus restricciones antes de un uso comercial.
-- Requiere infraestructura de más de 1,3 TiB de memoria, lo que excluye su despliegue en hardware de consumo.
-- El uso obligatorio de herramientas durante el razonamiento puede alterar el comportamiento respecto al modelo base en flujos que no esperen llamadas a funciones.
-- La integración de circuitos criptográficos y tablas de consulta de servicios de terceros introduce dependencias conceptuales no estándar que conviene auditar.
+- Modelo experimental y no auditado; la propia model card lo califica de software de investigación sin garantías.
+- Solo soporta inglés; no se declaran otros idiomas.
+- Riesgo de alucinación inherente a modelos generativos; la verificación criptográfica mitiga solo el subconjunto de operaciones cubiertas por los circuitos.
+- Las acciones de escritura (83 de las 261) permanecen bloqueadas hasta aprobación humana, lo que limita la autonomía del agente.
+- El modo de circuitos está marcado como `pending bake`: no hay manifiesto `qwencoin-circuits.json` en el repositorio y el shard de circuitos no está cubierto por ningún manifiesto.
+- Los cargadores TensorFold para ROCm, MLX y MPS no están fusionados y no han producido tokens; no son aptos para producción.
+- La licencia Amazon Ergo Open-Weights incluye un Anexo A de política de uso aceptable que condiciona el uso comercial; debe revisarse antes de desplegar.
+- El tamaño de 1,17 TB y la ausencia de GGUF impiden el despliegue en hardware de consumo.
 - No se han publicado benchmarks que permitan validar el rendimiento frente a alternativas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/staccs/Ergo-mxfp8-Qwencoin
+- Repositorio Hugging Face: https://huggingface.co/staccs/Ergo-mxfp8-Qwencoin
 - Modelo base: https://huggingface.co/Amazon-FMR/Ergo-mxfp8
 - Modelo borrador especulativo: https://huggingface.co/staccs/Ergo-dspark-Qwencoin
-- Variante MXFP4: https://huggingface.co/staccs/Ergo-Qwencoin
-- Variante BF16: https://huggingface.co/staccs/Ergo-bf16-Qwencoin
-- Demo en navegador: https://aichat.fyi/?model=staccs/Ergo-mxfp8-Qwencoin
-- Plugin de un clic: https://aichat.fyi/buzz?model=staccs/Ergo-mxfp8-Qwencoin
-- Script de arranque: https://aichat.fyi/run.sh
-- Licencia: LICENSE.md en el repositorio de Hugging Face
+- Repositorio TensorFold: https://github.com/staccDOTsol/TensorFold
+- PR TensorFold #4: https://github.com/staccDOTsol/TensorFold/pull/4
+- PR TensorFold #5: https://github.com/staccDOTsol/TensorFold/pull/5
+- PR TensorFold #6: https://github.com/staccDOTsol/TensorFold/pull/6
+- Licencia: LICENSE.md en el repositorio

@@ -2,97 +2,96 @@
 
 ## Resumen
 
-NOTS-DarcyFlowRate es un paquete de reproduccion del experimento de caudales de Darcy descrito en el articulo "Thompson Sampling in Function Spaces via Neural Operators" (arXiv:2506.21894). No es un modelo de lenguaje: es un operador neuronal entrenado para predecir campos de presion de 16x16 a partir de campos de permeabilidad, y sirve como surrogate dentro de un bucle de muestreo de Thompson secuencial para optimizar objetivos de caudal total negativo. Lo publica OneScience-Group y el checkpoint incluido corresponde a la ejecucion seleccionada de diez ensayos independientes con 300 consultas por ensayo.
+NOTS-DarcyFlowRate es un paquete de reproduccion experimental publicado por OneScience-Group que implementa el experimento de caudales de Darcy descrito en el articulo "Thompson Sampling in Function Spaces via Neural Operators" (arXiv:2506.21894). No se trata de un modelo de lenguaje, sino de un operador neuronal (neural operator) entrenado como sustituto (surrogate) de un solver de flujo en medios porosos: recibe un campo de permeabilidad en rejilla de 16x16 y predice el campo de presion correspondiente, que despues se utiliza para seleccionar secuencialmente puntos de evaluacion mediante muestreo de Thompson con un objetivo de flujo total negativo.
 
-El interes practico es acotado y muy especifico: sirve para estudiar y reproducir optimizacion secuencial en espacios de funciones con operadores neuronales, no para generacion de texto ni tareas de NLP. La model card es transparente sobre el alcance: la reproduccion obtiene un regret medio final de 0,289031 +/- 0,016963 frente al 0,012 +/- 0,001 de la Tabla 1 del articulo, y un error relativo L2 medio de 0,339917 en el campo de presion de test. Es, por tanto, un intento documentado de reproduccion, no una reclamacion de precision equivalente al paper.
+El interes del artefacto es doble. Por un lado, documenta de forma transparente un intento de reproduccion con resultados divergentes respecto al articulo original: el regret medio final obtenido es 0.289031 +/- 0.016963 frente al 0.012 +/- 0.001 reportado en la tabla 1 del paper, y el error relativo L2 medio del campo de presion en test es 0.339917. Por otro lado, sirve como ejemplo de empaquetado reproducible de experimentos de operadores neuronales, incluyendo hashes SHA256 de los checkpoints, scripts de entrenamiento e inferencia y separacion explicita entre datos, pesos y metricas.
 
-El repositorio de Hugging Face pesa 0,0 GB (solo contiene el checkpoint y scripts), tiene 82 descargas y 0 likes en el momento de la consulta, y se distribuye bajo licencia "other". El entrenamiento original se ejecuto en una DCU con PyTorch; no se reclama ejecucion completa del pipeline en CPU.
+El modelo se distribuye como un checkpoint PyTorch (`weight/best_model.pt`) acompanado de scripts, no como pesos en formato safetensors ni GGUF, y no esta pensado para inferencia de texto ni para tareas generativas. Su alcance es acotado: inferencia sustituta de Darcy sobre rejillas 16x16 y estudio de optimizacion secuencial con operadores neuronales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Operador neuronal (neural operator) para mapear permeabilidad a presion; variante FNO segun el tag `nots_darcy_fno` |
+| Arquitectura | Operador neuronal (neural operator) para mapeo campo de permeabilidad a campo de presion; variante FNO segun el tag `nots_darcy_fno`; detalles de capas no disponibles |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada: campo de permeabilidad 16x16) |
-| Tipos de cuantizacion | no disponible (checkpoint en PyTorch, `weight/best_model.pt`) |
-| Idiomas soportados | en (metadato de la model card; el modelo no procesa lenguaje) |
-| Licencia | other |
-| Formato de pesos | PyTorch `.pt` (`weight/best_model.pt`) |
+| Longitud de contexto | no aplica; entrada fija de rejilla 16x16 |
+| Tipos de cuantizacion | no disponible; checkpoint en punto flotante PyTorch (`.pt`) |
+| Idiomas soportados | en (solo documentacion; el modelo no procesa lenguaje) |
+| Licencia | other (licencia personalizada; ver limitaciones) |
+| Formato de pesos | PyTorch (`weight/best_model.pt`); no se ofrece safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La model card identifica el modelo con el tag `nots_darcy_fno`, lo que apunta a una variante de Fourier Neural Operator (FNO) para el problema de Darcy. La tarea es un mapeo campo a campo: dada una permeabilidad en rejilla de 16x16, el operador predice el campo de presion correspondiente de 16x16. Sobre esa prediccion se construye un objetivo de caudal total negativo que alimenta un esquema de muestreo de Thompson en espacio de funciones para seleccion secuencial de consultas.
+La model card identifica el artefacto con el tag `nots_darcy_fno`, lo que apunta a un operador neuronal de tipo Fourier (FNO) que aprende un mapeo entre funciones definidas sobre una rejilla 16x16: de permeabilidad a presion. El modelo se entrena de forma supervisada sobre pares de tensores Darcy, con 1.000 pares de entrenamiento (`darcy_train_16.pt`) y 50 pares de test (`darcy_test_16.pt`), procedentes del repositorio de los autores de NOTS y originalmente de NeuralOperator bajo licencia MIT. No se especifican en la informacion disponible el numero de capas, modos espectrales, canales ocultos ni el numero de tokens o muestras de entrenamiento mas alla de los pares citados.
 
-Los datos de entrenamiento no se alojan en Hugging Face; la model card remite al dataset OneScience/NOTS-Darcy-16 en ModelScope, con 1.000 pares de entrenamiento (`data/darcy_train_16.pt`) y 50 pares de test (`data/darcy_test_16.pt`), originalmente del repositorio de los autores de NOTS (csiro-funml/nots) y redistribuidos bajo licencia MIT acompanante. El entrenamiento reproducible ejecuta diez semillas configuradas con 300 consultas por semilla en una DCU con PyTorch. El checkpoint publicado modifica solo la huella de configuracion para rutas portables de datos y salida; los tensores de parametros son identicos a la ejecucion original. Se documentan dos SHA256: el del checkpoint publicado (`dac0b155...31f7`) y el del checkpoint de entrenamiento original (`2cf139f9...36b2`). No se detallan en la informacion proporcionada ni el numero de tokens (no aplica), ni la composicion exacta del dataset mas alla del recuento de pares, ni si hubo RLHF/DPO (no procede en este dominio).
+El paquete reproduce el protocolo de muestreo de Thompson en espacios de funciones: diez semillas independientes con 300 consultas cada una, ejecutadas en un nodo DCU con PyTorch. El checkpoint publicado modifica unicamente la huella de configuracion para hacer portables las rutas de datos y salida; los tensores de parametros son identicos a la ejecucion original (SHA256 original `2cf139f9cf75a01064fe54b5e8ba0d4e58a4b76a39aa7cf924320acbee4336b2`, publicado `dac0b15574242acabd25d5bc52b7a415ec72e1d55411433402affe61876131f7`). No se documentan innovaciones adicionales como decodificacion especulativa, atencion lineal ni mecanismos hibridos, porque el modelo no es un transformer de lenguaje.
 
 ## Capacidades
 
-- Prediccion de campos de presion 16x16 a partir de campos de permeabilidad 16x16 (surrogate de Darcy).
-- Evaluacion de objetivos de caudal total negativo sobre la prediccion para seleccion secuencial.
-- Soporte del bucle de muestreo de Thompson en espacio de funciones con operadores neuronales, tal como se describe en el paper.
-- Reproduccion de experimentos con diez semillas y 300 consultas por semilla mediante `scripts/train.py`.
-- Inferencia y calculo de metricas mediante `scripts/inference.py` y `scripts/result.py`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso en lenguaje, vision, audio ni capacidades multilingues.
+- Prediccion de campos de presion sobre rejillas de permeabilidad de 16x16 como sustituto de simulacion de flujo de Darcy.
+- Evaluacion de objetivos de flujo total (negativo) para seleccion secuencial de puntos.
+- Soporte del protocolo de muestreo de Thompson en espacios de funciones mediante operadores neuronales, segun el articulo de referencia.
+- Ejecucion de pipelines de entrenamiento e inferencia con scripts incluidos (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`).
+- Calculo de regret acumulado y metricas de error relativo L2 sobre el conjunto de test.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso en lenguaje, vision, audio ni generacion de texto.
+- Capacidades multilingues: no aplica; el modelo no procesa lenguaje natural.
 
 ## Casos de uso
 
-- Reproduccion de resultados cientificos: ejecutar `scripts/train.py` e `scripts/inference.py` para verificar el regret reportado (0,289031 +/- 0,016963) y compararlo con la Tabla 1 del paper; util para auditar la reproducibilidad de metodos de optimizacion en espacios de funciones.
-- Estudio de muestreo de Thompson con operadores neuronales: usar el checkpoint como surrogate dentro de un bucle de seleccion secuencial y medir como varia el regret con el numero de consultas y semillas.
-- Benchmark de surrogates de Darcy: comparar el error relativo L2 (0,339917 en test) frente a otras aproximaciones (FEM, CNN, otros FNO) sobre la misma rejilla 16x16.
-- Docencia en operadores neuronales: el paquete incluye scripts de entrenamiento e inferencia y un dataset pequeno (1.000 + 50 pares), lo que facilita montar practicas sobre mapeos campo a campo.
-- Prototipado de optimizacion de caudales: emplear el objetivo de caudal total negativo como funcion a optimizar en experimentos de diseno secuencial de bajo coste computacional.
-- Base para extensiones a rejillas mayores: reutilizar la configuracion y los scripts como punto de partida para experimentos con resoluciones superiores, sustituyendo los tensores de datos.
+- Estudio de reproduccion de resultados: comparar el regret obtenido (0.289031 +/- 0.016963) con el del paper (0.012 +/- 0.001) para analizar discrepancias en protocolos de muestreo de Thompson con operadores neuronales.
+- Benchmark de operadores neuronales: usar el checkpoint como referencia de error relativo L2 (0.339917) en tareas de regresion campo a campo sobre rejillas 16x16.
+- Docencia e investigacion en optimizacion bayesiana en espacios de funciones: el paquete incluye datos, scripts y metricas para reproducir el flujo completo en un nodo GPU/DCU.
+- Prototipado de sustitutos de simuladores de flujo: integrar el operador como aproximacion rapida del solver de Darcy en bucles de optimizacion donde la evaluacion exacta es costosa.
+- Validacion de pipelines de entrenamiento reproducibles: los hashes SHA256 y la separacion entre checkpoint original y publicado permiten auditar la integridad del experimento.
+- Base para extensiones a rejillas de mayor resolucion: el codigo y los datos 16x16 sirven de punto de partida para escalar el operador a mallas mas finas en estudios de medios porosos.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la informacion disponible son los de la reproduccion, no una comparativa estandar de benchmarks de NLP.
-
-| Metrica | Resultado reportado | Referencia del paper |
+| Metrica | Resultado reproducido | Resultado del paper (tabla 1) |
 |---|---|---|
-| Regret medio final (10 ensayos) | 0,289031 +/- 0,016963 | 0,012 +/- 0,001 (Tabla 1) |
-| Error relativo L2 medio del campo de presion en test | 0,339917 | no disponible |
-| Ensayos / consultas por ensayo | 10 / 300 | no disponible |
-| Hardware de la ejecucion formal | 1 DCU con PyTorch | no disponible |
+| Regret medio final (10 ensayos, 300 consultas) | 0.289031 +/- 0.016963 | 0.012 +/- 0.001 |
+| Error relativo L2 medio del campo de presion en test | 0.339917 | no disponible |
+
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni benchmarks de lenguaje, ya que el modelo no es un modelo de lenguaje. La model card advierte explicitamente que el paquete es un intento de reproduccion documentado y no una afirmacion de precision equivalente al paper.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el checkpoint es de un operador neuronal sobre rejillas 16x16 y el tamano del repo es 0,0 GB, por lo que la huella deberia ser muy reducida, pero no se publica una cifra.
-- GPU recomendadas: no se especifican; la ejecucion formal se hizo en una DCU con PyTorch.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible.
-- CPU: la model card indica explicitamente que no se reclama la ejecucion completa del pipeline en CPU; se recomienda un nodo con GPU/DCU asignado.
-- Opciones de despliegue: scripts PyTorch propios (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- VRAM estimada: no disponible; el tamano del repositorio es de 0.0 GB y no se publican recuentos de parametros, por lo que no puede estimarse con rigor.
+- GPU recomendadas: la ejecucion formal se realizo en un nodo DCU con PyTorch; no se especifican modelos concretos de GPU (A100, H100, RTX 4090) en la informacion disponible.
+- GPU de consumo: no se confirma compatibilidad; la model card indica que no se reclama la ejecucion completa del pipeline en CPU.
+- Opciones de despliegue: scripts PyTorch incluidos en el paquete; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables en la informacion disponible. Como referencia contextual, el propio paper (arXiv:2506.21894) compara el enfoque de muestreo de Thompson en espacios de funciones con operadores neuronales frente a alternativas de optimizacion, pero no se dispone aqui de cifras de otros checkpoints para tabular.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NOTS-DarcyFlowRate | no disponible | no aplica (16x16) | regret 0,289031 +/- 0,016963; L2 0,339917 | other | Hugging Face |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| NOTS-DarcyFlowRate | Operador neuronal (FNO) para Darcy 16x16 | no disponible | rejilla 16x16 | other | Hugging Face (28 descargas) |
+| Implementacion original NOTS (csiro-funml/nots) | Operadores neuronales para muestreo de Thompson | no disponible | rejilla 16x16 | no disponible | GitHub |
+| NeuralOperator (referencia de datos) | Libreria de operadores neuronales | no disponible | variable | MIT (datos) | GitHub |
+
+No se dispone de datos de rendimiento comparables entre estas implementaciones en la informacion proporcionada; la unica comparacion cuantitativa posible es la del regret frente al paper original, ya recogida en la seccion de benchmarks.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona en lenguaje natural y no soporta tool calling ni agentes.
-- El regret reproducido (0,289031) esta muy lejos del reportado en el paper (0,012 +/- 0,001); la model card lo declara explicitamente como intento de reproduccion y no como reclamacion de precision.
-- El error relativo L2 en test es alto (0,339917), lo que limita su uso como surrogate de alta fidelidad.
-- Dominio y resolucion muy restringidos: rejillas de 16x16 y problema de Darcy; no hay evidencia de generalizacion a otras resoluciones o fisicas.
-- El dataset no se aloja en Hugging Face; hay que descargarlo de ModelScope, lo que anade una dependencia externa.
-- La ejecucion completa del pipeline no esta validada en CPU; se requiere GPU/DCU.
-- Licencia "other": no se detallan los terminos exactos en la informacion proporcionada, por lo que el uso comercial debe verificarse antes de adoptarlo.
-- El checkpoint publicado difiere del original en la huella de configuracion (rutas), aunque los tensores de parametros son identicos; el hash archivado en `results/inference_metrics.json` corresponde al original y se regenera al reejecutar inferencia.
-- Riesgo de sobreinterpretacion: los resultados corresponden a diez semillas y 300 consultas; la varianza reportada (+/- 0,016963) debe tenerse en cuenta al comparar.
+- Divergencia sustancial respecto al paper: el regret reproducido es aproximadamente 24 veces mayor que el reportado, lo que cuestiona el uso del checkpoint como referencia de precision.
+- Error relativo L2 de 0.339917 en test, elevado para un sustituto de simulacion; no apto para aplicaciones de ingenieria que requieran alta fidelidad.
+- Ambito muy restringido: solo rejillas 16x16 y flujo de Darcy; no generaliza a otras fisicas ni resoluciones sin reentrenamiento.
+- No es un modelo de lenguaje: no admite prompts, tool calling, agentes ni generacion de texto; cualquier uso en esos terminos seria un error de aplicacion.
+- Licencia "other" sin texto completo en la informacion disponible; es imprescindible revisar los terminos antes de cualquier uso comercial.
+- El dataset no se aloja en Hugging Face; debe descargarse de ModelScope, lo que anade una dependencia externa al flujo de reproduccion.
+- La ejecucion completa no esta validada en CPU; requiere nodo GPU/DCU asignado.
+- El checkpoint publicado difiere del original solo en la huella de configuracion, pero las metricas archivadas corresponden al hash original; es necesario regenerar las metricas para el checkpoint publicado.
+- Riesgo de alucinacion: no aplica en el sentido de lenguaje, pero si existe riesgo de extrapolacion incorrecta fuera de la distribucion de los 1.000 pares de entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/OneScience-Group/NOTS-DarcyFlowRate
 - Paper: https://arxiv.org/abs/2506.21894
 - Dataset en ModelScope: https://www.modelscope.cn/datasets/OneScience/NOTS-Darcy-16
-- Datos originales de los autores de NOTS: https://github.com/csiro-funml/nots/tree/main/data
-- Repositorio OneScience en GitHub: https://github.com/onescience-ai/OneScience
+- Repositorio de datos de los autores NOTS: https://github.com/csiro-funml/nots/tree/main/data
+- Repositorio principal OneScience en GitHub: https://github.com/onescience-ai/OneScience
 - Repositorio OneSkills en GitHub: https://github.com/onescience-ai/oneskills
-- Repositorio OneScience en Gitee: https://gitee.com/onescience-ai/onescience
+- Repositorio principal OneScience en Gitee: https://gitee.com/onescience-ai/onescience
 - Repositorio OneSkills en Gitee: https://gitee.com/onescience-ai/oneskills

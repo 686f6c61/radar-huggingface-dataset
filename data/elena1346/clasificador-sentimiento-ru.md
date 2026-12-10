@@ -2,101 +2,104 @@
 
 ## Resumen
 
-El modelo `elena1346/clasificador-sentimiento-ru` es un clasificador de sentimiento para ruso obtenido mediante fine-tuning del modelo base `DeepPavlov/rubert-base-cased`, un encoder BERT de arquitectura transformer con 177.855.747 parámetros. Lo desarrolla el usuario elena1346 y se publica en Hugging Face bajo la librería transformers, con pesos en formato safetensors y un tamaño de repositorio de 0,7 GB.
+El clasificador-sentimiento-ru es un modelo de clasificación de sentimiento en ruso obtenido mediante fine-tuning de DeepPavlov/rubert-base-cased, un BERT-base monolingüe en ruso de aproximadamente 178 millones de parámetros. Lo publica el usuario elena1346 en Hugging Face y resuelve una tarea concreta: asignar a un texto en ruso una de tres etiquetas de sentimiento (neutro, positivo o negativo). Su relevancia es acotada: se trata de un experimento académico con 26 descargas y sin métricas publicadas en el model-index, útil como referencia de fine-tuning sobre un encoder ruso consolidado, no como componente listo para producción.
 
-El modelo resuelve la tarea de clasificación de texto (pipeline `text-classification`), presumiblemente para etiquetar la polaridad de sentimiento en textos en ruso, aunque la model card no documenta el dataset de entrenamiento ni el conjunto de etiquetas. Su relevancia es limitada: se trata de un artefacto generado automáticamente por el Trainer de Hugging Face, sin documentación técnica, sin resultados de benchmarks declarados y sin licencia especificada.
+Arquitectura transformer encoder de tipo BERT-base, con vocabulario cirílico de 119.547 tokens y truncamiento a 256 tokens durante el entrenamiento. El autor declara una accuracy de 0,7505 sobre el conjunto de validación, obtenida tras tres épocas de entrenamiento sobre 10.000 ejemplos del dataset MonoHime/ru_sentiment_dataset. No hay información sobre licencia, idiomas adicionales ni datos de benchmarks externos.
 
-La información disponible es escasa y la model card indica explícitamente "More information needed" en las secciones de descripción, usos previstos y datos de entrenamiento. Cualquier evaluación debe tomarse con cautela: la única métrica publicada es una accuracy de 0,7505 sobre un conjunto de evaluación no descrito.
+La ficha se basa únicamente en la model card y en los metadatos del repositorio; cualquier dato no presente en esa información se marca explícitamente como no disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo BERT (base: DeepPavlov/rubert-base-cased) |
+| Arquitectura | Transformer encoder BERT-base (DeepPavlov/rubert-base-cased) |
 | Parametros totales | 177.855.747 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card (el modelo base ruBERT admite hasta 512 tokens, pero no se confirma en esta ficha) |
-| Tipos de cuantizacion | no disponible (pesos safetensors en precisión original; no se publican versiones GGUF ni ONNX) |
-| Idiomas soportados | no disponible oficialmente; por el modelo base y el nombre, orientado a ruso |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 256 tokens (truncamiento usado en entrenamiento; el máximo arquitectónico del base no se declara en la model card) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF, ONNX ni cuantizaciones) |
+| Idiomas soportados | ruso (ru), segun el campo language de la model card |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Libreria | transformers |
-| Pipeline | text-classification |
 | Tamano del repositorio | 0,7 GB |
+| Tarea | text-classification (3 clases: neutro, positivo, negativo) |
+| Libreria | transformers |
+| Modelo base | DeepPavlov/rubert-base-cased |
+| Descargas / likes | 26 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de `DeepPavlov/rubert-base-cased`, un encoder BERT en variante cased entrenado originalmente para ruso. La cabeza de clasificación se añade sobre el encoder y se entrena para la tarea de clasificación de sentimiento. No se documenta el número de capas, dimensión oculta ni número de cabezas de atención en la model card; estos datos habría que consultarlos en la ficha del modelo base.
+El modelo es un fine-tuning completo de DeepPavlov/rubert-base-cased, un encoder BERT-base monolingüe en ruso con vocabulario de 119.547 tokens en cirílico y unos 180 millones de parámetros. Sobre la cabeza de clasificación se entrena una proyección a tres clases de sentimiento: LABEL_0 (neutro), LABEL_1 (positivo) y LABEL_2 (negativo). El preprocesamiento aplica tokenización con truncamiento a max_length=256.
 
-El entrenamiento se realizó con el Trainer de Hugging Face durante 3 épocas, con un learning rate de 5e-05, batch size de 32 (entrenamiento y evaluación), semilla 42, optimizador AdamW con betas (0,9; 0,999) y epsilon 1e-08, y scheduler lineal. Se completaron 939 pasos. No se especifica el dataset, el número de tokens de entrenamiento, la composición de las clases ni si hubo técnicas de regularización o aumento de datos. Las versiones de framework declaradas son Transformers 5.26.0, PyTorch 2.14.1+cu130, Datasets 5.2.0 y Tokenizers 0.23.3.
+El entrenamiento usa 10.000 ejemplos de entrenamiento y 2.000 de validación, muestreados aleatoriamente (seed=42) del dataset MonoHime/ru_sentiment_dataset, que recopila textos en ruso de noticias, reseñas y foros públicos. Los hiperparámetros son learning rate 5e-05, batch size 32 en entrenamiento y evaluación, optimizador AdamW fused con betas (0,9; 0,999) y epsilon 1e-08, scheduler lineal y 3 épocas. La evolución de la validación muestra un sobreajuste leve: la pérdida baja de 0,5804 en la época 1 a 0,5652 en la época 2 y sube a 0,6707 en la época 3, mientras la accuracy apenas mejora de 0,7325 a 0,7505. No se documenta uso de RLHF, DPO ni técnicas de decodificación especulativa; es un fine-tuning supervisado convencional con Trainer.
 
 ## Capacidades
 
-- Clasificación de texto: asigna una etiqueta de sentimiento a un texto de entrada mediante el pipeline `text-classification`.
-- Salida con puntuaciones de confianza por etiqueta, según el comportamiento estándar de los modelos de clasificación de transformers.
-- Uso previsto para textos en ruso, inferido del modelo base y del nombre del repositorio (no confirmado en la model card).
-- No soporta generación de texto, razonamiento, código ni matemáticas: es un encoder de clasificación, no un modelo generativo.
+- Clasificación de sentimiento en ruso en tres categorías: neutro, positivo y negativo.
+- Procesamiento de textos de hasta 256 tokens por inferencia; los textos más largos se truncan.
+- Encoder BERT-base con representaciones contextuales en cirílico, reutilizables potencialmente como extractor de features (no documentado por el autor).
+- No soporta generación de texto: es un modelo de clasificación, no causal.
 - No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No dispone de modo thinking, visión ni audio.
-- Compatible con Text Embeddings Inference y endpoints, según los tags del repositorio.
+- No soporta razonamiento multi-paso ni comportamiento de agente.
+- No soporta visión, audio ni modo thinking.
+- Capacidad multilingüe no documentada; el modelo base es monolingüe en ruso.
 
 ## Casos de uso
 
-- Análisis de opiniones en ruso: clasificar reseñas de productos o servicios en positivas y negativas para agregar métricas de satisfacción. Adecuado por ser un clasificador ligero (177 M de parámetros) que cabe en CPU o GPU de gama baja.
-- Monitorización de redes sociales: procesar menciones o publicaciones en ruso y etiquetar su polaridad para alertas de reputación. La ventana de contexto del encoder permite analizar publicaciones individuales, no hilos largos.
-- Moderación de comentarios: filtrar comentarios con sentimiento negativo extremo para revisión humana. Requiere validar previamente el umbral de confianza, dado que la accuracy publicada es de 0,7505.
-- Enrutamiento de tickets de soporte: clasificar el tono de las solicitudes entrantes en ruso para priorizar casos de clientes insatisfechos.
-- Investigación en PLN: servir como línea base de clasificación de sentimiento en ruso para comparar con modelos más recientes o con arquitecturas generativas.
-- Análisis de encuestas abiertas: procesar respuestas de texto libre en ruso y agregar la distribución de sentimiento por segmento de usuarios.
+- Análisis de opiniones en reseñas de producto en ruso: el modelo clasifica cada reseña en positivo, neutro o negativo, lo que permite agregar métricas de satisfacción por producto o categoría; encaja por su entrenamiento sobre reseñas y foros del dataset de origen.
+- Monitorización de menciones de marca en foros y noticias: con textos truncados a 256 tokens, se puede procesar cada publicación y etiquetar su tono para alertas tempranas de crisis reputacional.
+- Moderación asistida de comentarios: clasificación previa de comentarios negativos para priorizar la revisión humana, usando el modelo como primer filtro de bajo coste.
+- Enriquecimiento de datasets de investigación en PLN ruso: el modelo sirve como etiquetador automático para preanotar corpus y reducir el esfuerzo de anotación manual, dado su carácter académico declarado.
+- Prototipado de pipelines de análisis de sentimiento: al ser un BERT-base de 178 M de parámetros, se puede desplegar en una GPU consumer para validar producto antes de invertir en modelos mayores.
+- Clasificación por lotes en pipelines de datos: la arquitectura encoder permite inferencia por batches con throughput alto en CPU o GPU modesta, adecuada para procesar volúmenes grandes de texto de forma offline.
+- Evaluación comparativa de fine-tunings sobre rubert-base-cased: sirve como baseline reproducible (hiperparámetros y seed documentados) para experimentos académicos.
 
 ## Benchmarks y rendimiento
 
-La model card declara los siguientes resultados sobre el conjunto de evaluación (dataset no descrito):
+El model-index del autor no contiene resultados (`results: []`). Los únicos datos disponibles son las métricas de validación declaradas en la model card durante el entrenamiento:
 
-| Metrica | Valor |
-|---|---|
-| Loss (evaluacion final) | 0,6707 |
-| Accuracy (evaluacion final) | 0,7505 |
-| Validation loss epoca 1 | 0,5804 |
-| Accuracy epoca 1 | 0,7325 |
-| Validation loss epoca 2 | 0,5652 |
-| Accuracy epoca 2 | 0,7490 |
-| Validation loss epoca 3 | 0,6707 |
-| Accuracy epoca 3 | 0,7505 |
+| Epoca | Paso | Validation loss | Accuracy |
+|---|---|---|---|
+| 1,0 | 313 | 0,5804 | 0,7325 |
+| 2,0 | 626 | 0,5652 | 0,7490 |
+| 3,0 | 939 | 0,6707 | 0,7505 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El model-index del repositorio está vacío.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K ni equivalentes para clasificación) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en FP32, aproximadamente 0,7 GB para los pesos (177 M de parámetros); en FP16, alrededor de 0,35 GB. El consumo real depende del batch y de la longitud de secuencia.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre es suficiente; una RTX 3060, RTX 4090, A100 o H100 funcionan sin problema, aunque están sobredimensionadas para este modelo.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna e incluso en CPU para cargas moderadas.
-- Opciones de despliegue: transformers con pipeline `text-classification`, Text Embeddings Inference (soportado según los tags del repositorio) y despliegue mediante endpoints compatibles. No se publican pesos GGUF, por lo que llama.cpp y Ollama no son opciones directas sin conversión previa.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,7 GB de pesos más activaciones; en la práctica, menos de 2 GB para batches pequeños.
+- En fp16 o bf16, los pesos ocupan unos 0,35 GB; cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (GTX 1650, RTX 3050, RTX 4060, RTX 4090); también A100 o H100 para despliegues de alto throughput.
+- Cabe en GPU consumer y en CPU: al ser un BERT-base, la inferencia en CPU es viable para lotes moderados.
+- Opciones de despliegue: transformers con pipeline de text-classification, Text Embeddings Inference (el tag text-embeddings-inference y endpoints_compatible aparece en los metadatos), y exportación a ONNX no documentada por el autor.
+- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| elena1346/clasificador-sentimiento-ru | 177,9 M | no disponible | Accuracy 0,7505 (eval. no descrito) | no disponible | Hugging Face |
-| DeepPavlov/rubert-base-cased | ~178 M | hasta 512 tokens (segun el modelo base) | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
-| Modelos de sentimiento en ruso de referencia (p. ej. rubert-base-cased-sentiment de blanchefort) | ~178 M | hasta 512 tokens | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
+| elena1346/clasificador-sentimiento-ru | 177,9 M | 256 tokens (entrenamiento) | Clasificación de sentimiento en ruso (3 clases) | no disponible | Hugging Face, 26 descargas |
+| DeepPavlov/rubert-base-cased | ~178 M | no disponible en esta ficha | Modelo base en ruso (encoder) | no disponible en esta ficha | Hugging Face, modelo de referencia |
+| Alternativas de clasificación de sentimiento en ruso | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento de los modelos comparables en la información proporcionada, por lo que la comparación cuantitativa no es posible.
+No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada; la comparación se limita a parámetros, tarea y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Documentación insuficiente: la model card indica "More information needed" en descripción, usos previstos y datos de entrenamiento; no se conoce el dataset, el esquema de etiquetas ni el idioma exacto de entrenamiento.
-- Licencia no especificada: no se puede confirmar si el uso comercial está permitido; conviene contactar con el autor o asumir restricciones hasta verificarlo.
-- Riesgo de alucinación y errores de clasificación: la accuracy publicada es de 0,7505 sobre un conjunto no descrito, y la loss de validación aumenta en la tercera época (0,6707 frente a 0,5652 en la segunda), lo que sugiere posible sobreajuste.
-- Sin benchmarks estandar: no hay resultados en MMLU, HumanEval ni otros conjuntos de referencia que permitan comparar con alternativas.
-- Sin datos de sesgo: no se documentan sesgos conocidos ni análisis de equidad.
-- Limitaciones de contexto: al ser un encoder BERT, no procesa secuencias largas más allá de la ventana del modelo base; no es adecuado para documentos extensos sin truncado o segmentación.
-- Repositorio sin descargas ni likes: no hay evidencia de validación por la comunidad.
-- Fecha de creación futura (2026-12-06): el repositorio muestra metadatos anómalos que conviene verificar antes de usarlo en producción.
+- Licencia no declarada: no se puede asumir uso comercial permitido; es imprescindible contactar con el autor o verificar el repositorio antes de cualquier despliegue en producción.
+- Uso declarado como académico en la model card; no hay garantías de robustez para entornos productivos.
+- Accuracy de validación de 0,7505, moderada para una tarea de tres clases; el azar se sitúa en 0,333, por lo que el margen es limitado.
+- Señal de sobreajuste: la pérdida de validación sube en la tercera época (0,6707) mientras la accuracy se estanca, con solo 10.000 ejemplos de entrenamiento.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificaciones erróneas en textos ambiguos, irónicos o de dominio distinto al de entrenamiento (noticias, reseñas y foros).
+- Truncamiento a 256 tokens: textos más largos pierden información y pueden clasificarse de forma sesgada.
+- Idiomas: solo ruso documentado; no se garantiza funcionamiento en otros idiomas.
+- Sesgos potenciales derivados del dataset MonoHime/ru_sentiment_dataset, cuya composición y balance de clases no se detalla en la model card.
+- Sin métricas de benchmarks externos ni evaluación en dominios distintos al de entrenamiento.
+- El repositorio tiene 26 descargas y 0 likes, lo que indica escasa validación por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/elena1346/clasificador-sentimiento-ru
-- Modelo base DeepPavlov/rubert-base-cased: https://huggingface.co/DeepPavlov/rubert-base-cased
+- Modelo base: https://huggingface.co/DeepPavlov/rubert-base-cased
+- Dataset de entrenamiento: https://huggingface.co/datasets/MonoHime/ru_sentiment_dataset
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.

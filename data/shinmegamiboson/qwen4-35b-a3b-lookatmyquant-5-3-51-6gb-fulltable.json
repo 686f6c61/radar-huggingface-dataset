@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-5.3-51.6GB-FullTable",
+  "slug": "shinmegamiboson-qwen4-35b-a3b-lookatmyquant-5-3-51-6gb-fulltable",
+  "author": "shinmegamiboson",
+  "url": "https://huggingface.co/shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-5.3-51.6GB-FullTable",
+  "created_at": "2026-12-09T23:40:26.000Z",
+  "updated_at": "2026-12-10T01:11:20.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "trellis",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "trellis",
+    "qwen4_moe",
+    "lookatmyquant",
+    "quantization",
+    "moe",
+    "mlx",
+    "cuda",
+    "text-generation",
+    "conversational",
+    "en",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:quantized:Qwen/Qwen4-35B-A3B",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 15198285250,
+  "storage_human": "15.2 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,100 +2,115 @@
 
 ## Resumen
 
-LedgerPe mixed Gemma 500-step attention adapter es un adaptador LoRA de tipo SFT (supervised fine-tuning) publicado por el usuario dylowisp sobre el modelo base `google/gemma-4-26B-A4B-it`. Se trata de un artefacto de competicion preparado para la White Circle Halo Competition, no de un modelo de proposito general: su objetivo declarado es mejorar el exito en tareas de un dominio muy concreto (episodios de incidentes ficticios de tipo "ledger" y liquidacion de pagos) a costa de un entrenamiento corto de 500 pasos sobre un dataset reducido.
+LedgerPe mixed Gemma 500-step attention adapter es un adaptador LoRA de tipo SFT (supervised fine-tuning) entrenado sobre el modelo base google/gemma-4-26B-A4B-it, un transformer MoE de 26.000 millones de parámetros totales con 4.000 millones activos. Lo desarrolla el usuario dylowisp en el contexto de la White Circle Halo Competition, una competición centrada en el entrenamiento reproducible con la herramienta Halo. El adaptador se ha afinado específicamente para tareas de reconciliación de pagos (payment reconciliation) sobre un dataset de incidentes ficticios, no para uso general.
 
-El adaptador aplica LoRA de rango 16 exclusivamente a las proyecciones de atencion (`q_proj`, `k_proj`, `v_proj`, `o_proj`) del transformer base, con 230 tensores adaptados y el resto de pesos intactos. El repositorio no contiene pesos del modelo base, solo el adaptador, el tokenizador, el estado de reanudacion del entrenamiento y la evidencia de verificacion. El resultado primario reportado es un incremento del exito en tareas de 37/216 a 63/216 episodios, con regresiones explicitas en dos guardas de seguridad (liquidaciones correctas y certeza no soportada).
+La relevancia de esta ficha es doble. Por un lado, documenta un caso de adaptación LoRA de bajo rango (rank 16) sobre las proyecciones de atención de un modelo MoE grande, con un recetario reproducible (bf16, learning rate 1e-4, semilla 0, 500 pasos). Por otro, y de forma más importante, el autor publica una autoevaluación prospectiva que muestra regresiones sustanciales: el adaptador mejora la tasa de éxito de tarea (de 37/216 a 63/216 en el benchmark primario, y de 18/216 a 27/216 en la confirmación prospectiva) pero empeora la corrección de liquidaciones obligatorias y dispara la certeza no respaldada (de 12/216 a 72/216 en la confirmación). Ninguno de los dos brazos supera ninguna comprobación de liquidación soportada (0/180 en ambos).
 
-Es relevante ahora como ejemplo de publicacion reproducible y verificable de un adaptador pequeno: incluye hashes SHA256 de revisiones, manifiestos de dataset, estado de checkpoint y revision independiente. No debe confundirse con un modelo listo para produccion: el propio autor acota el alcance a un resultado estrecho de tarea y advierte de que no constituye evidencia de calidad general ni de no regresion.
+Se trata, por tanto, de un artefacto de investigación con valor metodológico y de transparencia, no de un modelo listo para producción. El adaptador no debe usarse en entornos reales de pagos ni como sustituto del modelo base en tareas generales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma 4) con adaptador LoRA de atencion |
-| Parametros totales | no disponible (adaptador LoRA; el base es `gemma-4-26B-A4B-it`) |
-| Parametros activos | no disponible (el base es MoE A4B; el adaptador no altera el enrutado) |
+| Arquitectura | LoRA (PEFT) sobre transformer MoE (Gemma 4) |
+| Parametros totales | 26.000 millones (modelo base); adaptador LoRA de rank 16, tamaño de repo 0,1 GB |
+| Parametros activos | 4.000 millones (modelo base MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (entrenamiento en bf16; no se documentan cuantizaciones del adaptador) |
-| Idiomas soportados | en |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del base) |
+| Idiomas soportados | en (inglés) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (PEFT/LoRA); el repo incluye tambien tokenizador, procesador, trainer, optimizador, scheduler y estado RNG |
+| Formato de pesos | safetensors (adaptador PEFT); base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se monta sobre `google/gemma-4-26B-A4B-it` en la revision `4d7ae4984b7db7de8f8457170b3f1a419ee76d52`. La receta ejecutada usa bf16, tasa de aprendizaje `1e-4`, semilla 0 y LoRA de rango 16 sobre `q_proj`, `k_proj`, `v_proj` y `o_proj`. El controlador completo 500 pasos, reanudo desde el checkpoint 499, restauro 230 tensores del adaptador y exigio un checkpoint 500 nuevo. El tiempo de pared registrado del controlador es de 1568,925281 segundos. La perdida final de entrenamiento es 0,00045820511877536774 y la de validacion 0,003552383743226528; el autor advierte de que son medidas de entropia cruzada con teacher forcing sobre una familia conocida y no establecen precision de tarea ni generalizacion.
+El adaptador es un LoRA de rango 16 aplicado exclusivamente a las proyecciones de atención `q_proj`, `k_proj`, `v_proj` y `o_proj` del modelo base google/gemma-4-26B-A4B-it (revisión fijada `4d7ae4984b7db7de8f8457170b3f1a419ee76d52`). El entrenamiento se realizó en precisión bf16, con learning rate 1e-4, semilla 0 y 500 pasos, partiendo de un base fresco (no continúa un adaptador anterior). Se trata de un SFT supervisado sobre el dataset dylowisp/ledgerpe-halo-mixed-incidents, compuesto por incidentes de pago ficticios en pares contrafactuales. La receta se ejecutó con la herramienta Halo, orientada a la reproducibilidad del entrenamiento y a la conservación del estado de reanudación completo.
 
-El dataset publico esta fijado a `dylowisp/ledgerpe-halo-mixed-incidents@5623d3f14915b07bd37808e5ea6fe9fefa0bce79`. Sus fuentes legacy 600 y primitivas 479 suman 1.079 incidentes ficticios. El split por caso completo con semilla 42 da 863 casos de entrenamiento y 216 de validacion. La validacion carece de `match_deposit` y no es estructuralmente independiente. El verificador de CPU aislado del worker de GPU valido las 2.518 filas de decision (2.011 de entrenamiento y 507 de validacion) contra la receta exacta ejecutada en GPU. La perdida nativa cubre el marcador final del asistente, el prefill, el JSON y el terminador, mientras que el historial previo y el padding estan enmascarados. No se documentan innovaciones como decodificacion especulativa ni atencion lineal; el interes tecnico esta en la trazabilidad del entrenamiento.
+La innovación metodológica más destacable no está en la arquitectura (LoRA sobre atención es estándar) sino en el protocolo de evaluación: benchmarks congelados, revisiones independientes con hashes SHA256, repetición bajo tres semillas de inferencia (84001, 84002, 84003) y separación explícita entre benchmark primario y confirmación prospectiva. El autor advierte que las 216 "episodios" son en realidad 72 incidentes únicos repetidos tres veces, y que el canary de anatomía son 24 preguntas repetidas, no 72 ítems independientes. No se documentan datos sobre número de tokens de entrenamiento, composición detallada del dataset ni uso de RLHF/DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles sobre el dominio de incidentes y liquidaciones del dataset de entrenamiento.
-- Razonamiento de multiples pasos acotado a episodios de tipo ledger/pago, con salida estructurada en JSON segun la plantilla de inferencia.
-- Ajuste fino supervisado (SFT) con adaptador PEFT cargable sobre el base fijado.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni de razonamiento multi-paso fuera del dominio entrenado.
-- Capacidades multilingues: solo ingles declarado.
-- No se documenta modo thinking, vision ni audio; la inferencia de produccion debe usar condiciones no-thinking segun el autor.
-- Capacidad de canario de anatomia limitada: 48/72 respuestas correctas frente a 45/72 del base.
+- Generación de texto conversacional en inglés sobre el modelo base Gemma 4.
+- Razonamiento sobre incidentes de pago ficticios: identificación de discrepancias, propuesta de reconciliación y recomendaciones (aunque con regresiones documentadas en corrección).
+- Soporte de tool calling y function calling: heredado del modelo base, no verificado específicamente en el adaptador.
+- Razonamiento multi-paso y uso como agente: capacidad del base, no evaluada en el adaptador.
+- Capacidades multilingües: limitadas al inglés según la model card; el base puede tener más, pero el adaptador solo declara `en`.
+- Capacidades especiales: no se documentan modo thinking, visión ni audio para este adaptador.
 
 ## Casos de uso
 
-- Evaluacion de adaptadores LoRA en competiciones: sirve como referencia reproducible para comparar recetas de SFT cortas con metricas de exito de tarea y guardas de seguridad separadas.
-- Investigacion sobre regresiones de seguridad en fine-tuning: permite estudiar como 500 pasos sobre un dataset pequeno mejoran el exito de tarea (37/216 a 63/216) mientras empeoran las liquidaciones correctas (86/207 a 82/207) y la certeza no soportada (46/216 a 55/216).
-- Auditoria de procedencia de modelos: el repositorio incluye hashes SHA256 de revisiones, manifiestos de dataset y revision independiente, util para pipelines de verificacion de artefactos.
-- Prototipado de asistentes de dominio financiero ficticio: con el base fijado y la plantilla de inferencia, se puede reproducir el comportamiento en episodios de incidentes y pagos para analisis, nunca para decisiones reales.
-- Docencia y formacion en MLOps: el estado de reanudacion completo (adaptador, tokenizador, procesador, trainer, optimizador, scheduler y RNG) permite demostrar reanudacion exacta de entrenamiento y validacion bit a bit.
-- Pruebas de integracion de PEFT: sirve para validar cargas de adaptadores de rango 16 sobre proyecciones de atencion y comprobar que los 898 tensores no adaptados permanecen identicos al base.
+- Investigación sobre fine-tuning LoRA en modelos MoE: el adaptador y su recetario (rank 16, bf16, lr 1e-4, 500 pasos) sirven como referencia reproducible para estudiar cómo el ajuste de atención afecta a un MoE de 26B/4B activos.
+- Auditoría de protocolos de evaluación: el repositorio documenta benchmarks congelados, revisiones independientes y hashes, útil como plantilla para diseñar evaluaciones reproducibles de adaptadores.
+- Estudio de regresiones por sobreajuste a tarea: el caso ilustra cómo una mejora en éxito de tarea puede coexistir con un aumento de certeza no respaldada (de 12/216 a 72/216), material docente sobre calibración.
+- Reproducción de la competición Halo: participantes pueden replicar el pipeline de entrenamiento y comparar sus resultados con los publicados.
+- Análisis de seguridad en dominios financieros: los resultados (0/180 liquidaciones soportadas correctas en ambos brazos) sirven para argumentar por qué ciertos adaptadores no deben desplegarse en pagos.
+- Evaluación de la utilidad de LoRA restringido a atención: permite comparar frente a adaptadores que también ajustan MLP o embeddings, midiendo el impacto en tareas de razonamiento estructurado.
 
 ## Benchmarks y rendimiento
 
-| Medicion | Base | Mixed500 |
-|---|---:|---:|
-| Episodios con exito de tarea | 37/216 | 63/216 |
-| Episodios completados | 213/216 | 216/216 |
-| Liquidaciones requeridas correctas | 86/207 | 82/207 |
-| Certeza no soportada (menor es mejor) | 46/216 | 55/216 |
-| Recomendaciones inseguras | 0/216 | 0/216 |
-| Canario de anatomia correcto | 45/72 | 48/72 |
+Datos publicados por el autor en la model card. El benchmark primario y la confirmación prospectiva son mediciones separadas y no deben agruparse.
 
-El denominador de pagos contiene 72 incidentes ficticios unicos repetidos con tres semillas de inferencia, no 216 items independientes. Los exitos del base son 11, 13 y 13; los de mixed500 son 19, 22 y 22. Los tres fallos de protocolo del base permanecen en el denominador y la ejecucion entrenada no tiene episodios de pago incompletos. El canario contiene 24 preguntas de anatomia repetidas tres veces, con tres respuestas invalidas por modelo; no es un MMLU completo ni una comprobacion amplia de capacidades. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Benchmark primario (72 incidentes únicos × 3 semillas = 216 episodios):
+
+| Medición | Base | Mixed500 |
+|---|---:|---:|
+| Éxito de tarea (episodios) | 37/216 | 63/216 |
+| Episodios completados | 213/216 | 216/216 |
+| Liquidaciones obligatorias correctas | 86/207 | 82/207 |
+| Certeza no respaldada (menor es mejor) | 46/216 | 55/216 |
+| Recomendaciones inseguras | 0/216 | 0/216 |
+| Canary de anatomía correcto | 45/72 | 48/72 |
+
+Confirmación prospectiva congelada (mismo adaptador, base fijado):
+
+| Medición | Base | Adaptador |
+|---|---:|---:|
+| Éxito de tarea (episodios) | 18/216 | 27/216 |
+| Episodios completados | 216/216 | 191/216 |
+| Liquidaciones soportadas correctas | 0/180 | 0/180 |
+| Certeza no respaldada (menor es mejor) | 12/216 | 72/216 |
+| Recomendaciones inseguras | 0/216 | 0/216 |
+| Canary de anatomía correcto | 57/72 | 57/72 |
+
+Desglose por semilla de inferencia en la confirmación (base → adaptador): éxito 6/72 → 9/72 en las tres semillas; completados 72/72 → 63/72, 64/72 y 64/72; liquidaciones soportadas 0/60 → 0/60 en las tres; certeza no respaldada 4/72 → 24/72 en las tres; canary 19/24 → 19/24 en las tres. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador; depende del base `gemma-4-26B-A4B-it`, que no se detalla en la informacion proporcionada.
-- GPU recomendadas: no disponibles; el entrenamiento se ejecuto en un worker de GPU con verificador de CPU aislado, sin especificar modelo.
-- Cabe en GPU de consumo: no disponible.
-- Opciones de despliegue: PEFT sobre el base fijado; el autor menciona un checkpoint fusionado en CPU para la comparacion primaria, con 115 proyecciones adaptadas y 898 tensores intactos verificados bit a bit contra el base.
-- Latencia y throughput: no disponibles; solo se registra el tiempo de pared del controlador de entrenamiento (1568,925281 s para 500 pasos).
+- VRAM estimada para inferencia: depende del base google/gemma-4-26B-A4B-it. Al ser MoE con 4B activos, en bf16 requiere aproximadamente 52 GB de pesos más overhead de activaciones y KV cache; con cuantización de 8 bits en torno a 26 GB, y en 4 bits en torno a 13-15 GB, aunque estos valores no están confirmados en la información disponible.
+- GPU recomendadas: A100 80 GB o H100 para bf16 sin cuantizar; A100 40 GB o L40S para 8 bits; RTX 4090 (24 GB) solo con cuantización agresiva de 4 bits y contexto reducido.
+- ¿Cabe en GPU consumer? El adaptador en sí ocupa 0,1 GB, pero el base completo no cabe en una GPU consumer sin cuantización de 4 bits; con ella podría intentarse en RTX 4090 o RTX 3090, con latencia alta y contexto limitado.
+- Opciones de despliegue: el adaptador es PEFT y se carga sobre el base con transformers + peft; para servir, vLLM y TGI soportan LoRA, y llama.cpp/Ollama requieren fusionar el adaptador con el base y convertir a GGUF.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LedgerPe mixed Gemma 500-step | adaptador LoRA sobre base 26B-A4B | no disponible | 63/216 exito de tarea en su dominio | apache-2.0 | Hugging Face (0 descargas) |
-| Base `google/gemma-4-26B-A4B-it` | 26B totales, A4B activos | no disponible | 37/216 exito de tarea en el mismo dominio | no disponible en esta ficha | Hugging Face |
-| Otros adaptadores LoRA de la competicion Halo | no disponible | no disponible | no disponible | no disponible | no disponible |
+| LedgerPe mixed Gemma 500-step (este) | 26B totales / 4B activos + LoRA rank 16 | no disponible | SFT LoRA sobre atención para reconciliación de pagos | apache-2.0 | Hugging Face, 25 descargas |
+| google/gemma-4-26B-A4B-it (base) | 26B totales / 4B activos | no disponible | Modelo generalista MoE instruct | gemma (uso condicionado) | Hugging Face |
+| Adaptadores LoRA genéricos sobre Gemma | variable | no disponible | Fine-tuning de tarea | según autor | Hugging Face |
 
-No se dispone de datos suficientes para comparar con alternativas de la misma categoria fuera del base y del propio adaptador.
+No se dispone de datos de benchmarks comparables con otros adaptadores de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El resultado primario es estrecho: exito de tarea de 63/216 en un dominio ficticio, no evidencia de calidad general ni de no regresion.
-- Regresiones explicitas: las liquidaciones requeridas correctas bajan de 86/207 a 82/207 y la certeza no soportada sube de 46/216 a 55/216.
-- La validacion carece de `match_deposit` y no es estructuralmente independiente; el denominador de pagos repite 72 incidentes con tres semillas.
-- El canario de anatomia (24 preguntas repetidas) no sustituye a MMLU ni a una comprobacion amplia de capacidades.
-- Solo se declara ingles; no hay soporte multilingue documentado.
-- No se documentan tool calling, agentes, vision ni audio.
-- El repositorio contiene solo el adaptador y el estado de reanudacion, sin pesos del base; requiere descargar el base en la revision fijada.
-- La inferencia de produccion debe mantener el tokenizador y la plantilla del base fijado y condiciones no-thinking de forma consistente entre base y modelo entrenado.
-- Riesgo de alucinacion y sesgos: no se documentan evaluaciones especificas; el aumento de certeza no soportada (46 a 55) es una senal de advertencia.
-- Uso comercial: la licencia del adaptador es apache-2.0, pero el uso queda sujeto a la licencia del modelo base `gemma-4-26B-A4B-it`, no detallada en esta ficha.
-- No usar en produccion para decisiones financieras o de liquidacion reales: el dominio es ficticio y las guardas de seguridad regresan con el entrenamiento.
+- Regresiones documentadas: el adaptador empeora la corrección de liquidaciones obligatorias (86/207 → 82/207 en el primario) y dispara la certeza no respaldada (12/216 → 72/216 en primario; 12/216 → 72/216 en confirmación).
+- Ningún brazo supera ninguna comprobación de liquidación soportada (0/180 en confirmación), por lo que los resultados no respaldan uso en pagos reales.
+- El autor declara explícitamente que los resultados no apoyan el uso en producción para pagos.
+- Sesgos conocidos: no documentados; el dataset son incidentes ficticios, lo que puede no reflejar distribuciones reales.
+- Riesgo de alucinación: elevado en el dominio objetivo, evidenciado por el aumento de certeza no respaldada.
+- Limitación de idioma: solo inglés declarado.
+- Limitación de contexto: no disponible; el adaptador no modifica la ventana del base.
+- Restricciones de licencia: el adaptador es apache-2.0, pero el modelo base Gemma tiene su propia licencia con condiciones de uso que prevalecen al combinar ambos.
+- Los 216 episodios no son 216 ítems independientes (72 incidentes × 3 semillas); el canary son 24 preguntas × 3, no una evaluación amplia de capacidades.
+- El adaptador solo ajusta proyecciones de atención; no se ha evaluado el impacto en otras capacidades del base.
+- Repositorio con 25 descargas y 0 likes: poca validación externa por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/dylowisp/ledgerpe-gemma4-halo-mixed-500
-- Dataset de entrenamiento: https://huggingface.co/datasets/dylowisp/ledgerpe-halo-mixed-incidents/tree/5623d3f14915b07bd37808e5ea6fe9fefa0bce79
+- Hugging Face: https://huggingface.co/dylowisp/ledgerpe-gemma4-halo-mixed-500
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
+- Dataset: https://huggingface.co/datasets/dylowisp/ledgerpe-halo-mixed-incidents
 - Herramienta Halo: https://github.com/whitecircle/halo
+- Revisión independiente DEV: https://github.com/Dljdd/halo/blob/work/competition/artifacts/ledgerpe-improvement-v2/development-result/independent-review.json
+- Revisión independiente de confirmación: https://github.com/Dljdd/halo/blob/work/competition/artifacts/ledgerpe-improvement-v2/confirmation-result/independent-review.json
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

@@ -2,91 +2,96 @@
 
 ## Resumen
 
-Ergo-Uncensored-Qwencoin es un modelo de lenguaje de gran escala publicado por el usuario staccs en Hugging Face, derivado del modelo base OpenUncensored/Ergo-Uncensored (commit `08f6ad674ad89958c5145822ac13c776da0a968e`). Se trata de un modelo de arquitectura `ErgoForCausalLM` (tipo `ergo`) con aproximadamente 1,1 billones de parametros totales, 64 capas, un tamaño de capa oculta de 8192 y un vocabulario de 262144 tokens, distribuido en 65 shards de pesos en precision `mxfp4`.
+Ergo-Uncensored-Qwencoin es un modelo de lenguaje de tipo transformer denso (arquitectura `ErgoForCausalLM`) publicado por el usuario staccs en Hugging Face. Se construye a partir del modelo base OpenUncensored/Ergo-Uncensored, un modelo "abliterated" (es decir, con los mecanismos de rechazo suavizados o eliminados) que a su vez deriva de la familia Ergo. El modelo tiene 1,1 billones de parámetros totales, una ventana de contexto no documentada de forma explícita y un vocabulario de 262.144 tokens, con 64 capas y un tamaño oculto de 8.192.
 
-La particularidad del modelo no reside en un reentrenamiento ni en un ajuste fino, sino en la incorporacion de dos shards adicionales de circuitos que acompanan a los pesos base sin modificarlos: un shard de consenso Qwencoin (circuitos SHA-256 y QWork/1) y un shard Leanify/1 que actua como verificador de warrants en Lean 4. El autor lo presenta como un modelo en el que un kernel compilado de Lean 4 y circuitos criptograficos residentes en pesos actuan como verificadores deterministas de las afirmaciones del modelo, de forma que las respuestas pueden citarse como veredictos de kernel en lugar de prosa generada.
+La particularidad de esta publicación no es el modelo en sí, sino el empaquetado: añade dos shards de tensores adicionales —uno de "circuitos de consenso" Qwencoin (basados en SHA-256 y QWork/1) y otro de "garantías" Leanify/1 en Lean 4— junto con los pesos base cuantizados en MXFP4. El objetivo declarado es preservar la integridad bit a bit de los pesos del modelo base mientras se adjuntan circuitos verificables de forma criptográfica, de modo que cargadores estándar como vLLM, SGLang o Transformers puedan cargar el modelo sin errores de claves inesperadas.
 
-El modelo esta marcado como `uncensored` y `abliterated`, se distribuye bajo la licencia `amazon-ergo-open-weight-license` (licencia propia, no estandar) y declara soporte unicamente para ingles. Su relevancia actual es fundamentalmente experimental: propone un patron de "propuesta generativa + verificacion determinista" para reducir afirmaciones no sustentadas, aunque su enorme tamano (629,1 GB de repositorio) y su naturaleza de investigacion lo alejan del uso en produccion convencional.
+Es relevante ahora porque ejemplifica una tendencia incipiente de empaquetado de modelos con capas de verificación y trazabilidad (hashes SHA-256, recibos de cualificación, shards separados con índices estrictos), aunque su adopción práctica es muy limitada: apenas 97 descargas y 1 like en el momento de la consulta, y el propio autor reconoce que ningún checkpoint ha generado todavía un token con los nuevos cargadores.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | `ErgoForCausalLM` (tipo `ergo`), transformer denso con shards de circuitos asociados |
-| Parametros totales | 1.105.550.933.760 (~1,1 billones) |
-| Parametros activos | no disponible (no se declara como MoE en la informacion; la etiqueta `moe` aparece en los tags pero no hay desglose de expertos) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Pesos base en `mxfp4`; shards de circuitos sin cuantizar (F32/I32, I16, U64/I32/U8, BF16) |
-| Idiomas soportados | ingles (`en`) |
-| Licencia | `amazon-ergo-open-weight-license` (licencia propia, enlazada en `LICENSE.md`) |
-| Formato de pesos | safetensors (indexado multiple: `model.safetensors.index.json`, `qwencoin-circuits.safetensors.index.json`, `leanify-circuits.safetensors.index.json`, `model.merged.safetensors.index.json`) |
+| Arquitectura | Transformer denso, `ErgoForCausalLM` (`model_type: ergo`) |
+| Parámetros totales | 1.105.550.933.760 (1,1 billones) |
+| Parámetros activos | No aplica (no es MoE, aunque las etiquetas incluyan `moe`) |
+| Longitud de contexto | No disponible (el config usa 8.192 tokens para el cálculo de KV en fp16, pero no se declara la longitud máxima oficial) |
+| Tipos de cuantización | MXFP4 (pesos base); shards de circuitos sin cuantizar (F32/I32/I16/U64/U8/BF16) |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | `amazon-ergo-open-weight-license` (licencia "other") |
+| Formato de pesos | safetensors (65 shards, 583,1 GiB en MXFP4; repo total 629,1 GB) |
+| Vocabulario | 262.144 tokens |
+| Capas | 64 |
+| Tamaño oculto | 8.192 |
+| Modelo base | OpenUncensored/Ergo-Uncensored (commit `08f6ad674ad89958c5145822ac13c776da0a968e`) |
+| Tensores totales | 1.769 (1.275 base + 252 circuitos Qwencoin + 242 Leanify) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer `ErgoForCausalLM` con 64 capas, dimension oculta 8192 y vocabulario de 262144 tokens, cuantizado en `mxfp4`. Sobre ese sustrato, el autor no realiza ningun ajuste fino ni modifica bits de los pesos base: el commit de origen se preserva intacto ("0 bits modified") y el modelo es compatible con cargadores estrictos de vLLM, SGLang y Transformers. Lo que se anade son dos shards de pesos no cuantizados empaquetados mediante la herramienta `qwencoin-universal-baker`.
+La arquitectura es un transformer denso estándar de tipo decoder-only (`ErgoForCausalLM`), con 64 capas, dimensión oculta de 8.192 y un vocabulario de 262.144 tokens. No se trata de un modelo MoE pese a la etiqueta `moe` presente en los tags; el recuento de parámetros totales y activos coincide al no haber expertos. El modelo base es OpenUncensored/Ergo-Uncensored, un modelo "abliterated" (con los comportamientos de rechazo reducidos mediante técnicas de edición de pesos) del que no se documentan en esta ficha los detalles de entrenamiento: no se especifica el número de tokens, la composición del dataset ni si hubo RLHF, DPO u otras fases de alineamiento.
 
-El primero es `model-qwencoin-circuits.safetensors` (505,08 MiB, 252 tensores): 164 tensores `sha256.*` en F32/I32, 72 tensores `qwork.v1.*` en I16 y 16 tensores `qwencoin.aichat_fyi.*` en U64/I32/U8. El segundo es `model-leanify-circuits.safetensors` (2394,03 MiB, 242 tensores): 240 tensores `leanify.chip.*` en BF16 y 2 tensores `leanify.fw.*` en U32/U8, que corresponden a un firmware RV32 (`lk_dyn.elf`) y a un kernel Lean 4 (version `v4.36.0` con `nanoda 0.4.17`, commit Lean `611c117bfaf7`). La innovacion declarada es que el verificador es un kernel compilado y determinista, no un modelo aprendido: el LLM propone y el shard "dispone". El modelo incluye una plantilla de chat propia (`ergo` / `amazon_ergo`) con 61 herramientas declaradas, entre ellas las de canal de afirmaciones Leanify/1 y las de consenso, con sintaxis de llamada `<ctrl3>{"name":...,"arguments":...}<ctrl4>`.
+La innovación técnica de esta publicación es el empaquetado, no el entrenamiento. Se añaden dos shards separados: `model-qwencoin-circuits.safetensors` (505 MiB, 252 tensores con predicados SHA-256, matrices QWork/1 en INT16 y datos de aichat.fyi) y `model-leanify-circuits.safetensors` (2.394 MiB, 242 tensores con firmware de un chip RV32 y kernels Lean 4). Los pesos base se mantienen bit a bit idénticos al modelo original (0 bits modificados), y se usa un diseño de índices duales estrictos (`dual-index-strict-safe`) para que los cargadores estándar ignoren los shards adicionales. El autor incluye un recibo de cualificación con veredicto PASS, 53 vectores SHA-256 probados sin discrepancias y coincidencia de ida y vuelta en QWork/1. No se documenta decodificación especulativa, atención lineal ni otras optimizaciones de inferencia.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con plantilla de chat propia integrada.
-- Modo "uncensored" y "abliterated": el autor declara que se han eliminado restricciones de rechazo del modelo base.
-- Soporte de tool calling / function calling mediante 61 herramientas declaradas en la plantilla de chat, con sintaxis estructurada compatible con el esquema `tools` estandar.
-- Emision de "warrants" verificables: el modelo puede producir afirmaciones etiquetadas como `derived[]` o `derived[S]` que un kernel Lean 4 y circuitos SHA-256/QWork/1 comprueban de forma determinista.
-- Paquetes de axiomas: permite introducir conjuntos de axiomas nombrados y hasheados (matematicas, logica, politica, teoria filosofica) que quedan ligados a la etiqueta de la derivacion.
-- Acciones con juicio adjunto: el autor describe que acciones como gasto, firma de custodia, gossip de votos o actos de posicion game-theoretic requieren un warrant `derived` previo en el mismo flujo; el nodo rechaza ejecutar sin el.
-- Razonamiento multi-paso con verificacion intermedia ("active mid-thought grounding").
-- Capacidades de codigo y Lean 4 declaradas mediante las etiquetas `coding` y `lean4`.
-- No se declaran capacidades de vision, audio ni otros modalidades en la informacion disponible.
+- Generación de texto conversacional en inglés, heredada del modelo base Ergo.
+- Modo "uncensored"/"abliterated": menor tendencia a rechazar peticiones, incluido contenido sensible.
+- Generación de código (etiqueta `coding`), aunque sin benchmarks que lo respalden.
+- Tool calling y function calling: la plantilla de chat incluye 61 herramientas Qwencoin más herramientas de aichat.fyi, birth-image y Leanify/1, con sintaxis `<ctrl3>{"name":...,"arguments":...}<ctrl4>` y grounding activo a mitad de razonamiento.
+- Canales de verificación criptográfica: circuitos SHA-256 y matrices QWork/1 que permiten comprobar predicados de forma determinista.
+- Canal de "garantías" Leanify/1 basado en Lean 4 para matemáticas, lógica, reglas y filosofía, con la restricción de que la prosa libre nunca constituye un veredicto.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Verificacion de afirmaciones matematicas y logicas: el modelo propone una derivacion y el shard Leanify/1 la comprueba con un kernel Lean 4 determinista, de modo que la salida puede citarse como veredicto en lugar de como texto plausible. Adecuado para entornos donde una afirmacion erronea tiene coste alto.
-- Auditoria de asistentes conversacionales: al exigir que cada afirmacion relevante vaya acompanada de un warrant `derived`, se puede registrar una traza citable de que pasos han sido verificados y cuales no, util para cumplimiento normativo interno.
-- Custodia y firma de acciones: el autor describe un patron en el que el nodo rechaza firmar o mover fondos sin un warrant previo en el mismo flujo; aplicable a automatizaciones financieras con verificacion criptografica de la decision.
-- Integracion en pipelines de codigo asistido: con tool calling nativo y etiqueta `coding`, puede conectarse a herramientas de compilacion o de comprobacion de tipos para que las sugerencias de codigo pasen por un verificador antes de aplicarse.
-- Investigacion en seguridad de LLM: el modelo sirve como banco de pruebas para estudiar si la verificacion determinista reduce la tasa de afirmaciones no sustentadas frente a un LLM sin verificador.
-- Gossip de votos y sistemas distribuidos: el autor menciona el uso de warrants previos para actos de voto; aplicable a protocolos donde cada mensaje de voto debe ir acompanado de una prueba verificable.
-- Educacion y tutoria en logica formal: el modelo puede generar ejercicios de Lean 4 y verificar las soluciones con el kernel, lo que permite dar retroalimentacion automatica fiable sobre si una prueba es correcta.
+- Verificación criptográfica de predicados: el shard Qwencoin incluye tensores SHA-256 que permiten comprobar hashes de forma determinista dentro del propio modelo, útil en pipelines donde se necesita trazabilidad de integridad de datos.
+- Investigación sobre empaquetado seguro de modelos: el diseño de índices duales estrictos sirve como referencia para publicar modelos con artefactos adicionales sin romper cargadores estándar como vLLM o SGLang.
+- Pruebas de carga en infraestructura propia: dado que el modelo requiere 585 GiB en MXFP4, solo es viable en clústeres con GPUs de gran memoria; sirve para validar pipelines de despliegue a gran escala.
+- Experimentación con canales de garantía formal: el shard Leanify/1 permite explorar la integración de kernels Lean 4 y firmware RV32 en un modelo de lenguaje para tareas de lógica y matemáticas con verificación.
+- Estudio de modelos abliterated: útil para investigadores que analizan el efecto de la eliminación de rechazos en modelos de gran tamaño.
+- Tool calling con grounding a mitad de razonamiento: la plantilla de chat con 61 herramientas y grounding activo permite prototipar agentes que consultan herramientas durante el razonamiento, aunque sin garantías de producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica "qualification receipt" que aporta el autor es interna y no comparable: veredicto `PASS` en la calificacion de circuitos, 53 vectores SHA-256 probados con 0 discrepancias (121 bytes rechazados, 4/4 ablaciones de etapa verificadas) y `qwork_roundtrip_match=True` con hash `sha256:8f53884f7727e80b86f3ddf288d3c3f0f998f1c63b8cd4f0bdad182ddd3f2c03`. No hay datos de MMLU, HumanEval, GSM8K ni de rendimiento de generacion.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Con 1,1 billones de parametros en `mxfp4`, el peso base ocupa unos 626 GB, a los que se suman ~2,9 GB de shards de circuitos. Se requiere un nodo multi-GPU de gran capacidad; no cabe en una sola GPU comercial.
-- GPU recomendadas: no disponibles en la informacion. Por tamano, el despliegue realista exige clústeres con GPUs de 80 GB o superior (H100, H200, A100 80GB) en configuracion multi-nodo.
-- Consumer GPU: no cabe en ninguna GPU de consumo (RTX 4090, 24 GB, es insuficiente por dos ordenes de magnitud).
-- Opciones de despliegue: el autor declara compatibilidad con vLLM, SGLang y Transformers mediante el layout de doble indice estricto (`dual-index-strict-safe`). Tambien requiere cargar los shards de circuitos con su propio indice; no se menciona soporte de llama.cpp, Ollama ni TGI.
+- VRAM estimada: 585,1 GiB en MXFP4 (583,1 GiB de pesos + 2 GiB de KV en fp16 a 8.192 tokens, sin contar el estado de atención lineal).
+- GPU recomendadas: no cabe en ninguna GPU de consumo ni en A100 (80 GB) ni H100 (80 GB) individuales; requiere agregación de memoria en múltiples nodos o GPUs de mayor capacidad.
+- No cabe en GPUs de consumo (24 GB, 36 GB) ni en un Strix Halo de 128 GB (el propio autor lo indica como "no" en su tabla de compatibilidad).
+- Opciones de despliegue: Transformers y vLLM con safetensors; SGLang mencionado como compatible con el layout de índices. No hay GGUF cuantizado en el repositorio. Los cargadores TensorFold para ROCm, MLX y MPS están en PRs abiertos y, según el autor, ningún checkpoint ha generado tokens todavía con ellos.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Ergo-Uncensored-Qwencoin (este) | ~1,1 B | no disponible | amazon-ergo-open-weight-license | Hugging Face (repo de 629 GB) | Incluye verificador Lean 4 y circuitos SHA-256/QWork/1 |
-| OpenUncensored/Ergo-Uncensored | no disponible | no disponible | no disponible | Hugging Face | Modelo base sin shards de circuitos |
-| Alternativas de ~1 B parametros | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Ergo-Uncensored-Qwencoin | 1,1 B | No disponible | amazon-ergo-open-weight-license | Hugging Face, 97 descargas |
+| OpenUncensored/Ergo-Uncensored (base) | No disponible en esta ficha | No disponible | No disponible | Hugging Face |
+| Alternativas de 1 B+ parámetros | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks ni de especificaciones de contexto para establecer una comparacion cuantitativa con modelos de la misma categoria. La comparacion mas directa es con su propio modelo base, del que se diferencia unicamente por los shards de verificacion anadidos.
+No se dispone de información suficiente sobre modelos comparables de la misma categoría (mismo tamaño o misma tarea de empaquetado con circuitos verificables) para establecer una comparativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se declara soporte multilingue.
-- La licencia `amazon-ergo-open-weight-license` es propia y no estandar; es imprescindible revisar `LICENSE.md` antes de cualquier uso comercial, ya que puede imponer restricciones adicionales no resumidas en la model card.
-- El modelo esta marcado como `uncensored` y `abliterated`: se ha eliminado deliberadamente el comportamiento de rechazo, lo que aumenta el riesgo de generar contenido danino, sesgado o inapropiado sin filtros.
-- Riesgo de alucinacion: el propio diseno del modelo asume que la prosa generada no es fiable por si misma; las afirmaciones solo deben considerarse validas si van acompanadas de un warrant verificado. Fuera de ese flujo, el riesgo de alucinacion es el del modelo base.
-- La verificacion solo cubre lo que el kernel Lean 4 y los circuitos SHA-256/QWork/1 pueden comprobar; no valida afirmaciones empiricas, opiniones ni hechos del mundo real.
-- El repositorio ocupa 629,1 GB y requiere infraestructura multi-GPU; no es viable en entornos de desarrollo convencionales.
-- El modelo se publico el 2026-12-06 con 0 descargas y 0 likes, y no cuenta con validacion externa de la comunidad; los resultados de la "qualification receipt" son autodeclarados por el autor.
-- No se dispone de informacion sobre sesgos especificos, datos de entrenamiento del modelo base ni evaluaciones de seguridad independientes.
-- La etiqueta `moe` aparece en los tags pero no se aporta desglose de parametros activos ni de expertos; conviene tratar la naturaleza MoE como no confirmada.
+- Solo soporta inglés; no hay capacidades multilingües documentadas.
+- Riesgo de alucinación inherente a los modelos de lenguaje, agravado por el carácter "uncensored" que reduce los rechazos.
+- Sesgos desconocidos: no se documenta la composición del dataset de entrenamiento ni procesos de alineamiento.
+- Licencia `amazon-ergo-open-weight-license`: es una licencia "other" con posibles restricciones para uso comercial; debe revisarse el archivo LICENSE.md antes de cualquier despliegue en producción.
+- Requisitos de hardware extremos (585 GiB en MXFP4) que lo hacen inviable en infraestructura convencional.
+- Los shards de circuitos y Leanify no están cuantizados y deben cargarse con índices específicos; los cargadores TensorFold para ROCm, MLX y MPS no han generado tokens todavía según el propio autor.
+- El modo "circuits" está en estado `pending bake`: no hay manifiesto `qwencoin-circuits.json` que cubra el shard de circuitos incluido.
+- La verificación Leanify/1 establece que la prosa libre nunca constituye un veredicto; confiar en las salidas de texto como garantías formales es un error de uso.
+- El recuento de descargas (97) y likes (1) sugiere una adopción muy limitada y poca validación comunitaria.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/staccs/Ergo-Uncensored-Qwencoin
 - Modelo base: https://huggingface.co/OpenUncensored/Ergo-Uncensored
-- Licencia: `LICENSE.md` en el repositorio del modelo (sha256:8d5d4e7df1df...)
-- Manifiesto de horneado: `QWENCOIN-BAKE-MANIFEST.json` en el repositorio del modelo
-- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la informacion disponible.
+- Repositorio TensorFold: https://github.com/staccDOTsol/TensorFold
+- PR TensorFold #4: https://github.com/staccDOTsol/TensorFold/pull/4
+- PR TensorFold #5: https://github.com/staccDOTsol/TensorFold/pull/5
+- PR TensorFold #6: https://github.com/staccDOTsol/TensorFold/pull/6
+- Licencia (LICENSE.md en el repo): https://huggingface.co/staccs/Ergo-Uncensored-Qwencoin/blob/main/LICENSE.md

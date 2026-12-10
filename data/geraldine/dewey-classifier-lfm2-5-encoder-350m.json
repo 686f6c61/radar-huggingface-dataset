@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 94,
+  "downloads_30d": 147,
   "trending_score": 0,
   "parameters": 354584418,
   "parameters_human": "354.6M",
@@ -50,5 +50,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Prénom Géraldine (fille) : signification, origine, caractère, sainte, avis",
+      "url": "https://www.journaldesfemmes.fr/prenoms/geraldine/prenom-4313",
+      "snippet": "SVP : ne mettez plus d'accent sur les Geraldine GB il n'y en a un qu'en français idem pour moi, toujours la seule de la classe, du …"
+    },
+    {
+      "title": "Prénom Géraldine : Origine - Caractère - Signification - Etymologie",
+      "url": "https://www.parents.fr/prenoms/geraldine-41477",
+      "snippet": "Prénoms similaires à Géraldine Prénoms dérivés Guerline Grace-divine Geraldina Gratienne Prénoms composés Marie-geraldine"
+    },
+    {
+      "title": "Géraldine — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/G%C3%A9raldine",
+      "snippet": "Geraldine Branagan, chanteuse irlandaise connue sous le nom de Géraldine. Géraldine Gogly, chanteuse française connue sous le …"
+    },
+    {
+      "title": "Recettes françaises faciles et modernes | La Cuisine de Géraldine",
+      "url": "https://lacuisinedegeraldine.fr/",
+      "snippet": "C'est Géraldine ! Je te montre les classiques de la cuisine française pas à pas et des recettes faciles et de saison pour tous les jours."
+    },
+    {
+      "title": "Géraldine Maillet : Biographie, Carrière, Livres, Vie Privée Et Parcours",
+      "url": "https://frenchtemps.fr/biographie/geraldine-maillet/",
+      "snippet": "Jun 10, 2026 · Géraldine Maillet : parcours, carrière, vie privée et influence dans les médias français By French Temps juin 10, 2026 …"
+    }
+  ]
 }

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Ellbendls/hoomi1",
+  "slug": "ellbendls-hoomi1",
+  "author": "Ellbendls",
+  "url": "https://huggingface.co/Ellbendls/hoomi1",
+  "created_at": "2026-12-07T06:06:54.000Z",
+  "updated_at": "2026-12-09T04:15:13.000Z",
+  "license": "lfm1.0",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "id",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "hoomi",
+    "tool-calling",
+    "lfm3",
+    "id",
+    "en",
+    "base_model:LiquidAI/LFM3-VL-2B",
+    "base_model:quantized:LiquidAI/LFM3-VL-2B",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 1,
+  "trending_score": 0,
+  "parameters": 1728801600,
+  "parameters_human": "1.73B",
+  "storage_bytes": 18115171712,
+  "storage_human": "18.1 GB",
+  "context_length": 128000,
+  "base_model": "LiquidAI/LFM3-VL-2B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

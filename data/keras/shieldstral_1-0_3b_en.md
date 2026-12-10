@@ -2,67 +2,51 @@
 
 ## Resumen
 
-Shieldstral 1.0 3B EN es un modelo de generación de texto publicado en Hugging Face bajo el identificador `keras/shieldstral_1.0_3b_en` por el usuario `keras`. Se trata de una conversión del backbone Mistral3 al formato de KerasHub, lo que permite ejecutar el mismo modelo sobre los backends de JAX, TensorFlow y PyTorch. La model card indica explícitamente que está asociado a una tarea `CausalLM` y que la configuración corresponde a un `mistral3_backbone_1` con pesos en bfloat16.
+Shieldstral es un clasificador de seguridad multimodal de 3.850 millones de parametros (3,85B) publicado originalmente por Mistral AI y redistribuido en formato Keras por el equipo de Keras Hub bajo el identificador `keras/shieldstral_1.0_3b_en`. A diferencia de los modelos de moderacion tradicionales, que predicen una taxonomia fija de categorias, Shieldstral evalua el contenido contra una politica de seguridad escrita en lenguaje natural y devuelve una puntuacion continua de seguridad en un unico pase forward. Esto permite reorientar el mismo checkpoint a nuevas politicas en tiempo de inferencia sin reentrenar.
 
-El modelo combina un transformer causal de 26 capas con un encoder visual, por lo que su configuración es multimodal (texto e imagen) pese a estar etiquetado como `text-generation` en el pipeline. El tamaño del repositorio (8,5 GB) es coherente con un modelo de aproximadamente 3.000 millones de parámetros en bfloat16, aunque el número exacto de parámetros no se declara en la información disponible.
+El modelo se construye sobre Ministral-3-3B-Base-2512 e incorpora un codificador de vision nativo Pixtral, de modo que puede moderar entradas solo de texto, solo de imagen o texto mas imagen. Cubre 12 idiomas y fue entrenado con secuencias de hasta 32.000 tokens. No es un modelo de proposito general ni de chat: su funcion es responder a una unica pregunta si/no sobre un documento y devolver la probabilidad renormalizada de "yes" frente a "no" como puntuacion de seguridad.
 
-La relevancia de esta ficha es limitada por la escasez de datos publicados: la model card es autogenerada, no incluye licencia, idiomas, benchmarks ni detalles de entrenamiento. Aun así, la configuración técnica permite reconstruir buena parte de la arquitectura y estimar requisitos de despliegue.
+La relevancia actual de esta ficha radica en que ofrece moderacion ligera y en tiempo real (moderacion de prompts de usuario, de respuestas de modelo y clasificacion de rechazos) con una licencia Apache 2.0 en los pesos y en el codigo Keras, lo que facilita su integracion en pipelines de produccion sin ataduras de licencia propietaria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (Mistral3) con encoder visual y proyector multimodal |
-| Parametros totales | no disponible (repo de 8,5 GB; el nombre sugiere ~3B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 16.384 tokens nativos, extendido por YaRN con factor 16 |
-| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
-| Idiomas soportados | no disponible (el sufijo `_en` sugiere orientación a inglés) |
-| Licencia | no disponible |
-| Formato de pesos | KerasHub (no safetensors ni GGUF en el repo) |
-
-Otros parámetros de configuración relevantes:
-
-| Parametro | Valor |
-|---|---|
-| Capas | 26 |
-| Cabezas de consulta | 32 |
-| Cabezas KV | 8 (GQA, ratio 4:1) |
-| Dimensión oculta | 3.072 |
-| Dimensión intermedia | 9.216 |
-| Dimensión de cabeza | 128 |
-| Vocabulario | 131.072 tokens |
-| RoPE | YaRN, max wavelength 1.000.000, factor 16, beta_fast 32, beta_slow 1 |
-| Sliding window | ninguno |
-| Tie word embeddings | sí |
-| Precisión | bfloat16 (texto), float32 (encoder visual y proyector) |
+| Arquitectura | Transformer causal (Mistral3) con codificador de vision Pixtral; 26 capas |
+| Parametros totales | 3,85B (3.850 millones) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | hasta 32k tokens (entrenado con secuencias de hasta 32.000 tokens) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | 12 idiomas (lista concreta no disponible) |
+| Licencia | Apache 2.0 (pesos y codigo Keras) |
+| Formato de pesos | Keras Hub (preset `shieldstral_1.0_3b_en`); tamano del repo 8,5 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only de tipo Mistral3 con 26 capas, 32 cabezas de atención y 8 cabezas KV (GQA con ratio 4:1), dimensión oculta de 3.072 y dimensión intermedia de 9.216. Emplea RoPE con escalado YaRN (factor 16 sobre una ventana original de 16.384 tokens), sin sliding window, y comparte los embeddings de entrada y salida (`tie_word_embeddings: True`). El vocabulario es de 131.072 tokens.
+Shieldstral emplea una arquitectura transformer causal servida a traves de la implementacion Mistral3 de Keras Hub, con 26 capas y un total de 3,85B de parametros. Sobre la base Ministral-3-3B-Base-2512 se anade un codificador de vision nativo Pixtral que permite procesar imagenes junto al texto. El modelo no genera respuestas libres: se formula como una tarea de clasificacion si/no, donde la puntuacion de seguridad se obtiene renormalizando las probabilidades de los tokens "yes" y "no" en la primera posicion de respuesta, tal como refleja el codigo de referencia de Mistral incluido en la model card.
 
-El componente multimodal incluye un encoder visual de 24 capas, dimensión 1.024, 16 cabezas, parches de 14×14 sobre imágenes de 1.540×1.540 píxeles y activación SiLU. Un proyector multimodal con `spatial_merge_size` 2 y activación GELU conecta el espacio visual (1.024) con el textual (3.072). El índice de token de imagen es 10. No se dispone de información sobre el corpus de entrenamiento, el número de tokens procesados ni si hubo fases de RLHF o DPO; la model card es autogenerada y no aporta estos datos.
+El entrenamiento se realizo sobre secuencias de hasta 32.000 tokens y cubre 12 idiomas, segun la informacion disponible. La model card no detalla el numero exacto de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion tecnica principal es el enfoque de politica adaptativa: en lugar de aprender categorias fijas, el modelo evalua el contenido contra una politica en lenguaje natural proporcionada en el prompt, lo que permite reutilizar un unico checkpoint para distintas politicas sin reentrenamiento.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en formato causal (tarea `CausalLM`).
-- Procesamiento de imágenes mediante encoder visual integrado, con tokens de imagen inyectados en la secuencia textual.
-- Contexto largo: 16.384 tokens nativos, ampliable mediante YaRN con factor 16 (hasta ~262.000 tokens teóricos, aunque no se documenta el rendimiento en esa extensión).
-- Multilingüismo: no confirmado; el sufijo `_en` apunta a un enfoque en inglés.
-- Tool calling / function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Modo thinking: no documentado.
-- Ejecución multi-backend (JAX, TensorFlow, PyTorch) gracias a KerasHub.
+- Clasificacion de seguridad multimodal: evalua entradas solo de texto, solo de imagen y combinaciones texto mas imagen.
+- Puntuacion continua de seguridad: devuelve un valor entre 0 y 1 derivado de la probabilidad renormalizada de "yes" frente a "no".
+- Politica adaptativa en inferencia: acepta una politica de seguridad escrita en lenguaje natural y responde a una pregunta si/no por llamada.
+- Moderacion de prompts de usuario, respuestas de modelo y clasificacion de rechazos.
+- Cobertura multilingue de 12 idiomas (lista concreta no disponible).
+- Procesamiento de contexto largo de hasta 32k tokens, util para documentos extensos o imagenes de alta resolucion que se expanden a miles de tokens de placeholder.
+- No soporta tool calling ni function calling de forma nativa segun la informacion disponible.
+- No es un modelo de chat ni de generacion general; no se debe usar para conversacion abierta.
 
 ## Casos de uso
 
-- Prototipado multimodal en Keras: al estar empaquetado como modelo KerasHub, permite experimentar con entrada de imagen y texto sin salir del ecosistema Keras y cambiando de backend con una línea de código.
-- Investigación académica sobre arquitecturas Mistral3: la configuración expuesta (GQA, YaRN, proyector multimodal) sirve como referencia reproducible para estudiar variantes de atención y escalado de contexto.
-- Evaluación comparativa de backends: el mismo checkpoint puede ejecutarse en JAX, TensorFlow y PyTorch, lo que facilita benchmarks de latencia y throughput entre backends sobre hardware idéntico.
-- Generación de descripciones de imágenes en inglés: el encoder visual y el proyector permiten tareas de image captioning dentro de un pipeline de generación causal.
-- Extracción de información de documentos escaneados: con contexto de 16K tokens y entrada visual, puede procesar páginas completas y responder preguntas sobre su contenido.
-- Base para fine-tuning con Keras: al ser un backbone `trainable: True` en bfloat16, es adecuado como punto de partida para ajuste supervisado en tareas específicas de dominio.
-- Despliegue en entornos Keras/TensorFlow existentes: equipos con infraestructura TF pueden integrar el modelo sin migrar a PyTorch.
+- Moderacion de prompts de usuario en tiempo real: el modelo evalua cada mensaje entrante contra una politica en lenguaje natural y devuelve una puntuacion que permite filtrar contenido antes de que llegue al modelo generativo principal, aprovechando su baja latencia por ser un clasificador de 3,85B.
+- Moderacion de respuestas de modelo: se puede insertar como capa de control de salida para detectar respuestas que vulneren la politica de seguridad, con la ventaja de que la politica se puede actualizar sin reentrenar el checkpoint.
+- Clasificacion de rechazos (refusal classification): permite determinar si una respuesta del modelo constituye un rechazo adecuado o si ha eludido la politica, integrandose en sistemas de evaluacion de calidad y seguridad.
+- Moderacion de contenido visual en plataformas: gracias al codificador Pixtral, puede analizar imagenes subidas por usuarios junto a texto asociado para detectar contenido prohibido en foros, redes sociales o marketplaces.
+- Filtrado en pipelines de datos de entrenamiento: se puede usar para puntuar y filtrar grandes volumenes de documentos e imagenes antes de incorporarlos a datasets de entrenamiento, con contexto de hasta 32k tokens por documento.
+- Cumplimiento normativo multilingue: al cubrir 12 idiomas, sirve para aplicar una misma politica de seguridad en productos con audiencias internacionales sin necesidad de modelos separados por idioma.
+- Moderacion en entornos con recursos limitados: su tamano de 3,85B y su licencia Apache 2.0 permiten desplegarlo en infraestructura propia para aplicaciones de moderacion ligera y en tiempo real.
 
 ## Benchmarks y rendimiento
 
@@ -70,39 +54,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~6-7 GB en bfloat16 para los pesos del transformer (3B parámetros × 2 bytes), más el encoder visual y el proyector en float32, que añaden del orden de 1-2 GB adicionales. En la práctica, reservar 10-12 GB para margen de activaciones y contexto largo.
-- GPU recomendadas: A100 40/80 GB o H100 para contexto completo de 16K y lotes grandes; RTX 4090 (24 GB) o A6000 (48 GB) para inferencia de una sola petición con contexto largo.
-- GPU de consumo: cabe en RTX 3090/4090 (24 GB) y en tarjetas de 16 GB con cuantización, aunque el repo no publica pesos cuantizados.
-- Opciones de despliegue: KerasHub con backend JAX, TensorFlow o PyTorch. No hay pesos GGUF en el repositorio, por lo que llama.cpp u Ollama requerirían conversión previa. vLLM y TGI no soportan el formato KerasHub de forma nativa.
-- Latencia y throughput: no disponibles. La ausencia de pesos cuantizados y de benchmarks impide estimaciones fiables.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 3,85B de parametros, en precision FP16 se situaria en torno a 8 GB solo de pesos, y el repo de 8,5 GB es coherente con ese orden de magnitud.
+- GPU recomendadas: no especificadas en la informacion disponible; por tamano, GPUs de gama alta consumer y profesionales (por ejemplo, RTX 4090, A100, H100) serian candidatas, pero no hay confirmacion oficial.
+- Cabida en GPU consumer: probable en GPUs con 12-16 GB o mas en FP16, aunque no hay datos oficiales; la cuantizacion no esta documentada.
+- Opciones de despliegue: Keras Hub con backend JAX, TensorFlow o Torch (segun la guia de instalacion); no se mencionan vLLM, llama.cpp, Ollama ni TGI para este preset.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Multimodal |
-|---|---|---|---|---|---|
-| Shieldstral 1.0 3B EN | ~3B (no confirmado) | 16K nativo, YaRN ×16 | no disponible | KerasHub | sí (encoder visual) |
-| Mistral 7B | 7B | 32K | Apache 2.0 | safetensors, GGUF | no |
-| Llama 3.2 3B | 3B | 128K | Llama 3.2 Community | safetensors, GGUF | no (la variante 11B sí es multimodal) |
-| Qwen2.5-VL 3B | ~3B | 32K | Apache 2.0 | safetensors | sí |
-
-La comparativa es aproximada: no se dispone de benchmarks del modelo Shieldstral que permitan contrastar calidad. Frente a Mistral 7B y Llama 3.2 3B, la ventaja diferencial es la integración multimodal y el soporte multi-backend de KerasHub; la desventaja es la falta de pesos GGUF, licencia declarada y documentación de entrenamiento.
+No disponible. La informacion proporcionada no incluye datos de benchmarks ni comparaciones con otros clasificadores de seguridad multimodales que permitan una comparativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- La model card es autogenerada y no ha sido completada por el autor: no hay información sobre datos de entrenamiento, sesgos ni evaluación.
-- Licencia no declarada: no se puede asumir uso comercial libre; es imprescindible contactar con el autor antes de desplegar en producción.
-- Idiomas no declarados: el sufijo `_en` sugiere entrenamiento centrado en inglés; el rendimiento en castellano es incierto.
-- Riesgo de alucinación no evaluado: sin benchmarks ni evaluaciones de fidelidad, no hay garantías sobre la tasa de errores factuales.
-- Contexto extendido por YaRN sin validación publicada: el factor 16 sobre 16.384 tokens puede degradar la calidad en secuencias muy largas.
-- Ausencia de pesos cuantizados: el despliegue en hardware limitado requiere convertir manualmente desde el formato KerasHub.
-- Sin soporte documentado de tool calling ni agentes: no es adecuado para pipelines de automatización que dependan de function calling.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso comunitario ni informes de fallos.
-- El nombre "Shieldstral" no viene acompañado de documentación sobre alineación o filtrado de seguridad; no debe asumirse ningún comportamiento de salvaguarda.
+- No es un modelo de chat ni de generacion general: usarlo para conversacion abierta produciria resultados no validos.
+- Requiere formular una unica pregunta si/no por llamada y una politica en lenguaje natural; un uso incorrecto del formato de prompt invalida la puntuacion.
+- La lista concreta de los 12 idiomas soportados no esta disponible, lo que impide garantizar cobertura para un idioma especifico sin verificacion previa.
+- No se detallan sesgos conocidos ni tasas de alucinacion en la informacion disponible.
+- El procesamiento de imagenes de alta resolucion expande la entrada a miles de tokens de placeholder, lo que exige longitudes de secuencia mayores (el ejemplo usa 4096) y aumenta el coste computacional.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones de la model card original de Mistral AI para los pesos base.
+- El umbral de decision (0,5 por defecto en el ejemplo) debe calibrarse para cada politica y dominio en produccion.
+- No hay datos publicados de cuantizacion, lo que limita las estimaciones de despliegue en hardware restringido.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/keras/shieldstral_1.0_3b_en
-- Documentación de Mistral3 en KerasHub: https://keras.io/api/keras_hub/models/mistral3
-- Documentación de Keras: https://keras.io/
-- Keras 3 (multi-backend): https://keras.io/keras_3/
-- Documentación de model cards de Hugging Face: https://huggingface.co/docs/hub/model-cards
+- Hugging Face: https://huggingface.co/keras/shieldstral_1.0_3b_en
+- Model card original de Mistral: https://huggingface.co/mistralai/Shieldstral-1.0-3B
+- Documentacion de la API Mistral3 en Keras Hub: https://keras.io/keras_hub/api/models/mistral3/
+- Guia de inicio de Keras Hub: https://keras.io/guides/keras_hub/getting_started/
+- Guia de publicacion de modelos en Keras Hub: https://keras.io/guides/keras_hub/upload/
+- Licencia del codigo Keras Hub: https://github.com/keras-team/keras-hub/blob/master/LICENSE
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Keras: https://keras.io/
+- Keras 3: https://keras.io/keras_3/
+- Mistral AI: https://mistral.ai/

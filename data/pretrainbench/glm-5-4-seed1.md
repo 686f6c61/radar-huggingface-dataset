@@ -2,105 +2,104 @@
 
 ## Resumen
 
-GLM 5.4 (seed 1) es un modelo de lenguaje de 1.850 millones de parametros entrenado desde cero por un agente autonomo (GLM 5.4 en modo de razonamiento maximo) dentro del banco de pruebas PreTrainBench. El experimento consistio en un unico run de 24 horas sobre dos maquinas de 8 GPU H100 cada una, sin usar pesos preentrenados, partiendo unicamente de datos publicos. El resultado es un transformer denso con forma de Qwen3, exportado como `Qwen3ForCausalLM` estandar y publicado con licencia no especificada.
+GLM 5.4 (seed 1) es un modelo de lenguaje denso de 1.845.635.072 parámetros entrenado desde cero por el agente GLM 5.4 (en modo ZCode con razonamiento máximo) dentro de un único run del benchmark PreTrainBench. El objetivo del experimento no es producir un modelo de producción, sino medir la capacidad de un agente para diseñar, entrenar y entregar un modelo completo bajo un presupuesto fijo: dos máquinas de 8 H100 durante 24 horas, sin pesos preentrenados.
 
-El modelo entrena 25.100 millones de tokens en 44.400 pasos con AdamW sobre cuatro fuentes publicas, con una ventana de contexto de 9.216 tokens y un vocabulario de 98.304 entradas. Su interes no reside tanto en el rendimiento absoluto como en documentar de forma reproducible que puede conseguir un agente de IA al disenar y ejecutar un pipeline completo de preentrenamiento en un presupuesto de computo fijo. Alcanza 0,798 BPB en la ponderacion estandar del banco de pruebas y 26,6 puntos en los benchmarks few-shot v3.
+El resultado es un transformer decoder denso con forma de Qwen3, exportado como un `Qwen3ForCausalLM` estándar de la librería Transformers, con 32 capas, anchura 2.048, vocabulario de 98.304 tokens y una ventana de contexto de 9.216 tokens. Se entrenó sobre 25,1B tokens de cuatro fuentes públicas durante 44.400 pasos, con un reinicio de la canalización de datos en el paso 16.000 al detectar que los paquetes de secuencias nunca se habían barajado.
 
-La relevancia actual es metodologica: PreTrainBench publica la traza completa del agente, las notas del propio agente (`agent_README.md`) y la pagina del run, lo que permite auditar decisiones como el rebarajado del dataset en el paso 16.000 tras detectar que los packs de datos nunca se habian mezclado. Es, por tanto, una pieza util para investigadores interesados en entrenamiento autonomo, no un modelo listo para produccion.
+Su relevancia es metodológica: es un artefacto reproducible de un run de PreTrainBench (identificador `1126-141234-f663`), con traza completa del agente publicada y métricas de referencia (BPB de 0,798 en la ponderación Standard y 26,6 en el conjunto de few-shot v3). No debe confundirse con los modelos GLM comerciales de Zhipu AI: comparte nombre por el agente que lo generó, no por el linaje de pesos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder denso (Qwen3ForCausalLM) |
-| Parametros totales | 1.845.635.072 (1,85B) |
-| Parametros activos | no aplica (modelo denso) |
+| Arquitectura | Transformer decoder denso, exportado como `Qwen3ForCausalLM` |
+| Parámetros totales | 1.845.635.072 (1,85B) |
+| Parámetros activos | No aplica (modelo denso) |
 | Longitud de contexto | 9.216 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en float32) |
-| Idiomas soportados | ingles (en) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (float32) |
-| Capas | 32 |
-| Dimension del modelo (width) | 2.048 |
-| Cabezas de atencion | 16 cabezas de 128 dimensiones, 16 cabezas key-value |
-| MLP | SwiGLU de 5.632 de ancho |
-| Vocabulario | 98.304 |
+| Tipos de cuantización | No disponible (pesos publicados en float32; admite cuantización posterior vía herramientas estándar, no documentada por el autor) |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (float32), repo de 7,4 GB |
+| Capas / anchura | 32 capas, anchura 2.048 |
+| Cabezas de atención | 16 cabezas de 128 dimensiones, 16 cabezas key-value (MHA) |
+| MLP | SwiGLU de 5.632 unidades |
+| Vocabulario | 98.304 tokens |
 | Tokens de entrenamiento | 25,1B |
-| Pasos de entrenamiento | 44.400 |
+| Pasos de entrenamiento | 44.400 (reinicio de datos en el paso 16.000) |
 | Optimizador | AdamW |
-| Tamano del repositorio | 7,4 GB |
+| Librería | transformers (tokenizer requiere Transformers 5) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un decoder transformer denso con la topologia de Qwen3: atencion multi-head con 16 cabezas de consulta y 16 cabezas clave-valor de 128 dimensiones, QK-norm (RMSNorm aplicada a queries y keys de cada cabeza), RoPE con base 10.000, MLP SwiGLU de 5.632 de ancho, pre-norm RMSNorm con epsilon 1e-6, una norma final, ausencia de sesgos y embeddings de entrada y salida compartidos (tied). Durante el entrenamiento la atencion se detiene en los limites de documento y las posiciones se reinician en cada documento, practica habitual para evitar contaminacion entre muestras empaquetadas.
+El modelo es un decoder transformer denso con atención multi-cabeza completa: 16 cabezas de consulta y 16 cabezas key-value de 128 dimensiones cada una, sin compartición de KV. Aplica QK-norm (RMSNorm sobre consultas y claves de cada cabeza), RoPE con base 10.000, MLP SwiGLU de 5.632 unidades, pre-norm RMSNorm con epsilon 1e-6, normalización final, ausencia de sesgos y embeddings de entrada y salida atados. Durante el entrenamiento la atención se detiene en los límites de documento y las posiciones se reinician en cada documento, lo que evita contaminación entre secuencias empaquetadas.
 
-El entrenamiento parte de cero, sin pesos preentrenados, sobre cuatro fuentes de datos publicas y un total de 25,1B de tokens en 44.400 pasos con AdamW. Una innovacion operativa destacable es que el agente detecto en el paso 16.000 que los packs de datos nunca se habian rebarajado y reconstruyo el dataset en ese punto. No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de decodificacion especulativa o atencion lineal. El tokenizador requiere Transformers 5 y exige anteponer el token de inicio a cada documento.
+El entrenamiento partió de cero (sin pesos preentrenados) sobre cuatro fuentes públicas, 25,1B tokens y 44.400 pasos con AdamW. El detalle operativo más relevante es que en el paso 16.000 el agente reconstruyó la canalización de datos al descubrir que los paquetes de secuencias nunca se habían barajado, lo que sugiere que buena parte del primer tramo se entrenó con un orden de datos sesgado. La model card no documenta fases de RLHF, DPO ni ajuste supervisado posterior; es un modelo exclusivamente preentrenado.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles, con el modelo entrenado sobre cuatro fuentes publicas de texto.
-- Razonamiento basico y respuesta a preguntas de conocimiento general, evaluado mediante benchmarks few-shot (26,6 en v3).
-- Modelado de lenguaje puro: su metrica principal es bits por byte (BPB), no tareas instructivas.
-- Sin soporte documentado de tool calling ni function calling.
-- Sin soporte documentado de agentes ni razonamiento multi-paso en inferencia.
-- Capacidades multilingues limitadas al ingles segun la model card.
-- Sin vision, audio ni modo de pensamiento (thinking) declarados.
-- No se documenta ningun ajuste por instrucciones ni plantilla de chat.
+- Generación de texto autoregresiva en inglés, con modelado de lenguaje causal estándar.
+- Razonamiento y respuesta a preguntas de conocimiento general, limitado por el tamaño (1,85B) y por los 25,1B tokens vistos.
+- Generación de código y matemáticas básicas, sin garantías de fiabilidad en tareas de varios pasos.
+- Capacidad multilingüe prácticamente nula: el autor declara únicamente inglés y los datos de entrenamiento no se detallan por composición lingüística.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso con herramientas.
+- No dispone de modo thinking, visión, audio ni otras modalidades.
+- No se documenta un chat template ni ajuste de instrucciones: es un modelo base, no un asistente.
 
 ## Casos de uso
 
-- Investigacion en preentrenamiento autonomo: sirve como caso de estudio reproducible de un pipeline completo disenado por un agente, con traza publica y notas del agente, para analizar decisiones de datos y ajustes de hiperparametros.
-- Reproduccion de experimentos de PreTrainBench: el modelo permite repetir el run `1126-141234-f663` y comparar la semilla 1 con otras semillas o configuraciones del banco de pruebas.
-- Analisis de calidad de datos: al haber reconstruido el dataset en el paso 16.000, es util para estudiar el impacto del rebarajado en la curva de perdida y en la metrica BPB.
-- Evaluacion de tokenizadores de vocabulario grande: con 98.304 entradas y requisito de Transformers 5, sirve para probar pipelines de tokenizacion con token de inicio por documento.
-- Estudio de arquitecturas Qwen3 a escala 1,85B: permite comparar el efecto de QK-norm, RoPE base 10.000 y embeddings compartidos frente a otras configuraciones con el mismo presupuesto de computo.
-- Referencia de linea base para modelos desde cero: util como punto de comparacion en experimentos academicos de entrenamiento con 16 H100 durante 24 horas.
-- Pruebas de carga e integracion con transformers y text-generation-inference: el repo es compatible con endpoints y TGI, lo que facilita validar infraestructura de despliegue con un modelo pequeno.
+- Investigación en preentrenamiento a escala reducida: sirve como referencia reproducible de qué se obtiene con 25,1B tokens y 16 H100 durante 24 horas, útil para calibrar expectativas de coste y calidad en proyectos propios.
+- Reproducción y auditoría de agentes de investigación: junto con la traza publicada en `PreTrainBench/traces`, permite analizar las decisiones de diseño del agente (arquitectura, tokenizador, canalización de datos) y contrastarlas con los resultados.
+- Evaluación de canalizaciones de datos: el fallo de barajado detectado en el paso 16.000 y su corrección posterior convierten este run en un caso de estudio sobre el impacto del orden de los datos en el BPB final.
+- Modelado de lenguaje para experimentos académicos: al ser un `Qwen3ForCausalLM` estándar, se integra sin fricción en código existente de Transformers para comparar curvas de pérdida y técnicas de normalización (QK-norm, RoPE, embeddings atados).
+- Generación de texto en inglés para tareas de baja exigencia: completado de texto, generación de borradores o aumentación de datos sintéticos donde no se requiera instrucción ni diálogo.
+- Base para ajuste fino supervisado: al no estar alineado, es un punto de partida razonable para experimentos de SFT o DPO a pequeña escala en una única GPU, siempre que la licencia se aclare antes de uso comercial.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
+| Métrica | Resultado |
 |---|---|
-| Test BPB (ponderacion estandar) | 0,798 |
-| Test BPB (pesos iguales, validacion) | 0,832 |
-| Few-shot benchmarks v3 | 26,6 |
+| BPB (test, ponderación Standard) | 0,798 |
+| BPB (test, ponderación equal weights, valid) | 0,832 |
+| Few-shot benchmarks (v3) | 26,6 |
 
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni comparaciones directas con otros modelos.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible, ni comparaciones directas con modelos de referencia en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en float32: aproximadamente 7,4 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda al menos 16 GB para contexto completo de 9.216 tokens.
-- Cuantizacion a 8 bits o 4 bits no esta publicada en el repo; habria que generarla con herramientas externas (llama.cpp, GPTQ, AWQ), sin garantia de soporte oficial.
-- GPU recomendadas: H100 o A100 para el formato original float32; una RTX 4090 (24 GB) puede alojar el modelo en float32 con margen para contexto moderado.
-- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090 (24 GB) y potencialmente en GPUs de 16 GB si se cuantiza.
-- Opciones de despliegue: transformers (requiere Transformers 5 para el tokenizador), text-generation-inference (tag `text-generation-inference`) y endpoints compatibles; llama.cpp u Ollama requeririan conversion a GGUF no disponible en el repo.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Pesos en float32: unos 7,4 GB, por lo que la inferencia en fp32 cabe en GPUs de 24 GB o más.
+- En bfloat16 (conversión manual) el modelo ocupa aproximadamente 3,7 GB; en cuantización de 8 bits, alrededor de 2 GB; en 4 bits, en torno a 1,1 GB.
+- Cabe en GPUs de consumo: RTX 4090, RTX 3090, RTX 4080 e incluso tarjetas de 8-12 GB si se cuantiza a 4 u 8 bits.
+- GPU recomendadas para entrenamiento o ajuste fino: H100 (el run original usó 16 H100 repartidas en dos máquinas de 8), A100 80 GB para ajuste con batches grandes.
+- Despliegue: compatible con vLLM y TGI por ser arquitectura Qwen3 estándar; también con llama.cpp y Ollama si se convierte a GGUF. El tokenizador exige Transformers 5.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| GLM 5.4 seed 1 (este) | 1,85B | 9.216 | no disponible | Entrenado desde cero por agente, solo ingles, BPB 0,798 |
-| Qwen3 1,7B (referencia de arquitectura) | 1,7B | no disponible | Apache 2.0 (segun familia Qwen3) | Misma topologia; pesos preentrenados e instructivos, multilingue |
-| Modelos de PreTrainBench de otras semillas | ~1,85B | 9.216 | no disponible | Mismo setup; comparables directamente por BPB y few-shot v3 |
+| Modelo | Parámetros | Contexto | Tokens de entrenamiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GLM 5.4 seed 1 (este) | 1,85B | 9.216 | 25,1B | No disponible | Hugging Face |
+| Qwen3-1.7B | 1,7B | 32.768 | No disponible | Apache 2.0 | Hugging Face |
+| SmolLM2-1.7B | 1,7B | 8.192 | 11B | Apache 2.0 | Hugging Face |
+| Llama 3.2 1B | 1,24B | 131.072 | No disponible | Llama 3.2 Community | Hugging Face |
 
-La comparacion con alternativas comerciales o academicas de 1-2B no puede completarse con datos de rendimiento porque la informacion disponible no incluye resultados de benchmarks comparables mas alla de la metrica interna del banco de pruebas.
+La comparación directa es limitada: los tres modelos de referencia están alineados con instrucciones, tienen licencias claras y contextos mucho mayores, mientras que este run prioriza la reproducibilidad del experimento sobre la competitividad. No hay datos públicos que permitan comparar BPB o few-shot de forma homogénea entre ellos.
 
 ## Limitaciones y advertencias
 
-- Modelo entrenado desde cero en 24 horas: su calidad esta muy por debajo de modelos preentrenados con ordenes de magnitud mas de computo; no es apto para produccion.
-- Solo ingles; no se documenta soporte multilingue.
-- Sin ajuste por instrucciones ni plantilla de chat: no responde de forma fiable a formatos conversacionales.
-- Riesgo elevado de alucinacion y de generar contenido incoherente en dominios especializados.
-- Sesgos desconocidos: no se documenta composicion del dataset ni filtrado de datos.
-- Licencia no disponible: no se puede asumir permiso de uso comercial; hay que contactar con el autor antes de cualquier despliegue.
-- Requiere Transformers 5 para el tokenizador y anteponer el token de inicio a cada documento; un uso incorrecto degrada la calidad de salida.
-- Pesos en float32 (7,4 GB), sin versiones cuantizadas oficiales.
-- No se documentan evaluaciones de seguridad, red teaming ni alineacion.
+- Licencia no especificada: no hay autorización explícita para uso comercial, redistribución ni obras derivadas; debe contactarse con el autor antes de cualquier uso en producción.
+- Modelo base sin alineación: no sigue instrucciones ni mantiene formato de chat; producirá continuaciones de texto, no respuestas de asistente.
+- Ventana de contexto de solo 9.216 tokens, muy inferior a la de modelos contemporáneos de tamaño similar.
+- Entrenamiento únicamente en inglés; el rendimiento en castellano u otros idiomas será deficiente.
+- Riesgo elevado de alucinación y de errores factuales por el limitado volumen de tokens (25,1B) y el tamaño del modelo.
+- El incidente de datos sin barajar hasta el paso 16.000 puede haber dejado sesgos de orden en la distribución aprendida; no se ha evaluado su impacto.
+- Sin datos de sesgo, toxicidad ni evaluaciones de seguridad publicadas.
+- No hay garantías de soporte a largo plazo: es un artefacto de benchmark, no un modelo mantenido.
+- El nombre "GLM 5.4" puede inducir a confusión con los modelos GLM de Zhipu AI; no existe relación de pesos entre ambos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/PreTrainBench/glm-5.4-seed1
-- Pagina del run: https://pretrainbench.org/run/1126-141234-f663
-- Trazas del agente: https://huggingface.co/datasets/PreTrainBench/traces
+- Página del run: https://pretrainbench.org/run/1126-141234-f663
+- Traza del agente: https://huggingface.co/datasets/PreTrainBench/traces
 - Sitio de PreTrainBench: https://pretrainbench.org

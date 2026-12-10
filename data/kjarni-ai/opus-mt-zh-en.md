@@ -2,92 +2,98 @@
 
 ## Resumen
 
-`kjarni-ai/opus-mt-zh-en` es un reempaquetado del modelo de traduccion automatica `Helsinki-NLP/opus-mt-zh-en`, desarrollado originalmente por el Language Technology Research Group de la Universidad de Helsinki dentro del proyecto OPUS-MT. El modelo traduce de chino a ingles y se distribuye ahora en formato safetensors y con un unico `tokenizer.json`, pensado para ejecutarse localmente mediante la libreria Kjarni sin necesidad de un runtime de Python, servidor ni servicio en la nube.
+`kjarni-ai/opus-mt-zh-en` es un reempaquetado del modelo de traducción automática `Helsinki-NLP/opus-mt-zh-en`, desarrollado originalmente por el Language Technology Research Group de la Universidad de Helsinki dentro del proyecto OPUS-MT. El modelo traduce de chino a inglés y está pensado para ejecutarse de forma local mediante Kjarni, una biblioteca nativa que no requiere entorno Python, servidor ni servicio en la nube. El repositorio lo publica `kjarni-ai`, que no está afiliado a la Universidad de Helsinki.
 
-Se trata de un transformer encoder-decoder de arquitectura Marian, con 78.008.297 parametros totales (unos 78 millones), lo que lo situa en la categoria de modelos de traduccion ligeros y desplegables en CPU. El repositorio ocupa aproximadamente 0,3 GB y el modelo se descarga en el primer uso.
+Se trata de un transformer encoder-decoder de arquitectura Marian, con 78.008.297 parámetros totales y un peso de repositorio de aproximadamente 0,3 GB. La ventana de contexto y el número de tokens de entrenamiento no están disponibles en la información proporcionada. La relevancia de esta ficha radica en que ofrece una vía práctica para integrar traducción zh-en en aplicaciones nativas (Rust, C++, Go, C#, Python) sin depender de un runtime de Python, manteniendo los pesos originales sin modificaciones.
 
-La relevancia de este paquete es practica: mantiene los pesos originales sin cambios y solo modifica el empaquetado (safetensors con embeddings compartidos almacenados una sola vez y tokenizadores SentencePiece unificados en `tokenizer.json`), lo que facilita su integracion en aplicaciones nativas en Rust, C++, C#, Go o Python a traves de la libreria Kjarni. No es un modelo nuevo ni aporta mejoras de calidad sobre el original.
+El autor declara que los pesos de traducción son idénticos a los del modelo base y que solo cambia el empaquetado: los pesos se almacenan en safetensors con el embedding compartido guardado una sola vez, y los dos tokenizadores SentencePiece se convierten en un único `tokenizer.json`. En 10 frases de prueba, la salida en CPU y GPU coincide palabra por palabra con transformers ejecutando el modelo original, tanto con beam search propio del modelo como con decodificación greedy.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Marian) |
+| Arquitectura | Transformer encoder-decoder Marian |
 | Parametros totales | 78.008.297 |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | chino (zh) e ingles (en) |
+| Idiomas soportados | chino (zh), inglés (en) |
 | Licencia | CC BY 4.0 |
 | Formato de pesos | safetensors |
 | Tamano del repositorio | 0,3 GB |
-| Libreria de despliegue | kjarni |
-| Modelo base | Helsinki-NLP/opus-mt-zh-en |
+| Libreria | kjarni |
 | Pipeline | translation |
+| Modelo base | Helsinki-NLP/opus-mt-zh-en |
+| Version minima de Kjarni | 0.8.9 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer encoder-decoder de tipo Marian, la arquitectura empleada por la familia OPUS-MT de Helsinki-NLP para traduccion neuronal. Consta de 78 millones de parametros y traduce exclusivamente en la direccion chino a ingles; para la direccion inversa existe un modelo separado (`opus-mt-en-zh`). El reempaquetado de Kjarni no altera los pesos: unicamente guarda los embeddings compartidos una sola vez en safetensors y convierte los dos tokenizadores SentencePiece originales en un unico `tokenizer.json`.
+El modelo es un transformer encoder-decoder de la familia Marian, la arquitectura empleada por los modelos OPUS-MT de la Universidad de Helsinki. Consta de 78.008.297 parámetros y se distribuye en safetensors. El reempaquetado de Kjarni mantiene los pesos sin cambios y unifica los dos tokenizadores SentencePiece originales en un único `tokenizer.json`, además de almacenar el embedding compartido una sola vez en lugar de duplicarlo.
 
-No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas adicionales. La model card remite a la model card original de Helsinki-NLP para los datos de entrenamiento, benchmarks y limitaciones. El autor del paquete indica que, sobre 10 frases de prueba, la salida de Kjarni en CPU y GPU coincide palabra por palabra con la de `transformers` ejecutando el modelo original, tanto con la busqueda por haces propia del modelo como con decodificacion voraz.
+No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales más allá del propio empaquetado nativo. Para datos de entrenamiento, benchmarks y limitaciones, el autor remite a la model card original de `Helsinki-NLP/opus-mt-zh-en`.
 
 ## Capacidades
 
-- Traduccion de texto de chino a ingles, en una unica direccion.
-- Ejecucion local sin Python, sin servidor y sin servicios en la nube.
-- API nativa disponible en Rust, C++, C#, Go y Python a traves de la libreria Kjarni.
-- Uso por linea de comandos mediante `kjarni translate`.
-- Decodificacion con busqueda por haces (beam search) propia del modelo y decodificacion voraz.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision, audio ni modo thinking.
+- Traducción de texto de chino a inglés en una única dirección.
+- Ejecución local sin runtime de Python, servidor ni servicio en la nube.
+- Soporte de beam search propio del modelo y decodificación greedy.
+- Integración mediante CLI y bibliotecas en Python, Rust, C# (C++23) y Go.
+- Salida verificada como idéntica a transformers en 10 frases de prueba, en CPU y GPU.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio.
 
 ## Casos de uso
 
-- Traduccion de documentacion tecnica: el modelo puede traducir articulos, manuales o notas de producto escritos en chino a ingles dentro de un pipeline de publicacion, al ser un modelo ligero que se ejecuta en CPU sin dependencias de Python.
-- Localizacion de interfaces y cadenas de aplicacion: integrado mediante la API nativa de Kjarni en Rust, C++ o Go, permite traducir textos de interfaz de chino a ingles en tiempo de compilacion o en el propio dispositivo.
-- Procesamiento de correspondencia y correos: traduccion de mensajes de soporte o correos recibidos en chino a ingles para su triaje, al poder ejecutarse localmente y evitar el envio de datos a terceros.
-- Analisis de contenidos en redes sociales o foros: traduccion por lotes de comentarios y publicaciones en chino a ingles para su posterior clasificacion o analisis de sentimiento.
-- Herramientas de escritorio y aplicaciones ofimaticas: al distribuirse como libreria nativa, se puede incrustar en editores o visores que ofrezcan traduccion bajo demanda sin conexion.
-- Traduccion en entornos con requisitos de privacidad: dado que el modelo corre localmente y no requiere servicios en la nube, encaja en escenarios donde el texto no puede salir de la infraestructura propia.
-- Prototipado de sistemas de traduccion: su tamano reducido (0,3 GB) y su facil instalacion permiten usarlo como linea base en experimentos de traduccion automatica.
+- Traducción de documentación técnica: el modelo puede traducir manuales y guías escritas en chino a inglés dentro de una aplicación de escritorio nativa, sin necesidad de desplegar un servicio de traducción externo.
+- Localización de interfaces de usuario: integrado mediante la biblioteca Kjarni en una aplicación Rust o C++, permite traducir cadenas de texto zh-en en tiempo de ejecución con una dependencia mínima.
+- Procesamiento por lotes en pipelines de datos: la CLI `kjarni translate` permite traducir corpus de texto chino a inglés de forma local, adecuado para equipos que no pueden enviar datos a servicios en la nube por motivos de privacidad.
+- Herramientas de escritorio multiplataforma: al ofrecer enlaces para C#, Go, Python y C++, el modelo encaja en utilidades de traducción integradas en el sistema operativo sin requerir Python.
+- Traducción en entornos con recursos limitados: con un repositorio de 0,3 GB y 78 millones de parámetros, es viable en máquinas modestas donde un modelo mayor no cabría.
+- Preprocesamiento para búsqueda o análisis: traducir consultas o documentos chinos a inglés antes de indexarlos en un motor de búsqueda o pipeline de análisis de texto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del reempaquetado no incluye metricas de calidad (BLEU, COMET u otras); remite a la model card original de Helsinki-NLP para los datos de evaluacion. El unico dato de validacion aportado es la equivalencia de salida con `transformers` sobre 10 frases de prueba, en CPU y GPU, con busqueda por haces y decodificacion voraz.
+No se han publicado resultados de benchmarks en la información disponible. El autor indica únicamente que, en 10 frases de prueba, la salida coincide palabra por palabra con transformers ejecutando el modelo original, tanto en CPU como en GPU, con beam search y con decodificación greedy. No se proporcionan cifras de BLEU, METEOR ni latencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 78 millones de parametros en safetensors y un repositorio de 0,3 GB, el modelo es muy ligero y cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no se especifican; por tamano, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) es suficiente, y el modelo esta pensado para funcionar tambien en CPU.
-- Cabe en GPU consumer: si, por su reducido tamano.
-- Opciones de despliegue: libreria Kjarni (Rust, C++, C#, Go, Python) y linea de comandos `kjarni translate`; el modelo original puede ejecutarse con `transformers`.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 78 millones de parámetros y pesos en safetensors, el modelo ocupa aproximadamente 0,3 GB, por lo que cabría en GPUs de consumo con holgura.
+- GPU recomendadas: no disponible. Por tamaño, cualquier GPU de consumo moderna sería suficiente, aunque el autor no especifica modelos concretos.
+- Cabe en GPU de consumo: sí, por el tamaño del modelo (0,3 GB), aunque no se detallan requisitos mínimos.
+- Opciones de despliegue: Kjarni (CLI, Python, Rust, C#, C++23, Go), versión 0.8.9 o superior. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| kjarni-ai/opus-mt-zh-en | 78 M | no disponible | zh, en | CC BY 4.0 | safetensors |
-| Helsinki-NLP/opus-mt-zh-en | 78 M (mismo modelo) | no disponible | zh, en | CC BY 4.0 | safetensors / PyTorch |
-| kjarni-ai/opus-mt-en-zh | no disponible | no disponible | en, zh | no disponible | safetensors |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| kjarni-ai/opus-mt-zh-en | 78.008.297 | no disponible | CC BY 4.0 | Hugging Face, via Kjarni |
+| Helsinki-NLP/opus-mt-zh-en | no disponible en la informacion | no disponible | no disponible en la informacion | Hugging Face, transformers |
+| kjarni-ai/opus-mt-en-zh | no disponible en la informacion | no disponible | no disponible en la informacion | Hugging Face, via Kjarni |
 
-La comparativa se limita al modelo original del que deriva y a su contraparte de direccion inversa empaquetada por el mismo autor; no se dispone de datos de rendimiento para comparar con otras alternativas de traduccion chino-ingles.
+La comparativa se limita a los modelos mencionados en la información proporcionada. No se dispone de datos de rendimiento comparativo entre ellos.
 
 ## Limitaciones y advertencias
 
-- Modelo de una sola direccion: solo traduce de chino a ingles; para la direccion inversa hay que usar `opus-mt-en-zh`.
-- No es un modelo nuevo: los pesos son identicos a `Helsinki-NLP/opus-mt-zh-en`; no incorpora mejoras de calidad respecto al original.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion ni limitaciones especificas de contexto o dominio; la model card remite a la del modelo original.
-- La licencia CC BY 4.0 permite uso comercial con atribucion; es necesario citar a los autores originales (Tiedemann y Thottingal, EAMT 2020).
-- Requiere Kjarni 0.8.9 o posterior para su uso mediante la libreria.
-- El proyecto Kjarni y este empaquetado no estan afiliados ni respaldados por la Universidad de Helsinki.
-- No se documentan capacidades de contexto largo, tool calling ni agentes; su uso previsto es la traduccion de texto.
+- El modelo traduce únicamente de chino a inglés; para la dirección inversa debe usarse `opus-mt-en-zh`.
+- No es un modelo nuevo: los pesos son los del modelo original de Helsinki-NLP, por lo que hereda sus sesgos y limitaciones, que no se detallan en la información disponible.
+- Riesgo de alucinación y errores de traducción: no cuantificado en la información proporcionada.
+- Limitaciones de contexto e idioma: solo se soportan zh y en; la longitud de contexto no está disponible.
+- Licencia CC BY 4.0: permite uso comercial con atribución, pero deben respetarse los términos de la licencia.
+- El repositorio no está afiliado ni respaldado por la Universidad de Helsinki; la atribución del modelo y su entrenamiento corresponde al grupo original.
+- Requiere Kjarni 0.8.9 o superior; no se documenta compatibilidad con otros runtimes.
+- No se dispone de información sobre cuantizaciones ni sobre latencia en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kjarni-ai/opus-mt-zh-en
-- Modelo original: https://huggingface.co/Helsinki-NLP/opus-mt-zh-en
-- Modelo de direccion inversa: https://huggingface.co/kjarni-ai/opus-mt-en-zh
-- Documentacion de Kjarni: https://kjarni.ai
-- Repositorio de transformers: https://github.com/huggingface/transformers
+- Repositorio en Hugging Face: https://huggingface.co/kjarni-ai/opus-mt-zh-en
+- Modelo base: https://huggingface.co/Helsinki-NLP/opus-mt-zh-en
+- Modelo en dirección inversa: https://huggingface.co/kjarni-ai/opus-mt-en-zh
+- Documentación de Kjarni: https://kjarni.ai
+- Instalador de Kjarni: https://kjarni.ai/install.sh
+- Instalador para Windows: https://kjarni.ai/install.ps1
+- Repositorio de Kjarni: https://github.com/kjarni-ai/kjarni
+- Releases de Kjarni: https://github.com/kjarni-ai/kjarni/releases/latest
+- README de instalación: https://github.com/kjarni-ai/kjarni#install
+- Paquete Go: https://github.com/kjarni-ai/kjarni-go
 - Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-- Cita: Tiedemann, J. y Thottingal, S. (2020). OPUS-MT -- Building open translation services for the World. Proceedings of the 22nd Annual Conference of the European Association for Machine Translation (EAMT), Lisboa.
+- Paper OPUS-MT (EAMT 2020): no disponible como enlace directo en la informacion proporcionada

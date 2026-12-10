@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Komz Mini v4 es un modelo de reconocimiento automático del habla (ASR) especializado en bretón, con soporte secundario de francés, desarrollado por Synapsr dentro de la familia Komz. Se distribuye como un paquete listo para usar con sherpa-onnx y está pensado para despliegue en dispositivos móviles y CPU sin GPU, con un tamano INT8 de 177,8 MB. El modelo parte del checkpoint NVIDIA FastConformer Hybrid (CTC + RNN-T) `nvidia/stt_fr_fastconformer_hybrid_large_pc` y ha sido adaptado mediante un corpus dialectalmente equilibrado de 854,2 horas.
+Komz Mini v0.4 es un modelo de reconocimiento automatico del habla (ASR) especializado en breton, desarrollado por Synapsr dentro de la familia Komz. Se construye mediante fine-tuning del checkpoint NVIDIA FastConformer Hybrid en su variante francesa (`nvidia/stt_fr_fastconformer_hybrid_large_pc`), adaptandolo al breton con un tokenizador BPE dedicado (Peurunvan + frances, 1.024 tokens) y un corpus de 854,2 horas de audio dialectalmente equilibrado. Resuelve el problema de la transcripcion de una lengua minoritaria con escasa representacion en los sistemas ASR comerciales.
 
-La relevancia del modelo reside en su combinacion de tamano reducido, velocidad (125,5x tiempo real en 4 hilos de CPU) y calidad competitiva en bretón, un idioma de bajos recursos con escasa cobertura en sistemas ASR comerciales. El autor declara que supera a `Synapsr/bretagne-whisper-ct2` en WER y CER sobre conjuntos de evaluacion independientes, con una huella aproximadamente nueve veces menor.
+Tecnicamente es un FastConformer Hybrid de 115 millones de parametros con cabezas CTC y RNN-T, exportado a ONNX e integrado en el runtime sherpa-onnx. Su empaquetado INT8 ocupa 177,8 MB, lo que permite inferencia en movil y CPU a 125,5 veces tiempo real sobre 4 hilos, con cero bucles de alucinacion en los conjuntos de evaluacion. La version BF16 alcanza 1.376,5 veces tiempo real en GPU.
 
-La version v4.0 se presenta como la release de produccion recomendada de la familia Komz Mini, con mejoras sobre v3 en todos los benchmarks declarados y una exportacion QInt8 que, segun el autor, iguala o supera ligeramente el rendimiento en BF16.
+La relevancia actual radica en que demuestra que un modelo pequeno y cuantizado puede igualar o superar a su version BF16 en WER (44,48 % frente a 44,66 % en Public Gold) y superar a alternativas Whisper-based mucho mayores en precision sobre breton con una huella nueve veces menor. La model card marca esta version como Legacy, superada por `Synapsr/komz-mini-v0.5`.
 
 ## Especificaciones tecnicas
 
@@ -15,81 +15,86 @@ La version v4.0 se presenta como la release de produccion recomendada de la fami
 | Arquitectura | NVIDIA FastConformer Hybrid (CTC + RNN-T) |
 | Parametros totales | 115 M |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (audio de entrada a 16 kHz mono PCM, `feature_dim=80`) |
-| Tipos de cuantizacion | INT8 (QInt8 `per_channel=True`, solo MatMul) y BF16 |
-| Idiomas soportados | Breton (br) y frances (fr) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | ONNX (encoder, decoder y joiner en INT8), mas `tokens.txt` y `config.json` para sherpa-onnx |
+| Longitud de contexto | no disponible (audio de entrada a 16 kHz mono PCM, `feature_dim=80`; ventana efectiva no declarada) |
+| Tipos de cuantizacion | INT8 (QInt8, `per_channel=True`, solo MatMul) y BF16 |
+| Idiomas soportados | breton (br) y frances (fr) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | ONNX (encoder/decoder/joiner en INT8), BF16 en NeMo; bundle sherpa-onnx con `tokens.txt` y `config.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura FastConformer Hybrid de NVIDIA, que combina una cabeza CTC con un decoder RNN-T (transducer). El tokenizer es un BPE dedicado de 1.024 tokens que cubre bretón (ortografia Peurunvan) y frances. La entrada de audio es PCM mono a 16 kHz con 80 dimensiones de features, y la inferencia se realiza mediante `sherpa-onnx` con decodificacion greedy.
+El modelo parte de `nvidia/stt_fr_fastconformer_hybrid_large_pc`, un FastConformer con cabezas hibridas CTC y RNN-T. La adaptacion al breton incluye un tokenizador BPE especifico de 1.024 tokens que combina Peurunvan y frances, y un corpus de 854,2 horas: 89,3 horas de audio humano Gold (Komzou, Treuz, BSDB, CV22 y ABC), 586 horas de radio bretona de seis emisoras etiquetadas por consenso entre dos arquitecturas (incluidas 134,7 horas de etiquetas de contexto largo de Komz Max v0.4) y 14,2 horas de frances.
 
-El entrenamiento se realizo sobre 854,2 horas de audio dialectalmente equilibrado, de las cuales 89,3 horas son Gold humano puro (Komzou, Treuz, BSDB, CV22 y ABC) y 586 horas proceden de radio bretona de seis emisoras con consenso entre dos arquitecturas, incluyendo 134,7 horas de etiquetas de contexto largo generadas por Komz Max v4, mas 14,2 horas de frances. Se aplicaron SpeedPerturbation, BPE-dropout (0,1), un pulido Gold de 25 horas por dialecto y estacion, y un SWA Soup entre fases. La exportacion INT8 se limita a operaciones MatMul con cuantizacion por canal, lo que segun el autor preserva la calidad respecto a BF16.
+El entrenamiento emplea SpeedPerturbation, BPE-dropout con tasa 0,1, un pulido Gold de 25 horas por emisora para las seis variantes dialectales y un Cross-Phase SWA Soup (promediado de pesos entre fases). La exportacion INT8 se limita a operaciones MatMul con cuantizacion por canal, lo que explica la practica ausencia de perdida frente a BF16. No se documenta RLHF ni DPO, al tratarse de una tarea ASR supervisada.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en bretón con cobertura equilibrada de los seis dialectos, incluyendo refuerzo de Gwenedeg/Vannetais.
-- Reconocimiento bilingue bretón-frances, con soporte de code-switching en el mismo audio.
-- Deteccion robusta de silencio y musica cuando se combina con Silero VAD, sin bucles de alucinacion declarados en las pruebas del autor.
-- Ejecucion en CPU y dispositivos moviles mediante sherpa-onnx, sin necesidad de GPU.
-- Decodificacion transducer (RNN-T) con busqueda greedy.
-- No se declaran capacidades de tool calling, agentes, vision ni audio mas alla de la transcripcion.
+- Transcripcion de voz a texto en breton en sus seis dialectos principales, con refuerzo explicito de Gwenedeg/Vannetais.
+- Reconocimiento bilingue breton-frances con cambio de codigo, con 10,33 % WER en la prueba de estres de 20 clips de radio.
+- Inferencia en tiempo real en CPU (125,5 veces RT con 4 hilos) y en GPU (1.376,5 veces RT en BF16).
+- Cero bucles de alucinacion en Selaou y Common Voice 22; pruebas de silencio y musica con Silero VAD con 100 % de exito.
+- Salida CTC y RNN-T segun la cabeza empleada en el runtime.
+- No soporta tool calling, agentes, vision ni audio generativo; es un modelo puramente ASR.
 
 ## Casos de uso
 
-- Subtitulado automatico de radio y television en bretón: el modelo puede transcribir emisiones completas a velocidad muy superior al tiempo real en CPU, lo que permite procesar archivos por lotes en servidores sin GPU.
-- Aplicaciones moviles de dictado en bretón: el paquete INT8 de 177,8 MB cabe en el almacenamiento de un telefono y se ejecuta con sherpa-onnx, habilitando transcripcion offline sin enviar audio a la nube.
-- Archivado y busqueda de patrimonio oral: transcripcion de grabaciones dialectales para indexacion y consulta textual, aprovechando el equilibrio entre los seis dialectos.
-- Atencion al ciudadano en oficinas publicas bilingues: transcripcion de conversaciones bretón-frances para generar actas o resumenes, con el soporte de code-switching declarado.
-- Investigacion linguistica: generacion de transcripciones a gran escala para estudios de fonetica y lexico en bretón, con CER bajo en el conjunto Selaou (9,84 % en INT8).
-- Integracion en pipelines de accesibilidad: conversion de audio a texto en entornos con recursos limitados, como Raspberry Pi o navegadores mediante WebAssembly, gracias a la exportacion ONNX.
-- Preprocesado para sistemas de traduccion o resumen: el texto transcrito puede alimentar etapas posteriores de NLP en bretón, un idioma con pocas herramientas disponibles.
+- Subtitulado de emisiones de radio bretona: el modelo se entrena con audio de seis emisoras y alcanza 18,26 % WER en Selaou Gold Radio, por lo que es directamente aplicable a transcripcion de archivo y emision en directo con VAD.
+- Aplicaciones moviles de dictado en breton: el bundle INT8 de 177,8 MB se integra en sherpa-onnx para Android e iOS y corre a 125,5 veces RT en 4 hilos de CPU, sin necesidad de GPU.
+- Transcripcion de entrevistas y corpus orales para investigacion linguistica: el equilibrio dialectal y el tokenizador Peurunvan facilitan la anotacion de materiales de campo.
+- Atencion al ciudadano bilingue en Bretaña: el reconocimiento de cambio de codigo breton-frances (10,33 % WER) permite transcribir consultas mezcladas en servicios publicos.
+- Archivado y busqueda de fondos sonoros: la velocidad de 1.376,5 veces RT en GPU permite procesar horas de audio en minutos para indexacion y recuperacion.
+- Generacion de subtitulos accesibles para television y plataformas regionales: el rendimiento en CPU abarata el despliegue en servidores sin acelerador.
+- Preetiquetado de datos para entrenar modelos mayores: la baja alucinacion en silencio y musica reduce el coste de limpieza posterior.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente):
+Resultados declarados por el autor (no verificados) sobre tres conjuntos de prueba estrictamente reservados, sin solapamiento de hablante ni episodio con el entrenamiento:
 
-| Modelo | Tamano | Velocidad | Selaou Gold Radio (WER / CER) | Public Gold Dev (WER / CER) | Common Voice 22 (WER / CER) | Bucles |
+| Modelo | Tamano | Velocidad | Selaou Gold Radio (WER / CER) | Public Gold Dev (WER / CER) | Common Voice 22 Test (WER / CER) | Bucles |
 |---|---:|---:|---:|---:|---:|---:|
-| Komz Mini v4 (CPU INT8) | 177,8 MB | 125,5x RT CPU (4 hilos) | 18,26 % / 9,84 % | 44,48 % / 24,49 % | 18,47 % / 7,79 % | 0 |
-| Komz Mini v4 (GPU BF16) | NeMo | 1.376,5x RT GPU | 18,03 % / 9,57 % | 44,66 % / 24,36 % | 18,51 % / 7,82 % | 0 |
+| Komz Mini v0.4 (CPU INT8) | 177,8 MB | 125,5x RT CPU (4 hilos) | 18,26 % / 9,84 % | 44,48 % / 24,49 % | 18,47 % / 7,79 % | 0 |
+| Komz Mini v0.4 (GPU BF16) | NeMo | 1.376,5x RT GPU | 18,03 % / 9,57 % | 44,66 % / 24,36 % | 18,51 % / 7,82 % | 0 |
 | `Synapsr/bretagne-whisper-ct2` (referencia) | 1.620 MB | 2,6x CPU / 54,9x GPU | 15,10 % / 8,51 % | 52,21 % / 29,79 % | 17,14 % / 11,79 % | 1 |
 
-Datos adicionales declarados: WER de 10,33 % en una prueba de code-switching frances con 20 clips de radio, y 100 % de exito en pruebas de silencio y musica con Silero VAD.
+Prueba adicional de cambio de codigo frances (20 clips de radio): 10,33 % WER. Pruebas de silencio y musica con Silero VAD: 100 % de exito.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el modo INT8 (ejecucion en CPU); en BF16 con NeMo se requiere una GPU con memoria suficiente para un modelo de 115 M de parametros (del orden de unos pocos cientos de MB, aunque el autor no especifica cifra exacta).
-- GPU recomendadas: no disponibles; el modelo esta optimizado para CPU y movil.
-- Cabe en GPU de consumo: si, en cualquier GPU moderna con unos pocos GB de VRAM en BF16, aunque el caso de uso principal es CPU.
-- Opciones de despliegue: sherpa-onnx (movil, escritorio y servidor CPU), ONNX Runtime; el checkpoint base permite NeMo para inferencia en GPU.
-- Latencia y throughput: 125,5x tiempo real en 4 hilos de CPU con INT8 y 1.376,5x tiempo real en GPU con BF16, segun el autor.
+- Inferencia INT8 en CPU: 177,8 MB de modelo, apto para movil y escritorio; 125,5 veces RT con 4 hilos.
+- Inferencia BF16 en GPU: 1.376,5 veces RT; requiere NeMo y una GPU con soporte BF16 (A100, H100, RTX 4090 o superior).
+- Cabe holgadamente en cualquier GPU de consumo, e incluso en CPU de un solo nucleo para uso no interactivo.
+- Despliegue recomendado: sherpa-onnx (movil, escritorio y servidor), con los ficheros `encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx`, `tokens.txt` y `config.json` en la raiz del repositorio.
+- Alternativa en GPU: NeMo con pesos BF16.
+- No se publican cifras de latencia por segmento ni de throughput en lotes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | WER Selaou | WER CV22 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | WER Public Gold | WER CV22 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Komz Mini v4 | 115 M | no disponible | 18,26 % (INT8) | 18,47 % | CC-BY-4.0 | Hugging Face, sherpa-onnx |
-| `Synapsr/bretagne-whisper-ct2` | no disponible (1.620 MB) | no disponible | 15,10 % | 17,14 % | no disponible | Hugging Face |
-| `nvidia/stt_fr_fastconformer_hybrid_large_pc` | no disponible | no disponible | no disponible | no disponible | no disponible | Hugging Face (checkpoint base) |
+| Komz Mini v0.4 | 115 M | no disponible | 44,48 % | 18,47 % | cc-by-4.0 | Hugging Face, sherpa-onnx |
+| `Synapsr/bretagne-whisper-ct2` | no disponible (1.620 MB) | no disponible | 52,21 % | 17,14 % | no disponible | Hugging Face |
+| `Synapsr/komz-mini-v0.5` | no disponible | no disponible | 41,49 % (Full) | 16,23 % (clean) | no disponible | Hugging Face |
+| `nvidia/stt_fr_fastconformer_hybrid_large_pc` | no disponible | no disponible | no disponible (modelo frances base) | no disponible | no disponible | Hugging Face, NeMo |
 
-El modelo de referencia Whisper obtiene mejor WER en Selaou y CV22, pero con una huella nueve veces mayor y menor velocidad en CPU; Komz Mini v4 compensa con un CER notablemente inferior en CV22 (7,79 % frente a 11,79 %) y cero bucles de alucinacion declarados.
+Komz Mini v0.4 supera a la alternativa Whisper en Public Gold (44,48 % frente a 52,21 % WER) y en CER sobre Common Voice 22 (7,79 % frente a 11,79 %), con una huella nueve veces menor, aunque queda por detras en Selaou Gold Radio (18,26 % frente a 15,10 %). La version v0.5 mejora a v0.4 en todos los conjuntos declarados.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente (`verified: false` en el model-index).
-- El WER en Public Gold Dev es elevado (44,48 %), lo que sugiere variabilidad importante segun el dominio y la calidad del audio.
-- El soporte de frances es secundario y limitado a code-switching; no es un modelo ASR frances de proposito general.
-- No se dispone de informacion sobre sesgos dialectales o demograficos mas alla de la afirmacion de equilibrio entre seis dialectos.
-- La licencia CC-BY-4.0 permite uso comercial con atribucion, pero conviene revisar las condiciones del checkpoint base de NVIDIA.
-- El modelo no incluye capacidades de puntuacion, diarizacion ni traduccion; se limita a transcripcion.
-- No se especifica la longitud maxima de audio procesable por segmento.
+- Modelo marcado como Legacy en su propia model card: se recomienda migrar a `Synapsr/komz-mini-v0.5`.
+- El WER en Public Gold Dev es alto (44,48 %), lo que indica sensibilidad al dominio y al registro; no es adecuado sin evaluacion previa en produccion generalista.
+- Los resultados de benchmarks estan declarados por el autor y no verificados de forma independiente.
+- Solo cubre breton y frances; no soporta otras lenguas ni traduccion.
+- Riesgo de alucinacion mitigado con Silero VAD, pero no eliminado fuera de las condiciones de prueba.
+- Sesgos dialectales posibles pese al equilibrio declarado entre seis variantes; el refuerzo de Gwenedeg puede penalizar otras variantes.
+- Licencia cc-by-4.0: permite uso comercial con atribucion, sin garantias del autor.
+- No dispone de soporte de tool calling, agentes ni multimodalidad; su uso esta acotado a transcripcion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Synapsr/komz-mini-v4
-- Sitio del proyecto Komz: https://komz.synapsr.io
-- Repositorio sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
-- Checkpoint base NVIDIA: https://huggingface.co/nvidia/stt_fr_fastconformer_hybrid_large_pc
-- Modelo de referencia: https://huggingface.co/Synapsr/bretagne-whisper-ct2
+- Version recomendada: https://huggingface.co/Synapsr/komz-mini-v0.5
+- Modelo base: https://huggingface.co/nvidia/stt_fr_fastconformer_hybrid_large_pc
+- Alternativa Whisper comparada: https://huggingface.co/Synapsr/bretagne-whisper-ct2
+- Proyecto Komz: https://komz.synapsr.io
+- Runtime sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
+- Conjunto Common Voice 22.0: https://huggingface.co/datasets/mozilla-foundation/common_voice_22_0

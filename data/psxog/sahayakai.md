@@ -2,95 +2,95 @@
 
 ## Resumen
 
-SAHAYAKAI es un modelo alojado en Hugging Face bajo el identificador `psxog/SAHAYAKAI`, publicado por el usuario `psxog`. En el momento de redactar esta ficha, la informacion disponible es minima: la model card unicamente contiene la declaracion de licencia `apache-2.0` y no incluye descripcion, arquitectura, tamano, datos de entrenamiento ni ejemplos de uso. El repositorio registra 0 descargas y 0 likes, y no tiene pipeline declarado.
+SAHAYAKAI es un modelo de lenguaje publicado en Hugging Face por el usuario psxog bajo licencia Apache 2.0. El repositorio contiene pesos en formato GGUF, lo que indica que está pensado para inferencia local mediante herramientas como llama.cpp u Ollama. El modelo cuenta con 8.030.261.312 parámetros totales según los metadatos de safetensors, lo que lo sitúa en la categoría de modelos de aproximadamente 8.000 millones de parámetros, un tamaño habitual para despliegues en GPU de consumo.
 
-No es posible determinar que problema resuelve el modelo ni cual es su relevancia tecnica actual, ya que el autor no ha publicado documentacion tecnica alguna. La fecha de creacion y ultima actualizacion del repositorio figura como 2026-09-10, sin ninguna revision posterior.
+La model card publicada por el autor es prácticamente vacía: solo incluye la declaración de licencia, sin información sobre arquitectura, datos de entrenamiento, idiomas, contexto o capacidades. Tampoco se han publicado resultados de benchmarks ni documentación técnica adicional. Esto limita seriamente cualquier evaluación rigurosa del modelo y obliga a tratar la mayoría de especificaciones como no disponibles.
 
-Las busquedas web realizadas no han devuelto ningun resultado relacionado con el modelo: los unicos enlaces recuperados corresponden a servicios meteorologicos de la ciudad japonesa de Kodaira (Tokio) y no guardan relacion con SAHAYAKAI. Por tanto, toda la informacion de esta ficha procede exclusivamente de los metadatos de Hugging Face.
+La relevancia de este modelo es, por tanto, limitada y debe interpretarse con cautela. Su interés principal radica en ser un ejemplo de publicación con metadatos mínimos y licencia permisiva, pero la ausencia de documentación impide recomendarlo para producción sin una validación empírica previa por parte del usuario. El tamaño del repositorio (19,4 GB) es coherente con pesos de 8B en cuantizaciones de varios bits.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parámetros totales | 8.030.261.312 |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantización | GGUF (cuantizaciones concretas no especificadas) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (repo de 19,4 GB); metadatos de safetensors presentes |
+| Pipeline | no disponible |
+| Etiquetas | gguf, endpoints_compatible, conversational, region:us |
+| Descargas | 60 |
+| Likes | 0 |
+| Fecha de creación | 2026-09-10 |
+| Última actualización | 2026-09-23 |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card del repositorio no describe la arquitectura del modelo (transformer, MoE, SSM o hibrida), ni el volumen de tokens de entrenamiento, ni la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o similares. Tampoco se documenta ninguna innovacion tecnica asociada.
+No se ha publicado información sobre la arquitectura del modelo en la documentación disponible. El recuento de parámetros (8.030.261.312) y el formato GGUF sugieren un transformer decoder-only de aproximadamente 8B parámetros, pero no hay confirmación oficial. Se desconoce si emplea atención estándar, atención lineal, mezcla de expertos (MoE) u otra variante.
 
-No se ha localizado ningun paper, blog tecnico o repositorio auxiliar que aporte informacion sobre el diseno o el proceso de entrenamiento de SAHAYAKAI.
+Tampoco hay datos sobre el corpus de entrenamiento (número de tokens, composición, proporción de código o multilingüe), ni sobre si se aplicaron técnicas de alineación como RLHF, DPO o instrucción supervisada. La etiqueta "conversational" indica que el modelo está orientado a diálogo, pero no se detalla el formato de plantilla de chat ni el proceso de ajuste. No se documentan innovaciones técnicas como decodificación especulativa o modos de razonamiento extendido.
 
 ## Capacidades
 
-No disponible. Al no existir model card descriptiva, no se puede confirmar ninguna capacidad concreta. En particular, no hay evidencia documental sobre:
-
-- Generacion de texto, razonamiento, codigo o matematicas.
-- Soporte de tool calling o function calling.
-- Soporte de agentes o razonamiento multi-paso.
-- Cobertura multilingue.
-- Capacidades multimodales (vision, audio) o modos especiales como thinking mode.
-
-Cualquier capacidad que se atribuya a este modelo en un entorno de produccion debera verificarse empiricamente antes de su adopcion.
+- Generación de texto conversacional: la etiqueta "conversational" sugiere uso en diálogo multi-turno, aunque no se detalla el formato de prompt.
+- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" indica que puede servirse a través de la infraestructura de endpoints de Hugging Face.
+- Inferencia local en formato GGUF: apto para llama.cpp, Ollama y herramientas similares.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Razonamiento matemático y generación de código: no documentado.
 
 ## Casos de uso
 
-Dado que no existe documentacion sobre las capacidades del modelo, los siguientes escenarios son hipoteticos y genericos para un modelo de lenguaje, y en ningun caso deben considerarse validados para SAHAYAKAI sin una evaluacion previa:
-
-- Generacion de texto asistida: el modelo podria emplearse para redaccion o resumen de documentos, pero no hay evidencia de que soporte longitudes de contexto utiles para tareas reales.
-- Clasificacion y etiquetado de texto: uso comun en pipelines de datos, condicionado a que el modelo tenga una ventana de contexto suficiente y buen comportamiento en la tarea.
-- Prototipado rapido en investigacion: util como punto de partida para experimentos academicos, siempre que el investigador valide primero la calidad de las salidas.
-- Chatbot experimental: solo viable si se confirma que el modelo esta ajustado para dialogo; la ausencia de instrucciones en la model card sugiere lo contrario.
-- Extraccion de informacion estructurada: dependeria de capacidades de seguimiento de instrucciones no documentadas.
-- Generacion de codigo: sin datos de entrenamiento publicados, no hay ninguna base para asumir competencia en programacion.
-- Traduccion: los idiomas soportados figuran como no disponibles, por lo que no se puede planificar un caso de uso multilingue.
-- Despliegue en produccion: desaconsejado en el estado actual, al no existir informacion sobre sesgos, robustez ni licencia de los datos de entrenamiento.
+- Prototipado de asistentes conversacionales locales: al estar en GGUF y con licencia Apache 2.0, puede desplegarse en una estación de trabajo para experimentar con diálogo sin depender de servicios en la nube, siempre validando la calidad de las respuestas.
+- Evaluación interna de modelos de 8B: útil como punto de comparación en pruebas A/B frente a otros modelos del mismo tamaño, dado que su licencia permisiva facilita el uso en entornos corporativos.
+- Pruebas de integración con llama.cpp u Ollama: el formato GGUF permite incorporarlo rápidamente a pipelines de inferencia local para medir latencia y throughput en hardware propio.
+- Generación de texto en aplicaciones de bajo riesgo: borradores, resúmenes o respuestas de relleno donde la exactitud no sea crítica y se revise la salida humana.
+- Experimentación académica con modelos de licencia abierta: sirve como base para estudios de cuantización o de comportamiento conversacional, aunque la falta de documentación limita la reproducibilidad.
+- Despliegue en endpoints de Hugging Face: la etiqueta endpoints_compatible permite publicarlo como servicio gestionado para demos internas.
+- Base para fine-tuning: al ser Apache 2.0 y tener pesos disponibles, puede servir como punto de partida para ajuste supervisado en dominios concretos, previa verificación de la arquitectura real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye evaluaciones de MMLU, HumanEval, GSM8K ni de ninguna otra prueba estandar, y las busquedas web no han devuelto resultados comparativos.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-No disponible. Sin conocer el numero de parametros ni el formato de pesos, es imposible estimar requisitos de VRAM, GPUs recomendadas o encaje en tarjetas de consumo.
-
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo (RTX 4090, RTX 3090, etc.): no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no verificable, al no conocerse el formato de pesos.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: con 8B parámetros, en cuantización Q4_K_M se requieren aproximadamente 5-6 GB de VRAM; en Q8_0 alrededor de 9 GB; en FP16 unos 16 GB. Estas cifras son estimaciones basadas en el recuento de parámetros, no en mediciones del modelo.
+- GPU recomendadas: para FP16, una RTX 4090 (24 GB) o A100 40 GB; para cuantizaciones Q4/Q5, una RTX 3060 de 12 GB o RTX 4060 Ti de 16 GB son suficientes.
+- Cabe en GPU de consumo: sí, en cuantizaciones de 4 a 6 bits en tarjetas con 8-12 GB de VRAM.
+- Opciones de despliegue: llama.cpp, Ollama, y potencialmente vLLM o TGI si se dispone de pesos en safetensors compatibles; la etiqueta endpoints_compatible facilita el despliegue en Hugging Face.
+- Latencia y throughput: no disponibles; dependen del hardware y de la cuantización elegida.
 
 ## Comparativa con modelos similares
 
-No disponible. Sin datos sobre parametros, contexto, arquitectura o rendimiento de SAHAYAKAI, no es posible establecer una comparacion fundamentada con modelos alternativos de la misma categoria.
+| Modelo | Parámetros | Contexto | Licencia | Formato | Documentación |
+|---|---|---|---|---|---|
+| SAHAYAKAI (psxog) | 8.030 M | no disponible | Apache 2.0 | GGUF | Mínima (solo licencia) |
+| Llama 3.1 8B | 8.030 M | 128K | Llama 3.1 Community | Safetensors, GGUF | Completa, con benchmarks |
+| Mistral 7B v0.3 | 7.248 M | 32K | Apache 2.0 | Safetensors, GGUF | Completa, con benchmarks |
+| Qwen2.5 7B | 7.616 M | 128K | Apache 2.0 (mayoría de variantes) | Safetensors, GGUF | Completa, con benchmarks |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| SAHAYAKAI | no disponible | no disponible | apache-2.0 | Hugging Face (0 descargas) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+La comparación se basa en el tamaño de parámetros; los datos de los modelos alternativos provienen de sus fichas públicas. SAHAYAKAI carece de la documentación, benchmarks y especificaciones de contexto que sí ofrecen los modelos citados, lo que dificulta una comparación de rendimiento objetiva.
 
 ## Limitaciones y advertencias
 
-- Documentacion inexistente: la model card solo contiene la linea de licencia, sin descripcion tecnica ni instrucciones de uso.
-- Trazabilidad nula: no hay informacion sobre datos de entrenamiento, lo que impide evaluar procedencia, sesgos o posibles infracciones de derechos de terceros.
-- Riesgo de alucinacion: desconocido, pero no evaluado ni cuantificado por el autor.
-- Sesgos conocidos: no disponibles, ya que no se documenta la composicion del corpus.
-- Cobertura idiomatica: no disponible; no se puede garantizar un rendimiento aceptable en castellano ni en ningun otro idioma.
-- Longitud de contexto: no disponible, lo que impide planificar tareas con entradas largas.
-- Adopcion testimonial: 0 descargas y 0 likes indican ausencia de validacion por parte de la comunidad; no existen reportes de terceros sobre su comportamiento.
-- Licencia: se declara apache-2.0, que en principio permite uso comercial y modificacion, pero al no poder verificar el origen de los pesos ni de los datos, la seguridad juridica de ese uso es limitada. Se recomienda auditoria legal previa a cualquier despliegue comercial.
-- Fechas inusuales: los metadatos indican creacion y actualizacion el 2026-09-10, un dato anomalo que conviene contrastar con el autor.
-- Estado del repositorio: sin pipeline declarado y sin revisiones posteriores a la publicacion, lo que sugiere un proyecto inactivo o abandonado.
+- Documentación prácticamente inexistente: la model card solo declara la licencia, sin arquitectura, datos de entrenamiento ni instrucciones de uso.
+- Riesgo elevado de alucinación: sin información sobre alineación ni evaluación, no hay garantías sobre la fiabilidad factual de las respuestas.
+- Idiomas no especificados: se desconoce si el modelo está entrenado principalmente en inglés, en hindi (el nombre sugiere origen indio) o en otros idiomas.
+- Contexto desconocido: no se puede planificar su uso en tareas que requieran ventanas largas sin una medición empírica previa.
+- Sin benchmarks publicados: imposible estimar su calidad frente a alternativas consolidadas.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero el usuario asume toda la responsabilidad sobre el comportamiento del modelo.
+- Popularidad muy baja (60 descargas, 0 likes): no hay comunidad ni reportes de terceros que validen su funcionamiento.
+- Formato GGUF sin especificar cuantizaciones: conviene inspeccionar el repositorio antes de descargar para conocer los archivos exactos disponibles.
+- Fecha de creación futura en los metadatos (2026): conviene verificar la integridad y procedencia del repositorio antes de usarlo en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/psxog/SAHAYAKAI
-- Model card: no contiene informacion tecnica adicional.
-- Paper, blog tecnico, repositorio de codigo o demo: no disponible.
-- Resultados de busqueda web: los unicos enlaces recuperados corresponden a servicios meteorologicos de Kodaira (Tokio) y no guardan relacion con el modelo.
+- Modelo en Hugging Face: https://huggingface.co/psxog/SAHAYAKAI
+- Perfil del autor: https://huggingface.co/psxog
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.

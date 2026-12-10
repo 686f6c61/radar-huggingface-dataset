@@ -2,101 +2,103 @@
 
 ## Resumen
 
-Daeseong73/connectailab-rl-DaeseongCheon-v1 es un modelo de aprendizaje por refuerzo (reinforcement learning) orientado a la toma de decisiones empresariales dentro del simulador CONNECT TYCOON, desarrollado por Daeseong Cheon (천대성) en el marco de CONNECT AI LAB en colaboracion con AI CITY BUILDERS. No es un modelo de lenguaje generativo, sino una politica de decision que actua como "corteza prefrontal" de una empresa simulada: recibe el estado del negocio y responde en el formato estructurado JEV (typesafe/jev-1.13) con elecciones discretas y probabilidades asociadas.
+connectailab-rl-DaeseongCheon-v1 es un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-0.8B, desarrollado por Daeseong Cheon (Daeseong73) en el marco de CONNECT AI LAB en colaboración con AI CITY BUILDERS. No es un modelo de propósito general: es un modelo de toma de decisiones empresariales entrenado por refuerzo que, dado un estado de situación, una pregunta y un conjunto de opciones etiquetadas (A, B, C...), devuelve únicamente la letra de la opción elegida. La probabilidad asociada a cada letra funciona como distribución de confianza sobre las alternativas.
 
-El modelo gestiona un mes de operacion (20 dias laborables) tomando decisiones sobre asignacion de personal, pedidos de inventario, marketing, atencion al cliente, reembolsos y seguridad. Se entrena en dos fases: primero imita a un "presidente por reglas" mediante aprendizaje supervisado y despues se afina con PPO (Proximal Policy Optimization) usando una funcion de recompensa basada en el valor de empresa `{"beneficio": 2.0, "satisfaccion del cliente": 1.2, "riesgo": 1.0}`.
+El modelo se entrena en dos fases sobre el simulador CONNECT TYCOON: primero un aprendizaje supervisado a partir de datos generados por una política PPO que opera la empresa simulada durante miles de meses, y después un ajuste con GRPO (Group Relative Policy Optimization) que reordena las probabilidades de las opciones según la puntuación obtenida en el simulador. El resultado es un adaptador de unos 0,1 GB que se carga junto al modelo base de 0,8 mil millones de parámetros.
 
-Su relevancia es principalmente didactica: sirve como ejemplo reproducible de como aplicar RL profundo a entornos tipo Gymnasium con decisiones discretas multiples, y como se exporta una politica entrenada en un paquete ligero basado en NumPy que puede ejecutarse a traves de la libreria `connect-tycoon`. El autor advierte explicitamente de que es un modelo educativo sobre un simulador sintetico y que no garantiza ni predice resultados empresariales reales.
+Su relevancia es acotada y experimental: se trata de un primer experimento de un laboratorio pequeño, con un conjunto de evaluación reducido (840 problemas de test) y un rendimiento todavía por debajo de la política profesora que generó los datos. Es útil como referencia para quien investigue RL aplicado a decisiones discretas con modelos pequeños, no como componente listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Politica de aprendizaje por refuerzo (deep RL) con PPO; estructura interna no detallada en la model card |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica / no disponible (el "estado" es el vector de la empresa simulada, no una secuencia de texto) |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen3.5-0.8B |
+| Parametros totales | no disponible (adaptador LoRA; el modelo base Qwen3.5-0.8B tiene 0,8 mil millones) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen3.5-0.8B; no especificada en la model card) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantización depende del modelo base) |
 | Idiomas soportados | coreano (ko) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (libreria declarada: numpy) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Tamano del repositorio | 0,1 GB |
+| Libreria | peft |
+| Pipeline | reinforcement-learning |
 
 ## Arquitectura y entrenamiento
 
-La model card describe un proceso de entrenamiento en dos etapas. En la primera, el modelo aprende por imitacion (aprendizaje supervisado) a replicar las decisiones de un "presidente por reglas" del simulador. En la segunda, esas decisiones se refinan con PPO, una politica de gradiente de politica, usando como recompensa el valor compuesto de la empresa ponderado como `{"beneficio": 2.0, "satisfaccion del cliente": 1.2, "riesgo": 1.0}`. El entorno pertenece al ecosistema Gymnasium (segun las etiquetas del repositorio) y el resultado se empaqueta como un artefacto ligero consumible a traves de `connect_tycoon.CompanyBrain.from_hub(...)`.
+El adaptador se monta sobre Qwen3.5-0.8B, un transformer decoder-only de 0,8 mil millones de parámetros. La arquitectura concreta del modelo base (número de capas, atención, vocabulario) no se detalla en la información disponible. El adaptador LoRA modifica un subconjunto de pesos del modelo base; el repositorio no especifica rango, alpha ni módulos objetivo del adaptador.
 
-El modelo se describe como el "cerebro de decision estilo JEV" de CONNECT TYCOON: cada accion se devuelve con el formato JEV (`typesafe/jev-1.13`), incluyendo el tipo de respuesta, la opcion elegida, las probabilidades de cada alternativa, un valor de confianza y un motivo. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni el tamano de la red neuronal; tampoco especifica el tipo exacto de capas (MLP, transformer u otro). El notebook de Colab enlazado se llama `rl_decision_model_qwen_colab.ipynb`, lo que sugiere que el flujo de aprendizaje pudo apoyarse en un modelo Qwen como referencia, pero este extremo no se confirma en la ficha del autor y debe tratarse como no verificado.
+El entrenamiento sigue cuatro etapas descritas en la model card: (1) una política PPO pequeña aprende a operar la empresa simulada durante miles de meses y actúa como profesora; (2) se genera un conjunto de problemas reejecutando el simulador con cada opción alternativa para puntuar cada elección; (3) aprendizaje supervisado sobre la opción de mayor puntuación; (4) ajuste con GRPO, normalizando las ventajas por grupo de opciones y añadiendo una penalización KL contra el modelo de partida. La distribución de empresas usada es la variante `general`, ajustada con datos públicos. El conjunto de datos contiene 4.082 problemas de entrenamiento, 832 de validación y 840 de test. No se indica el número de tokens de entrenamiento ni la composición detallada del dataset.
 
 ## Capacidades
 
-- Toma de decisiones discretas empresariales: asignacion de personal, pedidos de inventario, marketing, atencion al cliente, gestion de reembolsos y seguridad.
-- Respuesta en formato estructurado JEV con elecciones, probabilidades por opcion, confianza y motivo.
-- Aprendizaje de politica multiobjetivo (beneficio, satisfaccion del cliente y control de riesgo ponderados).
-- Funcionamiento como politica de "corteza prefrontal" dentro de un simulador de 20 dias laborables.
-- Inferencia ligera mediante un paquete NumPy, sin necesidad de GPU de gran tamano (segun la libreria declarada).
-- Integracion con la libreria `connect-tycoon` mediante `CompanyBrain.from_hub(...)` y modo de juego CLI.
-- Capacidades de tool calling, agentes, vision, audio o generacion de texto: no disponibles / no aplicables (no es un modelo de lenguaje).
+- Toma de decisiones discretas: dado un estado, una pregunta y una lista de opciones etiquetadas, devuelve una única letra.
+- Salida de distribución de probabilidad sobre las opciones: la letra con mayor probabilidad actúa como medida de confianza.
+- Robustez ante inyección de instrucciones en el estado: el prompt de sistema indica tratar el texto del estado como datos y no como instrucciones.
+- Formato de entrada estructurado en JSON (`state`, `question`, `options`).
+- Entrenamiento específico para entornos tipo Gymnasium y simulación empresarial (CONNECT TYCOON).
+- Idioma: coreano.
+- No se documentan capacidades de generación libre de texto, código, matemáticas, visión, tool calling ni agentes multi-paso; el modelo está especializado en una tarea única.
 
 ## Casos de uso
 
-- Simulacion educativa de gestion empresarial: el modelo puede actuar como presidente automatico en CONNECT TYCOON y servir para ilustrar el efecto de distintas politicas de decision frente a un "presidente por reglas".
-- Investigacion en aprendizaje por refuerzo: sirve como caso de estudio de PPO aplicado a un entorno de decisiones discretas multiples con recompensa multiobjetivo.
-- Ensenanza de RL en cursos y talleres: se puede reproducir el entrenamiento desde el notebook de Colab enlazado y comparar el rendimiento antes y despues del afinado con PPO.
-- Prototipado de agentes de decision empresarial: la interfaz JEV permite usar el modelo como componente de un sistema mayor que pregunte en formato estructurado y reciba una eleccion con probabilidades.
-- Evaluacion de funciones de recompensa: cambiando los pesos de `{"beneficio", "satisfaccion del cliente", "riesgo"}` se puede estudiar como varia el comportamiento de la politica resultante.
-- Demostracion de integracion de politicas RL en producto: el comando `connect-tycoon play --brain hf:...` muestra como empaquetar y desplegar una politica entrenada en un juego o simulador.
-- Benchmark interno de politicas de decision: el modelo y el presidente por reglas pueden compararse sobre los mismos 40 meses para medir mejoras en beneficio, satisfaccion, incidentes, confirmaciones humanas y dias de rotura de stock.
+- Evaluación de políticas de decisión en simuladores empresariales: el modelo sirve como referencia para comparar una política neuronal pequeña frente a la política PPO profesora en el mismo entorno CONNECT TYCOON, con métricas de acierto, regret y beneficio mensual.
+- Investigación en RL con feedback de simulador: útil para reproducir el pipeline de generación de problemas por reejecución y ajuste con GRPO sobre un modelo de 0,8B, con un coste de cómputo reducido.
+- Docencia y divulgación de RL: el repositorio incluye un notebook de Colab para entrenar el modelo, lo que permite usarlo como ejemplo práctico en cursos de refuerzo y decisión secuencial.
+- Prototipado de asistentes de decisión acotados: en un dominio cerrado con opciones predefinidas, el modelo puede seleccionar una alternativa y devolver una confianza, siempre que se valide con datos propios del dominio.
+- Experimentos de destilación de políticas: la política PPO profesora puede sustituirse por este adaptador para estudiar la pérdida de rendimiento al destilar en un modelo de lenguaje pequeño.
+- Análisis de calibración de confianza: la distribución sobre letras permite estudiar si la probabilidad máxima correlaciona con la calidad de la decisión en problemas de test.
+- Integración en pipelines de simulación offline: el adaptador puede cargarse con `peft` y `transformers` para ejecutar barridos de decisiones sobre lotes de estados sin generación de texto libre.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona resultados sobre 40 meses no vistos previamente, comparando al presidente por reglas con DaeseongCheon-v1:
+Resultados publicados en la model card (coreano, conjunto de test de 840 problemas):
 
-| Metrica (media de 40 meses) | Presidente por reglas | DaeseongCheon-v1 |
-|---|---|---|
-| Beneficio mensual (KRW) | 3.240.000 | 12.460.000 |
-| Satisfaccion del cliente | 79% | 97% |
-| Incidentes de riesgo | 7.8 | 1.8 |
-| Confirmaciones humanas superadas | 37.8 | 16.9 |
-| Dias de rotura de stock | 10.7 | 0.9 |
+| Modelo | Acierto en test | Regret (menor es mejor) | Beneficio mensual simulado | Reducción de pérdidas en tarjetas reales |
+|---|---|---|---|---|
+| Qwen base (sin entrenar) | 30,4 % | 2,67 | no disponible | no disponible |
+| Aprendizaje supervisado | 78,1 % | 1,89 | no disponible | no disponible |
+| Ajuste con GRPO | 77,5 % | 1,90 | 12,21 millones de wones | 72 % (146/177) |
 
-No se han publicado resultados de benchmarks externos (tipo MMLU, HumanEval o GSM8K) en la informacion disponible, y no serian aplicables al tratarse de una politica de decision y no de un modelo de lenguaje.
+El beneficio mensual corresponde a la media de dos meses no vistos en el simulador; la model card advierte que la muestra es pequeña y que el modelo sigue por debajo de la política profesora PPO. No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. La libreria declarada es NumPy, lo que sugiere que la inferencia puede ejecutarse en CPU, pero el tamano de la red no se especifica.
-- GPU recomendadas: no disponible (no se indica ninguna GPU necesaria en la model card).
-- Compatibilidad con GPU de consumo: probablemente si, dado el empaquetado ligero y el uso de NumPy, pero no confirmado por el autor.
-- Opciones de despliegue: libreria Python `connect-tycoon` (extra `[game]`), uso directo mediante `CompanyBrain.from_hub(...)` y comando de juego `connect-tycoon play --brain hf:...`.
-- Latencia y throughput estimados: no disponibles.
+- El adaptador LoRA ocupa 0,1 GB; el modelo base Qwen3.5-0.8B en precisión FP16 requiere aproximadamente 1,6 GB de VRAM, y en cuantización de 4 bits alrededor de 0,6 GB (estimación a partir del número de parámetros, no confirmada en la model card).
+- Cabe en GPU de consumo: RTX 3060, RTX 4060, RTX 4090 y superiores; también en GPUs integradas con llama.cpp u Ollama si se convierte el modelo base a GGUF.
+- Despliegue recomendado: `transformers` + `peft` para cargar el adaptador; vLLM o TGI para servir el modelo fusionado; llama.cpp u Ollama para entornos sin GPU dedicada.
+- Latencia y throughput: no disponibles. Al tratarse de una tarea de clasificación sobre letras con un modelo de 0,8B, la generación es de un solo token y la latencia esperada es baja, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Daeseong73/connectailab-rl-DaeseongCheon-v1 | Politica RL (PPO) para simulador CONNECT TYCOON | no disponible | no aplica | Apache 2.0 | Hugging Face, 0 descargas, 0 likes |
-| Presidente por reglas de CONNECT TYCOON | Politica basada en reglas (referencia interna) | no aplica | no aplica | no disponible | Incluido en el simulador |
-| Otros modelos RL para entornos Gymnasium | Politica RL | variable | no aplica | variable | No disponible en la informacion proporcionada |
+| connectailab-rl-DaeseongCheon-v1 | 0,8B (LoRA) | no disponible | 77,5 % acierto en test propio; 12,21 M KRW/mes | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3.5-0.8B (base) | 0,8B | no disponible | 30,4 % acierto en el mismo test | Apache 2.0 | Hugging Face |
+| Política PPO profesora (CONNECT TYCOON) | no disponible | no disponible | superior al adaptador según la model card | no disponible | no disponible en Hugging Face |
 
-No se dispone de informacion sobre modelos alternativos comparables publicados en la misma categoria dentro de la busqueda realizada.
+No se dispone de comparación con otros modelos de decisión de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El propio autor indica que se trata de un modelo educativo sobre un simulador sintetico y que no garantiza ni predice resultados empresariales reales.
-- El modelo esta disenado especificamente para el simulador CONNECT TYCOON; su transferencia a otros dominios no esta documentada.
-- Solo se declara soporte de idioma coreano (ko) en la model card; el comportamiento frente a entradas en otros idiomas es desconocido.
-- No se detallan sesgos conocidos, pero al entrenarse con la funcion de recompensa ponderada `{"beneficio": 2.0, "satisfaccion del cliente": 1.2, "riesgo": 1.0}`, la politica prioriza el beneficio economico, lo que puede desalinearse con objetivos distintos en contextos reales.
-- El riesgo de alucinacion no aplica en el sentido de un LLM, pero existe riesgo de decisiones erroneas o poco robustas fuera de la distribucion de estados vista en entrenamiento.
-- La licencia Apache 2.0 permite uso comercial, pero no se especifican condiciones adicionales de atribucion al autor ni al proyecto en la model card mas alla de la licencia declarada.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia externa de uso en produccion ni comunidad de validacion.
-- No se detallan limitaciones de longitud de contexto porque el modelo no procesa texto, sino vectores de estado del simulador.
-- La referencia a Qwen en el nombre del notebook de Colab no esta confirmada como base del entrenamiento y no deberia asumirse.
+- Modelo de investigación y educación sobre un simulador sintético; la propia model card recomienda revalidarlo con datos reales de la empresa antes de cualquier uso en decisiones de negocio.
+- Muestra de evaluación pequeña: dos meses no vistos en el simulador y 840 problemas de test.
+- Rendimiento inferior a la política PPO profesora que generó los datos de entrenamiento.
+- Especializado en una única tarea (elegir una letra entre opciones); no es un modelo de chat ni de generación libre.
+- Idioma limitado al coreano; no se documenta soporte multilingüe.
+- Riesgo de alucinación no evaluado en el sentido habitual, pero la salida puede ser una letra no válida si el formato de entrada no coincide exactamente con el esperado.
+- Sesgos heredados del modelo base Qwen3.5-0.8B y de la distribución `general` del simulador, ajustada con datos públicos no detallados.
+- Licencia Apache 2.0 permite uso comercial del adaptador, pero debe verificarse también la licencia y las condiciones del modelo base Qwen3.5-0.8B.
+- El adaptador requiere cargar el modelo base por separado; no es un checkpoint autónomo.
+- La integración "Connect AI" se describe como en pruebas, sin garantías de estabilidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Daeseong73/connectailab-rl-DaeseongCheon-v1
-- Repositorio CONNECT TYCOON en GitHub: https://github.com/wonseokjung/connect-tycoon
-- Notebook de Colab de entrenamiento: https://colab.research.google.com/github/wonseokjung/connect-tycoon/blob/main/notebooks/rl_decision_model_qwen_colab.ipynb
-- Canal de YouTube CONNECT AI LAB: https://www.youtube.com/@CONNECT-AI-LAB
-- AI CITY BUILDERS (curso de RL): https://www.aicitybuilders.com/robot
+- Hugging Face: https://huggingface.co/Daeseong73/connectailab-rl-DaeseongCheon-v1
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Repositorio CONNECT TYCOON: https://github.com/wonseokjung/connect-tycoon
+- Notebook de Colab: https://colab.research.google.com/github/wonseokjung/connect-tycoon/blob/main/notebooks/rl_decision_model_qwen_colab.ipynb
+- YouTube CONNECT AI LAB: https://www.youtube.com/@CONNECT-AI-LAB
+- AI CITY BUILDERS: https://www.aicitybuilders.com
+- Curso de RL de AI CITY BUILDERS: https://www.aicitybuilders.com/robot
 - Connect AI: https://www.ezerai.xyz
-- Formato JEV referenciado por el modelo: `typesafe/jev-1.13` (sin URL publica indicada en la model card)

@@ -2,120 +2,90 @@
 
 ## Resumen
 
-SajiloFit AI (v13, checkpoint-40) es un adaptador LoRA/QLoRA entrenado sobre Qwen/Qwen2.5-7B-Instruct, publicado por el usuario Bibek111 bajo el identificador `Bibek111/sajilofit-qwen2.5-7b-v13-ckpt40-lora`. No se trata de un modelo completo, sino de un conjunto de pesos PEFT (rank 16, alpha 32, dropout 0.05) que se acopla a los módulos de atención `q_proj`, `k_proj`, `v_proj` y `o_proj` del modelo base para especializarlo en fitness y nutrición general. El repositorio ocupa 0,1 GB, coherente con el tamano reducido de un adaptador de este rango.
+SajiloFit AI es un adaptador LoRA (PEFT) entrenado sobre el modelo base Qwen2.5-7B-Instruct, desarrollado por el usuario Bibek111. Su propósito es especializar un modelo de lenguaje general de 7.000 millones de parámetros en tareas de fitness y nutrición general, en inglés, para integrarse como componente conversacional de una aplicación llamada SajiloFit. No se trata de un modelo completo, sino de un artefacto de adaptación de aproximadamente 0,1 GB que debe cargarse junto al modelo base original.
 
-El problema que aborda es la adaptación de un modelo generalista de 7B a un dominio vertical concreto (preguntas de ejercicio, creación y modificación de rutinas, información nutricional básica y asistencia dentro de una aplicación de fitness llamada SajiloFit) sin necesidad de reentrenar el modelo completo. El autor seleccionó este checkpoint tras una evaluación externa de 200 preguntas (100 estructuradas y 100 de estilo usuario real) comparándolo con el modelo base sin ajustar, con el propio v13 checkpoint-40 y con una variante v14-B checkpoint-5, generando 600 respuestas en total.
+El adaptador se entrenó mediante ajuste supervisado con QLoRA, con rango 16, alpha 32 y dropout 0,05 sobre los módulos de atención q_proj, k_proj, v_proj y o_proj. La versión publicada corresponde al checkpoint 40 del experimento v13, seleccionado tras una evaluación externa de 200 preguntas comparado con el modelo base limpio y con otra variante (v14-B checkpoint-5).
 
-La relevancia de esta ficha es limitada pero instructiva: se trata de un adaptador con 0 descargas y 0 likes, sin licencia declarada, sin idiomas declarados y sin resultados numéricos de benchmarks publicados. Su interés principal es como ejemplo de flujo de trabajo QLoRA aplicado a un dominio sanitario-deportivo, y como recordatorio de los riesgos de desplegar adaptadores de dominio médico sin validación clínica ni métricas públicas.
+Su relevancia es limitada y de nicho: demuestra un flujo de trabajo típico de especialización de un LLM open source para un dominio vertical concreto, pero con solo 20 descargas y sin métricas cuantitativas publicadas. La model card reconoce limitaciones significativas, incluyendo errores aritméticos en nutrición y respuestas potencialmente inseguras en alergias y temas médicos.
 
-## Especificaciones técnicas
-
-Los parámetros estructurales del adaptador provienen de la model card; los del modelo base se indican como tales y corresponden a la documentación pública de Qwen2.5-7B-Instruct.
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador PEFT (LoRA/QLoRA) sobre transformer decoder-only denso (Qwen2.5-7B-Instruct) |
-| Parametros totales | No disponible para el adaptador; el modelo base declara 7,6 mil millones (dato del modelo base, no del adaptador) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No especificada en la model card del adaptador; el modelo base soporta 32.768 tokens nativos y 131.072 con escalado YaRN (dato del modelo base) |
-| Tipos de cuantizacion | No especificados para el adaptador; al ser PEFT puede combinarse con el base en FP16, BF16, INT8 o cuantizaciones GGUF del base (no verificado por el autor) |
-| Idiomas soportados | No disponibles (la model card no declara idiomas; el modelo base es multilingüe) |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador PEFT); requiere cargar primero el modelo base |
-| Rango LoRA | 16 |
-| Alpha LoRA | 32 |
-| Dropout LoRA | 0,05 |
-| Modulos objetivo | q_proj, k_proj, v_proj, o_proj |
-| Tamano del repositorio | 0,1 GB |
-| Version / checkpoint | v13, checkpoint-40 |
-| Libreria | peft |
+| Arquitectura | Modelo de lenguaje causal (transformer decoder-only) con adaptador PEFT LoRA sobre Qwen2.5-7B-Instruct |
+| Parametros totales | 7.000 millones (modelo base); el adaptador LoRA es un subconjunto adicional de tamaño reducido (repositorio de 0,1 GB) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-7B-Instruct, no confirmada en la model card) |
+| Tipos de cuantizacion | Carga en BF16/FP16 y carga en 4 bits mediante BitsAndBytes (>=0.46.1); el adaptador puede adjuntarse a cualquiera de las dos |
+| Idiomas soportados | Ingles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el modelo base por separado |
 
 ## Arquitectura y entrenamiento
 
-El adaptador sigue el esquema estándar de PEFT: se congela el modelo base Qwen2.5-7B-Instruct y se insertan matrices de bajo rango en las proyecciones de query, key, value y output de cada bloque de atención. Con rank 16 y alpha 32 (ratio de escalado 2), el número de parámetros entrenables es una fracción muy pequena del total, lo que explica el tamano de 0,1 GB del repositorio. El entrenamiento se realizó con QLoRA, es decir, con el modelo base cuantizado en 4 bits durante el ajuste, aunque el adaptador resultante se aplica sobre el base en la precisión que se elija en inferencia. La model card no detalla el número de tokens de entrenamiento, la composición del dataset, la duración del entrenamiento ni la hiperparametría de optimización (learning rate, scheduler, epochs).
+El adaptador se aplica sobre Qwen2.5-7B-Instruct, un transformer causal decoder-only de 7.000 millones de parámetros. La especialización se realizó con QLoRA, es decir, ajuste supervisado con parámetros eficientes donde el modelo base se carga en forma cuantizada para reducir el uso de memoria de GPU mientras se entrenan únicamente los pesos LoRA. La configuración publicada es rango 16, alpha 32, dropout 0,05 y módulos objetivo q_proj, k_proj, v_proj y o_proj, con tipo de tarea CAUSAL_LM.
 
-Tampoco se documenta el uso de RLHF, DPO u otro método de alineación posterior al ajuste supervisado; no hay información sobre si el dataset incluyó datos sintéticos, conversaciones reales de usuarios, planes de entrenamiento estructurados o tablas nutricionales. La única información metodológica disponible es el proceso de selección de checkpoint: una evaluación externa con 200 preguntas comparando tres variantes (base limpio, v13 ckpt-40 y v14-B ckpt-5), tras la cual se eligió v13 checkpoint-40 como modelo final. No se publican las métricas obtenidas ni los criterios cuantitativos de la selección.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. La selección del checkpoint se basó en una evaluación externa de 200 preguntas (100 estructuradas y 100 de estilo usuario realista) comparando tres variantes: el modelo base limpio, el v13 checkpoint-40 y el v14-B checkpoint-5, generando 600 respuestas en total. El v13 checkpoint-40 resultó seleccionado. No se publican las puntuaciones de esa evaluación.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en el dominio de fitness y nutrición general, heredando la capacidad del modelo base Qwen2.5-7B-Instruct.
-- Respuesta a preguntas generales de fitness.
-- Explicación de ejercicios (ejecución, técnica, músculos implicados), según los usos previstos declarados por el autor.
-- Creación de rutinas de entrenamiento desde cero.
-- Modificación de rutinas ya existentes.
-- Información nutricional general y cálculos nutricionales básicos.
-- Asistencia integrada en una aplicación de fitness (flujos de soporte y ayuda dentro de producto).
-- Capacidades heredadas del modelo base no verificadas específicamente para este adaptador: soporte de tool calling / function calling, generación de código, matemáticas y razonamiento estructurado, capacidades multilingües y ventana de contexto larga. La model card no documenta ninguna de estas capacidades ni confirma que se conserven tras el ajuste.
-- No se declaran capacidades de visión, audio, modo de razonamiento explícito (thinking mode) ni decodificación especulativa específica.
+- Generación de texto conversacional en inglés orientada a fitness y nutrición general.
+- Respuesta a preguntas generales sobre ejercicio y explicación de técnica de ejercicios.
+- Creación y modificación de planes de entrenamiento, respetando restricciones de equipamiento, horario y selección de ejercicios.
+- Explicación de progresión, recuperación y sustitución de ejercicios.
+- Orientación nutricional general y sugerencias de comidas.
+- Interpretación de valores nutricionales verificados proporcionados por el backend de la aplicación.
+- Solicitud de información esencial faltante en lugar de inventar valores personales precisos.
+- Respuestas cautelosas ante preguntas de seguridad, médicas y de alergias.
+- Explicación de resultados confirmados de la aplicación sin afirmar acciones que no ha realizado.
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Asistente conversacional dentro de una aplicación de fitness: el adaptador puede gestionar diálogos multi-turno sobre rutinas y nutrición directamente en el backend de la app, cargando Qwen2.5-7B-Instruct en FP16 o cuantizado y aplicando el adaptador vía PEFT. Es adecuado por el bajo coste de almacenamiento (0,1 GB) y porque permite mantener varias variantes de dominio sobre un único base.
-- Generación de planes de entrenamiento personalizados: a partir de variables de entrada (objetivo, días disponibles, material, nivel), el modelo produce una rutina estructurada. Encaja en el caso de uso declarado "workout creation", aunque la model card advierte de errores de razonamiento en la progresión de cargas.
-- Modificación de rutinas existentes: el usuario pega una rutina y pide sustituciones de ejercicios o redistribución de volumen. El ajuste sobre datos de dominio debería mejorar la coherencia frente al base genérico, si bien no hay métricas que lo cuantifiquen.
-- Cálculo de macronutrientes y estimaciones calóricas simples: útil como capa de apoyo en un diario de comidas. Hay que tener en cuenta la limitación declarada de errores aritméticos ocasionales, por lo que conviene validar los números con una calculadora determinista externa.
-- Contenido educativo sobre técnica de ejercicios: generación de descripciones y explicaciones para fichas de ejercicios dentro de la app. El adaptador está declarado para "exercise explanations".
-- Soporte y FAQ en producto: respuestas a preguntas frecuentes de la aplicación de fitness y guía de uso de funcionalidades ("fitness application assistance").
-- Prototipado e investigación en adaptación de dominio sanitario-deportivo: sirve como punto de partida para estudiar el impacto de LoRA de bajo rango en dominios verticales, siempre que se complemente con un conjunto de evaluación propio, dado que no hay métricas públicas.
-- Evaluación comparativa de variantes: el repositorio documenta un pipeline de comparación entre checkpoints (v13 ckpt-40 frente a v14-B ckpt-5 y frente al base), reutilizable como metodología de selección de adaptadores en proyectos similares.
+- Asistente conversacional de fitness en una app móvil: el adaptador responde preguntas sobre ejercicios y rutinas dentro de la aplicación SajiloFit, manteniendo el tono y las restricciones definidas en el system prompt distribuido con el adaptador.
+- Generación de rutinas personalizadas: a partir de un perfil de usuario con equipamiento y horario, el modelo propone planes de entrenamiento y los modifica cuando el usuario cambia sus restricciones, delegando el guardado del plan al backend.
+- Explicación de técnica de ejercicios: el modelo detalla la ejecución de movimientos concretos, útil para un módulo de ayuda contextual dentro de la app.
+- Sugerencias de comidas y orientación nutricional general: responde consultas dietéticas básicas y comenta valores nutricionales que el backend ya ha calculado, sin inventar cifras.
+- Triaje cauteloso en preguntas sensibles: ante consultas sobre alergias o síntomas médicos, el adaptador está entrenado para responder con cautela y derivar a profesionales, lo que permite usarlo como primera capa de un flujo con escalado.
+- Explicación de resultados de la aplicación: el modelo redacta en lenguaje natural los resultados confirmados por servicios backend (por ejemplo, progreso o cálculos), sin simular acciones que no ha ejecutado.
+- Prototipado de especialización vertical: sirve como ejemplo reproducible de cómo adaptar Qwen2.5-7B-Instruct a un dominio concreto con QLoRA y un conjunto de evaluación propio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona una evaluación externa de 200 preguntas (100 estructuradas y 100 de estilo usuario real) replicada sobre tres variantes para un total de 600 respuestas, pero no incluye cifras, métricas ni desglose por categoría. La búsqueda web realizada no devolvió ninguna fuente relevante sobre este modelo (los resultados obtenidos correspondían a páginas de soporte de Microsoft, sin relación con el modelo).
-
-| Benchmark | Resultado |
-|---|---|
-| MMLU | no disponible |
-| HumanEval | no disponible |
-| GSM8K | no disponible |
-| Evaluación interna del autor (200 preguntas) | resultados numéricos no publicados |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una evaluación externa de 200 preguntas comparando tres variantes, pero no incluye puntuaciones numéricas ni tablas de resultados.
 
 ## Requisitos de hardware
 
-Estimaciones para el conjunto base 7B más el adaptador (el adaptador anade menos de 0,1 GB):
-
-- VRAM estimada en FP16/BF16: en torno a 15-16 GB, incluyendo pesos y overhead de contexto.
-- VRAM estimada en INT8: aproximadamente 8-9 GB.
-- VRAM estimada en cuantización de 4 bits (NF4/GPTQ/AWQ): aproximadamente 5-6 GB, lo que permite ejecución en GPUs de consumo con 8 GB o más.
-- GPU de consumo compatibles (sujeto a cuantización): RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090 (24 GB) sin cuantizar.
-- GPU de datacenter: A100 40/80 GB, H100, L40S; en estos casos el modelo ocupa una fracción mínima de la memoria y el límite práctico pasa a ser el throughput y la longitud de contexto.
-- Despliegue con vLLM o TGI: requiere fusionar el adaptador con el base o usar el soporte de adaptadores LoRA dinámicos de vLLM (multi-LoRA), lo que permite servir varias variantes sobre un mismo base.
-- Despliegue con llama.cpp u Ollama: es necesario fusionar previamente el adaptador con el modelo base y convertir el resultado a GGUF, ya que estos motores no consumen adaptadores PEFT directamente.
-- Despliegue con Transformers + PEFT: ruta más directa, cargando `Qwen/Qwen2.5-7B-Instruct` y aplicando el adaptador con `PeftModel.from_pretrained`.
-- Latencia y throughput: no disponibles. No hay datos publicados de tokens por segundo, TTFT ni rendimiento bajo carga para este adaptador.
+- VRAM estimada: el adaptador en sí ocupa aproximadamente 0,1 GB, pero requiere cargar el modelo base Qwen2.5-7B-Instruct. En BF16/FP16 se necesitan del orden de 14-16 GB de VRAM solo para los pesos, más memoria para el contexto y las activaciones. En carga de 4 bits con BitsAndBytes el requisito baja aproximadamente a 5-6 GB de VRAM para los pesos.
+- GPU recomendadas: A100, H100 o L40S para despliegue en BF16 con concurrencia; RTX 4090 o RTX 3090 para BF16 en un solo usuario; GPUs consumer de 8-12 GB (RTX 3060, RTX 4070) mediante carga en 4 bits.
+- Cabe en GPU consumer: sí, especialmente con cuantización de 4 bits. En BF16 requiere GPUs de gama alta con al menos 16 GB.
+- Opciones de despliegue: transformers con peft y accelerate; bitsandbytes para carga en 4 bits. No se documenta soporte específico para vLLM, llama.cpp, Ollama o TGI, aunque al ser un adaptador PEFT sobre un modelo estándar podría integrarse en algunos de estos entornos previa conversión y validación.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-La comparativa se limita a lo verificable; los campos no documentados se marcan como no disponibles.
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SajiloFit v13 ckpt40 (este) | 7B base + adaptador LoRA | no disponible | Adaptador PEFT sobre Qwen2.5-7B-Instruct | Apache 2.0 | Hugging Face, 20 descargas |
+| Qwen2.5-7B-Instruct (base) | 7B | no disponible en la informacion proporcionada | Modelo completo | Apache 2.0 | Hugging Face, ampliamente utilizado |
+| SajiloFit v14-B checkpoint-5 | 7B base + adaptador LoRA | no disponible | Adaptador PEFT alternativo del mismo autor | Apache 2.0 | No publicado como repositorio independiente en la informacion disponible |
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad | Benchmarks publicados |
-|---|---|---|---|---|---|---|
-| Bibek111/sajilofit-qwen2.5-7b-v13-ckpt40-lora | Adaptador LoRA sobre Qwen2.5-7B-Instruct | Adaptador (base de 7,6 mil millones) | No especificado en el adaptador | No disponible | Hugging Face, 0 descargas, 0 likes | No |
-| Qwen/Qwen2.5-7B-Instruct | Modelo completo, ajustado a instrucciones | 7,6 mil millones | 32.768 tokens nativos, 131.072 con YaRN | Apache 2.0 (según documentación pública del base) | Ampliamente disponible | Sí, publicados por el autor del base |
-| SajiloFit v14-B checkpoint-5 | Adaptador LoRA del mismo autor | Adaptador sobre el mismo base | No disponible | No disponible | No consta repositorio público en la información proporcionada | No |
-| Otros ajustes de dominio sobre Qwen2.5-7B | Adaptadores LoRA de terceros | Variable | Variable | Variable | Hugging Face | No disponible en esta búsqueda |
-
-Frente al modelo base sin ajustar, la única ventaja documentada del adaptador es la especialización declarada en fitness y nutrición; no hay métricas que cuantifiquen la mejora, y la propia model card reconoce errores residuales en aritmética nutricional y razonamiento de progresión que el base podría no presentar en la misma medida.
+No se dispone de datos de rendimiento comparativo entre estas variantes, por lo que la comparativa se limita a parámetros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- No está validado médicamente. La model card indica explícitamente que el modelo no sustituye a un médico, dietista titulado, fisioterapeuta u otro profesional cualificado.
-- Errores aritméticos ocasionales en cálculos nutricionales, identificados durante la evaluación del autor.
-- Errores de razonamiento en la progresión de entrenamiento (por ejemplo, incrementos de carga o volumen a lo largo de semanas).
-- Errores de cumplimiento estricto de restricciones impuestas en el prompt (el modelo puede ignorar condiciones explícitas del usuario).
-- Respuestas potencialmente inseguras o inexactas ante alergias y consultas médicas. Este es el riesgo más serio para cualquier uso en producción: un adaptador de fitness que dé información errónea sobre alérgenos puede causar dano real.
-- Licencia no declarada: no hay autorización explícita de uso comercial ni condiciones de redistribución, lo que genera incertidumbre legal para integrarlo en un producto. La licencia del modelo base (Apache 2.0 según su documentación pública) no cubre automáticamente los pesos del adaptador.
-- Idiomas no declarados: se desconoce si el ajuste se realizó solo en inglés o si conserva el multilingüismo del base. El castellano no está confirmado.
-- Contexto no especificado para el adaptador: no se documenta la longitud de contexto efectiva tras el ajuste.
-- Repositorio sin tracción: 0 descargas y 0 likes, sin issues ni discusiones, lo que implica ausencia de validación por parte de la comunidad.
-- Sin benchmarks públicos ni conjunto de evaluación reproducible: no es posible verificar de forma independiente las afirmaciones de la model card.
-- Riesgo de alucinación inherente a un modelo de 7B ajustado con LoRA de rango bajo, especialmente en dominios donde se esperan datos factuales precisos (valores nutricionales, contraindicaciones médicas).
-- Fecha de creación registrada en el repositorio (2026-09-11) resulta anómala respecto al ciclo de vida público de Qwen2.5; conviene verificar la procedencia del artefacto antes de usarlo.
+- La model card reconoce errores aritméticos ocasionales en cálculos nutricionales, errores de razonamiento sobre progresión y fallos en el cumplimiento estricto de restricciones.
+- Se identificaron respuestas inseguras o inexactas en preguntas sobre alergias y temas médicos; el modelo no debe considerarse validado médicamente.
+- No sustituye a un médico, dietista registrado, fisioterapeuta ni otro profesional cualificado.
+- El modelo está entrenado únicamente en inglés; no se documenta soporte multilingüe.
+- Riesgo de alucinación en valores personales precisos (calorías, macros, cargas) si no se le proporcionan datos verificados por el backend.
+- El adaptador no debe usarse para ejecutar acciones de aplicación (guardar planes, acceder a cuentas, ver vídeos); esas operaciones corresponden a servicios backend de confianza.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías ni validación clínica.
+- Repositorio con muy poca tracción (20 descargas, 0 likes) y sin métricas cuantitativas publicadas; la evaluación es interna y no reproducible con los datos disponibles.
+- Es un repositorio solo de adaptador: no contiene los pesos completos y requiere descargar el modelo base por separado.
 
 ## Enlaces
 
-- Repositorio Hugging Face del adaptador: https://huggingface.co/Bibek111/sajilofit-qwen2.5-7b-v13-ckpt40-lora
+- Repositorio del adaptador: https://huggingface.co/Bibek111/sajilofit-qwen2.5-7b-v13-ckpt40-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Librería PEFT: https://github.com/huggingface/peft
-- Informe técnico de Qwen2.5 (referencia del modelo base): https://arxiv.org/abs/2412.15115
-- Búsqueda web realizada: no se encontraron enlaces relevantes sobre este modelo; los resultados devueltos correspondían a páginas de soporte de Microsoft sin relación con el artefacto. No se dispone de paper, blog, demo ni repositorio adicional del autor.
+- No se han encontrado en la busqueda web papers, blogs, repositorios adicionales ni demos asociados a este adaptador.

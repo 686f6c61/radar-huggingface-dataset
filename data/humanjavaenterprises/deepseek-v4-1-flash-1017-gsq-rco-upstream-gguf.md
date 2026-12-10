@@ -2,119 +2,108 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017 es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por DeepSeek, con 748.494.628.464 parámetros totales. Esta ficha concreta corresponde a un repackaging en formato GGUF realizado por HumanjavaEnterprises sobre la cuantización IQ2_XXS de ISTA-DASLab (denominada GSQ-RCO), cuyo objetivo es hacer que los pesos sean cargables en el llama.cpp upstream estándar, sin necesidad de forks ni motores de terceros como Strata. El resultado son cuatro ficheros GGUF que suman 248 GB en disco, con una tabla Engram de 110,6 GB que se lee de forma perezosa desde el SSD.
+DeepSeek-V4.1-Flash-1017-GSQ-RCO-upstream-GGUF es una redistribución en formato GGUF del cuantizado IQ2_XXS de DeepSeek-V4.1-Flash, un modelo de lenguaje de arquitectura MoE con 748.494.628.464 parámetros totales. El cuantizado original lo produjo ISTA-DASLab con su método GSQ-RCO, pero en un layout propietario (Strata) que llama.cpp estándar no puede cargar. Este repositorio, publicado por HumanjavaEnterprises, reempaqueta esos mismos pesos sin recuantizar en el layout `deepseek41` que sí entiende el llama.cpp upstream, de modo que el modelo puede ejecutarse en un motor estándar sin forks ni dependencias de terceros.
 
-La relevancia de esta publicación es práctica: hasta su aparición, la cuantización de ISTA solo era utilizable con el motor Strata, lo que limitaba su adopción. Este repack mantiene los tensores cuantizados byte a byte idénticos a los de ISTA, pero reorganizados en el layout `deepseek41` que entiende llama.cpp. Con un solo GPU de 96 GB más RAM suficiente, el modelo alcanza 66-72 tok/s de decodificación, y con decodificación especulativa DSpark llega a 80-102 tok/s en código.
+La relevancia práctica del repositorio es que hace accesible un modelo de casi 750B parámetros en hardware relativamente modesto: alrededor de 138 GB residentes, con la tabla Engram de 103 GB leída de forma perezosa desde disco, y velocidades de decodificación de 66-72 tok/s en una sola GPU de 96 GB más RAM. Incluye además instrucciones para decodificación especulativa con el drafter DSpark de unsloth, que eleva el rendimiento en código a 80-102 tok/s.
 
-La licencia es MIT y el modelo está pensado para generación de texto conversacional. No se dispone de información sobre los idiomas soportados en la documentación proporcionada.
+El modelo se distribuye bajo licencia MIT y está pensado para text-generation conversacional. La información disponible no detalla la composición del dataset de entrenamiento ni los idiomas soportados, por lo que esos apartados se indican como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), transformer; layout GGUF `deepseek41` |
-| Parametros totales | 748.494.628.464 (748B) |
+| Arquitectura | MoE (mixture of experts), transformer; layout GGUF `deepseek41` |
+| Parametros totales | 748.494.628.464 |
 | Parametros activos | no disponible |
-| Longitud de contexto | 32.768 tokens en la configuración recomendada (16.384 en configuraciones reducidas); no se especifica el máximo nativo |
-| Tipos de cuantizacion | IQ2_XXS (GSQ-RCO de ISTA-DASLab); drafter DSpark en Q8_0 disponible por separado |
+| Longitud de contexto | 32.768 tokens en la configuración de referencia (`-c 32768`); 16.384 en la configuración para GPU menor |
+| Tipos de cuantizacion | IQ2_XXS (método GSQ-RCO de ISTA-DASLab); sin recuantizar respecto al original |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (4 shards: 48,3 GB + 48,9 GB + 41,0 GB + 110,6 GB) |
+| Formato de pesos | GGUF (4 shards, 248,8 GB en total) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con arquitectura Mixture-of-Experts de 748B parámetros totales. La información proporcionada no detalla el número de expertos, los parámetros activos por token, la composición del dataset de entrenamiento ni si se aplicaron técnicas de RLHF o DPO. La model card menciona 15.360 expertos en el contexto del cálculo de la imatrix para la build obliterada, lo que da una idea de la escala de la capa MoE, pero no se confirma el número de expertos activos por token.
+El modelo base es DeepSeek-V4.1-Flash-1017, de arquitectura MoE con 748.494.628.464 parámetros totales. La información proporcionada no detalla el número de parámetros activos por token, la composición del dataset de entrenamiento, el número de tokens vistos ni si hubo fases de RLHF o DPO. Tampoco se especifica el mecanismo de atención ni innovaciones de arquitectura más allá de la naturaleza MoE y de la presencia de una tabla Engram de 103 GB empaquetada como un único tensor `per_layer_token_embd`.
 
-La innovación técnica destacable de esta ficha no está en el modelo en sí, sino en el proceso de conversión: los pesos cuantizados de ISTA se han reempaquetado al layout upstream sin recuantizar, y los 17 metadatos derivados coinciden con la conversión independiente de unsloth. Además, la tabla Engram de 103 GB se expone como un tensor `per_layer_token_embd` que llama.cpp lee de forma perezosa desde disco, lo que permite mantener el modelo residente en aproximadamente 138 GB (VRAM más RAM) en lugar de cargar los 248 GB completos. Se soporta decodificación especulativa mediante el drafter DSpark de unsloth.
+El cuantizado lo realizó ISTA-DASLab con su método GSQ-RCO en tipo IQ2_XXS. HumanjavaEnterprises no recuantizó: cada tensor cuantizado es byte-idéntico al de ISTA, y el trabajo consistió en reempaquetar los pesos al layout upstream de llama.cpp y verificar que las 17 claves de metadatos derivadas coinciden con la conversión independiente de unsloth. El repositorio incluye sumas SHA-256 en `SHA256SUMS` y documenta la herramienta de conversión y el procedimiento completo en su repositorio de GitHub.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con plantilla de chat compatible con llama.cpp.
-- Razonamiento y matemáticas: la model card reporta 97,2% en GSM8K (250 preguntas) y 84,4% en MMLU (500 preguntas) para esta cuantización.
-- Generación de código: el modo de decodificación especulativa DSpark está optimizado para código, con 80-102 tok/s medidos.
-- Modo thinking activable o desactivable mediante `--chat-template-kwargs '{"enable_thinking":false}'`.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Cuantización de 2 bits que preserva las capacidades matemáticas del modelo completo y cede aproximadamente 2,5 puntos de MMLU frente a la versión full precision.
-- No se dispone de información sobre soporte de tool calling, function calling, agentes, visión o audio en la documentación proporcionada.
+- Generación de texto conversacional multi-turno, con plantilla de chat configurable mediante `--chat-template-kwargs`.
+- Razonamiento matemático: 97,2% en GSM8K (250 preguntas) según las evaluaciones del autor.
+- Conocimiento general: 84,4% en MMLU (500 preguntas).
+- Modo thinking desactivable mediante el parámetro `enable_thinking` de la plantilla de chat.
+- Decodificación especulativa compatible con el drafter DSpark de unsloth (MIT, 8 GB), con una tasa de aceptación de borradores del 78-84%.
+- Ejecución en llama.cpp upstream con caché de expertos en VRAM (`--moe-cache-mib`) y lectura perezosa de la tabla Engram desde SSD.
+- Soporte de tool calling, function calling, capacidades de agente, visión o audio: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional de contexto largo: con 32.768 tokens de ventana en la configuración recomendada, el modelo puede mantener conversaciones multi-turno con historial extenso, adecuado para atención al cliente o asistentes internos que necesitan recordar el hilo completo de la sesión.
-- Generación de código en producción: la decodificación especulativa DSpark eleva el throughput a 80-102 tok/s en código, lo que lo hace viable para autocompletado o generación de parches en pipelines de CI/CD donde la latencia importa.
-- Razonamiento matemático y resolución de problemas: el 97,2% en GSM8K indica que la cuantización de 2 bits no degrada la capacidad aritmética, por lo que sirve para tutores matemáticos o verificación de cálculos en herramientas internas.
-- Evaluación y benchmarking de modelos: al ser un repack verificado byte a byte contra ISTA y con metadatos coincidentes con unsloth, es útil como referencia reproducible en estudios comparativos de cuantizaciones de 2 bits.
-- Despliegue en hardware de gama alta con un solo GPU: con una RTX PRO 6000 Blackwell de 96 GB y 130 GB de RAM libre, se obtiene un servidor de inferencia local sin depender de APIs externas, útil para entornos con requisitos de privacidad.
-- Investigación sobre decodificación especulativa: el par modelo + drafter DSpark permite medir tasas de aceptación (78-84% reportado) y comparar estrategias de drafting en un MoE de gran escala.
-- Prototipado de aplicaciones con restricciones de licencia: la licencia MIT facilita su integración en productos comerciales sin las restricciones de otros modelos.
+- Asistencia conversacional de largo contexto: con 32.768 tokens de ventana en la configuración de referencia, el modelo puede mantener diálogos multi-turno con historial extenso y documentación adjunta, adecuado para atención al cliente o asistentes internos.
+- Generación de código en producción: con el drafter DSpark alcanza 80-102 tok/s en código sobre una GPU de 96 GB, lo que lo hace viable para autocompletado y generación en pipelines de CI/CD donde la latencia importa.
+- Razonamiento matemático y resolución de problemas: el 97,2% en GSM8K lo sitúa al nivel de la API de DeepSeek en precisión completa para tareas aritméticas y de razonamiento paso a paso.
+- Despliegue on-premise con requisitos de privacidad: al ejecutarse en llama.cpp estándar sobre hardware propio, permite procesar datos sensibles sin salida a APIs externas, con licencia MIT que facilita la integración comercial.
+- Evaluación e investigación de cuantización extrema: al ser byte-idéntico al cuantizado de ISTA, sirve como referencia reproducible para estudiar el impacto de IQ2_XXS en un modelo de 748B frente a alternativas como UD-IQ1_M.
+- Prototipado con presupuesto de VRAM limitado: la configuración sin caché de expertos (`-ot 'exps=CPU'`) ofrece unos 18 tok/s en GPUs menores, suficiente para pruebas funcionales y desarrollo de integraciones antes de escalar hardware.
+- Fine-tuning y experimentación sobre variantes: el repositorio hermano abliterated, cuantizado desde BF16 con imatrix propio, demuestra que el ecosistema permite derivar variantes con la misma receta.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, comparando esta cuantización con unsloth UD-IQ1_M y con la API de DeepSeek (full precision):
-
-| Metrica | ISTA GSQ-RCO (esta) | unsloth UD-IQ1_M | DeepSeek API (full precision) |
+| Métrica | ISTA GSQ-RCO (este) | unsloth UD-IQ1_M | DeepSeek API (precisión completa) |
 |---|---|---|---|
-| wikitext-2 PPL | 3,507 ± 0,040 | 3,333 ± 0,037 | no disponible |
+| Perplejidad wikitext-2 | 3,507 ± 0,040 | 3,333 ± 0,037 | no disponible |
 | GSM8K (250) | 97,2% | 96,4% | 96,8% |
 | MMLU (500) | 84,4% | 84,6% | 87,0% |
-| Decode tok/s | 31,9 | 24,3 | no disponible |
+| Decodificación (tok/s) | 31,9 | 24,3 | no disponible |
 
-Datos de rendimiento medidos el 2026-11-03 en una RTX PRO 6000 Blackwell Max-Q (96 GB) con Xeon w5-3525 (16 núcleos) y 256 GB de RAM:
-
-| Configuracion | Decode tok/s |
-|---|---|
-| 96 GB GPU + RAM, cache MoE de 80 GB | 66-72 |
-| Split por capas (configuración antigua) | 32-38 |
-| Sin cache MoE | ~18 |
-| Con DSpark (código) | 80-102 |
-| Con DSpark (prosa) | 68-74 |
-
-La build obliterada hermana reporta 97,2% en GSM8K y 83,6% en MMLU, con rechazos reducidos de 19/20 a 7/20.
+Mediciones realizadas en una RTX PRO 6000 Blackwell Max-Q (96 GB) con Xeon w5-3525 (16 núcleos) y 256 GB de RAM. Con caché de expertos de 80 GB en VRAM y todos los expertos en RAM, la decodificación alcanza 66-72 tok/s; con decodificación especulativa DSpark, 80-102 tok/s en código y 68-74 en prosa. La variante abliterated reporta GSM8K 97,2% y MMLU 83,6%.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 138 GB residentes en total (VRAM más RAM). La tabla Engram de 110,6 GB permanece en SSD y se lee de forma perezosa.
-- GPU recomendada: una RTX PRO 6000 Blackwell Max-Q de 96 GB permite la configuración de 66-72 tok/s con cache MoE de 80 GB. Con GPUs más pequeñas se reduce `--moe-cache-mib` o se elimina, bajando a unos 18 tok/s.
-- No cabe en GPUs de consumo convencionales (RTX 4090, 3090) en su configuración completa; requiere al menos 96 GB de VRAM más RAM abundante para el rendimiento óptimo.
-- RAM: aproximadamente 130 GB libres para la configuración de referencia con todos los expertos en RAM.
-- Despliegue: llama.cpp upstream desde 2026-11-03 o posterior (se cita `ca8daad1`; `de5122d8` funciona más lento). Parámetros clave: `-ngl 99`, `-ot '_exps=CPU'`, `--moe-cache-mib`, `-ub 2048`, `-fa on`.
-- Decodificación especulativa: drafter DSpark de unsloth (MIT, 8 GB) en la misma tarjeta, con `--spec-type draft-dspark`, `-ngld 99`, `--spec-draft-n-max 2`.
-- Throughput: 66-72 tok/s en decodificación con cache MoE; 80-102 tok/s en código con DSpark; `-ub 2048` acelera el procesamiento de prompt entre 2,5 y 3,2 veces a cambio de unos 0,5 GB más de VRAM.
-- Hilos: usar tantos como núcleos físicos; el decode está limitado por ancho de banda de memoria y los hyperthreads no ayudan en esta cuantización.
+- VRAM estimada: una GPU de 96 GB permite 66-72 tok/s de decodificación con `--moe-cache-mib 80000`; GPUs menores funcionan reduciendo o eliminando la caché (unos 18 tok/s sin ella).
+- RAM: aproximadamente 130 GB libres para alojar todos los expertos en memoria del sistema.
+- Almacenamiento: 248,8 GB en disco para los cuatro shards; la tabla Engram de 110,6 GB se lee de forma perezosa desde SSD.
+- GPU recomendadas: RTX PRO 6000 Blackwell Max-Q (96 GB) es la configuración medida; A100 80 GB o H100 podrían funcionar con caché de expertos reducida, aunque no se han publicado mediciones.
+- GPU de consumo: no cabe en GPUs consumer de 24 GB con rendimiento práctico; requeriría descarga masiva a RAM y velocidades muy reducidas.
+- Opciones de despliegue: llama.cpp upstream desde 2026-11-03 o posterior (commit de referencia `ca8daad1`), mediante `llama-server`. No es compatible con versiones anteriores ni con forks sin el layout `deepseek41`.
+- Throughput: 66-72 tok/s de decodificación con caché de expertos; 31,9 tok/s en la configuración de comparación; 80-102 tok/s en código con DSpark. `-ub 2048` mejora el procesamiento de prompt entre 2,5 y 3,2 veces a cambio de unos 0,5 GB más de VRAM.
+- Hilos: usar tantos como núcleos físicos; los hyperthreads penalizan en este cuantizado por estar limitado por ancho de banda de memoria.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | GSM8K | MMLU | Licencia | Formato |
+| Modelo | Parámetros | Contexto | GSM8K | MMLU | Licencia | Formato |
 |---|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash GSQ-RCO (esta) | 748B | 32.768 (config. recomendada) | 97,2% | 84,4% | MIT | GGUF IQ2_XXS |
-| unsloth UD-IQ1_M (DeepSeek-V4.1-Flash) | 748B | no disponible | 96,4% | 84,6% | no disponible | GGUF IQ1_M |
-| DeepSeek-V4.1-Flash (full precision, API) | 748B | no disponible | 96,8% | 87,0% | no disponible | API |
-| DeepSeek-V4.1-Flash obliterated (HumanjavaEnterprises) | 748B | no disponible | 97,2% | 83,6% | MIT | GGUF |
+| Este (GSQ-RCO IQ2_XXS upstream) | 748B | 32.768 | 97,2% | 84,4% | MIT | GGUF |
+| unsloth UD-IQ1_M | misma clase (~140 GB residentes) | no disponible | 96,4% | 84,6% | no disponible | GGUF |
+| ISTA-DASLab GSQ-RCO original | 748B | no disponible | no disponible | no disponible | no disponible | Strata + Engram |
+| DeepSeek API (precisión completa) | 748B | no disponible | 96,8% | 87,0% | no disponible | API |
 
-La comparativa se limita a variantes del mismo modelo base, ya que la información proporcionada no incluye alternativas de otros desarrolladores. Frente a unsloth UD-IQ1_M, esta cuantización ofrece una precisión de tarea equivalente y un 31% más de velocidad de decodificación, a costa de una perplejidad ligeramente superior en wikitext-2.
+La diferencia principal frente a unsloth es la velocidad de decodificación (31,9 frente a 24,3 tok/s) con precisión de tareas equivalente; unsloth obtiene mejor perplejidad. Frente a la precisión completa, ambos cuantizados de 2 bits ceden unos 2,5 puntos de MMLU.
 
 ## Limitaciones y advertencias
 
-- La cuantización de 2 bits cede aproximadamente 2,5 puntos de MMLU frente a la versión full precision de DeepSeek; la recuperación de conocimiento factual es inferior.
-- La perplejidad en wikitext-2 (3,507) es peor que la de unsloth UD-IQ1_M (3,333), lo que sugiere una menor fluidez en texto general.
-- La decodificación especulativa a temperatura 0 no es bit-idéntica a la decodificación normal (issue #31472 de llama.cpp); para evaluaciones conviene desactivarla.
-- La salida especulativa con DSpark puede diferir de la decodificación estándar, lo que afecta a la reproducibilidad de resultados.
-- Requiere llama.cpp desde 2026-11-03 o posterior; versiones anteriores no cargan el modelo o lo hacen más lento.
-- El rendimiento depende críticamente de la RAM disponible: sin cache MoE el throughput cae a unos 18 tok/s.
-- No se dispone de información sobre sesgos, idiomas soportados ni riesgos de alucinación específicos en la documentación proporcionada.
-- La licencia MIT permite uso comercial, pero conviene verificar las condiciones del modelo base DeepSeek-V4.1-Flash-1017 y del drafter DSpark de unsloth antes de desplegar en producción.
-- La build obliterada hermana reduce los rechazos pero no los elimina (7 de 20 frente a 19 de 20), por lo que no debe tratarse como un modelo sin filtros.
+- El cuantizado IQ2_XXS de 2 bits implica una pérdida de conocimiento medible: aproximadamente 2,5 puntos de MMLU respecto a la precisión completa.
+- La perplejidad en wikitext-2 es superior a la del cuantizado UD-IQ1_M de unsloth (3,507 frente a 3,333).
+- Requiere llama.cpp desde 2026-11-03 o posterior; versiones anteriores no cargan el layout o funcionan más lentas.
+- La salida con decodificación especulativa a temperatura 0 no es bit-idéntica a la decodificación normal (issue #31472 de llama.cpp); las evaluaciones deben ejecutarse sin especulación.
+- El rendimiento depende críticamente del ancho de banda de memoria y del almacenamiento: la tabla Engram se lee de disco de forma perezosa.
+- No se dispone de información sobre sesgos, idiomas soportados ni riesgos de alucinación específicos del modelo base.
+- La licencia MIT del repositorio no exime de verificar las condiciones del modelo base DeepSeek-V4.1-Flash-1017.
+- El autor reporta 4/4 respuestas correctas en pruebas de sanidad a temperatura 0; no se han publicado evaluaciones exhaustivas independientes.
+- Verificar la integridad de la descarga con `sha256sum -c SHA256SUMS` antes de desplegar.
 
 ## Enlaces
 
-- Hugging Face (esta ficha): https://huggingface.co/HumanjavaEnterprises/DeepSeek-V4.1-Flash-1017-GSQ-RCO-upstream-GGUF
+- Repositorio Hugging Face: https://huggingface.co/HumanjavaEnterprises/DeepSeek-V4.1-Flash-1017-GSQ-RCO-upstream-GGUF
+- Cuantizado original de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Cuantización original de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF
 - Repositorio de conversión y documentación: https://github.com/HumanjavaEnterprises/deepseek-v41-upstream
 - Evaluaciones detalladas: https://github.com/HumanjavaEnterprises/deepseek-v41-upstream/blob/main/EVALS.md
-- Receta de la build obliterada: https://github.com/HumanjavaEnterprises/deepseek-v41-upstream/blob/main/build/README.md
-- Build obliterada: https://huggingface.co/HumanjavaEnterprises/DeepSeek-V4.1-Flash-1017-obliterated-upstream-GGUF
-- Modelo obliterado original: https://huggingface.co/OBLITERATUS/DeepSeek-V4.1-Flash-1017-obliterated
-- llama.cpp upstream: https://github.com/ggml-org/llama.cpp
-- Issue de prompt-cache: https://github.com/ggml-org/llama.cpp/issues/30944
-- Issue de decodificación especulativa: https://github.com/ggml-org/llama.cpp/issues/31472
+- Receta de cuantización: https://github.com/HumanjavaEnterprises/deepseek-v41-upstream/blob/main/build/README.md
+- Variante abliterated: https://huggingface.co/OBLITERATUS/DeepSeek-V4.1-Flash-1017-obliterated
+- Variante abliterated en GGUF upstream: https://huggingface.co/HumanjavaEnterprises/DeepSeek-V4.1-Flash-1017-obliterated-upstream-GGUF
 - Drafter DSpark de unsloth: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Issue de caché de prompt: https://github.com/ggml-org/llama.cpp/issues/30944
+- Issue de decodificación especulativa: https://github.com/ggml-org/llama.cpp/issues/31472

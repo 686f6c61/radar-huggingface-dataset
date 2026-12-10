@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "Avdpro/Qwen4-35B-A3B-AtomicChat-MLX-Patch",
+  "slug": "avdpro-qwen4-35b-a3b-atomicchat-mlx-patch",
+  "author": "Avdpro",
+  "url": "https://huggingface.co/Avdpro/Qwen4-35B-A3B-AtomicChat-MLX-Patch",
+  "created_at": "2026-12-10T01:06:24.000Z",
+  "updated_at": "2026-12-10T01:17:02.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "mlx",
+  "languages": [],
+  "tags": [
+    "mlx",
+    "qwen4",
+    "adapter",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 22736550,
+  "storage_human": "23 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

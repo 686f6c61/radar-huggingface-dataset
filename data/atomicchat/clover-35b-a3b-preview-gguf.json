@@ -35,12 +35,12 @@
     "region:us"
   ],
   "likes": 13,
-  "downloads_30d": 9390,
+  "downloads_30d": 9218,
   "trending_score": 11,
   "parameters": 34660610688,
   "parameters_human": "34.66B",
-  "storage_bytes": 304432957056,
-  "storage_human": "304.4 GB",
+  "storage_bytes": 152206090080,
+  "storage_human": "152.2 GB",
   "context_length": 131072,
   "base_model": "Diffuspace/Clover-35B-A3B-Preview",
   "formats": [

@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google Maps",
-      "url": "https://maps.google.com/",
-      "snippet": "Find local businesses, view maps and get driving directions in Google Maps."
-    },
-    {
-      "title": "Sammamish, Washington — Satellite & Street Map",
-      "url": "https://www.washingtonstatesearch.com/United_States_maps/Washington/Sammamish_Washington_map.html",
-      "snippet": "This interactive map shows the street layout and satellite imagery for Sammamish, Washington. Use the Map and Satellite buttons …"
-    },
-    {
-      "title": "Google Maps",
-      "url": "https://www.google.com/maps/search/?+Sammamish,+WA+98075",
-      "snippet": "Train Nearby places Restaurants Gas stations ATMs Shopping Map details Satellite Transit lines Traffic"
-    },
-    {
-      "title": "Sammamish, WA Map & Directions - MapQuest",
-      "url": "https://www.mapquest.com/us/washington/sammamish-wa-282031057",
-      "snippet": "Get directions, maps, and traffic for Sammamish, WA. Check flight prices and hotel availability for your visit."
-    },
-    {
-      "title": "View Online Maps | City of Sammamish",
-      "url": "https://www.sammamish.us/i-want-to/maps-gis/",
-      "snippet": "Sammamish Property Tool: - Interactive map with various Property, Zoning, Sensitive Areas, and Imagery layers. Development …"
-    }
-  ]
+  "sources": []
 }

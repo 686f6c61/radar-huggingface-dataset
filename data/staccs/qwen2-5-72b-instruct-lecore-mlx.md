@@ -2,110 +2,112 @@
 
 ## Resumen
 
-Qwen2.5-72B-Instruct-lecore-mlx es una cuantizacion de precision mixta en formato MLX del modelo Qwen2.5-72B-Instruct de Alibaba Qwen, publicada por el usuario staccs bajo el marco que denomina leCore Unicron. El modelo base es un transformer decoder-only denso de 72.706.203.648 parametros, orientado a generacion de texto y conversacion, con un contexto nativo de 131.072 tokens en su version original. Esta variante reduce el peso de los pesos de aproximadamente 145 GB en bf16 a 26,80 GB mediante cuantizacion afina por tensor con un presupuesto medio de 2,948 bits por peso.
+Qwen2.5-72B-Instruct-lecore-mlx es una cuantización de precisión mixta en formato MLX del modelo Qwen/Qwen2.5-72B-Instruct, publicada por el usuario staccs dentro de su flota de builds "QwenCoin" y generada con su motor propio TensorFold. No es un modelo nuevo ni un reentrenamiento: se trata exclusivamente de una compresión del checkpoint original de 72.706 millones de parámetros, pensada para ejecutarse en Apple Silicon mediante mlx-lm. El resultado ocupa 26,80 GB de pesos en seis shards safetensors, con un ancho de bits efectivo de 2,948 bpw.
 
-La relevancia de esta ficha es doble. Por un lado, demuestra una tecnica de asignacion de bits guiada por medicion (KL entre la distribucion fp16 y la cuantizada) que permite llevar un modelo de 72B a un portatil Apple Silicon de 36 GB. Por otro, la model card incluye mediciones de perplejidad y de benchmarks en subconjuntos, lo que permite evaluar la perdida de calidad de forma cuantitativa. El repositorio tiene 110 descargas, 0 likes y fue creado el 15 de octubre de 2026, con ultima actualizacion el 6 de diciembre de 2026.
+El interés técnico de esta ficha está en el método de asignación de bits: en lugar de aplicar una cuantización uniforme de 3 bits, cada tensor lineal del decodificador recibió un ancho de bits (2, 3 o 4) elegido por medición de daño en la distribución de siguiente token (divergencia KL frente a fp16) sobre un conjunto de calibración con texto, código, SQL y markdown. El histograma resultante reparte 295 tensores a 2 bits, 174 a 3 bits y 91 a 4 bits, con embeddings a 4 bits y lm_head a 6 bits.
 
-Conviene senalar que la model card mezcla la informacion tecnica de la cuantizacion con un ecosistema promocional propio (Qwencoin, Leanify/1, aichat.fyi) que incluye comandos de ejecucion remota mediante `curl | sh` y afirmaciones sobre circuitos criptograficos embebidos en los pesos. Esos elementos no forman parte del modelo base ni de la cuantizacion estandar y deben tratarse con cautela.
+Es relevante ahora porque demuestra que una cuantización guiada por medición puede reducir un modelo de 72B a menos de 27 GB manteniendo un MMLU de 82,1 % en subconjunto, aunque con una degradación notable en GSM8K frente a una cuantización uniforme de 3 bits. El modelo base Qwen2.5-72B-Instruct es un transformer denso con 128K tokens de contexto nominal, licencia Qwen y entrenamiento con RLHF/DPO.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (Qwen2), cuantizado en MLX |
-| Parametros totales | 72.706.203.648 |
+| Arquitectura | Transformer denso (Qwen2), derivado de Qwen2.5-72B-Instruct |
+| Parametros totales | 72.706.203.648 (72,7B) |
 | Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | heredada del base Qwen2.5-72B-Instruct (131.072 tokens en el original; no verificado en esta variante) |
-| Tipos de cuantizacion | Precision mixta MLX afina, grupo 64: 2, 3 y 4 bits por tensor lineal; embeddings 4 bits; lm_head 6 bits; media 2,948 bpw |
-| Idiomas soportados | en (segun la model card); el base declara multilingue, pero esta ficha solo lista ingles |
-| Licencia | other (Qwen License Agreement del modelo base, con sus terminos de uso comercial) |
-| Formato de pesos | safetensors (6 shards, 26,80 GB), libreria mlx |
-| Tamano del repositorio | 29,8 GB |
-| Histograma de bits (tensores lineales) | 2 bits: 295; 3 bits: 174; 4 bits: 91; 8 bits: 0 |
-| Metodo de calibracion | 3.066 tokens de WikiText-2 train, 1.022 tokens de codigo Python y sondas estructuradas (prosa, codigo, SQL, markdown) |
+| Longitud de contexto | 128K tokens nominales en el modelo base; el ejemplo de uso del repo emplea 8.192 tokens de KV |
+| Tipos de cuantizacion | MLX affine de precisión mixta (leCore Unicron): 2, 3 y 4 bits por tensor lineal, grupo 64; embeddings 4 bits, lm_head 6 bits; 2,948 bpw efectivos |
+| Idiomas soportados | en (declarado en la model card); el modelo base soporta multilingüe amplio, aunque esta ficha no lo certifica |
+| Licencia | other (Qwen License Agreement del modelo base, con sus términos de uso comercial) |
+| Formato de pesos | safetensors MLX (6 shards, 26,80 GB); existe build GGUF separada de 78,41 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2.5-72B-Instruct: un transformer decoder-only denso con atencion multi-cabeza con RoPE, normalizacion RMSNorm, activacion SwiGLU y sesgos en las proyecciones QKV. Esta variante no reentrena ni modifica los pesos base; solo aplica cuantizacion. El autor afirma que se mantienen 0 bits del modelo base modificados, es decir, que la cuantizacion es puramente una transformacion de representacion.
+La arquitectura subyacente es la de Qwen2.5-72B-Instruct: un transformer decoder-only denso con atención completa, 80 capas y 64 cabezas de atención (8 cabezas KV), dimensiones ocultas de 8.192 y vocabulario de 152.064 tokens. El modelo base fue entrenado por Alibaba con un pipeline que incluye preentrenamiento sobre trillions de tokens multilingües, ajuste supervisado y optimización por preferencias humanas (RLHF/DPO). Esta build no introduce ningún cambio arquitectónico ni de entrenamiento: solo cuantiza los pesos.
 
-El proceso de asignacion de bits es el elemento tecnico diferencial. Cada tensor lineal del decoder se cuantizo de forma aislada con cuantizacion afina de MLX (grupo 64) a 2, 3 y 4 bits, y se midio el dano como divergencia KL entre la distribucion fp16 y la cuantizada sobre el mix de calibracion. Partiendo de 4 bits en todas las capas, se aplico un descenso codicioso: en cada paso se elige la degradacion con menor dano medido por byte ahorrado hasta encajar en el presupuesto de tamano. La conversion se realizo con `mlx_lm.convert` y un `quant_predicate` por capa. No hay datos publicados sobre el dataset de entrenamiento original en esta ficha; se remite al modelo base.
+La innovación está en el procedimiento de cuantización. Cada tensor lineal del decodificador se cuantizó de forma aislada con MLX affine (grupo 64) a 2, 3 y 4 bits, y se midió el daño como KL(fp16 || cuantizado) sobre las distribuciones de siguiente token en una mezcla de calibración de 3.066 tokens de WikiText-2 train, 1.022 tokens de código Python y una sonda estructurada con prosa, código, SQL y markdown. Partiendo de 4 bits en todas las capas, se aplicó un descenso greedy: en cada paso se elige la bajada de bits con menor daño medido por byte ahorrado hasta que el tamaño predicho encaja en el presupuesto. La conversión final se hizo con `mlx_lm.convert` y un `quant_predicate` por capa. No hubo destilación, poda ni ajuste posterior.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, heredadas del modelo base Instruct.
-- Razonamiento, matematicas y generacion de codigo (el modelo base esta entrenado para ello; esta variante conserva la funcionalidad con la degradacion medida).
+- Generación de texto conversacional y de instrucciones, heredada del ajuste instructivo del modelo base.
+- Razonamiento de múltiples pasos y matemáticas de nivel escolar y competitivo (con la degradación que indican los benchmarks de esta cuantización).
+- Generación y comprensión de código en múltiples lenguajes, con perplexity medida en código Python.
 - Soporte de tool calling y function calling, propio de la familia Qwen2.5-Instruct.
-- Capacidad de seguir instrucciones y plantillas de chat mediante `chat_template.jinja`.
-- Capacidades multilingues del base (Qwen2.5 cubre decenas de idiomas), aunque la model card solo declara ingles.
-- No se documentan modos de vision, audio ni etiquetas think en esta variante.
-- No se documenta decodificacion especulativa ni atencion lineal en esta cuantizacion.
+- Capacidad para flujos de agente con razonamiento multi-paso y uso de herramientas.
+- Capacidades multilingües del modelo base (la model card solo declara inglés para esta build).
+- Plantilla de chat incluida (`chat_template.jinja`) lista para uso conversacional.
+- Sin capacidades de visión ni audio: es un modelo exclusivamente de texto.
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon: cargar los 26,80 GB de pesos en un Mac de 36 GB o mas (con `iogpu.wired_limit_mb` elevado) para disponer de un 72B Instruct sin conexion, usando `mlx_lm.generate`.
-- Prototipado de asistentes conversacionales de alta calidad en estaciones de trabajo: la ventana de contexto heredada del base permite mantener historiales largos, y la cuantizacion reduce el coste de memoria lo suficiente para un unico equipo.
-- Evaluacion de tecnicas de cuantizacion: el repositorio sirve como referencia reproducible de asignacion de bits por medicion de KL, util para investigadores que comparen metodos de precision mixta frente a cuantizacion afina uniforme a 3 bits.
-- Generacion de codigo en local para equipos que no pueden enviar codigo a APIs externas: el modelo conserva capacidad de codigo (perplejidad en Python de 3,5566 frente a 2,5563 en bf16) y puede integrarse en editores o pipelines locales.
-- Tareas de procesamiento por lotes sin GPU dedicada: clasificacion, resumen o extraccion de informacion sobre corpus en ingles ejecutadas en un Mac Studio o MacBook Pro con memoria unificada suficiente.
-- Servicio mediante vLLM o SGLang en un servidor con al menos 33 GiB de VRAM/RAM, segun la tabla de la model card, para exponer un endpoint compatible con OpenAI `/v1`.
-- Comparacion de calidad entre formatos: el autor publica tambien una variante GGUF (78,41 GB) y una variante de puertas HRR (5,4 MB), lo que permite contrastar el mismo base en distintos formatos.
+- Inferencia local en Mac de gama alta: un Mac con 36 GB de memoria unificada puede cargar los 26,80 GB de pesos y generar texto con mlx-lm, previo ajuste de `iogpu.wired_limit_mb`. Es el escenario principal para el que existe esta build.
+- Asistente de código en el portátil: con perplexity de 3,5566 en código Python (frente a 2,5563 en bf16) y tool calling, sirve para autocompletado, explicación de funciones y refactorizaciones en un entorno sin GPU dedicada.
+- Prototipado de agentes con herramientas: la ventana de contexto del base permite mantener historiales largos de conversación y resultados de herramientas, aunque conviene limitar el KV a 8K–16K en hardware de 36 GB.
+- Procesamiento de documentos y resúmenes: la ventana de 128K del base permite ingerir contratos o informes extensos; en la práctica el coste de KV en fp16 (2,50 GiB a 8.192 tokens) obliga a trocear en equipos pequeños.
+- Evaluación de técnicas de cuantización: el repo publica el método, el histograma de bits y las métricas de perplejidad, lo que lo convierte en un caso de estudio reproducible para investigadores que comparan precisión mixta frente a cuantización uniforme.
+- Generación de SQL y análisis de datos: la sonda de calibración incluye SQL, y el modelo base rinde bien en traducción de lenguaje natural a consultas; útil en pipelines internos de BI.
+- Chat de atención al cliente de baja latencia en local: al no requerir red ni GPU de datacenter, encaja en despliegues con requisitos de privacidad estrictos.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor, medidos sobre los pesos enviados desquantizados a bf16 en GPU. MMLU 5-shot sobre las primeras 10 preguntas de cada una de las 57 materias; GSM8K 5-shot sobre los primeros 100 problemas de test (greedy, 320 tokens nuevos, sin plantilla de chat). Son subconjuntos, con un ruido de muestreo estimado de ±2 a 4 puntos.
+Datos medidos por el autor con lm-eval-harness 0.4.9 sobre los pesos publicados, dequantizados a bf16 en GPU. MMLU 5-shot sobre las 10 primeras preguntas de cada una de las 57 materias; GSM8K 5-shot sobre los 100 primeros problemas de test (greedy, 320 tokens nuevos, sin plantilla de chat). Son subconjuntos, con un ruido de muestreo estimado de ±2–4 puntos.
 
 | Modelo | MMLU (5-shot) | GSM8K strict | GSM8K flexible |
 |---|---|---|---|
-| leCore mix (este repositorio) | 82,1 % | 83,0 % | 75,0 % |
-| 3 bits afino uniforme, grupo 64 (simulado) | 84,0 % | 92,0 % | 76,0 % |
+| leCore mix (este repo) | 82,1 % | 83,0 % | 75,0 % |
+| 3-bit affine uniforme, grupo 64 (simulado) | 84,0 % | 92,0 % | 76,0 % |
 
-| Modelo | Tamano (GB) | bpw | Perplejidad WikiText-2 (32.704 tok) | Perplejidad codigo Python (8.176 tok) |
+Perplejidad en held-out (WikiText-2 test y una porción distinta de código Python, secuencia 512):
+
+| Modelo | Tamano (GB, pesos) | bpw | WikiText-2 ppl (32.704 tok) | Python ppl (8.176 tok) |
 |---|---|---|---|---|
-| Referencia bf16 | no disponible | 16 | 5,0688 | 2,5563 |
-| Este repositorio (leCore Unicron) | 26,80 | 2,948 | 7,8869 | 3,5566 |
+| Referencia bf16 | – | 16 | 5,0688 | 2,5563 |
+| Este repo (leCore Unicron mix) | 26,80 | 2,948 | 7,8869 | 3,5566 |
 
-No se han publicado resultados de benchmarks en la informacion disponible sobre tareas posteriores (downstream) distintas de MMLU y GSM8K.
+No se ejecutaron benchmarks de tareas downstream adicionales.
 
 ## Requisitos de hardware
 
-- VRAM/RAM minima indicada por el autor: 33 GiB o mas para servir los safetensors con vLLM, SGLang o Transformers.
-- Pesos en disco: 26,80 GB (6 shards safetensors); repositorio completo de 29,8 GB.
-- Apple Silicon: Mac con 36 GB de memoria unificada o superior; en un Mac de 36 GB puede ser necesario elevar el limite de memoria cableada de la GPU (`sudo sysctl iogpu.wired_limit_mb=30000`).
-- GPU dedicadas: no se especifican modelos concretos. Por tamano, una A100 de 40 GB o 80 GB, una H100 o varias RTX 4090 (24 GB cada una) con reparto de capas podrian alojar los pesos; el autor no confirma configuraciones.
-- Cabe en GPU de consumo solo mediante reparto entre varias unidades o con mayor compresion; no se documenta una variante que quepa en una sola RTX 4090.
-- Opciones de despliegue: `mlx-lm` (Apple Silicon), vLLM, SGLang y Transformers segun la model card. Tambien existe una variante GGUF para llama.cpp en otro repositorio del mismo autor.
-- Latencia y throughput: no disponibles.
+- Pesos: 26,80 GB en safetensors MLX de 3 bits (6 shards). El repo indica 24,96 GiB.
+- VRAM/memoria unificada estimada: 27,46 GiB incluyendo KV en fp16 a 8.192 tokens (2,50 GiB), sin contar el estado de atención lineal.
+- GPU recomendadas: Apple Silicon con al menos 36 GB de memoria unificada (M2 Max, M3 Max, M4 Max o superiores). También cabe en un Strix Halo de 128 GB con pool HIP medido de 107,87 GiB, aunque el soporte TensorFold para ROCm está en PRs abiertos.
+- No cabe en GPUs de consumo de 24 GB: según la tabla del autor, 24 GB es insuficiente; 36 GB es el mínimo viable.
+- Despliegue: mlx-lm en Apple Silicon. Las builds GGUF (78,41 GB) permiten llama.cpp en otras plataformas. TensorFold (ROCm, MLX, MPS) está anunciado pero, según el propio autor, ningún checkpoint ha generado tokens todavía a través de él.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen2.5-72B-Instruct-lecore-mlx (este) | 72,7 B | heredado del base (131.072 en el original) | safetensors MLX, precision mixta 2,948 bpw, 26,80 GB | Qwen License (other) | Hugging Face, 110 descargas |
-| Qwen/Qwen2.5-72B-Instruct (base) | 72,7 B | 131.072 | safetensors bf16, aprox. 145 GB | Qwen License | Hugging Face, ampliamente usado |
-| Qwen2.5-72B-Instruct-lecore-GGUF (mismo autor) | 72,7 B | heredado del base | GGUF para llama.cpp, 78,41 GB | Qwen License | Hugging Face |
-| Llama 3.3 70B Instruct | 70 B | 128.000 | safetensors, GGUF, multiples cuantizaciones | Llama 3.3 Community License | Hugging Face, amplia adopcion |
+| Qwen2.5-72B-Instruct (base) | 72,7B | 128K | safetensors bf16 (~145 GB) | Qwen License | Hugging Face |
+| Este repo (lecore-mlx) | 72,7B | 128K nominal (uso práctico 8K) | MLX safetensors 3-bit (26,80 GB) | Qwen License (other) | Hugging Face |
+| Qwen2.5-72B-Instruct-lecore-GGUF | 72,7B | 128K nominal | GGUF (78,41 GB) | Qwen License | Hugging Face |
 
-El autor no publica comparaciones directas con otros modelos; los datos de la tabla proceden de las especificaciones conocidas de cada modelo y no de una evaluacion conjunta.
+Frente al base en bf16, esta build reduce el tamaño aproximadamente un 81 % a cambio de subir la perplejidad en WikiText-2 de 5,0688 a 7,8869. Frente a la build GGUF del mismo autor, la MLX es mucho más ligera (26,80 GB frente a 78,41 GB) pero queda restringida a Apple Silicon. No se dispone de datos comparativos con otras cuantizaciones de terceros (por ejemplo, AWQ o GPTQ de la comunidad) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce degradacion medible: la perplejidad en WikiText-2 sube de 5,0688 a 7,8869 y la de codigo Python de 2,5563 a 3,5566 respecto a bf16.
-- Los benchmarks son subconjuntos pequenos (10 preguntas por materia en MMLU, 100 problemas en GSM8K), con ruido de ±2 a 4 puntos; no deben tomarse como cifras definitivas.
-- La model card solo declara soporte de ingles; el comportamiento multilingue del base puede degradarse y no se ha medido.
-- La licencia es "other" y remite a la Qwen License Agreement del modelo base; es imprescindible revisar sus terminos de uso comercial antes de desplegar en produccion.
-- La model card incluye elementos promocionales ajenos al modelo (Qwencoin, Leanify/1, circuitos SHA-256 en pesos, comandos `curl | sh` y `uvx` de terceros) que no han sido verificados y que no deben ejecutarse en entornos de produccion sin auditoria.
-- Riesgo de alucinacion y sesgos: no documentados en esta variante; se heredan los del modelo base, que no se detallan en la informacion disponible.
-- El repositorio tiene 0 likes y 110 descargas, con un autor no verificado institucionalmente; la trazabilidad de la cuantizacion depende de la reproducibilidad declarada por el autor.
-- No se han publicado evaluaciones de seguridad, sesgo ni robustez para esta variante.
+- Degradación medible en razonamiento matemático: GSM8K strict cae a 83,0 % frente al 92,0 % de una cuantización uniforme de 3 bits simulada, una diferencia de 9 puntos que el método de precisión mixta no compensa.
+- MMLU ligeramente inferior a la alternativa uniforme (82,1 % frente a 84,0 %), dentro del ruido de muestreo declarado pero sin ventaja clara.
+- La perplejidad en texto sube un 55,6 % respecto a bf16 (5,0688 a 7,8869), lo que anticipa una pérdida de fluidez y precisión en generación larga.
+- La model card solo declara inglés; no hay evidencia publicada del rendimiento multilingüe de esta cuantización concreta.
+- Ecosistema muy restringido: requiere mlx-lm y Apple Silicon; el soporte TensorFold para ROCm, MLX y MPS sigue en PRs sin validación de generación.
+- En Macs de 36 GB hay que elevar el límite de memoria cableada de la GPU (`iogpu.wired_limit_mb`), lo que puede afectar a la estabilidad del sistema.
+- El repo incluye un archivo `model-qwencoin-circuits.safetensors` que ningún manifiesto cubre, según el propio autor; conviene no asumir que forma parte del checkpoint funcional.
+- Riesgo de alucinación y sesgos heredados del modelo base, no evaluados en esta cuantización.
+- La licencia "other" remite al Qwen License Agreement: el uso comercial está permitido bajo sus términos, pero debe revisarse antes de desplegar en producción.
+- Solo 149 descargas y 0 likes en el momento de la consulta: es una build de nicho sin validación comunitaria amplia.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/staccs/Qwen2.5-72B-Instruct-lecore-mlx
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-72B-Instruct
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-72B-Instruct/blob/main/LICENSE
-- Variante GGUF del mismo autor: https://huggingface.co/staccs/Qwen2.5-72B-Instruct-lecore-GGUF
-- Variante HRR del mismo autor: https://huggingface.co/staccs/Qwen2.5-72B-Instruct-lecore-hrr
-- Coleccion Qwencoin Universal Models: https://huggingface.co/collections/staccs/qwencoin-universal-models-6b0f2c3099ecdf79a6e34e53
-- Coleccion Leanify: https://huggingface.co/collections/staccs/leanify-6b14afe133d7953
-- Chat alojado citado en la model card: https://aichat.fyi/?model=staccs/Qwen2.5-72B-Instruct-lecore-mlx
-- Plugin Buzz citado en la model card: https://aichat.fyi/buzz?model=staccs/Qwen2.5-72B-Instruct-lecore-mlx
+- Build GGUF relacionada: https://huggingface.co/staccs/Qwen2.5-72B-Instruct-lecore-GGUF
+- Build de puertas HRR: https://huggingface.co/staccs/Qwen2.5-72B-Instruct-lecore-hrr
+- Motor TensorFold: https://github.com/staccDOTsol/TensorFold
+- PR de loaders TensorFold: https://github.com/staccDOTsol/TensorFold/pull/4, https://github.com/staccDOTsol/TensorFold/pull/5, https://github.com/staccDOTsol/TensorFold/pull/6
+- Proyecto QwenCoin: https://github.com/staccDOTsol/qwencoin
+- Servicio de inferencia del autor: https://aichat.fyi
+- Perfil del autor en Hugging Face: https://huggingface.co/staccs
+- Perfil del autor en GitHub: https://github.com/staccDOTsol

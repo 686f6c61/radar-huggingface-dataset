@@ -2,50 +2,52 @@
 
 ## Resumen
 
-PrismSQL-27B-v2-GGUF es una conversión a formato GGUF del modelo PrismSQL-27B-v2, desarrollado originalmente por el usuario flintglass y cuantizado por mradermacher. Se trata de un modelo de lenguaje de 27.320.697.856 parámetros (aproximadamente 27,3 mil millones) orientado, por su nombre, a tareas de generación y razonamiento sobre SQL, aunque la información disponible no detalla su dominio de especialización con precisión. El repositorio es una distribución estática de cuantizaciones que facilita su despliegue en entornos con recursos limitados mediante llama.cpp y herramientas compatibles.
+PrismSQL-27B-v2-GGUF es la distribucion en formato GGUF del modelo PrismSQL-27B-v2, un modelo especializado en text-to-SQL desarrollado por flintglass y cuantizado por mradermacher. El modelo base parte de la familia Qwen3 y cuenta con 27.320.697.856 parametros (aproximadamente 27,3 mil millones), orientado especificamente a la traduccion de lenguaje natural a consultas SQL, con soporte declarado para SQLite y entrenamiento mediante tecnicas de RLVR (Reinforcement Learning with Verifiable Rewards) y GRPO.
 
-La relevancia de esta ficha radica en que el repositorio ofrece múltiples niveles de cuantización (desde Q2_K hasta Q8_0, además de f16), lo que permite ajustar el consumo de memoria en función del hardware disponible. No obstante, la ausencia de model card detallada, licencia explícita y datos de entrenamiento limita seriamente la evaluación rigurosa del modelo. Cualquier uso en producción debería ir precedido de una validación empírica propia.
+La relevancia de esta ficha radica en que ofrece una via practica para desplegar un modelo de 27B especializado en generacion de SQL en hardware de consumo, gracias a la disponibilidad de cuantizaciones desde Q2_K (11,4 GB) hasta Q8_0 (29,2 GB). El modelo se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial, y esta etiquetado como compatible con endpoints conversacionales.
 
-El modelo se publicó el 6 de diciembre de 2026 y, en el momento de redactar esta ficha, no registra descargas ni interacciones en Hugging Face, lo que indica que se trata de una publicación reciente y sin adopción comunitaria verificable.
+Esta version GGUF es una cuantizacion estatica del modelo original flintglass/PrismSQL-27B-v2, publicada por mradermacher, un conocido cuantizador de la comunidad. Incluye ademas archivos mmproj (multi-modal supplement) en Q8_0 y f16, lo que sugiere capacidades multimodales en el modelo base, aunque la model card no detalla su funcionamiento. El repositorio ocupa 192,6 GB en total y acumula 900 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (probable transformer decoder-only, no confirmado) |
-| Parametros totales | 27.320.697.856 (aprox. 27,3 B) |
+| Arquitectura | Basada en Qwen3 (transformer denso, segun tags del modelo base) |
+| Parametros totales | 27.320.697.856 (aproximadamente 27,3B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (repo); safetensors en el modelo original segun metadatos de parametros |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; mmproj en Q8_0 y f16 |
+| Idiomas soportados | en (ingles, segun model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo original. El nombre y el tamaño (27,3 B parámetros) sugieren una familia de transformer decoder-only de gran escala, pero no hay confirmación en la información proporcionada. Tampoco se detallan el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF, DPO o instrucción supervisada.
+El modelo base PrismSQL-27B-v2 se construye sobre la familia Qwen3, segun los tags declarados, lo que implica una arquitectura transformer densa con 27,3 mil millones de parametros. La especializacion en text-to-SQL se ha realizado mediante entrenamiento con RLVR (Reinforcement Learning with Verifiable Rewards) y GRPO (Group Relative Policy Optimization), tecnicas de aprendizaje por refuerzo que permiten optimizar el modelo frente a recompensas verificables, en este caso presumiblemente la correctitud de las consultas SQL generadas. El dataset de entrenamiento declarado es flintglass/PrismSQL-Hard-Corpus.
 
-La única información técnica fiable procede de los metadatos de cuantización: el proceso se realizó con `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que indica una conversión desde pesos Hugging Face a GGUF mediante la herramienta de cuantización de llama.cpp. Se desconoce si el modelo incorpora innovaciones como atención lineal, decodificación especulativa o mezcla de expertos.
+La model card del repositorio GGUF no proporciona detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni la existencia de fases de RLHF o DPO adicionales. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o attention linear. La presencia de archivos mmproj sugiere que el modelo base incorpora algun componente multimodal, pero no se especifica su naturaleza ni su utilidad para la tarea text-to-SQL.
 
 ## Capacidades
 
-- Generación de texto conversacional: la etiqueta `conversational` del repositorio sugiere un ajuste para diálogo multi-turno, aunque no se especifica el formato de plantilla.
-- Razonamiento sobre SQL: por el nombre del modelo, se infiere especialización en consultas y manipulación de bases de datos, si bien no hay documentación que lo confirme.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` indica que puede servirse mediante la infraestructura de Inference Endpoints de Hugging Face.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de consultas SQL a partir de descripciones en lenguaje natural (text-to-SQL), con soporte declarado para SQLite.
+- Razonamiento especializado en estructura de bases de datos y traduccion de intenciones a consultas.
+- Entrenamiento mediante RLVR y GRPO, orientado a mejorar la correctitud verificable de las consultas generadas.
+- Soporte conversacional (tag conversational y endpoints_compatible).
+- Posible capacidad multimodal por la presencia de archivos mmproj, aunque no documentada en la model card.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y multi-step reasoning: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo se declara ingles (en).
+- Capacidades especiales (thinking mode, vision, audio): no disponible, salvo la mencion generica a componentes multimodales via mmproj.
 
 ## Casos de uso
 
-- Asistencia en escritura de consultas SQL: el modelo podría emplearse para generar y refactorizar consultas a partir de descripciones en lenguaje natural, aprovechando su presumible especialización. Requiere validación empírica previa.
-- Despliegue en entornos con GPU de gama media: las cuantizaciones Q4_K_M y Q5_K_M permiten ejecutar un modelo de 27 B en GPUs con 16-24 GB de VRAM, lo que facilita prototipado local.
-- Integración en pipelines de CI/CD para revisión de SQL: mediante llama.cpp o servidores compatibles, podría automatizar la detección de consultas ineficientes o inseguras en repositorios de código.
-- Chatbot interno de soporte a analistas de datos: la etiqueta conversacional sugiere uso en asistentes que respondan dudas sobre esquemas y consultas.
-- Experimentación académica con cuantizaciones: el repositorio ofrece un abanico amplio de niveles de precisión para estudiar el impacto de la cuantización en tareas de código y SQL.
-- Servicio de inferencia vía Hugging Face Endpoints: la compatibilidad declarada permite desplegarlo como API gestionada sin infraestructura propia.
-- Generación de documentación de bases de datos: podría redactar descripciones de tablas y columnas a partir de DDL, aunque sin garantías de precisión.
+- Generacion de consultas SQL en asistentes de analitica: el modelo traduce preguntas en lenguaje natural a SQL sobre esquemas SQLite, adecuado para integrarse en herramientas de BI donde el usuario final no domina SQL.
+- Automatizacion de pipelines de datos: puede generar consultas para procesos ETL o validaciones, reduciendo la intervencion manual en la construccion de queries repetitivas.
+- Educacion y formacion en SQL: util para explicar o proponer consultas a partir de enunciados, sirviendo como apoyo en plataformas de aprendizaje.
+- Prototipado rapido de APIs de consulta: al ser compatible con endpoints conversacionales, puede desplegarse como servicio interno que reciba preguntas y devuelva SQL ejecutable.
+- Integracion en herramientas de desarrollo: mediante llama.cpp u Ollama, puede incorporarse a editores o plugins que asistan en la escritura de consultas.
+- Despliegue en hardware de consumo: las cuantizaciones Q4_K_M (17,1 GB) o Q5_K_M (19,8 GB) permiten ejecutar el modelo en GPUs de consumo con suficiente VRAM, facilitando pruebas locales de text-to-SQL sin infraestructura cloud.
+- Generacion de consultas en entornos con requisitos de privacidad: al poder ejecutarse localmente, es apto para escenarios donde los esquemas de base de datos no deben salir de la infraestructura propia.
 
 ## Benchmarks y rendimiento
 
@@ -53,44 +55,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, según cuantización):
-  - f16: ~54-55 GB
-  - Q8_0: ~29 GB
-  - Q6_K: ~22-23 GB
-  - Q5_K_M: ~19-20 GB
-  - Q4_K_M: ~16-17 GB
-  - Q3_K_M: ~13-14 GB
-  - Q2_K: ~10-11 GB
-- GPU recomendadas: A100 80 GB o H100 para f16; A100 40 GB o RTX 6000 Ada para Q8_0; RTX 4090 (24 GB) para Q5_K_M y Q4_K_M; RTX 4080/4070 Ti Super (16 GB) para Q4_K_S o Q3_K_M con offload parcial.
-- Cabe en GPU de consumo: sí, en RTX 4090 con Q4_K_M o Q5_K_M; en GPUs de 16 GB con cuantizaciones Q3 o Q4_K_S, posiblemente con offload a CPU.
-- Opciones de despliegue: llama.cpp, Ollama (tras importar el GGUF), LM Studio, servidores compatibles con la API de OpenAI (llama-cpp-python, llama-server), Hugging Face Inference Endpoints.
-- Latencia y throughput: no disponibles; dependerán del hardware y la cuantización elegida.
+- VRAM estimada para inferencia segun cuantizacion: Q2_K aproximadamente 11,4 GB; Q3_K_S 12,4 GB; Q3_K_M 13,8 GB; Q3_K_L 15,1 GB; IQ4_XS 15,8 GB; Q4_K_S 16,0 GB; Q4_K_M 17,1 GB; Q5_K_S 19,1 GB; Q5_K_M 19,8 GB; Q6_K 22,6 GB; Q8_0 29,2 GB. A estas cifras hay que anadir el overhead de contexto y el posible uso de mmproj (0,7-1,0 GB adicionales).
+- GPU recomendadas: para Q8_0 se recomienda una A100 40GB o H100; para Q4_K_M y Q5_K_M, una RTX 4090 (24 GB) o RTX 3090 (24 GB) resulta suficiente.
+- Cabe en GPU de consumo: si, en modelos con 16 GB o mas de VRAM para cuantizaciones Q4 o inferiores; las cuantizaciones Q6_K y Q8_0 requieren 24 GB o mas.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base es compatible con transformers y presumiblemente con vLLM y TGI en formato safetensors.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| PrismSQL-27B-v2-GGUF | ~27,3 B | no disponible | no disponible | GGUF | Hugging Face (0 descargas) |
-| Modelos SQL de 7-13 B (p. ej. sqlcoder) | 7-15 B | 2-16 K (variable) | variable | safetensors, GGUF | Amplia |
-| Modelos generalistas de ~27-34 B (p. ej. familias Qwen, Yi) | 27-34 B | 4-32 K (variable) | variable | safetensors, GGUF | Amplia |
+| PrismSQL-27B-v2-GGUF | 27,3B | no disponible | Apache 2.0 | GGUF | Especializado en text-to-SQL, entrenado con RLVR/GRPO |
+| Qwen3-32B (referencia de familia) | 32B | no disponible | Apache 2.0 | safetensors, GGUF | Modelo generalista base de la familia; no especializado en SQL |
+| Modelos text-to-SQL genericos de 7B-13B | 7B-13B | no disponible | variable | GGUF, safetensors | Menor tamano, menor capacidad de razonamiento en esquemas complejos |
 
-No se dispone de datos de rendimiento del modelo que permitan una comparación cuantitativa fiable con alternativas. La comparativa anterior es meramente estructural.
+No se dispone de datos de benchmarks que permitan una comparacion cuantitativa con alternativas. La comparativa se limita a parametros, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card detallada: se desconocen datos de entrenamiento, sesgos y comportamiento esperado.
-- Licencia no especificada: no puede garantizarse el uso comercial; es imprescindible contactar con el autor original (flintglass) antes de cualquier despliegue productivo.
-- Riesgo elevado de alucinación en consultas SQL: sin benchmarks ni validación, no hay evidencia de corrección sintáctica o semántica.
-- Idiomas no declarados: no se puede asegurar un rendimiento adecuado en castellano.
-- Contexto desconocido: imposible planificar casos de uso que requieran ventanas largas.
-- Repositorio sin adopción (0 descargas, 0 likes): no existe retroalimentación de la comunidad que permita detectar problemas.
-- Las cuantizaciones de baja precisión (Q2_K, Q3_K_S) pueden degradar notablemente la calidad en tareas de código, donde los errores sintácticos son críticos.
-- El modelo original no está verificado en esta ficha; la calidad del GGUF depende de la conversión, que no ha sido validada públicamente.
+- El modelo solo declara soporte para ingles; el rendimiento en castellano u otros idiomas no esta documentado.
+- La model card no especifica la longitud de contexto, lo que dificulta planificar su uso con esquemas de base de datos extensos.
+- Riesgo de alucinacion en la generacion de SQL: puede producir consultas sintacticamente validas pero semanticamente incorrectas, por lo que se recomienda validacion y ejecucion controlada.
+- No se documentan sesgos conocidos, pero al ser un modelo entrenado principalmente en ingles y orientado a SQL, puede presentar sesgos derivados de los datos de entrenamiento no publicados.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base y de los datos de entrenamiento antes de un uso comercial critico.
+- Las cuantizaciones de baja calidad (Q2_K, Q3_K_M) pueden degradar la precision en la generacion de SQL; se recomienda Q4_K_M o superior para produccion.
+- Los archivos mmproj sugieren capacidades multimodales no documentadas; no se debe asumir su funcionamiento sin pruebas.
+- El repositorio tiene muy pocas descargas (900) y ningun like, lo que indica escasa validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/PrismSQL-27B-v2-GGUF
-- Modelo original: https://huggingface.co/flintglass/PrismSQL-27B-v2
-- Herramienta de cuantización llama.cpp: https://github.com/ggerganov/llama.cpp
-- Documentación de GGUF: https://github.com/ggerganov/ggml/blob/master/docs/gguf.md
-- Papers, blogs o demos adicionales: no disponibles
+- Modelo base: https://huggingface.co/flintglass/PrismSQL-27B-v2
+- Dataset de entrenamiento: https://huggingface.co/datasets/flintglass/PrismSQL-Hard-Corpus
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#PrismSQL-27B-v2-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

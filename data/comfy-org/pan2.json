@@ -5,7 +5,7 @@
   "author": "Comfy-Org",
   "url": "https://huggingface.co/Comfy-Org/PAN2",
   "created_at": "2026-11-15T10:42:40.000Z",
-  "updated_at": "2026-11-15T22:02:20.000Z",
+  "updated_at": "2026-12-09T23:03:36.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-video",
@@ -20,13 +20,13 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 51,
-  "downloads_30d": 56632,
+  "likes": 54,
+  "downloads_30d": 61298,
   "trending_score": 9.5,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 124514460680,
-  "storage_human": "124.5 GB",
+  "storage_bytes": 151980982740,
+  "storage_human": "152.0 GB",
   "context_length": null,
   "base_model": "IFM/PAN2",
   "formats": [],
@@ -39,5 +39,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "GitHub - Comfy-Org/ComfyUI: The most powerful and modular …",
+      "url": "https://github.com/Comfy-Org/ComfyUI",
+      "snippet": "Use --offline to disable the optional paid Comfy API nodes and force all built-in functionality to stay offline, or --disable-partner-nodes …"
+    }
+  ]
 }

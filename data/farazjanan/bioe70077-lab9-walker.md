@@ -2,102 +2,100 @@
 
 ## Resumen
 
-The Walker es un agente de aprendizaje por refuerzo entrenado para resolver la tarea Walker2d-v4 de MuJoCo, un entorno de control continuo en el que un robot bípedo de dos dimensiones debe mantenerse erguido y avanzar. El modelo ha sido desarrollado por el Dr. Faraz Janan, del Imperial College London, como parte del laboratorio BIOE70077 (Lab 9), un ejercicio docente de la asignatura. No se trata de un modelo de lenguaje ni de un transformer generativo, sino de una política neuronal entrenada con Stable-Baselines3 que mapea observaciones del entorno a acciones de control articular.
+The Walker es un agente de aprendizaje por refuerzo entrenado para resolver la tarea Walker2d-v4 del entorno MuJoCo, en la que un robot bípedo de dos dimensiones debe mantenerse erguido y avanzar hacia delante. Lo desarrolla el Dr. Faraz Janan, del Imperial College London, como pieza final del laboratorio BIOE70077 (Lab 9), un ejercicio docente orientado a ilustrar el ciclo completo de entrenamiento con Proximal Policy Optimisation (PPO).
 
-La política se entrenó con Proximal Policy Optimization (PPO) durante 4 millones de pasos, con una arquitectura MLP (perceptrón multicapa) propia de Stable-Baselines3 y normalización de observaciones y recompensas. El entrenamiento se ejecutó únicamente en CPU (8 núcleos de un nodo AMD EPYC Rome) en poco menos de 34 minutos de tiempo de pared. El resultado es un agente que alcanza una recompensa de retorno de 5.191 de media en cinco episodios de prueba, con una distancia recorrida de aproximadamente 33,5 metros.
+El modelo no es un modelo de lenguaje ni un transformer generativo: es una política neuronal de tipo perceptrón multicapa (MlpPolicy de stable-baselines3) que mapea observaciones del entorno (posiciones y velocidades articulares, contacto con el suelo) a acciones continuas de control de los actuadores. Se entrenó durante 4 millones de pasos con PPO en CPU (8 núcleos AMD EPYC) en aproximadamente 33 minutos, y alcanza una puntuación de retorno media de 5.191 en cinco episodios de prueba, recorriendo unos 33,5 metros sin caer.
 
-Su relevancia es fundamentalmente educativa y de referencia: sirve como ejemplo reproducible de un pipeline completo de RL (entorno, entrenamiento, evaluación, carga y ejecución) y como material didáctico para estudiantes. No está pensado para producción ni para aplicaciones fuera del simulador. Conviene señalar que la model card indica que los pesos y el código se suben en un segundo paso de publicación; hasta que aparezcan en la lista de ficheros, los pasos de carga y ejecución no pueden completarse.
+Su relevancia es fundamentalmente educativa y de referencia: sirve como ejemplo reproducible de entrenamiento RL con stable-baselines3, incluye el código de entrenamiento y evaluación, y documenta de forma transparente las condiciones del experimento (hardware, hiperparámetros, semillas y limitaciones). No está pensado para despliegue en producción ni para tareas fuera del simulador Walker2d.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Política MLP (Stable-Baselines3 MlpPolicy) para RL, sin arquitectura de lenguaje |
-| Parámetros totales | no disponible (pesos en `model/walker_ppo.zip`, 171 KB) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entorno de RL con observaciones de dimensión fija) |
-| Tipos de cuantización | no disponible (no aplica a políticas RL) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | CC BY 4.0 para los pesos del modelo; MIT para el código |
-| Formato de pesos | ZIP de Stable-Baselines3 (`walker_ppo.zip`) más normalizador en NPZ (`walker_ppo_rms.npz`) |
+| Arquitectura | Política MLP (perceptrón multicapa) entrenada con PPO; entorno MuJoCo Walker2d-v4 |
+| Parametros totales | no disponible (pesos en `model/walker_ppo.zip`, 171 KB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (no es un modelo de lenguaje; observación por paso del entorno) |
+| Tipos de cuantizacion | no disponible (no se documentan cuantizaciones; el artefacto es un checkpoint de stable-baselines3) |
+| Idiomas soportados | no disponible (no procesa lenguaje natural) |
+| Licencia | Modelo: CC BY 4.0; código: MIT |
+| Formato de pesos | Checkpoint de stable-baselines3 (`.zip`) más normalizador de observaciones/recompensas (`.npz`) |
 
 ## Arquitectura y entrenamiento
 
-La política es una red neuronal MLP definida por Stable-Baselines3 (versión 2.3.2) que recibe las observaciones del entorno Walker2d-v4 de Gymnasium (MuJoCo 3.1.2) y emite acciones continuas de control articular. Se aplicó normalización de observaciones y recompensas mediante un normalizador de media y desviación típica guardado aparte (`walker_ppo_rms.npz`). El entrenamiento usó PPO con 8 entornos vectorizados, 1.024 pasos por entorno, tamaño de lote 256, 10 épocas por actualización, tasa de aprendizaje 0,0003, gamma 0,99, GAE lambda 0,95, clip range 0,2 y coeficiente de entropía 0,0, con semilla 0.
+La política es una red neuronal de tipo MLP implementada por `stable-baselines3` (versión 2.3.2) con `MlpPolicy`, que consume el vector de observación del entorno Walker2d-v4 de Gymnasium (versión 0.29.1) y produce acciones continuas. El entrenamiento emplea PPO con 8 entornos paralelos, 1.024 pasos por entorno, tamaño de lote de 256, 10 épocas por actualización, tasa de aprendizaje 3e-4, gamma 0,99, GAE lambda 0,95, clip range 0,2 y coeficiente de entropía 0,0, con semilla 0. Se aplica normalización de observaciones y de recompensas (el fichero `walker_ppo_rms.npz` contiene los estadísticos del normalizador, imprescindibles para reproducir la inferencia).
 
-El entrenamiento se ejecutó el 4 de diciembre de 2026 en un nodo AMD EPYC Rome (8 núcleos solicitados, 16 GB de memoria, sin GPU), con un tiempo de pared de 33 minutos y 49 segundos (bucle de entrenamiento de 1.942 segundos). Se realizó una única ejecución de PPO con una sola semilla. Como comparación se entrenó también SAC durante 700.000 pasos en una Quadro RTX 6000 (1 h 41 min), obteniendo una puntuación de prueba inferior (4.126 frente a 5.191), aunque el autor advierte que una ejecución de cada método no constituye una comparación justa. El stack de software fue Python 3.11.18, PyTorch 2.7.1+cu126, NumPy 1.24.4, Gymnasium 0.29.1 y MuJoCo 3.1.2.
+El entrenamiento se ejecutó en un nodo AMD EPYC (familia Rome, modelo exacto no registrado) con 8 núcleos y 16 GB de memoria solicitados, sin GPU, durante 4 millones de pasos en un tiempo de reloj de 33 min 49 s (bucle de entrenamiento de 1.942 s). Como comparación se entrenó una política SAC durante 700.000 pasos en una Quadro RTX 6000 (1 h 41 min), que obtuvo una puntuación inferior (4.126 frente a 5.191). El autor advierte que una sola ejecución por método y semilla no permite establecer una comparación justa entre algoritmos. El conjunto de datos de entrenamiento es el propio simulador MuJoCo 3.1.2 (generación de experiencias online), no un corpus estático.
 
 ## Capacidades
 
-- Control continuo de un robot bípedo simulado en la tarea Walker2d-v4: mantener el equilibrio y avanzar hacia delante.
-- Política determinista entrenada para un entorno concreto, con observaciones y acciones de dimensión fija.
-- Carga y ejecución mediante el script `load_and_run.py`, que reproduce un episodio con semilla configurable (por defecto 1000).
-- Evaluación reproducible: el autor documenta el resultado esperado para la semilla 1000 (1.000 pasos, retorno 5.194,1, distancia 33,6 m, sin caída).
-- No dispone de generación de texto, razonamiento, código, matemáticas, visión ni capacidades multilingües.
-- No soporta tool calling, function calling ni razonamiento multi-paso en el sentido de los agentes basados en LLM.
-- No incluye modo de pensamiento ni etiquetas think.
+- Control motor continuo en el simulador Walker2d-v4: mantener el equilibrio y avanzar hacia delante.
+- Política determinista entrenada con PPO, reproducible mediante `load_and_run.py` con una semilla dada.
+- Evaluación estandarizada: el script imprime pasos, retorno, distancia recorrida y si el agente cae.
+- Reproducibilidad documentada: hiperparámetros, semilla, hardware y tiempos de entrenamiento registrados en `experiment_cards.json`.
+- No soporta tool calling, function calling, agentes multi-paso, razonamiento simbólico ni capacidades multilingües.
+- No dispone de modo de razonamiento explícito (thinking mode), visión, audio ni generación de texto.
 
 ## Casos de uso
 
-- Docencia de aprendizaje por refuerzo: el repositorio sirve como ejemplo completo y reproducible de un pipeline PPO con Stable-Baselines3, desde el entrenamiento hasta la evaluación, para estudiantes del curso BIOE70077.
-- Reproducción de experimentos: investigadores pueden cargar `walker_ppo.zip` y ejecutar `load_and_run.py` con distintas semillas para verificar la estabilidad de la política entrenada.
-- Comparación de algoritmos: el par PPO/SAC documentado permite estudiar diferencias de rendimiento y coste computacional entre ambos métodos en un mismo entorno.
-- Análisis de curvas de aprendizaje: el fichero `data/train_log.csv` y `data/film_summary.json` permiten estudiar la evolución del retorno a lo largo de los checkpoints guardados.
-- Visualización y divulgación: los datos de `data/film_rollouts.npz` y el resumen del vídeo permiten generar animaciones del caminante para materiales docentes o demostraciones.
-- Punto de partida para experimentos de RL: la política puede servir como línea base para probar variantes (otras semillas, hiperparámetros, entornos similares) en trabajos académicos.
-- Pruebas de infraestructura de RL: al entrenarse solo en CPU, es útil para validar entornos de ejecución sin GPU en clústeres docentes.
+- Docencia de aprendizaje por refuerzo: usar el repositorio como ejemplo completo y reproducible del ciclo entrenamiento-evaluación con PPO y stable-baselines3 en un curso universitario.
+- Reproducción de experimentos: ejecutar `python load_and_run.py 1000` para verificar el resultado esperado (1.000 pasos, retorno 5.194,1, 33,6 m, sin caída) y validar la instalación del entorno.
+- Comparación de algoritmos: emplear la política PPO y la SAC incluidas como línea base para estudiar diferencias de rendimiento y coste computacional en Walker2d.
+- Estudio de normalización de observaciones y recompensas: analizar el efecto del normalizador (`walker_ppo_rms.npz`) sobre la estabilidad del entrenamiento en RL continuo.
+- Material para visualizaciones y divulgación: el repositorio incluye datos de rollouts (`film_rollouts.npz`) y resúmenes (`film_summary.json`) para generar animaciones del aprendizaje del walker.
+- Punto de partida para transferencia o *fine-tuning*: reutilizar la política como inicialización en variantes del entorno o en experimentos de robustez, siempre dentro del simulador y con validación adicional.
+- Referencia de eficiencia en CPU: ilustra cómo un entrenamiento RL de 4 millones de pasos puede completarse en unos 33 minutos sin GPU, útil para planificar recursos en clústeres docentes.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos de rendimiento publicados en la información disponible son los del propio autor, medidos en el entorno Walker2d-v4:
-
-| Métrica | PPO (4M pasos, semilla 0) | SAC (700k pasos) |
+| Metrica | PPO (modelo principal) | SAC (comparacion) |
 |---|---|---|
-| Retorno medio en prueba (5 episodios) | 5.191 | 4.126 |
-| Distancia media recorrida | 33,5 m | no disponible |
-| Retorno en semilla 1000 | 5.194,1 | no disponible |
-| Distancia en semilla 1000 | 33,6 m | no disponible |
-| Pasos en semilla 1000 | 1.000 | no disponible |
-| Caída en semilla 1000 | No | no disponible |
+| Pasos de entrenamiento | 4.000.000 | 700.000 |
+| Semillas | 1 (seed 0) | 1 |
+| Puntuacion de prueba (media de 5 episodios) | 5.191 | 4.126 |
+| Distancia media | 33,5 m | no disponible |
+| Resultado con seed 1000 | 1.000 pasos, retorno 5.194,1, 33,6 m, sin caída | no disponible |
+| Hardware de entrenamiento | CPU AMD EPYC, 8 núcleos, sin GPU | 1 Quadro RTX 6000 |
+| Tiempo de entrenamiento | 33 min 49 s (PBS walltime) | 1 h 41 min |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) porque no aplican a este tipo de modelo.
+No se han publicado resultados de benchmarks estandarizados de RL (por ejemplo, evaluaciones multi-semilla o comparaciones con literatura) en la información disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: suficiente para ejecutar la política; el entrenamiento se realizó con 8 núcleos de un AMD EPYC Rome y 16 GB de memoria.
-- GPU: no necesaria para la inferencia; el entrenamiento de PPO se hizo sin GPU. La comparación con SAC usó una Quadro RTX 6000.
-- Cabe en cualquier GPU consumer, e incluso en CPU, dado el reducido tamaño de los pesos (171 KB).
-- Despliegue: carga mediante Stable-Baselines3 y el script `load_and_run.py`; no se documentan opciones como vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles; dependen del simulador MuJoCo y del hardware, no del modelo en sí.
+- Inferencia: no requiere GPU; el checkpoint (171 KB) y el normalizador (1 KB) se ejecutan en CPU con Python 3.11, stable-baselines3 2.3.2, Gymnasium 0.29.1 y MuJoCo 3.1.2.
+- VRAM estimada: no aplica; consumo de memoria despreciable (el repositorio completo ocupa 0,1 GB).
+- GPU recomendadas: ninguna imprescindible; cualquier GPU compatible con PyTorch 2.7.1+cu126 puede usarse, pero no aporta ventaja significativa para una MLP pequeña.
+- Cabe en cualquier equipo de consumo: portátil convencional o incluso entornos con CPU de gama baja.
+- Opciones de despliegue: ejecución directa con `stable-baselines3` mediante `load_and_run.py`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de artefacto).
+- Latencia y throughput: no disponibles de forma explícita; el bucle de entrenamiento de 4 millones de pasos en 8 núcleos EPYC sugiere una inferencia por paso del orden de microsegundos a milisegundos, aunque no se publica una medición específica.
 
 ## Comparativa con modelos similares
 
-| Modelo | Algoritmo | Entorno | Retorno de prueba | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| The Walker (este modelo) | PPO, 4M pasos | Walker2d-v4 | 5.191 | CC BY 4.0 (pesos) / MIT (código) | Hugging Face |
-| Comparación SAC del autor | SAC, 700k pasos | Walker2d-v4 | 4.126 | no disponible | Referenciada en la model card |
-| Políticas de referencia de Stable-Baselines3 | PPO/SAC | Walker2d-v4 | no disponible | MIT | Repositorio de SB3 |
+| Modelo | Tipo | Entorno | Pasos | Puntuacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| The Walker (este modelo) | PPO, MlpPolicy | Walker2d-v4 | 4.000.000 | 5.191 | CC BY 4.0 (modelo), MIT (código) | Hugging Face |
+| Walker2d SAC (comparación del autor) | SAC | Walker2d-v4 | 700.000 | 4.126 | no disponible | Incluido como referencia en el repositorio |
+| Políticas de referencia de Stable-Baselines3 Zoo | PPO/SAC | Walker2d-v3/v4 | variable | no disponible | MIT | GitHub (SB3 Zoo) |
 
-No se dispone de comparaciones con otras políticas publicadas para Walker2d en la información proporcionada; los datos de referencia de la literatura (por ejemplo, los resultados de RL Zoo) no se han incluido aquí para no inventar cifras.
+No se dispone de datos publicados de otros modelos comparables en la información proporcionada; la comparación con SAC procede de una única ejecución por método y no constituye un ranking riguroso.
 
 ## Limitaciones y advertencias
 
-- Una única ejecución de PPO con una sola semilla: el resultado no permite estimar la varianza entre ejecuciones ni establecer rankings fiables frente a otros métodos.
-- La comparación con SAC se basa en una ejecución de cada método, por lo que el autor la califica explícitamente como no concluyente.
-- La política solo funciona en la tarea simulada Walker2d-v4; no se ha probado en otros cuerpos, terrenos ni condiciones.
-- No es un modelo de lenguaje: no procesa texto, no responde a prompts y no tiene capacidades de razonamiento, código o visión.
-- Riesgo de sobreajuste al entorno y a la semilla de entrenamiento; el comportamiento fuera de la distribución de observaciones no está garantizado.
-- La model card advierte que los pesos y el código se suben en un segundo paso de publicación; hasta que aparezcan en la lista de ficheros, los pasos de carga y ejecución no pueden completarse.
-- Licencia: los pesos están bajo CC BY 4.0, lo que exige atribución (Dr. Faraz Janan, Imperial College London); el código está bajo MIT. Verificar ambas licencias antes de cualquier uso derivado.
-- No se documentan sesgos sociales ni de otro tipo, dado que no es un modelo generativo; el principal caveat es la falta de validación estadística.
+- Entrenamiento con una sola semilla y una sola ejecución: no permite estimar la varianza de PPO ni generalizar el resultado a otras ejecuciones.
+- La comparación PPO frente a SAC se basa en una única ejecución por método; el propio autor advierte que no es una clasificación justa.
+- La política solo funciona en el simulador Walker2d-v4; no se ha probado en otros cuerpos, terrenos o condiciones físicas.
+- No es un modelo de lenguaje: no procesa texto, no tiene capacidades multilingües ni de razonamiento simbólico.
+- Riesgo de sobreajuste al entorno y a la semilla de evaluación; los resultados pueden variar con cambios en MuJoCo o Gymnasium.
+- El modelo exacto de CPU del nodo de entrenamiento no quedó registrado (solo "rome"), lo que limita la reproducibilidad exacta del tiempo de entrenamiento.
+- Licencia del modelo CC BY 4.0 (requiere atribución a Dr. Faraz Janan, Imperial College London); el código es MIT. Verificar condiciones antes de uso comercial o derivados.
+- No apto para producción fuera de contextos educativos, de investigación o de simulación controlada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/farazjanan/bioe70077-lab9-walker
-- Repositorio del curso BIOE70077 (referenciado en la model card, sin URL directa disponible): no disponible
+- Hugging Face: https://huggingface.co/farazjanan/bioe70077-lab9-walker
+- Repositorio del curso (referenciado en la model card, `experiment_cards.json`): no disponible como URL directa en la información proporcionada
 - Stable-Baselines3: https://github.com/DLR-RM/stable-baselines3
-- Gymnasium: https://gymnasium.farama.org/
+- Gymnasium (Walker2d-v4): https://gymnasium.farama.org/environments/mujoco/walker2d/
 - MuJoCo: https://mujoco.org/
-- Documentación de Walker2d-v4: https://gymnasium.farama.org/environments/mujoco/walker2d/
-- Paper de PPO: https://arxiv.org/abs/1707.06347
-- Paper de SAC: https://arxiv.org/abs/1801.01290
+- Stable-Baselines3 Zoo: https://github.com/DLR-RM/rl-baselines3-zoo
+- Imperial College London, BIOE70077: no disponible como URL directa en la información proporcionada

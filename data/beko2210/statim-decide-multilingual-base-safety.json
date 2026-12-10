@@ -57,31 +57,5 @@
       "value": 0.8059
     }
   ],
-  "sources": [
-    {
-      "title": "Beko2210/statim-decide-multilingual-base · Hugging Face",
-      "url": "https://huggingface.co/Beko2210/statim-decide-multilingual-base",
-      "snippet": "A decision model for Statim, the native C++ engine for typed decisions: ask any text a choice, a score or a yes/no question and get calibrated answers from one forward pass, on CPU or GPU, without Python at runtime."
-    },
-    {
-      "title": "Releases · BEKO2210/statim · GitHub",
-      "url": "https://github.com/BEKO2210/statim/releases",
-      "snippet": "Published weights on Hugging Face, f32 and q8_0 GGUF plus the checkpoint, with model cards generated from the gate evaluation: statim-decide-en-large · statim-decide-multilingual-base."
-    },
-    {
-      "title": "BEKO2210",
-      "url": "https://beko2210.github.io/",
-      "snippet": "BEKO2210 BEKO2210 PrepTrack"
-    },
-    {
-      "title": "GitHub - BEKO2210/BEKO2210",
-      "url": "https://github.com/BEKO2210/BEKO2210",
-      "snippet": "Contribute to BEKO2210/BEKO2210 development by creating an account on GitHub."
-    },
-    {
-      "title": "Beko2210 (Belkis Aslani) - Hugging Face",
-      "url": "https://huggingface.co/Beko2210",
-      "snippet": "AI & ML interests ... Recent Activity updated a model about 19 hours ago ... liked a model 1 day ago"
-    }
-  ]
+  "sources": []
 }

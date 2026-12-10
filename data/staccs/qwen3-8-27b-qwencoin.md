@@ -2,90 +2,101 @@
 
 ## Resumen
 
-Qwen3.8-27B-Qwencoin es un derivado del modelo multimodal Qwen/Qwen3.8-27B (arquitectura `Qwen3_5ForConditionalGeneration`, pipeline image-text-to-text) publicado por el usuario staccs en Hugging Face. No se trata de un reentrenamiento ni de un ajuste fino: el autor declara explicitamente que los pesos base permanecen intactos ("0 bits modified") y que lo unico que anade es un shard de circuitos auxiliares (`model-qwencoin-circuits.safetensors`) con tensores de verificacion SHA-256, matrices QWork/1 y metadatos de la plataforma aichat.fyi, junto con un segundo shard de "warrants" Lean 4 denominado Leanify/1.
+Qwen3.8-27B-Qwencoin es un derivado del modelo base Qwen/Qwen3.8-27B publicado por el usuario staccs en Hugging Face. No se trata de un fine-tuning convencional ni de una cuantización: el autor mantiene los pesos originales del modelo base bit a bit (1199 tensores, 55,56 GB, "0 bits modified") y les añade un shard adicional de 505,08 MiB con circuitos de consenso denominados "Qwencoin", empaquetados con una herramienta propia llamada TensorFold y un "qwencoin-universal-baker".
 
-El modelo conserva por tanto las capacidades del Qwen3.8-27B original (generacion de texto, razonamiento, codigo y vision, con 27.781.427.952 parametros totales segun los safetensors) y anade un empaquetado de doble indice pensado para que cargadores estandar como vLLM, SGLang y Transformers ignoren los tensores extra sin errores de claves inesperadas. El repositorio ocupa 61,1 GB e incluye 18 shards de pesos base (55,56 GB) mas el shard de circuitos (505,08 MiB).
+El modelo se presenta como parte de una "flota QwenCoin" orientada a verificación de razonamiento agéntico: el shard añadido contiene 252 tensores sin cuantizar (predicados SHA-256 en F32/I32, matrices QWork/1 en I16 y metadatos aichat.fyi) que, según la model card, actúan como "circuitos residentes en pesos" para validar cadenas de razonamiento, elección de axiomas, encuadre de problemas y criterios de solución. La arquitectura declarada es `Qwen3_5ForConditionalGeneration` (model_type `qwen3_5`), con pipeline image-text-to-text, 27.781.427.952 parámetros totales y licencia Apache 2.0.
 
-La relevancia de esta ficha es acotada: se trata de una publicacion con 106 descargas y 0 likes, creada en diciembre de 2026, cuyo interes principal es el patron de empaquetado (pesos base inmutables + circuitos verificables sidecar) mas que una mejora real de capacidad del modelo. Para evaluar el modelo subyacente conviene remitirse a la model card oficial de Qwen/Qwen3.8-27B, ya que esta publicacion no aporta datos propios de entrenamiento ni de rendimiento.
+Es relevante ahora porque propone un enfoque poco habitual: separar el modelo generador (tratado como "proposer no fiable") de un verificador determinista empaquetado en el propio repositorio, con un layout de doble índice que permite cargar el modelo base en vLLM, SGLang y Transformers sin errores de claves inesperadas. No obstante, la información pública es escasa: la model card está truncada, no hay benchmarks y el propio autor reconoce que el modo "circuits" está en estado `pending bake`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `Qwen3_5ForConditionalGeneration` (`model_type: qwen3_5`); detalles de hidden_size, capas y vocab_size marcados como "n/a" en la model card |
+| Arquitectura | `Qwen3_5ForConditionalGeneration` (model_type `qwen3_5`); detalles de hidden_size, capas y vocab_size no disponibles en la informacion proporcionada |
 | Parametros totales | 27.781.427.952 (27,78 mil millones) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible para los pesos base; los circuitos SHA-256/QWork se distribuyen sin cuantizar (F32/I32/I16) porque la cuantizacion rompe la verificacion bit-exacta |
+| Longitud de contexto | no disponible (la model card menciona un calculo de KV a 8.192 tokens, pero no confirma el contexto maximo) |
+| Tipos de cuantizacion | ninguno en el repositorio; solo safetensors en bfloat16 (51,75 GiB en 18 archivos) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (se preserva la licencia upstream de forma verbatim) |
-| Formato de pesos | safetensors (18 shards base + `model-qwencoin-circuits.safetensors` + `model-leanify-circuits.safetensors`); se menciona linaje `sha256-plan.gguf` pero no se confirma distribucion GGUF del modelo completo |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (bfloat16); indice dual: `model.safetensors.index.json`, `qwencoin-circuits.safetensors.index.json`, `model.merged.safetensors.index.json` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base Qwen/Qwen3.8-27B, un transformer multimodal de tipo `Qwen3_5ForConditionalGeneration` orientado a image-text-to-text. Esta publicacion no incluye informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; esos datos corresponden al modelo original y no se reproducen aqui. Lo que si documenta el autor es el proceso de empaquetado: los 1199 tensores base se mantienen bit a bit identicos (commit upstream `37561816e66b5b9153b1b64c10968c18c1e6f4a0`) y se anade un shard de 252 tensores con 164 tensores `sha256.*` en F32/I32, 72 matrices `qwork.v1.*` en I16 y 16 tensores `qwencoin.aichat_fyi.*` en U64/I32/U8.
+El modelo base es Qwen3.8-27B, de arquitectura transformer densa (model_type `qwen3_5`) con capacidades multimodales de entrada imagen-texto. Sobre ese base, el autor no reentrena ni modifica pesos: los 1199 tensores originales se conservan intactos y se acompañan de un shard separado `model-qwencoin-circuits.safetensors` (505,08 MiB, SHA-256 `140d1f59...`) con 252 tensores sin cuantizar. La model card describe cuatro "capas" de verificación Leanify/1: construcción de razonamiento con ledger SHA-256 de sentencias canónicas, elección de premisas y axiomas con comprobación de consistencia acotada, encuadre de problemas como juegos finitos con pagos racionales exactos, y criterios de solución con `nash_step` racional exacto más puertas de custodia BIP340.
 
-La innovacion tecnica declarada es el layout de doble indice (`dual-index-strict-safe`): `model.safetensors.index.json` solo referencia los pesos base, `qwencoin-circuits.safetensors.index.json` mapea los circuitos y `model.merged.safetensors.index.json` ofrece una vista unificada para inspeccion. El shard de circuitos tiene SHA-256 `140d1f59087adc50e43c045aadcbe0b4801367c35b53dca33028fe2c03d2a4da` y el autor reporta un veredicto de calificacion `PASS` con 53 vectores SHA-256 probados y 0 discrepancias, ademas de una comprobacion de ida y vuelta de QWork/1 (`qwork_roundtrip_match=True`). Tambien se indica que la plantilla de chat esta horneada (`qwen_hermes` / `qwen35_xml`) con 50 herramientas de Qwencoin y aichat.fyi, y que la sintaxis de tool calling es `<tool_call><function=NAME><parameter=K>V</parameter></function></tool_call>`. No se documenta ninguna tecnica de decodificacion especulativa ni atencion lineal.
+No hay información sobre volumen de tokens de entrenamiento, composición del dataset, RLHF, DPO ni proceso de alineamiento del modelo base en la información proporcionada. La innovación declarada es el empaquetado "weight-resident": los circuitos de verificación viven dentro del repositorio como tensores, con un chat template propio (`qwen_hermes` / `qwen35_xml`) que incluye 50 herramientas Qwencoin y aichat.fyi y anclaje "mid-thought". El autor advierte explícitamente que cuantizar estos pesos a baja precisión rompería el consenso bit-exacto, de ahí que solo se distribuya en precisión completa.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, heredada del modelo base Qwen3.8-27B.
-- Procesamiento de imagen y texto de entrada (pipeline image-text-to-text), con salida de texto.
-- Razonamiento y codigo: capacidades del modelo base, no documentadas de forma especifica en esta model card.
-- Tool calling / function calling: plantilla de chat horneada con 50 herramientas y sintaxis XML explicita; el autor afirma paridad total con el comportamiento stock cuando se pasan herramientas explicitas.
-- Soporte de agentes: la model card menciona "active mid-thought grounding", es decir, invocacion de herramientas en mitad del razonamiento.
-- Circuitos de verificacion residentes en pesos: comprobacion SHA-256 y QWork/1 ejecutable con `uvx qwencoin doctor` sin descargar los pesos base.
-- Capacidades multilingues: no disponibles.
-- Modo thinking: no se detalla en la informacion proporcionada; la plantilla `qwen35_xml` sugiere el esquema del modelo base, pero no se confirma.
+- Generación de texto conversacional multi-turno, heredada del modelo base Qwen3.8-27B.
+- Procesamiento de entrada imagen-texto (pipeline `image-text-to-text`).
+- Tool calling / function calling con sintaxis XML explícita: `<tool_call><function=NAME><parameter=K>V</parameter></function></tool_call>`.
+- Conjunto ampliado de 50 herramientas Qwencoin y aichat.fyi integradas en el chat template.
+- Razonamiento agéntico multi-paso con anclaje "mid-thought" declarado por el autor.
+- Verificación de cadenas de razonamiento mediante circuitos SHA-256 residentes en pesos (estado `pending bake`, sin manifiesto `qwencoin-circuits.json` en el repositorio).
+- Comprobación de consistencia de axiomas y minimización con `select_axioms` (según la model card).
+- Resolución de juegos finitos con pagos racionales exactos y `nash_step` compilado.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo thinking: no confirmado en la información proporcionada.
 
 ## Casos de uso
 
-- Verificacion de integridad de pesos en pipelines de despliegue: usar `uvx qwencoin doctor` para comprobar en unos 10 segundos que el shard de circuitos coincide con el SHA-256 esperado antes de servir el modelo, sin descargar los 55,56 GB de pesos base.
-- Servicio multimodal de atencion al cliente: al heredar el pipeline image-text-to-text, puede gestionar conversaciones con capturas de pantalla o fotos adjuntas; el contexto maximo debe consultarse en la model card del modelo base, ya que aqui no se especifica.
-- Agentes con tool calling en produccion: la plantilla horneada con 50 herramientas y la sintaxis XML permiten integrar el modelo en orquestadores que esperen function calling estructurado, con la salvedad de que la sintaxis concreta debe respetarse.
-- Despliegue en vLLM o SGLang: el layout de doble indice garantiza que los cargadores estandar ignoran los tensores de circuitos y cargan el modelo base sin errores de claves inesperadas, lo que simplifica el uso en infraestructura existente.
-- Auditoria de cadena de custodia de modelos: el repositorio incluye `QWENCOIN-BAKE-MANIFEST.json` y `circuits-shard-receipt.json` con hashes verificables, util para entornos que exigen trazabilidad del artefacto servido.
-- Pruebas de concepto de modelos con vision en local: el comando `uvx qwencoin run` dimensiona automaticamente RAM/VRAM y expone una API compatible con OpenAI en `/v1`, adecuado para prototipos rapidos.
-- Evaluacion comparativa del modelo base: al no modificar los pesos, sirve como artefacto equivalente a Qwen3.8-27B para probar el modelo original con un envoltorio de verificacion adicional.
+- Auditoría de cadenas de razonamiento en pipelines de agentes: el shard de circuitos propone verificar sentencias contra un ledger SHA-256, útil para entornos donde se exige trazabilidad byte a byte de las afirmaciones que sostienen una decisión.
+- Asistentes conversacionales con tool calling estructurado: la sintaxis XML explícita y las 50 herramientas integradas permiten construir flujos donde el modelo invoca funciones de forma determinista y parseable.
+- Procesamiento de documentos con imagen y texto: al heredar el pipeline image-text-to-text del base, sirve para extracción y resumen de capturas, formularios o diagramas combinados con instrucciones textuales.
+- Verificación de supuestos en sistemas de decisión: la capa de "premise & axiom choice" con `select_axioms` y retorno `no_pick` en empates puede emplearse para marcar decisiones que dependen de supuestos no admitidos explícitamente.
+- Modelado de interacciones estratégicas: el `nash_step` con jerarquía `BestReply < Dominant < PureNash < MixedNash(k)` permite construir prototipos de análisis de juegos finitos con pagos racionales exactos.
+- Custodia y votación en sistemas distribuidos: las puertas `BIP340` + `permitted(payload)` y `valid_vote` descritas en la model card apuntan a escenarios de firma y validación de payloads en flotas de nodos.
+- Investigación sobre verificadores acoplados a pesos: útil como banco de pruebas para estudiar si empaquetar circuitos deterministas junto al modelo reduce alucinaciones en dominios acotados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta resultados de verificacion de circuitos (53 vectores SHA-256 probados con 0 discrepancias, `qwork_roundtrip_match=True`, veredicto `PASS`), que no son metricas de calidad del modelo.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo incluye un veredicto de cualificación de circuitos (`PASS`) y tablas de encaje en memoria (fit tier), sin métricas de calidad tipo MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM/RAM minima indicada por el autor: 66 GiB o mas para servir los safetensors en vLLM, SGLang o Transformers; el footprint base es de 51,75 GiB.
-- GPU recomendadas: no se especifican modelos concretos; por el tamano (27,78 mil millones de parametros en precision upstream), se requiere al menos una GPU de 80 GB (A100, H100) para servir en precision completa, o configuraciones multi-GPU.
-- GPU de consumo: no cabe en GPU de consumo de 24 GB en precision completa; se necesitarian cuantizaciones (no documentadas en esta publicacion) o descarga en CPU, con rendimiento muy degradado.
-- Opciones de despliegue: vLLM (`vllm serve staccs/Qwen3.8-27B-Qwencoin`), SGLang, Transformers, y el runner propio `uvx qwencoin run` que dimensiona RAM/VRAM automaticamente y expone API compatible con OpenAI.
+- Pesos en bfloat16: 51,75 GiB; total con KV en fp16 a 8.192 tokens: 52,25 GiB (0,50 GiB de KV, sin contar el estado de atención lineal).
+- GPU de 24 GB: no cabe en precisión completa.
+- GPU de 36 GB: no cabe en precisión completa.
+- Strix Halo de 128 GB (pool HIP medido de 107,87 GiB): sí cabe, según la tabla del autor.
+- No hay GGUF ni otras cuantizaciones en el repositorio, por lo que no es posible reducir huella sin romper el consenso bit-exacto declarado.
+- Despliegue: transformers y vLLM con safetensors; SGLang se menciona como compatible con el layout de índice dual.
+- TensorFold para ROCm, MLX y MPS: anunciado como "coming", con PRs abiertos (#4, #5, #6) y sin que se haya generado ningún token desde ningún checkpoint según el propio autor.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| staccs/Qwen3.8-27B-Qwencoin | 27,78 mil millones | no disponible | apache-2.0 | Pesos base intactos + circuitos de verificacion sidecar |
-| Qwen/Qwen3.8-27B | 27,78 mil millones (heredado) | no disponible | apache-2.0 | Modelo base oficial; misma arquitectura y pesos |
-| Alternativas de ~27B multimodal | no disponible | no disponible | no disponible | No se dispone de datos verificados en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| staccs/Qwen3.8-27B-Qwencoin | 27,78 B | no disponible | Apache 2.0 | safetensors bf16, 159 descargas | Incluye shard de circuitos de 505 MiB; solo precisión completa |
+| Qwen/Qwen3.8-27B (base) | 27,78 B | no disponible | Apache 2.0 (heredada) | safetensors, ecosistema amplio | Sin circuitos Qwencoin; cuantizable de forma estándar |
+| Alternativas de ~27B densas | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la información proporcionada |
 
-La comparacion mas directa es con el propio modelo base Qwen/Qwen3.8-27B: comparten pesos bit a bit, por lo que el rendimiento del modelo es identico. La diferencia esta en el empaquetado (shards de circuitos, doble indice, runner propio) y en el peso extra del repositorio (61,1 GB frente a los 55,56 GB de pesos base).
+La comparación con otras familias de ~27B no puede completarse con rigor porque la información proporcionada no incluye sus especificaciones ni resultados.
 
 ## Limitaciones y advertencias
 
-- No es un modelo nuevo ni un ajuste fino: no hay mejora de capacidad respecto a Qwen/Qwen3.8-27B; cualquier evaluacion de calidad debe hacerse sobre el modelo base.
-- La model card no documenta sesgos conocidos, riesgo de alucinacion, idiomas soportados ni longitud de contexto; esos datos deben consultarse en la documentacion de Qwen.
-- El shard de circuitos no debe cuantizarse: el autor advierte que hacerlo rompe la verificacion bit-exacta de SHA-256 y QWork/1.
-- La licencia apache-2.0 se preserva del upstream, pero las restricciones de uso aceptable del modelo original siguen aplicando; conviene revisar el fichero `LICENSE` del repositorio.
-- El runner recomendado (`uvx qwencoin run`) y el comando de verificacion descargan codigo de terceros desde aichat.fyi; en entornos de produccion debe auditarse antes de ejecutarlo.
-- El repositorio tiene muy poca traccion (106 descargas, 0 likes) y fue creado en diciembre de 2026; no hay evidencia de uso en produccion ni de mantenimiento continuado.
-- La model card contiene afirmaciones de verificacion generadas por el propio autor; no se han validado de forma independiente en la informacion disponible.
-- El requisito de 66 GiB de RAM/VRAM limita el despliegue a servidores o estaciones de trabajo con GPU de alta gama.
+- La model card está truncada en la información disponible; faltan secciones clave como el veredicto completo de cualificación y detalles del entrenamiento.
+- El modo "circuits" figura como `pending bake`: no hay manifiesto `qwencoin-circuits.json`, y el shard de circuitos no está cubierto por ningún manifiesto, lo que impide validar su correspondencia con el modelo.
+- El propio autor declara que no se ha generado ningún token desde ningún checkpoint mediante TensorFold en ROCm, MLX o MPS.
+- Solo se distribuye en bfloat16; no hay GGUF ni cuantizaciones, de modo que no cabe en GPU de consumo de 24 o 36 GB.
+- Cuantizar los tensores de circuitos rompería el consenso bit-exacto según el autor, lo que limita el despliegue en producción a hardware de gama alta.
+- Riesgo de alucinación: no cuantificado ni evaluado en la información disponible; el enfoque de verificación propuesto no está validado empíricamente de forma pública.
+- Sesgos conocidos: no disponibles.
+- Idiomas soportados: no disponibles; no se puede confirmar el comportamiento en castellano.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la licencia del modelo base debe conservarse (`LICENSE` con `sha256:bbedc3fda330...`); conviene revisar los términos del base Qwen3.8-27B por separado.
+- La terminología de la model card (Qwencoin, Leanify, TensorFold, weight-resident circuits) proviene de un ecosistema propio del autor y no está avalada por documentación independiente en la información proporcionada.
+- El repositorio tiene 159 descargas y 0 likes, lo que sugiere adopción muy limitada y escasa validación por parte de la comunidad.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/staccs/Qwen3.8-27B-Qwencoin
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Shard Leanify/1: https://huggingface.co/staccs/Leanify-1-Kernel
-- Chat en navegador: https://aichat.fyi/?model=staccs/Qwen3.8-27B-Qwencoin
-- Plugin Buzz: https://aichat.fyi/buzz?model=staccs/Qwen3.8-27B-Qwencoin
-- Script de arranque: https://aichat.fyi/run.sh
+- TensorFold (GitHub): https://github.com/staccDOTsol/TensorFold
+- PR TensorFold #4: https://github.com/staccDOTsol/TensorFold/pull/4
+- PR TensorFold #5: https://github.com/staccDOTsol/TensorFold/pull/5
+- PR TensorFold #6: https://github.com/staccDOTsol/TensorFold/pull/6
+- Especificaciones Leanify: https://github.com/staccDOTsol/qwencoin/tree/main/leanify/spec
+- Trazas Leanify en vivo: https://huggingface.co/datasets/staccs/leanify-1-samples
+- Kernel y recibos Leanify: https://huggingface.co/staccs/Leanify-1-Kernel

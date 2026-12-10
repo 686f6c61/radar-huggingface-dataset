@@ -2,103 +2,92 @@
 
 ## Resumen
 
-GRACE-SEDA es un modelo de asimilación de datos auto-supervisada para la reconstrucción global de anomalías de almacenamiento total de agua (TWSA, Total Water Storage Anomalies) a resolución de 0,5 grados. Lo publica el grupo OneScience dentro de su catálogo de modelos de ciencias de la Tierra, y su diseño se basa en el trabajo científico propuesto por equipos que incluyen a la ETH Zurich, publicado en la revista Nature Water. El modelo aborda un problema clásico de la geodesia satelital: las observaciones de la misión GRACE ofrecen una señal agregada de masa terrestre con resolución espacial gruesa, mientras que los modelos hidrológicos como WGHM aportan estructura espacial fina pero con sesgos propios.
+GRACE-SEDA es un modelo de asimilación de datos auto-supervisada (self-supervised data assimilation) diseñado para reconstruir anomalías de almacenamiento total de agua (TWSA, Total Water Storage Anomalies) a resolución global de 0,5 grados. Lo desarrollan equipos que incluyen el ETH Zurich (Departamento de Geodesia Espacial) y se publicó en la revista *Nature Water* (DOI 10.1038/s44221-024-00194-w). El repositorio de Hugging Face es una reproducción de ingeniería independiente de las especificaciones públicas del modelo original, mantenida por OneScience-Group.
 
-La propuesta combina ambas fuentes mediante un esquema de asimilación auto-supervisada con doble restricción: por un lado se optimiza el ajuste al agregado observado por GRACE y, por otro, la coherencia estructural con las variables hidrológicas de WGHM y GLDAS. La arquitectura se describe como un codificador-decodificador residual, entrenado con variables hidrológicas y coordenadas, y orientado a tres productos: reconstrucción de TWSA a 0,5 grados, estimación de incertidumbre mediante un ensemble profundo de cinco modelos y análisis de balance hídrico.
+El modelo resuelve un problema clásico de teledetección hidrológica: las misiones GRACE/GRACE-FO ofrecen observaciones de gravedad con resolución espacial gruesa (del orden de cientos de kilómetros), mientras que los modelos hidrológicos como WGHM aportan estructura espacial fina pero con sesgos sistemáticos. GRACE-SEDA combina ambas fuentes mediante un codificador-decodificador residual con doble restricción auto-supervisada, generando campos TWSA de alta resolución sin necesidad de etiquetas densas de referencia.
 
-Es relevante ahora porque la monitorización de recursos hídricos a escala global requiere productos de alta resolución con incertidumbre cuantificada, y porque el repositorio ofrece una reproducción de ingeniería del método original (código de validación de datos, entrenamiento, inferencia, métricas hidrológicas y visualización) integrada en el ecosistema OneScience, con soporte para GPU y aceleradores DCU. Conviene señalar que este repositorio de Hugging Face no incluye pesos: los pesos y el código oficiales se distribuyen desde el GitLab público de la ETH Zurich.
+La relevancia actual radica en que permite obtener series temporales de almacenamiento de agua a 0,5 grados con estimación de incertidumbre (mediante un ensemble profundo de cinco modelos) y análisis de balance hídrico, algo crítico para monitorización de sequías, gestión de acuíferos y estudios de cambio climático. No es un modelo de lenguaje: es un modelo científico de regresión espacial entrenado con PyTorch, y su "contexto" no es una ventana de tokens sino una malla geográfica global.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador-decodificador residual con asimilación auto-supervisada (doble restricción) |
-| Parámetros totales | no disponible |
-| Longitud de contexto | no aplicable (modelo geoespacial, no es un modelo de lenguaje) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | en (documentación y etiquetas del repositorio); el modelo opera sobre datos geoespaciales, no sobre texto |
-| Licencia | Apache 2.0 (repositorio de reproducción); el artículo original es CC BY 4.0 y el código y pesos oficiales conservan sus propios términos |
-| Formato de pesos | no disponible (el repositorio no incluye pesos en `weight/`; los pesos oficiales están en el GitLab de la ETH Zurich) |
-| Framework | PyTorch |
-| Dominio | Ciencias de la Tierra, hidrología, geodesia satelital |
-| Variable objetivo | TWSA (anomalías de almacenamiento total de agua) |
-| Resolución espacial | 0,5 grados a escala global |
-| Datos de entrada | JPL GRACE, WGHM, GLDAS y coordenadas |
-| Estimación de incertidumbre | Ensemble profundo de cinco modelos |
-| Autor | OneScience-Group |
-| Fecha de creación en Hugging Face | 2026-09-17 |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | Codificador-decodificador residual (residual encoder-decoder) con doble restriccion auto-supervisada; ensemble profundo de 5 modelos |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; resolucion espacial de salida 0,5 grados global |
+| Tipos de cuantizacion | no disponible (no se documentan cuantizaciones tipo GGUF/AWQ) |
+| Idiomas soportados | en (documentacion); el modelo opera sobre datos numericos, no texto |
+| Licencia | Apache 2.0 (repositorio de reproduccion); paper original CC BY 4.0; pesos y datos originales con sus propios terminos |
+| Formato de pesos | no disponible (no se incluyen pesos en `weight/`; el autor original los distribuye via GitLab ETH) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un codificador-decodificador residual. El codificador aprende una representación latente de las variables hidrológicas y las coordenadas de entrada, y el decodificador reconstruye el campo de anomalías de almacenamiento total de agua a resolución de 0,5 grados. Sobre esta base se aplican dos restricciones auto-supervisadas simultáneas: un término de agregado GRACE, que fuerza a que la integral espacial de la reconstrucción sea coherente con la observación satelital, y un término estructural WGHM, que preserva la distribución espacial fina del modelo hidrológico. Este esquema permite entrenar sin etiquetas de alta resolución, que en la práctica no existen para esta variable.
+La arquitectura es un codificador-decodificador residual que toma como entrada variables hidrologicas de JPL GRACE, el modelo WGHM, GLDAS y coordenadas espaciales, y produce campos TWSA globales a 0,5 grados. La innovacion central es el esquema de doble restriccion auto-supervisada: durante el entrenamiento se optimiza simultaneamente un termino de agregacion GRACE (que fuerza a que el promedio espacial de la salida coincida con las observaciones gravimetricas de baja resolucion) y un termino estructural WGHM (que impone coherencia con los patrones espaciales finos del modelo hidrologico). Esto evita depender de etiquetas de alta resolucion, que no existen a escala global.
 
-El entrenamiento se realizó con variables hidrológicas de JPL GRACE, WGHM y GLDAS junto con coordenadas espaciales. La model card no especifica el número de tokens ni el volumen exacto de datos, ni detalla si se aplicaron técnicas de ajuste por refuerzo; esa información no está disponible en el material proporcionado. El repositorio describe el flujo de trabajo completo: generación de datos sintéticos de prueba, entrenamiento en una o varias GPU mediante `torchrun`, inferencia que restaura los cinco modelos del ensemble y un script de evaluación que reporta correlación finita, error del agregado e incertidumbre.
+El entrenamiento se realiza en PyTorch con soporte para multiples GPU mediante `torchrun` (el repositorio documenta `--nproc_per_node=2` como ejemplo). La inferencia restaura los cinco modelos del ensemble y la evaluacion reporta correlacion, error de agregacion y estimacion de incertidumbre. El repositorio incluye scripts de validacion de datos sinteticos (`fake_data.py`), entrenamiento (`train.py`), inferencia (`inference.py`) y postproceso (`result.py`). No se documentan en la informacion disponible el numero de tokens ni la composicion exacta del dataset mas alla de las fuentes citadas.
 
 ## Capacidades
 
-- Reconstrucción global de anomalías de almacenamiento total de agua a resolución de 0,5 grados (downscaling de productos GRACE).
-- Asimilación auto-supervisada que equilibra el agregado observado por GRACE con la estructura espacial de WGHM.
-- Estimación de incertidumbre mediante un ensemble profundo de cinco modelos.
-- Análisis de balance hídrico a partir de las series reconstruidas.
-- Entrenamiento multi-GPU y multi-proceso mediante `torchrun --nproc_per_node`.
-- Ejecución del ciclo completo (validación de datos, entrenamiento, inferencia, métricas hidrológicas y visualización) en el ecosistema OneScience, con soporte para GPU y DCU.
-- Validación de conectividad en CPU con una configuración de muestra pequeña por defecto.
-- No dispone de generación de texto, razonamiento lingüístico, tool calling, capacidades de agente, visión ni audio: es un modelo numérico de regresión geoespacial.
+- Reconstruccion de anomalias de almacenamiento total de agua (TWSA) a resolucion global de 0,5 grados.
+- Downscaling (reduccion de escala) de agregados GRACE a alta resolucion espacial.
+- Asimilacion auto-supervisada que equilibra los agregados de GRACE con la estructura espacial de WGHM.
+- Estimacion de incertidumbre mediante ensemble profundo de cinco modelos.
+- Analisis de balance hidrico a partir de los campos reconstruidos.
+- Entrenamiento multi-GPU y multi-proceso mediante `torchrun`.
+- Ejecucion en GPU y en aceleradores DCU (requiere DTK 25.04.2 o compatible).
+- Validacion en CPU con configuracion de muestra pequena para comprobar conectividad.
+- Metricas hidrologicas y visualizacion integradas en el flujo de evaluacion.
+- No soporta tool calling, agentes, vision ni generacion de texto: es un modelo numerico de regresion espacial.
 
 ## Casos de uso
 
-- Monitorización de sequías y estrés hídrico regional: las series de TWSA a 0,5 grados permiten seguir la evolución del almacenamiento de agua en cuencas concretas y detectar anomalías negativas persistentes con una resolución espacial útil para la gestión.
-- Gestión de recursos hídricos en cuencas transfronterizas: al cubrir la totalidad del globo con una malla homogénea, el modelo facilita comparaciones entre países y cuencas que no comparten redes de medición in situ.
-- Downscaling de productos GRACE: se toma el campo agregado de masa terrestre y se genera una reconstrucción de mayor resolución espacial, apta para su integración en sistemas de información geográfica.
-- Cuantificación de incertidumbre en series hidrológicas: el ensemble de cinco modelos permite acotar el rango de error de la reconstrucción, algo crítico cuando las series se usan para decisiones de asignación de agua.
-- Análisis de balance hídrico: las salidas del modelo pueden alimentar estudios de balance entre precipitación, evapotranspiración, escorrentía y variación de almacenamiento, combinándolas con GLDAS y WGHM.
-- Asimilación de datos en cadenas de reanálisis: el esquema auto-supervisado sirve como componente de fusión entre observaciones satelitales y modelos hidrológicos en pipelines operativos.
-- Evaluación y calibración de modelos hidrológicos: la reconstrucción de TWSA actúa como referencia para detectar sesgos estructurales en modelos como WGHM en regiones con observación escasa.
-- Reproducibilidad y validación metodológica: la ejecución de `scripts/fake_data.py`, `train.py`, `inference.py` y `result.py` permite a un equipo verificar la implementación sobre datos sintéticos antes de invertir en el entrenamiento completo.
-- Formación e investigación: el flujo de trabajo completo sobre OneScience con soporte DCU es adecuado para entornos académicos que trabajan con aceleradores nacionales.
+- Monitorizacion de sequias a escala regional: el modelo genera campos TWSA de 0,5 grados que permiten detectar deficits de almacenamiento de agua en acuiferos y cuencas, superando la resolucion gruesa de GRACE.
+- Gestion de recursos hidricos: los gestores pueden usar las series de TWSA reconstruidas para estimar tendencias de agotamiento de acuiferos y planificar extracciones, aprovechando el analisis de balance hidrico del modelo.
+- Investigacion climatologica: los campos de alta resolucion permiten estudiar la variabilidad interanual del ciclo del agua y su relacion con eventos climaticos extremos.
+- Downscaling de productos satelitales: el modelo actua como paso intermedio para llevar agregados gravimetricos a mallas compatibles con modelos hidrologicos regionales o de cultivos.
+- Cuantificacion de incertidumbre en estudios de impacto: el ensemble de cinco modelos proporciona bandas de incertidumbre utiles para informes de evaluacion y politicas publicas.
+- Validacion cruzada de modelos hidrologicos: los investigadores pueden comparar las salidas de WGHM o GLDAS con la reconstruccion asimilada para identificar sesgos estructurales.
+- Docencia y reproduccion cientifica: el repositorio incluye scripts de datos sinteticos y entrenamiento que permiten reproducir el flujo completo en entornos academicos con GPU o DCU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente indica que el script de evaluación informa de correlación finita, error del agregado e incertidumbre, sin proporcionar valores numéricos ni comparaciones con otros métodos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que la evaluacion reporta correlacion, error de agregacion y estimacion de incertidumbre, pero no incluye cifras numericas concretas ni comparaciones cuantitativas con otros metodos.
 
 ## Requisitos de hardware
 
-- GPU o DCU recomendada para entrenamiento e inferencia; la CPU solo se contempla para validación de conectividad con la configuración de muestra pequeña por defecto.
-- Usuarios de DCU deben instalar previamente DTK 25.04.2 o una versión compatible recomendada por OneScience.
-- Entorno de referencia: Python 3.11 en Conda. Para GPU, con `libstdcxx-ng=12`, `libgcc-ng=12`, `gcc_linux-64=12` y `gxx_linux-64=12`; instalación mediante `pip install onescience[earth-gpu]`.
-- Para DCU, instalación mediante `pip install onescience[earth-dcu]` sobre el toolkit DTK activado.
-- Entrenamiento multi-GPU soportado mediante `torchrun --standalone --nproc_per_node=N scripts/train.py`; el ejemplo documentado usa 2 procesos.
-- VRAM estimada por cuantización: no disponible.
-- GPU concretas recomendadas (A100, H100, RTX 4090 u otras): no disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible; el tamano del modelo no se documenta y los pesos no se incluyen en el repositorio.
+- GPU recomendadas: se recomienda GPU o DCU; el repositorio documenta entrenamiento multi-GPU con `torchrun` (ejemplo con 2 procesos).
+- Aceleradores DCU: requieren DTK 25.04.2 o version compatible recomendada por OneScience.
+- CPU: valida para comprobacion de conectividad con la configuracion de muestra pequena por defecto, no para entrenamiento real.
+- Opciones de despliegue: scripts propios en PyTorch (`train.py`, `inference.py`, `result.py`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Autor | Enfoque | Resolución | Pesos incluidos | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| GRACE-SEDA (este repositorio) | OneScience-Group | Reproducción de ingeniería del método, con flujo de entrenamiento e inferencia sobre OneScience | 0,5 grados | No (solo código) | Apache 2.0 | Hugging Face |
-| GRACE-SEDA oficial | ETH Zurich (Space Geodesy) | Implementación original publicada junto al artículo | 0,5 grados | Sí, según el repositorio oficial | Términos propios del proyecto original | GitLab de la ETH Zurich |
+| Modelo | Tipo | Resolucion / contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| GRACE-SEDA (este) | Asimilacion auto-supervisada, encoder-decoder residual + ensemble de 5 | 0,5 grados global | Apache 2.0 (reproduccion); paper CC BY 4.0 | Repo HF + pesos en GitLab ETH |
+| WGHM | Modelo hidrologico global basado en procesos | Resolucion variable, sin asimilacion GRACE | Terminos propios | Distribucion academica |
+| GLDAS | Modelo de superficie terrestre (asimilacion de observaciones) | ~0,25 grados, sin TWSA directo | Terminos propios (NASA) | Abierto via NASA |
+| Downscaling estadistico de GRACE | Metodos de regresion/machine learning supervisado | Variable | Variable | Multiples implementaciones |
 
-No se dispone de información sobre otros modelos comparables de asimilación auto-supervisada para TWSA en el material proporcionado.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada; la comparativa se limita a caracteristicas estructurales.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona sobre lenguaje natural y no soporta tool calling ni flujos de agentes.
-- El repositorio de Hugging Face no incluye pesos (`weight/` está vacío). Para obtener el modelo entrenado hay que acudir al GitLab oficial de la ETH Zurich y aceptar sus condiciones.
-- Reproducción independiente: la propia model card indica que se trata de una reproducción de ingeniería de las especificaciones públicas, por lo que los resultados pueden diferir de los del modelo oficial.
-- Licencia mixta: el repositorio se publica bajo Apache 2.0, el artículo original bajo CC BY 4.0, y el código, los pesos y los datos oficiales conservan sus propios términos. Verificar antes de cualquier uso comercial.
-- Requiere datos externos (JPL GRACE, WGHM, GLDAS y coordenadas) que no se distribuyen con este repositorio y cuyos términos de uso deben comprobarse por separado.
-- Resolución limitada a 0,5 grados: no apta para estudios a escala de subcuenca o parcelaria sin un postprocesado adicional.
-- La calidad de la reconstrucción depende de la cobertura y calidad de la señal GRACE en cada región; en zonas con observación satelital deficiente la incertidumbre será mayor.
-- La incertidumbre solo se cuantifica a través de un ensemble de cinco modelos; no se documentan intervalos de confianza calibrados ni validación contra mediciones in situ en la información disponible.
-- Documentación únicamente en inglés.
-- Riesgo de alucinación: no aplicable en el sentido lingüístico, pero sí existe riesgo de extrapolación espuria en regiones sin datos de entrenamiento representativos.
-- No se especifican sesgos conocidos, número de parámetros, volumen de entrenamiento ni métricas de error publicadas, lo que dificulta una evaluación previa a su adopción en producción.
+- El repositorio de Hugging Face no incluye pesos entrenados en `weight/`; para uso real hay que obtenerlos del GitLab del ETH Zurich, con sus propios terminos de uso.
+- Es una reproduccion de ingenieria independiente, no el repositorio oficial del autor; puede divergir de la implementacion original.
+- La resolucion de salida esta fijada en 0,5 grados; no se documenta soporte para otras resoluciones.
+- El modelo depende de las fuentes de entrada (JPL GRACE, WGHM, GLDAS, coordenadas); errores o sesgos en esas fuentes se propagan a la salida.
+- La incertidumbre se estima con un ensemble de cinco modelos; no se documenta calibracion probabilistica formal.
+- No es un modelo de lenguaje ni soporta texto, codigo, vision ni tool calling; cualquier uso en esos dominios no esta soportado.
+- La licencia Apache 2.0 aplica al repositorio de reproduccion, pero los pesos y datos originales conservan sus propios terminos; verificar antes de uso comercial.
+- No se documentan sesgos geograficos especificos, pero al entrenar con productos globales puede haber menor fidelidad en regiones con cobertura GRACE debil (latitudes altas, zonas de montana).
+- Riesgo de alucinacion no aplica en el sentido de LLM, pero si existe riesgo de artefactos espaciales en la reconstruccion fuera del dominio de entrenamiento.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/OneScience-Group/GRACE-SEDA
-- Artículo científico: Global high-resolution total water storage anomalies from self-supervised data assimilation using deep learning algorithms — https://doi.org/10.1038/s44221-024-00194-w
-- Código, modelos y pesos oficiales (ETH Zurich, Space Geodesy): https://gitlab.ethz.ch/spacegeodesy_public/grace_seda
-- Los resultados de la búsqueda web proporcionada no contienen enlaces relacionados con el modelo; no se han podido recopilar recursos adicionales (demos, blogs o repositorios complementarios) a partir de ellos.
+- Hugging Face: https://huggingface.co/OneScience-Group/GRACE-SEDA
+- Paper (Nature Water): https://doi.org/10.1038/s44221-024-00194-w
+- Codigo, modelos y pesos oficiales (ETH Zurich): https://gitlab.ethz.ch/spacegeodesy_public/grace_seda

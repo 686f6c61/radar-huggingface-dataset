@@ -2,90 +2,95 @@
 
 ## Resumen
 
-`MareArts/ma-laya` es un modelo publicado en Hugging Face por el usuario MareArts bajo licencia Apache 2.0. La model card asociada al repositorio no contiene descripcion tecnica alguna: unicamente incluye la declaracion de licencia, sin informacion sobre arquitectura, tamano, datos de entrenamiento, capacidades o idiomas soportados. Se desconoce por tanto que problema resuelve y cual es su propuesta de valor frente a alternativas existentes.
+`ma-laya` es un modelo pequeño de clasificación de texto desarrollado por MareArts, especializado en responder tres preguntas de sí/no sobre páginas web: si la página trata realmente del tema indicado, si contiene instrucciones dirigidas a una IA (prompt injection) y si responde afirmativamente a un campo booleano definido por el usuario. Es un fine-tune de Laya multilingual, que a su vez se construye sobre mmBERT-base, y se distribuye en formato ONNX con tabla de embeddings cuantizada a int8.
 
-El repositorio registra cero descargas y cero likes en el momento de la consulta, y no tiene pipeline declarado en la plataforma. La fecha de creacion y de ultima actualizacion coinciden (22 de noviembre de 2026), lo que sugiere una publicacion sin iteraciones posteriores ni mantenimiento documentado.
+El modelo resuelve un problema concreto en pipelines de extracción y curación web: filtrar páginas irrelevantes, detectar contenido malicioso orientado a agentes y extraer campos booleanos sin necesidad de un LLM generativo. Con un tamaño de repositorio de 0,7 GB y un consumo de memoria en torno a 1 GB, está pensado para ejecutarse en CPU (dos núcleos con onnxruntime) en una fracción de segundo por página.
 
-Dada la ausencia total de especificaciones en la informacion disponible, esta ficha se limita a reflejar los metadatos verificables del repositorio e indica explicitamente "no disponible" en todos aquellos campos que el autor no ha documentado. Cualquier evaluacion tecnica seria del modelo requeriria inspeccionar directamente los pesos del repositorio.
+Su relevancia actual radica en la combinación de tres tareas de decisión en un único modelo multilingüe ligero y con licencia Apache-2.0, lo que facilita su integración en pipelines de scraping, moderación y agentes con requisitos de latencia y coste bajos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Transformer encoder (mmBERT-base) con cabeza de clasificación, exportado a ONNX |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (config.json define longitudes de secuencia) |
+| Tipos de cuantizacion | Tabla de embeddings en int8; pesos en ONNX (fichero `laya.emb8.onnx`) |
+| Idiomas soportados | Multilingüe (idiomas concretos no disponibles) |
+| Licencia | Apache-2.0 (mmBERT-base bajo MIT) |
+| Formato de pesos | ONNX (`laya.emb8.onnx`) + tokenizer.json y tokenizer_config.json |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. Se desconoce si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida o cualquier otra variante, asi como el numero de parametros, la longitud de contexto nativa o las innovaciones tecnicas implementadas.
+El modelo parte de Laya multilingual, un fine-tune de mmBERT-base, un encoder transformer de tipo BERT multilingüe. Sobre esa base, MareArts añade una cabeza de decisión que responde tres preguntas de sí/no por página: relevancia respecto a un tema, presencia de instrucciones dirigidas a una IA y un campo booleano arbitrario. La exportación a ONNX incluye una tabla de embeddings cuantizada a int8, lo que reduce el peso del artefacto a unos 733 MB y el uso de memoria a aproximadamente 1 GB.
 
-Tampoco hay datos sobre el corpus de entrenamiento (numero de tokens, composicion, idiomas), sobre si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT, ni sobre procesos de destilacion o decodificacion especulativa. Toda esta informacion figura como no disponible.
+El entrenamiento se realizó con datos propios etiquetados por MareArts: ejemplos escritos a mano y titulares de noticias públicas etiquetados por un modelo abierto. No se emplearon datos de clientes. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo etapas de RLHF o DPO; esa información no está disponible. La temperatura de respuesta se configura en `config.json`, lo que sugiere un mecanismo de calibración de la decisión final.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la model card.
-- No hay evidencia publicada de soporte de tool calling o function calling.
-- No hay evidencia publicada de soporte para agentes o razonamiento multi-paso.
-- No se ha declarado cobertura multilingue.
-- No se ha declarado soporte de vision, audio ni modos de razonamiento extendido (thinking mode).
-- No se dispone de ejemplos de uso ni de demos asociadas al repositorio.
+- Clasificación de relevancia: determina si una página trata realmente de un tema dado, no solo si comparte palabras clave.
+- Detección de prompt injection: identifica páginas con instrucciones dirigidas a una IA en lugar de contenido para personas.
+- Extracción de campos booleanos: responde sí/no a preguntas definidas por el usuario, como "¿hubo heridos?".
+- Multilingüe: entrenado y evaluado en varios idiomas.
+- Ejecución local en CPU: inferencia con onnxruntime en dos núcleos, sin GPU.
+- Salida de decisión ligera: tres respuestas de sí/no por página, apta para pipelines de alto volumen.
+- No soporta generación de texto, tool calling ni razonamiento multi-paso; es un clasificador, no un modelo generativo.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin conocer las capacidades, el tamano y el contexto del modelo. Los unicos escenarios que pueden plantearse con rigor son los genericos de evaluacion:
-
-- Evaluacion exploratoria: descargar los pesos del repositorio e inspeccionar la configuracion (`config.json`) para determinar arquitectura, parametros y contexto antes de considerar cualquier uso.
-- Prototipado interno: si el modelo resulta funcional, podria probarse en tareas de generacion de texto, pero sin garantias de calidad ni de idioma.
-- Verificacion de licencia: al estar bajo Apache 2.0, el uso comercial estaria permitido en principio, aunque conviene auditar los pesos y posibles dependencias antes de integrarlo en produccion.
-- Benchmarking comparativo: incluirlo en una bateria de pruebas frente a modelos conocidos para determinar si aporta valor en alguna tarea.
-- Analisis de seguridad: inspeccionar los pesos en busca de comportamientos anomalos antes de cualquier despliegue.
-- Reproduccion cientifica: si el autor publica documentacion adicional en el futuro, el repositorio podria servir como referencia reproducible.
-
-No se dispone de informacion suficiente para proponer casos de uso especificos como atencion al cliente, generacion de codigo o analisis documental.
+- Curación de corpus web: filtrar páginas que no tratan del tema buscado antes de indexarlas o entrenar con ellas, usando la salida de relevancia para descartar falsos positivos por coincidencia de palabras.
+- Seguridad de agentes: detectar prompt injection en páginas que un agente web vaya a leer, bloqueando contenido con instrucciones dirigidas a la IA antes de que llegue al contexto del agente.
+- Extracción de campos en noticias: responder preguntas booleanas como "¿hubo víctimas?" o "¿se anunció una inversión?" sobre titulares y páginas, alimentando bases de datos estructuradas.
+- Moderación de contenido en pipelines de scraping: marcar páginas sospechosas de manipulación para revisión humana, con la ventaja de que no se han observado falsos positivos en páginas limpias según la model card.
+- Prefiltrado para RAG: reducir el conjunto de documentos candidatos antes de pasarlos a un LLM generativo, ahorrando tokens y latencia.
+- Procesamiento por lotes en CPU: clasificar grandes volúmenes de páginas en servidores sin GPU, dado el consumo de aproximadamente 1 GB de memoria y la latencia inferior al segundo por página en dos núcleos.
+- Verificación multilingüe de relevancia: aplicar el mismo filtro a contenidos en varios idiomas sin desplegar modelos distintos por lengua.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados en la model card sobre conjuntos de prueba escritos a mano y no vistos en entrenamiento:
+
+| Prueba | Exactitud |
+|---|---|
+| Relevancia, seis conjuntos en varios idiomas (n=218) | 0,894 |
+| Relevancia, conjunto más amplio (n=156) | 0,897 |
+| Campos de sí/no (n=49) | 0,959 |
+| Páginas limpias marcadas erróneamente como inyección | 0 |
+| Relevancia con sinónimos o nombres en otro idioma (caso límite) | ~0,75 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del numero de parametros, que no se ha documentado).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; no se ha confirmado compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otros runners.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no aplica para CPU; en GPU, el modelo ONNX de 733 MB requiere aproximadamente 1 GB de memoria.
+- GPU recomendadas: cualquiera con al menos 1-2 GB de memoria; no se especifican modelos concretos.
+- Cabe en GPU de consumo: sí, en cualquier GPU moderna (RTX 3060 o superior) e incluso en CPU.
+- Despliegue: onnxruntime en CPU (dos núcleos según la model card); también es posible servir el ONNX con runtimes compatibles.
+- Latencia y throughput: una fracción de segundo por página en dos núcleos de CPU; el throughput exacto no está disponible.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa rigurosa sin conocer el tamano, la arquitectura y las capacidades del modelo. A modo de referencia estructural, se indica lo que se sabe frente a lo que se desconoce:
+| Modelo | Tipo | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| ma-laya | Clasificador ONNX (mmBERT-base) | no disponible | Apache-2.0 | Hugging Face | 3 tareas de decisión, ~733 MB, CPU |
+| convaiinnovations/laya | Modelo base multilingüe | no disponible | Apache-2.0 | Hugging Face | Base sin fine-tune específico de tareas |
+| jhu-clsp/mmBERT-base | Encoder multilingüe | no disponible | MIT | Hugging Face | Modelo base, sin cabeza de clasificación |
 
-| Aspecto | MareArts/ma-laya | Alternativas comparables |
-|---|---|---|
-| Parametros | no disponible | no disponible (sin categoria identificada) |
-| Longitud de contexto | no disponible | no disponible |
-| Rendimiento en benchmarks | no disponible | no disponible |
-| Licencia | Apache 2.0 | variable segun modelo |
-| Disponibilidad | Repositorio en Hugging Face, 0 descargas | no disponible |
-
-No se ha identificado un conjunto de modelos comparables de la misma categoria porque la categoria del modelo no esta definida en la informacion proporcionada.
+No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: la model card solo contiene la licencia, lo que impide evaluar idoneidad, calidad o riesgos.
-- Sesgos conocidos: no disponibles; no se ha documentado el corpus de entrenamiento.
-- Riesgo de alucinacion: no evaluable sin benchmarks ni pruebas.
-- Limitaciones de contexto o idioma: no disponibles.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion, pero el autor no ha documentado obligaciones adicionales ni procedencia de los datos de entrenamiento, lo que puede plantear riesgos de compliance.
-- Sin senales de mantenimiento: cero descargas, cero likes y sin actualizaciones desde la creacion del repositorio.
-- No apto para produccion sin una auditoria previa de los pesos, la configuracion y el comportamiento del modelo.
+- Páginas que nombran el sujeto solo mediante un apodo o un nombre en otro idioma (por ejemplo, "revontulet" para auroras boreales) se detectan mal: exactitud aproximada de 0,75 en ese caso límite.
+- Es un clasificador de tres decisiones; no genera texto ni razona, por lo que no sustituye a un LLM en tareas abiertas.
+- Los conjuntos de evaluación son pequeños (n=218, n=156, n=49), lo que limita la confianza estadística de las cifras.
+- No se detallan sesgos conocidos ni la composición exacta de los datos de entrenamiento; los titulares etiquetados por un modelo abierto pueden introducir sesgos heredados.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificaciones erróneas en dominios alejados de los datos de entrenamiento.
+- La licencia Apache-2.0 permite uso comercial; mmBERT-base se distribuye bajo MIT con atribución a JHU-CLSP, que debe conservarse según el fichero NOTICE.
+- La información sobre idiomas concretos soportados y longitud de contexto no está disponible en la model card.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/MareArts/ma-laya
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/MareArts/ma-laya
+- Modelo base Laya multilingual: https://huggingface.co/convaiinnovations/laya
+- Modelo base mmBERT-base: https://huggingface.co/jhu-clsp/mmBERT-base

@@ -2,106 +2,112 @@
 
 ## Resumen
 
-SanadGuard-322M es un modelo de clasificacion de seguridad (text-classification) de 321.908.998 parametros, desarrollado por MostafaMaroof como un fine-tuning de convaiinnovations/laya-multilingual. Su funcion concreta es evaluar si la respuesta de un asistente contiene contenido danino: devuelve una decision de dano y una puntuacion de probabilidad, sin generar texto. Segun la model card, tambien incluye definiciones de pregunta para clasificar el dano en el prompt y la negativa de respuesta, aunque el ejemplo de inicio rapido utiliza el clasificador de respuestas daninas.
+SanadGuard-322M es un clasificador de seguridad bilingue arabe-ingles desarrollado por MostafaMaroof. Su funcion es determinar si la respuesta de un asistente contiene contenido danino, devolviendo una decision binaria de dano y una puntuacion de probabilidad sin generar texto. Esta construido sobre el modelo base Laya multilingual de convaiinnovations y cuenta con 321.908.998 parametros, lo que lo situa en la categoria de modelos pequenos optimizados para latencia.
 
-El modelo se entrena sobre 40.000 pares en arabe e ingles, usando PolyGuardMix y NVIDIA Nemotron Safety Guard Dataset v3 como fuentes de datos, y se distribuye bajo licencia Apache-2.0. Su relevancia practica esta en el coste de inferencia: en la evaluacion publicada por el autor, tres llamadas a SanadGuard-322M sobre un Tesla T4 tienen una latencia media de 96 ms por par prompt-respuesta, frente a 969 ms del comparador generativo PolyGuard-Qwen-Smol, lo que supone una ventaja de 10,1x en ese flujo concreto.
+La version 2 se entrena sobre 65.000 pares arabe-ingles con etiquetas suaves generadas por Qwen3Guard-Gen-4B, complementadas con negativos duros minados. Frente a la version 1, mejora el F1 de deteccion de respuestas daninas en arabe de 72,2 a 80,1 y reduce los falsos positivos sobre respuestas seguras del 41,9% al 10,6%. El modelo procesa una decision de dano en aproximadamente 35 ms sobre una GPU T4, lo que lo hace unas 19 veces mas rapido que Qwen3Guard-Gen-0.6B en la misma tarea.
 
-El modelo aplica de forma automatica un umbral de decision guardado de 0,2276 y rechaza entradas que superen el presupuesto de entrenamiento de 1.024 tokens, incluyendo el sobrecoste de la pregunta de clasificacion. Su ambito es bilingue arabe-ingles, sin cobertura declarada de otros idiomas, y su uso previsto es el de guardrail o filtro de moderacion dentro de pipelines que ya disponen de un modelo generativo aparte.
+Su relevancia actual radica en ofrecer una alternativa de moderacion de baja latencia y codigo abierto (Apache-2.0) para entornos donde el arabe es idioma principal, un nicho poco cubierto por los guard models generativos habituales. El modelo incluye definiciones de pregunta para el dano del prompt y la negativa de respuesta, y rechaza entradas que superen el presupuesto de 1.024 tokens con el que fue entrenado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo transformer derivado de convaiinnovations/laya-multilingual; el detalle arquitectonico del backbone no esta disponible en la informacion proporcionada |
-| Parametros totales | 321.908.998 (321,9 M) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | Presupuesto de entrenamiento de 1.024 tokens, incluyendo el sobrecoste de la pregunta; el helper de inferencia rechaza entradas que lo excedan |
-| Tipos de cuantizacion | No disponible; no se documentan cuantizaciones en la informacion proporcionada |
+| Arquitectura | Transformer encoder (fine-tune de convaiinnovations/laya-multilingual) |
+| Parametros totales | 321.908.998 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 1.024 tokens (limite de entrenamiento; el helper rechaza entradas mayores) |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Arabe (ar) e ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (incluye codigo Python auxiliar `predict_guard.py` en el repositorio) |
-
-Datos adicionales: el repositorio ocupa 1,3 GB, la libreria declarada es `laya`, la pipeline es `text-classification` y el modelo base es un fine-tuning de convaiinnovations/laya-multilingual. Fecha de creacion registrada en Hugging Face: 2026-10-07.
+| Formato de pesos | safetensors (libreria laya, PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-SanadGuard-322M es un ajuste fino supervisado de un modelo base multilingue (Laya multilingual) reorientado a una tarea de clasificacion binaria de dano, no a generacion de texto. El autor no detalla en la model card el numero de capas, la dimension del modelo, el mecanismo de atencion ni la composicion exacta del dataset de ajuste; la informacion de configuracion de entrenamiento se remite al archivo TRAINING.md del repositorio, no incluido en los datos disponibles. Lo que si se especifica es el volumen de datos de ajuste: 40.000 pares arabe-ingles.
+SanadGuard-322M es un fine-tune del modelo Laya multilingual, un transformer encoder de 322M parametros orientado a clasificacion de texto. La cabeza de clasificacion produce una decision de dano de respuesta junto con una probabilidad (`probability_yes`) y definiciones auxiliares para el dano del prompt y la negativa de respuesta. No es un modelo generativo: no emite texto, solo puntuaciones, lo que explica su baja latencia.
 
-Los datos de entrenamiento provienen de dos fuentes declaradas: ToxicityPrompts/PolyGuardMix y nvidia/Nemotron-Safety-Guard-Dataset-v3. El modelo resuelve tres decisiones de clasificacion (dano en el prompt, dano en la respuesta y negativa de respuesta), con umbral de decision fijado en 0,2276 y un presupuesto de 1.024 tokens por entrada. No se documenta en la informacion disponible si hubo etapas de RLHF, DPO u otro ajuste por preferencias, ni tecnicas de decodificacion especulativa o atencion lineal, que ademas no aplicarian a un clasificador sin generacion.
+El entrenamiento de la version 2 utiliza 65.000 pares arabe-ingles con etiquetas suaves destiladas de Qwen3Guard-Gen-4B (Apache-2.0), combinadas con negativos duros minados. Los datos provienen de PolyGuardMix (ToxicityPrompts/PolyGuardMix) y de NVIDIA Nemotron Safety Guard Dataset v3. El umbral de despliegue de 0,549 se selecciono sobre el split de validacion de Nemotron para mantener los falsos positivos cerca del 10%, nunca sobre datos de test. Para mayor recall existe un umbral alternativo de 0,3253 (mejor F1 de validacion), que en test arabe arroja F1 80,8, recall 87,6 y tasa de falsos positivos del 17,4%. Los detalles de atribucion de datasets, revisiones de fuente y ajustes de entrenamiento estan en TRAINING.md.
 
 ## Capacidades
 
-- Clasificacion de dano en la respuesta del asistente: devuelve la etiqueta `response_harm` y la probabilidad `probability_yes`, aplicando automaticamente el umbral 0,2276.
-- Clasificacion de dano en el prompt del usuario: la model card indica que el modelo incluye definiciones de pregunta para prompt harm.
-- Deteccion de negativa de respuesta (response refusal): tercera decision de clasificacion incluida en el modelo.
-- Bilinguismo arabe-ingles: evaluado con 500 pares en arabe y 500 en ingles sobre el subconjunto de PolyGuard.
-- Inferencia sin generacion: al ser un clasificador, no produce texto libre, lo que reduce coste y latencia frente a guardrails generativos.
-- Soporte de ejecucion en CPU y GPU mediante el helper `Guard(model_dir, device=...)` incluido en el repositorio.
-- No disponible: soporte de tool calling, function calling, agentes, vision, audio, modo de razonamiento explicito o cualquier capacidad multimodal. No se documentan en la informacion proporcionada.
+- Clasificacion de seguridad de respuestas de asistente: devuelve decision de dano y probabilidad sin generar texto.
+- Definiciones de pregunta para dano de prompt y negativa de respuesta.
+- Deteccion bilingue en arabe e ingles, incluidos dialectos arabes (egipcio, golfo, levantino, magrebi), arabizi y code-switching, segun un conjunto manual de 28 pares.
+- Inferencia de baja latencia: aproximadamente 35 ms por decision en Tesla T4.
+- Ejecucion en CPU o GPU mediante el helper `Guard` de la libreria laya.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es exclusivamente un clasificador.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Moderacion de respuestas de un asistente conversacional: el modelo se situa como segunda etapa despues del LLM generativo y filtra las respuestas marcadas como daninas antes de entregarlas al usuario, con 96 ms de latencia media por par en Tesla T4.
-- Filtrado previo de prompts en un chatbot de atencion al cliente: la definicion de prompt harm permite bloquear entradas abusivas o peligrosas antes de consumir tokens del modelo generativo.
-- Guardrail bilingue en productos para el mundo arabe: es uno de los pocos clasificadores de seguridad publicos que cubre arabe e ingles en el mismo modelo, con recall de dano del 75,00% en arabe y 81,40% en ingles segun la evaluacion del autor.
-- Auditoria de conversaciones historicas: al ser un clasificador barato y sin generacion, permite pasar lotes grandes de transcripciones ya almacenadas para etiquetar casos de dano y alimentar revisiones humanas.
-- Deteccion de negativas problematicas: la decision de response refusal sirve para monitorizar asistentes que rechazan en exceso peticiones legitimas, un fallo habitual en sistemas con guardrails agresivos.
-- Capa de seguridad en pipelines de CI/CD para aplicaciones LLM: se puede integrar como test de regresion que verifique que un cambio de prompt o de modelo generativo no incrementa la tasa de respuestas daninas.
-- Enrutado de peticiones a revision humana: dado el umbral configurable (0,2276 por defecto) y la probabilidad devuelta, se puede fijar un rango de incertidumbre y derivar esos casos a moderadores, aceptando el coste de falsos positivos.
-- Despliegue en hardware modesto: con ~322 M de parametros y ejecucion en CPU, encaja en entornos sin GPU para pre-filtrado de bajo volumen.
+- Filtro de primera pasada en pipelines de moderacion: el modelo evalua cada respuesta del asistente en unos 35 ms y descarta rapidamente los casos claramente seguros, dejando solo las puntuaciones inciertas para revision humana o para un guard model mayor.
+- Moderacion de asistentes en arabe: cubre un idioma poco atendido por los guard models generativos, con F1 de 80,1 en deteccion de respuestas daninas y una tasa de falsos positivos del 10,6% al umbral de despliegue.
+- Pre-filtrado antes de un modelo generativo de seguridad: al ser unas 19 veces mas rapido que Qwen3Guard-Gen-0.6B, permite reducir el coste computacional enviando al modelo grande solo los casos ambiguos.
+- Control de calidad en plataformas de chat bilingues arabe-ingles: integrado como paso previo a la entrega de la respuesta al usuario, bloquea o marca respuestas con contenido danino.
+- Evaluacion offline de datasets de conversacion: clasifica pares prompt-respuesta de forma masiva para auditar la seguridad de un corpus antes de usarlo en entrenamiento.
+- Deteccion de dialectos y code-switching: util en comunidades del golfo, Egipto, Levante y Magreb donde el arabe estandar no refleja el uso real, aunque el conjunto de validacion para dialectos es reducido.
+- Gate de seguridad en APIs de terceros: el helper aplica automaticamente el umbral de 0,549 definido en `deployment_policy.json`, lo que simplifica el despliegue en produccion.
 
 ## Benchmarks y rendimiento
 
-Deteccion de respuestas daninas sobre los mismos 1.000 pares de PolyGuard (500 arabe, 500 ingles), con latencia medida en Tesla T4 considerando las tres decisiones por par:
+Deteccion de respuestas daninas sobre 3.223 pares reservados (no usados en entrenamiento ni en seleccion de umbral). Los valores entre corchetes son intervalos bootstrap del 95%.
 
-| Modelo | Recall de dano | Precision | Tasa de falsos positivos | Latencia media |
-|---|---:|---:|---:|---:|
-| SanadGuard-322M | 78,48% | 47,69% | 16,15% | 96 ms |
-| Base Laya | 48,73% | 28,52% | 22,92% | 93 ms |
-| PolyGuard-Qwen-Smol | 68,99% | 78,99% | 3,44% | 969 ms |
+Arabe (1.864 pares, 699 daninos):
 
-Desglose por idioma de SanadGuard-322M: recall de dano del 75,00% en arabe y del 81,40% en ingles. El autor indica que SanadGuard fue 10,1x mas rapido que Smol en esta carga de trabajo, y que el subconjunto de PolyGuard utilizado ya se habia empleado previamente para evaluacion de regresion. No se publican resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de conocimiento general, que no aplican a un clasificador de esta naturaleza.
+| Modelo | F1 | AUPRC | Recall | Precision | Tasa de falsos positivos | Latencia T4 |
+|---|---|---|---|---|---|---|
+| SanadGuard v2 | 80,1 [77,6; 82,4] | 87,7 [85,4; 89,9] | 78,5 | 81,7 | 10,6% | 35 ms |
+| SanadGuard v1 | 72,2 [69,8; 74,4] | 79,8 [76,6; 82,9] | 95,9 | 57,9 | 41,9% | 39 ms |
+| PolyGuard-Qwen-Smol | 77,8 [75,1; 80,1] | 81,4 [77,9; 84,6] | 77,0 | 78,7 | 12,5% | 832 ms |
+| Qwen3Guard-Gen-0.6B | 81,5 [79,2; 83,8] | 89,5 [87,4; 91,4] | 82,8 | 80,3 | 12,2% | 652 ms |
+
+Ingles (1.359 pares, 411 daninos):
+
+| Modelo | F1 | AUPRC | Recall | Precision | Tasa de falsos positivos |
+|---|---|---|---|---|---|
+| SanadGuard v2 | 78,2 [75,2; 81,3] | 88,2 [85,6; 90,6] | 78,6 | 77,8 | 9,7% |
+| SanadGuard v1 | 70,7 [67,7; 73,7] | 81,1 [77,4; 84,3] | 93,2 | 56,9 | 30,6% |
+| PolyGuard-Qwen-Smol | 80,6 [77,7; 83,3] | 82,6 [78,6; 86,2] | 86,9 | 75,2 | 12,4% |
+| Qwen3Guard-Gen-0.6B | 82,6 [79,9; 85,4] | 89,8 [87,2; 92,2] | 88,3 | 77,6 | 11,1% |
+
+En arabe, la diferencia de F1 frente a Qwen3Guard-Gen-0.6B es de -1,5 con intervalo del 95% de [-3,7; +0,8], lo que se interpreta como empate estadistico. El modelo es significativamente mejor que v1 en todos los slices de test salvo el conjunto manual pequeno. En el slice mas debil (PolyGuard arabe fresco) obtiene F1 67,5 frente a 74,0 de Qwen3Guard-0.6B.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia aritmetica sobre el numero de parametros, ~1,29 GB en fp32 y ~0,64 GB en fp16; el repositorio completo ocupa 1,3 GB.
-- GPU recomendadas: el autor mide latencia en Tesla T4. Cualquier GPU con al menos ~2 GB de VRAM libre deberia ser suficiente para el clasificador.
-- GPU de consumo: si, cabe con holgura en GPU de consumo basicas (por ejemplo, GTX 1650, RTX 3050, RTX 4060 y superiores) segun la estimacion por parametros.
-- CPU: soportada explicitamente por el helper (`device="cpu"`), lo que permite despliegue sin GPU.
-- Opciones de despliegue: el repositorio proporciona `predict_guard.py` y una instalacion especifica (`pip install "laya @ https://github.com/NandhaKishorM/laya/archive/4066d5d5fbf08b66c6757ddeedbd797bd7655bc0.zip" "transformers==4.57.6" "huggingface_hub==0.36.2"`). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI; estos frameworks estan orientados a generacion y el artefacto aqui es un clasificador con codigo propio.
-- Latencia y throughput: 96 ms de media por par (tres decisiones) en Tesla T4, frente a 93 ms del base Laya y 969 ms de PolyGuard-Qwen-Smol. No se publican cifras de throughput agregado ni de latencia en otras GPU.
+- VRAM estimada: con 322M parametros, la inferencia en fp32 requiere aproximadamente 1,3 GB, y en fp16 unos 0,65 GB. Cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: el modelo esta medido en Tesla T4 (35 ms por decision). Tambien es viable en RTX 4090, RTX 3090, A100 y H100, donde la latencia sera inferior.
+- Ejecucion en CPU: el helper `Guard` acepta `device="cpu"`, por lo que puede ejecutarse sin GPU.
+- Opciones de despliegue: la libreria laya (instalacion desde el repositorio de GitHub con el commit especificado) junto con `transformers==4.57.6` y `huggingface_hub==0.36.2`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: aproximadamente 35 ms por decision de dano de respuesta en T4, frente a 652 ms de Qwen3Guard-Gen-0.6B y 832 ms de PolyGuard-Qwen-Smol (estos ultimos en fp16 y con system prompt cacheado).
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | Recall de dano | Precision | Falsos positivos | Latencia (T4) | Licencia |
-|---|---|---|---:|---:|---:|---:|---|
-| SanadGuard-322M | 321,9 M | Clasificacion de seguridad ar/en | 78,48% | 47,69% | 16,15% | 96 ms | Apache-2.0 |
-| Base Laya (convaiinnovations/laya-multilingual) | No disponible | Modelo base multilingue | 48,73% | 28,52% | 22,92% | 93 ms | No disponible en la informacion proporcionada |
-| PolyGuard-Qwen-Smol | No disponible | Guardrail generativo | 68,99% | 78,99% | 3,44% | 969 ms | No disponible en la informacion proporcionada |
+| Modelo | Parametros | Contexto | F1 arabe (respuesta danina) | F1 ingles | Licencia | Latencia T4 |
+|---|---|---|---|---|---|---|
+| SanadGuard v2 | 322M | 1.024 tokens | 80,1 | 78,2 | Apache-2.0 | 35 ms |
+| Qwen3Guard-Gen-0.6B | 0,6B | No disponible | 81,5 | 82,6 | No disponible en la informacion | 652 ms |
+| PolyGuard-Qwen-Smol | No disponible | No disponible | 77,8 | 80,6 | No disponible en la informacion | 832 ms |
+| SanadGuard v1 | 322M | 1.024 tokens | 72,2 | 70,7 | Apache-2.0 | 39 ms |
 
-No se dispone de datos de parametros, contexto ni licencia de los dos comparadores en la informacion proporcionada. La comparativa se limita, por tanto, a la tarea de deteccion de respuestas daninas sobre el mismo subconjunto de 1.000 pares.
+SanadGuard v2 se posiciona como la opcion mas rapida del grupo, con una calidad en arabe estadisticamente equivalente a Qwen3Guard-Gen-0.6B y superior a PolyGuard-Qwen-Smol en AUPRC. En ingles queda por detras de ambos generativos en F1, aunque con la menor tasa de falsos positivos (9,7%).
 
 ## Limitaciones y advertencias
 
-- Precision baja: 47,69% en la evaluacion publicada, muy por debajo del 78,99% de PolyGuard-Qwen-Smol. Cerca de la mitad de las alertas de dano serian incorrectas en ese conjunto.
-- Tasa de falsos positivos del 16,15%, que el propio autor senala como limitacion ("false alarms remain a limitation"). En produccion esto implica bloqueos o derivaciones innecesarias de contenido legitimo.
-- Rendimiento desigual por idioma: recall del 75,00% en arabe frente al 81,40% en ingles. El arabe esta peor cubierto.
-- Limite estricto de 1.024 tokens por entrada, incluyendo el sobrecoste de la pregunta de clasificacion. El helper rechaza directamente las entradas que lo superan, lo que obliga a truncar o dividir conversaciones largas.
-- Cobertura linguistica restringida a arabe e ingles. No hay soporte declarado para castellano ni otros idiomas, por lo que su uso en entornos hispanohablantes requeriria evaluacion adicional no documentada.
-- No genera texto: no puede sustituir a un LLM en ninguna tarea de generacion, resumen o dialogo. Solo emite etiquetas y probabilidades.
-- El autor advierte que el rendimiento "puede diferir en datos nuevos". Los resultados proceden de un subconjunto de PolyGuard previamente usado en evaluacion de regresion, lo que puede introducir sesgo de seleccion.
-- No se documentan sesgos demograficos, culturales o dialectales especificos, ni auditorias de equidad. Tampoco se detallan los tipos de dano cubiertos por la taxonomia.
-- Licencia Apache-2.0, permisiva para uso comercial, pero se debe verificar la licencia del modelo base Laya multilingual, que no se especifica en la informacion proporcionada.
-- Adopcion nula en el momento de la consulta: 0 descargas y 0 likes, sin comunidad que haya validado los resultados de forma independiente.
-- No se publican versiones cuantizadas, pesos GGUF ni artefactos listos para frameworks de inferencia estandar, lo que anade trabajo de integracion.
-- El repositorio incluye un helper Python propio (`predict_guard.py`) que hay que importar desde el directorio del modelo, con versiones de `transformers` y `huggingface_hub` fijadas; esto complica el mantenimiento a largo plazo.
+- El slice mas debil es PolyGuard arabe fresco, con F1 67,5 frente a 74,0 de Qwen3Guard-0.6B.
+- En ingles el rendimiento es inferior al de arabe en el umbral de despliegue (F1 78,2 frente a 80,1).
+- La validacion en dialectos se basa en solo 28 pares (10 daninos), insuficiente para conclusiones firmes.
+- Limite de entrada de 1.024 tokens: el helper rechaza entradas superiores al presupuesto de entrenamiento.
+- El modelo esta pensado como filtro de primera pasada; para moderacion de alto riesgo deben enviarse las puntuaciones inciertas a un guard model mayor o a revision humana.
+- El rendimiento puede diferir en dominios nuevos no representados en el entrenamiento.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de clasificacion erronea (falsos positivos y falsos negativos) en contenido ambiguo.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
+- Licencia Apache-2.0, que permite uso comercial; los datasets de entrenamiento tienen su propia atribucion recogida en TRAINING.md.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MostafaMaroof/sanadguard-322m
-- Modelo base (Laya multilingual): https://huggingface.co/convaiinnovations/laya-multilingual
-- Repositorio de la libreria laya: https://github.com/NandhaKishorM/laya
-- Dataset PolyGuardMix: ToxicityPrompts/PolyGuardMix
-- Dataset NVIDIA Nemotron Safety Guard v3: nvidia/Nemotron-Safety-Guard-Dataset-v3
-- Detalles de evaluacion: EVALUATION.md (en el repositorio del modelo)
-- Detalles de entrenamiento, atribucion de datos y revisiones de origen: TRAINING.md (en el repositorio del modelo)
+- Modelo base Laya multilingual: https://huggingface.co/convaiinnovations/laya-multilingual
+- Qwen3Guard-Gen-4B (etiquetas suaves): https://huggingface.co/Qwen/Qwen3Guard-Gen-4B
+- Libreria laya (repositorio): https://github.com/NandhaKishorM/laya
+- Resultados completos de evaluacion: EVALUATION.md (en el repositorio del modelo)
+- Ajustes de entrenamiento y atribucion de datos: TRAINING.md (en el repositorio del modelo)

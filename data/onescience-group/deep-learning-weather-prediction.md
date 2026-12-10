@@ -2,78 +2,95 @@
 
 ## Resumen
 
-DLWP-CS es un modelo de predicción meteorológica global basado en redes neuronales convolucionales sobre una esfera cúbica (cubed-sphere), desarrollado por OneScience-Group. Su objetivo es mitigar las distorsiones geométricas que sufren las rejillas latitud-longitud convencionales cerca de los polos, mejorando así la precisión de los pronósticos a corto plazo. El modelo se inspira en el artículo *Improving Data-Driven Global Weather Prediction Using Deep Convolutional Neural Networks on a Cubed Sphere* (DOI: 10.1029/2020MS002109) y en el código oficial de su autor.
+DLWP-CS (Deep Learning Weather Prediction on Cubed Sphere) es una implementación de referencia en PyTorch de una red neuronal convolucional diseñada para predicción meteorológica global sobre una malla de esfera cúbica (cubed sphere). El paquete publicado por OneScience-Group bajo el identificador `deep-learning-weather-prediction` reproduce la estructura arquitectónica descrita en el artículo de Weyn et al. (2020), "Improving Data-Driven Global Weather Prediction Using Deep Convolutional Neural Networks on a Cubed Sphere", y se distribuye como utilidad de investigación para ciencias de la Tierra.
 
-La implementación publicada en Hugging Face es una prueba estructural (smoke test) independiente, escrita en PyTorch, que reproduce la topología de seis caras de la esfera cúbica, el padding entre caras, las convoluciones, un U-Net simplificado y una activación leaky ReLU con límite superior. No incluye pesos entrenados con datos reales ni reproduce completamente el esquema experimental del artículo; sirve como base para investigación y verificación rápida de la arquitectura.
+El problema que aborda es la distorsión geométrica que sufren las mallas latitud-longitud convencionales en las regiones polares, donde la convergencia de meridianos provoca artefactos en las convoluciones. La esfera cúbica reparte la superficie terrestre en seis caras cuadradas con vecindad bien definida, lo que permite aplicar convoluciones estándar con relleno entre caras (cross-face padding) sin singularidades en los polos.
 
-## Especificaciones técnicas
+Es importante subrayar que esta publicación no es una reproducción del modelo entrenado del artículo ni de su entrenamiento sobre ERA5. La model card del autor lo describe explícitamente como una "smoke implementation" estructural: un esqueleto funcional con U-Net simplificada, convoluciones con relleno entre caras y activación leaky ReLU con tope, pensado para verificar la topología de seis caras y el flujo de entrenamiento e inferencia con datos sintéticos. No incluye pesos entrenados ni artefactos de resultados.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal convolucional sobre esfera cúbica con U-Net simplificado |
+| Arquitectura | CNN sobre esfera cúbica (cubed sphere), U-Net simplificada con relleno entre caras |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo de mezcla de expertos) |
-| Longitud de contexto | no aplica (modelo de predicción meteorológica con pasos temporales de 6 h y 12 h según el paper) |
-| Tipos de cuantizacion | no disponible (formato nativo PyTorch) |
-| Idiomas soportados | en, zh (documentación; el modelo no procesa lenguaje natural) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de predicción meteorológica, no de lenguaje) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en, zh (documentación y model card) |
 | Licencia | GPL-3.0 |
-| Formato de pesos | PyTorch (ficheros .pth, no safetensors) |
+| Formato de pesos | PyTorch `.pth` (checkpoints de entrenamiento); no se distribuyen pesos entrenados |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se basa en una malla de esfera cúbica con seis caras, cada una de tamaño `[6, H, W]` (en la implementación actual `[6, 8, 8]`, mientras que el paper usa `[6, 48, 48]`). Las convoluciones operan sobre esta malla con padding entre caras adyacentes, respetando las conexiones geométricas de la esfera. Se emplea un U-Net simplificado de un solo nivel (el paper usa dos niveles) y una función de activación leaky ReLU con límite superior (capped leaky ReLU). La entrada actual es un tensor de 2 canales sin semántica física, mientras que el paper utiliza 4 variables dinámicas (Z500, Z1000, espesor 300-700 hPa y temperatura a 2 m) más campos auxiliares como radiación solar, máscara tierra-mar y topografía.
+La arquitectura se basa en una U-Net convolucional adaptada a una malla de esfera cúbica. La entrada se organiza como un tensor de forma `[C, 6, H, W]`, donde la dimensión 6 corresponde a las seis caras del cubo. El elemento técnico distintivo es el relleno entre caras (cross-face padding), que gestiona la adyacencia y la orientación (flipping) de las caras vecinas para que las convoluciones mantengan continuidad espacial a través de las aristas del cubo. La activación empleada es una leaky ReLU con tope (capped leaky ReLU), tal como describe el artículo original.
 
-El entrenamiento se realiza con un conjunto de datos sintético determinista generado por `model/dataset.py`, sin necesidad de descargar datos externos. El script `train.py` ejecuta múltiples épocas con validación, ajuste de tasa de aprendizaje y early stopping, usando pérdida MSE. No se ha realizado entrenamiento con datos ERA5 reales en esta versión; el modelo se distribuye sin pesos preentrenados. La inferencia es autorregresiva, generando predicciones paso a paso.
+La implementación publicada entrena con un dataset sintético determinista que genera muestras de forma `[C, 6, H, W]` a partir de un índice, sin semántica física. El bucle de entrenamiento ejecuta múltiples épocas con validación sobre un conjunto sintético independiente, planificación de la tasa de aprendizaje, parada temprana y pérdida MSE de un solo paso. No se implementan las innovaciones del artículo original: ni la U-Net de dos niveles, ni la pérdida combinada sobre dos pasos autorregresivos, ni las entradas auxiliares (radiación solar, máscara tierra-mar, topografía), ni la normalización y desnormalización en unidades físicas. La propia model card reconoce que las métricas RMSE y ACC producidas son solo comprobaciones de conectividad sobre tensores sintéticos.
 
 ## Capacidades
 
-- Predicción meteorológica global a corto plazo (pasos de 6 h y 12 h según el diseño del paper).
-- Manejo de topología de esfera cúbica con seis caras, incluyendo padding y convoluciones entre caras.
-- Implementación de un U-Net simplificado para procesamiento espacial.
-- Entrenamiento e inferencia autorregresiva.
-- Compatibilidad con datos ERA5 (requiere preprocesamiento con Tempest-Remap para la rejilla CS48).
-- Soporte para verificación rápida de la arquitectura con datos sintéticos.
+- Predicción meteorológica global sobre malla de esfera cúbica: la arquitectura está diseñada para pronóstico determinista a corto plazo (pasos de 6 y 12 horas en el artículo original).
+- Verificación de topología de seis caras: utilidad para validar adyacencia, orientación y flipping entre caras del cubo.
+- Entrenamiento e inferencia autorregresiva: el flujo `train.py -> inference.py -> result.py` permite ejecutar ciclos completos con datos sintéticos.
+- Soporte de reanudación de entrenamiento mediante `--resume` sobre checkpoints `latest.pth`.
+- Interfaz prevista con ERA5 mediante remapeo offline con Tempest-Remap (no implementada en esta versión).
+- Documentación bilingüe en inglés y chino.
+- No dispone de tool calling, capacidades de agente, razonamiento multi-paso, visión, audio ni generación de texto: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Investigación en arquitecturas de predicción meteorológica: permite estudiar el comportamiento de convoluciones sobre esfera cúbica, validar la conectividad entre caras y probar variantes de U-Net sin necesidad de datos reales.
-- Verificación local rápida: el script de entrenamiento con datos falsos permite comprobar el flujo completo (forward/backward, pérdida, checkpoints) en minutos, incluso en CPU.
-- Base para desarrollo de modelos operativos: la estructura puede extenderse para incorporar variables ERA5 reales, campos auxiliares y el esquema de entrenamiento de dos pasos descrito en el paper.
-- Educación y formación: útil para aprender sobre redes neuronales aplicadas a ciencias de la Tierra, específicamente en el dominio de la esfera cúbica.
-- Pruebas de integración en pipelines de datos meteorológicos: la salida en formato `.pt` y los scripts de evaluación facilitan la conexión con otros módulos de análisis.
-- Evaluación de métricas de calidad: aunque las métricas actuales (RMSE, ACC) son solo comprobaciones de conectividad, el código proporciona una base para implementar métricas con significado físico (ponderación por latitud, anomalías climatológicas).
+- Investigación sobre arquitecturas de esfera cúbica: permite comprobar experimentalmente la implementación de relleno entre caras, la gestión de vecindad y el flipping antes de portar el diseño a un modelo completo.
+- Verificación rápida local en CPU: el flujo de entrenamiento e inferencia con datos sintéticos se ejecuta en CPU con la configuración mínima, útil para validar entornos antes de escalar a GPU.
+- Prueba de integración en pipelines de AI4S: sirve como banco de pruebas para la plataforma OneScience y su entorno `onescience[earth-gpu]` o `onescience[earth-dcu]` antes de abordar experimentos con datos reales.
+- Desarrollo de un pipeline ERA5 completo: el esqueleto sirve de base para añadir la implementación del dataset ERA5, el remapeo CS48, las cuatro variables dinámicas (Z500, Z1000, espesor geopotencial 300–700 hPa y temperatura a 2 m) y las estadísticas de normalización.
+- Docencia y formación: útil para explicar cómo se construye una U-Net sobre una malla no cartesiana y por qué la esfera cúbica evita los artefactos polares de las mallas latitud-longitud.
+- Reproducción incremental del artículo: punto de partida para incorporar la U-Net de dos niveles y la pérdida combinada de dos pasos autorregresivos que sí emplea el trabajo original.
+- Validación de métricas: entorno controlado para implementar y depurar RMSE ponderado por latitud y ACC con anomalía climatológica diaria antes de aplicarlos a predicciones reales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que las métricas RMSE y ACC calculadas en el script `result.py` son solo comprobaciones de conectividad sobre tensores sintéticos y no aplican desnormalización, ponderación por área latitudinal, mapeo inverso de la esfera cúbica ni cálculo de anomalías diarias climatológicas. Por tanto, no hay datos de rendimiento comparables con otros modelos de predicción meteorológica.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que las métricas `rmse` y `spatial_acc` generadas por `result.py` son comprobaciones de conectividad sobre tensores sintéticos y no aplican desnormalización, promedio ponderado por latitud, mapeo inverso de esfera cúbica ni anomalía climatológica, por lo que no son comparables con los resultados del artículo.
 
 ## Requisitos de hardware
 
-- CPU: suficiente para ejecutar la configuración mínima (entrenamiento con datos sintéticos de tamaño `[6,8,8]`).
-- GPU: recomendada para entrenamiento con datos reales (ERA5) y para la rejilla CS48 del paper.
-- No se especifican modelos concretos de GPU ni VRAM estimada.
-- Opciones de despliegue: scripts locales de PyTorch (`train.py`, `inference.py`, `result.py`); no se menciona compatibilidad con vLLM, llama.cpp u otros motores de inferencia (no es un modelo de lenguaje).
+- CPU: suficiente para ejecutar la configuración mínima actual (entrenamiento e inferencia con datos sintéticos de forma `[C, 6, 8, 8]`).
+- GPU: recomendada para entrenamiento con datos reales; la model card no especifica modelos concretos ni VRAM mínima.
+- VRAM estimada: no disponible; al no publicarse el número de parámetros ni pesos entrenados, no puede calcularse.
+- Cabe en GPU de consumo: no disponible como dato verificado; el tamaño reducido del esqueleto sugiere que la configuración de prueba actual sí cabría, pero no hay cifras oficiales.
+- Opciones de despliegue: scripts propios `scripts/train.py`, `scripts/inference.py` y `scripts/result.py`; entorno conda con Python 3.11 y el paquete `onescience[earth-gpu]` o `onescience[earth-dcu]` desde el mirror de OneScience. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes para una comparativa cuantitativa con otros modelos de predicción meteorológica basados en deep learning (como FourCastNet, Pangu-Weather o GraphCast). La implementación actual es una versión reducida del DLWP-CS original del paper, sin entrenamiento real. Se recomienda consultar el artículo original para conocer el rendimiento del modelo completo frente a otras arquitecturas.
+| Modelo | Enfoque | Malla | Pesos entrenados | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DLWP-CS (esta publicación) | CNN U-Net simplificada | Esfera cúbica `[6, H, W]` | No | GPL-3.0 | Hugging Face, esqueleto funcional |
+| DLWP-CS original (Weyn et al., 2020) | U-Net de dos niveles, dos pasos autorregresivos | Esfera cúbica CS48 | Sí (código oficial) | Según repositorio original | GitHub `jweyn/DLWP-CS` |
+| FourCastNet | Transformer con atención espectral | Malla latitud-longitud de alta resolución | Sí | No disponible en la información proporcionada | No disponible |
+| Pangu-Weather | Transformer 3D con jerarquía de presión | Malla latitud-longitud 3D | Sí | No disponible en la información proporcionada | No disponible |
+
+La comparación con FourCastNet y Pangu-Weather se incluye por categoría de tarea (predicción meteorológica global basada en aprendizaje profundo); los datos concretos de parámetros, contexto y rendimiento de esos modelos no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una implementación de prueba estructural, no una reproducción fiel del paper ni un modelo operativo.
-- No incluye pesos preentrenados; el entrenamiento con datos sintéticos no produce un modelo útil para predicción real.
-- Las métricas RMSE y ACC generadas no tienen significado físico.
-- La entrada actual (2 canales) no representa variables meteorológicas reales.
-- No se ha implementado el esquema de entrenamiento de dos pasos autorregresivos descrito en el paper.
-- Para uso con datos ERA5 reales se requiere implementar el dataset, el remapeo CS48, las variables dinámicas y los campos auxiliares.
-- Licencia GPL-3.0: cualquier uso comercial o distribución debe cumplir con los términos de la licencia.
-- No hay garantía de soporte o mantenimiento por parte del autor.
+- No es un modelo entrenado: se distribuye sin pesos ni artefactos de resultados; la model card lo califica de implementación de humo estructural.
+- No reproduce la arquitectura experimental del artículo: falta la U-Net de dos niveles, la pérdida combinada de dos pasos y las entradas auxiliares (radiación solar, máscara tierra-mar, topografía).
+- Los datos de entrenamiento son sintéticos y deterministas, sin semántica física ni continuidad temporal; no representan una serie meteorológica real.
+- Las métricas RMSE y ACC generadas no son válidas científicamente: no aplican desnormalización, ponderación por latitud ni anomalía climatológica.
+- La malla de prueba es `[6, 8, 8]` frente a la `[6, 48, 48]` del artículo, por lo que no se ejercitan los regímenes de resolución reales.
+- La entrada real requiere ERA5 con variables Z500, Z1000, espesor geopotencial 300–700 hPa y temperatura a 2 m, además de pesos de remapeo Tempest-Remap, ninguno incluido.
+- Licencia GPL-3.0: impone obligaciones de copyleft sobre obras derivadas, lo que condiciona su integración en productos propietarios.
+- Idiomas de documentación limitados a inglés y chino; no hay documentación en castellano.
+- Sin benchmarks publicados: no es posible evaluar su calidad predictiva frente a alternativas.
+- Riesgo de interpretación errónea: al conservar el nombre y la forma de la esfera cúbica, puede confundirse con el modelo del artículo, cuando su alcance es únicamente estructural.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/OneScience-Group/deep-learning-weather-prediction
-- Paper original: https://doi.org/10.1029/2020MS002109
-- Código oficial (referencia): https://github.com/jweyn/DLWP-CS
-- Repositorio OneScience (GitHub): https://github.com/onescience-ai/OneScience
-- Repositorio OneScience (Gitee): https://gitee.com/onescience-ai/onescience
+- Artículo original (DOI): https://doi.org/10.1029/2020MS002109
+- Código oficial DLWP-CS: https://github.com/jweyn/DLWP-CS
+- Repositorio OneScience en GitHub: https://github.com/onescience-ai/OneScience
+- Repositorio de skills OneScience en GitHub: https://github.com/onescience-ai/oneskills
+- Repositorio OneScience en Gitee: https://gitee.com/onescience-ai/onescience
+- Repositorio de skills OneScience en Gitee: https://gitee.com/onescience-ai/oneskills
+- Entorno OneCode (experiencia interactiva): https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home

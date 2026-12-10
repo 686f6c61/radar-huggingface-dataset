@@ -2,101 +2,102 @@
 
 ## Resumen
 
-Muse-Spark-Open-816B-A42B-lecore-mlx es una cuantizacion mixta de precision (2/3/4 bits) en formato MLX del modelo Muse Spark Open 816B-A42B, un transformer Mixture-of-Experts de 816 mil millones de parametros totales y 42 mil millones activos por token, desarrollado originalmente por Meta. La version publicada por el usuario staccs aplica la tecnica leCore: un analisis de sensibilidad KL exacto sobre el modelo en precision completa que prueba cada tensor a 2, 3 y 4 bits, mide su efecto sobre los logits finales y resuelve una asignacion tipo knapsack bajo un presupuesto de tamano de 260 GB.
+Muse-Spark-Open-816B-A42B-lecore-mlx es una cuantizacion mixta de precision del modelo base Muse-Spark-Open-816B-A42B, un transformer MoE de 816 mil millones de parametros totales con 42 mil millones activos, publicado por meta-models. Esta version la distribuye el usuario staccs bajo el paraguas de su flota QwenCoin y la herramienta TensorFold, aplicando un esquema de cuantizacion por tensor denominado leCore sobre la torre de texto del modelo original. El resultado ocupa 260,3 GB, un 5,9x menos que el BF16 original (1531 GB), con una media de 2,54 bits por peso almacenado.
 
-El resultado comprime los 1531 GB del modelo BF16 original hasta 260,3 GB, un factor de 5,9x, con un promedio de 2,54 bits por peso. Es relevante porque demuestra que es posible reducir un modelo de escala frontera a un tamano manejable en hardware de estacion de trabajo de gama alta (Mac Studio de 512 GB o configuraciones multi-GPU MLX) manteniendo un 88,2% en MMLU frente al 94,7% del original, a costa de un aumento de perplejidad del 74% en WikiText-2.
+El interes tecnico esta en el metodo de asignacion de bits: un pase de sensibilidad KL exacto sobre el modelo en precision completa, probando cada tensor a 2, 3 y 4 bits y midiendo su efecto en los logits finales, seguido de una asignacion tipo mochila (knapsack) a un presupuesto de tamano de 260 GB. El histograma resultante es de 204 tensores a 2 bits, 162 a 3 bits y 192 a 4 bits, con embeddings a 4 bits, LM head a 6 bits y routers y normalizaciones en BF16. No incluye las torres de vision ni audio.
 
-La ficha cubre exclusivamente la torre de texto: las torres de vision y audio no estan incluidas. El modelo se distribuye bajo la Muse Model License de Meta y requiere cumplir su politica de uso y mostrar el aviso "Built with Muse Spark Open" en cualquier producto derivado.
+La relevancia practica es limitada pero concreta: permite ejecutar un modelo de 816B en una sola maquina Apple Silicon de clase 512 GB o en un despliegue MLX multi-GPU, algo imposible con el BF16 original. El coste es una degradacion medible de calidad: la perplejidad en WikiText-2 sube de 2,956 a 5,149 (+74,2%) y la precision MMLU 5-shot cae de 94,7% a 88,2% en un subconjunto de 228 preguntas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (implementacion MLX `muse_spark`) |
-| Parametros totales | 819.990.552.064 (aproximadamente 820B) |
-| Parametros activos | 42B por token |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Mixta 2/3/4 bits (MLX affine, group size 64); embeddings 4 bits, LM head 6 bits, routers y norms en BF16 |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Muse Model License (Muse Spark Open, Copyright 2026 Meta Platforms) |
-| Formato de pesos | safetensors (33 shards, 260,26 GB) |
-| Bits medios por peso | 2,54 bits (global); 2,02 bits en pesos lineales/expertos cuantizados |
-| Histograma de tensores | 2 bits: 204, 3 bits: 162, 4 bits: 192 |
-| Tamano del repo | 263,3 GB |
-| Libreria | mlx-lm 0.32.1, mlx 0.32.4 |
-| Descargas | 382 |
+| Arquitectura | Transformer MoE (mixture-of-experts) con atencion lineal, implementacion MLX (`muse_spark.py`) |
+| Parametros totales | 819.990.552.064 (816B) |
+| Parametros activos | 42B (A42B) |
+| Longitud de contexto | no disponible (la model card usa ventanas de evaluacion de 512 tokens y cita KV a 8.192 tokens, pero no declara la ventana maxima) |
+| Tipos de cuantizacion | MLX 4-bit affine mixta: 2/3/4 bits por tensor, group size 64; media 2,02 bits en pesos lineales/expertos y 2,54 bits por peso almacenado global |
+| Idiomas soportados | en |
+| Licencia | Muse Model License (otra, con Usage Policy como Exhibit A) |
+| Formato de pesos | safetensors (33 shards, 260,26 GB), libreria MLX |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer Mixture-of-Experts con 816B parametros totales y 42B activos por token, lo que implica un ratio de activacion de aproximadamente el 5% del total. La cuantizacion leCore opera tensor a tensor: ejecuta una pasada de sensibilidad KL exacta sobre el modelo en precision completa probando cada tensor a 2, 3 y 4 bits, mide el impacto en los logits finales y resuelve una asignacion knapsack que minimiza la degradacion bajo un presupuesto de 260 GB. El suelo practico para este group size es de aproximadamente 257 GB con todo a 2 bits, por lo que el objetivo de 260 GB opera cerca del limite.
+El modelo base es un transformer con mezcla de expertos de 816B totales y 42B activos, con atencion lineal en parte de sus capas, segun se deduce del propio repositorio (que menciona "linear-attention state" en el calculo de memoria). Esta version es exclusivamente la torre de texto: las torres de vision y audio del modelo original no estan incluidas. La implementacion en MLX vive en un fichero `muse_spark.py` de 11,7 KB que debe copiarse manualmente en `mlx_lm/models/`, porque mlx-lm no incluye aun la arquitectura `muse_spark`.
 
-Los pesos cuantizados son bit-identicos a los que produce el cuantizador nativo de MLX. El repo incluye un fichero `muse_spark.py` (11,7 KB) con la implementacion MLX que debe copiarse manualmente a `mlx_lm/models/` porque mlx-lm todavia no incluye la arquitectura `muse_spark`. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo original.
+El proceso de cuantizacion, denominado leCore, consiste en un pase de sensibilidad KL exacto sobre el modelo en precision completa: cada tensor se prueba a 2, 3 y 4 bits y se mide el efecto sobre los logits finales, tras lo cual una asignacion tipo knapsack distribuye el presupuesto de bits hasta un objetivo de 260 GB. La model card indica que ese tamano esta cerca del suelo para este group size, ya que un modelo todo a 2 bits ocuparia unos 257 GB. No se detallan en la informacion disponible los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF/DPO), ni innovaciones de decodificacion o atencion mas alla de la mencion a atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en ingles.
-- Razonamiento y conocimiento general (MMLU 5-shot del 88,2% en el subset evaluado).
-- Generacion de codigo (perplejidad de 2,726 en Python stdlib frente a 1,635 del BF16).
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
-- Capacidades multimodales: no incluidas en esta cuantizacion (solo torre de texto).
-- Capacidades multilingues: limitadas al ingles segun la model card.
+- Generacion de texto y conversacion multi-turno (pipeline `text-generation`, tag `conversational`).
+- Razonamiento y conocimiento general, evidenciado por la evaluacion MMLU 5-shot sobre las 57 materias.
+- Generacion de codigo, con perplejidad medida sobre codigo de la libreria estandar de Python.
+- Capacidades multilingues: solo ingles declarado; el resto de idiomas no esta soportado oficialmente.
+- Tool calling / function calling: no confirmado en la informacion disponible.
+- Razonamiento agente multi-paso: no confirmado; la model card lista los benchmarks agenticos como no medidos.
+- Vision y audio: no incluidas en esta cuantizacion (solo torre de texto).
 - Modo thinking: no disponible en la informacion proporcionada.
+- Ejecucion en MLX sobre Apple Silicon mediante `mlx-lm` 0.32.1 y `mlx` 0.32.4, previa copia manual del fichero de implementacion.
 
 ## Casos de uso
 
-- Despliegue local de un modelo de escala frontera en estacion de trabajo: en un Mac Studio de 512 GB de memoria unificada se puede cargar el modelo completo (260 GB de pesos mas KV cache) y ejecutar inferencia sin conexion, algo inviable con el BF16 de 1531 GB.
-- Investigacion sobre cuantizacion extrema: el repo sirve como referencia reproducible para estudiar el trade-off entre bits por peso y degradacion de perplejidad, con mediciones pareadas BF16 frente a leCore sobre los mismos tokens.
-- Generacion de codigo asistida en entornos con requisitos de privacidad: al ejecutarse localmente, el codigo no sale de la maquina; la perplejidad en Python stdlib de 2,726 sigue siendo competitiva para autocompletado y generacion de funciones.
-- Evaluacion comparativa de tecnicas de cuantizacion: util para contrastar leCore (sensibilidad KL por tensor) frente a cuantizacion uniforme o NVFP4, aunque el autor no publico una linea base uniforme.
-- Prototipado de asistentes conversacionales en ingles: el modelo conserva el 88,2% de MMLU del original, suficiente para tareas de pregunta-respuesta y resumen en un entorno controlado.
-- Servicio de inferencia con API compatible OpenAI: la model card documenta `vllm serve` sobre los safetensors y un endpoint `/v1` mediante el runner de qwencoin, lo que permite integrar el modelo en pipelines existentes.
+- Investigacion de cuantizacion extrema: sirve como referencia reproducible para estudiar el compromiso tamano-calidad de esquemas mixtos por tensor frente a cuantizacion uniforme, con deltas de perplejidad y MMLU publicados y medidos sobre los mismos tokens.
+- Despliegue en estaciones Apple Silicon de gran memoria: un Mac Studio de clase 512 GB puede alojar los 260 GB de pesos mas la cache KV, permitiendo servir un MoE de 816B en local sin cluster de GPUs.
+- Evaluacion comparativa de tecnicas de compresion: el par BF16 vs leCore sobre WikiText-2 y codigo Python permite contrastar metodos alternativos (NVFP4, cuantizacion uniforme) bajo la misma tuberia de evaluacion.
+- Generacion de codigo en ingles en entornos aislados: con perplejidad de 2,726 sobre codigo de la stdlib y licencia restrictiva, encaja en prototipado interno o analisis offline, no en servicios publicos sin revision legal.
+- Experimentacion con arquitecturas MoE y atencion lineal en MLX: el fichero `muse_spark.py` y los PRs abiertos de TensorFold permiten probar loaders alternativos (ROCm, MPS) sobre pesos reales.
+- Docencia y formacion tecnica: permite mostrar en una sola maquina el funcionamiento interno de un MoE de gran escala, incluidos routers y normalizaciones en BF16 frente a expertos cuantizados.
+- Benchmarking de infraestructura de memoria unificada: util para medir throughput y latencia de MLX con pesos de 260 GB y cuantizacion mixta, aunque la model card no publica cifras de rendimiento.
 
 ## Benchmarks y rendimiento
 
-| Metrica | BF16 original | leCore 260 GB | Delta |
+| Metrica | BF16 original | leCore 260 GB | Variacion |
 |---|---|---|---|
-| Perplejidad WikiText-2 test (32704 tokens, ventanas de 512) | 2,956 | 5,149 | +74,2% |
-| Perplejidad codigo Python stdlib (8176 tokens) | 1,635 | 2,726 | +66,7% |
-| MMLU accuracy (5-shot, 228 preguntas, 57 materias) | 94,7% | 88,2% | -6,5 puntos |
+| Perplejidad WikiText-2 test (32.704 tokens, ventanas de 512) | 2,956 | 5,149 | +74,2% |
+| Perplejidad codigo stdlib Python (8.176 tokens) | 1,635 | 2,726 | +66,7% |
+| MMLU accuracy (5-shot, 228 preguntas, 4 por materia, 57 materias) | 94,7% | 88,2% | -6,5 puntos |
 
-El autor advierte que el subset de MMLU es pequeno (228 preguntas, ruido de muestreo de aproximadamente ±2-3 puntos) y que las perplejidades se miden en ventanas cortas de 512 tokens, por lo que no son comparables con cifras publicadas de otros modelos. No se midieron MMLU completo, GSM8K, contexto largo, multimodal ni benchmarks de agentes o tool use.
+La model card advierte que el subconjunto MMLU es pequeno (228 preguntas, ruido de muestreo de ±2-3 puntos) y debe tratarse como comprobacion de sanidad, no como benchmark completo. No se midieron MMLU completo, GSM8K, contexto largo, multimodal, agentico ni una linea base de cuantizacion uniforme. Las perplejidades usan ventanas cortas de 512 tokens, por lo que no son comparables con cifras publicadas de otros modelos; la parte significativa es el delta BF16 frente a leCore.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 273 GB o mas solo para pesos, mas KV cache; el autor recomienda 512 GB de clase Mac Studio o configuracion multi-GPU MLX.
-- No cabe en una maquina de 128 GB ni de 192 GB.
-- GPU recomendadas: configuraciones Apple Silicon de memoria unificada alta (Mac Studio de 512 GB) o multi-GPU con MLX; no se documentan resultados en A100/H100.
-- No hay soporte GGUF: llama.cpp no implementa la arquitectura `muse_spark`, por lo que no es posible ejecutarlo en GPU de consumo de 24 GB como la RTX 4090.
-- Opciones de despliegue: MLX (mlx-lm 0.32.1 con `muse_spark.py` copiado a `mlx_lm/models/`), vLLM sobre safetensors, SGLang y Transformers segun la tabla del autor; runner `uvx qwencoin run` con endpoint compatible OpenAI.
+- Memoria: los pesos solos ocupan 260 GB; la model card estima unos 273+ GB de memoria unificada o de GPU, mas cache KV. Con KV fp16 a 8.192 tokens se anaden 0,50 GiB (sin contar el estado de atencion lineal).
+- No cabe en una maquina de 128 GB ni de 192 GB. Se necesita una estacion de clase Mac Studio de 512 GB o un despliegue MLX multi-GPU.
+- La tabla de ajuste del repositorio marca "no" para 24 GB, 36 GB y 128 GB Strix Halo (con su pool HIP medido de 107,87 GiB).
+- GPU: no hay soporte CUDA confirmado; el motor es MLX sobre Apple Silicon. TensorFold con ROCm, MLX y MPS esta en PRs abiertos y, segun la model card, todavia no se ha generado ningun token desde ningun checkpoint con esos loaders.
+- Despliegue: `mlx-lm` 0.32.1 con `mlx` 0.32.4, copiando `muse_spark.py` a `mlx_lm/models/`. No hay GGUF porque llama.cpp no implementa la arquitectura `muse_spark`; tampoco se mencionan vLLM, TGI ni Ollama.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / tamano | Licencia |
-|---|---|---|---|---|
-| Muse-Spark-Open-816B-A42B (BF16) | 816B totales / 42B activos | no disponible | BF16, 1531 GB | Muse Model License |
-| Muse-Spark-Open-816B-A42B NVFP4 | 816B totales / 42B activos | no disponible | NVFP4, 496 GB | Muse Model License |
-| Muse-Spark-Open-816B-A42B-lecore-mlx | 816B totales / 42B activos | no disponible | MLX mixto 2/3/4 bits, 260,3 GB | Muse Model License |
+| Modelo | Parametros | Contexto | Formato / tamano | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Muse-Spark-Open-816B-A42B (BF16) | 816B totales / 42B activos | no disponible | safetensors, 1531 GB | Muse Model License | Hugging Face (meta-models) |
+| Muse-Spark-Open-816B-A42B NVFP4 | 816B totales / 42B activos | no disponible | NVFP4, 496 GB | Muse Model License | publicada segun la model card |
+| Muse-Spark-Open-816B-A42B-lecore-mlx (esta ficha) | 816B totales / 42B activos | no disponible | safetensors MLX mixto 2/3/4 bits, 260,3 GB | Muse Model License | Hugging Face (staccs) |
+| Otros modelos de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de informacion sobre modelos de otros desarrolladores comparables en tamano o tarea dentro de la documentacion proporcionada.
+La unica comparativa con datos medidos es interna a la familia: frente al BF16, esta version es 5,9x mas pequena y pierde 6,5 puntos de MMLU en el subconjunto evaluado; frente al NVFP4 (496 GB) es 1,9x mas pequena, pero no se han publicado metricas del NVFP4 en la informacion disponible para comparar calidad.
 
 ## Limitaciones y advertencias
 
-- Degradacion medible de calidad: perplejidad +74,2% en WikiText-2 y +66,7% en codigo, con perdida de 6,5 puntos en el subset de MMLU.
-- Solo torre de texto: vision y audio no estan incluidos en esta cuantizacion.
-- Solo ingles segun la model card; no se documenta soporte multilingue.
-- Requiere copiar manualmente `muse_spark.py` a `mlx_lm/models/`; sin ese paso mlx-lm no carga la arquitectura.
-- Sin soporte GGUF ni llama.cpp, lo que excluye GPU de consumo y limita el despliegue a hardware de memoria unificada alta o multi-GPU MLX.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible, pero la degradacion de perplejidad sugiere mayor probabilidad de errores que el BF16.
-- Restricciones de licencia: obligacion de cumplir la Usage Policy, mostrar "Built with Muse Spark Open" en productos y documentacion, y notificar a Meta y firmar acuerdo separado si el proveedor de Model-as-a-Service supera 20 millones de USD de ingresos brutos en 12 meses.
-- El modelo incluye circuitos Qwencoin `SHA-256` y `QWork/1` residentes en pesos, cuyo proposito y efectos sobre el comportamiento no se detallan en la informacion proporcionada.
-- El subset de evaluacion es demasiado pequeno para conclusiones firmes; no hay mediciones de contexto largo, agentes ni tool use.
+- Degradacion de calidad medible: perplejidad +74,2% en WikiText-2 y +66,7% en codigo Python; MMLU cae 6,5 puntos. No es un sustituto directo del BF16 en tareas sensibles a precision.
+- Evaluacion incompleta: sin MMLU completo, GSM8K, contexto largo, multimodal ni agentico; el subconjunto MMLU de 228 preguntas tiene ruido de ±2-3 puntos.
+- Solo ingles declarado; no hay soporte oficial de otros idiomas.
+- Solo torre de texto: sin vision ni audio.
+- Requiere copiar manualmente `muse_spark.py` en `mlx_lm/models/`; no funciona con mlx-lm estandar sin ese paso.
+- Sin GGUF ni soporte llama.cpp; los loaders TensorFold para ROCm/MPS estan en PRs abiertos y no han generado tokens, segun la propia model card.
+- Licencia Muse Model License con Usage Policy como Exhibit A: obliga a cumplir la politica de uso y a mostrar de forma prominente "Built with Muse Spark Open" en todas las copias y derivados. Revisar el texto completo antes de cualquier uso comercial.
+- El repositorio incluye un fichero `model-qwencoin-circuits.safetensors` sin manifiesto que lo cubra y el modo circuits figura como "pending bake"; tratar ese artefacto con cautela.
+- Riesgo de alucinacion y sesgos del modelo base: no documentados en la informacion disponible; la cuantizacion agresiva puede amplificarlos.
+- La model card no publica latencia ni throughput, por lo que no se puede garantizar un rendimiento de produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/staccs/Muse-Spark-Open-816B-A42B-lecore-mlx
+- Repositorio Hugging Face: https://huggingface.co/staccs/Muse-Spark-Open-816B-A42B-lecore-mlx
 - Modelo base: https://huggingface.co/meta-models/Muse-Spark-Open-816B-A42B
-- Chat en navegador: https://aichat.fyi/?model=staccs/Muse-Spark-Open-816B-A42B-lecore-mlx
-- Plugin Buzz: https://aichat.fyi/buzz?model=staccs/Muse-Spark-Open-816B-A42B-lecore-mlx
-- Script de arranque: https://aichat.fyi/run.sh
+- Motor TensorFold: https://github.com/staccDOTsol/TensorFold
+- PR TensorFold #4: https://github.com/staccDOTsol/TensorFold/pull/4
+- PR TensorFold #5: https://github.com/staccDOTsol/TensorFold/pull/5
+- PR TensorFold #6: https://github.com/staccDOTsol/TensorFold/pull/6
+- Licencia (LICENSE.md en el repositorio) y Usage Policy (USE_POLICY.md en el repositorio)

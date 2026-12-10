@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "achenred24/RiskAwareLoRA",
+  "slug": "achenred24-riskawarelora",
+  "author": "achenred24",
+  "url": "https://huggingface.co/achenred24/RiskAwareLoRA",
+  "created_at": "2026-12-10T00:19:22.000Z",
+  "updated_at": "2026-12-10T00:33:07.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "synthetic-data",
+    "preference-learning",
+    "text-generation",
+    "conversational",
+    "en",
+    "base_model:Qwen/Qwen2.5-14B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-14B-Instruct",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 617905519,
+  "storage_human": "618 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-14B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

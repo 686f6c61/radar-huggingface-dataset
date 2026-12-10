@@ -2,132 +2,112 @@
 
 ## Resumen
 
-SelfJev-4B (merged) es un modelo de decisión estructurada desarrollado por el usuario Jwuthrich, publicado en Hugging Face como un checkpoint fusionado de aproximadamente 4,66 mil millones de parámetros. No es un modelo generativo al uso: en lugar de producir texto token a token, recibe un documento y un conjunto de preguntas con opciones candidatas, y devuelve probabilidades sobre esas opciones (sí/no, selección única, puntuación ordenada o selección múltiple). Está construido sobre el backbone Qwen/Qwen3.5-4B mediante un ajuste fino tipo LoRA que ya viene fusionado en los pesos, por lo que no requiere descargar el modelo base ni el adaptador por separado.
+SelfJev-4B es un modelo de decisión estructurada construido sobre el backbone Qwen3.5-4B y publicado por el desarrollador Jwuthrich. Su propósito no es la generación libre de texto, sino responder preguntas cerradas sobre un documento y un conjunto de opciones proporcionadas por el usuario, devolviendo probabilidades calibradas para cada opción. Esto lo orienta a tareas de enrutamiento, verificación, moderación y clasificación con salida probabilística.
 
-El repositorio contiene el checkpoint completo (unos 9,3 GB de pesos), el tokenizador y la configuración, y conserva el layout original del checkpoint, incluidas las capas de visión de Qwen3.5 sin modificar. Sin embargo, SelfJev está entrenado y evaluado exclusivamente para texto. El motor por defecto comparte el cálculo del documento entre todas las preguntas y puntúa directamente los candidatos, sin decodificación autoregresiva, lo que reduce la latencia frente a un LLM equivalente. Se distribuye con un SDK de Python y una API HTTP (TreeServer) para integrarlo en pipelines de enrutamiento, verificación y moderación.
+El repositorio contiene el checkpoint fusionado completo (aproximadamente 9,3 GB de pesos), con el adaptador LoRA de SelfJev ya incorporado en los pesos de Qwen3.5-4B, de modo que no requiere descargar una base ni un adaptador por separado. Conserva la disposición original del checkpoint, incluidas las capas de visión sin modificar, aunque el entrenamiento y la evaluación de SelfJev se centran en texto.
 
-La relevancia actual del modelo radica en su enfoque: ofrece una alternativa autoalojada y de tamaño reducido a servicios propietarios de "decisiones tipadas" como Jev (TypeSafe AI), con resultados reportados del 95,7% en decisiones de texto (1.991 preguntas) y 83,4% en tareas de fuentes públicas (3.300 preguntas). El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y no se ha publicado su licencia ni los idiomas soportados.
+La relevancia del modelo radica en su enfoque de inferencia: en lugar de generar una respuesta token a token, su motor por defecto comparte el cómputo del documento entre las distintas preguntas y puntúa directamente los candidatos. El autor reporta resultados de referencia obtenidos con el motor TreeServer sobre el adaptador de origen, no sobre esta versión fusionada, que solo ha superado comprobaciones de integridad de tensores y dos pruebas sintéticas en GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (backbone Qwen3.5-4B; pesos de visión conservados sin modificar, ajuste orientado a texto) |
-| Parametros totales | 4.659.865.088 (≈4,66 B) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer (derivada de Qwen3.5-4B, con pesos de visión conservados) |
+| Parametros totales | 4.659.865.088 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo publica pesos en safetensors; el tamaño de 9,3 GB es consistente con precisión bf16/fp16) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (transformers) |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-SelfJev-4B es un ajuste fino (relación declarada: finetune) de Qwen/Qwen3.5-4B. El autor publica un checkpoint fusionado: el adaptador LoRA de SelfJev ya está incorporado en los pesos de Qwen3.5-4B fijados, y se conserva el layout original del checkpoint, incluidas las capas de visión sin tocar. La model card indica que el modelo fue "trained and evaluated for text", por lo que las capacidades multimodales del backbone no se explotan en este artefacto. El pipeline declarado en Hugging Face es `text-classification`, aunque la etiqueta `image-text-to-text` también aparece en los tags del repositorio.
+El modelo parte de Qwen3.5-4B como backbone y se ajusta mediante un adaptador LoRA que posteriormente se fusiona en los pesos base, generando este checkpoint único. La arquitectura subyacente es un transformer de aproximadamente 4,66 mil millones de parámetros, y el repositorio mantiene la estructura original del checkpoint, incluidas las capas de visión heredadas de la base, si bien SelfJev se entrena y evalúa exclusivamente para texto.
 
-El detalle del entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO o preferencias) no está disponible en la información proporcionada. La innovación técnica destacable no está en la arquitectura del backbone, sino en el motor de inferencia: en lugar de generar una respuesta token a token, el sistema comparte el cálculo del documento entre todas las preguntas y puntúa directamente las opciones candidatas, devolviendo probabilidades tipadas (probabilidad de "sí", opción seleccionada, puntuación ordenada o conjunto de opciones que cumplen). El autor publica la procedencia de la fusión en `merge_meta.json` y comprobaciones de integridad en `verification.json`, e indica que este artefacto fusionado pasó chequeos de integridad de tensores y dos casos de humo sintéticos en GPU, pero no ha sido evaluado por separado a través de vLLM.
+El entrenamiento se orienta a la decisión estructurada: el modelo recibe un documento y un conjunto de preguntas con opciones candidatas, y aprende a puntuar cada opción en lugar de generar texto libre. El motor de inferencia por defecto (TreeServer) comparte el cómputo del documento entre preguntas y puntúa directamente los candidatos. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO. El autor advierte que las etiquetas de los conjuntos propios están verificadas por IA y no por anotadores humanos.
 
 ## Capacidades
 
-- Decisión estructurada sobre opciones suministradas: respuesta binaria (sí/no) con probabilidad, selección de una opción entre varias, puntuación ordenada sobre niveles y selección múltiple de todas las opciones que cumplen.
-- Enrutamiento de mensajes e intención (por ejemplo, clasificación de intenciones al estilo CLINC150 o Banking77).
-- Verificación de afirmaciones y guardrails: comprobación de hechos concretos contra un documento y detección de respuestas problemáticas.
-- Revisión de respuestas de IA: evaluación, juicio, puntuación, moderación y detección de jailbreak.
-- Clasificación temática (noticias, temas generales) y análisis de sentimiento.
-- Comprensión lectora y pregunta-respuesta con opciones (estilo BoolQ).
-- Clasificación de emociones (con rendimiento notablemente inferior, ver benchmarks).
-- Salida vía SDK de Python o API HTTP mediante el motor TreeServer.
-- Modo de decisión sin generación autoregresiva: no produce texto libre, solo valores tipados y probabilidades.
-- Capacidades multimodales: no disponibles en este artefacto según la model card (aunque el backbone Qwen3.5 conserva los pesos de visión).
-- Tool calling / function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado como tal, aunque el modelo puede encadenarse dentro de pipelines de decisión.
-- Capacidades multilingües: no disponibles (idiomas no declarados).
+- Decisión binaria: devuelve la probabilidad de "sí" para preguntas de verificación, guardrails y detección.
+- Selección única: elige una opción entre varias y devuelve las probabilidades asociadas, útil para enrutamiento, intención y categorización.
+- Puntuación ordenada: asigna una puntuación y probabilidades sobre niveles definidos por el usuario, orientado a revisión y calificación.
+- Selección múltiple: identifica todas las opciones que cumplen un criterio y devuelve probabilidades por opción, para etiquetado y listas de comprobación.
+- Revisión de respuestas de IA: verificación, evaluación, puntuación, guardrails y detección de jailbreak, según los conjuntos de evaluación del autor.
+- Acceso mediante SDK de Python o API HTTP.
+- Capacidades multilingües: no disponible.
+- Tool calling, agentes y razonamiento multi-paso: no disponible.
+- Modo de razonamiento extendido, audio: no disponible.
 
 ## Casos de uso
 
-- Enrutamiento de atención al cliente: dado un mensaje entrante y un conjunto de categorías o colas de soporte, el modelo devuelve la opción más probable y su probabilidad. Es adecuado porque el cálculo del documento se comparte entre todas las preguntas y no requiere generar texto, lo que abarata el coste por consulta frente a un LLM.
-- Guardrails y moderación de contenido: recibir una respuesta generada por otro modelo junto con criterios de política (por ejemplo, "¿contiene datos personales?", "¿es una promesa no verificable?") y obtener probabilidades de "sí" para activar o bloquear la respuesta. Los resultados reportados de 93,1% en revisión de respuestas de IA respaldan este uso.
-- Verificación de afirmaciones en pipelines RAG: dado un documento recuperado y una afirmación, usar la salida binaria para comprobar si la afirmación está soportada por la evidencia antes de mostrarla al usuario.
-- Clasificación de tickets e intenciones bancarias: con 96,3% reportado en Banking77 y 95,0% en CLINC150, puede etiquetar automáticamente peticiones entrantes en un centro de operaciones.
-- Etiquetado múltiple de incidencias: cuando un mismo texto puede pertenecer a varias categorías, el modelo devuelve el conjunto completo de opciones que cumplen (con la exigencia de que el conjunto entero coincida para contabilizarlo como acierto).
-- Puntuación y revisión de calidad: evaluar una respuesta o un texto asignando un nivel sobre una escala ordenada (por ejemplo, mala/aceptable/buena/excelente) con distribución de probabilidades, útil para sistemas de feedback automatizado.
-- Detección de temas en noticias y flujos de contenido: con 90,3% en AG News y 98,0% en DBpedia reportados, sirve para etiquetar grandes volúmenes de artículos sin coste de generación.
-- Análisis rápido de sentimiento en redes sociales o reseñas: 91,3% en SST-2, aunque con un rendimiento mucho más bajo en datasets de etiquetas ruidosas (57,3% en dair-ai emotion).
-- Detección de jailbreak o intentos de bypass en un gateway de modelos: combinar varias preguntas binarias sobre el mismo prompt y decidir con el umbral de probabilidad configurado por el operador.
+- Enrutamiento de mensajes de clientes: el modelo recibe el texto y un conjunto de categorías y devuelve la opción seleccionada con probabilidades, lo que permite derivar el ticket al equipo adecuado y aplicar umbrales de confianza.
+- Verificación de afirmaciones: ante un documento y una aserción, devuelve la probabilidad de que sea correcta, adecuado para pipelines de comprobación de hechos o validación de contenido.
+- Guardrails en producción: clasifica respuestas de un LLM como seguras o no seguras mediante preguntas binarias, con la probabilidad como señal para bloquear o escalar.
+- Detección de jailbreak: la revisión de respuestas de IA incluye detección de intentos de evasión, lo que permite integrar el modelo como filtro previo o posterior a un sistema generativo.
+- Calificación y revisión de contenido: puntúa respuestas o textos sobre niveles definidos (por ejemplo, calidad o cumplimiento de política), devolviendo la distribución de probabilidad sobre los niveles.
+- Etiquetado múltiple: identifica todas las etiquetas aplicables a un documento y devuelve probabilidades por etiqueta, útil para clasificación de incidencias o listas de comprobación.
+- Autohospedaje en GPU propia: el tamaño de 4B y el formato safetensors permiten desplegarlo en infraestructura controlada, con acceso mediante SDK o API HTTP.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card (motor TreeServer y predicciones Jev emparejadas, no una release nueva evaluada en vLLM):
+Los resultados de referencia corresponden al adaptador de origen evaluado con el motor TreeServer, no a esta versión fusionada, que no ha sido evaluada por separado con vLLM.
 
-| Evaluacion | Preguntas | SelfJev-4B | Jev API (propietario) |
+| Evaluacion | Preguntas | SelfJev-4B | Jev API |
 |---|---:|---:|---:|
 | Decisiones de texto | 1.991 | 95,7% | 97,2% |
-| Revision de respuestas de IA | 946 | 93,1% | 92,5% |
-| Tareas de fuentes publicas | 3.300 | 83,4% | 82,1% |
+| Revisión de respuestas de IA | 946 | 93,1% | 92,5% |
+| Tareas de fuentes públicas | 3.300 | 83,4% | 82,1% |
 
-Desglose por dataset de origen (300 preguntas por fuente, 3.300 en total):
+En la misma prueba de 1.991 preguntas de decisión de texto, Eikos-4B registró un 92,8% con el adaptador de tareas del proyecto. En S1Bench (13 subconjuntos públicos, 3.880 elementos), SelfJev-4B Vision obtuvo 74,8 de precisión macro, frente a 68,9 de lev y 76,1 de Jev con el mismo arnés.
 
-| Dataset fuente | Tarea en el protocolo | Exposicion | Preguntas | SelfJev | Jev |
-|---|---|---|---:|---:|---:|
-| CLINC150 | Enrutamiento de intencion | fuente reservada | 300 | 95,0% | 94,3% |
-| DBpedia | Clasificacion tematica | fuente reservada | 300 | 98,0% | 98,0% |
-| TREC | Tipo de pregunta | fuente reservada | 300 | 91,3% | 94,0% |
-| Emotion (dair-ai) | Clasificacion de emociones | fuente reservada | 300 | 57,3% | 57,7% |
-| BoolQ | Comprension lectora | fuente reservada | 300 | 87,7% | 90,7% |
-| SST-2 | Sentimiento | fuente reservada | 300 | 91,3% | 96,7% |
-| Banking77 | Intencion bancaria | fuente vista | 300 | 96,3% | 95,7% |
-| AG News | Tema de noticias | fuente vista | 300 | 90,3% | 87,3% |
-| TweetEval | Sentimiento en tuits | fuente vista | 300 | (truncado en la model card) | (truncado) |
-
-Comparativa reportada con otro modelo abierto: en las mismas 1.991 preguntas de decisión de texto, una ejecución de Eikos-4B con su adaptador de tarea y su lectura basada en letras obtuvo 92,8%, frente al 95,7% de SelfJev-4B. El autor advierte que es una comparación bajo el protocolo de este proyecto y no una clasificación general de modelos abiertos. No existe todavía un resultado de SelfJev en S1Bench, y las puntuaciones publicadas de Lev en S1Bench no son comparables con las de este conjunto de pruebas propio.
-
-Advertencia metodológica del autor: los conjuntos propios usan etiquetas verificadas por IA, no ground truth humano; el conjunto de fuentes públicas es un benchmark de desarrollo reutilizado repetidamente; y se necesita una evaluación independiente nueva.
+| Modelo | Tamano | Imagenes | Licencia | Decisiones de texto | Revision de respuestas de IA | Tiempo decisiones (s) | Tiempo revision (s) |
+|---|---|---|---|---|---|---|---|
+| Jev 1.13 (API, referencia) | no disponible | no | API de pago | 97,2 | 92,5 | — | — |
+| openjev | 27B | si | CC-BY-NC-4.0 | 96,8 | 92,6 | 753 | 329 |
+| SelfJev-4B Vision | 4B | si | Apache-2.0 (código) | 94,7 | 90,7 | 100 | 41 |
+| Plumb-4B | 4,2B | no | Apache-2.0 | 93,4 | 84,1 | 471 | 164 |
+| jpt-4b | 4,5B | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con pesos en precisión completa (≈9,3 GB), se necesitan aproximadamente 11-12 GB de VRAM teniendo en cuenta activaciones y caché. Cuantizado a 8 bits, del orden de 5-6 GB; a 4 bits, del orden de 3-4 GB. Estas cifras son estimaciones a partir del tamaño de los pesos; los tipos de cuantización publicados no están disponibles.
-- GPU recomendadas: el tamaño de 4,66 B permite servir en una sola GPU de 16 GB o más (RTX 4080, RTX 4090, RTX 3090, L4, A10G). Para despliegues de mayor concurrencia, A100 o H100 aportan más ancho de banda y permiten batching.
-- Cabe en GPU de consumo: sí. En bf16 entra en tarjetas de 16 GB o más; con cuantización, en tarjetas de 8-12 GB.
-- Opciones de despliegue: el proyecto proporciona su propio motor (TreeServer) con SDK de Python y API HTTP; también es compatible con `transformers` y con endpoints. El autor indica explícitamente que este artefacto fusionado no ha sido evaluado a través de vLLM, por lo que el rendimiento en vLLM no está confirmado. Opciones como llama.cpp, Ollama o TGI no están documentadas para este modelo.
-- Latencia y throughput estimados: no disponibles en la información proporcionada (la model card menciona una sección de latencia y velocidad, pero su contenido no se ha incluido).
+- VRAM estimada: no disponible de forma oficial; con 4,66 mil millones de parámetros, los pesos en safetensors ocupan aproximadamente 9,3 GB, por lo que la inferencia en precisión nativa requiere del orden de 10-12 GB de VRAM contando memoria de activaciones.
+- GPU recomendadas: no disponibles en la información proporcionada; el autor cita una NVIDIA L40S para sus mediciones comparativas.
+- GPU de consumo: por tamaño, plausible en tarjetas con 12-16 GB o más, aunque no se confirma compatibilidad ni cuantizaciones.
+- Opciones de despliegue: transformers y el motor propio TreeServer con SDK de Python o API HTTP; el autor indica que esta versión fusionada no se ha evaluado con vLLM.
+- Latencia y throughput: en las comparativas del autor, SelfJev-4B Vision tardó 100 s en el conjunto de decisiones de texto y 41 s en el de revisión de respuestas de IA sobre una L40S.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Decisiones de texto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SelfJev-4B (merged) | ≈4,66 B | no disponible | 95,7% decisiones de texto; 93,1% revision IA; 83,4% fuentes publicas | no disponible | Pesos abiertos en Hugging Face (0 descargas, 0 likes) |
-| Eikos-4B | ≈4 B (segun nombre) | no disponible | 92,8% en las mismas 1.991 preguntas del protocolo del autor | no disponible | Resultado reportado en los informes del proyecto |
-| Jev (TypeSafe AI) | no disponible | no disponible | 97,2% decisiones de texto; 92,5% revision IA; 82,1% fuentes publicas | propietaria (API) | Acceso temprano limitado desde el 15 de septiembre de 2026 |
-| SemIf-OpenJev | no disponible | no disponible | no disponible | no disponible | Repositorio independiente en GitHub |
-
-El autor menciona además otros modelos de decisión (Lev, Reflex) pero indica que su comparación requeriría la misma revisión del dataset, los mismos identificadores de ítem, los mismos conjuntos de candidatos, las mismas reglas de puntuación y la misma cobertura; no se ofrecen cifras comparables.
+| SelfJev-4B (este) | 4,66B | no disponible | 95,7% (adaptador de origen) | no disponible | Hugging Face |
+| openjev | 27B | no disponible | 96,8% | CC-BY-NC-4.0 | Hugging Face |
+| Plumb-4B | 4,2B | no disponible | 93,4% | Apache-2.0 | Hugging Face |
+| Eikos-4B | 4B | no disponible | 92,8% (protocolo del proyecto) | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede confirmar si el uso comercial está permitido. Es un riesgo relevante antes de llevarlo a producción.
-- Idiomas no declarados: no hay información sobre cobertura multilingüe; los datasets de evaluación son mayoritariamente en inglés.
-- Sin evaluación independiente: las puntuaciones proceden del autor y de conjuntos de pruebas propios con etiquetas verificadas por IA, no por humanos. El propio autor lo señala como una limitación.
-- Benchmark público reutilizado: el conjunto de fuentes públicas es un desarrollo repetidamente usado; puede existir sobreajuste al mismo.
-- Sin resultado en S1Bench y sin comparabilidad garantizada con Lev, Reflex u otros modelos de decisión.
-- No es un modelo generativo: no produce texto libre. No sirve para chat, resúmenes, traducción ni generación de código; está limitado a la selección y puntuación de opciones que se le suministran.
-- Riesgo de calibración deficiente: al devolver probabilidades sobre opciones, el riesgo no es la alucinación de texto, sino asignar una probabilidad alta a una opción incorrecta o mal calibrada. Se recomienda validar umbrales con datos propios.
-- Rendimiento bajo en etiquetas ruidosas: 57,3% en el dataset de emociones y, según la nota del repositorio GitHub del proyecto, todos los modelos quedan muy por debajo del 100% en conjuntos públicos de etiquetas ruidosas (GoEmotions, TweetEval, dair-ai emotion).
-- Selección múltiple estricta: en las evaluaciones, una pregunta con múltiples opciones solo cuenta como correcta si coincide el conjunto completo, lo que puede penalizar el rendimiento percibido en tareas de etiquetado múltiple.
-- Modelo fusionado sin benchmark en vLLM: el artefacto publica verificaciones de integridad de tensores y dos casos de humo, pero no una evaluación completa del checkpoint fusionado.
-- Pesos de visión heredados pero no entrenados: la model card indica que SelfJev está entrenado y evaluado para texto, por lo que no se debe esperar un comportamiento fiable en tareas de imagen.
-- Sesgos: no se documentan análisis de sesgo en la información proporcionada.
+- Los resultados publicados corresponden al adaptador de origen con TreeServer; este checkpoint fusionado solo ha pasado comprobaciones de integridad y dos pruebas sintéticas en GPU, sin evaluación independiente con vLLM.
+- Las etiquetas de los conjuntos propios están verificadas por IA, no por anotadores humanos.
+- El conjunto de fuentes públicas es un benchmark de desarrollo reutilizado repetidamente, por lo que existe riesgo de sobreajuste a la evaluación.
+- El autor reconoce que sigue siendo necesaria una evaluación independiente y fresca.
+- La licencia no está disponible, lo que impide confirmar si se permite uso comercial.
+- No se dispone de información sobre sesgos, idiomas soportados, longitud de contexto ni riesgo de alucinación específico.
+- El modelo está diseñado para decisión sobre opciones predefinidas, no para generación libre; usarlo fuera de ese esquema puede degradar la calidad de las salidas.
 
 ## Enlaces
 
-- Modelo en Hugging Face (checkpoint fusionado): https://huggingface.co/Jwuthrich/selfjev-4b-merged
-- Release del adaptador compacto: https://huggingface.co/Jwuthrich/selfjev-4b
-- Codigo fuente del proyecto: https://github.com/Jwuthri/SelfJev
-- Procedencia de la fusión: `merge_meta.json` (en el repositorio del modelo)
-- Comprobaciones de integridad: `verification.json` (en el repositorio del modelo)
+- Modelo en Hugging Face: https://huggingface.co/Jwuthrich/selfjev-4b-merged
+- Adaptador compacto: https://huggingface.co/Jwuthrich/selfjev-4b
+- Versión con visión: https://huggingface.co/Jwuthrich/selfjev-4b-vision
+- Código fuente: https://github.com/Jwuthri/SelfJev
+- Dataset de evaluación: https://huggingface.co/datasets/Jwuthrich/selfjev-decision-bench
 - Informe de decisiones de texto: https://github.com/Jwuthri/SelfJev/blob/master/reports/selfjev_4b_treeserver/eval2/report.json
 - Informe de revisión de respuestas de IA: https://github.com/Jwuthri/SelfJev/blob/master/reports/selfjev_4b_treeserver/eval_llm/report.json
 - Informe de tareas de fuentes públicas: https://github.com/Jwuthri/SelfJev/blob/master/reports/selfjev_4b_treeserver/test/report.json
 - Informe de Eikos-4B: https://github.com/Jwuthri/SelfJev/blob/master/reports/eikos_4b/eval2/report.json
-- Wikipedia sobre Jev (modelo de TypeSafe AI): https://en.wikipedia.org/wiki/Jev_(AI_model)
-- Proyecto independiente SemIf-OpenJev: https://github.com/TheoLeeCJ/SemIf-OpenJev
-- Datasets de evaluación citados: https://huggingface.co/datasets/clinc/clinc_oos, https://huggingface.co/datasets/fancyzhx/dbpedia_14, https://huggingface.co/datasets/SetFit/TREC-QC, https://huggingface.co/datasets/dair-ai/emotion, https://huggingface.co/datasets/google/boolq, https://huggingface.co/datasets/stanfordnlp/sst2, https://huggingface.co/datasets/mteb/banking77, https://huggingface.co/datasets/fancyzhx/ag_news, https://huggingface.co/datasets/cardiffnlp/tweet_eval
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- openjev: https://huggingface.co/openjev/openjev
+- Plumb-4B: https://huggingface.co/crh225/plumb-4b
+- jpt-4b: https://huggingface.co/kirp/jpt-4b

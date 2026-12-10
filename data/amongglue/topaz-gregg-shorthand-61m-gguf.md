@@ -2,116 +2,83 @@
 
 ## Resumen
 
-topaz-gregg-shorthand-61m-gguf es una compilacion para CPU del modelo Topaz-61M, un reconocedor de taquigrafia Gregg (variante Anniversary) desarrollado por amongglue. Se distribuye como un ejecutable estatico de Linux x86-64 acompanado de un unico fichero de pesos en formato GGUF, de modo que no requiere Python ni GPU para funcionar. Resuelve el problema de convertir imagenes de notas taquigrafiadas a texto (image-to-text), una tarea de nicho para la que practicamente no existen modelos abiertos.
+Topaz Gregg Shorthand 61M es un modelo de reconocimiento óptico de escritura taquigráfica Gregg, empaquetado en formato GGUF junto con un ejecutable C++ autocontenido (`gregg`). Lo desarrolla el usuario amongglue y deriva del checkpoint original en PyTorch (Topaz-61M). Resuelve un problema muy específico: convertir imágenes de líneas o páginas de taquigrafía Gregg en una representación textual intermedia (Grascii) con sugerencias de diccionario, en lugar de texto plano.
 
-El modelo es una red convolucional con decodificacion CTC que forma parte de un pipeline completo: localizacion de lineas (line finder), enderezado de lineas, reconocedor, decodificacion CTC voraz y busqueda en diccionario. El recuento real de parametros del reconocedor es de 62.842.515 (unos 62,8 M), con un vocabulario de 73 tokens y un diccionario de contornos incluidos en el fichero GGUF de 130 MB.
+El modelo tiene 62.842.515 parámetros y una arquitectura convolucional de tipo CTC (Connectionist Temporal Classification) para image-to-text, complementada por un localizador de líneas aprendido. El contexto de entrada no es una ventana de tokens sino una imagen de línea, procesada de forma individual; la salida es una secuencia de contornos taquigráficos con alternativas léxicas.
 
-Es relevante ahora porque demuestra un caso de uso muy especializado empaquetado como herramienta autonoma y reproducible: un binario estatico que funciona en cualquier CPU x86 con AVX2 y FMA, con un consumo de memoria de unos 200-260 MB. Su licencia MIT permite uso comercial sin restricciones.
+Es relevante para digitalización de archivos históricos y notas personales en taquigrafía Gregg, un nicho con pocos recursos abiertos. La distribución combina pesos en GGUF (16 bits para el reconocedor, 32 bits para el detector de líneas), vocabulario de 73 tokens, diccionario de contornos y prompt para LLM, todo bajo licencia MIT y ejecutable en CPU sin GPU.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Red neuronal convolucional (CNN) con decodificacion CTC para image-to-text; incluye un localizador de lineas (line finder) aprendido |
-| Parametros totales | 62.842.515 (~62,8 M) en el reconocedor |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen a texto) |
-| Tipos de cuantizacion | f16 en el reconocedor (BatchNorm plegada en las convoluciones), f32 en el localizador de lineas; contenedor GGUF |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | CNN con cabeza CTC para image-to-text, más localizador de líneas aprendido |
+| Parámetros totales | 62.842.515 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplicable (entrada de imagen por línea; no hay ventana de tokens) |
+| Tipos de cuantización | f16 (reconocedor), f32 (detector de líneas); no se documentan otras cuantizaciones |
+| Idiomas soportados | en (inglés) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (ggml); el reconocedor se convierte con `--type f16` |
+| Formato de pesos | GGUF (`gregg.gguf`), más binario ejecutable Linux x86-64 estáticamente enlazado |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un reconocedor convolucional con decodificacion CTC. La version GGUF almacena los pesos del reconocedor en floats de 16 bits, con las capas BatchNorm plegadas dentro de las convoluciones, mientras que el localizador de lineas se guarda en floats de 32 bits. El pipeline completo replica el del paquete PyTorch: localizacion de lineas, enderezado de lineas, reconocimiento por linea, decodificacion CTC voraz y consulta al diccionario de contornos. El fichero GGUF incluye ademas el vocabulario de 73 tokens, el diccionario de contornos y una plantilla de prompt para LLM.
+El modelo es una red convolucional con decodificación CTC que transforma una imagen de línea de taquigrafía en una secuencia de contornos Grascii. El paquete incluye dos componentes: el reconocedor (pesos en 16 bits, con BatchNorm plegada en las convoluciones) y un detector de líneas aprendido (pesos en 32 bits) que segmenta páginas completas en líneas individuales. El vocabulario de salida es de 73 tokens y se acompaña de un diccionario de contornos que aporta sugerencias léxicas por cada símbolo reconocido.
 
-La model card de este repositorio no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas como RLHF o DPO; esa informacion se remite a la model card de la version PyTorch. La innovacion tecnica destacable no esta en la arquitectura, sino en el empaquetado: un ejecutable C++ estatico enlazado contra ggml v0.9.9 (commit `a04eea07`) que reproduce el comportamiento de la implementacion de referencia con diferencias minimas.
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; el checkpoint citado corresponde al paso de entrenamiento 92.000. La innovación práctica es el empaquetado: un binario estático con ggml v0.9.9 que ejecuta inferencia en CPU con AVX2 y FMA, sin dependencias de Python ni GPU. Se documenta una alternativa clásica de detección de líneas por perfil de proyección (`--classic`) frente al detector aprendido.
 
 ## Capacidades
 
-- Reconocimiento de taquigrafia Gregg en su variante Anniversary a partir de imagenes de lineas o paginas completas.
-- Deteccion y enderezado automatico de lineas dentro de una pagina escaneada o fotografiada (con una variante `--classic` basada en perfil de proyeccion para lineas ya niveladas).
-- Decodificacion CTC voraz sobre un vocabulario de 73 tokens.
-- Salida en notacion Grascii: cada contorno reconocido va seguido de sus sugerencias de diccionario (por ejemplo, `I-K (I can/why can) G (good/go)`).
-- Numero de lineas del fichero, puntuacion y numeros se mantienen tal cual se escriben.
-- Generacion opcional de un prompt para LLM (`--with-prompt`), util para encadenar un post-procesado con un modelo de lenguaje.
-- Procesamiento por lotes de varias imagenes (PNG, JPEG o BMP) con directorio de salida configurable.
-- Aplicacion de la orientacion EXIF en ficheros JPEG.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multimodales generales (vision, audio o video) mas alla de la lectura de taquigrafia.
-- Solo ingles.
+- Reconocimiento de taquigrafía Gregg en imágenes PNG, JPEG y BMP, con orientación EXIF aplicada en JPEG.
+- Segmentación automática de páginas en líneas mediante detector aprendido, o tratamiento de cada imagen como una línea ya recortada (`--lines`).
+- Salida en Grascii: cada contorno taquigráfico se representa con su notación y se acompaña de sugerencias del diccionario (por ejemplo, `TH (the/their/there)`).
+- Conservación literal de puntuación y números tal como aparecen en el original.
+- Generación opcional de un prompt listo para LLM (`--with-prompt`), pensado para que un modelo de lenguaje posterior convierta las sugerencias en una transcripción final.
+- Procesamiento por lotes de múltiples imágenes con directorio de salida configurable.
+- Control de hilos (`-t`) para escalar en CPU; no requiere GPU.
+- No soporta tool calling, agentes, visión general ni audio; su alcance es exclusivamente OCR de taquigrafía Gregg en inglés.
 
 ## Casos de uso
 
-- Digitalizacion de archivos taquigraficos: escanear cuadernos o libros de actas escritos en taquigrafia Gregg y obtener texto en notacion Grascii con sugerencias de diccionario para cada contorno, gracias a la deteccion automatica de lineas en paginas completas.
-- Transcripcion de notas historicas: procesar colecciones escaneadas de periodistas, taquigrafos judiciales o investigadores sin necesidad de infraestructura GPU, ya que basta un ejecutable Linux con AVX2 y unos 260 MB de memoria.
-- Preprocesado para post-edicion con LLM: usar `--with-prompt` para generar un fichero que contiene la plantilla de prompt, una linea en blanco, `Transcript:` y las lineas reconocidas, que despues se pasa a un modelo de lenguaje para desambiguar las sugerencias del diccionario.
-- Accesibilidad y recuperacion de contenido: convertir documentos taquigrafiados a texto para hacerlos buscables o indexables en sistemas de gestion documental.
-- Investigacion linguistica y paleografica: estudiar la frecuencia de contornos y las ambiguedades del diccionario a partir de las salidas de Grascii sobre corpus grandes.
-- Despliegue en entornos restringidos: procesar documentos en servidores CPU modestos o aislados de red, al ser un binario estatico con un unico fichero de modelo de 130 MB.
-- Automatizacion por lotes en CI o scripts: `./gregg -o out/ *.png` permite tratar paginas completas de forma no interactiva para integrarlas en pipelines de digitalizacion.
+- Digitalización de archivos históricos en taquigrafía Gregg: el ejecutable procesa páginas escaneadas, detecta las líneas y genera Grascii con sugerencias, que luego un LLM puede convertir en texto corrido; adecuado por su bajo consumo de memoria (unos 260 MB por página) y su funcionamiento en CPU.
+- Transcripción de cuadernos de notas personales: con `--lines` sobre recortes de líneas, el modelo produce contornos y alternativas léxicas en aproximadamente 1-2 segundos por línea en una CPU modesta.
+- Pipeline híbrido OCR + LLM: usando `--with-prompt`, la salida incluye el prompt, una línea en blanco, `Transcript:` y las líneas reconocidas, de modo que un modelo de lenguaje puede resolver la ambigüedad entre las sugerencias del diccionario.
+- Investigación en reconocimiento de escritura manuscrita: el código fuente C++, el conversor y los tests de paridad con PyTorch y OpenCV permiten reproducir y auditar el comportamiento del modelo.
+- Despliegue en entornos sin GPU: al ser un binario estático Linux x86-64 con AVX2 y FMA, se puede ejecutar en servidores de bajo coste o en contenedores mínimos sin instalar Python ni CUDA.
+- Procesamiento por lotes de colecciones de imágenes: `./gregg -o out/ *.png` permite convertir carpetas completas con salida centralizada, útil para digitalizaciones masivas con paralelización por hilos.
+- Validación cruzada de transcripciones: las sugerencias del diccionario por contorno sirven para comparar hipótesis y detectar líneas dudosas en flujos de revisión humana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks convencionales (MMLU, HumanEval, GSM8K y similares) en la informacion disponible; se trata de un modelo especializado de imagen a texto y no es comparable en esas tareas. Si se aportan datos de velocidad y de concordancia con la implementacion de referencia.
+No se han publicado resultados de benchmarks en la información disponible.
 
-Velocidad medida en una CPU pequena en la nube (Xeon 2,0 GHz, 1 nucleo con 2 hiperhilos, `-t 2`):
+Los únicos datos de rendimiento son mediciones de velocidad y memoria en una CPU Xeon a 2,0 GHz con 2 hilos:
 
-| Tarea | Tiempo |
-|---|---|
-| Una linea (500 px de ancho) | ~1 s |
-| Una linea (950 px de ancho) | ~2 s |
-| Una pagina de 31 lineas | ~40 s (2,4 s de ellos localizando lineas) |
+| Escenario | Tiempo | Memoria pico |
+|---|---|---|
+| Una línea de 500 px de ancho | ~1 s | ~200 MB |
+| Una línea de 950 px de ancho | ~2 s | ~200 MB |
+| Página de 31 líneas | ~40 s (2,4 s para detección de líneas) | ~260 MB |
 
-Memoria maxima: unos 200 MB para lineas sueltas y 260 MB para paginas. La mayor parte del tiempo se consume en las convoluciones del reconocedor; en esa CPU el ejecutable es aproximadamente 2 veces mas lento que PyTorch (que usa una libreria de matrices mas rapida) y el uso de mas nucleos escala de forma casi lineal.
-
-Concordancia con PyTorch:
-
-| Prueba | Resultado |
-|---|---|
-| 2 paginas de libro escaneadas y 2 lineas dibujadas (58 lineas) | 54 de 58 lineas con salida identica; las otras 4 difieren en un solo trazo |
-| Conversion f32 sobre 3 paginas de prueba (197 lineas) y 50 lineas de libro | coincidencia exacta con PyTorch, con recortes de linea identicos |
-| Fichero f16 sobre esas mismas 197 lineas | 196 de 197 |
-| Busqueda en diccionario | 889 de 889 lineas de prueba coinciden con la implementacion en Python |
-
-## Requisitos de hardware
-
-- CPU x86-64 con AVX2 y FMA (practicamente cualquier x86 desde 2013). No necesita GPU.
-- Memoria: unos 200 MB en pico para lineas individuales y unos 260 MB para paginas completas.
-- GPU recomendadas: no aplica; el modelo esta disenado para ejecutarse en CPU.
-- No cabe en GPU consumer porque no usa GPU; el binario esta pensado para CPU.
-- Despliegue: ejecutable estatico `gregg` (Linux x86-64) con el fichero `gregg.gguf` de 130 MB. No se contemplan despliegues con vLLM, TGI u Ollama, dado que no es un modelo de lenguaje generativo.
-- Latencia: ~1 s por linea de 500 px y ~2 s por linea de 950 px en un Xeon 2,0 GHz con 2 hilos; ~40 s por pagina de 31 lineas. Mas nucleos mejoran el rendimiento de forma casi lineal.
-- Compilacion desde codigo fuente: CMake 3.16 o superior, compilador C++17 y git; por defecto enlaza estaticamente, con opcion `-DGREGG_STATIC=OFF` para enlazar glibc de forma dinamica.
+En esa CPU el binario es aproximadamente 2 veces más lento que PyTorch, y el escalado con más núcleos es casi lineal. En cuanto a paridad, con el paso de entrenamiento 92.000 el ejecutable coincidió con PyTorch en Grascii y sugerencias en 30 de 30 líneas de libro, y en Grascii en 66 de 70 líneas de dos páginas escaneadas; la conversión a 32 bits coincidió exactamente en 197 líneas de tres páginas de test y 50 líneas de libro, y la búsqueda en diccionario coincidió en 889 de 889 líneas.
 
 ## Comparativa con modelos similares
 
-No se conocen otros modelos abiertos de reconocimiento de taquigrafia Gregg con los que comparar directamente. La referencia mas cercana es la propia version PyTorch del mismo modelo, y como alternativas genericas de OCR existen Tesseract o TrOCR, aunque ninguno esta especializado en taquigrafia. Datos disponibles en la informacion proporcionada:
-
-| Modelo | Parametros | Formato | Ejecucion | Licencia |
-|---|---|---|---|---|
-| topaz-gregg-shorthand-61m-gguf | 62.842.515 | GGUF | CPU (AVX2+FMA), binario estatico | MIT |
-| Topaz-61M (PyTorch) | 62.842.515 (mismo modelo) | checkpoint PyTorch | Python, requiere entorno de entrenamiento | MIT |
-
-Frente a la version PyTorch, la build GGUF funciona sin Python ni GPU, consume unos 200-260 MB de memoria y ofrece un rendimiento de aproximadamente la mitad en la CPU de referencia, con diferencias de un trazo en 4 de 58 lineas. Como el modelo PyTorch es el mismo, no hay datos de rendimiento comparativos con alternativas externas: no disponible.
+No disponible. No se han proporcionado modelos comparables de reconocimiento de taquigrafía Gregg en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles y esta restringido a la variante Gregg Anniversary; otros sistemas taquigraficos (Pitman, Gregg Simplified, etc.) no estan cubiertos.
-- Almacenar el reconocedor en 16 bits introduce pequenas diferencias frente a PyTorch: en las pruebas, 4 de 58 lineas difirieron en un trazo; el fichero f16 igualo exactamente a PyTorch en 196 de 197 lineas de un conjunto mayor.
-- La decodificacion de JPEG usa stb_image en lugar de libjpeg-turbo, por lo que alrededor del 1,5 % de los pixeles puede diferir en un nivel de gris, lo que ocasionalmente cambia un trazo. Las entradas PNG se decodifican de forma identica.
-- Las lineas se leen de una en una. Procesar lineas de distinto ancho en lote cambia algunas lecturas, porque el padding afecta a las caracteristicas del borde derecho de la linea.
-- La salida son sugerencias de diccionario con ambiguedad (varios candidatos por contorno), no una transcripcion unica; se necesita post-procesado o revision humana.
-- Riesgo de errores en trazos con baja calidad de escaneo, orientacion o lineas mal detectadas.
-- Limitaciones de contexto o idioma: al ser un modelo de imagen a texto no tiene ventana de contexto; su unico idioma es el ingles.
-- Licencia MIT: permite uso comercial, redistribucion y modificacion, manteniendo el aviso de copyright. No hay restricciones de uso comercial documentadas.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no cuenta con validacion de la comunidad.
-- Requiere una CPU con AVX2 y FMA; no funcionara en CPUs x86 mas antiguas.
+- Solo reconoce taquigrafía Gregg en inglés; no cubre otros sistemas taquigráficos ni otros idiomas.
+- La salida no es texto plano: es Grascii con sugerencias de diccionario, por lo que requiere un paso posterior (LLM o revisión humana) para obtener una transcripción final.
+- La conversión a 16 bits del reconocedor introduce diferencias ocasionales frente a PyTorch: en las pruebas, 4 de 70 líneas difirieron en uno o dos trazos.
+- La decodificación JPEG usa stb_image en lugar de libjpeg-turbo; alrededor del 1,5 % de los píxeles puede diferir en un nivel de gris, lo que en raras ocasiones altera un trazo. La entrada PNG decodifica de forma idéntica.
+- Las líneas se procesan de una en una; agrupar líneas de anchos distintos en lote cambia algunas lecturas porque el padding afecta a las características del borde derecho.
+- El ejecutable precompilado requiere CPU x86-64 con AVX2 y FMA (la mayoría de CPUs x86 desde 2013); no hay binarios para ARM ni otras arquitecturas en la información disponible.
+- Riesgo de alucinación léxica: las sugerencias del diccionario pueden incluir palabras plausibles que no correspondan al trazo original, por lo que conviene validarlas con contexto.
+- No se documentan sesgos específicos del modelo; al ser un OCR de nicho, el riesgo principal es la degradación en imágenes de baja calidad o estilos de escritura no representados en el entrenamiento.
+- La licencia MIT permite uso comercial, pero el autor no ofrece garantías sobre la exactitud en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/amongglue/topaz-gregg-shorthand-61m-gguf
-- Version PyTorch de referencia (Topaz-61M): https://huggingface.co/amongglue/topaz-gregg-shorthand-61m
-- Fuente C++ y convertidor incluidos en el repositorio (carpeta `source/`, con `source/README.md` y pruebas de paridad)
-- Dependencia ggml v0.9.9, commit `a04eea07` (obtenida mediante CMake)
+- Modelo original en PyTorch (Topaz-61M): https://huggingface.co/amongglue/topaz-gregg-shorthand-61m

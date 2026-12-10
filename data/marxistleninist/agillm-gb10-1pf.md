@@ -2,116 +2,100 @@
 
 ## Resumen
 
-AGILLM-GB10-1PF es un repositorio de investigación publicado por el usuario de Hugging Face `MarxistLeninist` que describe una arquitectura de lenguaje de aproximadamente 2.000 millones de parámetros diseñada específicamente para el hardware NVIDIA GB10 (arquitectura Blackwell, SM121) y su ruta de cómputo NVFP4 dispersa. No es un modelo entrenado y publicado, sino un proyecto de codesarrollo hardware-software con el entrenamiento en curso: el repositorio ocupa 0,0 GB, no tiene pesos publicados, acumula 0 descargas y 0 likes en el momento de redactar esta ficha.
+AGILLM-GB10-1PF es un modelo de lenguaje de aproximadamente 1.990 millones de parametros (1,990,038,784 convencionales) desarrollado por el usuario MarxistLeninist y publicado bajo licencia Apache 2.0. Se trata de un diseno de arquitectura de mezcla de expertos (MoE) concebido desde cero para el hardware NVIDIA GB10 / SM121, aprovechando el formato NVFP4 con esparsidad estructurada 4:8 y las instrucciones MMA dispersas nativas, en lugar de adaptar un Transformer generico. La arquitectura esta congelada de forma legible por maquina en `ARCHITECTURE_LOCK.json`.
 
-La propuesta técnica se aparta deliberadamente de un Transformer genérico. Se trata de un modelo con arquitectura de mezcla de expertos (MoE) organizada en 16 etapas secuenciales, con 6 expertos top-1 por etapa (96 expertos en total), anchura de modelo de 1280, matrices de experto de forma 1280 → 5120 → 1280 con SwiGLU y esparsidad estructurada 4:8 empaquetada en NVFP4. El esquema posicional es NoPE, con estructura causal y de ventana local únicamente, y el vocabulario es un BPE de 129.280 identificadores heredado de la familia AGILLM.
+El modelo resuelve un problema especifico de co-diseno hardware-software: el GB10 dispone de un pool de memoria unificada de 128 GB pero con un ancho de banda menor del que su capacidad de emision de tensor cores FP4 dispersas sugeriria. Por ello, la arquitectura convierte el entrenamiento en grandes GEMM dispersas NVFP4 reutilizables, con 16 etapas secuenciales y 6 expertos top-1 por etapa (96 expertos en total), anchura de modelo 1280 y matrices de experto de 1280 a 5120 a 1280 con SwiGLU.
 
-Su relevancia actual es acotada y de naturaleza metodológica: el autor documenta un objetivo de entrenamiento de 600.000 millones de tokens, un canario de entrenamiento real sobre `HuggingFaceFW/fineweb-edu` y una microbenchmark de MMA dispersa que alcanza 992,018 TFLOP/s equivalentes densos en la GB10, el 99,20 % del objetivo declarado de 1 PFLOP/s. Se trata, por tanto, de material para evaluar un diseño de kernel y de arquitectura, no un modelo listo para producción.
+El objetivo de entrenamiento es de 600.000 millones de tokens (unas 302 tokens por parametro) y el objetivo declarado es exclusivamente la prediccion autorregresiva del siguiente token. El repositorio ocupa 606,1 GB e incluye el tokenizer, los binarios del runtime disperso para GB10 y las fuentes CUDA. Se trata de un proyecto de investigacion en fase temprana de entrenamiento, no de un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con 16 etapas secuenciales, enrutado top-1 balanceado, SwiGLU por experto, NoPE (sin codificacion posicional explicita), GQA con FlashAttention-2 |
-| Parametros totales | 1.986.888.960 parametros convencionales (0,656 % por debajo del objetivo de diseno de 2B) |
-| Parametros activos | no disponible (el autor no publica el desglose por token; ver estimacion en la seccion de arquitectura) |
-| Longitud de contexto | 2.048 tokens de secuencia en la geometria de produccion declarada (batch 24 x secuencia 2048 = 49.152 tokens por micro-paso); no se declara una longitud de contexto de inferencia oficial |
-| Tipos de cuantizacion | No se publican cuantizaciones para inferencia (sin GGUF, GPTQ, AWQ ni similares). Internamente: NVFP4 empaquetado con esparsidad estructurada 4:8 en las matrices de expertos y BF16 en el flujo residual |
-| Idiomas soportados | no disponible (el autor no declara lista de idiomas; la mezcla de datos prevista es mayoritariamente en ingles) |
+| Arquitectura | Transformer MoE secuencial de 16 etapas, esparsidad estructurada 4:8 en NVFP4, NoPE, GQA con FlashAttention-2 |
+| Parametros totales | 1.990.038.784 (~1,99B) |
+| Parametros activos | 6 expertos top-1 por etapa, 96 expertos en total (parametros activos exactos no disponibles) |
+| Longitud de contexto | Ventanas locales 256, 512 y 1024, seguidas de cuatro etapas globales (longitud maxima efectiva no disponible) |
+| Tipos de cuantizacion | NVFP4 empaquetado con esparsidad 4:8 en matrices de experto; BF16 en el flujo residual |
+| Idiomas soportados | no disponible (tokenizer BPE AGILLM de 129.280 IDs, sin desglose por idioma) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No hay pesos publicados. El formato de checkpoint de entrenamiento citado es `latest.pt` (PyTorch); el repositorio no contiene safetensors ni GGUF |
+| Formato de pesos | checkpoints PyTorch (libreria pytorch); no se mencionan safetensors ni GGUF |
+
+Otros datos tecnicos: anchura de modelo 1280; 20 cabezas de consulta, 5 cabezas KV y dimension de cabeza 64; interfaz de token de 256 dimensiones proyectada al nucleo de computo de 1280; vocabulario de salida con distribucion afina de rango 16 normalizada sobre factores de token de 505 por 256; geometria de produccion de lote 24 por secuencia 2048 (49.152 tokens por microstep).
 
 ## Arquitectura y entrenamiento
 
-La arquitectura, congelada de forma legible por maquina en `ARCHITECTURE_LOCK.json`, consta de 16 etapas secuenciales con 6 expertos top-1 cada una (96 expertos en total) y anchura de modelo 1280. Cada experto es un SwiGLU de 1280 → 5120 → 1280, con matrices empaquetadas en NVFP4 y esparsidad estructurada pareada 4:8, apuntando a la ruta caliente de MMA dispersa nativa `mxf4nvf4` de SM121. El flujo residual se mantiene en BF16 y la atencion usa GQA con 20 cabezas de consulta, 5 cabezas de clave/valor y dimension de cabeza 64. El esquema posicional es NoPE: la informacion de orden procede unicamente de la estructura causal y de las ventanas locales, que escalan 256 → 512 → 1024 y despues dan paso a cuatro etapas globales. Existe una interfaz de token de 256 dimensiones proyectada al nucleo de computo de 1280.
+La arquitectura es un transformer MoE con 16 etapas secuenciales, cada una con 6 expertos top-1 (96 expertos en total) y enrutamiento balanceado exacto. Cada experto implementa un SwiGLU de 1280 a 5120 a 1280 cuyas matrices estan empaquetadas en NVFP4 con esparsidad estructurada 4:8 (paired-4:8), atacando la ruta caliente de las MMA dispersas nativas `mxf4nvf4` de SM121. El flujo residual se mantiene en BF16 y la atencion usa GQA con FlashAttention-2 (20 cabezas de consulta, 5 KV, dimension 64). El esquema posicional es NoPE, con estructura causal y de ventana unicamente: ventanas locales de 256, 512 y 1024 seguidas de cuatro etapas globales. La actualizacion es por etapas rotativas (de la 15 a la 0, una a la vez) mas una fase de cabeza/interfaz, sin ancla de gradiente sobre todo el modelo, con un banco estatico de 16 optimizadores PagedAdamW8bit locales por etapa y un optimizador para la cabeza.
 
-El entrenamiento previsto sigue una prediccion autorregresiva de siguiente token con entropia cruzada exacta; la cabeza de vocabulario se evalua en fragmentos de 4.096 filas con checkpointing para no materializar el tensor de logits completo de 49.152 x 129.280. El regimen de actualizacion es inusual: 16 actualizaciones rotatorias locales por etapa mas una actualizacion de la interfaz de cabeza, sin ancla de gradiente sobre el modelo completo, con un banco estatico de 16 optimizadores PagedAdamW8bit locales mas uno para la cabeza. El objetivo declarado es de 600.000 millones de tokens (unos 302 tokens por parametro) sobre una mezcla ponderada de FineWeb-Edu, FineWeb, Wikipedia, C4, Cosmopedia, Proof-Pile-2, Dolma y fuentes de codigo, con tolerancia a fallos de origen mediante failover. No se documenta RLHF, DPO ni ninguna fase de alineacion.
-
-En cuanto a evidencia empirica, el autor informa de un canario de gradiente completo con los 1.986.888.960 parametros instanciados, 512 tokens de texto real, perdida finita, norma de gradiente finita, las 288 capas lineales de experto ejecutadas y un paso de optimizador completado. Una prueba de acumulacion de dos micro-lotes reutilizo pesos empaquetados: el segundo micro-lote anadio 288 llamadas a kernel disperso pero solo 9 empaquetados nuevos. La microbenchmark de MMA dispersa reporta un pico de 992,017989 TFLOP/s equivalentes densos (99,20 % de 1 PFLOP/s) con 34 acumuladores, 20 bloques por SM, 128 hilos y 1.200 iteraciones; la evidencia historica de partida fue de 969,794609 TFLOP/s. El autor advierte explicitamente de que la cifra de ~1 PFLOP de NVIDIA es un techo de hardware para FP4 disperso y no una tasa alcanzable en un paso de entrenamiento completo. Sobre parametros activos: a partir de las formas publicadas, 96 expertos de tres matrices de 1280 x 5120 suponen unos 1.887 millones de parametros de experto, de modo que activar un experto por etapa dejaria del orden de 400 millones de parametros activos por token; es una estimacion aritmetica propia, no una cifra publicada por el autor.
+El entrenamiento previsto usa 600.000 millones de tokens con una mezcla ponderada de FineWeb-Edu, FineWeb, Wikipedia, C4, Cosmopedia, Proof-Pile-2, Dolma y fuentes de codigo, con tolerancia a fallos de fuente. Se ha verificado un canary de entrenamiento real sobre HuggingFaceFW/fineweb-edu con 512 tokens reales, entropia cruzada y norma de gradiente finitas, ejecucion de las 288 lineales de experto dispersas y paso de optimizador completado. El checkpoint de recuperacion verificado en Hugging Face corresponde al paso 1856 (91.226.112 tokens vistos). La tasa de entrenamiento medida en ciclo completo es de 42.018,5 tokens/s tras el calentamiento del decodificador, un 44,6% mas que la arquitectura anterior de cabeza plana localmente atada (29.060,5 tokens/s). El pico de microbenchmark de MMA dispersa alcanzado es de 992,018 TFLOP/s equivalentes densos, el 99,20% del objetivo de 1 PFLOP/s.
 
 ## Capacidades
 
-- No hay ninguna capacidad verificada ni evaluada de forma independiente: el modelo no tiene pesos publicados ni demos, y el autor solo documenta pasos de entrenamiento iniciales.
-- Generacion de texto autorregresiva: capacidad objetivo del diseno (prediccion de siguiente token), sin resultados de calidad publicados.
-- Mezcla de expertos con enrutado top-1 balanceado: 6 expertos por etapa, 96 en total, orientada a mantener residentes los pesos empaquetados en lugar de reducir computo por token.
-- Ventana de contexto corta y local: ventanas de 256, 512 y 1024 tokens mas cuatro etapas globales, con 2.048 tokens de secuencia en la geometria de produccion.
-- Soporte de tool calling / function calling: no disponible, no documentado.
-- Soporte de agentes y razonamiento multi-paso: no disponible, no documentado.
-- Capacidades multilingues: no disponibles, no documentadas; la mezcla de datos prevista es mayoritariamente anglosajona.
-- Capacidades especiales (modo thinking, vision, audio, decodificacion especulativa): no disponibles. La unica peculiaridad tecnica documentada es el uso de NVFP4 disperso 4:8 como ruta de computo nativa.
-- Tokenizador propio: BPE AGILLM de 129.280 identificadores, incluido en el repositorio junto con los binarios del runtime disperso de GB10 y el codigo CUDA fuente.
+- Generacion de texto autorregresiva: el unico objetivo declarado es la prediccion del siguiente token.
+- Razonamiento y conocimiento general: previsto a traves de la mezcla de datos de entrenamiento (FineWeb-Edu, Wikipedia, Cosmopedia, Proof-Pile-2), aunque el entrenamiento esta en fase temprana.
+- Codigo: las fuentes de datos incluyen repositorios de codigo; no se detallan capacidades especificas de generacion de codigo.
+- Matematicas: Proof-Pile-2 forma parte de la mezcla de datos prevista.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible; el tokenizer BPE de 129.280 IDs no incluye desglose por idioma.
+- Capacidades especiales: no se declaran modos de razonamiento, vision ni audio.
 
 ## Casos de uso
 
-Dado que no existen pesos publicados, los siguientes escenarios son aplicaciones previstas del diseno, no usos verificados hoy:
-
-- Investigacion en codesarrollo hardware-software: el repositorio sirve como caso de estudio reproducible de como disenar una arquitectura alrededor de una ruta de tensor core concreta (NVFP4 disperso 4:8 en SM121) en lugar de adaptar un Transformer generico, con contratos de arquitectura congelados y recibos de reproducibilidad.
-- Auditoria de rendimiento de kernels dispersos: el microbenchmark de MMA y el codigo CUDA fuente permiten a otros equipos reproducir y verificar el 99,20 % del objetivo de 1 PFLOP/s y estudiar el efecto del control de reloj del host en la brecha restante.
-- Experimentacion con esquemas posicionales sin codificacion (NoPE): util para grupos que investigan atencion causal y ventanas locales sin embeddings posicionales, con una jerarquia documentada de ventanas 256/512/1024 mas etapas globales.
-- Estudio de regimenes de actualizacion por etapas: el patron de 16 actualizaciones locales rotatorias mas una de cabeza, sin ancla global, y el banco de optimizadores PagedAdamW8bit, es material directamente reutilizable para investigar entrenamiento por bloques en memoria limitada.
-- Evaluacion de mezclas de datos a gran escala: el cargador de dataset en streaming con failover sobre FineWeb-Edu, FineWeb, Wikipedia, C4, Cosmopedia, Proof-Pile-2, Dolma y codigo puede reutilizarse como plantilla para objetivos de 600.000 millones de tokens.
-- Analisis de esparsidad estructurada 4:8 en FP4: el proyecto documenta formas de matriz (1280 x 5120) derivadas de mediciones directas sobre el hardware, util como referencia para quien disene expertos MoE con restricciones de empaquetado.
-- Asistencia generativa de proposito general, atencion al cliente o generacion de codigo en produccion: no viables con el estado actual del artefacto, porque no hay pesos, no hay cuantizaciones para inferencia y el modelo esta etiquetado como bloqueado a hardware (`...hardware_locked_v2`).
+- Investigacion en co-diseno hardware-software: el modelo sirve como banco de pruebas reproducible para estudiar el rendimiento real de GEMM dispersas NVFP4 en GB10, con receipts de busqueda en `evidence/1pf_search/` y binarios y fuentes CUDA incluidos en el repositorio.
+- Experimentacion con esparsidad estructurada 4:8: permite medir el impacto de matrices de experto empaquetadas en la ruta caliente de MMA dispersa frente a alternativas densas, comparando tasas de tokens por segundo y TFLOP/s utiles por paso.
+- Estudio de esquemas posicionales sin codificacion (NoPE): la combinacion de ventanas locales 256/512/1024 con cuatro etapas globales permite investigar el comportamiento de la atencion sin posiciones explicitas en tareas de contexto largo.
+- Pruebas de tokenizers BPE de vocabulario grande: el bundle AGILLM de 129.280 IDs y la cabeza de producto afin de rango 16 sobre factores 505 por 256 permiten evaluar estrategias de factorizacion del vocabulario de salida.
+- Entrenamiento distribuido con actualizacion por etapas: el banco de 16 optimizadores PagedAdamW8bit locales por etapa es un caso de estudio para reducir la memoria de estados del optimizador en GPUs con memoria unificada.
+- Reproduccion de pipelines de datos a gran escala: el cargador en streaming con failover sobre FineWeb-Edu, FineWeb, Wikipedia, C4, Cosmopedia, Proof-Pile-2, Dolma y codigo sirve para validar infraestructuras de mezcla de datasets de 600.000 millones de tokens.
+- Evaluacion de recuperacion de checkpoints: el checkpoint verificado en el paso 1856 (91.226.112 tokens vistos) permite practicar flujos de recuperacion y auditoria de estado de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor no reporta MMLU, HumanEval, GSM8K, MT-Bench ni ninguna otra evaluacion de calidad, y tampoco publica perdida de validacion final ni curvas de entrenamiento mas alla del canario inicial de 512 tokens.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos de rendimiento publicados son de sistema:
 
-El unico dato cuantitativo de rendimiento es de microbenchmark de kernel, no de calidad de modelo:
+| Metrica | Valor |
+|---|---|
+| Pico de MMA dispersa en GB10 (equivalente denso) | 992,018 TFLOP/s (99,20% del objetivo de 1 PFLOP/s) |
+| Evidencia historica de partida | 969,794609 TFLOP/s |
+| Tasa de entrenamiento en ciclo completo | 42.018,5 tokens/s |
+| Tasa de la arquitectura anterior (cabeza plana localmente atada) | 29.060,5 tokens/s (+44,6%) |
+| Tokens vistos en checkpoint verificado | 91.226.112 (paso 1856) |
+| Tokens vistos en recuperacion local | 103.809.024 (paso 2112) |
 
-| Medición | Valor | Contexto |
-|---|---|---|
-| Pico de MMA dispersa NVFP4 (equivalente denso) | 992,017989 TFLOP/s | Configuracion: 34 acumuladores, 20 bloques/SM, 128 hilos, 1.200 iteraciones |
-| Mejor evidencia historica en la misma GB10 | 969,794609 TFLOP/s | Medicion previa a la limpieza de computo no relacionado y al autotuning de geometria |
-| Porcentaje del objetivo declarado | 99,20 % de 1 PFLOP/s | El autor atribuye la brecha restante a la falta de control de reloj del host en el contenedor |
-| Perdida de entrenamiento (canario) | Finita con gradiente finito | 512 tokens reales, 288 capas lineales de experto ejecutadas, un paso de optimizador |
+Condiciones del microbenchmark: 34 acumuladores, 20 bloques por SM, 128 hilos y 1200 iteraciones. El contenedor Vast no tiene permiso para elevar el reloj bloqueado de la GPU, por lo que la brecha restante se atribuye al reloj del host.
 
 ## Requisitos de hardware
 
-- Entrenamiento: el proyecto esta disenado para y medido en NVIDIA GB10 (Blackwell, SM121) con 128 GB de memoria unificada direccionable por GPU. La etiqueta del artefacto (`agillm_gb10_1pf_hardware_locked_v2`) indica vinculacion a ese hardware.
-- Inferencia: no hay ninguna ruta de inferencia publicada ni pesos que cargar, por lo que no existe una recomendacion de VRAM validada. Como estimacion aritmetica propia para un hipotetico despliegue con todos los expertos residentes: unos 4 GB en BF16 para 1.986.888.960 parametros, y del orden de 1,0-1,2 GB en un formato de 4-5 bits por parametro.
-- GPU recomendadas: ninguna verificada. La ruta nativa (MMA dispersa NVFP4 4:8 con empaquetado `mxf4nvf4`) es especifica de SM121; la mayoria de GPU de consumo y de centro de datos con arquitecturas anteriores no disponen de esa instruccion, de modo que un despliegue nativo exigiria el mismo tipo de hardware.
-- GPU de consumo: no hay evidencia de que quepa o funcione en ninguna GPU de consumo. El tamano de pesos no seria un obstaculo en terminos de memoria, pero la dependencia de kernels NVFP4 dispersos SM121 si lo es.
-- Opciones de despliegue: no disponibles. No se documenta soporte para vLLM, llama.cpp, Ollama, TGI ni ningun otro servidor de inferencia. El unico punto de entrada publicado es el script de Python `agillm_gb10_1pf.py` con subcomandos `profile`, `dataset-probe` y `train`.
-- Latencia y throughput: no disponibles para inferencia. En entrenamiento solo se reporta la microbenchmark de MMA y el objetivo declarado de 1 PFLOP/s, no tokens por segundo de un paso completo ni TFLOP/s utiles de paso completo, magnitudes que el autor enumera como metricas separadas y advierte que no deben confundirse entre si.
-- Recuperacion: checkpoint rotatorio `latest.pt` con supervisor de produccion que reanuda automaticamente.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 606,1 GB, pero incluye binarios, fuentes CUDA, receipts y checkpoints; el peso del modelo en si no se desglosa.
+- GPU objetivo: NVIDIA GB10 (SM121), unica plataforma para la que existen los kernels dispersos NVFP4 empaquetados y la ruta `mxf4nvf4`.
+- GPU recomendadas: GB10 con 128 GB de memoria unificada; no se documenta soporte para A100, H100 ni RTX 4090.
+- Cabe en GPU consumer: no consta; el diseno depende de instrucciones MMA dispersas SM121 y de memoria unificada de 128 GB.
+- Opciones de despliegue: el repositorio incluye el script `agillm_gb10_1pf.py` con subcomandos `profile`, `dataset-probe` y `train`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 42.018,5 tokens/s en entrenamiento de ciclo completo y 992,018 TFLOP/s de pico en microbenchmark; no hay datos de latencia de inferencia.
 
 ## Comparativa con modelos similares
 
-La comparacion de rendimiento no es posible porque AGILLM-GB10-1PF no publica benchmarks ni pesos. Se ofrece una comparacion estructural con modelos densos de tamano similar ampliamente usados; los datos de las alternativas proceden de sus fichas publicas y conviene verificarlos en origen.
-
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Pesos publicados |
-|---|---|---|---|---|---|
-| AGILLM-GB10-1PF | 1.986.888.960 (MoE, activos no disponibles) | 2.048 tokens de secuencia en la geometria de produccion declarada | MoE de 16 etapas, top-1 sobre 6 expertos, NoPE, NVFP4 disperso 4:8 | Apache 2.0 | No (repositorio de 0,0 GB) |
-| Qwen2.5-1.5B | 1,54B aprox., denso | 32.768 tokens nativos (hasta 131.072 con YaRN) | Transformer denso con RoPE | Apache 2.0 | Si |
-| Llama-3.2-1B | 1,24B aprox., denso | 128.000 tokens | Transformer denso con RoPE y GQA | Licencia comunitaria Llama 3.2 | Si |
-| TinyLlama-1.1B | 1,1B aprox., denso | 2.048 tokens | Transformer denso con RoPE | Apache 2.0 | Si |
-
-Diferencias clave: AGILLM-GB10-1PF es el unico de la lista con arquitectura MoE enrutada por etapas, sin codificacion posicional explicita y con requisito de kernels NVFP4 dispersos especificos de SM121; tambien es el unico sin pesos descargables y sin benchmarks publicados, por lo que no puede equipararse funcionalmente a las alternativas en su estado actual.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (MoE de ~2B parametros con esparsidad NVFP4 para GB10) ni datos de rendimiento de calidad que permitan una comparacion fundamentada.
 
 ## Limitaciones y advertencias
 
-- No hay pesos publicados. El repositorio ocupa 0,0 GB, tiene 0 descargas y 0 likes: no es un modelo usable, sino un proyecto de investigacion con entrenamiento en curso.
-- Sin benchmarks ni evaluacion de calidad. No existen datos de MMLU, HumanEval, GSM8K ni similares, y la unica evidencia empirica es un canario de 512 tokens con perdida finita.
-- Objetivo de entrenamiento no completado. El autor declara un objetivo de 600.000 millones de tokens; no consta que se haya alcanzado ni que existan checkpoints promovidos mas alla de `latest.pt`.
-- Dependencia fuerte de hardware. La arquitectura esta bloqueada a NVFP4 disperso SM121 y a las instrucciones `mxf4nvf4` de GB10; la propia etiqueta del repositorio incluye `hardware_locked`. La portabilidad a otras GPU no esta demostrada.
-- Sin formato de inferencia estandar. No hay GGUF, safetensors, GPTQ ni AWQ, y no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Contexto muy corto. La secuencia de produccion declarada es de 2.048 tokens, con ventanas locales de 256 a 1024 y solo cuatro etapas globales; no es adecuado para tareas de contexto largo.
-- Idiomas no declarados. La mezcla de datos prevista (FineWeb, C4, Cosmopedia, Proof-Pile-2, Dolma) es predominantemente inglesa, por lo que el soporte multilingue, y en particular del castellano, no puede darse por supuesto.
-- Riesgo de alucinacion y sesgos: no evaluables, ya que no existe un modelo entrenado que probar. Cualquier extrapolacion desde el diseno seria especulativa.
-- Cifras de rendimiento que exigen lectura cuidadosa. El 99,20 % del objetivo de 1 PFLOP/s corresponde a una microbenchmark de MMA dispersa, no a un paso de entrenamiento completo ni a inferencia. El propio autor advierte de que un eventual numero de 2 PFLOP/s deberia etiquetarse como computo util algoritmico o efectivo y no confundirse con el rendimiento real de issue de una sola GB10.
-- Licencia Apache 2.0 declarada, sin restricciones de uso comercial conocidas en la ficha, pero aplicable solo al contenido efectivamente publicado, que hoy se limita a codigo, tokenizador y fuentes de kernel, no a pesos del modelo.
-- Advertencia de procedencia: el autor usa un alias politico y el repositorio incluye contenido de terceros (`third_party/gb10_peak_mma/`); conviene auditar la procedencia y las licencias de esos materiales antes de reutilizarlos.
-- Ausencia de informacion de seguridad. No hay model card de riesgos, ni politica de uso aceptable, ni evaluaciones de sesgo o toxicidad.
+- Modelo en fase temprana de entrenamiento: el checkpoint verificado ha visto 91.226.112 tokens de los 600.000 millones previstos (aproximadamente el 0,015% del objetivo), por lo que la calidad del lenguaje no es representativa.
+- No es un modelo listo para produccion: no se han publicado evaluaciones de calidad, y el objetivo declarado es exclusivamente la prediccion del siguiente token.
+- Dependencia de hardware: los kernels dispersos NVFP4 empaquetados y la ruta MMA SM121 estan disenados para GB10; el modelo puede no ejecutarse o hacerlo de forma ineficiente en otras GPU.
+- Esquema posicional NoPE: la ausencia de codificacion posicional explicita puede limitar tareas que requieren localizacion precisa; no hay evaluaciones publicadas al respecto.
+- Riesgo de alucinacion: no cuantificado; con un entrenamiento tan temprano, la generacion fiable de hechos no esta garantizada.
+- Idiomas: no se especifican idiomas soportados ni cobertura multilingue del tokenizer.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo ni sobre los datos de entrenamiento subyacentes.
+- Procedencia y mantenimiento: repositorio con 13 descargas y 0 likes, publicado por un autor individual; la continuidad del proyecto no esta garantizada.
+- Cifras de rendimiento: el objetivo de 1 PFLOP/s es un techo hardware de emision FP4 dispersa, no una tasa de paso de entrenamiento completo; cualquier cifra de 2 PFLOP/s debe etiquetarse como computo efectivo algoritmico.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MarxistLeninist/AGILLM-GB10-1PF
-- Dataset de entrenamiento citado: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- Artefacto de arquitectura citado en el repositorio: `ARCHITECTURE_LOCK.json` (incluido en el propio repositorio de Hugging Face)
-- Evidencia de microbenchmark citada: `evidence/1pf_search/` (incluida en el repositorio)
-- Evidencia de canario de entrenamiento: `evidence/canary/` (incluida en el repositorio)
-- Codigo fuente del runtime disperso y kernels CUDA: incluidos en el repositorio de Hugging Face, junto con `agillm_gb10_1pf.py` y el bundle del tokenizador
-- Reproducer de pico de MMA de terceros: `third_party/gb10_peak_mma/` (incluido en el repositorio)
-- Paper, blog o demo oficial: no disponible
-- Nota sobre la busqueda web: los resultados devueltos por la busqueda no guardan ninguna relacion con el modelo (anuncios clasificados de ganado en portales alemanes) y no se incluyen por no ser relevantes.
+- Checkpoint de recuperacion: `recovery/rpv16-affine-step00001856.ckpt` (dentro del repositorio de Hugging Face)
+- Evidencia de busqueda del objetivo de 1 PFLOP/s: `evidence/1pf_search/` (dentro del repositorio)
+- Receipts del canary de entrenamiento: `evidence/canary/` (dentro del repositorio)
+- Contrato de arquitectura: `ARCHITECTURE_LOCK.json` (dentro del repositorio)
+- Dataset de entrenamiento de referencia: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- No se han encontrado en la informacion proporcionada enlaces a papers, blogs, repositorios externos ni demos.

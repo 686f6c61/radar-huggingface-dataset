@@ -2,101 +2,106 @@
 
 ## Resumen
 
-Inkling-2-Mini-Merge-GGUF-Q5_K_M es una cuantizacion GGUF Q5_K_M de un merge experimental de modelos multimodal (texto e imagen) publicado por el usuario muzerai en Hugging Face. El modelo subyacente, Inkling-2-Mini-Merge, se construye mediante una interpolacion lineal protegida 50:50 entre el checkpoint base thinkingmachines/Inkling-2-Mini y el modelo donante Jackrong/Inkling-2-Mini-DSFlash, ambos basados en una arquitectura de mezcla de expertos con bucles (looped MoE). El autor lo describe explicitamente como una linea base experimental, no como un algoritmo optimizado.
+Inkling-2-Mini-Merge-GGUF-Q5_K_M es una cuantización GGUF de 5 bits en precisión mixta del modelo fusionado Inkling-2-Mini-Merge, publicado por el usuario muzerai. Se trata de un experimento de fusión de pesos (model merging) que combina el modelo base thinkingmachines/Inkling-2-Mini con el modelo donante Jackrong/Inkling-2-Mini-DSFlash mediante una interpolación lineal fija 50:50 sobre pesos seleccionados de expertos enrutados y proyecciones de atención y convolución corta, preservando el resto de componentes del modelo base.
 
-El checkpoint resultante conserva la estructura de bucles y los componentes criticos (vision, routers, controladores de bucle, embeddings, cabezal de salida) del modelo base, y solo interpola pesos de expertos enrutados y algunas proyecciones de atencion y convolucion corta. El paquete GGUF incluye el proyector multimodal mmproj-F16.gguf para entrada de imagenes y mantiene los 156 tensores de control de bucle en FP32.
+El resultado es un checkpoint multimodal (texto e imagen) de aproximadamente 26.070 millones de parámetros, orientado a conversación y con soporte declarado para coreano e inglés. La relevancia del lanzamiento es metodológica: sirve como línea base reproducible y protegida para futuros experimentos de Loop-Aware Adaptive Merge (LAAM), no como un modelo optimizado ni validado de forma amplia.
 
-Es relevante para desarrolladores que quieran experimentar con tecnicas de model merging sobre arquitecturas MoE con bucles y evaluar el impacto de la cuantizacion Q5_K_M en un checkpoint fusionado, con la advertencia de que se trata de un artefacto experimental sin validacion amplia ni benchmarks estandar publicados.
+La model card es explícita al señalar que se trata de un baseline experimental, con evaluaciones limitadas a 32 diagnósticos de texto fijos y una única prueba de imagen. La licencia es Apache 2.0 y los pesos se distribuyen en formato GGUF con un proyector multimodal separado en F16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con mezcla de expertos y bucles (looped MoE), inferida del modelo base Inkling-2-Mini |
-| Parametros totales | 26.070.385.152 (26,07 mil millones) |
+| Arquitectura | Transformer multimodal (image-text-to-text) con expertos enrutados, atención y convolución corta; estructura de bucle (loop-control) preservada del base |
+| Parametros totales | 26.070.385.152 (~26,07 mil millones) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q5_K_M (5 bits de precision mixta) con mmproj-F16; 156 tensores de control de bucle en FP32 |
-| Idiomas soportados | coreano (ko), ingles (en) |
+| Tipos de cuantizacion | GGUF Q5_K_M (5 bits en precisión mixta); 156 tensores de loop-control en FP32; proyector mmproj-F16.gguf para imagen |
+| Idiomas soportados | coreano (ko), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (20,55 GB en archivos de pesos) |
+| Formato de pesos | GGUF (Q5_K_M) + mmproj-F16.gguf; maestro BF16 de origen |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base thinkingmachines/Inkling-2-Mini, descrita por el autor como una arquitectura de mezcla de expertos con bucles (looped MoE). No se realizo entrenamiento adicional ni cambios de arquitectura: el merge es una interpolacion de pesos. Concretamente, para cada grupo de parametros seleccionado se aplica W_g = W_base,g + 0,5 * (W_donor,g - W_base,g), decodificando los pesos de origen a FP32, fusionando y restaurando el tipo de dato de salida.
+El modelo deriva de una fusión lineal protegida de dos checkpoints. Para cada grupo de parámetros seleccionado, se decodifican los pesos del experto, se fusionan en FP32 y se restaura el tipo de dato de salida según la fórmula W_g = W_base,g + 0,5·(W_donor,g − W_base,g). Se interpolan los expertos enrutados y proyecciones seleccionadas de atención y convolución corta (incluida la proyección Q `wq_du.weight`). Se preservan intactos desde el base las consultas residuales (`attn_res.*`), consultas entre pasadas, routers, controladores de bucle, puertas y sumideros de atención, normalización, escalas de recorte, visión, embeddings y cabeza de salida, así como los tensores `static_w` y `weight_proj` de la convolución corta.
 
-Solo se interpolan los pesos de expertos enrutados y determinadas proyecciones de atencion y convolucion corta. De los 1.116 tensores de salida, 280 se seleccionan para interpolacion y 836 se protegen (vision, routers, controladores de bucle, queries, gates, normalizacion, escalas de recorte, embeddings y cabezal de salida). La estructura de bucle compartida no se modifica. La cuantizacion Q5_K_M se deriva directamente del maestro BF16, con precision mixta y no uniforme en 5 bits. Los pesos del drafter MTP no se incluyen. No hay datos disponibles sobre volumen de tokens de entrenamiento, composicion del dataset ni fases de RLHF/DPO del modelo base.
+De los 1.116 tensores de salida, 280 son seleccionados y 836 protegidos; 144 tensores seleccionados presentan un delta de origen distinto de cero. No hubo entrenamiento adicional ni cambios de arquitectura: es una fusión de pesos pura. El coeficiente 50:50 y las decisiones de protección son elecciones de diseño del baseline, no ajustes optimizados empíricamente. Los pesos MTP del drafter no están incluidos. La cuantización Q5_K_M se convirtió directamente desde el maestro BF16, con precisión mixta (no 5 bits uniformes), y los 156 tensores de loop-control exportados permanecen en FP32.
 
 ## Capacidades
 
-- Generacion de texto conversacional en coreano e ingles.
-- Razonamiento aritmetico y evaluacion de expresiones Python (segun las diagnosticas del autor).
-- Razonamiento logico basico y seguimiento de instrucciones, incluyendo cumplimiento de formato de salida solicitado.
-- Entrada de imagen a texto (image-text-to-text) mediante el proyector mmproj-F16, con soporte probado en un unico caso de identificacion de color.
-- Capacidad de "thinking mode" con un parametro de esfuerzo de razonamiento (thinking effort), segun la evaluacion del autor.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Generación de texto conversacional multi-turno en coreano e inglés.
+- Entrada de imagen (image-text-to-text) mediante el proyector mmproj-F16.gguf, con pruebas limitadas a identificación de color.
+- Razonamiento aritmético y evaluación de expresiones Python (evaluado en los diagnósticos del autor).
+- Razonamiento lógico y seguimiento de instrucciones con formato solicitado.
+- Soporte de modo thinking con esfuerzo configurable (las pruebas se hicieron con esfuerzo 0).
+- Estructura de bucle (loop-control) preservada del base, sin cambios en el comportamiento de pasadas.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
 - Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Evaluacion de tecnicas de model merging: el checkpoint sirve como referencia reproducible para estudiar como afecta una interpolacion 50:50 protegida al comportamiento de un MoE con bucles frente al modelo base y al donante, usando la suite de diagnosticas fija incluida en el repositorio.
-- Investigacion sobre cuantizacion de modelos fusionados: permite comparar la precision del maestro BF16 con la version Q5_K_M en tareas de aritmetica, logica y seguimiento de formato, con los JSON de resultados incluidos como punto de partida.
-- Prototipado de asistentes conversacionales en coreano e ingles: el modelo puede gestionar dialogos de varios turnos en esos dos idiomas, aunque sin garantias de calidad por encima de un checkpoint validado.
-- Pruebas de pipelines multimodales ligeros: con el proyector mmproj-F16 y llama.cpp se puede montar un servidor local que acepte texto e imagen, util para validar infraestructura antes de pasar a un modelo en produccion.
-- Despliegue local en Apple Silicon: el autor documenta compilacion de llama.cpp con Metal y ejecucion en un M1 Max de 64 GiB, adecuado para entornos de desarrollo sin GPU dedicada.
-- Docencia y demostraciones de merging: el repositorio incluye receta a nivel de tensor (merge_recipe.json), metodologia y procedencia, lo que facilita explicar el proceso completo en cursos o talleres.
-- Analisis de robustez de formato: la evaluacion del autor separa contenido correcto de formato correcto, lo que permite usar el modelo para estudiar como la fusion y la cuantizacion afectan al cumplimiento de instrucciones de formato.
+- Investigación en model merging: sirve como línea base reproducible y protegida (con receta de fusión y receta a nivel de tensor) para comparar futuros experimentos LAAM con búsqueda de coeficientes por capa y grupo de expertos.
+- Evaluación de cuantización GGUF: permite medir la degradación de precisión entre el maestro BF16 y Q5_K_M en tareas de razonamiento y formato, usando el conjunto de 32 diagnósticos fijos incluido.
+- Despliegue local en Apple Silicon: con 20,55 GB de pesos empaquetados, es viable en equipos con 64 GiB de memoria unificada (probado en M1 Max) usando llama.cpp, útil para prototipos sin GPU dedicada.
+- Asistente conversacional bilingüe coreano-inglés: para aplicaciones que requieran conversación multi-turno en esos dos idiomas, con la advertencia de que no hay evaluación amplia de calidad.
+- Prototipado multimodal ligero: preguntas simples sobre imágenes (por ejemplo, identificación de color) mediante el proyector F16, adecuado para pruebas de concepto y no para OCR o visión de producción.
+- Reproducción de pipelines de fusión: la receta `merge_recipe.json` y los archivos de procedencia permiten replicar la fusión y auditar qué tensores se modificaron y cuáles se protegieron.
+- Comparación de backends: útil para contrastar inferencia con llama.cpp frente a mlx-vlm y observar diferencias entre formatos y precisión.
 
 ## Benchmarks y rendimiento
 
-El autor publica una evaluacion con 32 diagnosticas fijas de texto (aritmetica, evaluacion de expresiones Python, logica, coreano y seguimiento de instrucciones), decodificacion greedy, semilla 42, limite de 256 tokens y thinking effort 0, medidas en un Apple M1 Max de 64 GiB. No son benchmarks estandar.
-
-| Modelo | Contenido correcto / total | Precision | Correcto + formato solicitado |
+| Modelo | Contenido correcto / total | Precisión | Formato solicitado correcto |
 |---|---|---|---|
-| Base Inkling-2-Mini, BF16 | 28/32 | 87,5% | 21/32 |
-| Donante Inkling-2-Mini-DSFlash, BF16 | 27/32 | 84,4% | 23/32 |
-| Maestro fusionado BF16 | 28/32 | 87,5% | 23/32 |
-| Inkling-2-Mini-Merge-GGUF-Q5_K_M | 27/32 | 84,4% | 23/32 |
+| Base Inkling-2-Mini, BF16 | 28/32 | 87,5 % | 21/32 |
+| Donante Inkling-2-Mini-DSFlash, BF16 | 27/32 | 84,4 % | 23/32 |
+| Maestro fusionado BF16 | 28/32 | 87,5 % | 23/32 |
+| Inkling-2-Mini-Merge-GGUF-Q5_K_M | 27/32 | 84,4 % | 23/32 |
 
-Prueba de imagen sintetica de este formato: 1/1 contenido correcto y 1/1 formato estricto, sobre una unica pregunta de identificacion de color, que el autor advierte que no establece calidad visual ni OCR general. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Medido en Apple M1 Max (64 GiB) con 32 diagnósticos de texto fijos (aritmética, evaluación de expresiones Python, lógica, coreano y seguimiento de instrucciones), decodificación greedy, semilla 42, límite de 256 tokens y esfuerzo de thinking 0. Son diagnósticos personalizados pequeños, no un benchmark amplio. La prueba sintética de imagen de este formato arrojó 1/1 en contenido y 1/1 en formato estricto, con una sola pregunta de identificación de color. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el paquete de pesos ocupa 20,55 GB en Q5_K_M; con overhead de contexto y el proyector mmproj-F16 se recomienda al menos 24 GB de memoria unificada o VRAM para texto, y mas si se procesan imagenes de gran resolucion.
-- GPU recomendadas: no hay datos especificos del autor; por tamano, encajan GPU con 24 GB o mas (RTX 3090, RTX 4090, A10G, L40S, A100 40/80 GB, H100).
-- Cabe en GPU de consumo: si, en RTX 3090/4090 de 24 GB en Q5_K_M, con margen ajustado; en GPUs de 16 GB requeriria cuantizaciones menores no publicadas en este repositorio.
-- Opciones de despliegue: llama.cpp (runtime probado, revision ec002f71ea36cde46c33e6da55aa0ccf325e6936 con Metal en Apple Silicon), llama-server; el autor indica que este formato usa llama.cpp y no MLX Python, aunque menciona mlx-vlm para la inferencia BF16 de referencia.
-- Latencia y throughput: no disponibles de forma numerica; el autor solo documenta la plataforma de medida (M1 Max, 64 GiB) y ajustes de decodificacion.
+- VRAM/memoria estimada: pesos empaquetados de 20,55 GB (decimal) más el proyector mmproj-F16; se recomienda al menos 24 GB de memoria para inferencia con margen de contexto.
+- Probado en Apple M1 Max con 64 GiB de memoria unificada usando llama.cpp.
+- GPU dedicadas: no disponible en la información proporcionada (no se especifican A100, H100 ni RTX 4090).
+- Viabilidad en GPU de consumo: con 20,55 GB de pesos, encaja en GPUs de 24 GB (por ejemplo, RTX 3090/4090) solo si el contexto y el proyector caben en el margen restante; no confirmado por el autor.
+- Opciones de despliegue: llama.cpp (runtime usado y recomendado para este formato); mlx-vlm se usó para referencia BF16 con MLX, pero este formato GGUF no usa MLX Python.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Precisión en diagnósticos | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-Merge-GGUF-Q5_K_M | 26,07 mil millones | no disponible | Apache 2.0 | GGUF en Hugging Face | Merge experimental, 27/32 en diagnosticas del autor |
-| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | no disponible en la informacion | Hugging Face | Base del merge; 28/32 en las mismas diagnosticas |
-| Jackrong/Inkling-2-Mini-DSFlash (donante) | no disponible | no disponible | no disponible en la informacion | Hugging Face | Donante del merge; 27/32 en las mismas diagnosticas |
+| Inkling-2-Mini-Merge-GGUF-Q5_K_M | ~26,07 B | no disponible | 84,4 % (27/32) | Apache 2.0 | GGUF en HF |
+| Base Inkling-2-Mini (BF16) | no disponible | no disponible | 87,5 % (28/32) | no disponible | HF (thinkingmachines) |
+| Donante Inkling-2-Mini-DSFlash (BF16) | no disponible | no disponible | 84,4 % (27/32) | no disponible | HF (Jackrong) |
 
-No se dispone de datos de benchmarks estandar ni de contexto para comparar con modelos de la misma categoria fuera de la familia Inkling-2-Mini.
+La comparación se limita a los tres modelos implicados en la fusión, con los diagnósticos del propio autor. No se dispone de datos de modelos externos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: el propio autor lo califica como linea base de merging, no como algoritmo optimizado, y advierte que la compatibilidad de tensores y valores finitos no garantiza mejor comportamiento.
-- Coeficiente fijo 50:50 no adaptativo por bucle, experto o tarea.
-- La decodificacion de checkpoints publicados en NVFP4/MXFP8 no recupera informacion previa a la cuantizacion.
-- Evaluacion limitada: 32 diagnosticas deterministas con thinking desactivado no permiten establecer capacidades generales, seguridad ni tasas de alucinacion.
-- Vision preservada pero no optimizada: los ejemplos de imagen no se usaron para ajustar coeficientes; la prueba visual es un unico caso de identificacion de color.
-- Idiomas limitados a coreano e ingles; no hay soporte declarado de castellano.
-- Riesgo de alucinacion y sesgos: no evaluados en la informacion disponible.
-- Licencia Apache 2.0 permite uso comercial, pero el estado experimental y la ausencia de benchmarks estandar desaconsejan su uso en produccion sin validacion propia.
-- Los pesos del drafter MTP no estan incluidos, lo que puede limitar tecnicas de decodificacion especulativa.
-- Diferencias entre formatos combinan efectos de precision y de backend (llama.cpp frente a mlx-vlm), segun el autor.
+- Coeficiente fijo 50:50 no optimizado de forma adaptativa por bucle, experto ni tarea; la búsqueda de coeficientes queda como trabajo futuro.
+- La decodificación de checkpoints NVFP4/MXFP8 publicados no recupera información previa a la cuantización.
+- La compatibilidad de tensores y valores finitos no garantiza mejor comportamiento del modelo.
+- Evaluación muy limitada: 32 diagnósticos deterministas con thinking desactivado no establecen capacidad general, seguridad ni tasas de alucinación.
+- Visión preservada pero no optimizada: los ejemplos de imagen no se usaron para ajustar coeficientes; las comprobaciones visuales son pruebas de humo posteriores a la fusión.
+- Diferencias entre formatos combinan efectos de precisión y de backend; los resultados Q5 no son directamente comparables con BF16.
+- Idiomas limitados a coreano e inglés; sin datos sobre otros idiomas.
+- Modelo marcado como experimental; no apto para producción sin validación propia.
+- Licencia Apache 2.0 permite uso comercial, pero sin garantías del autor sobre calidad o idoneidad.
+- Los pesos MTP del drafter no están incluidos, por lo que no se puede usar decodificación especulativa con ellos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/muzerai/Inkling-2-Mini-Merge-GGUF-Q5_K_M
-- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Modelo donante: https://huggingface.co/Jackrong/Inkling-2-Mini-DSFlash
-- Modelo fusionado en BF16: https://huggingface.co/muzerai/Inkling-2-Mini-Merge
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
-- Archivos de evaluacion citados en la model card: evaluation-reviewed.json, comparison-bf16.json, multimodal-test-results.json, evaluation-suite.json, METHOD.md, merge_recipe.json, provenance.json, LICENSE (dentro del repositorio de Hugging Face)
+- Hugging Face: https://huggingface.co/muzerai/Inkling-2-Mini-Merge-GGUF-Q5_K_M
+- Modelo base: https://huggingface.co/muzerai/Inkling-2-Mini-Merge
+- Fuente base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Fuente donante: https://huggingface.co/Jackrong/Inkling-2-Mini-DSFlash
+- Método y limitaciones: METHOD.md (en el repositorio)
+- Receta de fusión: merge_recipe.json (en el repositorio)
+- Procedencia: provenance.json (en el repositorio)
+- Resultados revisados: evaluation-reviewed.json (en el repositorio)
+- Comparación BF16: comparison-bf16.json (en el repositorio)
+- Resultados de imagen: multimodal-test-results.json (en el repositorio)
+- Suite fija: evaluation-suite.json (en el repositorio)

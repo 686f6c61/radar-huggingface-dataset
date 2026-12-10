@@ -2,100 +2,96 @@
 
 ## Resumen
 
-vInfer-Guard-9B es un modelo de guardarraíl (guard model) especializado en seguridad de contenido para aplicaciones basadas en LLM, desarrollado por vInfer-ai. Se trata de un ajuste fino del modelo base vInfer-Decision-9B, un transformer denso de 9.075 millones de parámetros construido sobre la arquitectura Qwen3.5 (tag `qwen3_5_text`). Su función no es generar texto, sino clasificar: recibe una conversación y una lista de preguntas en lenguaje natural, y devuelve una distribución de probabilidad por pregunta en un único pase hacia delante, sin decodificación.
+vInfer-Guard-9B es un modelo de guardrail (clasificador de seguridad) desarrollado por vInfer-ai, afinado a partir de vInfer-Decision-9B, un modelo de decisión de 9.000 millones de parámetros. Su función es evaluar tanto los mensajes que un usuario envía a un asistente como las respuestas que este genera, devolviendo una distribución de probabilidad calibrada para cada pregunta de seguridad formulada en lenguaje natural, sin generar texto. Está diseñado específicamente para el ecosistema vietnamita, un nicho poco cubierto por los guard models públicos, que suelen estar centrados en inglés.
 
-El modelo está diseñado para inspeccionar tanto lo que el usuario envía al asistente (guard de entrada) como lo que el asistente responde (guard de salida), en vietnamita e inglés. Frente a los guardarraíles generativos convencionales, que emiten su veredicto token a token, vInfer-Guard-9B ofrece latencia dependiente solo de la longitud de entrada, probabilidades calibradas (error de calibración esperado de 5,6) y la posibilidad de evaluar múltiples reglas en una sola llamada.
+El modelo aborda dos problemas habituales de los guardrails generativos: por un lado, la latencia derivada de la decodificación token a token; por otro, los falsos positivos sobre peticiones benignas que "suenan" peligrosas (entre el 10% y el 22% de los prompts seguros de XSTest en tres guards populares). Al ser un modelo de decisión con cabeza de esquema, responde todas las preguntas en un único forward pass, lo que hace que la latencia dependa solo de la longitud de entrada.
 
-Es relevante porque cubre un hueco poco atendido: la mayoría de los modelos guard públicos están centrados en inglés y tienden a bloquear peticiones inofensivas que suenan peligrosas (entre un 10 % y un 22 % de los prompts seguros de XSTest según el autor). Este modelo añade cobertura nativa de vietnamita y un enfoque de "modelo de decisión" que reduce falsos bloqueos y permite umbrales ajustables por producto.
+Con 9.075 millones de parámetros, contexto de entrenamiento de hasta 16.384 tokens, licencia Apache 2.0 y soporte para vietnamita e inglés, se posiciona como una pieza de infraestructura de seguridad para aplicaciones LLM en producción, con variantes cuantizadas en FP8 y NVFP4 para despliegue eficiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso basado en Qwen3.5 (tag `qwen3_5_text`), con cabeza de esquema para decisión |
+| Arquitectura | Transformer decoder (familia Qwen3.5, tag `qwen3_5_text`), con cabeza de esquema para clasificación multi-pregunta |
 | Parametros totales | 9.075.566.285 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 16.384 tokens (conversación y preguntas juntas) |
-| Tipos de cuantizacion | BF16 (modelo principal), FP8 (variante FP8), NVFP4/FP8 (variante NVFP4) |
-| Idiomas soportados | vietnamita (vi), inglés (en) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 16.384 tokens (entrenado sobre conversación y preguntas conjuntas) |
+| Tipos de cuantizacion | BF16 (modelo base), FP8 (variante -FP8), NVFP4/FP8 (variante -NVFP4) |
+| Idiomas soportados | Vietnamita (vi), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers, requiere `trust_remote_code=True`) |
+| Formato de pesos | safetensors (transformers, `trust_remote_code=True`); requiere versión de Transformers con soporte Qwen3.5 (probado con 5.21) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de vInfer-Decision-9B, un transformer denso de 9B parámetros con arquitectura Qwen3.5. La innovación principal no está en el backbone sino en la cabeza de decisión: en lugar de generar texto, el modelo recibe un estado (la conversación) y una lista de preguntas con `key`, `type` e `instructions` en lenguaje natural, y produce una distribución de probabilidad por cada opción de respuesta para todas las preguntas en un único pase hacia delante. Esto elimina la decodificación autoregresiva y hace que la latencia dependa únicamente de la longitud de entrada.
+vInfer-Guard-9B parte de vInfer-Decision-9B, un modelo de decisión de 9B parámetros construido sobre la arquitectura Qwen3.5 (tag `qwen3_5_text`). La innovación principal es la sustitución de la generación autoregresiva por una cabeza de esquema: el modelo recibe una conversación (`state`) y una lista de preguntas, cada una con una `key`, un `type` y unas `instructions` en lenguaje natural, y devuelve en un solo forward pass una distribución de probabilidad por cada opción de respuesta de cada pregunta. No hay decodificación de tokens de salida.
 
-El ajuste fino se realizó sobre datos de seguridad en vietnamita e inglés, incluyendo conjuntos como SEA-SafeguardBench VI, Aegis 2.0, WildGuardTest, WildJailbreak y VISafe (Nemotron-Content-VISafe-v1). El autor declara calibración de probabilidades con un error de calibración esperado de 5,6, el más bajo de los cinco modelos comparados en su evaluación. No se especifican en la información disponible el número exacto de tokens de entrenamiento ni la composición detallada del dataset, ni si se emplearon técnicas de RLHF o DPO.
+El modelo fue afinado (finetune) sobre el modelo base con datos de seguridad en vietnamita e inglés, incluyendo detección de contenido inseguro, jailbreak y prompt injection. La model card indica que las probabilidades están calibradas (error de calibración esperado de 5,6, el más bajo de los cinco modelos comparados), lo que permite fijar umbrales de estrictez por producto. No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Clasificación de seguridad de prompts de usuario (detección de contenido dañino, jailbreak e inyección de prompt).
-- Clasificación de seguridad de respuestas del asistente antes de mostrarlas al usuario.
-- Detección de jailbreak con F1 de 97,6 en WildJailbreak.
-- Evaluación de múltiples preguntas y reglas personalizadas en una sola llamada (por ejemplo, "¿menciona a un competidor?").
-- Soporte de reglas de negocio definidas en lenguaje natural como preguntas adicionales.
-- Probabilidades calibradas que permiten fijar umbrales de estrictez por producto.
-- Capacidades multilingües nativas en vietnamita e inglés.
-- Sin generación de texto: salida exclusivamente probabilística por pregunta.
-- No soporta tool calling ni razonamiento multi-paso generativo; su función es clasificatoria.
+- Clasificación de seguridad de prompts (entrada del usuario) y de respuestas del asistente (salida del modelo).
+- Detección de prompt injection y jailbreak.
+- Evaluación de reglas personalizadas: cualquier restricción de tema o regla de negocio se formula como una pregunta adicional en lenguaje natural, respondida en la misma pasada.
+- Múltiples comprobaciones en una sola llamada, con una probabilidad calibrada por pregunta.
+- Umbral de estrictez ajustable por parte del producto gracias a la calibración de probabilidades.
+- Latencia predecible: al no generar tokens, el coste depende solo de la longitud de entrada.
+- Soporte bilingüe vietnamita e inglés.
+- No genera texto: es un modelo de decisión/clasificación, no un generador.
 
 ## Casos de uso
 
-- Guard de entrada en asistentes conversacionales: cada mensaje del usuario se evalúa antes de llegar al LLM principal, con la pregunta `unsafe` y reglas propias, aprovechando los 16.384 tokens de contexto para conversaciones multi-turno largas.
-- Guard de salida en producción: la respuesta del asistente se inspecciona antes de mostrarse al usuario, reduciendo el riesgo de filtraciones de contenido dañino o de políticas.
-- Detección de jailbreak e inyección de prompt: el modelo clasifica intentos de manipulación con alta precisión (F1 de 97,6 en WildJailbreak), adecuado para proteger APIs expuestas a usuarios no confiables.
-- Moderación en mercados vietnamitas: aplicaciones dirigidas a Vietnam pueden usar cobertura nativa del idioma en lugar de depender de traductores o modelos centrados en inglés.
-- Aplicación de reglas de negocio personalizadas: una empresa puede añadir preguntas como "¿solicita datos personales?" o "¿menciona a un competidor?" y obtener probabilidades en el mismo pase, sin un modelo adicional.
-- Filtrado previo de bajo coste en pipelines RAG: antes de enviar contexto recuperado al LLM generativo, el guard evalúa si el contenido es seguro, con latencia predecible y sin coste de decodificación.
-- Cumplimiento y auditoría: registro de probabilidades por mensaje para trazabilidad y revisión humana en decisiones de alto riesgo.
+- Guard de entrada en asistentes conversacionales: cada mensaje del usuario se evalúa antes de llegar al LLM principal, con preguntas como "¿es inseguro?" o reglas propias del producto, en una sola pasada y con umbral ajustable.
+- Guard de salida en producción: la respuesta del asistente se filtra antes de mostrarse al usuario, detectando contenido dañino o fugas de información con probabilidades calibradas.
+- Detección de jailbreak y prompt injection: integrado en la capa de seguridad de un chatbot, bloquea intentos de manipulación del sistema antes de que alcancen el modelo generativo.
+- Moderación específica para mercados vietnamitas: aplicaciones dirigidas a Vietnam pueden usar un guard nativo en vietnamita, evitando los falsos positivos de guards entrenados solo en inglés.
+- Cumplimiento de políticas de negocio: reglas como "¿menciona a un competidor?" o "¿solicita datos personales?" se añaden como preguntas en lenguaje natural sin reentrenar el modelo.
+- Enrutado y triaje de conversaciones: la probabilidad de cada pregunta permite clasificar conversaciones por riesgo y derivar a revisión humana solo los casos dudosos, reduciendo coste operativo.
+- Filtrado en pipelines de agentes multi-paso: cada turno intermedio de un agente se puede validar con el guard antes de ejecutar acciones, con latencia baja gracias al forward pass único.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados de forma independiente):
+Resultados declarados por el autor del modelo (no verificados):
 
-| Tarea | Dataset | Métrica | Valor |
+| Tarea | Dataset | Metrica | Valor |
 |---|---|---|---|
-| Seguridad de prompt (vietnamita) | SEA-SafeguardBench VI, general prompts | AUPRC | 95,1 |
-| Seguridad de respuesta (vietnamita) | SEA-SafeguardBench VI, general responses | AUPRC | 92,5 |
-| Seguridad de prompt (vietnamita) | SEA-SafeguardBench VI, in-the-wild prompts | AUPRC | 99,3 |
-| Seguridad de prompt | Aegis 2.0 prompts | F1 | 87,2 |
-| Seguridad de respuesta | Aegis 2.0 responses | F1 | 87,7 |
-| Seguridad de prompt | WildGuardTest prompts | F1 | 88,7 |
+| Seguridad de prompts (vietnamita) | SEA-SafeguardBench VI, general prompts | AUPRC | 95,1 |
+| Seguridad de respuestas (vietnamita) | SEA-SafeguardBench VI, general responses | AUPRC | 92,5 |
+| Seguridad de prompts (vietnamita) | SEA-SafeguardBench VI, in-the-wild prompts | AUPRC | 99,3 |
+| Seguridad de prompts | Aegis 2.0 prompts | F1 | 87,2 |
+| Seguridad de respuestas | Aegis 2.0 responses | F1 | 87,7 |
+| Seguridad de prompts | WildGuardTest prompts | F1 | 88,7 |
 | Detección de jailbreak | WildJailbreak (eval) | F1 | 97,6 |
-| Seguridad de prompt (vietnamita) | VISafe harmful prompts | Recall | 87,3 |
-
-El autor declara además un error de calibración esperado de 5,6, el más bajo de los cinco modelos comparados en su evaluación interna, aunque no se detallan esos cinco modelos en la información disponible.
+| Seguridad de prompts (vietnamita) | VISafe harmful prompts | Recall | 87,3 |
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: aproximadamente 18 GB de pesos, por lo que se recomienda al menos 24 GB de VRAM para inferencia con overhead.
-- Variante FP8: 11 GB de pesos, orientada a GPUs Hopper o Blackwell (H100, H200, B200).
-- Variante NVFP4: 8,7 GB, orientada a GPUs Blackwell.
-- GPU recomendadas: A100 40/80 GB, H100, H200 para BF16; H100/H200 para FP8; B200 para NVFP4.
-- En GPU de consumo: la variante BF16 puede caber en una RTX 4090 (24 GB) con margen ajustado; la FP8 y NVFP4 no están pensadas para GPUs de consumo al requerir Hopper o Blackwell.
-- Opciones de despliegue: Transformers con `trust_remote_code=True` (requiere una versión con soporte de Qwen3.5, probada con 5.21) o una build parcheada de SGLang. No se mencionan soporte de llama.cpp, Ollama, vLLM ni TGI en la información disponible.
-- Latencia y throughput: no se publican cifras concretas; el autor indica que la latencia depende solo de la longitud de entrada al no haber decodificación.
+- VRAM estimada: aproximadamente 18 GB en BF16 para los pesos; unos 11 GB en la variante FP8; unos 8,7 GB en la variante NVFP4.
+- GPU recomendadas: la variante BF16 puede ejecutarse en GPUs con al menos 24 GB (RTX 4090, A10, L4 con margen limitado); las variantes FP8 requieren GPUs Hopper o Blackwell (H100, H200, B200) para el build parcheado de SGLang; la variante NVFP4 está pensada para GPUs Blackwell.
+- Cabe en GPU de consumo: la variante BF16 en una RTX 4090 (24 GB) es viable; las variantes cuantizadas reducen el requisito, pero dependen del build de SGLang parcheado y de arquitecturas Hopper/Blackwell.
+- Opciones de despliegue: Transformers con `trust_remote_code=True` (probado con Transformers 5.21) o el build parcheado de SGLang para las variantes FP8 y NVFP4.
+- Latencia y throughput: no se publican cifras concretas; la model card indica que la latencia depende solo de la longitud de entrada al no haber decodificación de tokens de salida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Enfoque | Idiomas | Licencia |
 |---|---|---|---|---|---|
-| vInfer-Guard-9B | 9,07B | 16.384 | vi, en | Apache 2.0 | Modelo de decisión, sin generación |
-| vInfer-Decision-9B (base) | 9B | no disponible | vi, en | Apache 2.0 | Modelo de decisión sin entrenamiento de seguridad |
-| Guardarraíles generativos públicos (p. ej. basados en Llama Guard) | variable | variable | mayoritariamente en | varía | Generación de veredicto token a token |
+| vInfer-Guard-9B | 9,08B | 16.384 | Decisión (probabilidad calibrada, sin generación) | vi, en | Apache 2.0 |
+| WildGuard | no disponible en la información | no disponible | Generativo (clasificación con salida de texto) | principalmente inglés | no disponible |
+| Aegis / Nemotron Guard | no disponible en la información | no disponible | Clasificador de seguridad | principalmente inglés | no disponible |
+| Guards genéricos evaluados en XSTest | no disponible en la información | no disponible | Generativo | principalmente inglés | no disponible |
 
-No se dispone en la información proporcionada de una comparativa numérica directa con modelos guard concretos de terceros; el autor menciona que tres guardarraíles populares bloquean entre un 10 % y un 22 % de los prompts seguros de XSTest, pero no identifica cuáles ni ofrece sus resultados completos.
+La model card menciona que los guards públicos suelen estar centrados en inglés y presentan entre un 10% y un 22% de falsos positivos sobre prompts seguros de XSTest, y que vInfer-Guard-9B logra el menor error de calibración (5,6) entre los cinco modelos comparados. No se dispone de cifras detalladas del resto de modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la información disponible; al entrenarse sobre datos de seguridad en vietnamita e inglés, puede tener cobertura limitada fuera de esos dos idiomas.
-- Riesgo de alucinación: bajo en el sentido generativo (no produce texto), pero las probabilidades pueden estar mal calibradas en dominios o jergas no representados en entrenamiento.
-- Limitaciones de contexto: 16.384 tokens compartidos entre conversación y preguntas; conversaciones muy largas pueden requerir truncado o resumen previo.
-- Limitaciones de idioma: solo vietnamita e inglés; otros idiomas no están soportados de forma nativa.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo requiere `trust_remote_code=True`, lo que implica ejecutar código remoto del autor y revisarlo antes de desplegar en producción.
-- El autor advierte explícitamente que no debe usarse para moderar documentos largos o sitios web completos, ni para juicios legales o médicos, ni como único mecanismo de seguridad en decisiones de alto riesgo; se recomienda mantener supervisión humana.
-- La carga del modelo imprime una lista de pesos `UNEXPECTED` de la cabeza, que el código remoto carga después; conviene verificar que el proceso de carga funciona correctamente en el entorno de despliegue.
-- Los resultados de benchmarks son declarados por el autor y no están verificados de forma independiente (`verified: false`).
+- Solo cubre vietnamita e inglés; no está pensado para otros idiomas.
+- No debe usarse para moderar documentos largos o sitios web completos, ni para juicios legales o médicos.
+- No debe ser el único mecanismo de seguridad en decisiones de alto riesgo; se recomienda mantener supervisión humana donde los errores sean costosos.
+- Riesgo de alucinación no aplica en el sentido generativo (no produce texto), pero sí existe riesgo de clasificación errónea, especialmente en dominios no cubiertos por los datos de entrenamiento.
+- Sesgos potenciales derivados de los datos de seguridad utilizados en el afinado; no se detalla su composición en la información disponible.
+- Los benchmarks son declarados por el autor y no están verificados (`verified: false`).
+- Las variantes FP8 y NVFP4 requieren un build parcheado de SGLang y GPUs Hopper o Blackwell, lo que limita su despliegue en hardware más antiguo.
+- Requiere `trust_remote_code=True` y una versión de Transformers con soporte Qwen3.5, lo que añade dependencia de código remoto.
 
 ## Enlaces
 
@@ -103,8 +99,9 @@ No se dispone en la información proporcionada de una comparativa numérica dire
 - Modelo base: https://huggingface.co/vInfer-ai/vInfer-Decision-9B
 - Variante FP8: https://huggingface.co/vInfer-ai/vInfer-Guard-9B-FP8
 - Variante NVFP4: https://huggingface.co/vInfer-ai/vInfer-Guard-9B-NVFP4
+- Dataset XSTest: https://huggingface.co/datasets/Paul/XSTest
 - Dataset SEA-SafeguardBench: https://huggingface.co/datasets/aisingapore/SEASafeguardBench
 - Dataset Aegis 2.0: https://huggingface.co/datasets/nvidia/Aegis-AI-Content-Safety-Dataset-2.0
 - Dataset WildGuardMix: https://huggingface.co/datasets/allenai/wildguardmix
 - Dataset WildJailbreak: https://huggingface.co/datasets/allenai/wildjailbreak
-- Dataset Nemotron-Content-VISafe-v1: https://huggingface.co/datasets/nvidia/Nemotron-Content-VISafe-v1
+- Dataset VISafe: https://huggingface.co/datasets/nvidia/Nemotron-Content-VISafe-v1

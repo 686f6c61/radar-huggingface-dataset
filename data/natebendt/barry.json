@@ -26,8 +26,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 174998134,
+  "storage_human": "175 MB",
   "context_length": null,
   "base_model": "black-forest-labs/FLUX.1-schnell",
   "formats": [

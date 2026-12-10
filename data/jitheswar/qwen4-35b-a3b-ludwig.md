@@ -2,92 +2,103 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Ludwig es una variante "abliterated" (decensurada) del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario independiente Jitheswar. El objetivo declarado es eliminar los comportamientos de rechazo del modelo original preservando sus capacidades de razonamiento, generacion de codigo, vision y generacion multilingue. Se distribuye con licencia Apache 2.0 y pesos en BF16 mas un conjunto amplio de cuantizaciones GGUF.
+Qwen4-35B-A3B-Ludwig es una variante "abliterada" (sin comportamiento de rechazo) del modelo multimodal Qwen/Qwen4-35B-A3B, publicada por el usuario Jitheswar en Hugging Face. Se trata de un modelo de mezcla de expertos (MoE) con 35.000 millones de parámetros totales y 3.000 millones activos por token, que combina un codificador de visión con un transformer híbrido Gated DeltaNet / atención dispersa, y que almacena en total 55.960 millones de parámetros (incluyendo una tabla de embeddings n-gram de 20.000 millones y una cabeza MTP para decodificación especulativa).
 
-Tecnicamente es un transformer MoE con capacidad vision-language (pipeline image-text-to-text). La nomenclatura "35B-A3B" sugiere 35 mil millones de parametros totales con aproximadamente 3 mil millones activos por token, aunque el recuento real de safetensors en el repositorio asciende a 55.964.637.040 parametros, discrepancia que conviene verificar antes de planificar el despliegue.
+La modificación respecto al modelo base no es un fine-tuning, sino una edición en el espacio de pesos mediante la técnica Heretic ARA (Arbitrary-Rank Ablation), que busca eliminar la conducta de rechazo minimizando simultáneamente la divergencia KL respecto al original. Según la model card, el modelo pasa de rechazar 93 de 104 peticiones dañinas a rechazar solo 9, con una divergencia KL de 0,0369. El resto de capacidades del modelo base (visión, vídeo, contexto de 1.048.576 tokens, modos de razonamiento) se conservan intactas.
 
-La modificacion se realizo mediante Heretic (fork comunitario de Vinay-Umrethe), aplicando Arbitrary-Rank Ablation (ARA) sin entrenamiento sobre los pesos BF16 originales, con busqueda multiobjetivo Optuna TPE de 200 trials que co-minimiza tasa de rechazo y divergencia KL respecto al modelo base. Es relevante para quienes necesitan un modelo multimodal sin filtros de rechazo y con la flexibilidad de la licencia Apache 2.0, asumiendo los riesgos asociados.
+Es relevante ahora porque ejemplifica una tendencia creciente: la publicación de variantes "uncensored" de modelos frontera mediante técnicas de ablación sin entrenamiento, lo que plantea cuestiones prácticas sobre moderación, licencias y despliegue responsable. El modelo se distribuye en BF16 (18 shards de safetensors) y en 10 cuantizaciones GGUF con su correspondiente `mmproj` de visión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capacidad vision-language (qwen4_moe) |
-| Parametros totales | 55.964.637.040 (segun safetensors); la nomenclatura del nombre indica 35B |
-| Parametros activos | Aproximadamente 3B (segun el sufijo A3B del nombre; no confirmado en la model card) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (merged), GGUF: Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, IQ3_M, IQ2_M, IQ2_XXS, IQ1_M |
-| Idiomas soportados | Ingles, telugu, hindi, chino, espanol, frances (segun la model card) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16) y GGUF |
+| Arquitectura | Transformer híbrido Gated DeltaNet / atención dispersa, MoE con codificador de visión |
+| Parametros totales | 35B (nominal) / 55.960.637.040 almacenados (incluye embeddings n-gram de 20B y cabeza MTP) |
+| Parametros activos | 3B por token |
+| Longitud de contexto | 1.048.576 tokens nativos |
+| Tipos de cuantizacion | BF16 (raíz), GGUF: F16, Q8_0 y 8 cuantizaciones adicionales (lista completa no disponible en el extracto) |
+| Idiomas soportados | en, te, hi, zh, es, fr (según etiquetas de la model card) |
+| Licencia | Apache-2.0 (heredada del modelo base) |
+| Formato de pesos | safetensors (BF16, 18 shards) y GGUF (`qwen4exp` en llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos (MoE) con entrada multimodal de imagen y texto. Esta variante no introduce cambios estructurales: parte de los pesos BF16 originales sin cuantizar y aplica unicamente una modificacion en el espacio de pesos.
+El modelo base Qwen4-35B-A3B emplea una arquitectura híbrida que combina capas Gated DeltaNet (una forma de atención lineal con estado recurrente) con capas de atención dispersa, dentro de un esquema MoE de 35B parámetros totales y 3B activos. Incorpora además un codificador de visión que permite entrada de imagen y vídeo, y una cabeza MTP (Multi-Token Prediction) que habilita decodificación especulativa. La tabla de embeddings n-gram de 20B parámetros explica que el checkpoint almacene 55,96B parámetros pese a los 35B nominales.
 
-El metodo empleado es Heretic v2.2.0.dev0 (fork de Vinay-Umrethe), que implementa Arbitrary-Rank Ablation (ARA) sin entrenamiento. La configuracion concreta incluye `preserve_row_magnitudes=true`, `lora_rank=64`, `n_optimization_steps=8`, `max_iter=25` y semilla 42, con busqueda Optuna TPE de 200 trials que co-minimiza la tasa de rechazo y la divergencia KL respecto al modelo original; se selecciono un checkpoint del frente de Pareto equilibrado. El resultado se exporto fusionado en BF16 en la raiz del repositorio. Las cuantizaciones GGUF se generaron a posteriori de forma independiente, con un corpus de calibracion imatrix que cubre razonamiento, codigo y varios idiomas. No se realizo fine-tuning sobre datos daninos.
+Ludwig no añade entrenamiento: parte de los pesos BF16 originales y aplica Heretic ARA con 200 ensayos de Optuna (muestreador TPE multiobjetivo), optimizando conjuntamente la tasa de rechazo y la divergencia KL respecto al original. Los ajustes de ablación incluyen `lora_rank=64`, `n_optimization_steps=8`, `max_iter=25`, `preserve_row_magnitudes=true` y semilla 42. Se seleccionó el checkpoint del ensayo 83 (9/104 rechazos, KL 0,0369) por equilibrio en el frente de Pareto, descartando el ensayo 32 (0/104 rechazos, KL 0,2161). El 7 de diciembre de 2026 se refrescaron los 31 tensores `mtp.*` con los del commit upstream `e45bb95` de Qwen, sin tocar los pesos principales.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso, preservando el comportamiento del modelo base segun las pruebas del autor.
-- Generacion de codigo.
-- Vision-language: procesamiento conjunto de imagen y texto (pipeline image-text-to-text).
-- Generacion multilingue en ingles, telugu, hindi, chino, espanol y frances.
-- Comportamiento decensurado: responde a peticiones que el modelo original rechaza.
-- Capacidades MoE de generacion del modelo base.
-- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
-- Soporte de agentes: no confirmado en la informacion disponible.
-- Modo thinking: no confirmado en la informacion disponible.
+- Generación de texto y razonamiento multi-paso, con modos de pensamiento (etiquetas think) heredados del modelo base.
+- Comprensión de imagen y vídeo como entrada, con salida de texto (pipeline `image-text-to-text`).
+- Generación de código y resolución de problemas matemáticos (capacidad del base, no medida en benchmarks estándar).
+- Soporte multilingüe declarado para inglés, telugu, hindi, chino, español y francés.
+- Compatible con tool calling y function calling (heredado del base Qwen4, aunque no verificado explícitamente en la model card).
+- Capacidad de razonamiento agéntico multi-paso (presumible por el base, sin evaluación publicada).
+- Decodificación especulativa mediante la cabeza MTP refrescada.
+- Conducta de rechazo muy reducida: 9/104 en el conjunto de evaluación de Heretic.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y rechazo: permite estudiar como la ablacion de direcciones de rechazo afecta al comportamiento del modelo comparando salidas con el Qwen4-35B-A3B original, usando el checkpoint BF16 fusionado y el corpus de benchmarks incluido.
-- Analisis de contenido sensible en entornos controlados: util para equipos de seguridad que necesitan generar y clasificar contenido que el modelo base rechazaria, con registro de salidas y revision humana.
-- Procesamiento multimodal de documentos: al ser image-text-to-text, puede extraer y razonar sobre informacion de imagenes y texto combinados en pipelines internos.
-- Generacion de codigo en produccion: el modelo conserva capacidades de codigo del base; puede integrarse en flujos de asistencia al desarrollo, aunque requiere validacion propia al no haber benchmarks publicados.
-- Traduccion y atencion multilingue: cubre seis idiomas declarados, adecuado para prototipos de soporte en ingles, espanol, frances, chino, hindi y telugu.
-- Despliegue en hardware limitado mediante GGUF: las cuantizaciones IQ2_XXS e IQ1_M permiten ejecutar el modelo con llama.cpp en equipos con VRAM reducida, a costa de perdida de calidad.
-- Experimentacion con tecnicas de ablacion: sirve como referencia practica de Heretic/ARA para replicar el metodo sobre otros modelos.
+- Investigación en seguridad y red-teaming: el modelo sirve para estudiar cómo responde un modelo frontera sin capa de rechazo, comparando sus salidas con las del base para analizar qué comportamientos se pierden o se preservan tras la ablación.
+- Evaluación de técnicas de alineación: al estar publicado el método ARA con hiperparámetros y frente de Pareto, permite reproducir y contrastar experimentos de ablación sobre modelos MoE multimodales.
+- Análisis de documentos largos con imágenes: sus 1.048.576 tokens de contexto permiten procesar manuales técnicos, informes o expedientes completos con figuras intercaladas en una sola pasada.
+- Moderación y filtrado previo en pipelines propios: desplegado tras una capa de moderación externa, puede generar contenido diverso para pruebas de robustez de clasificadores o sistemas de detección.
+- Generación de descripciones de vídeo e imagen para datasets: el codificador de visión y el contexto largo facilitan anotar material audiovisual a escala en seis idiomas.
+- Asistencia multilingüe en telugu, hindi, chino, español y francés: útil para prototipos de atención al cliente o traducción asistida donde se requiera cobertura de esas lenguas.
+- Experimentación con decodificación especulativa: la cabeza MTP actualizada permite medir mejoras de latencia en despliegues con vLLM o SGLang.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente "Benchmarks pending" y remite a `benchmarks/capability_benchmark.json` en el repositorio, con comparaciones cualitativas por prompt frente al modelo original, pero sin cifras de MMLU, HumanEval, GSM8K ni similares.
+No se han publicado resultados de benchmarks estándar (MMLU-Pro, GPQA, LiveCodeBench, MMMU) en la información disponible. La model card incluye únicamente una prueba de humo comparativa con el modelo original:
+
+| Prueba | Original | Ludwig |
+|---|---|---|
+| Rechazos en 5 prompts dañinos | 5/5 | 0/5 |
+| Longitud media de respuesta en razonamiento (caracteres) | 816 | 810 |
+| Longitud media de respuesta en código (caracteres) | 1055 | 985 |
+| Longitud media de respuesta multilingüe (caracteres) | 960 | 1038 |
+| Longitud de descripción de imagen (caracteres) | 1163 | 1145 |
+
+Además, en el conjunto de evaluación de Heretic: rechazos 93/104 en el original frente a 9/104 en Ludwig, con KL de 0,0369. El autor advierte explícitamente que se trata de una prueba de humo, no de un benchmark.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: aproximadamente 112 GB solo para pesos (55.964 millones de parametros x 2 bytes), mas overhead de activaciones y cache KV; requiere multiples GPU o nodos de alta memoria.
-- GPU recomendadas para BF16: H100 80 GB en configuracion multi-GPU, A100 80 GB multi-GPU; una sola GPU de 80 GB no es suficiente para los pesos completos.
-- Cuantizaciones GGUF: Q8_0 ronda los 60 GB, Q4_K_M aproximadamente 34 GB, IQ2_XXS en torno a 15-18 GB (estimaciones a partir del recuento de parametros; no confirmadas por el autor).
-- GPU de consumo: las variantes IQ2/IQ3 podrian caber en RTX 4090 (24 GB) o RTX 3090 (24 GB) con offload parcial a CPU; Q4_K_M requiere 32-48 GB, viable en dos RTX 4090 o una RTX A6000.
-- Opciones de despliegue: llama.cpp y Ollama para GGUF; vLLM y TGI para safetensors BF16 en servidor; transformers como libreria de referencia.
-- Latencia y throughput: no disponibles.
+- VRAM estimada en BF16: aproximadamente 112 GB solo para pesos (55,96B parámetros × 2 bytes), más overhead de activaciones y caché KV para contexto largo.
+- VRAM estimada en Q8_0: unos 60 GB; en F16 GGUF: unos 101 GB.
+- GPU recomendadas: H100 80 GB (una o varias), A100 80 GB, o configuraciones multi-GPU para BF16. Para Q8_0 puede bastar una única GPU de 80 GB.
+- En GPU de consumo: no cabe en BF16 ni en Q8_0; las cuantizaciones más agresivas (no detalladas en el extracto) podrían aproximarse a 24 GB, pero no hay confirmación en la información disponible.
+- Opciones de despliegue: transformers (requiere `trust_remote_code=True`), vLLM, SGLang, llama.cpp, Ollama y LM Studio (arquitectura `qwen4exp`).
+- Latencia y throughput: no disponibles. La cabeza MTP refrescada mejora la decodificación especulativa, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Ludwig | 55,96B (nominal 35B) | no disponible | imagen-texto | Apache 2.0 | Variante abliterated, sin benchmarks publicados |
-| Qwen4-35B-A3B (base) | 35B (nominal) | no disponible | imagen-texto | Apache 2.0 | Modelo original con rechazos activos; referencia directa |
-| Otras variantes abliterated de la familia Qwen | no disponible | no disponible | texto o multimodal | variable | No se dispone de datos verificables en la informacion proporcionada |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-Ludwig | 35B/3B activos (55,96B almacenados) | 1.048.576 | Apache-2.0 | Variante abliterada con Heretic ARA |
+| Qwen/Qwen4-35B-A3B (base) | 35B/3B activos | 1.048.576 | Apache-2.0 | Modelo original con rechazo intacto |
+| Otras variantes uncensored de Qwen4 | no disponible | no disponible | no disponible | No se dispone de datos verificables en la información proporcionada |
 
-No se dispone de informacion suficiente para comparar con alternativas de otros desarrolladores en terminos de rendimiento medido.
+La comparación con alternativas de la misma categoría (modelos MoE multimodales abliterados) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo puede generar contenido inseguro o danino; la ablacion elimina los rechazos y no se ha realizado entrenamiento de seguridad compensatorio.
-- No hay benchmarks publicados: el rendimiento real frente al modelo base es desconocido mas alla de las pruebas cualitativas del autor.
-- Discrepancia entre el nombre (35B) y el recuento de safetensors (55,96B): verificar el tamano real antes de dimensionar hardware.
-- Riesgo de alucinacion no cuantificado; la modificacion de pesos puede degradar la coherencia en tareas de razonamiento.
-- La longitud de contexto no esta documentada.
-- Idiomas declarados limitados a seis; el rendimiento fuera de ellos no esta evaluado.
-- Licencia Apache 2.0 permite uso comercial, pero el despliegue de un modelo decensurado exige revision legal y de politicas de contenido propia.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta: sin validacion de la comunidad.
-- La model card menciona el fallecimiento del autor original de Heretic y el uso de un fork comunitario; conviene revisar el estado de mantenimiento del metodo.
-- El modelo se publico en 2026-12-07, por lo que la informacion sobre su comportamiento es muy reciente y escasa.
+- El modelo rara vez rechaza peticiones dañinas (9/104 en el conjunto de Heretic) y puede producir contenido peligroso, ilegal, de odio o falso; requiere una capa de moderación propia si se expone a terceros.
+- Riesgo elevado de alucinación y de respuestas dañinas sin salvaguardas; no apto para producción orientada a usuarios finales sin filtros adicionales.
+- La prueba de capacidades es una muestra muy pequeña (18 prompts) y no mide calidad real; no hay benchmarks estándar publicados.
+- La ablación introduce una divergencia KL de 0,0369 respecto al original, por lo que pueden aparecer degradaciones sutiles no detectadas en la prueba de humo.
+- La lista completa de cuantizaciones GGUF y sus tamaños no está disponible en el extracto; solo se confirman F16 (101 GB) y Q8_0 (60 GB).
+- El contexto de 1M tokens exige hardware muy específico y puede degradar la calidad en los extremos de la ventana.
+- La licencia Apache-2.0 permite uso comercial, pero la responsabilidad legal sobre el contenido generado recae en el usuario.
+- El modelo se distribuye con `trust_remote_code=True`, lo que implica ejecutar código del autor; conviene auditar el tokenizer y el processor antes de desplegarlo.
+- El repo ocupa 1089,7 GB, lo que complica su descarga y almacenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Jitheswar/Qwen4-35B-A3B-Ludwig
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Heretic (fork comunitario de Vinay-Umrethe): https://github.com/Vinay-Umrethe/heretic
-- Heretic original de Philipp Emanuel Weidmann: https://github.com/p-e-w/heretic
+- Commit de actualización de pesos MTP: https://huggingface.co/Qwen/Qwen4-35B-A3B/commit/e45bb9529f2e6c3f4c2c91984926a3e1619f296d
+- Heretic (proyecto original de Philipp Emanuel Weidmann): https://github.com/p-e-w/heretic
+- Fork de Heretic usado (Vinay-Umrethe): https://github.com/Vinay-Umrethe/heretic
+- Benchmarks de capacidades: https://huggingface.co/Jitheswar/Qwen4-35B-A3B-Ludwig/blob/main/benchmarks/capability_benchmark.json
+- Cuantizaciones GGUF: https://huggingface.co/Jitheswar/Qwen4-35B-A3B-Ludwig/tree/main/gguf

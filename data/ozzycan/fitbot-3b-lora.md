@@ -2,102 +2,94 @@
 
 ## Resumen
 
-FitBot-3B-lora es un adaptador LoRA (Low-Rank Adaptation) publicado por el usuario Ozzycan en Hugging Face, construido sobre el modelo base Qwen/Qwen2.5-3B-Instruct. No se trata de un modelo completo, sino de un conjunto de pesos de adaptador que deben cargarse junto al modelo base mediante la libreria PEFT. El repositorio ocupa 0,1 GB, un tamano coherente con un adaptador LoRA de rango bajo y no con un modelo de 3.000 millones de parametros completo.
+FitBot-3B-lora es un adaptador LoRA (Low-Rank Adaptation) publicado por el usuario Ozzycan sobre el modelo base Qwen/Qwen2.5-3B-Instruct. Se trata de un ajuste fino supervisado (SFT) mediante la librería TRL, empaquetado con PEFT 0.21.2 y distribuido en formato safetensors con un tamano de repositorio de aproximadamente 0,2 GB, lo que corresponde exclusivamente a los pesos del adaptador y no al modelo completo. El modelo se etiqueta para la tarea de generacion de texto con proposito conversacional.
 
-El modelo resuelve el caso de uso tipico de un ajuste supervisado de dominio: adaptar un LLM instructivo generalista a un comportamiento o tematica concreta con un coste de entrenamiento muy inferior al de un fine-tuning completo. Las etiquetas del repositorio indican que se ha empleado SFT (supervised fine-tuning) con las librerias transformers y trl sobre el modelo base, y que la tarea declarada es generacion de texto conversacional.
+La relevancia de esta publicacion es limitada y de caracter experimental: cuenta con 21 descargas y ningun "me gusta" en el momento de la consulta, y la model card es la plantilla por defecto de Hugging Face sin secciones completadas. No se documentan el conjunto de datos de entrenamiento, los hiperparametros, la licencia, los idiomas objetivo ni resultados de evaluacion. Cualquier uso en produccion requeriria una evaluacion independiente por parte del integrador.
 
-La relevancia de esta ficha es limitada y debe interpretarse con cautela: la model card es la plantilla por defecto de Hugging Face, sin cumplimentar, con todos los campos marcados como "[More Information Needed]". No hay informacion sobre el dataset de entrenamiento, hiperparametros, licencia, idiomas ni evaluacion. Ademas, el modelo registra 0 descargas y 0 Likes en el momento de la consulta, por lo que no existe evidencia de uso o validacion por parte de la comunidad.
+El interes tecnico reside en su naturaleza de adaptador sobre un modelo base bien conocido (Qwen2.5-3B-Instruct), lo que permite aplicar el ajuste sobre una instancia del modelo base con un coste de almacenamiento minimo y potencialmente fusionar los pesos para su despliegue. El nombre "FitBot" sugiere una especializacion en el dominio del fitness, aunque esta orientacion no se confirma en la documentacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer decoder-only (modelo base Qwen2.5-3B-Instruct) |
-| Parametros totales | No disponible (repo de 0,1 GB; el adaptador no incluye los pesos del modelo base, de 3,09 B de parametros segun la documentacion publica de Qwen2.5-3B-Instruct) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada; el modelo base Qwen2.5-3B-Instruct declara 32.768 tokens nativos, ampliables a 128.000 con YaRN segun su documentacion publica |
-| Tipos de cuantizacion | No disponible. El adaptador se distribuye en safetensors; puede combinarse con el modelo base en bf16/fp16 o con versiones cuantizadas del mismo (GGUF, AWQ, GPTQ, bitsandbytes), aunque no hay confirmacion del autor |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre transformer decoder-only (Qwen2.5-3B-Instruct) |
+| Parametros totales | no disponible (adaptador; el modelo base Qwen2.5-3B-Instruct tiene 3,09 mil millones) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la model card; el modelo base Qwen2.5-3B-Instruct soporta hasta 32 768 tokens nativos (hasta 131 072 con YaRN) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el modelo base admite cuantizacion GGUF/AWQ/GPTQ por separado) |
+| Idiomas soportados | no disponible en la model card; el modelo base Qwen2.5 es multilingue (chino, ingles y otros) |
+| Licencia | no disponible |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Libreria | PEFT 0.21.2, TRL, Transformers |
+| Tipo de ajuste | SFT (supervised fine-tuning) con LoRA |
+| Tamano del repositorio | ~0,2 GB |
+| Modelo base | Qwen/Qwen2.5-3B-Instruct |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible solo permite afirmar que se trata de un adaptador PEFT de tipo LoRA entrenado mediante SFT. Las etiquetas del repositorio confirman el uso de `peft`, `transformers` y `trl`, y la model card declara la version de framework PEFT 0.21.1. No se especifican el rango (r), el alpha, el dropout, los modulos objetivo ni la tasa de aprendizaje del adaptador.
+El artefacto es un adaptador LoRA, no un modelo completo. La arquitectura subyacente es la del transformer decoder-only de Qwen2.5-3B-Instruct, con atencion por causalidad estandar, RoPE y capas de atencion con query/key/value projections; el adaptador introduce matrices de bajo rango en las proyecciones seleccionadas, aunque no se especifica en la model card que modulos se adaptaron ni el rango (r) o el alpha empleados. El entrenamiento se realizo con TRL en modo SFT, segun las etiquetas del repositorio, pero no se documentan el numero de tokens de entrenamiento, la composicion del dataset, el regimen de precision (fp16, bf16, fp32) ni si hubo etapas posteriores de alineamiento como DPO o RLHF.
 
-No hay ningun dato sobre el conjunto de datos de entrenamiento: ni volumen de tokens, ni composicion, ni procedencia, ni si hubo filtrado o anotacion humana. Tampoco se documenta el regimen de precision (fp32, fp16, bf16, fp8), el numero de pasos, el hardware utilizado ni la duracion del entrenamiento. No se menciona ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, RLHF, DPO u otras tecnicas de alineamiento posteriores al SFT).
-
-El nombre del repositorio ("FitBot") sugiere un ajuste orientado a un dominio de fitness o entrenamiento deportivo, pero se trata de una inferencia a partir del identificador y no de un dato confirmado por el autor en la model card. Cualquier evaluacion del comportamiento real del adaptador requiere probarlo directamente.
+No se declara ninguna innovacion tecnica adicional: no hay decodificacion especulativa, atencion lineal ni mecanismos hibridos propios. La unica informacion verificable sobre el procedimiento es la version de PEFT (0.21.2) y la referencia generica al calculo de emisiones de Lacoste et al. (2019) que aparece en la plantilla de la model card, sin datos de hardware, horas de computo ni proveedor.
 
 ## Capacidades
 
-- Generacion de texto conversacional: es la unica tarea declarada explicitamente en el pipeline del repositorio (`text-generation`).
-- Conversacion multi-turno: heredada del modelo base Qwen2.5-3B-Instruct, que esta afinado para instrucciones y dialogo; no verificada especificamente en este adaptador.
-- Razonamiento, codigo y matematicas: el modelo base cubre estas areas, pero no hay ninguna evaluacion ni declaracion del autor sobre el efecto del ajuste LoRA en ellas. Un SFT de dominio estrecho puede degradar capacidades generales.
-- Tool calling / function calling: no disponible. El modelo base Qwen2.5 soporta function calling, pero no se confirma que el adaptador preserve este comportamiento ni el formato de plantilla empleado.
-- Capacidades de agente y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible. El modelo base es multilingue (incluye castellano), pero no hay confirmacion del autor.
-- Modo "thinking" o razonamiento explicito: no disponible.
-- Vision o audio: no disponible; el modelo base es exclusivamente de texto.
+- Generacion de texto conversacional multi-turno, heredada del modelo base Qwen2.5-3B-Instruct.
+- Razonamiento basico y respuesta a instrucciones, condicionado por el ajuste SFT realizado.
+- Generacion de codigo y matematicas a nivel del modelo base de 3B, sin mejoras documentadas especificas.
+- Soporte potencial de tool calling y function calling heredado del modelo base (Qwen2.5-Instruct incluye plantillas para ello), aunque no se verifica en el adaptador.
+- Capacidades multilingues heredadas del modelo base, sin idiomas declarados en la model card.
+- Especializacion probable en dominio fitness segun el nombre del modelo, no confirmada documentalmente.
+- No se documentan modos de razonamiento extendido, vision ni audio.
 
 ## Casos de uso
 
-- Prototipado rapido de un chatbot de dominio: dado el reducido tamano del adaptador (0,1 GB), se puede cargar sobre el modelo base en una GPU de consumo y probar en minutos si el ajuste aporta valor frente al modelo base sin ajustar, antes de invertir en un fine-tuning completo.
-- Experimentacion academica con PEFT: sirve como ejemplo reproducible de un pipeline SFT con `trl` y `peft` sobre Qwen2.5-3B-Instruct, util para comparar tecnicas de adaptacion de bajo rango.
-- Asistente conversacional especializado en fitness (hipotesis derivada del nombre del repositorio): podria desplegarse para responder consultas sobre rutinas, nutricion o seguimiento de entrenamiento, siempre que una evaluacion previa confirme que el ajuste ha tenido efecto y no ha degradado la coherencia general.
-- Base para fusion de adaptadores: al ser un LoRA, puede combinarse con otros adaptadores o fusionarse en los pesos del modelo base para un despliegue unico sin la dependencia de PEFT en tiempo de inferencia.
-- Generacion de texto de bajo coste en local: el par modelo base mas adaptador cabe en GPUs de gama media y permite inferencia privada sin depender de APIs externas, adecuado para entornos con requisitos de confidencialidad.
-- Investigacion sobre olvido catastrofico: permite estudiar como un SFT de dominio estrecho afecta a las capacidades generales del modelo base, comparando respuestas antes y despues de aplicar el adaptador.
-- Evaluacion de riesgos de adaptadores no documentados: util como caso de estudio sobre la dificultad de auditar modelos publicados sin model card, licencia ni datos de entrenamiento.
+- Prototipado de asistentes conversacionales de fitness: el adaptador puede cargarse sobre Qwen2.5-3B-Instruct para experimentar con respuestas especializadas en rutinas de ejercicio, nutricion o seguimiento de habitos, con un coste de almacenamiento de solo 0,2 GB adicionales.
+- Evaluacion de tecnicas de ajuste LoRA: util como caso de estudio para comparar el efecto de un SFT ligero sobre un modelo base conocido, midiendo deriva y calidad respecto al original.
+- Despliegue en entornos con recursos limitados: al fusionar el adaptador con el modelo base de 3B, es viable la inferencia en GPUs de consumo con cuantizacion a 4 bits, adecuado para demos locales.
+- Generacion de contenido de divulgacion deportiva: redaccion de planes de entrenamiento o explicaciones de ejercicios, siempre con revision humana dada la ausencia de evaluacion.
+- Base para un ajuste posterior: el adaptador puede servir como punto de partida para un DPO o un ajuste adicional con datos propios del dominio, aprovechando que los pesos base permanecen intactos.
+- Investigacion sobre sesgos en dominios de salud y bienestar: permite analizar como un SFT especifico modifica el tono y la precision de las recomendaciones frente al modelo base.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-La model card no incluye ninguna seccion de evaluacion cumplimentada, todas las entradas de "Testing Data", "Factors", "Metrics" y "Results" aparecen como "[More Information Needed]", y no se ha localizado ningun benchmark externo del adaptador.
-
 ## Requisitos de hardware
 
-- VRAM para el adaptador: aproximadamente 0,1-0,2 GB adicionales sobre el consumo del modelo base.
-- VRAM para el modelo base sin cuantizar: en torno a 6-7 GB en bf16/fp16 (3,09 B de parametros). Las estimaciones son orientativas y no proceden de la informacion proporcionada por el autor.
-- VRAM en cuantizacion de 8 bits: del orden de 3,5-4 GB. En 4 bits: del orden de 2-2,5 GB, mas el espacio de la cache KV.
-- GPU recomendadas para uso comodo: A100, H100, L40S o RTX 4090 para lotes grandes y contexto largo. Con contexto corto y lote 1, una RTX 3060 de 12 GB, RTX 4070 o similar es suficiente.
-- Cabe en GPU de consumo: si, con cuantizacion de 4 u 8 bits practicamente en cualquier GPU con 8 GB o mas de VRAM. El limite practico lo marca la longitud de contexto y el tamano de lote, no el numero de parametros.
-- Opciones de despliegue: transformers mas peft para el adaptador; vLLM y TGI admiten adaptadores LoRA (comprobar compatibilidad de version y de arquitectura Qwen2); llama.cpp y Ollama requieren fusionar antes el adaptador en los pesos del modelo base y exportar a GGUF.
-- Latencia y throughput: no disponible. No hay mediciones publicadas por el autor.
+- VRAM estimada para inferencia del modelo fusionado: aproximadamente 6-7 GB en fp16 para los 3,09 mil millones de parametros, y alrededor de 2-2,5 GB en cuantizacion de 4 bits.
+- El adaptador por si solo ocupa unos 0,2 GB y requiere cargar el modelo base completo para su uso.
+- GPU recomendadas: A100 o H100 para despliegues con concurrencia alta; RTX 4090, RTX 3090 o RTX 4080 para inferencia en fp16 de una sola instancia.
+- Cabe en GPUs de consumo: si, en tarjetas con 8 GB o mas en cuantizacion de 4 bits (por ejemplo RTX 3060 Ti, RTX 4060 Ti) y en 12-16 GB para fp16.
+- Opciones de despliegue: vLLM y TGI tras fusionar el adaptador con el modelo base; llama.cpp u Ollama requiriendo conversion previa a GGUF; transformers con PEFT para cargar el adaptador directamente.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-La comparativa se establece frente al modelo base y a otras alternativas de ~3 B en la misma categoria. Los datos de los modelos comparados proceden de su documentacion publica y no de la informacion proporcionada en esta ficha.
-
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Ozzycan/FitBot-3B-lora | Adaptador LoRA sobre Qwen2.5-3B-Instruct | No disponible | safetensors (PEFT) | No disponible | Hugging Face; 0 descargas |
-| Qwen/Qwen2.5-3B-Instruct | 3,09 B | 32.768 tokens nativos, 128.000 con YaRN | safetensors, GGUF y otros | Apache 2.0 | Ampliamente disponible |
-| meta-llama/Llama-3.2-3B-Instruct | 3,21 B | 128.000 tokens | safetensors, GGUF | Llama 3.2 Community License | Ampliamente disponible |
-| microsoft/Phi-3.5-mini-instruct | 3,8 B | 128.000 tokens | safetensors, GGUF | MIT | Ampliamente disponible |
+| Ozzycan/FitBot-3B-lora | Adaptador sobre 3,09B | no disponible (base: 32 768) | no disponible | safetensors (LoRA) | Hugging Face, 21 descargas |
+| Qwen/Qwen2.5-3B-Instruct | 3,09B | 32 768 (131 072 con YaRN) | Apache 2.0 | safetensors, GGUF | Hugging Face, ampliamente usado |
+| meta-llama/Llama-3.2-3B-Instruct | 3,21B | 131 072 | Llama 3.2 Community License | safetensors, GGUF | Hugging Face, muy extendido |
+| google/gemma-2-2b-it | 2,61B | 8 192 | Gemma Terms of Use | safetensors, GGUF | Hugging Face, muy extendido |
 
-No hay datos de rendimiento del adaptador que permitan una comparacion cuantitativa. En terminos practicos, la alternativa mas directa a este repositorio es usar directamente Qwen2.5-3B-Instruct, que cuenta con licencia Apache 2.0, documentacion completa y soporte en todos los frameworks principales.
+La comparacion directa es limitada porque FitBot-3B-lora es un adaptador y no un modelo autonomo: su rendimiento depende enteramente del modelo base y del ajuste realizado, del que no hay evaluacion publica. Frente a las alternativas, carece de licencia declarada y de documentacion de entrenamiento, lo que supone una desventaja clara para uso en produccion.
 
 ## Limitaciones y advertencias
 
-- Model card vacia: no hay informacion sobre desarrollador, financiacion, datos de entrenamiento, evaluacion, consideraciones eticas ni uso previsto. La auditoria del modelo es practicamente imposible con la documentacion disponible.
-- Licencia no disponible: sin licencia explicita no se puede asumir permiso para uso comercial. Ademas, la licencia del modelo base (Apache 2.0 para Qwen2.5) impone sus propias condiciones, incluida la obligacion de conservar los avisos correspondientes.
-- Riesgo de alucinacion: al ser un adaptador sobre un LLM de 3 B, el riesgo de afirmaciones incorrectas es alto, especialmente en dominios tecnicos como nutricion, salud o prescripcion de ejercicio, donde una respuesta erronea puede causar dano.
-- Sesgos: desconocidos, ya que no se documenta el dataset de entrenamiento. Los sesgos del modelo base tampoco se abordan en la informacion disponible.
-- Olvido catastrofico: un SFT de dominio estrecho sobre un modelo de 3 B puede degradar capacidades generales como el razonamiento matematico, la generacion de codigo o el multilingueismo. No hay evaluacion que lo descarte.
-- Idiomas: no confirmados. Aunque el modelo base es multilingue, el adaptador podria haber desplazado su comportamiento hacia un unico idioma si el dataset de SFT era monolingue.
-- Sin adopcion verificable: 0 descargas y 0 Likes. No hay evidencia de que el adaptador haya sido probado por terceros ni de que funcione segun lo esperado.
-- Fecha de creacion inusual: el repositorio figura como creado el 2026-10-16. Conviene verificar la integridad y procedencia de los ficheros antes de cargarlos en un entorno de produccion.
-- Carga mediante codigo remoto: los repositorios PEFT pueden incluir codigo personalizado. Cargar pesos de origen no verificado con `trust_remote_code=True` implica ejecutar codigo de terceros.
-- Uso en produccion: no recomendado sin una evaluacion propia previa, sin licencia clara y sin datos de entrenamiento que permitan estimar el comportamiento en casos limite.
-- Las busquedas web realizadas no han devuelto ningun resultado relevante sobre el modelo; los resultados obtenidos corresponden a sitios sin relacion alguna con el proyecto.
+- Ausencia total de documentacion: la model card es la plantilla por defecto, sin datos de entrenamiento, evaluacion ni uso previsto.
+- Licencia no disponible: no puede asumirse permiso para uso comercial; es necesario contactar con el autor o tratar el artefacto como no licenciado.
+- Riesgo elevado de alucinacion y de deriva respecto al modelo base, al no existir evaluacion que cuantifique la degradacion.
+- Posible especializacion en fitness no verificada, con riesgo de respuestas poco fiables en dominios sensibles como salud o nutricion.
+- Idiomas soportados sin declarar; el comportamiento multilingue puede diferir del modelo base.
+- Sesgos desconocidos: no se documenta filtrado de datos ni evaluacion de sesgos.
+- Al ser un adaptador, requiere gestionar versiones del modelo base y de PEFT (0.21.2) para garantizar la compatibilidad de carga.
+- No apto para produccion sin una evaluacion independiente y sin una licencia clara que lo respalde.
 
 ## Enlaces
 
-- Repositorio del adaptador en Hugging Face: https://huggingface.co/Ozzycan/FitBot-3B-lora
+- Modelo en Hugging Face: https://huggingface.co/Ozzycan/FitBot-3B-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- Referencia del tag arxiv:1910.09700 (Lacoste et al., 2019, cuantificacion de emisiones): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto de machine learning citada en la plantilla de la model card: https://mlco2.github.io/impact
-- Documentacion de PEFT: https://huggingface.co/docs/peft
-- Documentacion de TRL: https://huggingface.co/docs/trl
+- Libreria PEFT: https://github.com/huggingface/peft
+- Libreria TRL: https://github.com/huggingface/trl
+- Calculadora de impacto de ML (Lacoste et al., 2019): https://mlco2.github.io/impact
+- Paper de referencia sobre emisiones: https://arxiv.org/abs/1910.09700

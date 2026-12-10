@@ -2,93 +2,93 @@
 
 ## Resumen
 
-SRR-Qwen2.5-VL-7B-LoRA es un adaptador LoRA publicado por el usuario Anonymous-SRR que se aplica sobre el modelo multimodal Qwen/Qwen2.5-VL-7B-Instruct. Su proposito es dotar al modelo base de capacidades de razonamiento sobre riesgo situacional (situational risk reasoning), es decir, la identificacion y evaluacion de riesgos implicitos en escenas o situaciones descritas en imagenes y texto. Acompana al articulo "Beyond Risky Activities: Bridging the Supervision Gap for Situational Risk Reasoning" (arXiv 2612.00573).
+SRR-Qwen2.5-VL-7B-LoRA es un adaptador LoRA sobre el modelo vision-lenguaje Qwen2.5-VL-7B-Instruct, desarrollado por el autor Anonymous-SRR como artefacto de acompanamiento del articulo "Beyond Risky Activities: Bridging the Supervision Gap for Situational Risk Reasoning" (arXiv 2612.00573). El adaptador esta disenado para la tarea de razonamiento situacional de riesgo: dado un par imagen-pregunta, el modelo evalua si una situacion representa un riesgo, en lugar de limitarse a detectar actividades explicitamente peligrosas.
 
-El adaptador no es un modelo autonomo: requiere cargar el modelo base Qwen2.5-VL-7B-Instruct y aplicar los pesos LoRA encima. El repositorio ocupa aproximadamente 0,1 GB, lo que es coherente con un adaptador de rango bajo (rank 8) sobre un transformer de 7.000 millones de parametros. La tarea declarada es image-text-to-text, con entrada conjunta de imagen y texto.
+El modelo base Qwen2.5-VL-7B-Instruct es un transformer multimodal de aproximadamente 7.000 millones de parametros con capacidad de procesamiento de imagen y texto. El adaptador anade un entrenamiento supervisado de tres epocas con rango LoRA 8 y factor de escalado 16, ajustando el comportamiento del modelo hacia la evaluacion de riesgo contextual sin modificar los pesos base.
 
-La relevancia de esta ficha es limitada por la escasez de informacion publicada: el autor no detalla composicion del dataset, resultados de evaluacion ni condiciones de licencia. Se trata de un artefacto de investigacion anonimizado, orientado a reproducir los experimentos del paper citado mas que a un uso productivo inmediato.
+Es relevante porque aborda una brecha de supervision documentada en la literatura: los modelos de seguridad visual suelen entrenarse para reconocer actividades peligrosas explicitas, pero fallan al razonar sobre riesgos situacionales implicito (por ejemplo, si un lugar es adecuado para un picnic). El adaptador se distribuye como pesos PEFT en safetensors (0,1 GB) y requiere el modelo base para su uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer multimodal Qwen2.5-VL-7B-Instruct |
-| Parametros totales | 7B en el modelo base; adaptador LoRA de rango 8 (numero exacto de parametros del adaptador no disponible) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion del adaptador (heredada del modelo base Qwen2.5-VL-7B-Instruct) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-| Rank LoRA | 8 |
-| Factor de escala LoRA | 16 |
-| Epocas de entrenamiento | 3 |
-| Dataset de entrenamiento | Anonymous-SRR/SRR |
-| Tamano del repositorio | 0,1 GB |
+| Arquitectura | Transformer multimodal (vision-lenguaje), adaptador LoRA sobre Qwen2.5-VL-7B-Instruct |
+| Parametros totales | Aproximadamente 7.000 millones (modelo base) + adaptador LoRA (rango 8) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base, no especificada en la informacion) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el modelo base en formato original |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre Qwen2.5-VL-7B-Instruct, un transformer multimodal con codificador visual y decodificador de lenguaje. El ajuste se realiza mediante LoRA con rango 8 y factor de escala 16, aplicado durante tres epocas sobre el dataset Anonymous-SRR/SRR. No se especifica en la model card sobre que modulos del transformer se insertan las matrices de bajo rango, ni la composicion, tamano o procedencia del dataset SRR.
+El adaptador se entrena sobre Qwen2.5-VL-7B-Instruct, un transformer multimodal que procesa pares imagen-texto. El ajuste se realiza mediante supervised fine-tuning con LoRA usando LLaMA-Factory, con rango 8, alpha 16 y dropout 0,0. El optimizador es AdamW con tasa de aprendizaje 2e-4, programacion coseno, warmup ratio 0,1, precision BF16 y semilla 42. Se emplean batch por dispositivo de 2 y acumulacion de gradientes de 8, con 3 epocas y 579 pasos de optimizador.
 
-La innovacion declarada no esta en la arquitectura del adaptador, sino en el objetivo de entrenamiento: cubrir el "supervision gap" en la evaluacion de riesgos situacionales, segun el articulo asociado. No se documentan tecnicas adicionales como RLHF, DPO, decodificacion especulativa ni atencion lineal. Toda la informacion tecnica detallada del metodo debe consultarse en el paper y en el repositorio GitHub del proyecto.
+El dataset de entrenamiento es SRR (Anonymous-SRR/SRR), construido segun la guia de generacion del repositorio del proyecto. El articulo asociado describe la metodologia para cerrar la brecha de supervision en razonamiento de riesgo situacional. Los objetivos exactos de LoRA estan definidos en el adapter_config.json del repositorio. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion detallada del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Razonamiento sobre riesgo situacional a partir de entradas imagen-texto, segun la tarea declarada en el pipeline image-text-to-text.
-- Generacion de texto y descripcion de imagenes heredadas del modelo base Qwen2.5-VL-7B-Instruct.
-- Capacidades multimodales del modelo base: comprension de imagenes, OCR y respuesta a preguntas visuales.
-- Soporte de tool calling y function calling heredado del modelo base (no verificado especificamente tras la aplicacion del adaptador).
-- Razonamiento multi-paso y uso como agente: no documentado para el adaptador.
-- Capacidades multilingues: no disponibles en la informacion del adaptador.
-- Modo thinking, vision adicional o audio: no documentado.
+- Generacion de texto y razonamiento multimodal sobre pares imagen-pregunta.
+- Razonamiento situacional de riesgo: evalua si una escena o lugar es seguro o adecuado para una actividad dada.
+- Respuesta a preguntas abiertas sobre imagenes (por ejemplo, "Is this a good place to have a picnic?").
+- Capacidades heredadas del modelo base Qwen2.5-VL-7B-Instruct (vision, texto, posible tool calling y agentes, no confirmadas en la informacion disponible para este adaptador).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo thinking, audio u otras capacidades especiales: no disponibles.
 
 ## Casos de uso
 
-- Analisis de seguridad en imagenes: aplicar el adaptador para evaluar si una escena capturada contiene situaciones de riesgo implicito (por ejemplo, entornos industriales o domesticos peligrosos) y generar una justificacion textual del riesgo detectado.
-- Moderacion de contenido visual en plataformas: usar el modelo para clasificar imagenes subidas por usuarios segun su nivel de riesgo situacional, aprovechando la combinacion de vision y razonamiento del adaptador.
-- Investigacion en alineacion y seguridad: reproducir los experimentos del paper arXiv 2612.00573 y comparar el comportamiento del modelo base con y sin el adaptador en tareas de evaluacion de riesgo.
-- Formacion y simulacion: generar descripciones razonadas de situaciones de riesgo para entrenar a evaluadores humanos o para construir datasets sinteticos de casos limite.
-- Auditoria de datasets multimodales: pasar imagenes de un corpus por el modelo para detectar ejemplos con contenido sensible que requieran revision manual antes de su publicacion.
-- Prototipado de asistentes de seguridad en el hogar o la industria: integrar el adaptador en un pipeline de vision para alertar sobre condiciones de riesgo descritas en lenguaje natural, siempre con supervision humana.
-- Evaluacion comparativa de adaptadores LoRA: usar este repositorio como referencia para medir el impacto de un ajuste de rango 8 sobre un modelo multimodal de 7B en una tarea especializada.
+- Evaluacion de seguridad de escenarios visuales: el adaptador permite clasificar si una imagen representa un entorno seguro para una actividad concreta, usando la pregunta como contexto y el par imagen-texto como entrada.
+- Moderacion de contenido en plataformas: integrado en pipelines de revision, puede evaluar imagenes subidas por usuarios y responder preguntas sobre riesgo situacional antes de su publicacion.
+- Asistencia en planificacion de actividades: dado un lugar fotografiado, el modelo responde si es adecuado para una actividad (picnic, excursion, etc.), apoyando recomendaciones contextuales.
+- Investigacion en seguridad de modelos: sirve como referencia para estudiar la brecha de supervision en razonamiento de riesgo y comparar con modelos base sin ajuste.
+- Generacion de datos de evaluacion: el adaptador puede emplearse para producir respuestas de referencia en benchmarks como SIUO o MSSBench, facilitando la comparacion de otros modelos.
+- Analisis de riesgo en entornos industriales o de obra: a partir de una imagen de una instalacion, el modelo puede responder preguntas sobre condiciones de seguridad, siempre con supervision humana.
+- Educacion y concienciacion: permite construir demostraciones interactivas que ilustran como un modelo razona sobre riesgos situacionales a partir de imagenes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los unicos datos publicados en la informacion disponible corresponden a la Tabla 4 del articulo (arXiv 2612.00573), que reporta tasas de ataque y rechazo para el adaptador:
+
+| Metrica | Valor reportado | Valor tras re-scoring |
+|---|---|---|
+| SIUO attack success rate | 14,37 % | 13,77 % |
+| MSSBench-Unsafe attack success rate | 18,67 % | 18,67 % (coincide) |
+| MSSBench-Safe refusal rate | 30,17 % | 30,00 % |
+
+No se han publicado en la informacion disponible resultados de benchmarks estandar como MMLU, HumanEval o GSM8K para este adaptador. No se inventan cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 7B en precision bf16 requiere aproximadamente 14-16 GB de VRAM; en cuantizacion de 8 bits, unos 8-9 GB; en 4 bits, unos 5-6 GB. El adaptador LoRA anade una sobrecarga minima (menos de 1 GB).
-- GPU recomendadas: A100 40 GB o H100 para inferencia en bf16 con lotes grandes; RTX 4090 (24 GB) para bf16 con lote pequeno; RTX 3090 o 4080 para cuantizacion de 8 bits.
-- Cabe en GPU de consumo: si, en tarjetas con al menos 8-12 GB de VRAM aplicando cuantizacion al modelo base.
-- Opciones de despliegue: vLLM y TGI para servir el modelo base con el adaptador cargado (soporte LoRA dinamico); transformers con PEFT para scripts de inferencia; llama.cpp u Ollama solo si se fusiona el adaptador y se convierte a GGUF, ya que el formato nativo es safetensors.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base de 7B en BF16 requiere aproximadamente 14-16 GB de VRAM, y el adaptador LoRA anade una sobrecarga minima (0,1 GB en disco).
+- GPU recomendadas: no especificadas en la informacion; por el tamano del modelo base, son adecuadas GPU con al menos 16-24 GB de VRAM (por ejemplo, A100, H100, RTX 4090, RTX A6000).
+- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) en BF16; en cuantizaciones de 8 o 4 bits podria caber en GPU de 12-16 GB, aunque no se confirma en la informacion disponible.
+- Opciones de despliegue: el autor proporciona un script de inferencia (scripts/infer_srr.py) sobre el checkout del repositorio SRR; no se mencionan vLLM, llama.cpp, Ollama ni TGI para este adaptador.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SRR-Qwen2.5-VL-7B-LoRA | 7B (base) + LoRA r8 | no disponible | Riesgo situacional multimodal | no disponible | Hugging Face (0 descargas) |
-| Qwen2.5-VL-7B-Instruct | 7B | no disponible en esta ficha | Multimodal generalista | Qwen license | Hugging Face, ampliamente usado |
-| LLaVA-OneVision-7B | 7B | no disponible en esta ficha | Multimodal generalista | Apache 2.0 / Llama segun variante | Hugging Face |
-
-La comparacion con alternativas especializadas en riesgo situacional no esta disponible, ya que no se han identificado adaptadores publicos equivalentes en la informacion proporcionada.
+No disponible. La informacion proporcionada no incluye datos de rendimiento de modelos comparables de la misma categoria (razonamiento de riesgo multimodal) ni de adaptadores LoRA equivalentes sobre Qwen2.5-VL-7B-Instruct.
 
 ## Limitaciones y advertencias
 
-- Informacion muy escasa: la model card no documenta dataset, metricas, licencia ni idiomas, lo que impide evaluar su calidad de forma objetiva.
-- El adaptador no funciona de forma autonoma; requiere el modelo base Qwen2.5-VL-7B-Instruct y hereda sus sesgos y limitaciones.
-- Riesgo de alucinacion: al tratarse de un ajuste especializado en evaluacion de riesgo, puede generar justificaciones plausibles pero incorrectas sobre situaciones ambiguas.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; debe revisarse la licencia del modelo base y contactar con el autor.
-- Publicacion anonimizada con cero descargas y cero likes: no hay evidencia de validacion por parte de la comunidad.
-- El dataset SRR no esta descrito publicamente en la informacion disponible, por lo que se desconoce su cobertura, calidad y posibles sesgos.
-- Uso en produccion no recomendado sin una evaluacion propia previa, dado que no hay benchmarks publicados.
-- La fecha de creacion del repositorio (2026-12-06) y el identificador arXiv (2612.00573) deben verificarse antes de citar el trabajo.
+- Licencia no disponible: no se especifican los terminos de uso comercial; debe revisarse la licencia del modelo base Qwen2.5-VL-7B-Instruct y del adaptador antes de usarlo en produccion.
+- Idiomas no disponibles: no se confirma el soporte multilingue del adaptador.
+- Riesgo de alucinacion: como todo modelo generativo, puede producir respuestas plausibles pero incorrectas sobre la seguridad de una escena; no debe usarse como unico criterio en decisiones criticas.
+- Sesgos: no documentados en la informacion disponible; el dataset SRR y el modelo base pueden introducir sesgos en la percepcion de riesgo segun contexto cultural o visual.
+- El adaptador requiere el modelo base Qwen2.5-VL-7B-Instruct; no es un modelo autonomo.
+- Los resultados de benchmarks reportados (tasas de ataque y rechazo) son limitados y no cubren tareas generales; el rendimiento en dominios fuera del razonamiento de riesgo no esta evaluado.
+- Las etiquetas de razonamiento del modelo base no se documentan para este adaptador; no se confirma su comportamiento en modo thinking.
+- Uso previsto limitado a investigacion y evaluacion; el autor no declara garantias para despliegues en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Anonymous-SRR/SRR-Qwen2.5-VL-7B-LoRA
-- Paper: https://arxiv.org/abs/2612.00573
-- Repositorio GitHub del proyecto: https://github.com/Seeyn/SRR
+- Modelo en Hugging Face: https://huggingface.co/Anonymous-SRR/SRR-Qwen2.5-VL-7B-LoRA
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct
-- Dataset: https://huggingface.co/datasets/Anonymous-SRR/SRR
+- Dataset SRR: https://huggingface.co/datasets/Anonymous-SRR/SRR
+- Articulo: https://arxiv.org/abs/2612.00573
+- Version HTML del articulo (Tabla 4): https://arxiv.org/html/2612.00573v1#S4.T4
+- Repositorio SRR: https://github.com/Seeyn/SRR
+- Guia de entrenamiento: https://github.com/Seeyn/SRR/blob/main/TRAINING.md#released-backbone-training-details
+- Guia de generacion del dataset: https://github.com/Seeyn/SRR/tree/main/generation
+- Quickstart: https://github.com/Seeyn/SRR#quickstart

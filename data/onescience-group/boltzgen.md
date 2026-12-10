@@ -2,82 +2,100 @@
 
 ## Resumen
 
-BoltzGen es un modelo generativo de código abierto (licencia MIT) desarrollado por OneScience-Group para el diseño de uniones biomoleculares (binders). Dado un objetivo que puede ser una proteína, un péptido, un ácido nucleico o una pequeña molécula, junto con restricciones de diseño, el modelo genera estructuras tridimensionales candidatas, realiza plegamiento inverso para obtener secuencias de aminoácidos y emplea Boltz-2 para replegar, analizar la confianza, filtrar y ordenar los candidatos. Según la documentación oficial, se trata de un modelo de difusión generativo all-atom que unifica el diseño de binders con la predicción de estructura, y ha sido validado experimentalmente con binders de afinidad nanomolar sobre objetivos novedosos.
+BoltzGen es un modelo generativo para el diseño de binders biomoleculares desarrollado por OneScience-Group. Dado un objetivo (proteína, péptido, ácido nucleico o molécula pequeña) junto con restricciones de diseño, el modelo genera estructuras tridimensionales candidatas, realiza inverse folding para producir secuencias de aminoácidos y emplea Boltz-2 para el refolding estructural, análisis de confianza, filtrado y ranking de los candidatos.
 
-El paquete incluye varios checkpoints preentrenados: dos modelos de difusión para el diseño de backbones (uno orientado a diversidad estructural y otro al cumplimiento de restricciones), un modelo de plegamiento inverso para generar secuencias, y dos modelos de Boltz-2 (uno de predicción de estructura y confianza y otro de afinidad para tareas proteína-pequeña molécula). El pipeline completo consta de seis etapas: diseño, plegamiento inverso, plegamiento, replegamiento bajo condiciones de diseño, análisis y filtrado.
+El paquete no es un único modelo, sino un conjunto de checkpoints preentrenados que cubren el pipeline completo: dos modelos de difusión para el diseño de esqueletos (uno orientado a diversidad estructural y otro a adherencia a las condiciones de diseño), un modelo de inverse folding, un modelo de predicción estructural y confianza basado en Boltz-2, y un modelo de afinidad para tareas proteína-molécula pequeña.
 
-## Especificaciones técnicas
+Es relevante porque integra en un solo flujo de seis etapas tareas que habitualmente requieren herramientas separadas (generación de backbone, diseño de secuencia, predicción de estructura y scoring), con soporte para diseño de anticuerpos, nanobodies, péptidos cíclicos y binders de moléculas pequeñas. Está empaquetado para el entorno OneScience con soporte de dispositivos DCU mediante DTK/HIP.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo generativo de difusión all-atom para diseño de binders, combinado con modelo de plegamiento inverso y Boltz-2 para predicción de estructura y confianza. Pipeline de seis etapas. |
+| Arquitectura | Modelos de difusión (diseño de backbone) + inverse folding + Boltz-2 (predicción estructural y confianza) + modelo de afinidad |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Inglés (metadatos del modelo); el modelo opera sobre estructuras biomoleculares, no sobre lenguaje natural. |
+| Tipos de cuantizacion | no disponible (checkpoints en formato .ckpt; configuración bf16-mixed) |
+| Idiomas soportados | en |
 | Licencia | MIT |
-| Formato de pesos | Checkpoints de PyTorch Lightning (.ckpt) |
-
-Nota: El repositorio en Hugging Face muestra un tamaño de 0.0 GB, lo que sugiere que los pesos no están alojados directamente o requieren una descarga adicional mediante el cliente de Hugging Face.
+| Formato de pesos | .ckpt (PyTorch Lightning) |
+| Framework | PyTorch |
+| Tareas | protein-design, binder-design, inverse folding |
+| Hardware soportado | DCU (DTK/HIP vía interfaz torch.cuda), CPU solo para importación y validación ligera |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura de BoltzGen es un pipeline modular en lugar de un único modelo monolítico. La primera etapa utiliza un modelo de difusión generativo all-atom que produce backbones tridimensionales candidatos que satisfacen el objetivo y las restricciones de diseño. Existen dos variantes del modelo de difusión: `boltzgen1_diverse.ckpt`, que enfatiza la diversidad estructural, y `boltzgen1_adherence.ckpt`, que enfatiza el cumplimiento de las condiciones de diseño. La segunda etapa emplea un modelo de plegamiento inverso (`boltzgen1_ifold.ckpt`) para generar secuencias de aminoácidos compatibles con los backbones generados. Posteriormente, dos modelos de Boltz-2 (`boltz2_conf_final.ckpt` y `boltz2_aff.ckpt`) se utilizan para predecir estructuras, calcular puntuaciones de confianza y, en el caso de pequeñas moléculas, estimar la afinidad.
+BoltzGen combina varios componentes entrenados por separado. El módulo de diseño es un modelo de difusión que genera esqueletos tridimensionales candidatos condicionados por el objetivo y las restricciones de diseño; existen dos variantes de checkpoint (`boltzgen1_diverse` y `boltzgen1_adherence`) que priorizan, respectivamente, la diversidad estructural o el cumplimiento estricto de las condiciones. Sobre los backbones generados, un modelo de inverse folding (`boltzgen1_ifold`) produce las secuencias de aminoácidos correspondientes.
 
-El pipeline se completa con una etapa de replegamiento bajo condiciones de diseño (`design_folding`) para evaluar la adherencia a las restricciones, un análisis de métricas de calidad (RMSD, confianza, composición de secuencia) y un filtrado y ranking final de los candidatos. Los datos de entrenamiento, el número de tokens o muestras y la composición exacta del dataset no se especifican en la información disponible. Tampoco se detalla si se emplearon técnicas como RLHF o DPO, que no son aplicables a este tipo de modelo generativo biomolecular.
+La validación estructural se delega en Boltz-2 (`boltz2_conf_final`), que predice la estructura de las secuencias diseñadas y calcula puntuaciones de confianza, y en `boltz2_aff`, un modelo de afinidad para tareas proteína-molécula pequeña. El pipeline completo consta de seis etapas: design, inverse_folding, folding, design_folding (refolding bajo las condiciones de diseño), analysis (RMSD, confianza, composición de secuencia) y filtering (umbrales, ranking y generación de ficheros de estructura, CSV y PDF resumen).
+
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card menciona un entry point oficial de entrenamiento para validar carga de datos, forward, cálculo de pérdida, backward y actualización de parámetros.
 
 ## Capacidades
 
-- Diseño de binders de proteína: genera backbones y secuencias de aminoácidos para un objetivo proteico especificado.
-- Diseño de péptidos lineales, cíclicos y con puentes disulfuro.
-- Diseño de anticuerpos y nanobodies mediante restricciones de framework, regiones determinantes de complementariedad (CDR) o sitio de unión.
-- Diseño de proteínas que se unen a pequeñas moléculas, con cálculo opcional de puntuaciones de afinidad mediante el modelo `boltz2_aff.ckpt`.
-- Plegamiento inverso (inverse folding): genera secuencias candidatas de aminoácidos a partir de un backbone proteico dado.
-- Predicción de estructura y análisis de confianza mediante Boltz-2, integrados en el pipeline.
-- Generación de informes de salida: archivos de estructura, CSV con métricas y PDF de resumen.
-- Validación de pipeline de entrenamiento mediante el punto de entrada oficial.
-
-No es un modelo de lenguaje: no soporta tool calling, agentes conversacionales ni capacidades multimodales de texto o visión.
+- Generación de esqueletos tridimensionales candidatos para binders condicionados por un objetivo y restricciones de diseño.
+- Inverse folding: generación de secuencias de aminoácidos para un backbone proteico dado.
+- Diseño de binders de proteína, péptido, ácido nucleico y molécula pequeña.
+- Diseño de péptidos lineales, péptidos cíclicos y péptidos con puentes disulfuro.
+- Diseño de anticuerpos y nanobodies con restricciones de framework, CDR o sitio de unión.
+- Predicción estructural y análisis de confianza mediante Boltz-2.
+- Cálculo de puntuaciones de afinidad para tareas proteína-molécula pequeña.
+- Refolding bajo condiciones de diseño para evaluar adherencia a restricciones.
+- Cálculo de métricas de calidad (RMSD, confianza, composición de secuencia) y filtrado/ranking de candidatos.
+- Validación del pipeline de entrenamiento (data loading, forward, loss, backward, actualización de parámetros).
+- No se documentan capacidades de tool calling, agentes ni procesamiento de lenguaje natural general.
 
 ## Casos de uso
 
-- Diseño de binders para dianas terapéuticas: un equipo de descubrimiento de fármacos puede especificar una proteína diana y obtener candidatos de binders con estructuras y secuencias, que luego se filtran por confianza y afinidad antes de la validación experimental.
-- Diseño de péptidos cíclicos para inhibición de interacciones proteína-proteína: el modelo puede generar péptidos cíclicos con restricciones de disulfuro, lo que resulta útil en el desarrollo de moduladores de interacciones difíciles de abordar con moléculas pequeñas.
-- Ingeniería de anticuerpos: utilizando restricciones de framework o CDR, se pueden generar variantes de anticuerpos o nanobodies con especificidad modificada hacia un objetivo concreto.
-- Diseño de proteínas que se unen a pequeñas moléculas: para sensores o biosensores, se puede diseñar una proteína que reconozca una pequeña molécula específica, con puntuaciones de afinidad calculadas por el modelo de Boltz-2.
-- Plegamiento inverso de backbones conocidos: a partir de una estructura de proteína de interés, se pueden generar múltiples secuencias candidatas que preserven el plegamiento, útil para optimizar la estabilidad o la expresión.
-- Validación de pipelines de entrenamiento: los investigadores pueden utilizar el punto de entrada de entrenamiento para comprobar la carga de datos, el paso forward, el cálculo de pérdida y la actualización de parámetros en un entorno controlado.
-- Exploración de diversidad estructural: con el checkpoint `boltzgen1_diverse.ckpt`, se pueden generar un conjunto diverso de backbones candidatos para explorar soluciones de diseño no obvias.
+- Diseño de binders proteicos: partiendo de una proteína diana y restricciones de interfaz, BoltzGen genera backbones candidatos, secuencias y estructuras validadas con Boltz-2, filtrando por RMSD y confianza para entregar un conjunto corto de candidatos experimentales.
+- Diseño de anticuerpos y nanobodies: se especifican restricciones de framework o CDR y el modelo propone diseños candidatos con evaluación de adherencia a las condiciones mediante la etapa design_folding.
+- Diseño de péptidos cíclicos y con disulfuro: el pipeline permite generar péptidos lineales o cíclicos y evaluar su plegado bajo las condiciones impuestas, útil en programas de discovery de péptidos terapéuticos.
+- Diseño de binders de moléculas pequeñas: combinando el modelo de diseño con `boltz2_aff` se obtienen candidatos proteicos que apuntan a ligandos pequeños y puntuaciones de afinidad asociadas.
+- Inverse folding en pipelines de ingeniería de proteínas: dado un backbone de interés (por ejemplo, de una estructura cristalográfica o de un diseño previo), se generan secuencias compatibles para cribado posterior.
+- Filtrado y ranking automatizado de candidatos: la etapa de filtering produce ficheros de estructura, CSV y PDF resumen, lo que permite integrar BoltzGen en flujos de trabajo de laboratorio con umbrales de calidad definidos por el usuario.
+- Validación de pipelines de entrenamiento propios: el entry point oficial de entrenamiento sirve para comprobar carga de datos, forward, pérdida, backward y actualización de parámetros antes de escalar un reentrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La documentación oficial indica que el modelo ha sido "validado experimentalmente con binders de afinidad nanomolar sobre objetivos novedosos", pero no se proporcionan cifras concretas de métricas como MMLU, HumanEval o GSM8K, que además no son aplicables a un modelo de diseño biomolecular.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Requiere aceleradores DCU (Deep Computing Unit) en el entorno OneScience DTK para ejecutar el pipeline completo.
-- Los dispositivos DTK/HIP se acceden a través de la interfaz de compatibilidad `torch.cuda` de PyTorch.
-- La ejecución en CPU es adecuada principalmente para importar el paquete, validar la configuración y realizar inspecciones ligeras de datos.
-- No se especifican requisitos de VRAM, GPUs recomendadas ni cifras de latencia o throughput.
-- Opciones de despliegue: entorno OneCode online de OneScience o instalación manual mediante conda y pip con el paquete `onescience[bio-dcu]`. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Entorno recomendado: dispositivos DCU en el entorno OneScience DTK, accedidos mediante la interfaz de compatibilidad `torch.cuda` de PyTorch. El pipeline completo de diseño está pensado para ejecutarse en DCU.
+- CPU: adecuada principalmente para importación del paquete, validación de configuración e inspección ligera de datos; no para el pipeline completo.
+- VRAM estimada: no disponible.
+- GPU recomendadas: no disponible (la documentación se centra en DCU; no se especifican modelos de GPU concretos).
+- Compatibilidad con GPU de consumo: no disponible.
+- Despliegue: scripts oficiales `scripts/boltzgen.py` (subcomando `configure` y ejecución del pipeline), entorno conda con Python 3.11 y paquete `onescience[bio-dcu]`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, al no tratarse de un modelo de lenguaje.
+- Dependencias relevantes: PyTorch Lightning 2.5.6 (la configuración `bf16-mixed` no es compatible con pytorch-lightning 1.8.6), modo offline mediante `HF_HUB_OFFLINE`, `TRANSFORMERS_OFFLINE` y `HF_DATASETS_OFFLINE`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para realizar una comparativa cuantitativa con modelos similares en los datos proporcionados. BoltzGen se diferencia de otros modelos de diseño de proteínas como RFdiffusion en que unifica el diseño de binders con la predicción de estructura mediante Boltz-2, pero no se conocen los parámetros, el contexto ni los benchmarks de esas alternativas en la información disponible.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| BoltzGen | Pipeline generativo de diseño de binders (difusión + inverse folding + Boltz-2) | no disponible | no disponible | MIT | Hugging Face (OneScience-Group/BoltzGen) |
+| Boltz-2 | Predicción estructural y de afinidad | no disponible | no disponible | no disponible | Integrado como checkpoint dentro de BoltzGen |
+| Alternativas de diseño de binders | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos suficientes en la información proporcionada para establecer una comparativa cuantitativa con modelos alternativos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- El repositorio de Hugging Face tiene un tamaño de 0.0 GB, por lo que los pesos podrían no estar disponibles directamente o requerir una descarga adicional no documentada en la model card.
-- El modelo depende de un entorno de ejecución específico (OneScience DTK/DCU), lo que limita su portabilidad a infraestructuras GPU convencionales como CUDA.
-- La ejecución en CPU no es adecuada para el pipeline completo, solo para validaciones ligeras.
-- Como modelo generativo de estructuras, existe riesgo de producir conformaciones no físicas o de baja confianza; el pipeline mitiga esto mediante análisis y filtrado, pero la validación experimental sigue siendo necesaria.
-- No se especifican sesgos conocidos, pero al ser un modelo de diseño biomolecular, su rendimiento puede verse afectado por la distribución de los datos de entrenamiento, que no se detalla.
-- La licencia MIT permite el uso comercial, pero se debe verificar el origen de los datos de entrenamiento y los checkpoints para asegurar el cumplimiento de cualquier otra restricción.
+- No es un modelo de lenguaje: no soporta generación de texto, razonamiento general, tool calling ni agentes; su ámbito es exclusivamente el diseño biomolecular.
+- El idioma declarado es únicamente inglés, lo que afecta a la documentación y a las interfaces, no a la salida del modelo (estructuras y secuencias).
+- No se han publicado métricas de benchmarks ni tasas de éxito experimental en la información disponible; los resultados deben validarse en laboratorio.
+- El pipeline completo requiere hardware DCU con DTK; la ejecución en CPU se limita a tareas ligeras, lo que puede bloquear flujos de trabajo en entornos sin aceleradores compatibles.
+- Dependencia de versiones concretas: PyTorch Lightning 2.5.6 y el paquete `onescience[bio-dcu]`; incompatibilidades de versión pueden romper la ejecución.
+- Requiere el diccionario molecular CCD (`weight/mols`) para la inferencia; su ausencia impide completar el pipeline.
+- Riesgo de sesgo derivado de los datos de entrenamiento estructural (PDB y similares), no documentado en la model card.
+- Licencia MIT permite uso comercial, pero no se detallan condiciones adicionales sobre los checkpoints de Boltz-2 integrados; conviene verificar la licencia de Boltz-2 por separado antes de un uso comercial.
+- El repositorio tiene un tamaño declarado de 0.0 GB y solo 45 descargas, lo que sugiere un paquete reciente o con pesos alojados externamente; verificar la integridad de los checkpoints tras la descarga.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/OneScience-Group/BoltzGen
 - Proyecto oficial (GitHub): https://github.com/HannesStark/boltzgen
-- Página del producto: https://boltz.bio/boltzgen
-- OneCode (entorno online): https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home
+- Entorno OneCode para AI4S: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home
+- Repositorio PyPI de OneScience: http://mirrors.onescience.ai:3141/pypi/simple/

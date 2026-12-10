@@ -2,102 +2,107 @@
 
 ## Resumen
 
-Este repositorio contiene una versión optimizada de GoogLeNet, el clasificador de imágenes basado en inception modules publicado originalmente por Qualcomm, convertida por Arm (con la herramienta Arm AI Model Optimizer, ejecutada por Nota AI) para su despliegue en NPUs Ethos-U de Arm. El resultado es un programa ExecuTorch en formato `.pte` con cuantización estática W8A8 (pesos INT8 simétricos por canal, activaciones INT8) y el delegado Ethos-U habilitado, pensado para sistemas embebidos con restricciones severas de memoria y energía.
+Este repositorio contiene una versión optimizada de GoogLeNet, la conocida CNN de clasificación de imágenes, preparada específicamente para ejecutarse en NPUs Arm Ethos-U. El trabajo lo publica Arm, con conversión y optimización realizada por Nota AI mediante la herramienta Arm AI Model Optimizer, partiendo del modelo original qualcomm/GoogLeNet. El resultado es un programa ExecuTorch en formato `.pte` con delegado Ethos-U, cuantizado en INT8 (pesos simétricos por canal y activaciones INT8) mediante quantización estática post-entrenamiento W8A8.
 
-No se trata de un modelo de lenguaje ni de un transformer generativo: es una CNN de clasificación de imágenes de 6,45 MB que ocupa 2,34 MB de memoria pico y clasifica entradas de 224x224 píxeles sobre las 1.000 clases de ImageNet-1k. Su relevancia actual está en que demuestra un flujo completo de cuantización y exportación a ExecuTorch para aceleradores Ethos-U85, con validación tanto de precisión como de latencia sobre hardware real (kit Alif Ensemble E8, Cortex-M55 + Ethos-U85).
+El modelo resuelve un problema muy concreto: llevar inferencia de clasificación de imágenes a microcontroladores y sistemas embebidos con NPU, donde el presupuesto de memoria y cómputo es extremadamente limitado. Frente al baseline, reduce la latencia p50 de 95,84 ms a 83,17 ms (1,15x) en el kit Alif Ensemble E8 (Cortex-M55 + Ethos-U85), mantiene el tamaño en 6,45 MB y un pico de memoria de 2,34 MB, y no solo conserva sino que mejora ligeramente la precisión Top-1 en ImageNet-1k (69,70% frente a 69,38%).
 
-La ficha describe, por tanto, un artefacto de despliegue para microcontroladores y sistemas embebidos de gama alta con NPU, no un modelo de propósito general. Los datos de rendimiento y precisión proceden de la model card del autor y de la configuración de referencia allí declarada.
+Es relevante ahora porque ejemplifica el flujo de despliegue de modelos en el borde con ExecuTorch y NPUs dedicadas, un patrón cada vez más habitual en visión embebida. No obstante, conviene subrayar que no es un modelo de lenguaje ni un transformer: es una CNN clásica de 224x224 pensada para benchmarking, prototipado y evaluación de integración, no para sustituir la documentación del modelo original.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | CNN GoogLeNet (inception modules), exportada a ExecuTorch con delegado Ethos-U |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (clasificación de imágenes, entrada 224x224) |
-| Tipos de cuantización | INT8 estática W8A8: pesos INT8 simétricos por canal, activaciones INT8 |
-| Idiomas soportados | no aplica (modelo de visión) |
+| Arquitectura | GoogLeNet (CNN con módulos Inception), exportada a ExecuTorch con delegado Ethos-U |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, entrada 224x224) |
+| Tipos de cuantizacion | INT8 estática post-entrenamiento (W8A8): pesos INT8 simétricos por canal, activaciones INT8; calibración con 1.000 muestras aleatorias (imagenet1k_calib_seed42_n1000) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | ExecuTorch `.pte` (más `metadata.yaml` y registros de benchmark) |
+| Formato de pesos | ExecuTorch `.pte` con delegado Ethos-U (más `metadata.yaml` y registros de benchmarks) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es GoogLeNet, una red convolucional con módulos inception que combina convoluciones de distintos tamaños de kernel en paralelo y agregación por concatenación. El modelo base es `qualcomm/GoogLeNet`, distribuido por Qualcomm en Hugging Face. Sobre esa base no se ha realizado reentrenamiento ni ajuste fino: la conversión consiste en exportar el grafo a ExecuTorch y aplicar cuantización estática post-entrenamiento (PTQ) W8A8, con calibración sobre 1.000 muestras aleatorias del conjunto `imagenet1k_calib_seed42_n1000`.
+La arquitectura subyacente es GoogLeNet, una red convolucional con módulos Inception diseñada originalmente para clasificación de imágenes en ImageNet. En este repositorio no se ha reentrenado ni ajustado el modelo original: la model card indica explícitamente que no hubo reentrenamiento ni fine-tuning durante la conversión. El proceso consistió en exportar el modelo PyTorch a ExecuTorch (`.pte`) con el delegado Ethos-U y aplicar quantización estática post-entrenamiento W8A8, calibrada sobre 1.000 muestras aleatorias del conjunto ImageNet-1k.
 
-La innovación técnica del artefacto no está en la arquitectura, sino en el pipeline de despliegue: exportación a `.pte` con el delegado Ethos-U, cuantización por canal en pesos y validación de precisión y latencia sobre el kit Alif Ensemble E8 (Cortex-M55 con NPU Ethos-U85, ExecuTorch 1.1.0, batch size 1, 200 ejecuciones medidas). No se documentan datos de entrenamiento originales, composición del dataset ni uso de RLHF/DPO, ya que el modelo base es un clasificador de ImageNet y el repositorio solo contiene el artefacto convertido.
+La innovación técnica aquí no está en la arquitectura, sino en el pipeline de despliegue: conversión a un formato de runtime para microcontroladores, delegación de operaciones a la NPU Ethos-U85 y validación tanto de precisión (ImageNet-1k, 5.000 muestras) como de rendimiento (200 ejecuciones medidas, batch size 1, entrada 224x224). El modelo se ejecuta con ExecuTorch 1.1.0 sobre un Cortex-M55 con NPU Ethos-U85.
 
 ## Capacidades
 
-- Clasificación de imágenes en 1.000 clases de ImageNet-1k sobre entradas de 224x224 píxeles.
-- Inferencia INT8 de baja latencia en NPU Ethos-U85 (12,02 frames/s en la configuración de referencia).
-- Ejecución en sistemas embebidos con memoria pico de 2,34 MB y tamaño de modelo de 6,45 MB.
-- Despliegue mediante runtime ExecuTorch 1.1.0 con backend Ethos-U.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No dispone de capacidades multilingües, de generación de texto, de código ni matemáticas.
-- No incluye modo thinking, visión generativa, audio ni ninguna modalidad distinta de la clasificación de imágenes.
+- Clasificación de imágenes en ImageNet-1k (1.000 clases) con entrada de 224x224 píxeles.
+- Inferencia en sistemas embebidos con NPU Ethos-U, incluyendo microcontroladores Cortex-M.
+- Ejecución mediante el runtime ExecuTorch con delegado Ethos-U.
+- Cuantización INT8 lista para despliegue con bajo consumo de memoria (pico de 2,34 MB).
+- Throughput medido de 12,02 imágenes por segundo en el hardware de referencia.
+- No dispone de tool calling, capacidades de agente, razonamiento multi-paso ni funciones multimodales.
+- No es un modelo de lenguaje: no genera texto ni soporta conversación.
 
 ## Casos de uso
 
-- Clasificación de imágenes en microcontroladores con NPU: el modelo cabe en 2,34 MB de memoria pico y se ejecuta sobre Cortex-M55 + Ethos-U85, lo que permite clasificación local en dispositivos sin conexión a la nube.
-- Referencia de benchmarking para pipelines de cuantización: sirve para medir el impacto de la PTQ W8A8 y del delegado Ethos-U comparando latencia p50 y precisión Top-1 frente al baseline.
-- Prototipado de visión embebida en wearables y sensores industriales: con 12,02 frames/s a 224x224 es viable para tareas de inspección o detección de presencia a baja cadencia.
-- Validación de flujos ExecuTorch en producción: permite comprobar la integración del runtime 1.1.0 y del backend Ethos-U antes de portar modelos propios al mismo hardware.
-- Clasificación de bajo consumo en dispositivos alimentados por batería: el tamaño reducido y la ejecución en NPU permiten mantener el consumo dentro de los presupuestos típicos de sistemas embebidos.
-- Educación y demostración de despliegue en NPU: como artefacto autocontenido con benchmarks incluidos, facilita reproducir el flujo completo de Arm AI Model Optimizer sobre hardware de referencia.
+- Clasificación de imágenes en dispositivos de borde: el modelo procesa entradas de 224x224 en un Cortex-M55 con Ethos-U85, adecuado para cámaras inteligentes o sensores con NPU de bajo consumo que necesitan etiquetar imágenes localmente sin conexión a la nube.
+- Benchmarking de NPUs Ethos-U: sirve como referencia reproducible para medir latencia (83,17 ms p50) y throughput (12,02 fps) de una NPU embebida, útil para comparar configuraciones de memoria y versiones del runtime.
+- Prototipado de pipelines de visión embebida: permite validar de extremo a extremo la cadena PyTorch → ExecuTorch → Ethos-U antes de invertir en un modelo propio, gracias a su formato `.pte` y a los registros de benchmarks incluidos.
+- Evaluación de quantización post-entrenamiento: con 6,45 MB de tamaño y 2,34 MB de pico de memoria, es un caso práctico para estudiar el impacto de la quantización W8A8 en precisión (69,70% Top-1) y latencia.
+- Integración en sistemas con restricciones severas de memoria: el reducido pico de memoria lo hace apto para dispositivos donde no cabe un modelo en punto flotante, como wearables o electrónica de consumo con NPU integrada.
+- Docencia e investigación en despliegue de IA en el borde: al ser una CNN clásica con licencia permisiva BSD-3-Clause, resulta útil para ilustrar el flujo completo de optimización y despliegue en hardware embebido.
+- Clasificación previa en pipelines de visión más complejos: puede actuar como etapa de filtrado o etiquetado rápido en un sistema mayor, siempre que la tarea se limite a las 1.000 clases de ImageNet.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el kit Alif Ensemble E8 (Cortex-M55 + Ethos-U85), ExecuTorch 1.1.0, batch size 1, entrada 224x224, 200 ejecuciones medidas:
+Resultados publicados en la model card, medidos en el kit Alif Ensemble E8 (Cortex-M55 + Ethos-U85) con ExecuTorch 1.1.0, batch size 1, entrada 224x224 y 200 ejecuciones:
 
-| Métrica | Baseline | Optimizado | Mejora |
+| Metrica | Baseline | Optimizado | Mejora |
 |---|---:|---:|---:|
 | Latencia p50 extremo a extremo | 95,84 ms | 83,17 ms | 1,15x |
-| Throughput | no disponible | 12,02 frames/s | no disponible |
-| Memoria pico | 2,34 MB | 2,34 MB | 1,00x |
-| Tamaño del modelo | 6,45 MB | 6,45 MB | 1,00x |
+| Throughput | no disponible | 12,02 fps | no disponible |
+| Pico de memoria | 2,34 MB | 2,34 MB | 1,00x |
+| Tamano del modelo | 6,45 MB | 6,45 MB | 1,00x |
 
-Precisión sobre ImageNet-1k val (5.000 muestras, runtime ExecuTorch):
+Precisión en ImageNet-1k (split val, 5.000 muestras, runtime ExecuTorch):
 
-| Métrica | Baseline | Optimizado | Cambio |
+| Metrica | Baseline | Optimizado | Cambio |
 |---|---:|---:|---:|
 | Top-1 accuracy | 69,38% | 69,70% | +0,32 pp |
 | Top-5 accuracy | no disponible | 89,66% | no disponible |
 
+No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible.
+
 ## Requisitos de hardware
 
-- Memoria pico de inferencia: 2,34 MB, según la medición del autor en la configuración de referencia.
-- Tamaño del artefacto: 6,45 MB (`.pte`), apto para almacenamiento flash de microcontroladores.
-- Acelerador objetivo: NPU Arm Ethos-U85; el delegado Ethos-U requiere hardware compatible con esta NPU.
-- Plataforma de referencia: kit Alif Ensemble E8 con Cortex-M55 y Ethos-U85.
-- GPU de escritorio: no aplica; el modelo está pensado para NPU embebida, no para A100, H100 ni RTX 4090.
-- Consumer GPU: no aplica en el escenario objetivo; no se documenta ejecución en GPU.
-- Opciones de despliegue: runtime ExecuTorch 1.1.0 con backend Ethos-U. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a este artefacto).
-- Latencia y throughput: p50 de 83,17 ms y 12,02 frames/s en la configuración de referencia; el rendimiento depende del dispositivo, versión del runtime, soporte del backend, configuración de memoria y carga del sistema.
+- VRAM: no aplica; el modelo está pensado para memoria de sistema embebido. Pico de memoria medido de 2,34 MB.
+- Tamaño en disco del artefacto: 6,45 MB (archivo `.pte`).
+- Hardware de referencia: kit de desarrollo Alif Ensemble E8 con CPU Cortex-M55 y NPU Ethos-U85.
+- GPU: no aplica; no está diseñado para GPU de escritorio ni para aceleradores de centro de datos.
+- No cabe ni está pensado para GPUs de consumo (RTX 4090, etc.); su objetivo son microcontroladores y NPUs embebidas.
+- Despliegue: runtime ExecuTorch 1.1.0 con delegado Ethos-U. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
+- Latencia y throughput: 83,17 ms p50 y 12,02 fps en la configuración de referencia; el rendimiento depende del dispositivo, la versión del runtime, el soporte del backend, la configuración de memoria y la carga del sistema.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Entrada | Tamaño | Precisión | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Arm/nota-googlenet-int8-ethos-u-executorch-alif-dk-e8 | GoogLeNet INT8, ExecuTorch + Ethos-U | 224x224 | 6,45 MB | Top-1 69,70% (ImageNet-1k, 5k muestras) | BSD-3-Clause | Hugging Face |
-| qualcomm/GoogLeNet (base) | GoogLeNet | 224x224 | no disponible | Top-1 69,38% (misma evaluación) | BSD-3-Clause | Hugging Face |
-| Otras variantes ExecuTorch para Ethos-U de Arm | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks comparativos con otros modelos en la información proporcionada. Como referencia cualitativa, el propio baseline incluido en la model card (el modelo sin optimizar) muestra la ganancia de la conversión:
 
-No se dispone de datos de otros clasificadores embebidos comparables en la información proporcionada; la comparación directa solo es posible frente al modelo base del que deriva.
+| Modelo | Formato | Precision | Latencia p50 | Top-1 | Licencia |
+|---|---|---|---:|---:|---|
+| GoogLeNet INT8 Ethos-U (este) | ExecuTorch `.pte` | INT8 W8A8 | 83,17 ms | 69,70% | BSD-3-Clause |
+| GoogLeNet baseline | no disponible | no disponible | 95,84 ms | 69,38% | BSD-3-Clause |
+| Otras alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El rendimiento depende del dispositivo, la versión del runtime, el soporte del backend, la configuración de memoria y la carga del sistema; los resultados no son extrapolables a cualquier plataforma Arm.
-- La precisión se midió sobre un subconjunto de 5.000 imágenes del conjunto de validación de ImageNet-1k, no sobre las 50.000 completas, por lo que puede no representar el rendimiento global.
-- El repositorio no sustituye la documentación del modelo original; las limitaciones, sesgos y riesgos del modelo base deben consultarse en `qualcomm/GoogLeNet`.
-- No se realizó reentrenamiento ni ajuste fino durante la conversión, de modo que los sesgos del modelo original persisten sin mitigación.
-- El modelo está restringido a clasificación de imágenes de 224x224 sobre 1.000 clases de ImageNet-1k; no admite otras tareas ni entradas arbitrarias.
-- Uso comercial permitido bajo BSD-3-Clause, con la obligación de revisar los términos de las licencias del modelo original y de terceros; la publicación del modelo optimizado no concede derechos adicionales.
-- No se documentan sesgos específicos ni tasas de error por clase en la información disponible.
+- El rendimiento depende del dispositivo objetivo, la versión del runtime, el soporte del backend, la configuración de memoria y la carga del sistema; los resultados no garantizan el mismo comportamiento en todos los sistemas Arm.
+- La precisión se midió sobre un subconjunto de 5.000 imágenes del conjunto de validación de ImageNet-1k, no sobre las 50.000 completas; puede no representar el rendimiento en el conjunto completo.
+- No hubo reentrenamiento ni fine-tuning: la conversión no pretendía cambiar el comportamiento ni el uso previsto del modelo original.
+- El repositorio no sustituye la documentación del modelo original; la información sobre entrenamiento, datos y limitaciones debe consultarse en qualcomm/GoogLeNet.
+- La información del modelo original no ha sido verificada de forma independiente por Arm, según indica la propia model card.
+- Se recomienda reevaluar el modelo con datos propios antes de usarlo en producción.
+- Licencia BSD-3-Clause: permisiva para uso comercial, pero sujeta a los términos y restricciones de las licencias aplicables al modelo original y a los repositorios correspondientes; la publicación del modelo optimizado no concede derechos adicionales más allá de lo indicado.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes, y su ámbito se limita a clasificación de imágenes en 1.000 clases.
+- No se dispone de información sobre sesgos del modelo original en esta ficha; deben consultarse en la documentación de qualcomm/GoogLeNet.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Arm/nota-googlenet-int8-ethos-u-executorch-alif-dk-e8
-- Modelo base: https://huggingface.co/qualcomm/GoogLeNet
+- Repositorio en Hugging Face: https://huggingface.co/Arm/nota-googlenet-int8-ethos-u-executorch-alif-dk-e8
+- Model card en Arm AI Portal: https://developer.arm.com/ai/models/hugging-face/Arm/nota-googlenet-int8-ethos-u-executorch-alif-dk-e8/googlenet-int8-pte
 - Arm AI Model Optimizer: https://developer.arm.com/dev-docs/ai-model-optimizer/
+- Modelo original qualcomm/GoogLeNet: https://huggingface.co/qualcomm/GoogLeNet
 - Licencia BSD-3-Clause: https://opensource.org/license/bsd-3-clause

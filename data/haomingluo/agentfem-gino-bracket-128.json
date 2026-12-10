@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Mastering Robotics Programming for Beginners: 12 Essential Steps …",
-      "url": "https://roboticcoding.com/robotics-programming-for-beginners/",
-      "snippet": "Sep 18, 2025 · Whether you’re a curious hobbyist or eyeing a career shift, this guide unpacks everything you need to know about …"
-    },
-    {
-      "title": "Robotics Programming: An Introductory Tutorial | Toptal®",
-      "url": "https://www.toptal.com/developers/robotics/programming-a-robot-an-introductory-tutorial",
-      "snippet": "Dec 16, 2024 · Fascinated by robots? Follow this simple guide and learn how to use a robot simulator for programming a robot."
-    },
-    {
-      "title": "Best Robotics Courses & Certificates [2026] | Coursera",
-      "url": "https://www.coursera.org/courses?query=robotics&msockid=0c5bb7cdf47163662310a017f5096298",
-      "snippet": "Robotics courses can help you learn programming for robot control, sensor integration, and mechanical design principles. Compare …"
-    },
-    {
-      "title": "Robotics Programming 101: A Beginner's Guide",
-      "url": "https://www.trossenrobotics.com/post/robotics-programming-guide",
-      "snippet": "Jun 11, 2026 · Learn what robotics programming is, which languages to use, and how to start building real robots with practical tips …"
-    },
-    {
-      "title": "Robotics Programming 101: The Ultimate Guide",
-      "url": "https://www.trossenrobotics.com/post/robotics-programming-basics",
-      "snippet": "Jun 16, 2026 · What Is Robotics Programming? At its heart, robotics programming is the art and science of telling a robot what to do. …"
-    }
-  ]
+  "sources": []
 }

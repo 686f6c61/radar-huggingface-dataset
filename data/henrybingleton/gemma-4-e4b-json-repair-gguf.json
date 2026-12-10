@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "HenryBingleton/gemma-4-E4B-json-repair-GGUF",
+  "slug": "henrybingleton-gemma-4-e4b-json-repair-gguf",
+  "author": "HenryBingleton",
+  "url": "https://huggingface.co/HenryBingleton/gemma-4-E4B-json-repair-GGUF",
+  "created_at": "2026-12-10T00:40:39.000Z",
+  "updated_at": "2026-12-10T00:46:43.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "json-repair",
+    "structured-output",
+    "function-calling",
+    "mcp",
+    "fine-tuned",
+    "signal-refinery",
+    "en",
+    "dataset:HenryBingleton/signal-refinery-json-sample",
+    "base_model:google/gemma-4-E4B-it",
+    "base_model:finetune:google/gemma-4-E4B-it",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "google/gemma-4-E4B-it",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": true,
+  "removed_at": "2026-12-10T03:44:16.101Z",
+  "removal_pattern": "short_lived",
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

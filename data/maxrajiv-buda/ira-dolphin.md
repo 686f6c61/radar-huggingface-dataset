@@ -2,86 +2,92 @@
 
 ## Resumen
 
-`maxrajiv-buda/ira-dolphin` es un repositorio de pesos publicado en Hugging Face por el usuario `maxrajiv-buda` bajo licencia Apache 2.0. La informacion publica disponible es minima: la model card no contiene descripcion del modelo, ni arquitectura, ni tamano, ni datos de entrenamiento. El unico contenido del README es la declaracion de licencia y la etiqueta `unsloth`, que indica que el entrenamiento o ajuste se realizo con la libreria Unsloth.
+Polar Orca (publicado originalmente como IRA Dolphine bajo el identificador `maxrajiv-buda/ira-dolphin`) es un ajuste fino mediante LoRA del modelo Qwen2.5-3B-Instruct en su variante cuantizada a 4 bits, desarrollado por Rajiv Buda. El objetivo declarado del autor es ofrecer orientación experta en materia de carrera profesional, negocio y tecnologia de forma gratuita, asi como facilitar la comunicacion entre culturas y equipos. Se trata de un proyecto individual, entrenado en una GPU Colab T4 gratuita con Unsloth y TRL.
 
-El repositorio ocupa aproximadamente 0,1 GB y contiene pesos en formato `safetensors`. Ese tamano es coherente con un adaptador LoRA o con un modelo de muy pocos parametros, pero no permite determinar cual de las dos opciones es la correcta sin acceso a los archivos. No se declara pipeline de inferencia, ni idiomas soportados, ni una longitud de contexto.
+El modelo hereda la arquitectura transformer densa de Qwen2.5-3B, con 3.085.938.688 parametros totales segun los pesos en safetensors, y conserva la ventana de contexto nativa de la familia Qwen2.5. El ajuste incorpora datos de identidad y de vision propios del proyecto Polar Orca, que segun el autor residen en el cuaderno de entrenamiento y no necesariamente en los pesos publicados.
 
-En el momento de redactar esta ficha el repositorio registra 0 descargas y 0 likes, por lo que no existe evidencia de uso en produccion ni de validacion por parte de la comunidad. Cualquier evaluacion tecnica del modelo requiere inspeccionar los archivos del repositorio y localizar el modelo base sobre el que se construyo.
+Su relevancia es limitada en terminos de rendimiento: se trata de un ejercicio de ajuste fino de bajo coste con 13 descargas y sin evaluacion formal por benchmarks. Resulta util como ejemplo reproducible de fine-tuning LoRA en hardware consumer y como base conversacional ligera, pero no como sustituto de modelos de mayor escala en tareas que exijan rigor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se declaran pesos en safetensors) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only denso (Qwen2) |
+| Parametros totales | 3.085.938.688 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de uso fija `max_seq_length=2048`) |
+| Tipos de cuantizacion | 4 bits (bnb) en el modelo base; build GGUF disponible en repositorio aparte |
+| Idiomas soportados | en (segun la model card) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 0,1 GB |
-| Pipeline declarado | no disponible |
-| Fecha de creacion | 2026-09-26 |
-| Ultima actualizacion | 2026-09-26 |
+| Formato de pesos | safetensors (transformers); GGUF en `maxrajiv-buda/polar-orca-GGUF` |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no especifica si se trata de un transformer denso, una arquitectura MoE, un modelo hibrido con capas de atencion lineal o cualquier otra variante. Tampoco se documenta el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT supervisado.
+El modelo es un ajuste fino LoRA sobre `unsloth/Qwen2.5-3B-Instruct-bnb-4bit`, es decir, sobre la version de Qwen2.5-3B-Instruct cuantizada a 4 bits con bitsandbytes. El entrenamiento se realizo con Unsloth y TRL en una unica GPU T4 de Google Colab, lo que condiciona tanto el presupuesto computacional como la longitud de secuencia efectiva. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron fases de RLHF o DPO; la model card menciona datos de identidad y de vision del proyecto que viven en el cuaderno de entrenamiento.
 
-La unica pista tecnica es la etiqueta `unsloth`, que asocia el repositorio a la libreria Unsloth, especializada en fine-tuning eficiente en memoria (a menudo mediante LoRA o QLoRA sobre un modelo base). El tamano de 0,1 GB es compatible tanto con un adaptador de bajo rango como con un modelo de menos de 100 millones de parametros en precision de 16 bits, pero la informacion proporcionada no permite decidir entre ambas hipotesis. Se desconoce si existe un modelo base referenciado en el repositorio.
+No se documentan innovaciones tecnicas propias (decodificacion especulativa, atencion lineal, atencion hibrida ni similares). El valor tecnico del artefacto reside en la receta: LoRA sobre un modelo de 3B cuantizado a 4 bits, reproducible en hardware gratuito, con exportacion a GGUF para inferencia local.
 
 ## Capacidades
 
-- No se documenta ninguna capacidad en la informacion disponible.
-- No hay declaracion de soporte de tool calling ni function calling.
-- No hay declaracion de capacidades de agente o razonamiento multi-paso.
-- No hay declaracion de capacidades multilingues ni de idiomas cubiertos.
-- No hay declaracion de capacidades multimodales (vision, audio) ni de modos especiales de razonamiento.
-- Al no haberse declarado pipeline en la ficha de Hugging Face, tampoco se puede confirmar la tarea para la que fue entrenado (generacion de texto, clasificacion, embeddings, etc.).
+- Generacion de texto conversacional multi-turno en ingles, heredada de Qwen2.5-3B-Instruct.
+- Razonamiento basico y respuesta a preguntas de caracter general.
+- Generacion de codigo y matematicas a nivel basico, limitado por el tamano del modelo base.
+- Soporte de plantilla de chat (`apply_chat_template`) con roles system, user y assistant.
+- Capacidades multilingues: la model card declara unicamente `en`; el multilingueismo del Qwen2.5 subyacente no esta garantizado tras el ajuste.
+- No se documenta soporte de tool calling ni de function calling especifico del ajuste.
+- No se documenta modo thinking, vision ni audio.
+- No se documenta soporte de agentes o razonamiento multi-paso.
 
 ## Casos de uso
 
-Los casos siguientes son escenarios plausibles condicionados a una validacion previa del modelo base y de las capacidades reales. Ninguno puede darse por confirmado con la informacion disponible.
-
-- Prototipado rapido de asistentes conversacionales: un adaptador ligero de 0,1 GB se puede cargar en una GPU de gama media o incluso en CPU, lo que permite iterar sobre prompts y evaluar respuestas sin infraestructura dedicada, siempre que se identifique primero el modelo base.
-- Experimentacion academica con tecnicas de fine-tuning: el etiquetado `unsloth` lo hace util como caso de estudio de ajuste eficiente en memoria, comparando el adaptador contra el modelo base original en la misma tarea.
-- Generacion de texto en dominios especializados: si el ajuste se realizo sobre un corpus concreto (por ejemplo, conversacion sin filtros, dado el sufijo `dolphin` del nombre), podria emplearse para generar texto con un estilo o registro especifico, previa evaluacion de calidad.
-- Despliegue en entornos con recursos limitados: un artefacto de 0,1 GB es viable en servicios edge o en contenedores con poca VRAM, siempre que el modelo base asociado tambien quepa en el mismo presupuesto de memoria.
-- Base para experimentos de fusion de adaptadores: al ser un adaptador pequeno, se puede combinar con otros adaptadores mediante tecnicas de merging para explorar comportamientos mixtos.
-- Evaluacion de seguridad y sesgos: dado el nombre del repositorio y la ausencia de filtros declarados, es un candidato razonable para auditorias de contenido generado y de sesgos, antes de cualquier uso en produccion.
-- Docencia y formacion tecnica: sirve como ejemplo minimo de publicacion de pesos en Hugging Face con licencia permisiva, util para explicar el ciclo completo de subida, versionado y documentacion de un modelo.
+- Asistente conversacional ligero en ingles: el modelo puede mantener dialogos multi-turno con una ventana de 2048 tokens en el ejemplo oficial, adecuado para prototipos y demos donde el coste de inferencia es critico.
+- Orientacion profesional basica: responde a preguntas sobre carrera, negocio y tecnologia, que es el dominio declarado del ajuste; util como primer nivel de triaje antes de derivar a un modelo mayor.
+- Despliegue en hardware consumer: al ser un modelo de 3B en 4 bits o GGUF, cabe en GPUs de gama media y en CPU via llama.cpp u Ollama, lo que permite ejecutarlo en portatiles.
+- Base para nuevos ajustes LoRA: sirve como punto de partida reproducible para experimentos de fine-tuning en Colab T4, con cuaderno publico.
+- Generacion de texto en pipelines por lotes: tareas de resumen, reformulacion o clasificacion simple en ingles donde la latencia y el coste importan mas que la precision maxima.
+- Educacion y divulgacion: ejemplo didactico de como un individuo puede publicar un modelo ajustado con herramientas abiertas, documentado con vision, cuaderno y estudio de caso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que la evaluacion realizada hasta la fecha es una prueba de humo sobre un conjunto reservado (held-out smoke test), no un benchmark.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no determinable sin conocer el modelo base. Si se trata de un adaptador LoRA, la VRAM necesaria es la del modelo base mas el adaptador; si fuese un modelo completo de 0,1 GB en fp16, corresponderia aproximadamente a 50 millones de parametros, que cabria en cualquier GPU consumer con menos de 1 GB de VRAM.
-- GPU recomendadas: no disponible. La eleccion depende por completo del modelo base, que no se especifica.
-- GPU consumer: no confirmable. Un artefacto de 0,1 GB por si solo no impone restricciones relevantes, pero el modelo base puede hacerlo.
-- Opciones de despliegue: no disponible. El formato `safetensors` es compatible con librerias habituales como transformers, vLLM o TGI, y la etiqueta `unsloth` sugiere compatibilidad con el ecosistema de esa libreria, pero no hay confirmacion en la ficha. No se declara soporte de GGUF, por lo que llama.cpp u Ollama requeririan conversion previa.
-- Latencia y throughput: no disponible. No se han publicado mediciones.
+- VRAM estimada para inferencia: aproximadamente 2-3 GB en 4 bits (bnb) para los pesos, mas overhead de activaciones y cache KV; en FP16 serian unos 6-7 GB.
+- GPU recomendadas: cualquier GPU con 8 GB o mas para FP16; 4 GB o mas para 4 bits. Una T4, RTX 3060, RTX 4060 o superior es suficiente.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU dedicada moderna; tambien en CPU via GGUF.
+- Opciones de despliegue: transformers, Unsloth (`FastLanguageModel`), llama.cpp, Ollama y TGI (el tag `text-generation-inference` esta presente); vLLM es viable con los pesos safetensors.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible identificar modelos comparables sin conocer el modelo base, el numero de parametros y la tarea objetivo. Los unicos atributos verificables del repositorio son la licencia Apache 2.0, el formato safetensors y un tamano de 0,1 GB, insuficientes para establecer una comparacion significativa con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Polar Orca (este modelo) | 3,09B | no disponible | apache-2.0 | Hugging Face, GGUF | Ajuste LoRA comunitario, sin benchmarks |
+| Qwen2.5-3B-Instruct | 3,09B | 32.768 tokens (nativo de la familia) | apache-2.0 | Hugging Face, oficial | Modelo base; evaluacion oficial publicada |
+| Llama 3.2 3B Instruct | 3,21B | 128.000 tokens | Llama 3.2 Community License | Hugging Face, oficial | Requiere aceptar licencia; buenos resultados en benchmarks |
+| Phi-3.5-mini Instruct | 3,82B | 128.000 tokens | MIT | Hugging Face, oficial | Orientado a razonamiento y codigo |
+
+La comparativa se ofrece a titulo orientativo: los datos de contexto y licencia de los modelos alternativos provienen de sus fichas oficiales, no de la informacion proporcionada para este modelo.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no describe arquitectura, datos de entrenamiento, capacidades ni limitaciones, lo que impide una evaluacion tecnica rigurosa.
-- Modelo base desconocido: si el repositorio contiene un adaptador, se desconoce sobre que modelo se aplico, lo que bloquea su uso directo.
-- Riesgo de alucinacion: no evaluado. No existen datos que permitan estimar la tasa de errores factuales.
-- Sesgos: no evaluados ni documentados. El sufijo `dolphin` en el nombre se asocia habitualmente a ajustes sobre datasets conversacionales sin filtrado, lo que incrementa el riesgo de contenido inapropiado, pero esto es una inferencia basada en la convencion de nombres y no un dato confirmado.
-- Idiomas: no declarados. No se puede asumir soporte multilingue ni siquiera de ingles.
-- Contexto: no declarado. Se desconoce la ventana maxima utilizable.
-- Licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion, siempre que se conserve el aviso de licencia y se indiquen los cambios. Es responsabilidad del usuario verificar que los pesos del modelo base (si existe) no impongan condiciones adicionales mas restrictivas.
-- Trazabilidad: el repositorio registra 0 descargas y 0 likes, y las fechas de creacion y actualizacion estan separadas por cinco minutos, lo que sugiere una publicacion de prueba o abandonada. La fecha de creacion declarada (2026-09-26) resulta llamativa y conviene verificarla antes de citar el repositorio.
-- Produccion: no se recomienda su despliegue sin una evaluacion previa de calidad, seguridad y licencia del modelo base.
+- Modelo de 3B: propenso a errores factuales y a alucinaciones, especialmente en dominios especializados; el propio autor lo advierte.
+- Evaluacion insuficiente: solo se ha realizado una prueba de humo, sin benchmarks publicos; no hay evidencia cuantitativa de calidad.
+- Idioma: la model card declara solo ingles; el rendimiento en castellano no esta garantizado ni evaluado.
+- Contexto: no se documenta la longitud de contexto efectiva tras el ajuste; el ejemplo oficial usa 2048 tokens.
+- Identidad del modelo: el autor indica que los datos de identidad y vision del proyecto Polar Orca residen en el cuaderno de entrenamiento, por lo que los pesos publicados pueden no reflejar completamente el comportamiento descrito.
+- Licencia apache-2.0: permite uso comercial, pero al derivar de Qwen2.5 conviene verificar las condiciones de la licencia del modelo base y de los datos de entrenamiento, no detallados.
+- Proyecto individual con mantenimiento incierto: 13 descargas y 0 likes en el momento de la ficha; no hay garantia de soporte ni de actualizaciones.
+- Renombrado del repositorio: el identificador original `maxrajiv-buda/ira-dolphin` redirige a `maxrajiv-buda/polar-orca`; conviene fijar la revision en produccion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/maxrajiv-buda/ira-dolphin
-- Texto completo de la licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Libreria Unsloth (referenciada por la etiqueta del repositorio): https://github.com/unslothai/unsloth
+- Modelo en Hugging Face: https://huggingface.co/maxrajiv-buda/ira-dolphin
+- Repositorio renombrado: https://huggingface.co/maxrajiv-buda/polar-orca
+- Build GGUF: https://huggingface.co/maxrajiv-buda/polar-orca-GGUF
+- Estudio de caso: https://rajivbuda.com/projects/polar-orca/
+- Cuaderno de entrenamiento: https://colab.research.google.com/github/maxrajiv-buda/maxrajiv-buda.github.io/blob/main/projects/AI-Projects.ipynb
+- Perfil del autor: https://huggingface.co/maxrajiv-buda
+- Unsloth: https://github.com/unslothai/unsloth
+- Modelo base: https://huggingface.co/unsloth/Qwen2.5-3B-Instruct-bnb-4bit

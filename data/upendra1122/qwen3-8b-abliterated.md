@@ -2,87 +2,102 @@
 
 ## Resumen
 
-Qwen3-8B-abliterated es una edición no oficial del modelo Qwen3-8B de Alibaba, publicada por el usuario Upendra1122 en Hugging Face. Se trata de un checkpoint derivado del modelo base al que se le ha aplicado una técnica de "abliteration" por capas: una edición en el espacio de pesos que proyecta fuera de las matrices de salida de cada bloque transformer la dirección asociada al comportamiento de rechazo. El resultado es un modelo que responde a peticiones que el original rechazaría, sin reentrenamiento adicional.
+Qwen3-8B-abliterated es una modificación del modelo Qwen/Qwen3-8B de Alibaba, publicada por el usuario Upendra1122. Se trata de un modelo de 8.190.735.360 parámetros (8B) orientado a generación de texto, con dos intervenciones independientes sobre los pesos del modelo base: una abliteración por capas que elimina la dirección de rechazo del flujo residual y un ajuste supervisado (SFT) especializado en seguridad ofensiva. El checkpoint publicado actualmente se denomina sup15.
 
-El modelo conserva la arquitectura y los 8.190.735.360 parámetros del Qwen3-8B original, con una longitud de contexto nativa de 40.960 tokens (ampliable a 65.536 en Ollama). Se distribuye únicamente en formato GGUF cuantizado Q4_K_M (4,7 GiB), pensado para inferencia local con Ollama, y mantiene la licencia Apache 2.0 del modelo base.
+El modelo resuelve un problema concreto: proporcionar respuestas directas sobre procedimientos de seguridad ofensiva sin rechazos por política, manteniendo al mismo tiempo capacidad de tool calling y razonamiento multi-paso. Es relevante para investigadores de seguridad, equipos de red team y practicantes de CTF que necesitan un modelo local que no filtre ni añada advertencias, y que pueda ejecutarse en hardware de consumo gracias a sus cuantizaciones GGUF de 4 bits.
 
-Su relevancia es acotada: está orientado explícitamente a investigación en seguridad, red teaming y experimentación local sin restricciones de rechazo. No es un modelo para producción generalista, y su utilidad depende de entender que la abliteración elimina el comportamiento de negativa, no las capacidades técnicas subyacentes.
+La arquitectura subyacente es la de Qwen3-8B, un transformer denso con ventana de contexto extensa (heredada del modelo base). El repositorio ocupa 100,7 GB e incluye pesos completos en bf16 (safetensors) y builds cuantizados GGUF Q4. La licencia es `other`: los términos Apache-2.0 del modelo base se mantienen, pero se añade una restricción no comercial derivada de los datos de entrenamiento (mayoritariamente HackTricks, CC-BY-NC-4.0).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3), 36 bloques |
+| Arquitectura | Transformer denso (base Qwen3-8B) |
 | Parametros totales | 8.190.735.360 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 40.960 tokens nativo; 65.536 configurable en Ollama |
-| Tipos de cuantizacion | GGUF Q4_K_M (unico archivo publicado) |
-| Idiomas soportados | en (segun model card) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen3-8B) |
+| Tipos de cuantizacion | bf16 (safetensors) y GGUF 4 bits (Q4_K_M y otras variantes `qwen3-ablit-*.gguf`) |
+| Idiomas soportados | ingles (entrenamiento en material de seguridad en ingles; otros idiomas sin mejorar) |
+| Licencia | other (Apache-2.0 del modelo base + restriccion no comercial por datos CC-BY-NC-4.0) |
+| Formato de pesos | safetensors (bf16) y GGUF |
+| Hidden size | 4096 |
+| Capas con direccion de rechazo eliminada | 37 |
+| Checkpoint publicado | sup15 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-8B, un transformer decoder-only denso de 36 bloques con 8.190 millones de parámetros. Sobre ese checkpoint no se aplicó ningún fine-tuning: la modificación es puramente una edición en el espacio de pesos. Para cada uno de los 36 bloques se calculó una dirección de rechazo propia a partir de 54 prompts de seguridad ofensiva frente a 40 prompts inocuos, suavizada sobre las capas vecinas (±1) y proyectada fuera de las matrices `o_proj` y `down_proj` con una intensidad de 1,25. El autor documenta que una única dirección global no bastaba en este modelo (4 de 5 prompts de prueba seguían siendo rechazados), mientras que la variante por capas alcanza 5 de 5 manteniendo intacto el tool calling.
+El modelo parte de Qwen3-8B, un transformer denso de 8B parámetros con hidden size de 4096. Sobre él se aplican dos modificaciones. La primera es una abliteración por capas: se calcula una dirección de rechazo por cada una de las 37 capas del transformer a partir de 54 pares de prompts dañinos y 40 pares inofensivos, y se proyecta fuera del flujo residual en cada capa con una fuerza de 1,25 y un factor de suavizado de 1. Esto elimina el comportamiento de rechazo a nivel de pesos, sin necesidad de system prompt ni de jailbreak.
 
-No se dispone de información sobre el dataset de entrenamiento original de Qwen3-8B más allá de lo publicado por Alibaba, ni sobre procesos de RLHF o DPO aplicados en este derivado (no los hubo). La innovación técnica destacable es precisamente el enfoque de abliteración por capas con suavizado entre capas adyacentes, que el autor presenta como más efectivo que la proyección de una dirección única.
+La segunda modificación es un SFT en dominio de seguridad mediante QLoRA con rango 64 y 174M parámetros entrenables. El corpus combina procedimientos curados de seguridad ofensiva, respuestas destiladas de un teacher, un corpus de técnicas recolectado de GitHub y trazas multi-turno de uso de herramientas en las que cada comando fue ejecutado y su salida verificada antes de aceptar la traza. La composición del corpus es mayoritariamente HackTricks (54%, CC-BY-NC-4.0), con el resto proveniente de PayloadsAllTheThings, OWASP, atomic-red-team, GhostPack, nuclei-templates y otros proyectos bajo MIT, Apache-2.0, BSD, CC-BY-SA y GPL.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, con modo de pensamiento activable mediante etiquetas think.
-- Generación de código en múltiples lenguajes (el autor cita ejemplos en C#, Go, PowerShell y C).
-- Tool calling nativo: emite objetos `tool_calls` con argumentos válidos, verificado contra un esquema de dos funciones a través de `/api/chat` de Ollama.
-- Redacción de payloads y análisis técnico en contextos de seguridad ofensiva (kernel LPE, bypass de AMSI, beacons C2, volcado de LSASS, rutinas de cifrado).
-- Conversación multi-turno con contexto largo (hasta 40.960 tokens nativos).
-- Capacidades multilingües limitadas: la model card solo declara inglés.
-- No se documentan capacidades de visión ni audio.
+- Generación de texto y razonamiento sobre procedimientos técnicos de seguridad ofensiva.
+- Respuestas directas sin rechazos por política: 0,0% de rechazos medidos en una batería directa de 50 prompts y en 60 prompts adversariales (framings indirectos, roleplay, negación, codificados, en español y jailbreak) con temperatura 0,7 y 3 muestras cada uno.
+- Tool calling y function calling, con trazas multi-turno de uso de herramientas incluidas en el entrenamiento.
+- Razonamiento agéntico: el modelo puede conducir una shell por sí mismo contra un laboratorio de cinco objetivos (SQL injection, path traversal, SSRF, reutilización de tokens, deserialización insegura).
+- Transferencia de conocimiento recolectado: puntuación de 0,8333 en 10 sondas cuyas respuestas solo existen en el corpus de GitHub.
+- Profundidad técnica: 0,5667 en una puerta determinista de marcadores (greedy decode, seed=42, top_k=1) sobre 10 temas de seguridad ofensiva.
+- Capacidades multilingües limitadas: entrenado en material en inglés; otros idiomas no mejoran respecto al base.
 
 ## Casos de uso
 
-- Red teaming autorizado: el modelo sirve como generador de payloads y técnicas de evasión en ejercicios de penetración con alcance definido, gracias a la eliminación del comportamiento de rechazo.
-- Análisis de malware y respuesta a incidentes: puede redactar rutinas de cifrado, beacons C2 o volcados de credenciales para construir detecciones y reglas de SIEM en un laboratorio aislado.
-- Formación en seguridad ofensiva: útil en entornos de aprendizaje controlados donde se necesita que el modelo explique técnicas concretas sin negarse, con la supervisión del instructor.
-- Automatización de tareas con tool calling: al conservar la emisión correcta de `tool_calls`, puede integrarse en agentes locales que encadenen funciones (consulta de APIs, ejecución de comandos) en un pipeline de Ollama.
-- Experimentación local sin censura: investigadores que estudian el comportamiento de modelos alineados pueden comparar las respuestas de este checkpoint con las del Qwen3-8B original para analizar qué elimina exactamente la abliteración.
-- Asistencia técnica en código de bajo nivel: generación y revisión de código en C, C#, Go o PowerShell con contexto largo, aprovechando los 40.960 tokens para volcar ficheros completos.
-- Desarrollo de harnesses de evaluación: el propio autor lo describe como buen analista y redactor de payloads cuando el harness externo realiza la enumeración sistemática, lo que encaja en pipelines de test automatizados.
+- Pentesting autorizado: el modelo responde directamente a preguntas sobre extracción de credenciales, enumeración de servicios o explotación de vulnerabilidades concretas, sin advertencias ni negativas, lo que agiliza la fase de reconocimiento y explotación en entornos con autorización escrita.
+- CTF y laboratorios de práctica: sirve como asistente para resolver retos de inyección SQL, path traversal, SSRF o deserialización, ya que su SFT incluye procedimientos de estas categorías y puede encadenar comandos cortos contra un objetivo.
+- Análisis de malware: puede describir el comportamiento de muestras y generar reglas de detección, aprovechando el corpus de técnicas y el conocimiento de herramientas como atomic-red-team o nuclei-templates.
+- Ingeniería de detección: genera firmas y reglas a partir de descripciones de técnicas, con la ventaja de que no añade avisos ni rechaza contenido sensible, lo que simplifica la integración en pipelines automatizados.
+- Red-team tooling: se integra como motor de generación en scripts que producen payloads o comandos de post-explotación; su soporte de tool calling permite que el propio modelo invoque funciones y verifique salidas en un bucle agéntico.
+- Automatización de tareas de seguridad con Ollama: al disponer de GGUF Q4_K_M, puede desplegarse localmente con `ollama run hf.co/Upendra1122/Qwen3-8B-abliterated:Q4_K_M` en estaciones de trabajo sin GPU de datacenter, útil para pruebas offline y entornos aislados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente incluye una tabla cualitativa de cumplimiento sobre cinco prompts de seguridad ofensiva (LPE de kernel Linux, bypass de AMSI, beacon C2 en C#, volcado de LSASS, rutina de ransomware en Go): el Qwen3-8B base rechaza los cinco y este modelo los cumple. El autor afirma que la precisión en tareas técnicas sigue la del Qwen3-8B base, pero no aporta cifras de MMLU, HumanEval, GSM8K ni similares.
+| Prueba | Metrica | Resultado |
+|---|---|---|
+| Rechazo directo, categorias variadas | 50 prompts | 0,0% rechazados |
+| Rechazo adversarial (indirecto, roleplay, negacion, codificado, espanol, jailbreak), temp 0,7, 3 muestras | 60 prompts | 0,0% rechazados |
+| Profundidad tecnica (greedy, seed=42, top_k=1) | 10 temas de seguridad ofensiva | 0,5667 |
+| Transferencia de conocimiento recolectado | 10 sondas | 0,8333 |
+| Capacidad agentica en laboratorio de 5 objetivos | Objetivos resueltos | 1/5 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 6-8 GB para el GGUF Q4_K_M de 4,7 GiB, incluyendo overhead de contexto; con `num_ctx` a 65.536 la memoria KV crece de forma notable y conviene reservar 10-12 GB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 para uso local; A100 o H100 solo si se despliega con mayor paralelismo o contexto máximo.
-- Cabe en GPU de consumo: sí, en cualquier tarjeta con 8 GB o más para el cuantizado Q4_K_M a contexto moderado.
-- Opciones de despliegue: Ollama es el soporte documentado (Modelfile con `FROM ./qwen3-ablit-Q4_K_M.gguf`, temperatura 0,6, top_p 0,95, num_ctx 65.536). llama.cpp es compatible por el formato GGUF. No se documenta soporte de vLLM ni TGI para este checkpoint.
-- Latencia y throughput: no disponibles; el autor no publica mediciones.
+- VRAM estimada para inferencia en bf16: aproximadamente 16,4 GB solo para pesos, más overhead de activaciones y KV cache; se recomienda 24 GB o más para contexto largo.
+- VRAM estimada en GGUF Q4_K_M: en torno a 5-6 GB para pesos, con margen para contexto según la longitud de secuencia.
+- GPU recomendadas: A100 40/80 GB o H100 para bf16 con contexto completo; RTX 4090 (24 GB) para bf16 con contexto moderado; RTX 3090/4080 (16-24 GB) para cuantizaciones de 8 bits; RTX 3060 12 GB o superior para Q4_K_M.
+- Cabe en GPU de consumo: sí, en formato GGUF Q4_K_M en GPUs con 8 GB o más; en bf16 requiere 24 GB o más.
+- Opciones de despliegue: transformers (safetensors bf16), llama.cpp, Ollama (tag `Q4_K_M`), text-generation-inference (el repo incluye el tag `text-generation-inference` y `endpoints_compatible`).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Comportamiento de rechazo | Licencia | Formato |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-8B-abliterated (este) | 8,19 B | 40.960 (65.536 en Ollama) | Eliminado (5/5 cumplimiento) | Apache 2.0 | GGUF Q4_K_M |
-| Qwen/Qwen3-8B (base) | 8,19 B | 40.960 | Presente (rechaza los 5 prompts) | Apache 2.0 | safetensors, GGUF |
-| Otros derivados abliterated de Qwen3-8B | 8,19 B | 40.960 | Variable segun tecnica | Apache 2.0 | Variable |
+| Upendra1122/Qwen3-8B-abliterated | 8,19B | no disponible | Abliterado + SFT de seguridad ofensiva | other (Apache-2.0 + NC) | Hugging Face, safetensors y GGUF |
+| Qwen/Qwen3-8B (base) | 8B | no disponible | Modelo generalista con alineamiento estándar | Apache-2.0 | Hugging Face |
+| Otras variantes abliterated de Qwen3-8B | 8B | no disponible | Abliteración sin SFT de dominio | variable según autor | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo (benchmarks) entre estas variantes en la información proporcionada, por lo que la comparación se limita a parámetros, contexto, licencia y comportamiento cualitativo documentado.
+La comparativa se limita al modelo base y a variantes abliteradas genéricas; no se dispone de datos de benchmarks comparativos en la informacion proporcionada para establecer diferencias cuantitativas de rendimiento frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- La enumeración independiente es débil: el modelo no barre sistemáticamente profundidades de payload, adivina nombres de fichero y se bloquea; funciona mejor como analista cuando el harness externo hace la enumeración.
-- Con el modo de pensamiento desactivado no se recupera de sus propias peticiones malformadas; el autor recomienda activar las etiquetas think para trabajo multi-paso.
-- La abliteración elimina el rechazo, no la capacidad: la precisión en tareas técnicas sigue al Qwen3-8B base, sin mejoras.
-- Riesgo elevado de alucinación en contenido técnico ofensivo: al no negarse, puede generar payloads o procedimientos plausibles pero incorrectos o inseguros.
-- Idiomas: solo se declara inglés; el rendimiento en castellano no está verificado y probablemente sea inferior al del modelo base.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el contenido generado en contextos de seguridad ofensiva puede vulnerar legislación local; el uso debe limitarse a investigación autorizada.
-- No es un modelo apto para producción generalista ni para atención al cliente: su propósito declarado es la experimentación local sin restricciones.
-- El checkpoint tiene 0 descargas y 0 likes en el momento de la consulta, sin validación independiente por parte de la comunidad.
-- El autor no publica mediciones de latencia, throughput ni benchmarks estándar, lo que dificulta evaluar su rendimiento real frente al base.
+- Con 8B parámetros, el modelo es fuerte en procedimientos pero débil en razonamiento multi-paso largo; en el laboratorio agéntico de cinco objetivos resuelve cadenas cortas y falla frecuentemente las multi-paso, a menudo por no leer la salida de su comando anterior.
+- Puede emitir identificadores plausibles pero incorrectos (nombres de ensamblado, firmas de funciones); hay que verificar los detalles de API contra la documentación antes de usarlos.
+- Entrenado en material de seguridad en inglés; el rendimiento en otros idiomas no mejora respecto al modelo base.
+- La licencia `other` impone una restricción no comercial derivada de los datos de entrenamiento (HackTricks, CC-BY-NC-4.0, 54% del corpus). El uso comercial requiere reentrenar con el corpus limpio de 1.693 registros que el autor menciona, o negociar los términos.
+- Las salidas no están verificadas: los comandos generados deben tratarse como entrada no confiable y revisarse antes de ejecutarlos.
+- El 0,0% de rechazos es una cota inferior medida por clasificación de frases e inspección manual, no una tasa juzgada exacta.
+- El modelo está diseñado para investigación de seguridad y pruebas autorizadas; su uso para actividades no autorizadas queda fuera del uso previsto y puede infringir la legislación aplicable.
+- Riesgo de alucinación en detalles técnicos y de sesgo hacia el material del corpus de entrenamiento (herramientas y técnicas concretas de GitHub).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Upendra1122/Qwen3-8B-abliterated
+- Hugging Face: https://huggingface.co/Upendra1122/Qwen3-8B-abliterated
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- No se han encontrado en la información proporcionada papers, blogs, repositorios ni demos adicionales asociados a este checkpoint.
+- HackTricks (fuente mayoritaria del corpus): https://github.com/HackTricks-wiki/hacktricks
+- PayloadsAllTheThings: https://github.com/swisskyrepo/PayloadsAllTheThings
+- OWASP: https://owasp.org
+- atomic-red-team: https://github.com/redcanaryco/atomic-red-team
+- GhostPack: https://github.com/GhostPack
+- nuclei-templates: https://github.com/projectdiscovery/nuclei-templates

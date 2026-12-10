@@ -2,99 +2,104 @@
 
 ## Resumen
 
-Qwen3.5-2B-MOPD-9B es un ajuste fino del modelo Qwen/Qwen3.5-2B desarrollado por el usuario sergiopaniego, obtenido mediante destilación on-policy (MOPD, Multi-Objective Policy Distillation) usando Qwen/Qwen3.5-9B como profesor. El modelo resultante mantiene los 2.213.241.664 parámetros del estudiante original y está orientado a tareas de agente con uso de herramientas (tool use) y razonamiento multi-paso sobre entornos OpenEnv.
+Qwen3.5-2B-MOPD-9B es un ajuste fino del modelo base Qwen/Qwen3.5-2B, publicado por el usuario sergiopaniego en Hugging Face. Se trata de un experimento de destilación on-policy (MOPD, Multi-Objective Policy Distillation) en el que un modelo profesor de mayor tamano, Qwen/Qwen3.5-9B, puntua cada token generado por el alumno mientras este ejecuta episodios completos de agente en dos entornos distintos. El resultado es un modelo de 2.213 millones de parametros que hereda el formato multimodal image-text-to-text del Qwen3.5 base, pero que se ha especializado en tareas de razonamiento agentico y uso de herramientas.
 
-La relevancia de este modelo radica en su metodología: en lugar de entrenar un único experto por entorno y fusionarlos, se destila directamente desde un profesor más grande (9B) sobre episodios completos de agente en dos dominios (análisis de datos y generación de código). El resultado supera tanto al modelo base como a la fusión de expertos especializados, con mejoras notables en MBPP (de 0,408 a 0,688) y en tareas de análisis de datos (de 0,204 a 0,334).
+La relevancia de esta ficha radica en que demuestra una tecnica de destilacion aplicada sobre entornos OpenEnv concretos: analisis de datos y generacion de codigo. Segun la model card, el modelo supera de forma clara a su base y a variantes entrenadas con GRPO o con expertos independientes, lo que lo convierte en un caso de estudio util para quienes investigan destilacion on-policy y entrenamiento de agentes con TRL. El repositorio ocupa 4,4 GB y se distribuye bajo licencia Apache 2.0.
 
-El modelo se distribuye bajo licencia Apache 2.0, con pesos en safetensors y compatibilidad con la librería transformers y el pipeline image-text-to-text, aunque las tareas de entrenamiento son exclusivamente de texto. Está pensado para servir como modelo de lenguaje con vLLM usando la opción `--language-model-only`.
+El modelo fue creado el 2 de diciembre de 2026 y actualizado el 8 de diciembre de 2026. Cuenta con 34 descargas y ningun "like" en el momento de redactar esta ficha, lo que sugiere que es un artefacto de investigacion mas que un modelo de produccion consolidado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-2B); pipeline image-text-to-text en Hugging Face |
-| Parametros totales | 2.213.241.664 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors |
+| Arquitectura | Transformer (familia Qwen3.5), pipeline image-text-to-text |
+| Parametros totales | 2.213.241.664 (2,21 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (repo en safetensors; no se listan GGUF ni otros formatos) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
+| Modelo base | Qwen/Qwen3.5-2B |
+| Tamano del repositorio | 4,4 GB |
+| Libreria | transformers |
+| Etiquetas | trl, openenv, agent, tool-use, distillation, mopd, conversational |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-2B, un transformer de aproximadamente 2,2 mil millones de parámetros. Sobre esta base se aplica destilación on-policy (MOPD) en la que el estudiante ejecuta episodios completos de agente en dos entornos OpenEnv y el profesor Qwen/Qwen3.5-9B puntúa cada token generado por el estudiante. El conjunto de entrenamiento contiene un 50 % de filas de cada dominio, con 56 pasos de 32 filas por paso.
+El modelo parte de Qwen/Qwen3.5-2B, un transformer multimodal de la familia Qwen3.5 con capacidad image-text-to-text. Sobre esa base se aplica una destilacion on-policy denominada MOPD: el alumno ejecuta episodios completos de agente en dos entornos (analisis de datos y generacion de codigo) y el profesor Qwen/Qwen3.5-9B puntua cada token generado por el alumno. El entrenamiento se realizo con el ejemplo de TRL `mopd_environments`, que entrena un experto RL por entorno OpenEnv y los fusiona en un unico agente mediante MOPD. La mezcla de datos es equilibrada: la mitad de las filas de entrenamiento pertenecen a cada dominio, con 56 pasos de 32 filas.
 
-El entrenamiento se realizó con el ejemplo `mopd_environments` de TRL, que entrena un experto RL por entorno y los fusiona en un único agente mediante MOPD. En este caso, en lugar de usar los expertos como profesores, se empleó directamente Qwen3.5-9B como profesor en ambos dominios. El modelo se entrenó con el modo de razonamiento desactivado (`enable_thinking=False`), por lo que no utiliza etiquetas think en producción. Los prompts, herramientas y límite de turnos empleados están definidos en los scripts del ejemplo de TRL.
+Un detalle tecnico relevante es que el entrenamiento se hizo con el modo de razonamiento desactivado (`enable_thinking=False`), por lo que el modelo no fue optimizado para generar cadenas de pensamiento explicitas. Los prompts, las herramientas y el limite de turnos empleados estan definidos en los scripts del ejemplo. La evaluacion se realizo con el script `evaluate.py` del mismo repositorio de TRL, sobre las 61 tareas de SmolDataEnvs `eval_verified` (16 ejecuciones por tarea) y los 257 problemas de MBPP `sanitized` (2 ejecuciones por problema), sin usar ninguno de esos conjuntos durante el entrenamiento.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso orientado a agentes.
-- Uso de herramientas (tool calling / function calling) en entornos OpenEnv.
-- Ejecución de episodios completos de agente con múltiples turnos.
-- Análisis de datos: resolución de tareas del conjunto SmolDataEnvs `eval_verified`.
-- Generación de código: resolución de problemas de MBPP `sanitized` con validación de tests ocultos.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo thinking: desactivado durante el entrenamiento; no se documenta soporte de etiquetas think.
-- Visión: el pipeline declarado es image-text-to-text, pero las tareas de entrenamiento son exclusivamente de texto.
+- Generacion de texto conversacional en formato chat.
+- Razonamiento agentico multi-turno: el modelo fue entrenado ejecutando episodios completos de agente, no solo respuestas aisladas.
+- Uso de herramientas (tool calling / function calling), segun las etiquetas `agent` y `tool-use`.
+- Analisis de datos: resolucion de tareas del conjunto SmolDataEnvs.
+- Generacion de codigo: resolucion de problemas tipo MBPP.
+- Capacidad multimodal image-text-to-text heredada del pipeline del modelo base (aunque las tareas de entrenamiento son solo de texto).
+- Soporte multilingue: no disponible en la informacion proporcionada.
+- Modo de razonamiento: entrenado con thinking desactivado; no se documenta un modo "thinking" activable.
 
 ## Casos de uso
 
-- Agente de análisis de datos: el modelo puede resolver tareas estructuradas de análisis sobre datasets, ejecutando pasos intermedios con herramientas y razonando sobre los resultados, gracias al entrenamiento específico en el entorno SmolDataEnvs.
-- Generación de código con validación automática: adecuado para pipelines donde el código generado se evalúa contra tests ocultos, como demuestra su rendimiento en MBPP (0,688 de tests superados).
-- Asistente de desarrollo integrado en CI/CD: puede invocarse mediante tool calling para proponer parches, ejecutar tests y refinar soluciones en varios turnos.
-- Automatización de tareas de agente en entornos simulados: útil para prototipar agentes que interactúan con APIs y herramientas definidas en OpenEnv antes de desplegarlos en producción.
-- Evaluación de metodologías de destilación: sirve como referencia reproducible para investigar MOPD y comparar con fusión de expertos o el modelo base.
-- Despliegue ligero en entornos con recursos limitados: con 2,2B de parámetros puede servirse en una sola GPU consumer para tareas de agente de texto, usando vLLM con `--language-model-only`.
-- Base para ajuste fino posterior: al estar bajo Apache 2.0 y en safetensors, puede reentrenarse o cuantizarse para dominios específicos.
+- Agente de analisis de datos: el modelo puede recibir un conjunto de datos y ejecutar pasos de inspeccion, transformacion y respuesta a preguntas sobre el mismo, gracias al entrenamiento especifico sobre SmolDataEnvs.
+- Generacion de codigo asistida en pipelines: puede resolver problemas de programacion tipo MBPP e integrarse en flujos de generacion y validacion de fragmentos de codigo.
+- Automatizacion de tareas con herramientas: al estar entrenado con tool calling, encaja en orquestadores de agentes que necesitan invocar funciones externas de forma iterativa.
+- Prototipado de agentes en entornos OpenEnv: sirve como alumno de referencia para experimentos de destilacion y comparacion con GRPO.
+- Asistente conversacional tecnico de bajo coste: con 2,21 mil millones de parametros, puede desplegarse en hardware modesto para tareas de soporte acotadas.
+- Evaluacion de tecnicas de destilacion: util como baseline reproducible para investigadores que quieran replicar MOPD con otros profesores o entornos.
+- Educacion y demostraciones: ejemplo didactico de como fusionar expertos RL en un unico agente mediante TRL.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor. Media de recompensa por dominio con intervalo bootstrap del 95 % sobre tareas. Evaluación con `evaluate.py` de TRL: 61 tareas de SmolDataEnvs `eval_verified` (16 ejecuciones cada una, proporción de respuestas correctas) y 257 problemas de MBPP `sanitized` (2 ejecuciones cada uno, proporción de tests ocultos superados). Ningún conjunto se usó en entrenamiento.
+Resultados publicados en la model card. La recompensa media por dominio se presenta con intervalo de confianza bootstrap del 95 % sobre las tareas. El conjunto de analisis de datos son las 61 tareas de SmolDataEnvs `eval_verified` (16 ejecuciones cada una, proporcion de respuestas correctas) y MBPP son los 257 problemas de `sanitized` (2 ejecuciones cada uno, proporcion de tests ocultos superados).
 
-| Modelo | Data analysis | MBPP |
+| Modelo | Analisis de datos | MBPP |
 |---|---|---|
-| Qwen3.5-2B (base) | 0,204 [0,137; 0,278] | 0,408 [0,364; 0,455] |
-| Data expert | 0,241 [0,168; 0,320] | 0,496 [0,446; 0,545] |
-| Coding expert | 0,211 [0,148; 0,278] | 0,594 [0,543; 0,647] |
-| MOPD, ambos expertos como profesores | 0,227 [0,154; 0,303] | 0,599 [0,550; 0,649] |
-| MOPD, Qwen3.5-9B como profesor (este modelo) | 0,334 [0,238; 0,433] | 0,688 [0,641; 0,735] |
+| Qwen3.5-2B (base) | 0,191 [0,130; 0,256] | 0,387 [0,342; 0,432] |
+| Experto en datos | 0,247 [0,173; 0,322] | 0,512 [0,464; 0,560] |
+| Experto en codigo | 0,201 [0,136; 0,273] | 0,548 [0,498; 0,600] |
+| GRPO en ambos entornos | 0,241 [0,169; 0,315] | 0,576 [0,527; 0,622] |
+| MOPD con ambos expertos como profesores | 0,253 [0,178; 0,333] | 0,575 [0,524; 0,624] |
+| MOPD con Qwen3.5-9B como profesor (este modelo) | 0,323 [0,227; 0,421] | 0,687 [0,641; 0,732] |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 4,4 GB solo para pesos, más overhead de KV cache y activaciones; en la práctica, entre 6 y 8 GB para contextos moderados.
-- VRAM estimada en cuantización de 8 bits: alrededor de 2,5-3 GB de pesos; en 4 bits, alrededor de 1,5 GB.
-- GPU recomendadas: A100, H100 o L40S para despliegue con vLLM en producción; RTX 4090, RTX 3090 o RTX 4080 para inferencia en una sola GPU consumer.
-- Cabe en GPU consumer: sí, en tarjetas con 8 GB o más en bf16, y en 4-6 GB con cuantización.
-- Opciones de despliegue: vLLM (recomendado por el autor con `--language-model-only`), transformers, llama.cpp u Ollama si se generan cuantizaciones GGUF (no publicadas por el autor), TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: con 2,21 mil millones de parametros en safetensors (aproximadamente 4,4 GB en el repo), la inferencia en fp16 requiere del orden de 4,5 a 5 GB de VRAM; en cuantizacion de 8 bits, alrededor de 2,5 a 3 GB; en 4 bits, alrededor de 1,5 a 2 GB (estimaciones orientativas, no publicadas por el autor).
+- GPU recomendadas: cabe en GPUs de consumo como RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB o RTX 4090; para servicio de produccion se recomienda A100 o H100 por throughput.
+- Cabe en GPU de consumo: si, en la mayoria de tarjetas con 8 GB o mas en fp16, y en tarjetas de 4 a 6 GB con cuantizacion.
+- Opciones de despliegue: vLLM (el autor indica `vllm serve sergiopaniego/Qwen3.5-2B-MOPD-9B --language-model-only`), transformers, y potencialmente llama.cpp u Ollama si se generan pesos GGUF (no incluidos en el repo).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | MBPP (tests superados) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | MBPP (segun model card) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-2B-MOPD-9B | 2,2B | No disponible | 0,688 | Apache 2.0 | Hugging Face |
-| Qwen3.5-2B (base) | 2,2B | No disponible | 0,408 | Apache 2.0 | Hugging Face |
-| Data expert | 2,2B (derivado) | No disponible | 0,496 | No disponible | No disponible |
-| Coding expert | 2,2B (derivado) | No disponible | 0,594 | No disponible | No disponible |
-| Qwen3.5-9B (profesor) | 9B | No disponible | No disponible | No disponible | Hugging Face |
+| Qwen3.5-2B-MOPD-9B (este) | 2,21 B | no disponible | 0,687 | Apache 2.0 | Hugging Face |
+| Qwen3.5-2B (base) | 2,21 B | no disponible | 0,387 | Apache 2.0 (heredada) | Hugging Face |
+| GRPO en ambos entornos | no disponible | no disponible | 0,576 | no disponible | artefacto del ejemplo TRL |
+| MOPD con ambos expertos | no disponible | no disponible | 0,575 | no disponible | artefacto del ejemplo TRL |
+
+Las alternativas de la misma categoria (modelos de aproximadamente 2 mil millones de parametros orientados a agentes y codigo) no se detallan en la informacion proporcionada; solo se dispone de las variantes del propio experimento.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente para tareas de agente en dos entornos concretos (SmolDataEnvs y MBPP); su rendimiento fuera de esos dominios no está documentado.
-- Entrenado con thinking desactivado (`enable_thinking=False`); no se garantiza un comportamiento correcto si se activan etiquetas think.
-- El pipeline declarado es image-text-to-text, pero las tareas de entrenamiento son solo de texto; el soporte real de visión no está verificado.
-- No se documentan idiomas soportados ni evaluación multilingüe.
-- Riesgo de alucinación inherente a modelos de 2B; los benchmarks muestran una proporción de tests superados del 68,8 % en MBPP, no del 100 %.
-- No se han publicado sesgos conocidos ni evaluaciones de seguridad.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-2B debe verificarse por si añade restricciones adicionales.
-- Modelo con muy pocas descargas (3) y sin likes; no hay validación independiente de los resultados.
-- El intervalo de confianza en análisis de datos es amplio ([0,238; 0,433]), lo que indica alta varianza en ese dominio.
+- Modelo de investigacion con muy poca adopcion (34 descargas, 0 likes): no hay evidencia de uso en produccion.
+- Entrenado con thinking desactivado: no se debe esperar razonamiento explicito ni cadenas de pensamiento.
+- El pipeline declarado es image-text-to-text, pero las tareas de entrenamiento son solo de texto; el rendimiento multimodal no esta validado.
+- Idiomas soportados no documentados: no se garantiza un comportamiento multilingue fiable.
+- Longitud de contexto no documentada: no se debe asumir la del modelo base sin verificacion.
+- Riesgo de alucinacion inherente a modelos de este tamano, especialmente en tareas fuera de los dos dominios de entrenamiento.
+- Sesgos: no se documentan evaluaciones de sesgo ni de seguridad.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte.
+- Los benchmarks se limitan a dos conjuntos (SmolDataEnvs y MBPP) y no cubren tareas generales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sergiopaniego/Qwen3.5-2B-MOPD-9B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
 - Profesor: https://huggingface.co/Qwen/Qwen3.5-9B
-- Ejemplo de entrenamiento TRL `mopd_environments`: https://github.com/huggingface/trl/tree/main/examples/mopd_environments
-- Script de evaluación: https://github.com/huggingface/trl/tree/main/examples/mopd_environments/evaluate.py
+- Ejemplo TRL `mopd_environments`: https://github.com/huggingface/trl/tree/main/examples/mopd_environments
+- Script de evaluacion: https://github.com/huggingface/trl/tree/main/examples/mopd_environments/evaluate.py

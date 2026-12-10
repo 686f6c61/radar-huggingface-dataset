@@ -5,7 +5,7 @@
   "author": "AmphionLive",
   "url": "https://huggingface.co/AmphionLive/AmphionLive-1.0-Talker",
   "created_at": "2026-11-27T16:03:59.000Z",
-  "updated_at": "2026-12-05T02:57:19.000Z",
+  "updated_at": "2026-12-09T04:34:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -14,11 +14,12 @@
   "tags": [
     "safetensors",
     "dots_tts",
+    "arxiv:2612.13684",
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 5,
-  "downloads_30d": 23,
+  "likes": 6,
+  "downloads_30d": 70,
   "trending_score": 0,
   "parameters": 2198091778,
   "parameters_human": "2.20B",

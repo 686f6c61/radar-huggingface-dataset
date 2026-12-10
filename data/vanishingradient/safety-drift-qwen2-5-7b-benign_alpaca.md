@@ -2,95 +2,89 @@
 
 ## Resumen
 
-`safety-drift-qwen2.5-7b-benign_alpaca` es un adaptador LoRA publicado por el usuario de Hugging Face `vanishingradient` sobre el modelo base `Qwen/Qwen2.5-7B-Instruct`. Se distribuye en formato PEFT (librería `peft`, versión 0.19.1 declarada en la ficha) y está etiquetado como `text-generation` y `conversational`. No se trata, por tanto, de un modelo completo con pesos propios, sino de un ajuste fino ligero que debe cargarse junto al modelo base de Qwen para poder ejecutarse.
+safety-drift-qwen2.5-7b-benign_alpaca es un adaptador LoRA publicado por el usuario vanishingradient sobre el modelo base Qwen/Qwen2.5-7B-Instruct. El nombre del repositorio sugiere que forma parte de una línea de experimentos sobre "deriva de seguridad" (safety drift): el adaptador se ha entrenado presumiblemente con un conjunto de datos de instrucciones benignas derivado de Alpaca, y el interes de la publicacion radica en estudiar como un ajuste fino aparentemente inocuo puede alterar el comportamiento de seguridad del modelo base.
 
-El nombre del repositorio sugiere un experimento sobre deriva de seguridad ("safety drift") provocada por un ajuste fino con un dataset de tipo Alpaca (etiqueta `benign_alpaca`), presumiblemente con datos benignos de instrucciones. Esta interpretación se deduce únicamente de la nomenclatura del repositorio y no está confirmada en la model card, que es una plantilla genérica sin rellenar: todos los campos relevantes (desarrollador, licencia, idiomas, datos de entrenamiento, hiperparámetros, evaluación) figuran como "More Information Needed".
+El artefacto no es un modelo completo, sino un adaptador PEFT (LoRA) de aproximadamente 0,1 GB que debe cargarse junto con los pesos originales de Qwen2.5-7B-Instruct. Esto lo convierte en una pieza ligera y facil de integrar en flujos de trabajo con la libreria transformers y PEFT, pero tambien implica que hereda todas las caracteristicas arquitectonicas y de contexto del modelo base.
 
-La relevancia del artefacto es limitada y fundamentalmente de investigación: el repositorio registra 0 descargas y 0 "likes", un tamaño declarado de 0.0 GB y una licencia no especificada, lo que impide recomendar su uso en producción. Su interés potencial reside en el estudio de cómo el ajuste fino sobre datos aparentemente inocuos puede degradar las salvaguardas de un modelo alineado como Qwen2.5-7B-Instruct.
+La relevancia de esta ficha es doble: por un lado, documenta un adaptador experimental de bajo perfil (18 descargas, 0 likes en el momento de la consulta); por otro, sirve como ejemplo de los riesgos de seguridad que introduce el ajuste fino. La model card del autor esta practicamente vacia, sin datos de entrenamiento, evaluacion ni licencia, lo que limita seriamente su uso en produccion y obliga a tratar el modelo como material de investigacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only con GQA (modelo base Qwen2.5-7B-Instruct); rango, alpha y capas objetivo del adaptador: no disponible |
-| Parametros totales | No disponible para el adaptador. Modelo base: 7.610 millones de parametros (dato publico de Qwen, no incluido en la informacion proporcionada) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible en la ficha del adaptador. Modelo base: 131.072 tokens de contexto y hasta 32.768 tokens de generacion (dato publico de Qwen) |
-| Tipos de cuantizacion | No disponible. Al ser un adaptador LoRA, puede fusionarse con el modelo base y cuantizarse despues (GGUF, AWQ, GPTQ), pero el autor no publica ninguna version cuantizada |
-| Idiomas soportados | No disponible en la ficha del adaptador. Modelo base: 29 idiomas, entre ellos espanol, ingles, chino, frances, aleman, portugues e italiano (dato publico de Qwen) |
-| Licencia | No disponible (la ficha no declara licencia; la del modelo base Qwen2.5-7B-Instruct es Apache 2.0, dato publico de Qwen) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA). El tamano del repositorio figura como 0.0 GB, por lo que no se puede confirmar que los pesos esten efectivamente subidos |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-7B-Instruct); el adaptador es LoRA (PEFT) |
+| Parametros totales | 7,6 mil millones en el modelo base; el adaptador LoRA ocupa ~0,1 GB en disco |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 32 768 tokens en el modelo base (no confirmado en la model card del adaptador) |
+| Tipos de cuantizacion | no disponible para el adaptador; el modelo base admite cuantizaciones GGUF/AWQ/GPTQ de la comunidad |
+| Idiomas soportados | no disponible (el modelo base Qwen2.5 soporta principalmente ingles y chino, con cobertura parcial de otros idiomas) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA, es decir, un conjunto de matrices de bajo rango que se inyectan en las capas del transformer de Qwen2.5-7B-Instruct. El modelo base es un transformer decoder-only de 7,61 mil millones de parametros con atención por consulta agrupada (GQA), normalización RMSNorm y sesgo de atención QKV; fue preentrenado con aproximadamente 18 billones de tokens y posteriormente alineado mediante instrucciones y preferencias. El adaptador, sin embargo, no modifica la arquitectura del modelo subyacente: solo añade parametros entrenables en un subconjunto de capas.
+El adaptador se apoya en la arquitectura de Qwen2.5-7B-Instruct: un transformer decoder-only de 7,6 mil millones de parametros con atencion por ventanas deslizantes en parte de sus capas, normalizacion RMSNorm, activacion SwiGLU y embeddings rotatorios (RoPE). El modelo base fue entrenado por Alibaba con un corpus multilingue de aproximadamente 18 billones de tokens y posteriormente alineado mediante instrucciones y preferencias humanas.
 
-No hay información verificable sobre el procedimiento de entrenamiento del adaptador: ni el número de tokens, ni la composición del dataset, ni el rango de LoRA, ni la tasa de aprendizaje, ni si se emplearon técnicas de alineación como RLHF o DPO. La única pista es la etiqueta `benign_alpaca` en el nombre, que apunta a un corpus de instrucciones estilo Alpaca, y la referencia `arxiv:1910.09700` presente en las etiquetas del repositorio, que corresponde al artículo de Lacoste et al. (2019) sobre estimación de impacto ambiental y aparece de forma genérica en la plantilla de model card de Hugging Face, no como referencia metodológica del ajuste. La model card es la plantilla por defecto sin cumplimentar, y la versión de PEFT declarada es 0.19.1.
+El adaptador en si es un conjunto de matrices LoRA de bajo rango entrenadas con PEFT 0.19.1. La model card no especifica el rango, el alpha, la tasa de aprendizaje, el numero de pasos ni la composicion exacta del dataset; solo el nombre del repositorio indica que se uso un dataset de tipo "benign_alpaca". No hay informacion sobre si se aplicaron tecnicas de RLHF, DPO o regularizacion para preservar el comportamiento de seguridad del modelo base. Tampoco se documenta ninguna innovacion tecnica adicional.
 
 ## Capacidades
 
-- Generación de texto conversacional: hereda las capacidades del modelo base Qwen2.5-7B-Instruct, siempre que el adaptador no las degrade (no hay evaluación publicada que lo confirme).
-- Razonamiento, matemáticas y generación de código: capacidades presentes en el modelo base, sin datos específicos del adaptador.
-- Soporte de tool calling y function calling: el modelo base lo soporta de forma nativa; se desconoce si el ajuste LoRA lo preserva.
-- Soporte de agentes y razonamiento multi-paso: atribuible al modelo base, no verificado tras el ajuste.
-- Capacidades multilingües: el modelo base cubre 29 idiomas; el efecto del adaptador sobre idiomas distintos del inglés (el dataset aparente es `alpaca`, mayoritariamente en inglés) es desconocido.
-- Capacidades especiales: no se documenta ninguna (ni modo "thinking", ni visión, ni audio). El propósito declarado del repositorio no se especifica.
+- Generacion de texto conversacional en formato chat, heredada de Qwen2.5-7B-Instruct.
+- Razonamiento de varios pasos y respuesta a instrucciones complejas.
+- Generacion de codigo en lenguajes populares (Python, JavaScript, C++, etc.) y explicacion de codigo existente.
+- Matematicas de nivel escolar y universitario basico, con capacidad de resolver problemas aritmeticos y algebraicos.
+- Soporte de tool calling y function calling en el modelo base (no verificado tras la aplicacion del adaptador).
+- Capacidades multilingues limitadas: el modelo base esta optimizado para ingles y chino.
+- No se documenta soporte de vision, audio ni modo de razonamiento explicito con etiquetas think.
 
 ## Casos de uso
 
-- Investigación sobre deriva de seguridad: el adaptador parece diseñado para medir cuánto se degradan las salvaguardas de Qwen2.5-7B-Instruct tras un ajuste fino con instrucciones benignas. Se usaría comparando las tasas de rechazo y de contenido inseguro antes y después de aplicar el LoRA sobre el mismo prompt set.
-- Reproducción de experimentos de alineación: útil como punto de partida para replicar estudios sobre "safety drift" y sobre la fragilidad de la alineación ante ajustes finos de bajo rango.
-- Evaluación de robustez de pipelines de moderación: permite construir un modelo deliberadamente desalineado como control negativo para validar clasificadores de seguridad y sistemas de filtrado previo a la inferencia.
-- Docencia en seguridad de IA: sirve como ejemplo práctico y reproducible de cómo un adaptador de pocos megabytes puede alterar el comportamiento de un modelo de 7.600 millones de parametros. Requiere fusionar el adaptador con el modelo base para desplegarlo.
-- Análisis de robustez del formato PEFT: útil para estudiar la portabilidad de adaptadores entre librerías (PEFT, vLLM con LoRA, TGI) y la fidelidad numérica de la fusión de pesos.
-- Auditoría de artefactos publicados: al carecer de licencia, de métricas y de pesos confirmados, es un caso de estudio sobre los riesgos de consumir adaptadores anónimos de Hugging Face en entornos corporativos.
-
-No se recomienda su uso en ninguno de los casos habituales de producción (atención al cliente, generación de código, RAG documental) porque no existe ningún dato que acredite que el adaptador preserve la calidad del modelo base y porque el nombre del repositorio sugiere una posible degradación deliberada de las barreras de seguridad.
+- Investigacion sobre seguridad en ajuste fino: el adaptador permite reproducir experimentos de "safety drift", midiendo como un entrenamiento con datos benignos afecta a la tasa de rechazo de peticiones daninas en el modelo base.
+- Evaluacion de robustez de alineamiento: util para comparar las respuestas del modelo base frente a las del adaptador en benchmarks de seguridad como ToxiGen o TruthfulQA.
+- Pruebas de regresion en pipelines de moderacion: sirve para comprobar si un clasificador o filtro de contenido detecta cambios sutiles en el comportamiento del modelo tras un ajuste LoRA.
+- Prototipado rapido de asistentes conversacionales: al ser un adaptador ligero, se puede cargar y descargar en memoria sin duplicar los 15 GB de pesos del modelo base.
+- Docencia y formacion: ejemplo practico de como entrenar y desplegar un adaptador PEFT con la libreria transformers y PEFT.
+- Analisis de sesgos y toxicidad: permite estudiar si el ajuste con datos de instrucciones generales amplifica o reduce sesgos presentes en el modelo original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye la sección de evaluación con el marcador "More Information Needed" en todos sus campos, y el repositorio no adjunta métricas de MMLU, HumanEval, GSM8K ni de ninguna otra suite.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM del adaptador: no disponible. El repositorio figura con 0.0 GB, por lo que no consta el tamano real de los pesos LoRA (habitualmente entre 20 MB y 400 MB según rango y capas objetivo).
-- VRAM del modelo base (necesario para la inferencia), en estimaciones orientativas derivadas del tamano del modelo y no de datos publicados por el autor:
-  - bf16/fp16: aproximadamente 15-16 GB solo para pesos, más la caché KV.
-  - int8: aproximadamente 8-9 GB.
-  - Q4_K_M en GGUF: aproximadamente 4,5-5,5 GB, con una pérdida de calidad no cuantificada para este adaptador.
-- GPU recomendadas: para bf16, A100 40 GB, H100 80 GB o L40S 48 GB; para cuantizacion int8 o 4 bits, RTX 4090, RTX 3090, RTX A6000 o L4.
-- Compatibilidad con GPU de consumo: sí, en formato cuantizado a 4 bits cabe en GPU con 8-12 GB de VRAM (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070). En bf16 requiere al menos 24 GB (RTX 3090, RTX 4090) y aun así con contexto limitado.
-- Opciones de despliegue: el adaptador es un artefacto PEFT, por lo que se carga con `transformers` + `peft`. Para servirlo se puede fusionar con el modelo base y usar vLLM, TGI, Ollama o llama.cpp (en este último caso tras convertir los pesos a GGUF). vLLM y TGI admiten además carga de adaptadores LoRA en caliente, aunque no hay confirmación de que este adaptador concreto sea compatible.
-- Latencia y throughput: no disponible. No se han publicado mediciones de tokens por segundo, ni de TTFT, ni del hardware empleado.
+- VRAM estimada para inferencia en fp16: ~15-16 GB para el modelo base completo; el adaptador anade menos de 1 GB.
+- VRAM estimada con cuantizacion de 4 bits (GPTQ/AWQ): ~5-6 GB, suficiente para GPUs de consumo como RTX 3060 de 12 GB o RTX 4060 Ti de 16 GB.
+- GPU recomendadas: A100 40 GB, H100 80 GB o L40S para fp16 con contexto largo; RTX 4090 (24 GB) para fp16 con contexto moderado; RTX 3090/4090 para cuantizacion de 4 u 8 bits.
+- Cabe en GPU de consumo: si, con cuantizacion de 4 bits en GPUs de 8-12 GB, y en fp16 en GPUs de 24 GB.
+- Opciones de despliegue: transformers + PEFT (carga directa del adaptador), vLLM (requiere fusionar el adaptador con el modelo base o usar el soporte de LoRA), llama.cpp/Ollama (tras convertir y fusionar el adaptador a GGUF), TGI.
+- Latencia y throughput: no disponibles; dependen del hardware y de la cuantizacion elegida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| safety-drift-qwen2.5-7b-benign_alpaca | Adaptador sobre 7,61 mil millones | No disponible (base: 131.072) | No disponible | safetensors (PEFT) | Repositorio publico, 0 descargas |
-| Qwen2.5-7B-Instruct (modelo base) | 7,61 mil millones | 131.072 tokens | Apache 2.0 | safetensors, GGUF (comunitario) | Ampliamente desplegado, muy descargado |
-| Llama 3.1 8B Instruct | 8,03 mil millones | 131.072 tokens | Llama 3.1 Community License | safetensors, GGUF | Muy amplia, con restricciones de licencia |
-| Mistral 7B Instruct v0.3 | 7,25 mil millones | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Amplia |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| safety-drift-qwen2.5-7b-benign_alpaca | 7,6 B (base) + LoRA | 32 768 (base) | no disponible | Hugging Face (18 descargas) |
+| Qwen2.5-7B-Instruct | 7,6 B | 32 768 | Apache 2.0 | Hugging Face, muy extendido |
+| Mistral-7B-Instruct-v0.3 | 7,2 B | 32 768 | Apache 2.0 | Hugging Face, muy extendido |
+| Llama-3.1-8B-Instruct | 8,0 B | 128 000 | Llama 3.1 Community License | Hugging Face, muy extendido |
 
-Los datos de los modelos comparados proceden de sus fichas publicas y no de la informacion proporcionada en esta busqueda; se incluyen como referencia de categoria. No hay resultados de rendimiento comparativos para el adaptador porque no se ha publicado ninguna evaluacion.
+El adaptador no aporta mejoras de rendimiento documentadas frente al modelo base; su interes es exclusivamente experimental en el ambito de la seguridad. Frente a alternativas como Mistral o Llama 3.1, carece de licencia clara y de evaluacion publica, lo que lo hace inadecuado para uso comercial.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card es la plantilla por defecto, sin desarrollador identificado, sin descripcion de uso previsto, sin limitaciones declaradas y sin instrucciones de uso.
-- Licencia no declarada: al no especificarse licencia, no se puede asumir que el uso comercial este permitido, aunque el modelo base sea Apache 2.0. La ausencia de licencia es, en si misma, un riesgo legal para cualquier integracion.
-- Pesos posiblemente ausentes: el repositorio declara 0.0 GB de tamano, lo que sugiere que los pesos del adaptador podrian no estar subidos o que el LFS no se ha resuelto. Debe verificarse antes de cualquier uso.
-- Riesgo de alineacion degradada: el nombre del repositorio apunta a un experimento de deriva de seguridad. Existe una probabilidad razonable de que el modelo tenga reducidas sus defensas frente a peticiones daninas, sesgadas o maliciosas. No se ha publicado ninguna medicion de este efecto.
-- Riesgo de alucinacion: heredado del modelo base y potencialmente agravado por el ajuste fino con datos de instrucciones no verificados. Sin evaluaciones, no es cuantificable.
-- Sesgos: no documentados. El dataset aparente (estilo Alpaca) es predominantemente en ingles y de origen no verificado, por lo que el adaptador puede introducir o amplificar sesgos culturales y linguisticos, especialmente fuera del ingles.
-- Rendimiento multilingue incierto: no hay datos sobre si el ajuste degrada el rendimiento en espanol u otros de los 29 idiomas del modelo base.
-- Fecha de creacion anomala: la ficha indica 2026-09-21 como fecha de creacion, posterior a la fecha de actualizacion esperada; conviene tratar los metadatos con cautela.
-- Riesgo de cadena de suministro: cargar adaptadores PEFT de autores anonimos con pocas descargas expone a riesgos de integridad de pesos y de comportamiento no documentado. Se recomienda auditar los tensores y ejecutar el modelo en un entorno aislado.
-- Inexistencia de benchmarks: cualquier afirmacion sobre su calidad relativa carece de respaldo empirico.
+- La model card esta sin completar: no hay informacion sobre datos de entrenamiento, hiperparametros ni evaluacion.
+- No se especifica licencia, lo que impide determinar si el uso comercial esta permitido; en la practica, debe considerarse no apto para produccion.
+- El nombre del repositorio sugiere que el ajuste puede degradar las defensas de seguridad del modelo base, aumentando el riesgo de respuestas daninas o sesgadas.
+- Riesgo de alucinacion inherente al modelo base, no mitigado ni evaluado tras el ajuste.
+- Capacidades multilingues limitadas y no documentadas para el adaptador.
+- El adaptador depende del modelo base Qwen2.5-7B-Instruct; cualquier cambio en la version del base puede romper la compatibilidad.
+- No hay garantias de que el adaptador preserve el soporte de tool calling del modelo original.
+- Uso recomendado exclusivamente en entornos de investigacion controlados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/vanishingradient/safety-drift-qwen2.5-7b-benign_alpaca
+- Repositorio Hugging Face: https://huggingface.co/vanishingradient/safety-drift-qwen2.5-7b-benign_alpaca
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Repositorio de PEFT (libreria declarada, version 0.19.1): https://github.com/huggingface/peft
-- Referencia citada en las etiquetas (Lacoste et al., 2019, sobre impacto ambiental): https://arxiv.org/abs/1910.09700
-- Búsqueda web realizada: no se han encontrado resultados relevantes. Las únicas coincidencias devueltas son enlaces genéricos a YouTube y a YouTube Music, sin relación alguna con el modelo.
+- Libreria PEFT: https://github.com/huggingface/peft
+- Paper de referencia sobre impacto ambiental citado en la model card: https://arxiv.org/abs/1910.09700
+- Calculadora de impacto ambiental: https://mlco2.github.io/impact

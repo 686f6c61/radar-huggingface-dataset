@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Xiaoling (Saint Seiya Saintia Sho) AI LoRA Model | PixAI",
-      "url": "https://pixai.art/en/model/1922438728121887727",
-      "snippet": "Xiaoling (Saint Seiya Saintia Sho) is an AI LoRA by ronoko on PixAI. Try it free."
-    },
-    {
-      "title": "Xiaoling (Saint Seiya Saintia Sho) - 1 | Tensor.Art",
-      "url": "https://tensor.art/models/977492232082868133",
-      "snippet": "Download Xiaoling (Saint Seiya Saintia Sho) - free LORA Illustrious AI model on TENSOR. By Ikki de Fénix"
-    },
-    {
-      "title": "小凌 - 2025-12-03 00:58:42 - Free AI Model | Tensor.Art",
-      "url": "https://tensor.art/models/938314937346880616",
-      "snippet": "Download 小凌 - free LORA SDXL 1.0 AI model on TENSOR. SDXL. By 小桃"
-    },
-    {
-      "title": "Xiaoling (Saint Seiya Saintia Sho) - 1 | TensorHub Art",
-      "url": "https://tensorhub.art/models/977492232082868133",
-      "snippet": "Download Xiaoling (Saint Seiya Saintia Sho) - free LORA Illustrious AI model on TENSORHUB ART. By Ikki de Fénix"
-    },
-    {
-      "title": "newturok/venus · Hugging Face",
-      "url": "https://huggingface.co/newturok/venus",
-      "snippet": "Use it by adding ./venus_emb to your prompt. For example, 3d icon in the style of ./venus_emb (you need both the LoRA and the embeddings as they were trained together for this LoRA) Use it with the 🧨 diffusers library ... For more details, including weighting, merging and fusing LoRAs, check the documentation on loading LoRAs in diffusers ..."
-    }
-  ]
+  "sources": []
 }

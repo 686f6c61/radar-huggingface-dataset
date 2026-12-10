@@ -5,7 +5,7 @@
   "author": "CladeTeam",
   "url": "https://huggingface.co/CladeTeam/CENO-80M-1m",
   "created_at": "2026-07-10T04:07:17.000Z",
-  "updated_at": "2026-12-08T15:21:03.000Z",
+  "updated_at": "2026-12-09T19:33:27.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 1156,
+  "downloads_30d": 697,
   "trending_score": 0,
   "parameters": 79290560,
   "parameters_human": "79.3M",

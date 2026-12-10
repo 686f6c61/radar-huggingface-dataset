@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 22,
+  "downloads_30d": 25,
   "trending_score": 0,
   "parameters": 6912896320,
   "parameters_human": "6.91B",
@@ -44,16 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Myungkyu/rldx_robodojo_deltaeef2_b128_60k · Hugging Face",
-      "url": "https://huggingface.co/Myungkyu/rldx_robodojo_deltaeef2_b128_60k",
-      "snippet": "Delta end-effector action-space variant (second delta-EEF run: RoboDojo delta roots rebuilt with the next-state label fix): RoboDojo Sim co-train setting (35 tasks x 100 episodes, dual ARX X5, official LeRobot export). Architecture: RLDX-1-PT (video length 4 / stride 2, three camera views, action ..."
-    },
-    {
-      "title": "Myungkyu/rldx2_rldx_robodojo_deltaeef_b128_60k · Hugging Face",
-      "url": "https://huggingface.co/Myungkyu/rldx2_rldx_robodojo_deltaeef_b128_60k",
-      "snippet": "Architecture: RLDX-1-PT (video length 4 / stride 2, three camera views, action horizon 50) fine-tuned with padding-dimension noise masking (action_noise_mask_dim=14) and state dropout 0.5; code RLWRLD/RLDX @ myungkyu/jitter-patch 21f674b4 Optimizer batch 128, 60000 steps, final checkpoint (optimizer state not included)"
-    }
-  ]
+  "sources": []
 }

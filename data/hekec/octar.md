@@ -2,105 +2,109 @@
 
 ## Resumen
 
-OctAR es una familia de dos modelos generativos de texto a vóxeles desarrollada por el autor independiente hekec. Concretamente, `octar16` y `octar8` generan objetos 3D coloreados a resoluciones de 16×16×16 y 8×8×8 respectivamente, representados como octrees de grueso a fino. Cada modelo tiene aproximadamente 60 millones de parametros y se apoya en un codificador de texto CLIP-B/32 congelado de 63,2 millones de parametros. El objetivo es ofrecer generacion de activos 3D volumetricos de forma rapida y ligera, ejecutable en segundos sobre la CPU de un portatil.
+OctAR es una familia de dos modelos transformer autorregresivos de aproximadamente 60 millones de parámetros desarrollados por el autor independiente hekec, especializados en generación de objetos 3D con color a partir de descripciones textuales. El sistema produce rejillas de vóxeles de 16×16×16 (`OctAR-16`) y 8×8×8 (`OctAR-8`) mediante una representación de octree de grueso a fino, lo que reduce drásticamente la longitud de secuencia frente a una generación densa de la rejilla completa. Ambos modelos incorporan un codificador de texto CLIP-B/32 congelado de 63,2 millones de parámetros.
 
-La relevancia de OctAR reside en su enfoque de eficiencia: en lugar de predecir una rejilla densa de vóxeles, explota la sparsidad del espacio 3D prediciendo primero una mascara de ocupacion gruesa de 8³ y subdividiendo solo las celdas ocupadas hasta 16³, reduciendo la longitud media de secuencia de 4096 celdas a unos 584 tokens. Ademas, incorpora color por vóxel mediante una paleta de 255 entradas en espacio OKLab y utiliza guiado sin clasificador (CFG) separado para geometria y color.
+La relevancia de OctAR reside en su eficiencia: con un tamaño muy reducido y pesos en bf16 de unos 120 MB por modelo, es capaz de generar objetos 3D coloreados en segundos sobre la CPU de un portátil (aproximadamente 5,5 s por objeto en `OctAR-16` y 1,5 s en `OctAR-8`). Esto lo sitúa en un nicho práctico para prototipado rápido, herramientas educativas y demostraciones interactivas, lejos de los grandes modelos generativos 3D que requieren GPUs de datacenter.
 
-El modelo se distribuye bajo licencia MIT, con pesos en formato safetensors en bf16 (unos 120 MB por variante), y esta entrenado exclusivamente con datos del dataset Cap3D filtrado. Su publico objetivo son desarrolladores e investigadores que necesitan prototipado rapido de generacion 3D en entornos con recursos limitados, sin depender de GPU de gama alta.
+El modelo se publica bajo licencia MIT, con pesos en formato safetensors, código de muestreo independiente y un Space interactivo en Hugging Face. La model card reporta resultados de evaluación mediante un juez multimodal (Qwen3-VL-8B-Instruct) sobre 300 muestras, con una precisión del 46,3 % para `OctAR-16` y del 20,3 % para `OctAR-8`, por encima de la referencia pública `VoxelModel-v1` (28,7 %).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer autoregresivo de 12 capas (`d=640`, GQA 10Q/5KV) sobre secuencias de octree |
-| Parametros totales | 60,2M (`octar16`) / 60,0M (`octar8`) + 63,2M congelados de CLIP-B/32 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (secuencias de octree de longitud variable, ~584 tokens medios a 16³ y ~169 a 8³) |
-| Tipos de cuantizacion | No disponible (pesos publicados en bf16) |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Transformer autorregresivo de 12 capas, `d=640`, GQA 10Q/5KV, con octree de grueso a fino |
+| Parametros totales | 60,2M (`OctAR-16`) / 60,0M (`OctAR-8`) + 63,2M del codificador CLIP-B/32 congelado |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible como valor nominal; longitud media de secuencia de ~584 tokens a 16³ y ~169 tokens a 8³ |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
+| Idiomas soportados | en (inglés) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (bf16, ~120 MB por variante) |
+| Formato de pesos | safetensors (bf16, ~120 MB por modelo) |
+| Resolucion de salida | 16×16×16 (`OctAR-16`) / 8×8×8 (`OctAR-8`), color por vóxel con paleta OKLab de 255 entradas |
+| Codificador de texto | CLIP-B/32 congelado (63,2M) |
+| Formatos de exportacion | `.vox` (MagicaVoxel), `.obj`, `.png`, `.npz` |
+| Tamano del repo | 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-OctAR emplea un transformer autoregresivo de 12 capas con dimension oculta de 640 y atencion con query grouping (GQA) de 10 cabezas de query y 5 de clave/valor. La innovacion central es la representacion en octree de grueso a fino: el modelo predice 64 mascaras de ocupacion de 8³, subdivide unicamente las celdas ocupadas hasta 16³ (`octar16`) y despues colorea solo los vóxeles rellenos, todo ello sin autoencoder. El color se modela con una paleta de 255 entradas en OKLab y embeddings sembrados en OKLab. Como las secuencias de octree varian en longitud, la atencion usa RoPE axial 3D sobre las coordenadas de vóxel objetivo/observado, dejando un 25% de las dimensiones sin rotar para los tokens de texto de CLIP. La geometria termina antes de que empiece el color, lo que permite usar escalas CFG separadas (`cfg_geo=4.5`, `cfg_col=2.2`).
+OctAR emplea una representación de octree de grueso a fino para evitar predecir el vacío de la rejilla densa. En una primera etapa genera 64 máscaras gruesas L1 que forman la silueta 8³; en `OctAR-16` cada vóxel 8³ ocupado se subdivide en una máscara hija 2×2×2 a 16³, y finalmente se colorea únicamente los vóxeles rellenos. Esta estrategia reduce la longitud media de secuencia de 4.096 celdas a aproximadamente 584 tokens a 16³ y 169 a 8³. El color se modela con una paleta OKLab de 255 entradas y embeddings sembrados en OKLab; como la geometría termina antes de empezar el color, se aplican escalas CFG independientes para forma y color (`cfg_geo=4.5`, `cfg_col=2.2` por defecto en `OctAR-16`).
 
-El entrenamiento se realizo sobre 534.443 objetos del dataset Cap3D tras filtrar mallas defectuosas (negras, motas, losas solidas), ponderados por las puntuaciones de calidad de Objaverse++ y con aumento de 8x en rotacion y espejo, ademas de un 20% de acortamiento de subtitulos. `octar16` se entreno durante 29.500 pasos (~7,1 epocas) en una RTX 5000 Ada, y `octar8` durante 35.000 pasos (~8,4 epocas) en una RTX A4500. Se usaron el optimizador Muon con escalado RMS combinado con AdamW, Kimi Block Attention Residuals, Qwen Gated Attention, Value Residual Learning, QK-RMSNorm, SwiGLU y un schedule Warmup-Stable-Decay.
+La codificación posicional es un RoPE axial 3D aplicado sobre las coordenadas del vóxel objetivo (query) y del vóxel ya colocado (key), dejando un 25 % de las dimensiones de cabeza sin rotar para los tokens de texto de CLIP. El entrenamiento utiliza el optimizador Muon junto con AdamW, Kimi Block Attention Residuals, Qwen Gated Attention, Value Residual Learning, QK-RMSNorm, SwiGLU y un schedule Warmup-Stable-Decay. Los datos proceden de Cap3D depurado: 534.443 objetos tras filtrar mallas rotas, motas y bloques sólidos, ponderados por las puntuaciones de calidad de Objaverse++, con aumento de datos de 8× en yaw y espejo y recorte aleatorio de leyendas para aproximarse a prompts cortos. `OctAR-16` se entrenó 29.500 pasos (~7,1 épocas) en una RTX 5000 Ada; `OctAR-8`, 35.000 pasos (~8,4 épocas) en una RTX A4500.
 
 ## Capacidades
 
-- Generacion de objetos 3D volumetricos coloreados a partir de descripciones de texto en ingles.
-- Salida en multiples formatos: `.vox` (MagicaVoxel con paleta OKLab de 255 colores), `.obj` (caras de cubo visibles con color por vertice), `.png` (render isometrico de dos caras) y `.npz` (ocupacion booleana y RGB uint8 indexados `[z, y, x]`).
-- Generacion de grueso a fino en tres etapas: ocupacion 8³, subdivision a 16³ y coloreado.
-- Soporte de muestreo con guiado sin clasificador separado para geometria y color.
-- Reordenamiento por simetria (`best_of=8`) disponible, especialmente util en `octar8`.
-- Ejecucion en CPU de portatil: ~5,5 s/objeto en `octar16` y ~1,5 s/objeto en `octar8`.
-- Uso de CUDA cuando esta disponible y CPU bf16 por defecto en macOS para evitar la sobrecarga de MPS.
-- Capacidades multilingues: solo ingles.
-- No soporta tool calling, function calling ni razonamiento multi-paso; no es un modelo de lenguaje general.
+- Generación de objetos 3D con color por vóxel a partir de texto en inglés, en resoluciones 16³ y 8³.
+- Representación de octree de grueso a fino con subdivisión adaptativa y coloreado selectivo de vóxeles ocupados.
+- Salida en múltiples formatos: `.vox` para MagicaVoxel, `.obj` con colores por vértice, render isométrico `.png` y arrays `.npz` (`occupancy` booleano y `rgb` uint8, indexados `[z, y, x]` con `y` hacia arriba).
+- Muestreo con guiado libre de clasificador (CFG) independiente para geometría y color.
+- Estrategia best-of-8 con simetría por defecto en `OctAR-8` (`cfg_geo=5.5`, `cfg_col=2.5`).
+- Inferencia en CPU de portátil y en GPU CUDA; en Apple Silicon usa CPU bf16 por defecto para evitar la sobrecarga de MPS.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso; no es un modelo de lenguaje general.
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Prototipado rapido de activos 3D para videojuegos indie: el modelo genera en segundos mallas volumetricas coloreadas exportables a `.vox` y `.obj`, ideales para bloques de construccion o decoracion en etapas tempranas de diseno.
-- Generacion de assets para entornos voxel estilo Minecraft: la salida `.vox` con paleta OKLab se integra directamente en editores como MagicaVoxel, permitiendo iterar sobre descripciones de texto sin modelado manual.
-- Docencia y demostraciones de IA generativa 3D: al ejecutarse en CPU de portatil en ~1,5-5,5 s por objeto, permite mostrar el pipeline completo de texto a 3D en aulas sin GPU.
-- Generacion de mobiliario y objetos cotidianos para previsualizacion arquitectonica: `octar16` obtiene un 49,5% de acierto en categorias voluminosas, adecuado para sillas, mesas y vehiculos en maquetas rapidas.
-- Aumento de datos 3D sinteticos: la API de Python (`load`, `generate`) permite generar lotes de objetos coloreados con semilla controlada para entrenar o evaluar otros modelos de vision 3D.
-- Benchmarking de pipelines text-to-3D: su tamano reducido (60M parametros) y su evaluacion publica con 50 categorias lo convierten en una linea base ligera para comparar metodos de generacion volumetrica.
-- Creacion de iconos y sprites 3D para interfaces: el render isometrico `.png` de dos caras sirve directamente como ilustracion para documentacion o tiendas de aplicaciones.
+- Prototipado rápido de assets 3D: un diseñador escribe "a red sports car" o "a wooden chair" y obtiene en segundos un `.vox` importable en MagicaVoxel o un `.obj` para Blender, útil para bloques y maquetas de baja resolución.
+- Demostraciones interactivas y educativas: el Space de Hugging Face y el visor 3D permiten mostrar generación texto-a-3D en tiempo real sin GPU, con latencias de 1,5 a 5,5 s por objeto en CPU.
+- Generación de bloques para juegos voxel: la salida `.npz` con ocupación y color por vóxel se integra directamente en motores tipo Minecraft o en pipelines de contenido procedural.
+- Herramientas de accesibilidad para creación 3D: usuarios sin experiencia en modelado pueden describir objetos y obtener mallas coloreadas para iterar sobre ellas.
+- Investigación en generación 3D eficiente: el código independiente (`octar_model.py`, `sample.py`) y las ablaciones documentadas sirven como base reproducible para estudiar octrees, RoPE axial 3D y CFG separado por modalidad.
+- Generación de datasets sintéticos de baja resolución: los objetos canónicos y limpios que produce el modelo pueden usarse para preentrenar o aumentar clasificadores 3D o pipelines de reconstrucción.
+- Integración en flujos de previsualización: dado su reducido peso (~120 MB) y su ejecución en CPU, puede desplegarse como servicio ligero de previsualización 3D en entornos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-La evaluacion clasifica ciegamente renders isometricos en 50 categorias usando Qwen3-VL-8B-Instruct (4-bit, MLX), con 300 muestras por ejecucion (50 categorias x 3 estilos de prompt x 2 semillas; el azar es del 2% y el error estandar de ~2,9 puntos).
+Evaluación con juez ciego Qwen3-VL-8B-Instruct sobre 300 muestras (50 categorías, 3 estilos de prompt, 2 semillas), con render isométrico de dos caras:
 
-| Modelo y modo | Parametros | Las 50 | 14 finas | 36 voluminosas | Relleno medio |
-|---|---:|---:|---:|---:|---:|
-| `octar16` (una pasada, por defecto) | 60,2M | 46,3% | 38,1% | 49,5% | 11,7% |
-| `octar16` (best-of-8 simetria) | 60,2M | 44,7% | 39,3% | 46,8% | 12,0% |
-| `octar8` (best-of-8 simetria, por defecto) | 60,0M | 21,0% | 21,4% | 20,8% | 26,1% |
-| `octar8` (una pasada) | 60,0M | 20,3% | 15,5% | 22,2% | 23,3% |
-| `bench-labs/VoxelModel-v1` (publico, 32³ sin color) | ~40M | 28,7% | 27,4% | 29,2% | 4,5% |
-| Referencia real Cap3D 16³ | - | 35,7% | 27,4% | 38,9% | 10,1% |
-| Referencia real Cap3D 8³ | - | 13,7% | 6,0% | 16,7% | 20,3% |
+| Modelo | Parametros | Precision (300) | Relleno medio |
+|---|---:|---:|---:|
+| `OctAR-16` (16³ con color) | 60,2M | 46,3 % | 11,7 % |
+| `OctAR-8` (8³ con color) | 60,0M | 20,3 % | 23,3 % |
+| `bench-labs/VoxelModel-v1` (32³ sin color) | ~40M | 28,7 % | 4,5 % |
+| Referencia real Cap3D 16³ | - | 35,7 % | 10,1 % |
+| Referencia real Cap3D 8³ | - | 13,7 % | 20,3 % |
+
+Nota: `VoxelModel-v1` genera 32³ sin color, mientras que OctAR genera menor resolución con color por vóxel; los objetos reales de Cap3D incluyen escaneos parciales y orientaciones no alineadas, mientras que OctAR produce formas canónicas más limpias.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; los pesos en bf16 ocupan ~120 MB por variante mas ~63,2M parametros de CLIP-B/32 congelado. Cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con soporte CUDA; el autor entreno en RTX 5000 Ada y RTX A4500, pero la inferencia funciona en GPUs mucho menores.
-- Cabe en GPU consumer: si, en cualquier RTX o equivalente; tambien funciona en CPU.
-- Opciones de despliegue: script `sample.py` incluido en el repositorio, API de Python (`load`, `generate`), PyTorch, Transformers, safetensors, huggingface_hub. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ~5,5 s/objeto en CPU de portatil para `octar16` y ~1,5 s/objeto para `octar8`. No se publican cifras de throughput en GPU.
+- VRAM estimada para inferencia: muy baja; los pesos en bf16 ocupan ~120 MB por modelo más ~63,2M parámetros del CLIP congelado, por lo que cabe holgadamente en cualquier GPU consumer con 4 GB o más.
+- GPU recomendadas: cualquier GPU CUDA moderna; el entrenamiento se realizó en RTX 5000 Ada y RTX A4500. Para inferencia basta una GTX 1650, RTX 3060 o superior.
+- Cabe en GPU consumer: sí, en todas las gamas actuales; también funciona en CPU.
+- Opciones de despliegue: el repositorio incluye `sample.py` (CLI y API Python) y `octar_model.py` con sampler por lotes y KV-cache; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que no es un modelo de lenguaje.
+- Latencia estimada: ~5,5 s por objeto en CPU de portátil para `OctAR-16` y ~1,5 s para `OctAR-8`; en GPU CUDA la latencia es menor, aunque no se publica una cifra concreta.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Resolucion | Color | Licencia | Contexto | Rendimiento (50 categorias) |
-|---|---|---|---|---|---|---|
-| `octar16` | 60,2M | 16³ | Si (OKLab) | MIT | No disponible | 46,3% |
-| `octar8` | 60,0M | 8³ | Si (OKLab) | MIT | No disponible | 21,0% |
-| `bench-labs/VoxelModel-v1` | ~40M | 32³ | No | No disponible | No disponible | 28,7% |
-| Referencia real Cap3D 16³ | - | 16³ | Si | - | - | 35,7% |
+| Modelo | Parametros | Resolucion | Color | Precision (300) | Licencia | Disponibilidad |
+|---|---:|---|---|---:|---|---|
+| `OctAR-16` | 60,2M | 16³ | Sí (OKLab 255) | 46,3 % | MIT | Hugging Face, GitHub, Space |
+| `OctAR-8` | 60,0M | 8³ | Sí (OKLab 255) | 20,3 % | MIT | Hugging Face, GitHub, Space |
+| `bench-labs/VoxelModel-v1` | ~40M | 32³ | No | 28,7 % | no disponible | Hugging Face (público) |
+| Referencia real Cap3D 16³ | - | 16³ | no disponible | 35,7 % | - | Dataset de referencia |
 
-`octar16` supera a `VoxelModel-v1` en precision de categoria (46,3% frente a 28,7%) pese a su menor resolucion, aunque este ultimo genera rejillas mas finas (32³) sin color. Frente a la referencia de objetos reales Cap3D a 16³, `octar16` mejora el acierto global (46,3% frente a 35,7%), aunque la comparacion es orientativa porque los objetos reales incluyen escaneos parciales y angulos atipicos.
+OctAR-16 supera en precisión de categoría a `VoxelModel-v1` pese a generar menor resolución, a costa de incorporar color por vóxel y de un relleno medio mayor (11,7 % frente a 4,5 %). No se dispone de comparación con otros modelos texto-a-3D de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Detalles finos de un solo vóxel y formas organicas pequenas siguen siendo dificiles a 16³ y 8³: bicicletas, gatos, peces, teteras y paraguas obtienen 0/6 en `octar16`.
-- El reordenamiento por simetria (`best_of=8`) mejora `octar8` (+0,7 puntos globales, +5,9 en formas finas) pero perjudica a `octar16` (-1,6 puntos) porque ya es naturalmente simetrico (~90%).
-- Solo admite prompts en ingles.
-- Resolucion maxima de 16³, insuficiente para activos 3D de produccion que requieran detalle.
-- Riesgo de alucinacion en la forma generada: el modelo puede producir objetos plausibles pero incorrectos para categorias ambiguas o poco representadas.
-- Sesgos derivados del dataset Cap3D y Objaverse++, que puede sobrerrepresentar ciertas categorias y estilos.
-- Licencia MIT permite uso comercial, pero el autor no ofrece garantias sobre la originalidad o derechos de los objetos generados.
-- No es un modelo de lenguaje: no soporta razonamiento, codigo, matematicas ni tool calling.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria independiente.
+- Objetos con detalles de un solo vóxel o siluetas orgánicas pequeñas fallan a 16³ y 8³: bicicletas, gatos, peces, teteras y paraguas obtienen 0 de 6 muestras correctas en `OctAR-16`; los objetos reales de Cap3D reducidos a 16³ fallan en las mismas formas.
+- La resolución máxima es 16³, insuficiente para geometrías finas, superficies curvas suaves o detalles internos.
+- Solo admite prompts en inglés; no se documenta soporte multilingüe.
+- Riesgo de alucinación geométrica: el modelo puede generar formas plausibles pero incorrectas para categorías poco representadas o prompts ambiguos.
+- Sesgos de datos: entrenado sobre Cap3D/Objaverse++, con posibles sesgos de distribución hacia objetos comunes y orientaciones canónicas; los objetos generados son más limpios que los escaneos reales, lo que puede inflar la evaluación frente a datos reales.
+- Licencia MIT: permite uso comercial y modificación, pero el codificador CLIP-B/32 congelado conserva su propia licencia, que debe verificarse por separado.
+- En producción, la salida `.obj` incluye caras visibles con colores por vértice, no una malla cerrada watertight; puede requerir post-procesado para impresión 3D o simulación.
+- No es un modelo de lenguaje: no debe emplearse para generación de texto, código, razonamiento ni tareas de agente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/hekec/octar
-- Write-up e visor 3D interactivo: https://hekecc.com/projects/octar
-- Codigo: https://github.com/1234igor/octar
+- Space interactivo: https://huggingface.co/spaces/hekec/octar
+- Write-up y visor 3D: https://hekecc.com/projects/octar
+- Código en GitHub: https://github.com/1234igor/octar
+- Dataset Cap3D: https://huggingface.co/datasets/tiange/Cap3D
 - Paper Muon: https://arxiv.org/abs/2502.16982
 - Paper Kimi Block Attention Residuals: https://arxiv.org/abs/2603.15031
 - Paper Qwen Gated Attention: https://arxiv.org/abs/2505.06708
 - Paper Value Residual Learning: https://arxiv.org/abs/2410.17897
-- Dataset Cap3D: https://huggingface.co/datasets/tiange/Cap3D

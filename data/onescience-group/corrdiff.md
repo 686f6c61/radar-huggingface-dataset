@@ -2,79 +2,99 @@
 
 ## Resumen
 
-CorrDiff (Residual Corrective Diffusion Model) es un modelo generativo de dos etapas diseñado para el downscaling meteorológico regional a escala kilométrica. Desarrollado originalmente por NVIDIA y colaboradores, esta versión de OneScience-Group es una reproducción del modelo presentado en el artículo "Residual Corrective Diffusion Modeling for Km-scale Atmospheric Downscaling" (arXiv:2309.15214). El modelo toma campos de reanálisis ERA5 de aproximadamente 25 km de resolución y los transforma en campos regionales de alta resolución (alrededor de 2 km) sobre Taiwán, además de sintetizar reflectividad de radar que no está presente en la entrada.
+CorrDiff es un modelo generativo en dos etapas disenado para el downscaling atmosferico a escala kilometrica. Fue propuesto originalmente por un equipo de investigacion de NVIDIA y esta implementado en este repositorio por OneScience-Group como reproduccion del paper original. El modelo combina una etapa de regresion condicional que predice la media de alta resolucion con un modelo de difusion de residuos que genera los detalles estocasticos locales, permitiendo tanto la generacion de campos meteorologicos de alta resolucion como la produccion de pronosticos por conjuntos (ensemble).
 
-La relevancia de CorrDiff radica en su capacidad para producir predicciones meteorológicas probabilísticas a escala local, un ámbito donde los modelos globales de baja resolución no capturan la variabilidad orográfica y de mesoescala. Al combinar un enfoque de difusión generativa con corrección residual, el modelo puede generar múltiples realizaciones plausibles, lo que permite cuantificar la incertidumbre en las predicciones. OneScience-Group lo publica bajo licencia Apache-2.0, lo que facilita su uso y adaptación en entornos de investigación y operativos.
+El problema que resuelve es el de aumentar la resolucion espacial de campos atmosfericos de gran escala: partiendo de campos condicionantes de 12 canales y 36x36 pixeles, genera campos objetivo de 4 canales y 448x448 pixeles. Esta entrenado con datos de reanalisis ERA5 y simulaciones regionales de alta resolucion CWA-WRF, lo que lo hace relevante para la generacion de campos meteorologicos de alta resolucion, el downscaling a escala kilometrica y el analisis de incertidumbre mediante ensembles.
 
-## Especificaciones técnicas
+El modelo esta implementado en PyTorch, se distribuye bajo licencia Apache 2.0 y esta etiquetado para el idioma ingles. Es relevante ahora porque los pesos de entrenamiento aun no estan publicados en el repositorio (se indica que se subiran proximamente), por lo que su uso actual se limita a la validacion del flujo de trabajo de entrenamiento, inferencia y evaluacion con datos sinteticos.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión generativo (dos etapas, arquitectura interna no especificada) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplicable (no es un modelo MoE) |
-| Longitud de contexto | No aplicable (modelo de datos meteorológicos, no de texto) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No es un modelo de lenguaje; la documentación está en inglés |
-| Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch (pesos en carpeta `weight/`, formato concreto no especificado) |
+| Arquitectura | Modelo generativo en dos etapas: regresion condicional + difusion de residuos (residual corrective diffusion) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de downscaling espacial, no de texto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (etiqueta del repositorio) |
+| Licencia | apache-2.0 |
+| Formato de pesos | checkpoint PyTorch (`corrdiff.pt`); pesos de entrenamiento aun no publicados |
+| Canales de entrada | 12 canales, 36x36 pixeles |
+| Canales de salida | 4 canales, 448x448 pixeles |
+| Frameworks | PyTorch |
+| Datasets de entrenamiento | ERA5, CWA-WRF |
+| Hardware recomendado | GPU o DCU; CPU solo para validacion de conectividad |
 
 ## Arquitectura y entrenamiento
 
-CorrDiff es un modelo de difusión residual correctivo. El enfoque consiste en entrenar un modelo de difusión que, partiendo de campos de baja resolución (ERA5 a ~25 km), genera campos de alta resolución (~2 km) de una variable meteorológica determinada, como temperatura, precipitación o reflectividad de radar. La corrección residual permite que el modelo aprenda la diferencia entre la predicción determinista de baja resolución y la salida de alta resolución, reduciendo el espacio de aprendizaje y mejorando la eficiencia. No se han publicado detalles sobre el número de parámetros, la arquitectura interna (si es U-Net, transformer u otra) ni el número de pasos de difusión.
+CorrDiff sigue un esquema generativo en dos etapas. La primera etapa es un modelo de regresion condicional que predice la media de alta resolucion a partir de los campos condicionantes de baja resolucion. La segunda etapa es un modelo de difusion de residuos que modela las desviaciones respecto a esa media, generando los detalles estocasticos locales y permitiendo el muestreo de multiples miembros de ensemble. Esta combinacion de regresion mas difusion residual es la innovacion tecnica central del paper "Residual Corrective Diffusion Modeling for Km-scale Atmospheric Downscaling".
 
-El entrenamiento se realizó con datos de reanálisis ERA5 (39 años) como entrada y con datos del modelo regional WRF de la Administración Central de Meteorología de Taiwán como objetivo de alta resolución. La model card indica que se trata de una reproducción del paper original de NVIDIA, y que los pesos entrenados se subirán próximamente. No se menciona el uso de técnicas de RLHF o DPO, ya que no es un modelo de lenguaje. Tampoco se especifica si se utilizó decodificación especulativa u otras técnicas de inferencia.
+El entrenamiento utiliza datos de reanalisis ERA5 como condicionantes de gran escala y simulaciones regionales de alta resolucion CWA-WRF como objetivo. El repositorio incluye por defecto dos muestras sinteticas que siguen el mismo protocolo (12 canales de 36x36 de entrada y 4 canales de 448x448 de salida) para validar el flujo de trabajo de ingenieria; estas muestras sinteticas no representan distribuciones meteorologicas reales. El entrenamiento optimiza secuencialmente las etapas de regresion condicional y de difusion de residuos, y soporta entrenamiento distribuido multi-GPU mediante `torchrun`. No se especifican en la informacion disponible el numero de tokens, la composicion detallada del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Downscaling meteorológico: convierte campos globales de reanálisis (ERA5, ~25 km) en campos regionales de alta resolución (~2 km) sobre Taiwán.
-- Síntesis de reflectividad de radar: el modelo genera campos de reflectividad que no están presentes en los datos de entrada, lo que es útil para la predicción de precipitación.
-- Predicción probabilística: al ser un modelo generativo, puede producir múltiples realizaciones de los campos de alta resolución, lo que permite estimar la incertidumbre de la predicción.
-- Entrenamiento con datos de reanálisis: está preparado para trabajar con datos ERA5 en formato HDF5, tal como se indica en los casos de uso.
-- Compatibilidad con entornos DCU y GPU: los scripts de entrenamiento e inferencia están adaptados para ejecutarse en GPUs NVIDIA y en DCUs (Deep Computing Unit) de Hygon, con soporte para `torchrun` en entrenamiento multi-GPU.
-- Integración con la plataforma OneScience: el modelo se puede ejecutar directamente en el entorno OneCode de OneScience, que ofrece un flujo de programación de IA4S de un clic.
+- Downscaling meteorologico: transforma campos condicionantes de 36x36 a campos de alta resolucion de 448x448.
+- Pronostico por conjuntos (ensemble): genera multiples resultados de alta resolucion posibles mediante muestreo por difusion.
+- Generacion de reflectividad radar: produce reflectividad maxima radar de alta resolucion, ausente en los campos condicionantes de ERA5, lo que permite analizar estructuras de sistemas de precipitacion a escala fina.
+- Analisis de riesgo meteorologico extremo: utiliza los miembros del ensemble y la incertidumbre espacial para caracterizar la posible evolucion de precipitacion local intensa y otros fenomenos de alto impacto.
+- Validacion de ingenieria local: permite comprobar los flujos de entrenamiento, inferencia y evaluacion con una cantidad pequena de datos sinteticos.
+- Entrenamiento multi-GPU: soporte de entrenamiento distribuido mediante `torchrun`.
+- Evaluacion integrada: calculo de MAE, RMSE, CRPS de ensemble y dispersion del ensemble, con generacion de figuras de diagnostico.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision general, tool calling ni agentes.
 
 ## Casos de uso
 
-- **Entrenamiento de modelos de downscaling**: investigadores pueden usar el script `scripts/train.py` para entrenar CorrDiff con datos ERA5 propios o con el conjunto de datos `OneScience/ERA5` disponible en Hugging Face. El modelo está diseñado para adaptarse a diferentes regiones si se dispone de datos de alta resolución.
-- **Validación rápida con datos sintéticos**: el script `scripts/fake_data.py` genera datos sintéticos que permiten comprobar el flujo de carga de datos, entrenamiento, inferencia y visualización sin necesidad de descargar los datos reales de ERA5. Esto es útil para depurar el pipeline en entornos de desarrollo.
-- **Predicción meteorológica regional**: una vez entrenado, el modelo puede generar campos de alta resolución (2 km) a partir de predicciones globales de baja resolución (25 km), mejorando la resolución de los pronósticos para zonas con orografía compleja como Taiwán.
-- **Generación de escenarios de precipitación**: la síntesis de reflectividad de radar permite generar campos de precipitación probabilística, que se pueden usar en alertas tempranas o en la planificación de recursos hidráulicos.
-- **Investigación en ciencias de la Tierra**: el modelo sirve como base para estudiar técnicas de downscaling con modelos generativos, comparar con métodos estadísticos tradicionales o explorar el uso de difusión en otras variables climáticas (temperatura, viento, humedad).
-- **Despliegue en plataformas de IA4S**: al estar integrado en OneScience, se puede ejecutar en su entorno OneCode sin necesidad de configurar manualmente el entorno, facilitando su uso para investigadores que no son expertos en infraestructura.
+- Downscaling meteorologico operativo: el modelo recibe campos condicionantes de 12 canales y 36x36 pixeles y genera campos de 4 canales y 448x448 pixeles, lo que permite obtener resolucion kilometrica a partir de datos de gran escala de ERA5 en pipelines de postproceso.
+- Pronostico por conjuntos: mediante muestreo multiple del modelo de difusion de residuos se generan varios miembros de ensemble, adecuado para cuantificar la incertidumbre de la prediccion a escala local.
+- Generacion de reflectividad radar: el modelo sintetiza reflectividad maxima radar de alta resolucion que no esta presente en los campos condicionantes de ERA5, util para analizar la estructura de sistemas de precipitacion a escala fina.
+- Analisis de riesgo de meteorologia extrema: el uso de miembros de ensemble y de la dispersion espacial permite caracterizar la posible evolucion de precipitacion local intensa y otros fenomenos de alto impacto, adecuado para estudios de riesgo.
+- Validacion de pipelines de entrenamiento e inferencia: con los dos datos sinteticos incluidos se puede comprobar el flujo completo (entrenamiento, inferencia y evaluacion) antes de escalar a datos reales, util para equipos que preparan sus propios datasets.
+- Investigacion en modelos generativos para ciencias de la Tierra: la arquitectura de regresion mas difusion residual sirve como base reproducible para experimentos de downscaling con otros dominios geograficos, siempre que se adapten los datos al protocolo NPZ.
+- Entrenamiento distribuido en clusters: el soporte de `torchrun --nproc_per_node=8` permite escalar el entrenamiento a multiples GPU o DCU en entornos de computacion cientifica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas como RMSE, CRPS, Brier score ni comparaciones con otros modelos de downscaling. Tampoco se indica el rendimiento en términos de velocidad de inferencia o uso de memoria. Por tanto, no se pueden presentar tablas de comparación numérica.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que los resultados obtenidos con datos sinteticos solo sirven para validar el flujo de ingenieria y no representan el rendimiento completo reportado en el paper. Las metricas que el repositorio calcula son MAE, RMSE, CRPS de ensemble y dispersion del ensemble, pero no se proporcionan valores numericos.
 
 ## Requisitos de hardware
 
-- Se recomienda una GPU (NVIDIA) o DCU (Hygon) para ejecutar el entrenamiento e inferencia completos. El uso de CPU es posible solo para pruebas de conectividad a pequeña escala, pero el entrenamiento completo sería muy lento.
-- No se especifican los requisitos de VRAM mínima ni el número de GPUs necesarias. La model card menciona entrenamiento multi-GPU con `torchrun`, lo que sugiere que se puede escalar a varios dispositivos.
-- Para DCU, se requiere tener instalado DTK (Deep Computing Toolkit) versión 25.04.2 o superior, o la versión recomendada por OneScience para el clúster.
-- El entorno de instalación se basa en Python 3.11 y se recomienda usar `conda` para gestionar las dependencias. Se ofrecen paquetes específicos `onescience[earth-gpu]` para GPU y `onescience[earth-dcu]` para DCU.
-- No se proporcionan estimaciones de throughput o latencia. En general, los modelos de difusión requieren múltiples pasos de denoising en la inferencia, por lo que la latencia será mayor que en modelos de una sola pasada, aunque no se dan cifras concretas.
+- VRAM estimada para inferencia: no disponible.
+- GPU recomendadas: no se especifican modelos concretos; la model card recomienda GPU o DCU, con soporte para DTK 25.04.2 o superior en entornos DCU.
+- Cabe en GPU de consumo: no disponible; no se detalla el consumo de memoria.
+- CPU: se puede usar para validacion de conectividad con una configuracion pequena, aunque el entrenamiento e inferencia completos son mas lentos.
+- Opciones de despliegue: scripts propios del repositorio (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`), con soporte de entrenamiento distribuido mediante `torchrun`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponible.
+- Entorno: Python 3.11, paquete `onescience[earth-gpu]` o `onescience[earth-dcu]`, instalacion via pip desde el mirror de OneScience.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. No se mencionan alternativas como otros modelos de downscaling (p. ej., el modelo original de NVIDIA, o enfoques basados en GAN o U-Net). Por tanto, no se puede realizar una comparativa numérica. Se recomienda consultar la bibliografía sobre downscaling generativo para más contexto.
+| Modelo | Enfoque | Entrada/salida | Licencia | Disponibilidad de pesos |
+|---|---|---|---|---|
+| CorrDiff (este repositorio) | Regresion + difusion de residuos | 12x36x36 a 4x448x448 | apache-2.0 | Pesos de entrenamiento aun no publicados; datos sinteticos incluidos |
+| CorrDiff original (NVIDIA) | Regresion + difusion de residuos | Downscaling a escala km | no disponible en la informacion | Paper publicado; repositorio original no detallado en la informacion |
+| Otros modelos de downscaling atmosferico | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone en la informacion proporcionada de datos suficientes para comparar parametros, contexto o rendimiento con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado específicamente para la región de Taiwán con datos de WRF; su aplicación a otras regiones requeriría un reentrenamiento con datos locales de alta resolución.
-- La síntesis de reflectividad de radar es un producto derivado y no debe interpretarse como una medición directa; puede tener incertidumbres significativas.
-- Al ser un modelo generativo, las salidas son muestras probabilísticas; es necesario un análisis estadístico de las múltiples realizaciones para obtener predicciones robustas.
-- No se han publicado estudios sobre sesgos sistemáticos (p. ej., en precipitación extrema o en zonas de alta montaña). Se recomienda una validación adicional antes de usar en aplicaciones críticas.
-- La licencia Apache-2.0 permite uso comercial y modificación, pero el modelo se distribuye sin garantías. La responsabilidad del uso recae en el usuario.
-- Los pesos entrenados aún no están disponibles en el repositorio de Hugging Face (se indica que se subirán próximamente). Actualmente solo se proporcionan los scripts de entrenamiento e inferencia.
-- No se especifican los formatos de entrada y salida más allá de los datos ERA5 en HDF5 y los resultados en `result/output/`; el usuario debe revisar el código para conocer los detalles de preprocesamiento.
+- Los pesos de entrenamiento aun no estan publicados: el repositorio indica que se subiran proximamente a la carpeta `weight/`, por lo que la inferencia con pesos reales no esta disponible actualmente.
+- Los datos incluidos por defecto son sinteticos y no representan distribuciones meteorologicas reales; los resultados obtenidos con ellos solo validan el flujo de ingenieria.
+- La configuracion de entrenamiento por defecto esta pensada para validacion rapida del flujo de trabajo; los experimentos formales deben usar la escala de datos, configuracion de modelo y calendario de entrenamiento del paper.
+- Los datos reales deben preprocesarse y convertirse al protocolo NPZ especifico (`input: float32 [N,12,36,36]`, `target: float32 [N,4,448,448]`), que no equivale al formato de descarga original de los datasets.
+- El modelo esta entrenado para el dominio geografico del experimento de Taiwan (CWA-WRF); su aplicacion a otras regiones requiere reentrenamiento o adaptacion.
+- No se documentan sesgos conocidos ni tasas de alucinacion en la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial, pero el repositorio es una reproduccion del paper original y la model card no detalla restricciones adicionales sobre los datos de entrenamiento.
+- El idioma etiquetado es ingles; no aplica soporte multilingue en el sentido de modelos de lenguaje.
+- No se especifican requisitos de VRAM ni latencias, lo que dificulta la planificacion de despliegues en produccion.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/OneScience-Group/CorrDiff)
-- [Paper original en arXiv](https://arxiv.org/abs/2309.15214)
-- [Repositorio principal de OneScience en GitHub](https://github.com/onescience-ai/OneScience)
-- [Repositorio de OneScience en Gitee](https://gitee.com/onescience-ai/onescience)
-- [Ejemplo de CorrDiff en el repositorio de OneScience](https://github.com/onescience-ai/OneScience/tree/main/examples/earth/corrdiff)
-- [Plataforma OneScience](https://www.onescience.ai/home)
-- [Dataset ERA5 de OneScience](https://huggingface.co/datasets/OneScience/ERA5) (enlace inferido de la model card)
+- Hugging Face: https://huggingface.co/OneScience-Group/CorrDiff
+- Paper: https://arxiv.org/abs/2309.15214
+- Repositorio GitHub de OneScience: https://github.com/onescience-ai/OneScience
+- Repositorio GitHub de skills: https://github.com/onescience-ai/oneskills
+- Repositorio Gitee de OneScience: https://gitee.com/onescience-ai/onescience
+- Repositorio Gitee de skills: https://gitee.com/onescience-ai/oneskills
+- Entorno online OneCode: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home

@@ -2,56 +2,56 @@
 
 ## Resumen
 
-nativ-vision-droid es un adaptador LoRA sobre Qwen3.5-4B desarrollado por Yoav Pinto que funciona como modelo de decisión visión-lenguaje (VLD) para detectar el éxito de tareas de manipulación robótica. Dado un intento de robot (secuencia de fotogramas de una o varias cámaras) y una instrucción en lenguaje natural, devuelve una probabilidad calibrada de que la tarea se haya completado, en un único pase forward sin generación de texto.
+nativ-vision-droid es un adaptador LoRA sobre Qwen3.5-4B desarrollado por Yoav Pinto que funciona como modelo de decisión visión-lenguaje (VLD) para detectar el éxito de tareas de manipulación robótica. Dado un conjunto de fotogramas de vídeo de un intento de robot y una instrucción en lenguaje natural, devuelve una probabilidad calibrada de que la tarea se haya completado correctamente. Resuelve el problema de puntuar rollouts de políticas robóticas sin revisión humana de cada vídeo, y sirve como reward model para filtrar conjuntos de datos o evaluar benchmarks.
 
-El modelo resuelve el problema de puntuar rollouts de políticas robóticas sin revisión manual de vídeo: permite filtrar datasets de robots, evaluar benchmarks y detectar fallos de manipulación de forma automática. Con 4B parámetros, se sitúa cerca de un juez de 27B en generalización a robots no vistos (AUC 0,911 frente a 0,943 en RBM-1M-OOD) y por delante de Robometer-4B (0,852).
+El modelo tiene 4.000 millones de parámetros y una única pasada hacia delante produce la predicción. Está especializado en configuraciones DROID Franka y es hermano de nativ-vision, del mismo autor, que resulta más adecuado para otros robots. Su relevancia actual radica en que iguala o supera a modelos de 27B en detección de éxito fuera de distribución (AUC 0,911 en RBM-1M-OOD) con un coste computacional muy inferior: unos 9 GB de VRAM y 0,19 segundos por intento en una H100.
 
-Es relevante ahora porque la evaluación de políticas generalistas en el mundo real es un cuello de botella: RoboArena y trabajos como FailBench o RoboReward muestran la necesidad de jueces fiables y baratos. Este adaptador está especializado en configuraciones Franka de DROID, con un hermano (nativ-vision) más general para otros robots.
+La ventana de contexto y el número de tokens de entrenamiento no están disponibles en la información proporcionada. La licencia es Apache 2.0 y el modelo solo declara soporte para inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3.5-4B) con adaptador LoRA; cabeza de decisión para probabilidad de éxito |
-| Parametros totales | 4B (modelo base) + adaptador LoRA (tamaño del repo: 0,1 GB) |
+| Arquitectura | Transformer (Qwen3.5-4B) con adaptador LoRA; modelo de decisión visión-lenguaje |
+| Parametros totales | 4B (modelo base Qwen3.5-4B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantización no documentada) |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache 2.0 |
+| Tipos de cuantizacion | no disponible (pesos del adaptador en safetensors; el modelo base admite las cuantizaciones habituales de Qwen3.5-4B) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA (PEFT) montado sobre Qwen3.5-4B, un transformer decoder-only de 4B parámetros. La entrada combina fotogramas de vídeo (PIL images en orden temporal, con muestreo de 8 fotogramas por cámara, admitiendo una o varias cámaras como exterior y muñeca) y la instrucción textual de la tarea. La salida no es texto generado, sino una probabilidad calibrada de éxito obtenida en un único pase forward, lo que elimina la latencia de decodificación.
+El modelo es un adaptador LoRA (librería PEFT) montado sobre el modelo base Qwen3.5-4B, un transformer de 4.000 millones de parámetros. La tarea se formula como una decisión visión-lenguaje: el modelo recibe imágenes PIL en orden temporal (muestrea 8 fotogramas por cámara) junto con la instrucción de la tarea y emite una probabilidad calibrada de éxito. Admite una o dos cámaras (por ejemplo, exterior y muñeca) y una API de lote (`batch`) para procesar muchos intentos.
 
-El entrenamiento usó aproximadamente 4.700 intentos etiquetados: rollouts reales de robots con etiquetas humanas de éxito, demostraciones de robot y negativos difíciles (intentos cortados antes del final y vídeos exitosos emparejados con una tarea que no realizaban). Los datos provienen de RoboArena (MIT), demostraciones de RoboReward extraídas de Open X-Embodiment (CC BY 4.0) e instrucciones desajustadas generadas por Gemma-4-31B (Apache 2.0). La calibración se realizó sobre 300 episodios reservados de RoboArena, sin usar ningún episodio de test en entrenamiento.
+El entrenamiento se realizó sobre aproximadamente 4.700 intentos etiquetados: rollouts reales de robots con etiquetas humanas de éxito, demostraciones de robot y negativos difíciles (intentos truncados antes del final y vídeos exitosos emparejados con una tarea que no realizaron). Los datos provienen de RoboArena (MIT), demostraciones RoboReward de Open X-Embodiment (CC BY 4.0) e instrucciones no coincidentes generadas por Gemma-4-31B (Apache 2.0). La calibración se hizo sobre 300 episodios reservados de RoboArena, y ningún episodio de test se usó en entrenamiento. No se detalla el número de tokens de entrenamiento ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Detección de éxito de tareas robóticas: devuelve la probabilidad calibrada de que un intento haya completado la instrucción dada.
-- Entrada multivista: acepta una cámara o varias (por ejemplo, exterior y muñeca) con 8 fotogramas muestreados por cámara.
-- Verificación de instrucción: comprueba que el vídeo corresponde a la tarea solicitada, no solo que la escena parezca correcta (98,7 % de acierto en vídeos exitosos con instrucción incorrecta).
+- Detección de éxito de tareas robóticas: devuelve una probabilidad calibrada (umbral por defecto 0,5) de que un intento haya completado la instrucción.
+- Verificación de la instrucción: distingue si el vídeo corresponde a la tarea solicitada, no solo si la escena parece correcta (98,7 % de acierto en vídeos exitosos con instrucción errónea).
+- Entrada multicámara: acepta una cámara o un diccionario de cámaras (exterior y muñeca).
 - Procesamiento por lotes: método `batch` para puntuar muchos intentos de forma eficiente.
-- Generalización a robots no vistos: AUC 0,911 en seis configuraciones fuera del entrenamiento (MIT Franka, USC Franka, Koch, Trossen, xArm, SO-101).
-- Sin generación de texto: inferencia de un solo pase, unos 0,5 segundos por intento en una A40.
-- No soporta tool calling, agentes ni otras capacidades generales de lenguaje más allá de la decisión de éxito.
+- Generalización a robots no vistos: AUC 0,91 en seis configuraciones fuera del entrenamiento.
+- Uso como reward model: puntuación de rollouts de políticas y filtrado de conjuntos de datos.
+- Capacidades multilingües: solo inglés declarado.
 
 ## Casos de uso
 
-- Puntuación automática de rollouts de políticas: dado un lote de intentos grabados, el modelo devuelve la probabilidad de éxito de cada uno, permitiendo evaluar políticas sin revisar cada vídeo manualmente.
-- Filtrado de datasets de robótica: descartar episodios fallidos o mal etiquetados antes de entrenar una política, usando el umbral 0,5 como criterio por defecto.
-- Evaluación de benchmarks en el mundo real: sustituir o complementar la revisión humana en evaluaciones distribuidas tipo RoboArena, con latencia de medio segundo por intento en una A40.
-- Detección de fallos en producción: monitorizar ejecuciones de un robot Franka DROID y marcar intentos con probabilidad baja para intervención o reintento.
-- Validación de instrucciones en pipelines de datos: detectar vídeos exitosos emparejados con la tarea equivocada (98,7 % de acierto) para limpiar anotaciones.
-- Control de calidad en demostraciones: verificar que las demostraciones recogidas para imitación corresponden realmente a la tarea indicada antes de incorporarlas al conjunto de entrenamiento.
-- Investigación en recompensas aprendidas: usar la probabilidad calibrada como señal de recompensa o como juez de comparación entre políticas en experimentos de manipulación.
+- Puntuación automática de rollouts de políticas: el modelo evalúa cada intento con una sola pasada y devuelve una probabilidad, lo que permite medir tasas de éxito sin revisión manual de vídeos, aprovechando su throughput de hasta 10 intentos por segundo en lotes de 8.
+- Filtrado de conjuntos de datos de robótica: al procesar aproximadamente 36.000 intentos por hora en una H100, se puede etiquetar y depurar grandes volúmenes de demostraciones, descartando episodios fallidos o truncados.
+- Evaluación de benchmarks de manipulación: integrado en pipelines de evaluación para juzgar automáticamente si una política generalista completó la tarea en configuraciones DROID Franka.
+- Detección de fallos en producción: como verificador en bucle, comprueba si una ejecución del robot tuvo éxito y dispara reintentos o alertas cuando la probabilidad cae por debajo de 0,5.
+- Entrenamiento de reward models y RL: proporciona señales de recompensa densas y calibradas para ajustar políticas de manipulación sin anotación humana por episodio.
+- Auditoría de instrucciones: detecta desajustes entre la tarea solicitada y el comportamiento observado, útil para validar que un robot ejecuta la orden correcta y no solo una tarea plausible.
+- Control de calidad en investigación: comparación reproducible de políticas sobre los mismos episodios con una métrica única (AUC y balanced accuracy).
 
 ## Benchmarks y rendimiento
 
-RBM-1M-OOD: 395 rollouts reales sobre seis robots fuera de los datos de entrenamiento. Todos los modelos fueron ejecutados por los autores sobre los mismos episodios.
+Resultados en RBM-1M-OOD (395 rollouts reales en seis robots fuera del entrenamiento; todos los modelos ejecutados por el autor sobre los mismos episodios):
 
-| Modelo | Tamaño | AUC | Precisión balanceada |
+| Modelo | Tamano | AUC | Balanced accuracy |
 |---|---|---|---|
 | RoboJev-27B | 27B | 0,943 | 0,867 |
 | nativ-vision-droid | 4B | 0,911 | 0,833 |
@@ -59,44 +59,51 @@ RBM-1M-OOD: 395 rollouts reales sobre seis robots fuera de los datos de entrenam
 | Robometer-4B | 4B | 0,852 | 0,762 |
 | Qwen3.5-4B (base) | 4B | 0,847 | no disponible |
 
-Precisión balanceada en otros benchmarks:
+Otros benchmarks (balanced accuracy):
 
 | Benchmark | nativ-vision | nativ-vision-droid | Qwen3.5-4B (base) |
 |---|---|---|---|
 | RoboArena, rollouts DROID Franka reservados (299) | 0,879 | 0,906 | 0,861 |
-| RoboRewardBench, split de test público (2.831; 4 fotogramas) | 0,829 | 0,812 | 0,759 |
-| Instrucción incorrecta: vídeos exitosos con tarea desajustada (234; exactitud) | 0,987 | 0,987 | 0,927 |
+| RoboRewardBench, split público de test (2.831; 4 fotogramas) | 0,829 | 0,812 | 0,759 |
+| Instrucción errónea: vídeos exitosos con tarea no coincidente (234; accuracy) | 0,987 | 0,987 | 0,927 |
+
+Velocidad en una H100 (8 fotogramas por cámara):
+
+| Modo | Una cámara | Dos cámaras (exterior + muñeca) |
+|---|---|---|
+| Un intento a la vez | 0,19 s por intento | 0,30 s por intento |
+| En lotes de 8 | 10 intentos por segundo (~36.000 por hora) | 3,8 intentos por segundo |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de un modelo de 4B en precisión completa se sitúa en el rango de 8-10 GB, y menos con cuantización, aunque el autor no publica cifras.
-- GPU recomendadas: el autor reporta unos 0,5 segundos por intento en una NVIDIA A40; también se ha probado en otras GPU (las puntuaciones pueden variar unas milésimas según el tipo de GPU).
-- GPU de consumo: no confirmado por el autor; un modelo de 4B es plausible en GPUs consumer de gama alta, pero no hay datos publicados.
-- Despliegue: carga mediante `transformers` 5.19.0, `peft` 0.21.1, `torch` 2.9.1 y `torchvision` 0.24.1, con el script `nativ_vision.py` descargado desde el Hub. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: aproximadamente 0,5 segundos por intento en una A40; se recomienda cuDNN 9.15 o superior (`nvidia-cudnn-cu12==9.15.1.9`) si la inferencia es lenta.
+- VRAM estimada: aproximadamente 9 GB de memoria GPU para inferencia en la configuración probada.
+- GPU recomendadas: H100 para el rendimiento reportado; cualquier GPU con al menos 9-10 GB de VRAM debería poder ejecutar el modelo en precisión completa del adaptador.
+- GPU de consumo: cabe en tarjetas con 12 GB o más (por ejemplo, RTX 3060 de 12 GB, RTX 4070, RTX 4080, RTX 4090); con 8 GB sería necesario cuantizar el modelo base.
+- Despliegue: la model card usa transformers 5.19.0, accelerate y PEFT 0.21.1 con un script propio (`nativ_vision.py`); no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: 0,19 s por intento (una cámara) y 0,30 s (dos cámaras) en H100; 10 intentos por segundo en lotes de 8. Los resultados pueden variar unas milésimas según el tipo de GPU.
+- Dependencias: torch 2.9.1, torchvision 0.24.1; se recomienda cuDNN 9.15 o superior si la inferencia resulta lenta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | AUC en RBM-1M-OOD | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | AUC (RBM-1M-OOD) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| nativ-vision-droid | 4B | no disponible | 0,911 | Apache 2.0 | Hugging Face (adaptador LoRA) |
-| nativ-vision | 4B | no disponible | 0,907 | no disponible | Hugging Face |
-| Robometer-4B | 4B | no disponible | 0,852 | no disponible | no disponible |
-| RoboJev-27B | 27B | no disponible | 0,943 | no disponible | no disponible |
+| nativ-vision-droid | 4B | no disponible | 0,911 | Apache 2.0 | Hugging Face |
+| nativ-vision | 4B | no disponible | 0,907 | Apache 2.0 | Hugging Face (mismo autor) |
+| Robometer-4B | 4B | no disponible | 0,852 | no disponible | Hugging Face |
+| RoboJev-27B | 27B | no disponible | 0,943 | no disponible | Hugging Face |
 
-nativ-vision-droid es la mejor opción de 4B en el benchmark publicado y se acerca a un juez de 27B con una séptima parte de los parámetros. Frente a nativ-vision, es más fuerte en configuraciones Franka DROID (0,906 frente a 0,879 en RoboArena) pero algo peor en RoboRewardBench (0,812 frente a 0,829); el autor recomienda nativ-vision para otros robots.
+nativ-vision-droid supera a Robometer-4B en AUC fuera de distribución (+0,059) y se queda a 0,032 de RoboJev-27B con casi siete veces menos parámetros. Frente a su hermano nativ-vision, es superior en configuraciones DROID Franka (0,906 frente a 0,879 en RoboArena) pero ligeramente inferior en RoboRewardBench (0,812 frente a 0,829).
 
 ## Limitaciones y advertencias
 
-- Especialización: está optimizado para configuraciones Franka de DROID; para otros robots el autor recomienda usar nativ-vision.
-- Solo inglés: las instrucciones deben estar en inglés.
-- Idiomas y contexto: no se documenta la longitud de contexto ni el comportamiento con instrucciones largas o ambiguas.
-- Dependencia de la calibración: la probabilidad está calibrada sobre RoboArena; en dominios muy distintos la calibración puede degradarse, aunque el umbral 0,5 se propone como valor por defecto.
-- Sensibilidad a versiones: las puntuaciones pueden variar unas milésimas según el tipo de GPU, y el autor fija versiones concretas de torch, transformers, peft y cuDNN.
-- Riesgo de falsos positivos y negativos: aunque la precisión balanceada es alta, no es perfecta (0,833 en RBM-1M-OOD); no debe usarse como única señal en decisiones críticas sin revisión humana.
-- Datos de entrenamiento limitados: unos 4.700 intentos, lo que puede limitar la cobertura de tareas y objetos poco representados.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las licencias del modelo base Qwen3.5-4B y de los datos derivados de Open X-Embodiment (CC BY 4.0).
-- Sin soporte documentado para cuantización, vLLM u otros motores de inferencia de alto rendimiento.
+- Especialización limitada: es más fuerte en configuraciones DROID Franka; para otros robots el autor recomienda usar nativ-vision.
+- Solo inglés: la instrucción debe darse en inglés; no se declara soporte multilingüe.
+- Riesgo de alucinación: como modelo de decisión, puede asignar alta probabilidad a intentos fallidos o baja a intentos correctos; la calibración se validó sobre RoboArena y puede degradarse en dominios muy distintos.
+- Datos de entrenamiento acotados: aproximadamente 4.700 intentos, con posible sesgo hacia los tipos de tarea y robots presentes en RoboArena y Open X-Embodiment.
+- Dependencia de versiones: la model card especifica versiones concretas de torch, torchvision, transformers y PEFT; otras combinaciones pueden alterar los resultados.
+- Sensibilidad al muestreo: el modelo muestrea 8 fotogramas por cámara; secuencias mal ordenadas o con muy pocos fotogramas pueden afectar a la predicción.
+- Uso comercial: la licencia Apache 2.0 lo permite, pero el modelo base Qwen3.5-4B tiene sus propios términos que deben respetarse.
+- Sin datos de sesgo demográfico ni de robustez ante condiciones de iluminación o cámaras muy distintas a las de entrenamiento.
 
 ## Enlaces
 

@@ -2,97 +2,100 @@
 
 ## Resumen
 
-Gemma-4-E4B-it-GLQ-3.5bpw-mix3-8 es una cuantización de alta eficiencia del modelo multimodal Gemma 4 E4B de Google, realizada por el usuario xv0y5ncu mediante el método GLQ (Golay–Leech Quantization). El modelo base, google/gemma-4-E4B-it, es un modelo de lenguaje y visión de 4,4 mil millones de parámetros con ventana de contexto de hasta 256K tokens y modo de pensamiento (thinking mode), diseñado por Google DeepMind para ejecutarse en hardware de consumo.
+Gemma-4-E4B-it-GLQ-3.5bpw-mix3-8 es una cuantización de precisión mixta del modelo multimodal google/gemma-4-E4B-it, publicada por el usuario xv0y5ncu. Se trata de un derivado que reduce el peso del modelo original (3.376 millones de parámetros en safetensors) a una media ponderada de 3,5 bits por peso (bpw), con asignación variable entre 3 y 8 bpw según la sensibilidad de cada capa. El resultado ocupa 6,8 GB en el repositorio, lo que lo hace apto para GPUs de consumo.
 
-Esta variante comprime los pesos a una media ponderada de 3,5 bits por parámetro, con precisión mixta de 3 a 8 bits asignada según la sensibilidad de cada capa. El resultado son 3.376.040.522 parámetros totales en formato safetensors, con un peso de repositorio de 6,8 GB y una licencia Apache 2.0. Su relevancia radica en que, según los benchmarks publicados por el autor, supera en unos 9 puntos porcentuales de precisión a otras cuantizaciones del mismo rango de bits (GGUF Q3_K_S y UD-IQ3_XXS) en MMLU-Pro, a pesar de tener una tasa de bits menor.
+La innovación principal es el método GLQ (Golay–Leech Quantization), que combina un codebook basado en el retículo E8 de 65.536 entradas, una transformada de Hadamard aleatoria (RHT) y redondeo óptimo LDLQ, con un codebook residual de segunda etapa (RVQ). Las capas más sensibles (k_proj, o_proj, per_layer_input_gate) reciben más bits, mientras que las capas MLP mayoritarias (gate_proj, up_proj, down_proj) se comprimen a 3 bpw.
+
+El modelo conserva la naturaleza multimodal image-text-to-text del base y su licencia Apache 2.0, pero está pensado para despliegue eficiente en entornos con VRAM limitada. Es relevante ahora porque demuestra que una cuantización bien diseñada a 3,5 bpw supera a las cuantizaciones GGUF de 3 bits en aproximadamente 9 puntos porcentuales de precisión en mmlu_pro, con un coste de calidad de solo el 15% respecto al bf16.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (texto-imagen a texto), base Gemma 4 E4B |
-| Parámetros totales | 3.376.040.522 (pesos cuantizados, safetensors) |
-| Parámetros activos | no aplicable (modelo denso) |
-| Longitud de contexto | hasta 256.000 tokens (heredada del modelo base) |
-| Tipos de cuantización | GLQ 3,5 bpw media ponderada, precisión mixta 3-8 bpw (E8 lattice + RHT + LDLQ + RVQ) |
-| Idiomas soportados | inglés (declarado en la model card; el base Gemma 4 soporta más de 140 idiomas) |
+| Arquitectura | Transformer multimodal (image-text-to-text), base Gemma 4 |
+| Parámetros totales | 3.376.040.522 |
+| Parámetros activos | no disponible (no se especifica si es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | GLQ mixta 3–8 bpw (media ponderada 3,5 bpw); PLE embedding a 4 bpw; embed_tokens, lm_head y norms en bf16 |
+| Idiomas soportados | en (inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (con integración GLQ para transformers y vLLM) |
+| Formato de pesos | safetensors (integración transformers y vLLM) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 4,4B parámetros con entrada multimodal (imagen y texto) y salida de texto, perteneciente a la familia Gemma 4 de Google. La model card de Google indica que Gemma 4 incluye arquitecturas densas y de mezcla de expertos, con los tamaños E2B, E4B, 12B, 26B A4B y 31B; E4B corresponde a la variante densa de 4B. El modelo base incorpora un modo de pensamiento (thinking mode) que se activa mediante `enable_thinking=true`.
+El modelo base es google/gemma-4-E4B-it, un transformer multimodal de la familia Gemma 4 de Google, orientado a tareas image-text-to-text. Esta ficha corresponde exclusivamente al proceso de cuantización, no al entrenamiento del modelo original. La cuantización GLQ se aplica sobre los pesos del base sin reentrenamiento: se calibra con 128 muestras de 2.048 tokens procedentes de C4 y se asigna precisión por capa mediante un asignador greedy de ganancia marginal sobre pérdidas proxy perfiladas entre 3 y 8 bpw.
 
-Esta cuantización no altera la arquitectura, solo los pesos. El método GLQ utiliza un codebook de retícula E8 con 65.536 entradas, transformada de Hadamard aleatoria (RHT) y redondeo óptimo LDLQ, más una segunda etapa de cuantización residual (RVQ) con un codebook de 256 entradas. La asignación de bits se realizó mediante un asignador greedy basado en pérdidas proxy por capa, calibrado con 128 muestras de 2048 tokens del dataset C4. Las capas más sensibles (`k_proj`, `o_proj`, `per_layer_input_gate`) reciben de 6 a 8 bits, mientras que la mayoría de las capas MLP (`gate_proj`, `up_proj`, `down_proj`) se cuantizan a 3 bits. La relación señal-ruido de cuantización (SQNR) media es de 21,77 dB. El proceso de cuantización completo tardó unos 8 minutos en una RTX PRO 6000 Blackwell de 96 GB.
+El método técnico combina un codebook E8 de 65.536 entradas con RHT y redondeo LDLQ, más un codebook residual de 256 entradas para cuantización vectorial residual (RVQ). El resultado es un SQNR medio de 21,77 dB. De los 3.945.267.200 pesos cuantizados, el 74,6% queda a 3 bpw (113 subcapas, principalmente MLP), el 13,3% a 4 bpw, el 5,1% a 5 bpw, el 2,8% a 6 bpw, el 3,1% a 7 bpw y el 1,1% a 8 bpw (las capas más sensibles: k_proj y per_layer_*). El proceso completo de perfilado, asignación y cuantización tardó aproximadamente 8 minutos en una NVIDIA RTX PRO 6000 Blackwell de 96 GB.
 
 ## Capacidades
 
-- Generación de texto multimodal: acepta imágenes y texto como entrada y genera texto, heredado del modelo base Gemma 4 E4B.
-- Modo de pensamiento (thinking mode): el modelo base incluye un modo de razonamiento explícito que puede activarse; los benchmarks de esta cuantización se generaron con `enable_thinking=true`.
-- Razonamiento y comprensión de lenguaje: evaluado en MMLU-Pro, muestra una degradación moderada frente al bf16 (84,8% de la precisión del original).
-- Capacidades multilingües del modelo base: el Gemma 4 original soporta más de 140 idiomas, aunque esta cuantización solo declara inglés en su model card.
-- Despliegue en producción: compatible con vLLM mediante la integración GLQ (`--quantization glq`) y con transformers a través de `glq.hf_integration`.
-- Cuantización de alta densidad: con 3,5 bpw media, los pesos ocupan aproximadamente 1,7 GB, lo que permite ejecutar el modelo en GPUs de consumo.
+- Generación de texto conversacional en inglés, heredada del modelo base instruct.
+- Procesamiento de imagen y texto combinados (pipeline image-text-to-text).
+- Modo de razonamiento extendido, activable mediante el parámetro enable_thinking en la generación.
+- No se documenta soporte explícito de tool calling o function calling en la información disponible.
+- No se documenta soporte explícito de agentes o razonamiento multi-paso en la información disponible.
+- Capacidad multilingüe limitada al inglés según la etiqueta de idioma del repositorio.
+- Capacidades de código y matemáticas: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente de programación local: con 3,5 bpw y unos 1,7 GB de pesos, el modelo cabe en una GPU consumer de 8 GB, lo que permite un copiloto de código privado y sin conexión con razonamiento activable.
-- Análisis de imágenes en el borde: al ser multimodal, puede describir o responder preguntas sobre capturas de pantalla, fotos o diagramas directamente en el dispositivo, sin enviar datos a la nube.
-- Chat de atención al cliente con contexto largo: los 256K tokens de contexto permiten mantener conversaciones extensas con historial completo, adecuado para sistemas de soporte que requieren memoria de la interacción.
-- Servidor de inferencia con vLLM: al ser compatible con el backend de vLLM, puede desplegarse como endpoint de OpenAI-compatible para aplicaciones que consumen modelos de texto e imagen.
-- Investigación de cuantización: la descomposición de bits por capa (tabla de asignación publicada) lo convierte en una referencia para estudiar el impacto de la precisión mixta en modelos multimodales.
-- Prototipado de agentes con tool calling: aunque no se documenta explícitamente en la model card, el base Gemma 4 soporta generación de texto y razonamiento, por lo que puede integrarse en flujos de agente con herramientas mediante el modo de pensamiento.
+- Despliegue en GPU de consumo: con 6,8 GB de pesos, el modelo cabe en tarjetas de 12–16 GB de VRAM, lo que permite ejecutar un modelo multimodal de 3.376 millones de parámetros en estaciones de trabajo locales sin GPU de datacenter.
+- Prototipado de aplicaciones visión-lenguaje: útil para construir demos de descripción de imágenes, respuesta a preguntas sobre documentos escaneados o interfaces conversacionales con entrada visual, aprovechando el pipeline image-text-to-text.
+- Evaluación comparativa de técnicas de cuantización: sirve como referencia práctica para investigadores que quieran medir la degradación de un modelo multimodal a 3,5 bpw frente a bf16 y frente a GGUF Q3.
+- Servicio de inferencia con vLLM: el autor documenta el comando `vllm serve ... --quantization glq`, lo que permite montar un endpoint compatible con la API de OpenAI para pruebas de latencia y throughput en producción.
+- Razonamiento con modo thinking en entornos con recursos limitados: permite activar generación con cadena de razonamiento sin necesidad de GPU de 80 GB, a costa de una caída de precisión de en torno al 15% respecto al bf16 en mmlu_pro.
+- Investigación sobre asignación de bits por capa: el resumen de asignación (3 bpw para MLP, 8 bpw para k_proj y per_layer_*) es un caso de estudio reproducible para quienes diseñen esquemas de precisión mixta.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados de MMLU-Pro (muestra del 2%, n=247) con `enable_thinking=true`, comparando la cuantización con otras variantes:
+Resultados en mmlu_pro con muestreo del 2% (n = 247), generación con enable_thinking=true:
 
-| Variante | bpw (media ponderada) | Precisión | Error estándar | Motor | vs bf16 |
+| Variante | bpw (ponderado) | Precisión | Error estándar | Motor | Respecto a bf16 |
 |---|---|---|---|---|---|
 | bf16 | 16,0 | 0,6640 | 0,0289 | vLLM | 100% |
-| GLQ 3,5 mix 3-8 (este modelo) | 3,50 | 0,5628 | 0,0310 | vLLM | 84,8% |
+| GLQ 3.5 mix 3–8 (este modelo) | 3,50 | 0,5628 | 0,0310 | vLLM | 84,8% |
 | GGUF Q3_K_S | 3,89 | 0,4696 | 0,0300 | llama.cpp | 70,7% |
 | GGUF UD-IQ3_XXS (calibrado) | 3,75 | 0,4818 | 0,0295 | llama.cpp | 72,6% |
-| GLQ uniforme 3,0 | 3,00 | 0,4413 | 0,0311 | vLLM | 66,5% |
+| GLQ uniforme 3.0 | 3,00 | 0,4413 | 0,0311 | vLLM | 66,5% |
 
-El modelo supera en unos 9 puntos porcentuales a las alternativas GGUF de su clase con un menor consumo de bits. No se han publicado resultados adicionales (HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado otros resultados de benchmarks (MMLU completo, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Peso de los pesos cuantizados: aproximadamente 1,7 GB (3.945.267.200 pesos × 3,5 bits), más overhead de activaciones y cache KV.
-- El modelo base Gemma 4 E4B requiere un mínimo de 8 GB de VRAM según la documentación de gemma4.dev; esta cuantización, al reducir el peso, debería caber en GPUs consumer de 8 GB como la RTX 4060 o superiores.
-- GPU recomendadas: RTX 4060/4070/4080/4090, RTX PRO 6000 Blackwell (usada para la cuantización), A100/H100 para despliegue en servidor.
-- Opciones de despliegue: vLLM (con `--quantization glq`), transformers con la integración `glq.hf_integration`, y potencialmente llama.cpp no está soportado (los GGUFs comparados son de otras herramientas).
-- Latencia y throughput: no disponible en la información proporcionada.
-- Requisito de software: se debe pinzar `transformers` entre 5.13.1 y 5.15 (5.15.0 rompe la carga del modelo por un cambio en la config de gemma-4); verificado con 5.14.1 y vLLM 0.27.1.
+- VRAM estimada para inferencia: aproximadamente 6,8 GB solo de pesos; con overhead de activaciones y caché KV, se recomienda un mínimo de 10–12 GB de VRAM.
+- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell (usada para la cuantización), A100, H100 para producción; RTX 4090 y RTX 4080 para uso local.
+- Cabe en GPU de consumo: sí, en tarjetas de 12 GB o más (RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090).
+- Opciones de despliegue: vLLM con `--quantization glq` (requiere `pip install glq`), transformers con `glq.hf_integration` y `transformers>=5.13.1,<5.15`. No se documenta soporte en llama.cpp, Ollama ni TGI.
+- Advertencia de versión: transformers 5.15.0 rompe la carga de gemma-4 (config por capa); se debe fijar la versión por debajo de 5.15. Verificado con 5.14.1 y vLLM 0.27.1.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | bpw | Precisión (MMLU-Pro) | Contexto | Licencia | Formato |
+| Modelo | Parámetros | bpw | mmlu_pro (2%) | Licencia | Formato |
 |---|---|---|---|---|---|
-| Gemma 4 E4B bf16 (base) | 16,0 | 0,6640 | 256K | Apache 2.0 | safetensors bf16 |
-| Gemma-4-E4B-it-GLQ-3.5bpw-mix3-8 (este) | 3,50 | 0,5628 | 256K | Apache 2.0 | safetensors GLQ |
-| GGUF Q3_K_S del mismo modelo | 3,89 | 0,4696 | 256K | Apache 2.0 | GGUF |
-| GGUF UD-IQ3_XXS del mismo modelo | 3,75 | 0,4818 | 256K | Apache 2.0 | GGUF |
+| GLQ 3.5 mix 3–8 (este) | 3.376 M | 3,50 | 0,5628 | Apache 2.0 | safetensors |
+| GGUF Q3_K_S del mismo base | 3.376 M | 3,89 | 0,4696 | Apache 2.0 | GGUF |
+| GGUF UD-IQ3_XXS del mismo base | 3.376 M | 3,75 | 0,4818 | Apache 2.0 | GGUF |
+| GLQ uniforme 3.0 del mismo base | 3.376 M | 3,00 | 0,4413 | Apache 2.0 | safetensors |
+| google/gemma-4-E4B-it (bf16) | 3.376 M | 16,0 | 0,6640 | Apache 2.0 | safetensors |
 
-La comparativa muestra que la cuantización GLQ supera a las alternativas GGUF del mismo rango de bits, aunque no se dispone de datos de otros modelos de la misma categoría (p.ej., Llama 3.2 3B o Qwen 2.5 4B) en la información disponible.
+No se dispone de comparación con modelos de otros fabricantes de tamaño similar en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgo y alucinación: como el modelo base Gemma 4, puede generar contenido inexacto o sesgado; la cuantización añade una degradación de precisión del 15,2% frente al bf16 en MMLU-Pro.
-- Riesgo de alucinación en tareas de razonamiento: el modo de pensamiento activado puede producir cadenas de razonamiento incorrectas que el usuario debe verificar.
-- Idioma: la model card declara únicamente inglés; aunque el base soporta 140+ idiomas, no se garantiza el rendimiento en otros idiomas en esta cuantización.
-- Compatibilidad de versiones: exige fijar `transformers` entre 5.13.1 y 5.15; versiones superiores rompen la carga del modelo (problema del base, no específico de GLQ).
-- Sin soporte llama.cpp: la integración GLQ solo funciona con transformers y vLLM; no se puede usar con llama.cpp ni Ollama.
-- Uso comercial: la licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los términos de la licencia de Gemma 4 en https://ai.google.dev/gemma/docs/gemma_4_license.
-- Rendimiento de producción: no se han publicado datos de latencia, throughput ni pruebas de estrés en producción.
+- Pérdida de calidad medible: 0,5628 frente a 0,6640 en mmlu_pro (aproximadamente 15% de degradación respecto al bf16).
+- Solo inglés: la etiqueta de idioma del repositorio es únicamente en; no se garantiza comportamiento correcto en castellano u otros idiomas.
+- Dependencia de versiones concretas: transformers 5.15.0 rompe la carga del modelo; es obligatorio fijar la versión por debajo de 5.15.
+- Ecosistema limitado: no hay soporte documentado en llama.cpp, Ollama ni TGI; el despliegue requiere el paquete glq y vLLM o transformers.
+- Riesgo de alucinación: no cuantificado en la información disponible; se hereda el del modelo base, sin evaluación específica tras la cuantización.
+- Sesgos conocidos: no documentados en la información proporcionada.
+- Licencia: Apache 2.0, permite uso comercial, pero conviene revisar la licencia de Gemma 4 enlazada por el autor para confirmar condiciones adicionales del modelo base.
+- Contexto máximo: no especificado, lo que impide planificar aplicaciones con ventanas largas sin verificación previa.
+- Repositorio con pocas descargas (23) y sin likes: no hay validación comunitaria amplia de su comportamiento en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/xv0y5ncu/Gemma-4-E4B-it-GLQ-3.5bpw-mix3-8
-- Modelo base de Google: https://huggingface.co/google/gemma-4-E4B
-- Página oficial de Gemma 4: https://deepmind.google/models/gemma/gemma-4/
-- Documentación de Gemma 4 E4B: https://gemma4.dev/models/gemma-4-e4b
-- Model card de Gemma 4 (Google AI): https://ai.google.dev/gemma/docs/core/model_card_4
-- Herramienta GLQ en GitHub: https://github.com/cnygaard/glq
-- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Hugging Face: https://huggingface.co/xv0y5ncu/Gemma-4-E4B-it-GLQ-3.5bpw-mix3-8
+- Modelo base: https://huggingface.co/google/gemma-4-E4B-it
+- Repositorio GLQ: https://github.com/cnygaard/glq
+- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

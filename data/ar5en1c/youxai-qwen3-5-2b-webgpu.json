@@ -5,7 +5,7 @@
   "author": "Ar5en1c",
   "url": "https://huggingface.co/Ar5en1c/YouxAI-Qwen3.5-2B-WebGPU",
   "created_at": "2026-12-08T01:07:51.000Z",
-  "updated_at": "2026-12-08T16:33:14.000Z",
+  "updated_at": "2026-12-09T16:30:31.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -16,7 +16,9 @@
     "qwen3_5",
     "webgpu",
     "wgsl",
+    "browser-llm",
     "speculative-decoding",
+    "mtp",
     "gated-deltanet",
     "gptq",
     "4-bit",
@@ -29,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 44,
+  "downloads_30d": 97,
   "trending_score": 0,
   "parameters": 297644928,
   "parameters_human": "297.6M",
@@ -46,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "YouxAI-Labs/Qwen3.5-2B-MTP-WebGPU",
+  "renamed_at": "2026-12-10T02:32:12.451Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,79 +2,78 @@
 
 ## Resumen
 
-`microduck-roller-sprint-2m-roller-1` es una política de control robótico entrenada mediante aprendizaje por refuerzo para el robot cuadrúpedo de bajo coste microduck, desarrollado por Pollen Robotics. El modelo ha sido publicado por el usuario GinDuck y resuelve la tarea concreta de desplazamiento sobre ruedas (rollers): el robot rueda en línea recta y completa todas las ejecuciones. Se trata de una política perpetua, es decir, se ejecuta de forma continua hasta recibir una orden de parada, y se carga en una ranura de política del daemon del robot.
+microduck-roller-sprint-2m-roller-1 es una política de control robótico entrenada mediante aprendizaje por refuerzo para el robot cuadrúpedo de bajo coste microduck, desarrollado por Pollen Robotics. El modelo resuelve una tarea concreta de locomoción: desplazarse en línea recta sobre ruedas (rollers) de forma continua e indefinida. No es un modelo de lenguaje ni un modelo generativo de propósito general, sino un controlador neuronal que mapea observaciones de 61 dimensiones a 14 acciones de actuación a 50 Hz.
 
-El artefacto principal es un fichero `policy.onnx` con el normalizador de observaciones integrado, acompañado de un `manifest.json` que sigue el esquema 2 del manifiesto de políticas de microduck. El modelo opera a 50 Hz con un espacio de observación de 61 dimensiones y un espacio de acción de 14 dimensiones. Es relevante porque demuestra el flujo completo de entrenamiento y despliegue de políticas de RL en robótica de bajo coste usando el stack mjlab y la librería microduck, con instrucciones de reproducción verificables.
+El autor, GinDuck, lo publica como su primera incursión en políticas con ruedas y lo describe como una política "perpetua": una marcha que se ejecuta hasta que se le indique lo contrario, cargada en una ranura de política del daemon del robot. El artefacto se distribuye en formato ONNX con el normalizador de observaciones integrado en el propio fichero, de modo que el robot alimenta observaciones en bruto.
 
-La información publicada es muy escasa: el repositorio tiene 0 GB (probablemente solo contiene el ONNX y el manifiesto), no declara licencia ni idiomas, y no incluye resultados de benchmarks ni datos de arquitectura de red más allá del formato de exportación.
+Su relevancia es acotada pero clara: forma parte del ecosistema microduck-challenges y de la Microduck Arena, un entorno de competición donde distintas políticas compiten por tareas de locomoción. Es un ejemplo de pipeline completo de RL (entrenamiento con mjlab, exportación a ONNX, despliegue en hardware real) más que un modelo reutilizable fuera de ese contexto.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Política de aprendizaje por refuerzo exportada a ONNX (arquitectura de red no especificada) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (política de control, no modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible (se distribuye como ONNX) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | política neuronal para control robótico (red de política entrenada con RL; topología interna no disponible) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (observación de 61 dimensiones por paso) |
+| Tipos de cuantización | no disponible (se distribuye en ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no aplica (modelo de control, no de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | ONNX (`policy.onnx`) + `manifest.json` (esquema 2) |
+| Formato de pesos | ONNX (`policy.onnx`) más `manifest.json` con esquema 2 del manifiesto de políticas microduck |
 
 ## Arquitectura y entrenamiento
 
-La política se entrena con el framework mjlab (base `mjlab-microduck 0.1.0 @ 1efd853be`) sobre la tarea `Mjlab-RollerSprint2m-MicroDuck`, definida en el repositorio `pollen-robotics/microduck-challenges` (rama `main`, commit `dc73b9237`). El entrenamiento se ejecutó con 4096 entornos paralelos, un máximo de 3000 iteraciones del agente, semilla 1 y registro en TensorBoard, partiendo del checkpoint 2250. La fecha de inicio registrada es 2026-11-01T08:28:42Z.
+El modelo es una política de aprendizaje por refuerzo entrenada con la librería mjlab (entorno de simulación basado en MuJoCo) sobre la tarea `Mjlab-RollerSprint2m-MicroDuck`, definida en el repositorio microduck-challenges. La observación tiene 61 dimensiones, la acción 14 dimensiones y la frecuencia de control es de 50 Hz, sobre un robot equipado con ruedas (rollers). El checkpoint publicado corresponde a la iteración 2250 de un entrenamiento con semilla 1, partiendo de `mjlab-microduck 0.1.0` en el commit `1efd853be`.
 
-El modelo se distribuye como una política ONNX con el normalizador de observaciones embebido, de modo que el robot puede alimentar observaciones en bruto directamente. La interfaz es de 61 dimensiones de observación y 14 de acción a 50 Hz, y la política es perpetua: se ejecuta de forma continua hasta que se le indique lo contrario. El autor advierte que el entrenamiento no es bit-reproducible entre máquinas: repetir el mismo comando con la misma semilla produce una política comparable, no los mismos pesos.
+El entrenamiento se realizó con 4096 entornos en paralelo y hasta 3000 iteraciones del agente, con registro en TensorBoard y nombre de ejecución `roller-1`, sobre el commit `dc73b9237` del repositorio de retos. El autor advierte explícitamente que el proceso no es reproducible bit a bit: repetir el mismo comando con la misma semilla produce una política comparable, pero no idéntica. El normalizador de observaciones está integrado en el fichero ONNX, lo que simplifica el despliegue al eliminar pasos de preprocesado externos.
 
 ## Capacidades
 
-- Control locomotor de un robot cuadrúpedo microduck sobre ruedas (rollers).
-- Desplazamiento en línea recta con finalización fiable de todas las ejecuciones, según el autor.
-- Ejecución perpetua: la política corre de forma continua hasta recibir una orden de parada.
-- Integración con el daemon del robot mediante carga en una ranura de política (`robotctl policy load`).
-- Observaciones en bruto: el normalizador está integrado en el ONNX, sin preprocesado externo.
-- Interfaz de tiempo real a 50 Hz con 61 observaciones y 14 acciones.
-- No soporta tool calling, agentes, multilingüismo ni modalidades de texto, visión o audio: es una política de control motor.
+- Locomoción continua sobre ruedas: la política ejecuta una marcha perpetua que "rueda en línea recta y termina cada ejecución", según el autor.
+- Control a 50 Hz con 14 acciones sobre el robot microduck.
+- Consumo de observaciones en bruto (61 dimensiones) gracias al normalizador embebido en el ONNX.
+- Carga directa en una ranura de política del daemon mediante `robotctl policy load`.
+- Compatibilidad con el manifiesto de políticas microduck (esquema 2).
+- No soporta tool calling, agentes, razonamiento multi-paso, capacidades multilingües ni visión: es un controlador específico de tarea.
 
 ## Casos de uso
 
-- Locomoción básica sobre ruedas en el microduck: cargar la política en una ranura del daemon y dejar que el robot ruede en línea recta de forma continua, útil como comportamiento base o de referencia.
-- Validación del pipeline de entrenamiento: sirve como ejemplo reproducible del flujo mjlab + microduck-challenges para verificar que el entorno de simulación y el despliegue funcionan de extremo a extremo.
-- Pruebas de integración del daemon: al ser una política perpetua y estable, permite comprobar la carga de políticas, el manifiesto esquema 2 y la ejecución a 50 Hz sin depender de comportamientos complejos.
-- Base para experimentos de comparación: al estar documentados task_id, commit, checkpoint y semilla, se puede usar como referencia al entrenar variantes (por ejemplo, con otras semillas o hiperparámetros) y comparar el comportamiento resultante.
-- Demostraciones educativas de RL en robótica de bajo coste: el modelo ilustra cómo una política entrenada en simulación con 4096 entornos paralelos se exporta a ONNX y se ejecuta en hardware real.
-- Punto de partida para transferencia o ajuste: una política que rueda en línea recta puede servir como inicialización o comparación para tareas de locomoción más complejas sobre el mismo robot.
+- Desplazamiento recto sobre ruedas en el robot microduck: cargar la política en una ranura y dejar que el robot avance de forma continua hasta recibir una orden de parada. Es su función principal y la única documentada.
+- Competición en la Microduck Arena: la política puede inscribirse en los retos de la arena y compararse con otras políticas mediante las repeticiones 3D de QuackPack.
+- Base para experimentos de locomoción híbrida: sirve como punto de partida para entrenar variantes con giro, frenado o trayectorias curvas sobre el mismo entorno `Mjlab-RollerSprint2m`.
+- Validación de pipelines de RL a hardware: útil para equipos que quieran reproducir el flujo completo (entrenar en mjlab, exportar a ONNX, desplegar con robotctl) antes de abordar tareas más complejas.
+- Docencia y prototipado en robótica de bajo coste: al ser una política pequeña y con instrucciones de reproducción completas, permite demostrar RL aplicado a un cuadrúpedo económico.
+- Pruebas de integración del daemon microduck: sirve como política de referencia para verificar que la carga de manifiestos, el normalizador embebido y el bucle de control a 50 Hz funcionan correctamente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica cualitativamente que la política "rueda en línea recta y completa todas las ejecuciones", sin métricas numéricas de recompensa, tasa de éxito ni latencia.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas cuantitativas de recompensa, velocidad alcanzada, distancia recorrida ni comparación con otras políticas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamaño del repositorio es de 0.0 GB, lo que sugiere un modelo muy pequeño, pero no se publica el número de parámetros.
-- GPU recomendadas: no disponible. Al ejecutarse en el propio robot microduck, la inferencia se realiza en el hardware del robot, no en GPU de servidor.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el daemon de microduck mediante `robotctl policy load <slot> GinDuck/microduck-roller-sprint-2m-roller-1`; el artefacto es ONNX, por lo que en principio puede ejecutarse con cualquier runtime ONNX compatible, aunque no se documenta.
-- Latencia y throughput: la política opera a 50 Hz (periodo de 20 ms), pero no se publican mediciones de latencia real ni de throughput.
+- VRAM estimada para inferencia: no disponible; por el tamaño del repositorio (0,0 GB) y el formato ONNX, la huella es muy reducida, pero no se documenta una cifra.
+- GPU recomendadas: no disponible. Para el entrenamiento, el autor usa 4096 entornos en paralelo, lo que sugiere aceleración por GPU, pero no se especifica el modelo.
+- Ejecución en consumer GPU: previsiblemente sí, dado el tamaño del artefacto, aunque no hay datos confirmados.
+- Opciones de despliegue: ONNX Runtime en el propio robot a través del daemon microduck (`robotctl policy load`); el entrenamiento se realiza con mjlab y `uv`.
+- Latencia y throughput: no disponibles; el bucle de control opera a 50 Hz según la model card.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada otras políticas comparables del mismo autor o del ecosistema microduck con las que contrastar parámetros, contexto, rendimiento o licencia.
+No disponible. La información proporcionada no incluye otras políticas microduck comparables ni datos de rendimiento que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Tarea muy específica: solo se ha entrenado para rodar en línea recta sobre rollers; no se documenta comportamiento ante obstáculos, terrenos irregulares o cambios de dirección.
-- Sin licencia declarada: no se especifican condiciones de uso comercial, modificación ni redistribución; hay que contactar con el autor antes de usarla en producción.
-- Sin datos de arquitectura ni de parámetros: imposible evaluar coste computacional, robustez o capacidad de generalización a partir de la información publicada.
-- Entrenamiento no bit-reproducible: el autor advierte que repetir el entrenamiento produce pesos distintos, lo que complica la auditoría exacta del modelo.
-- Sin benchmarks ni métricas cuantitativas: la afirmación de que "completa todas las ejecuciones" no está respaldada por datos públicos.
-- Sin información sobre sesgos, alucinación o limitaciones idiomáticas: no aplica al ser una política de control motor, pero tampoco se documentan modos de fallo en el robot.
-- Repositorio sin descargas ni interacción: no hay evidencia de uso por terceros ni de validación externa.
-- Dependencia del ecosistema microduck: su uso práctico requiere el daemon y el hardware correspondientes.
+- Modelo específico de tarea: solo ejecuta una marcha recta sobre ruedas; no generaliza a otras tareas de locomoción ni a otros robots.
+- Licencia no disponible: no se puede confirmar el uso comercial ni la redistribución; conviene contactar con el autor antes de usarlo en producción.
+- Reproducibilidad limitada: el propio autor indica que el entrenamiento no es reproducible bit a bit entre máquinas.
+- Sin datos de rendimiento: no hay métricas publicadas de velocidad, estabilidad o robustez ante perturbaciones.
+- Sin información sobre sesgos ni alucinación: no aplica en el sentido habitual, pero tampoco se documenta el comportamiento ante condiciones fuera de distribución (terrenos irregulares, obstáculos).
+- Popularidad muy baja (18 descargas, 0 likes) y fecha de creación futura en los metadatos: tratar con cautela la madurez y el soporte del artefacto.
+- Dependencia del ecosistema microduck: fuera del daemon y del robot microduck, la política no es directamente utilizable.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/GinDuck/microduck-roller-sprint-2m-roller-1
-- Repositorio microduck: https://github.com/pollen-robotics/microduck
+- Repositorio microduck (Pollen Robotics): https://github.com/pollen-robotics/microduck
 - Repositorio de retos y entrenamiento: https://github.com/pollen-robotics/microduck-challenges
+- Microduck Arena / QuackPack (iMundo): https://www.imundo.ch/quackpack/

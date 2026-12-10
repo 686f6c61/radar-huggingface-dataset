@@ -2,100 +2,97 @@
 
 ## Resumen
 
-Veloxy-Qwen4-35B-A9B es un modelo derivado de Qwen/Qwen4-35B-A3B, publicado por el usuario zveloxy bajo el paraguas técnico que el autor denomina VeloxyForge. Se trata de una modificación quirúrgica sobre los pesos del modelo base que no implica reentrenamiento: el autor incrementa el número de expertos activos por token de 8 a 56 (sobre 256 expertos enrutados más 1 compartido) y aplica una abliteración multi-stream orientada a eliminar el comportamiento de rechazo, además de un ajuste de temperatura del router (alpha=1.45) y un alineado de varianza por capa (mean rho de 1.1800).
+Veloxy-Qwen4-35B-A9B es un checkpoint derivado de Qwen/Qwen4-35B-A3B, desarrollado por el usuario zveloxy, que aplica una tecnica propietaria denominada "active-expert upscaling": incrementa el numero de expertos enrutados por token de 8 a 56 sobre un total de 256 expertos mas uno compartido, elevando los parametros activos de aproximadamente 3B a 9,05B (unos 10,85B con la cabeza MTP). El modelo conserva la arquitectura MoE multimodal del original, con 40 capas en proporcion 3:1 entre atencion lineal y atencion completa, contexto nativo de 1.048.576 tokens y un codificador de vision ViT de 27 capas.
 
-El modelo conserva la arquitectura MoE del base (etiquetada como qwen4_moe) y se distribuye en safetensors con un total real de 56.823.261.843 parámetros según los metadatos del repositorio, pese a que el nombre comercial haga referencia a 35B. El pipeline declarado es image-text-to-text, lo que sugiere capacidades multimodales heredadas del modelo base, aunque la model card no detalla la torre visual ni el rango de contexto.
+El autor afirma que todas las modificaciones de pesos se calculan de forma analitica en FP32 con invariantes de norma de Frobenius y varianza residual, sin actualizaciones de gradiente destructivas, y se escriben de vuelta en bfloat16 sin perdida. Ademas del upscaling, el modelo incorpora una ablacion de los circuitos de rechazo ("uncensored/abliterated") mediante una proyeccion SVD de rango 2 en cuatro flujos, con un SNR maximo declarado de 0,9244 en la capa 19.
 
-La relevancia de esta ficha es doble: por un lado documenta una técnica poco habitual de "active-expert upscaling" sin entrenamiento, y por otro advierte de que se trata de una publicación con cero descargas y cero likes en el momento de la consulta, sin benchmarks publicados, lo que exige cautela antes de cualquier uso en producción.
+Es relevante ahora porque combina tres tendencias activas en el ecosistema abierto: el escalado de capacidad activa en modelos MoE sin reentrenamiento, la eliminacion de alineamiento de seguridad y la preservacion de capacidades multimodales y de contexto largo. El repositorio ocupa 113,7 GB (105,87 GiB en 33 shards safetensors) y se distribuye bajo licencia Apache 2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) tipo qwen4_moe, con 256 expertos enrutados y 1 compartido; 4 streams de Hyper-Connection residual |
-| Parámetros totales | 56.823.261.843 (según safetensors del repo) |
-| Parámetros activos | 9,05B en el tronco activo; aproximadamente 10,85B incluyendo MTP (según model card) |
-| Longitud de contexto | No disponible (el ejemplo de uso sugiere 32768 tokens con llama.cpp, pero no se especifica el máximo del modelo) |
-| Tipos de cuantización | Pesos publicados en BF16 lossless; el autor referencia una variante GGUF i1-Q4_K_M en el ejemplo de llama.cpp (repositorio GGUF no verificado en la información disponible) |
-| Idiomas soportados | Inglés (en) y turco (tr) |
+| Arquitectura | Transformer MoE hibrido multimodal (Qwen4MoeForConditionalGeneration): 40 capas con 30 de atencion lineal y 10 de atencion completa (intervalo 3:1), residual de 4 flujos Hyper-Connection |
+| Parametros totales | 56.823.261.843 (segun safetensors) |
+| Parametros activos | 9,05B en el tronco; ~10,85B con la cabeza MTP especulativa |
+| Longitud de contexto | 1.048.576 tokens (1M nativo), rope_theta 10.000.000, partial_rotary_factor 0,25, MRoPE entrelazado |
+| Tipos de cuantizacion | BF16 nativo; suite GGUF Q8_0, i1-Q6_K, i1-Q4_K_M, i1-Q2_K, mmproj y mtp en repositorio separado |
+| Idiomas soportados | Ingles (en) y turco (tr) declarados en la model card |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 113,7 GB); GGUF mencionado en el ejemplo de uso |
+| Formato de pesos | safetensors (33 shards, bfloat16, 105,87 GiB); GGUF en repositorio aparte |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen4-35B-A3B, un transformer con mezcla de expertos. La intervención del autor no consiste en un fine-tuning clásico sino en una reconfiguración de los pesos existentes: eleva el número de expertos activos por token de 8 a 56 sobre un total de 256 enrutados, lo que multiplica por siete la capacidad activa por forward pass sin añadir parámetros nuevos. Para evitar que el router se sature, el autor incrusta una temperatura alpha de 1.45 directamente en mlp.gate.weight, de modo que los expertos principales dominan la mezcla y los secundarios aportan contexto sin diluir la señal.
+El modelo parte de Qwen4-35B-A3B, un MoE multimodal con 256 expertos enrutados mas uno compartido, tamaño intermedio de experto de 512 y activacion SiLU. El tronco usa un residual de 4 flujos Hyper-Connection con hidden_size 2048 y hc_lowrank 256. La atencion completa emplea 16 cabezas de consulta y 2 de clave/valor (GQA) con head_dim 256; la atencion lineal usa 16 cabezas de clave y 32 de valor con head_dim 128, kernel de convolucion 4 y estado SSM en FP32. Incluye una tabla de embeddings por capa (PLE) de 3-gramas en la capa 2, con 10M de base por 8 cabezas, dimension 2048 y convolucion k=4, que ocupa 41 GB. El vocabulario es de 248.320 entradas con embed_tokens y lm_head no atados. El codificador de vision es un ViT de 27 capas, hidden_size 1152, 16 cabezas, patch_size 16, spatial_merge 2 y salida de 2048.
 
-Adicionalmente, aplica un alineado de varianza por capa (mean rho de 1.1800) sobre las proyecciones down_proj de los expertos en BF16, con el objetivo de mantener calibradas las magnitudes residuales de los 4 streams de Hyper-Connection. La model card reporta que la NLL de calibración baja de 1,10253 (stock k=8) a 1,06339 con la configuración seleccionada (k=56, alpha=1.45). Sobre esa base se aplica una abliteración "biprojected" que extrae el subespacio de rechazo en los 4 streams y en dos modos de razonamiento (apagado y alto) usando 128 pares de prompts contrastivos en inglés y turco, proyecta las 16 direcciones SVD principales de activaciones harmless antes de una ortogonalización QR de rango 2, y aplica gamma=1.0 en las capas L8 a L33 con un taper de 0.60 en L6, L7 y L34, preservando la norma de Frobenius por experto en FP32 y guardando de nuevo en BF16. No se documentan tokens de entrenamiento, composición del dataset ni fases de RLHF o DPO, porque no las hay: es una transformación de pesos.
+El autor no describe un entrenamiento convencional. El upscaling de expertos se realiza de forma analitica: se aplica un factor de agudeza de router calibrado (alpha* = 1,45) sobre mlp.gate.weight en FP32 y un factor de igualacion de varianza por capa (rho_l, recortado entre 0,92 y 1,18) sobre mlp.experts.down_proj, calculado a partir de lotes de calibracion bilingues de codigo y matematicas. La ablacion de rechazo se implementa con una proyeccion SVD de rango 2 sobre cuatro flujos en modo dual (off y high). No se especifican en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO, ya que el proceso declarado no incluye actualizaciones de gradiente. Se preservan intactos el codificador de vision, la tabla PLE, la cabeza MTP y el contexto de 1M tokens.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en inglés y turco, con modo de razonamiento configurable (reasoning_effort apagado o alto) heredado del base.
-- Procesamiento image-text-to-text según el pipeline declarado, aunque la model card no detalla la torre visual ni resolución de imagen soportada.
-- Capacidad de código y matemáticas reforzada por el incremento de expertos activos, según la justificación del autor (sin benchmarks que lo verifiquen).
-- Comportamiento "uncensored" y "abliterated": el autor declara haber eliminado el subespacio de rechazo en los 4 streams de Hyper-Connection.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Etiquetas think: la model card menciona modos de razonamiento, pero no detalla el formato exacto de las etiquetas.
+- Generacion de texto y razonamiento general sobre el tronco MoE heredado de Qwen4-35B-A3B.
+- Procesamiento de imagen y texto (pipeline image-text-to-text) gracias al ViT de 27 capas preservado en BF16.
+- Razonamiento matematico y generacion de codigo, con calibracion especifica sobre lotes bilingues de codigo y matematicas.
+- Capacidad de contexto largo de hasta 1.048.576 tokens, con RoPE de theta 10M y MRoPE entrelazado.
+- Decodificacion especulativa mediante la cabeza MTP de un token, preservada del modelo base.
+- Modo "uncensored": los circuitos de rechazo se han ablacionado en modo dual (off y high), lo que reduce las negativas a responder.
+- Soporte multilingue limitado a ingles y turco segun la model card.
+- Capacidad de tool calling y function calling: no confirmada de forma explicita en la informacion disponible, aunque el modelo base Qwen4 suele incluirla; se debe verificar en la practica.
+- Capacidad de agentes y razonamiento multi-paso: no documentada especificamente en la informacion disponible.
 
 ## Casos de uso
 
-- Experimentación con técnicas de upscaling de expertos activos: investigadores pueden reproducir el barrido k x alpha de la model card y medir el impacto real en calidad frente al base k=8, usando la NLL de calibración como métrica de partida.
-- Investigación sobre abliteración multi-stream: el modelo sirve como caso de estudio para evaluar si la proyección del subespacio de rechazo en los 4 streams de Hyper-Connection preserva capacidades generales, comparando con el Qwen4-35B-A3B original.
-- Evaluación de modelos en turco e inglés: el soporte bilingüe declarado permite probar tareas de generación y razonamiento en ambos idiomas, aunque sin garantías de calidad fuera de esos dos idiomas.
-- Prototipado de asistentes conversacionales sin filtros de rechazo: en entornos controlados de investigación donde se necesite estudiar el comportamiento del modelo ante prompts que el base rechazaría, con la advertencia de que la licencia Apache 2.0 no exime de responsabilidad sobre el contenido generado.
-- Pruebas de despliegue con llama.cpp: el autor proporciona un comando de llama-server con --jinja, -ngl 99 y --ctx-size 32768, útil para validar el modelo en infraestructura local antes de invertir en GPUs de datacenter.
-- Docencia y divulgación técnica: como ejemplo didáctico de cómo se manipulan routers MoE, temperaturas y proyecciones de pesos sin reentrenar, comparando la tabla de calibración con el comportamiento observado.
-- Análisis de multimodalidad heredada: si se confirma el pipeline image-text-to-text, podría emplearse para probar si el upscaling de expertos afecta a la alineación visión-lenguaje del base, aunque no hay documentación al respecto.
+- Procesamiento de documentos largos con imagenes: el contexto de 1M tokens y el codificador de vision permiten ingerir informes escaneados, graficos y texto en una sola pasada para extraccion estructurada o resumen.
+- Asistencia de codigo en produccion: la calibracion del autor se hizo sobre lotes de codigo bilingues, por lo que el modelo es adecuado para autocompletado y refactorizacion en pipelines de CI/CD, aunque conviene validar el tool calling antes de integrarlo.
+- Razonamiento matematico asistido: el upscaling de expertos busca mantener la agudeza en matematicas; util para tutoria automatica o verificacion de derivaciones paso a paso.
+- Analisis de imagenes tecnicas: diagramas de arquitectura, capturas de pantalla o tablas escaneadas pueden procesarse directamente gracias al ViT intacto, sin perdida de calidad por la modificacion.
+- Investigacion sobre alineamiento y seguridad: al ser una version abliterated, sirve para estudiar la eliminacion de circuitos de rechazo y comparar comportamientos frente al modelo base.
+- Despliegue local con cuantizacion GGUF: la suite i1-Q4_K_M y Q8_0 permite ejecutar el modelo en estaciones de trabajo con menos VRAM que el BF16 completo, manteniendo el codificador de vision via mmproj.
+- Aplicaciones en turco e ingles: el modelo declara soporte para ambos idiomas, util para productos bilingues en esos mercados.
+- Generacion de codigo con contexto de repositorio completo: la ventana de 1M tokens permite incluir multiples ficheros y documentacion en el prompt.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo incluye una tabla de calibración interna con NLL sobre un conjunto no especificado:
+La model card solo reporta la NLL de calibracion bilingue (menor es mejor) y metricas internas del proceso de ablacion. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
-| Configuración | NLL de calibración | Mean rho |
+| Metrica | Qwen4-35B-A3B (stock) | Veloxy-Qwen4-35B-A9B |
 |---|---|---|
-| Stock k=8 | 1,10253 | no aplica |
-| k=56, alpha=1.45 (seleccionada) | 1,06339 | 1,1800 |
-| k=24, alpha=1.00 | 1,05091 | 1,1800 |
-| k=32, alpha=1.15 | 1,05185 | 1,1800 |
-| k=48, alpha=1.30 | 1,06212 | 1,1800 |
-
-Estos valores son métricas de calibración del propio autor, no benchmarks estándar (MMLU, HumanEval, GSM8K), y no son comparables con resultados publicados de otros modelos.
+| NLL de calibracion bilingue | 1,10253 | 1,06339 (mejora de 0,03914 nats) |
+| NLL con k=56 sin calibracion | 1,17176 | no aplica |
+| Expertos enrutados por token | 8 de 256 (+1 compartido) | 56 de 256 (+1 compartido) |
+| Parametros activos por token | ~3B | 9,05B (tronco), ~10,85B con MTP |
+| SNR pico del subespacio de rechazo | no disponible | 0,9244 en capa 19 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 113,7 GB de pesos, por lo que se necesitan al menos 120 GB de VRAM sumando overhead de activaciones y caché KV; no cabe en ninguna GPU consumer.
-- VRAM estimada en cuantización Q4_K_M (según el ejemplo del autor): del orden de 30 a 35 GB, viable en una RTX 4090 de 24 GB solo con offloading parcial o en una RTX 5090 de 32 GB con margen ajustado.
-- GPU recomendadas: A100 80 GB (una unidad no basta en BF16; se requiere multi-GPU o cuantización), H100 80 GB en par, o configuraciones multi-GPU con NVLink para BF16.
-- Cabe en consumer GPU: solo en cuantizaciones agresivas (Q4 o inferiores) y con contexto reducido; en BF16 no.
-- Opciones de despliegue: llama.cpp (versión b13032 o superior según el autor, con --jinja y -ngl 99), y previsiblemente vLLM y TGI si soportan la arquitectura qwen4_moe, aunque no se documenta en la información disponible.
-- Latencia y throughput estimados: no disponibles. Con 56 expertos activos por token, el coste computacional por forward pass es sustancialmente mayor que el del base con 8 expertos, lo que reduce el throughput esperado.
+- VRAM para BF16 completo: aproximadamente 106 GiB de pesos mas overhead de activaciones y cache KV; requiere multiples GPU de 80 GB (por ejemplo, 2x A100 80GB o 2x H100 80GB) o una H200 de 141 GB.
+- VRAM para GGUF Q8_0: en torno a 60 GB, viable en una A100 80GB o H100.
+- VRAM para i1-Q4_K_M: aproximadamente 30-35 GB, viable en una RTX 5090 de 32 GB o en dos RTX 4090 de 24 GB.
+- VRAM para i1-Q2_K: en torno a 18-20 GB, cabe en una RTX 4090 o RTX 4080.
+- GPU recomendadas: A100 80GB, H100 80GB, H200 para BF16; RTX 4090, RTX 5090 y workstation con 48 GB para cuantizaciones.
+- Opciones de despliegue: transformers (libreria declarada), llama.cpp u Ollama para GGUF, y presumiblemente vLLM y TGI aunque no se confirman en la informacion disponible.
+- Latencia y throughput: no disponibles. El mayor numero de expertos activos por token (56 frente a 8) incrementa el coste de computo por token en comparacion con el modelo base.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Parámetros activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| Veloxy-Qwen4-35B-A9B | 56,8B | 9,05B (10,85B con MTP) | no disponible | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen4-35B-A3B (base) | no disponible en la información | 3B (según nombre) | no disponible | Apache 2.0 (heredada) | Hugging Face, oficial |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La información proporcionada no incluye datos de benchmarks ni de otros modelos comparables de la misma categoría, por lo que la comparación cuantitativa de rendimiento no es posible.
+| Veloxy-Qwen4-35B-A9B | 56,8B | 9,05B (~10,85B con MTP) | 1.048.576 | Apache 2.0 | Upscaling de expertos y ablacion de rechazo |
+| Qwen/Qwen4-35B-A3B | no disponible en la informacion | ~3B | 1.048.576 | Apache 2.0 (heredada) | Modelo base, alineado |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de otros modelos comparables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso real ni validación por parte de la comunidad.
-- Ausencia total de benchmarks estándar: la única métrica es la NLL de calibración del propio autor, insuficiente para evaluar calidad en tareas reales.
-- El upscaling de expertos activos de 8 a 56 sin reentrenamiento puede degradar la coherencia del router y aumentar el coste computacional sin mejoras proporcionales; el propio barrido muestra que k=24 con alpha=1.00 obtiene mejor NLL (1,05091) que la configuración seleccionada (1,06339).
-- La abliteración elimina mecanismos de rechazo, lo que incrementa el riesgo de generar contenido dañino, sesgado o ilegal; la licencia Apache 2.0 no exime de las obligaciones legales del usuario.
-- Idiomas limitados a inglés y turco; el rendimiento en castellano no está documentado y probablemente sea inferior.
-- Riesgo de alucinación no cuantificado; al no haber evaluación independiente, no puede descartarse que la manipulación de pesos haya afectado a la fidelidad factual.
-- El pipeline image-text-to-text no está respaldado por documentación sobre la torre visual, resolución o alineación multimodal; su funcionamiento real es incierto.
-- El repositorio GGUF referenciado en el ejemplo de uso no aparece verificado en la información disponible; el comando de llama.cpp podría no funcionar tal cual.
-- La fecha de creación (2026-12-06) y la actualización (2026-12-06) son coherentes entre sí, pero el modelo base Qwen4-35B-A3B no se ha podido verificar en la información proporcionada.
-- Tamaño del repo de 113,7 GB: requiere almacenamiento considerable y descarga lenta; además, el total de parámetros (56,8B) no coincide con el nombre comercial (35B), lo que puede confundir en la planificación de recursos.
+- El upscaling de expertos y la ablacion de rechazo son modificaciones analiticas no validadas de forma independiente; los unicos datos de rendimiento son los reportados por el propio autor.
+- La ablacion de rechazo reduce las negativas de seguridad, lo que puede aumentar la probabilidad de contenido danino si se despliega sin filtros externos.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, no cuantificado en la informacion disponible.
+- Idiomas declarados solo ingles y turco; el rendimiento en castellano no esta documentado.
+- Aunque la licencia es Apache 2.0, conviene revisar las condiciones del modelo base Qwen4-35B-A3B y de los datos de calibracion antes de uso comercial.
+- El mayor numero de expertos activos incrementa el coste de inferencia y la VRAM necesaria frente al modelo base.
+- La model card no documenta el soporte de tool calling ni de agentes; debe verificarse empiricamente antes de integrarlo en produccion.
+- El contexto de 1M tokens puede degradar la calidad en posiciones muy lejanas; no se aportan evaluaciones de longitud efectiva.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/zveloxy/Veloxy-Qwen4-35B-A9B
+- Repositorio Hugging Face del modelo: https://huggingface.co/zveloxy/Veloxy-Qwen4-35B-A9B
+- Repositorio GGUF: https://huggingface.co/zveloxy/Veloxy-Qwen4-35B-A9B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio GGUF mencionado en el ejemplo de uso: https://huggingface.co/zveloxy/Veloxy-Qwen4-35B-A9B-GGUF (no verificado en la información disponible)
-- Paper, blog o demo adicionales: no disponibles en la información proporcionada.

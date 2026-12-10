@@ -2,103 +2,107 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-ATX-8GB-2.9bpw-GGUF es una cuantización GGUF del modelo Qwen4-35B-A3B (Qwen, arquitectura MoE con 35.896.231.808 parámetros totales y 3B activos) publicada por el usuario jakeatx. El objetivo concreto es hacer que un modelo MoE de ~36B quepa y funcione en tarjetas gráficas consumer de 8 GB de VRAM de la generación Ampere (RTX 3070, 3070 Ti, 3060 Ti de 8 GB), manteniendo una ventana de contexto de 212.992 tokens (~208K). Para ello emplea un esquema de cuantización mixta a 2,9 bits por peso y requiere un runtime bifurcado de llama.cpp llamado llamAmpere.
+Qwen4-35B-A3B-ATX-8GB-2.9bpw-GGUF es una cuantizacion extrema del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario jakeatx. Se trata de un transformer de tipo mezcla de expertos (MoE) con 35.896.231.808 parametros totales y aproximadamente 3B parametros activos por token (de ahi la denominacion A3B), cuantizado a 2,9 bits por peso para que quepa en tarjetas graficas de 8 GB de VRAM de la generacion Ampere (RTX 3070, 3070 Ti, 3060 Ti).
 
-La relevancia de esta ficha es doble. Por un lado, demuestra hasta dónde llega la compresión agresiva de un MoE: los expertos enrutados (120 tensores) se almacenan a 2,5 bits y residen en RAM del sistema, mientras que atención, expertos compartidos y cabeza de salida se mantienen a 5 y 6,5 bits, y las normas y gates en BF16. Por otro, introduce dependencias no estándar (runtime llamAmpere, tabla de embeddings N-gram externa de hasta 21,76 GB) que condicionan por completo su despliegue.
+La particularidad de esta publicacion es que no usa llama.cpp estandar, sino un fork denominado llamAmpere que introduce formatos de cuantizacion propios (AmpInt+, AI6.5NL) y una cache automatica de expertos en VRAM, manteniendo los expertos enrutados en RAM del sistema. Con ello consigue ejecutar el modelo con una ventana de contexto de 212.992 tokens (unos 208K) en una GPU de 8 GB, algo impensable con cuantizaciones convencionales.
 
-El modelo es multimodal (pipeline image-text-to-text), con licencia Apache 2.0 y soporte de modo thinking. No obstante, el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no se han publicado datos de benchmarks de capacidad (MMLU, HumanEval, GSM8K) en la información disponible.
+El modelo base es multimodal (image-text-to-text), con capacidades de vision y video mediante un proyector mmproj opcional, y soporta modo thinking con etiquetas think. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales, aunque la dependencia de un runtime no estandar limita su portabilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con expertos enrutados y compartidos, cabeza MTP integrada y tabla de embeddings N-gram por capa |
-| Parametros totales | 35.896.231.808 (~35,9B) |
-| Parametros activos | ~3B (denominación A3B del modelo base) |
-| Longitud de contexto | 212.992 tokens (~208K) en configuración de 8 GB; hasta 1M en tarjetas de 24 GB según la model card |
-| Tipos de cuantizacion | Mixta a 2,9 bpw: `AmpInt+` 5-bit y `AI6.5NL` 6,5-bit (atención, expertos compartidos, cabeza de salida), `AmpInt+` 2,5-bit con ponderación Hessiana (120 tensores de expertos enrutados), `Q8_0` (embeddings de tokens e hyper-connections), `BF16` (normas y gates). KV cache en 4-bit SJ-KVaRN |
+| Arquitectura | Transformer MoE (mezcla de expertos) con hiper-conexiones, tabla de embeddings N-gram por capa y cabeza MTP integrada |
+| Parametros totales | 35.896.231.808 (35,9B) |
+| Parametros activos | Aproximadamente 3B por token (denominacion A3B) |
+| Longitud de contexto | 212.992 tokens (~208K) en 8 GB VRAM; hasta 1M en tarjetas de 24 GB |
+| Tipos de cuantizacion | 2,9 bpw global: 5-bit AmpInt+ y 6,5-bit AI6.5NL (atencion, expertos compartidos, cabeza de salida), 2,5-bit AmpInt+ con peso Hessiano (120 tensores de expertos enrutados), Q8_0 (embeddings e hiper-conexiones), BF16 (norms y gates) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (un único fichero de 12.926.726.496 bytes); tabla N-gram externa en GGUF aparte |
+| Formato de pesos | GGUF (requiere llamAmpere, no compatible con llama.cpp estandar) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer con mezcla de expertos: 35,9B parámetros totales de los que aproximadamente 3B se activan por token, lo que explica la denominación A3B. El modelo base incorpora una cabeza MTP (multi-token prediction) integrada en el fichero cuantizado y una tabla de embeddings N-gram por capa de unos 20B parámetros que Qwen4 separa del tronco principal; esta tabla se distribuye como companion GGUF externo y se comparte entre todos los niveles de cuantización de la familia ATX.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35,9B parametros totales y unos 3B activos por token. Incorpora dos elementos estructurales poco habituales: una tabla de embeddings N-gram por capa de aproximadamente 20B de parametros que se distribuye como fichero externo (companion), y una cabeza de decodificacion especulativa MTP (multi-token prediction) integrada en el propio fichero GGUF como capa `blk.40.*`, actualizada a la version del 7 de diciembre de Qwen sin incrementar el tamano del fichero ni el uso de VRAM.
 
-La cuantización de jakeatx aplica un esquema por tipo de tensor: los 120 tensores de expertos enrutados se comprimen a 2,5 bits con ponderación Hessiana, mientras que las partes sensibles (atención, expertos compartidos, output head) se mantienen a 5 y 6,5 bits y las normas y gates en BF16. El autor reporta una divergencia KL media de 0,059 frente a la referencia BF16 con un 92,1% de coincidencia en el top-1 token, medida sobre 48.600 tokens puntuados en 9 ejecuciones (16.200 de código, 16.200 de agentes y 16.200 de RAG). No se dispone de información sobre el dataset de entrenamiento del modelo base, el número de tokens ni si se aplicaron RLHF o DPO.
+La cuantizacion de jakeatx es selectiva: mantiene en 5 y 6,5 bits las partes mas sensibles (atencion, expertos compartidos y cabeza de salida) y comprime agresivamente a 2,5 bits los 120 tensores de expertos enrutados con ponderacion Hessiana. Los detalles de entrenamiento del modelo base (numero de tokens, composicion del dataset, fases de RLHF o DPO) no estan disponibles en la informacion proporcionada. La model card reporta una divergencia KL media frente a la referencia BF16 medida sobre 48.600 tokens puntuados en tareas de codigo, agenticas y RAG, usando cache KV SJ-KVaRN de 4 bits en ambos casos.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con ventana de contexto de ~208K tokens en la configuración de 8 GB.
-- Razonamiento en modo thinking (la model card recomienda temperature=1.0, top_p=0.95, top_k=20 para este modo).
-- Procesamiento de imagen y vídeo mediante el proyector multimodal opcional `mmproj-Qwen4-35B-A3B-BF16.gguf` (pipeline image-text-to-text).
-- Capacidad de código y tareas agénticas, evaluada por el autor mediante divergencia KL en conjuntos de coding y agentic.
-- Recuperación aumentada (RAG) sobre contextos largos, con la KLD más baja de las tres categorías medidas (0,030).
-- Servidor compatible con la API de OpenAI a través de `llama-server` (endpoint en `http://127.0.0.1:8080`).
-- Soporte de decodificación con cabeza MTP integrada en el propio fichero GGUF.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Idiomas soportados: no disponible.
+- Generacion de texto conversacional multi-turno con ventana de contexto muy larga (hasta 212.992 tokens en 8 GB).
+- Razonamiento en modo thinking con etiquetas think; muestreo recomendado temperature=1.0, top_p=0.95, top_k=20.
+- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante el proyector `mmproj-Qwen4-35B-A3B-BF16.gguf` opcional.
+- Soporte de video a traves del mismo proyector multimodal.
+- Decodificacion especulativa integrada mediante cabeza MTP, sin fichero drafter separado, en llamAmpere v0.8.2.2 o superior.
+- API compatible con OpenAI servida por `llama-server` en `http://127.0.0.1:8080`.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente de código en estación de trabajo con RTX 3070: el modelo cabe en 8 GB de VRAM con expertos en RAM del sistema, lo que permite mantener un asistente local de ~36B con contexto de 208K para indexar repositorios medianos sin enviar código a la nube.
-- Análisis de documentos largos y RAG: la KLD medida en la categoría RAG (0,030) es la más baja de las tres evaluadas, lo que sugiere que la cuantización degrada menos este tipo de tareas; adecuado para resumir contratos, informes o expedientes de decenas de miles de tokens.
-- Procesamiento de imágenes y vídeo en local: con el proyector mmproj descargado aparte, el modelo puede describir imágenes o extraer información de fotogramas sin depender de servicios externos, útil en entornos con requisitos de privacidad.
-- Automatización agéntica de tareas multi-paso: el autor evalúa un conjunto agentic específico (KLD 0,066), y el contexto de 208K permite mantener el historial completo de una sesión de agente con muchas llamadas a herramientas.
-- Prototipado e investigación en cuantización extrema: sirve como banco de pruebas para estudiar el impacto de 2,5 bits en expertos enrutados frente a esquemas como Unsloth `UD-IQ2_S`, con métricas de KLD y coincidencia top-1 publicadas.
-- Despliegue en hardware de gama media con presupuesto de VRAM ajustado: en tarjetas headless (sin pantalla conectada) se liberan ~500 MB adicionales para la caché de expertos, lo que permite contextos algo mayores o más caché en caliente.
-- Servicio local compatible con OpenAI: al exponer una API compatible, puede integrarse como backend en aplicaciones existentes que ya consumen la API de OpenAI, sin cambiar el código cliente.
+- Asistente conversacional local en equipos con GPU de 8 GB: el modelo permite mantener conversaciones largas con hasta 208K tokens de contexto en una RTX 3070, aprovechando la cache de expertos en RAM del sistema para no agotar la VRAM.
+- Analisis de documentos extensos y RAG: la ventana de contexto permite ingerir manuales, expedientes o bases de conocimiento completas en una sola pasada, con la tabla N-gram transmitida desde SSD NVMe sin consumir VRAM.
+- Procesamiento de imagenes y video en local: con el proyector mmproj se pueden describir capturas, transcribir contenido visual o resumir clips sin enviar datos a servicios en la nube, util en entornos con requisitos de privacidad.
+- Desarrollo y depuracion de codigo en estaciones de trabajo modestas: el modelo conserva atencion y cabeza de salida en 5-6,5 bits, lo que preserva calidad en generacion de codigo segun las metricas KLD reportadas para la categoria coding.
+- Despliegue de agentes con contexto largo: la cabeza MTP integrada acelera la decodificacion sin fichero adicional, adecuada para bucles agenticos multi-paso que acumulan historial extenso.
+- Laboratorio de investigacion en cuantizacion: el repositorio documenta con detalle el esquema de bits por tensor y las metricas KLD, lo que lo convierte en una referencia practica para estudiar el impacto de cuantizaciones sub-3 bits en modelos MoE.
+- Prototipado de asistentes multimodales en Windows o Linux: los binarios de llamAmpere cubren ambas plataformas y el servidor expone una API compatible con OpenAI, lo que simplifica la integracion con clientes existentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K) en la información disponible. El autor sí publica métricas de fidelidad de la cuantización frente a la referencia BF16:
+La model card proporciona metricas de divergencia KL frente a la referencia BF16, no benchmarks de tareas estandar (MMLU, HumanEval, GSM8K). Los datos disponibles son:
 
-| Modelo | Tamano tronco | Tabla N-gram | KLD media | Top-1 igual | KLD coding | KLD agentic | KLD RAG |
-|---|---|---:|---:|---:|---:|---:|---:|
-| Qwen4-35B-A3B ATX 8 GB 2.9 bpw (este repo) | 12,93 GB (12,04 GiB) | 8-bit (`qwen4_ple_q8_0`) | 0,059 | 92,1% | 0,080 | 0,066 | 0,030 |
-| Qwen4-35B-A3B ATX 8 GB 2.9 bpw | 12,93 GB (12,04 GiB) | 4-bit (`qwen4_ple_iq4_nl`) | 0,059 | 91,9% | 0,080 | 0,067 | 0,030 |
-| Unsloth `UD-IQ2_S` | 14,02 GB (13,06 GiB) | 4-bit (`IQ4_NL`) | 0,057 | 92,1% | 0,079 | 0,064 | 0,029 |
+| Metrica | Valor |
+|---|---|
+| Tamano del tronco | 12,93 GB (12,04 GiB) |
+| Tokens evaluados | 48.600 (16.200 codigo + 16.200 agenticas + 16.200 RAG) |
+| KLD medio | no disponible en el extracto proporcionado |
+| Coincidencia de top token | no disponible en el extracto proporcionado |
+| KLD por categoria (codigo, agenticas, RAG) | no disponible en el extracto proporcionado |
+| KLD tabla N-gram 8-bit vs BF16 | dentro de 0,0003 KLD |
+| KLD tabla N-gram 5-bit vs BF16 | aproximadamente 0,0002 KLD |
+| KLD tabla N-gram 4-bit vs BF16 | +0,0004 a +0,0008 KLD |
 
-Las mediciones se realizaron sobre 9 ejecuciones y 48.600 tokens puntuados (16.200 de coding, 16.200 de agentic y 16.200 de RAG), usando la KV cache 4-bit SJ-KVaRN tanto en la versión cuantizada como en la referencia.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: la configuración objetivo es de 7.168 MiB en una tarjeta de 8 GB con pantalla conectada (~1 GB reservado para el escritorio), dejando ~3,1 GB para la caché de expertos en caliente junto a la KV cache de 208K a 4 bits.
-- RAM del sistema: al menos el tamaño del fichero (12,93 GB) libres por encima del sistema operativo, ya que los expertos enrutados residen en RAM.
-- Almacenamiento: NVMe SSD recomendado; la tabla N-gram se transmite bajo demanda desde disco por defecto, sin ocupar VRAM ni fijarse en RAM.
-- GPU objetivo: RTX 3070, 3070 Ti y 3060 Ti de 8 GB (Ampere). En tarjetas de 24 GB se puede ejecutar con todos los expertos en GPU y contexto de hasta 1M.
-- Runtime obligatorio: llamAmpere v0.8.1 o superior (Linux y Windows). Los ficheros no cargan en llama.cpp estándar.
-- Opciones de despliegue: `llama-server` de llamAmpere con `--cpu-moe --moe-cache auto -fa on -ctk sjkvarn4 -ctv sjkvarn4`; API compatible con OpenAI. No se indica compatibilidad con vLLM, Ollama o TGI.
-- Ajuste automático: `--fit on` (por defecto) reduce el contexto si otros programas ocupan VRAM; también se puede fijar manualmente, por ejemplo `-c 131072`.
-- Latencia y throughput: no disponible.
+- VRAM: 8 GB es el objetivo minimo; el fichero esta dimensionado para un limite de 7.168 MiB en tarjetas de 8 GB con escritorio, dejando unos 3,1 GB para la cache de expertos calientes y la cache KV SJ-KVaRN de 4 bits a 208K de contexto.
+- GPU recomendadas: RTX 3070, RTX 3070 Ti y RTX 3060 Ti de 8 GB (arquitectura Ampere). En tarjetas de 24 GB se puede mantener el modelo completo en GPU con contexto de hasta 1M.
+- RAM del sistema: al menos el tamano del fichero (12,93 GB) libres por encima del sistema operativo, ya que los expertos enrutados residen en RAM.
+- Almacenamiento: SSD NVMe recomendado para la tabla N-gram externa (21,76 GB en 8 bits, 15,36 GB en 5 bits o 11,52 GB en 4 bits), que se transmite bajo demanda.
+- Despliegue: exclusivamente mediante llamAmpere v0.8.1 o superior (v0.8.2.2 o superior recomendada para la cabeza MTP integrada). No es compatible con llama.cpp estandar, vLLM, TGI ni Ollama.
+- Ajuste automatico: la opcion `--fit on` (activa por defecto) reduce el contexto si el escritorio consume VRAM adicional; en modo headless hay unos 500 MB mas de margen para la cache de expertos.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tamano en disco | KLD media / Top-1 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B ATX 8 GB 2.9 bpw (este repo) | 35,9B totales / ~3B activos | 212.992 (~208K) en 8 GB; hasta 1M en 24 GB | 12,93 GB + tabla N-gram (11,52-21,76 GB) | 0,059 / 92,1% | Apache 2.0 | Requiere llamAmpere v0.8.1+ |
-| Unsloth `UD-IQ2_S` (Qwen4-35B-A3B) | 35,9B totales / ~3B activos | no disponible | 14,02 GB | 0,057 / 92,1% | Apache 2.0 (modelo base) | llama.cpp estándar |
-| Qwen4-35B-A3B en BF16 (referencia) | 35,9B totales / ~3B activos | no disponible | no disponible | referencia (KLD 0) | Apache 2.0 | Requiere hardware de gama alta |
+| Modelo | Parametros | Contexto | Cuantizacion | Runtime | Licencia |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-ATX-8GB-2.9bpw (este) | 35,9B totales, ~3B activos | 212.992 en 8 GB; hasta 1M en 24 GB | 2,9 bpw GGUF propietario | llamAmpere | Apache 2.0 |
+| Qwen4-35B-A3B (base BF16) | 35,9B totales, ~3B activos | no disponible | BF16 | llama.cpp, vLLM, TGI | Apache 2.0 |
+| Cuantizaciones GGUF convencionales del mismo base | 35,9B totales, ~3B activos | limitado por VRAM disponible | Q4_K_M, Q5_K_M, etc. | llama.cpp | Apache 2.0 |
 
-La comparativa se limita a las alternativas citadas en la model card; no se dispone de datos de otros modelos de la misma categoría en la información proporcionada.
+No se dispone de datos de benchmarks comparativos con otras alternativas en la informacion proporcionada. La comparativa se limita a parametros, contexto y requisitos de runtime.
 
 ## Limitaciones y advertencias
 
-- Dependencia de un runtime no estándar: los ficheros no cargan en llama.cpp oficial; es obligatorio usar llamAmpere v0.8.1 o superior, lo que limita la portabilidad y el soporte de la comunidad.
-- Requiere descargar una tabla N-gram externa obligatoria de entre 11,52 GB (4-bit) y 21,76 GB (8-bit); sin ella el modelo no funciona correctamente.
-- La cuantización a 2,5 bits de los expertos enrutados introduce degradación medible: KLD media de 0,059 y un 8% de tokens en los que el top-1 difiere de la referencia BF16.
-- El rendimiento depende de la RAM del sistema y de la velocidad del NVMe, ya que los expertos y la tabla N-gram se transmiten desde disco o RAM; en equipos con poca RAM o SSD SATA la latencia puede degradarse notablemente.
-- El repositorio registra 0 descargas y 0 likes, por lo que no hay validación independiente de las métricas publicadas por el autor.
-- No se dispone de información sobre sesgos, tasas de alucinación ni evaluación multilingüe del modelo base en la información proporcionada.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B por si añade restricciones adicionales.
-- El soporte multimodal exige descargar y configurar aparte el proyector `mmproj-Qwen4-35B-A3B-BF16.gguf`.
-- El contexto de 208K solo es alcanzable en condiciones de VRAM muy controladas; con programas de escritorio abiertos, `--fit on` puede reducirlo automáticamente.
+- Dependencia de un runtime no estandar: los ficheros no cargan en llama.cpp oficial ni en la mayoria de servidores de inferencia habituales (vLLM, TGI, Ollama), lo que ata el despliegue al proyecto llamAmpere.
+- Cuantizacion muy agresiva: los expertos enrutados a 2,5 bits pueden degradar tareas que dependan de conocimiento factual fino; la model card solo reporta KLD, no evaluaciones de tareas completas.
+- Latencia condicionada por la RAM: al residir los expertos en memoria del sistema, el rendimiento depende del ancho de banda de la RAM y del estado de la cache de expertos.
+- Requiere descargar un fichero companion obligatorio (tabla N-gram) de entre 11,52 y 21,76 GB, ademas del modelo principal.
+- La tabla N-gram se transmite desde SSD por defecto; un disco lento puede penalizar la latencia de prefill.
+- Idiomas soportados no documentados en la informacion disponible; no se puede garantizar calidad fuera de los idiomas del modelo base.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, potencialmente amplificado por la compresion de pesos; no se han publicado evaluaciones de fidelidad factual.
+- Sesgos conocidos del modelo base no documentados en la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia de los binarios de llamAmpere por separado.
+- El modo de decodificacion especulativa con la cabeza MTP usa una distribucion de muestreo ligeramente distinta a la muestreo exacto, segun advierte la propia model card.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/jakeatx/Qwen4-35B-A3B-ATX-8GB-2.9bpw-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio de companions (tabla N-gram y proyector multimodal): https://huggingface.co/jakeatx/Qwen4-35B-A3B-ATX-Companions-GGUF
-- Runtime llamAmpere: https://github.com/JakeATX/llamAmpere
-- Releases de llamAmpere: https://github.com/JakeATX/llamAmpere/releases
+- Repositorio de ficheros companion (tabla N-gram y proyector mmproj): https://huggingface.co/jakeatx/Qwen4-35B-A3B-ATX-Companions-GGUF
+- Runtime llamAmpere (repositorio): https://github.com/JakeATX/llamAmpere
+- Runtime llamAmpere (releases): https://github.com/JakeATX/llamAmpere/releases
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

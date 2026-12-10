@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "OneScience-Group/CorrDiff · Hugging Face",
-      "url": "https://huggingface.co/OneScience-Group/CorrDiff",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "OneScience-Group (OneScience) - Hugging Face",
-      "url": "https://huggingface.co/OneScience-Group",
-      "snippet": "OneScience is a one-click, end-to-end, natural language-based scientific model construction platform designed for researchers in the AI4S field. Researchers can efficiently complete the entire wor..."
-    },
-    {
-      "title": "OneScience",
-      "url": "https://www.onescience.ai/home",
-      "snippet": "OneScience is an AI for Science workspace for research discovery, agent workflows, and scientific knowledge."
-    },
-    {
-      "title": "GitHub - onescience-ai/OneScience: A Python toolkit of deep learning ...",
-      "url": "https://github.com/onescience-ai/OneScience",
-      "snippet": "OneScience 先进的科学智能 (AI for Science)模型工具包 OneScience是基于先进的深度学习框架打造的科学计算工具包，旨在通过一系列高度集成的组件加速科学研究和技术开发进程。"
-    },
-    {
-      "title": "OneScience/examples/earth/corrdiff at main · onescience-ai ... - GitHub",
-      "url": "https://github.com/onescience-ai/OneScience/tree/main/examples/earth/corrdiff",
-      "snippet": "Contribute to onescience-ai/OneScience development by creating an account on GitHub."
-    }
-  ]
+  "sources": []
 }

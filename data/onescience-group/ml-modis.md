@@ -2,93 +2,96 @@
 
 ## Resumen
 
-ML-MODIS es un modelo de aprendizaje automático desarrollado por OneScience-Group que reproduce el flujo de trabajo satelital propuesto por Chen et al. (2022). Su objetivo es estimar contrafactuales de propiedades de nubes sin la perturbación de aerosoles volcánicos de 2014 y, a partir de ellos, diagnosticar los efectos aerosol-nube y sus contribuciones al forzamiento radiativo de onda corta. Se trata de un modelo de regresión para datos numéricos, no de un modelo de lenguaje.
+ML-MODIS es una reproducción en código abierto del flujo de trabajo de aprendizaje automático sobre datos satelitales propuesto por Chen et al. (2022) en el artículo "Machine learning reveals climate forcing from aerosols is dominated by increased cloud cover", publicado en Nature Geoscience. A diferencia de un modelo de lenguaje, se trata de un conjunto de bosques aleatorios (random forests) entrenados por mes y por variable objetivo que estiman propiedades nubosas contrafactuales —sin la perturbación de aerosoles volcánicos de 2014— a partir de condiciones meteorológicas de ERA5, para diagnosticar el efecto de los aerosoles sobre las nubes y su contribución al forzamiento radiativo de onda corta.
 
-El método empareja productos de nubes MODIS Collection 6.1 con datos meteorológicos ERA5 y entrena bosques aleatorios independientes por mes y por propiedad objetivo, usando muestras de años distintos de 2014. La arquitectura es un conjunto de bosques aleatorios (Random Forest) implementados en PyTorch. El tamaño del modelo en parámetros no está especificado en la información disponible; la implementación por defecto reduce de 100 a 12 árboles por bosque sin alterar los predictores ni el protocolo de alineación. Puede ejecutarse en CPU para validar el flujo con datos sintéticos, aunque se recomienda GPU o DCU para el trabajo completo.
+El desarrollo corre a cargo de OneScience-Group, que empaqueta el método original del equipo de investigación de la Universidad de Exeter, el Met Office, ETH Zúrich, la Universidad de Cambridge, el NASA Goddard Space Flight Center, la Universidad de Leeds y la Universidad Ludwig Maximilian de Múnich, entre otras instituciones. La implementación combina productos de nubes MODIS Collection 6.1 con datos meteorológicos ERA5, alineados por año, mes, plataforma Terra/Aqua y coordenadas, excluyendo las muestras de 2014 del entrenamiento.
 
-El valor del modelo radica en su capacidad para aislar el efecto de los aerosoles volcánicos sobre las nubes y cuantificar su contribución radiativa, una tarea clave en el diagnóstico climático. Sin embargo, no se incluyen pesos oficiales ni benchmarks públicos, y los datos sintéticos incluidos sirven solo para validar el flujo de trabajo de ingeniería, no para evaluar el rendimiento científico real.
+Es relevante ahora porque ofrece una implementación reproducible y ejecutable (OneCode, ModelScope, entrenamiento multi-GPU con `torchrun`) de un método publicado en una revista de alto impacto, algo poco habitual en ciencia del clima. Conviene subrayar que no es un modelo neuronal ni un modelo generativo: es un pipeline de bosques aleatorios con 114 predictores por muestra y cuatro objetivos (`Nd`, `reff`, `LWP`, `CF`). No se distribuyen pesos oficiales del artículo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Bosques aleatorios (Random Forest) independientes por mes y propiedad objetivo, implementados en PyTorch |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | No aplica |
-| Idiomas soportados | en (etiqueta del repositorio; el modelo trabaja con datos numericos) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | No disponible oficialmente; checkpoint local .pt (PyTorch) |
+| Arquitectura | Bosques aleatorios (random forest) independientes por mes y por variable objetivo; no es una red neuronal |
+| Parametros totales | no disponible (no aplica; el modelo card no reporta recuento de parámetros) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada tabular de 114 predictores por muestra) |
+| Tipos de cuantizacion | no disponible (no aplica a bosques aleatorios) |
+| Idiomas soportados | en (inglés; documentación y metadatos) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Checkpoint PyTorch (`.pt`) generado localmente en `result/checkpoints/ml_modis.pt`; no se incluyen pesos oficiales |
+| Framework | PyTorch (según tags de la model card) |
+| Predictores de entrada | 114 campos: 90 provenientes de 9 variables de perfil en 10 niveles de presión y 24 campos de nivel único |
+| Variables objetivo | `Nd`, `reff`, `LWP`, `CF` |
+| Numero de arboles por bosque | 12 por defecto en la implementación local (el artículo usa 100) |
+| Fuentes de datos | MODIS Collection 6.1 (productos de nubes) y ERA5 (meteorología) |
+| Descargas en Hugging Face | 23 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-ML-MODIS no es un modelo de lenguaje ni un transformer. Se compone de múltiples bosques aleatorios, cada uno entrenado para una combinación específica de mes (septiembre y octubre en la implementación por defecto) y propiedad de nubes objetivo: `Nd` (concentración de gotas), `reff` (radio efectivo), `LWP` (agua líquida de la nube) y `CF` (fracción de nubes). Esta estructura permite modelar relaciones no lineales entre variables meteorológicas y propiedades de nubes sin depender de arquitecturas secuenciales.
+La arquitectura no es un transformer ni un modelo de lenguaje: son bosques aleatorios entrenados de forma independiente por mes (septiembre y octubre en la configuración por defecto) y por cada una de las cuatro propiedades nubosas objetivo. Cada muestra contiene 114 predictores: 90 campos derivados de nueve variables de perfil en diez niveles de presión y 24 campos de nivel único, alineados con las observaciones de MODIS por año, mes, plataforma Terra/Aqua y coordenadas. El entrenamiento excluye explícitamente las muestras de 2014, de modo que el modelo pueda generar después predicciones contrafactuales para ese año y compararlas con las observaciones reales.
 
-Los datos de entrenamiento, según el paper original, alinean MODIS Collection 6.1 con ERA5 por año, mes, plataforma Terra/Aqua y coordenadas, excluyendo las muestras de 2014. Cada muestra contiene 114 predictores: 90 campos de nueve variables de perfil en diez niveles de presión y 24 campos de un solo nivel. Los objetivos son `Nd`, `reff`, `LWP` y `CF`. La implementación de OneScience-Group reduce el número de árboles de 100 a 12 por bosque sin modificar los predictores, los meses, los objetivos ni el protocolo de alineación multimodal. En el repositorio se incluye un generador de datos sintéticos (`scripts/fake_data.py`) que produce relaciones estructuradas para validar la ingeniería del flujo, pero no representa las distribuciones reales de MODIS o ERA5, ni el rendimiento del paper. No se aplica RLHF, DPO ni ninguna técnica de alineación propia de modelos de lenguaje.
+La implementación local reduce cada bosque de los 100 árboles del artículo a 12, sin alterar los 114 predictores, los meses, los objetivos ni el protocolo de alineación multimodal. No hay RLHF, DPO ni fine-tuning neuronal: el ajuste es el propio de un random forest (bagging y selección aleatoria de predictores en cada división). La innovación metodológica reside en el uso de contrafactuales meteorológicos para aislar la respuesta de las nubes a los aerosoles volcánicos y descomponer la contribución radiativa relativa de los efectos Twomey, LWP y CF. Los artefactos de entrenamiento se guardan en `result/checkpoints/ml_modis.pt` y `result/training/metrics.json`. El repositorio incluye datos sintéticos (`scripts/fake_data.py`) con relaciones estructuradas solo para validación de ingeniería, que no representan las distribuciones reales de MODIS o ERA5 ni el rendimiento del artículo.
 
 ## Capacidades
 
-- Predicción contrafactual de propiedades de nubes: estima `Nd`, `reff`, `LWP` y `CF` a partir de condiciones meteorológicas ERA5, representando el estado que probablemente tendrían las nubes sin la perturbación de aerosoles volcánicos de 2014.
-- Diagnóstico de efectos aerosol-nube: compara las predicciones contrafactuales con las observaciones MODIS de 2014 para aislar la respuesta de las nubes a los aerosoles volcánicos.
-- Análisis radiativo: calcula contribuciones relativas de los efectos Twomey, LWP y CF al forzamiento radiativo de onda corta, usando medidas de susceptibilidad y respuestas ponderadas por área.
-- Evaluación estadística del modelo: incluye métricas fuera de bolsa (OOB) como MSE, R² y correlación de Pearson, además de importancia de permutación.
-- Entrenamiento distribuido: soporta ejecución multi-GPU mediante `torchrun`, validando el flujo de checkpoints y el escalado horizontal.
-- Validación de flujo de trabajo: permite comprobar la generación de datos, el entrenamiento, la restauración de checkpoints, la inferencia, la evaluación y la visualización con datos sintéticos estructurados.
-- Integración con plataformas AI4S: está preparado para ejecutarse en entornos OneCode y ModelScope/OneCode, y para instalarse mediante el paquete `onescience` con perfiles para GPU o DCU.
-- No incluye capacidades de generación de texto, tool calling, agentes, visión o audio, al no ser un modelo de lenguaje.
+- Predicción contrafactual de propiedades nubosas: estima `Nd`, `reff`, `LWP` y `CF` no perturbados a partir de meteorología ERA5 y los compara con observaciones de 2014.
+- Diagnóstico radiativo: calcula importancia por permutación, habilidad OOB y contribuciones relativas de onda corta de los efectos Twomey, LWP y CF.
+- Evaluación estadística: métricas OOB MSE, R² y correlación de Pearson, con respuestas de 2014 ponderadas por área y susceptibilidades.
+- Validación de flujo de trabajo local con datos sintéticos estructurados (generación de datos, entrenamiento, restauración de checkpoints, inferencia, evaluación y visualización).
+- Ejecución en entornos ModelScope/OneCode para validación de datos, entrenamiento, métricas y visualización.
+- Entrenamiento distribuido multi-GPU mediante `torchrun` (configuración de ejemplo con 8 procesos).
+- Soporte de hardware GPU y DCU (con DTK 25.04.2 o superior); validación de conectividad en CPU con la configuración de muestra pequeña.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni generación de texto: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Predicción contrafactual de nubes: el modelo estima las propiedades `Nd`, `reff`, `LWP` y `CF` que se habrían observado en 2014 sin la perturbación volcánica, usando únicamente datos meteorológicos ERA5. Es adecuado para estudiar el estado base de las nubes en escenarios de aerosoles ausentes.
-
-- Diagnóstico de forzamiento radiativo tras erupciones volcánicas: al comparar las predicciones contrafactuales con las observaciones MODIS de 2014, se pueden cuantificar las contribuciones relativas de los mecanismos Twomey, LWP y CF al forzamiento radiativo de onda corta. Esto reproduce el objetivo principal del paper de Chen et al. (2022).
-
-- Interpretación de sensibilidad climática: la importancia de permutación calculada por el modelo permite identificar qué variables meteorológicas (por ejemplo, perfiles de temperatura o humedad) tienen mayor influencia sobre cada propiedad de nubes, facilitando el análisis de mecanismos físicos subyacentes.
-
-- Validación de pipelines científicos: el script de datos sintéticos permite probar la generación de datos, el entrenamiento, la restauración de checkpoints, la inferencia y la evaluación en un entorno controlado, sin necesidad de disponer de los conjuntos MODIS y ERA5 completos. Es útil para integración continua en repositorios de investigación.
-
-- Formación en diagnóstico climático con IA: el repositorio puede usarse como ejemplo didáctico de cómo aplicar modelos de regresión no lineales a datos satelitales y meteorológicos, con un flujo que incluye evaluación OOB y análisis de importancia. La plantilla de ejecución con `onescience` facilita el despliegue en clústeres de investigación.
-
-- Investigación post-erupción en tiempo real: si ocurriera una nueva erupción volcánica con efecto similar, se podría adaptar el modelo a otro año y contexto geográfico, siempre que se disponga de datos MODIS y ERA5 alineados y se reentrenen los bosques excluyendo ese año, para diagnosticar el forzamiento aerosol-nube del nuevo evento.
+- Predicción contrafactual de nubes: se ejecuta `scripts/inference.py` para generar predicciones de las cuatro propiedades nubosas a partir de condiciones ERA5 y compararlas con las observaciones MODIS de 2014, aislando la respuesta al aerosol volcánico.
+- Diagnóstico del forzamiento radiativo: se ejecuta `scripts/result.py` para calcular las contribuciones relativas de onda corta de los efectos Twomey, LWP y CF, útil en estudios de sensibilidad climática.
+- Interpretación de variables: el cálculo de importancia por permutación permite identificar qué predictores meteorológicos dominan cada propiedad nubosa, adecuado para análisis de atribución.
+- Reproducción de resultados publicados: investigadores que quieran replicar el flujo de Chen et al. (2022) disponen de scripts de entrenamiento, inferencia y evaluación con el mismo protocolo de alineación multimodal.
+- Validación de pipelines de ciencia de datos: los datos sintéticos de `scripts/fake_data.py` permiten verificar generación de datos, entrenamiento, checkpoints e inferencia antes de disponer de los datos reales de MODIS y ERA5.
+- Entrenamiento a escala en clústeres: el soporte de `torchrun` con 8 procesos y de DCU con DTK facilita ejecutar el entrenamiento en infraestructura HPC institucional.
+- Docencia y formación en AI4S: el entorno OneCode ofrece ejecución en un clic para experimentar con el flujo completo sin montar la infraestructura localmente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que los datos sintéticos incluidos en el repositorio no representan el rendimiento real del paper ni las distribuciones MODIS o ERA5, y que los experimentos formales requieren datos reales y verificación a nivel de campo contra el material suplementario del artículo original. Por tanto, no es posible presentar cifras de MMLU, HumanEval, GSM8K u otros benchmarks comunes de modelos de lenguaje.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card describe las métricas que calcula la implementación (OOB MSE, R², correlación de Pearson, importancia por permutación y contribuciones radiativas relativas) y guarda los resultados en `result/evaluation/metrics.json` y `result/evaluation/comparison.png`, pero no incluye valores numéricos. Los datos sintéticos incluidos no representan el rendimiento del artículo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no especificado; se recomienda una GPU o DCU para el flujo completo.
-- Compatibilidad con DCU: requiere instalar DTK 25.04.2 o una versión recomendada por OneScience que coincida con el clúster.
-- CPU: puede usarse para validar la conectividad con la configuración por defecto de muestra pequeña (validación de ingeniería).
-- Entrenamiento multi-GPU: se sugiere `torchrun` con 8 procesos por nodo como ejemplo, pero no se especifica un modelo de GPU concreto.
-- Despliegue: el repositorio está pensado para ejecutarse en el entorno OneCode online, o mediante instalación local del paquete `onescience` con el perfil `[earth-gpu]` o `[earth-dcu]`.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible; al ser bosques aleatorios sobre datos tabulares, el consumo de memoria depende del tamaño del conjunto de datos y del número de árboles, no de pesos neuronales.
+- GPU o DCU recomendadas: la model card recomienda GPU o DCU; para DCU se requiere DTK 25.04.2 o superior (o la versión recomendada por OneScience para el clúster).
+- CPU: válida para validación de conectividad con la configuración de muestra pequeña por defecto.
+- Entrenamiento distribuido: soportado con `torchrun --nproc_per_node=8` en un solo nodo.
+- Despliegue: scripts de Python (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`) sobre el paquete `onescience[earth-gpu]` o `onescience[earth-dcu]`; no aplican vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables ni resultados que permitan establecer una comparación con otras implementaciones de diagnóstico aerosol-nube. El modelo es específico del dominio de ciencia terrestre y no se alinea con las categorías habituales de modelos de lenguaje o visión.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ML-MODIS (OneScience-Group) | Bosques aleatorios sobre datos satelitales | no disponible | no aplica | Apache 2.0 | Pesos no incluidos; checkpoint generado localmente |
+| Implementación original de Chen et al. (2022) | Bosques aleatorios (100 árboles) | no disponible | no aplica | Código disponible bajo petición al autor | No pública |
+| Modelos de emulación climática neuronales | Redes neuronales | variable | no aplica | variable | variable |
+
+No se dispone de datos de rendimiento comparables entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se incluyen pesos oficiales: el repositorio no distribuye los pesos del paper original, y el checkpoint local generado es un artefacto de ingeniería que no garantiza compatibilidad con los pesos no publicados de los autores.
-
-- Los datos sintéticos no son representativos: las relaciones estructuradas generadas por `scripts/fake_data.py` no representan las distribuciones reales de MODIS ni ERA5, ni la escala de entrenamiento, ni el rendimiento científico del artículo.
-
-- Los experimentos formales requieren datos reales: para obtener resultados científicos válidos se necesitan los conjuntos MODIS Collection 6.1 y ERA5 alineados, además de verificación contra el material suplementario del paper.
-
-- Especialización extrema: el modelo está diseñado para un año concreto (2014), un conjunto restringido de meses (septiembre y octubre en la configuración por defecto) y propiedades de nubes específicas. No es transferible a otras tareas sin reentrenamiento y adaptación de los datos.
-
-- Dependencias propietarias: la instalación requiere el paquete `onescience` y, en el caso de DCU, un DTK específico. Esto puede limitar su uso en entornos estándar de aprendizaje automático que no estén configurados para la plataforma OneScience.
-
-- No es un modelo de lenguaje: no aplica para generación de texto, resúmenes, código o cualquier tarea de procesamiento de lenguaje natural.
-
-- Licencia de datos: la licencia Apache-2.0 cubre el código del repositorio, pero los datos de entrada (MODIS y ERA5) deben obtenerse y licenciarse por separado según sus propias condiciones.
+- No se distribuyen pesos oficiales: `weight/` está vacío y no se identificaron checkpoints descargables de los autores del artículo; el checkpoint local es un artefacto de ingeniería sin garantía de compatibilidad con los pesos no publicados.
+- La configuración por defecto reduce los bosques de 100 a 12 árboles, lo que puede degradar la calidad respecto al artículo.
+- Los datos sintéticos incluidos no representan las distribuciones reales de MODIS o ERA5, ni la escala de entrenamiento, ni el rendimiento del artículo; sirven solo para validación de ingeniería.
+- Los experimentos formales requieren datos reales de MODIS y ERA5 y verificación campo a campo contra el material suplementario del artículo.
+- El modelo solo procesa inglés en su documentación y está orientado a un dominio muy específico (propiedades nubosas y aerosoles); no es generalizable a otras tareas.
+- Riesgo de interpretación incorrecta: los contrafactuales dependen de la calidad y cobertura de ERA5 y de la alineación espaciotemporal con MODIS; errores en la alineación sesgan los diagnósticos radiativos.
+- Licencia Apache 2.0 permite uso comercial, pero el método subyacente está publicado en Nature Geoscience y conviene citar el artículo original.
+- No aplica riesgo de alucinación en el sentido de los modelos de lenguaje, pero sí riesgo de sobreinterpretar predicciones fuera del dominio de entrenamiento (por ejemplo, otros años o regiones no representadas).
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/OneScience-Group/ML-MODIS
-- Organización OneScience en Hugging Face: https://huggingface.co/OneScience-Group/models
-- Paper original de Chen et al. (2022): https://doi.org/10.1038/s41561-022-00991-6
-- Entorno OneCode online: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home
+- Modelo en Hugging Face: https://huggingface.co/OneScience-Group/ML-MODIS
+- Artículo original (Nature Geoscience): https://doi.org/10.1038/s41561-022-00991-6
+- Entorno OneCode (programación AI4S en un clic): https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home
+- Repositorio de paquetes OneScience (índice pip): http://mirrors.onescience.ai:3141/pypi/simple/

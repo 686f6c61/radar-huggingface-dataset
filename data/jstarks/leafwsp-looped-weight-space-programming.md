@@ -2,113 +2,121 @@
 
 ## Resumen
 
-LeafWSP es un artefacto de investigacion publicado por el usuario jstarks en Hugging Face: un transformer "looped" (bloque compartido repetido iterativamente) de 4 capas y dimension de modelo `d_model = 91`, compilado de forma analitica sin entrenamiento por gradiente. No es un modelo de lenguaje generativo: es un coprocesador determinista que ejecuta ocho operaciones algoritmicas y de enrutamiento (validacion y reparacion de JSON, evaluacion de expresiones booleanas y aritmeticas, planificacion de DAG, resolucion de cadenas de estado, consultas sobre tablas clave-valor, paridad/diff y enrutamiento de herramientas) dentro de un unico bloque transformer compartido.
+LoopedLeaf (publicado como `jstarks/LeafWSP-Looped-Weight-Space-Programming`) es un artefacto de pesos extremadamente pequeno (37,23 KB en disco, 367.481 parametros densos de los que solo 9.571 son no nulos) que implementa un transformer "looped" de 4 capas compartidas con `d_model = 119`. No es un modelo generativo de lenguaje: es un coprocesador determinista de "Tier-0" pensado para colocarse delante de APIs de LLM frontera y resolver, sin coste de tokens ni cuota, tareas de validacion, reparacion de JSON, compactacion de contexto, alineacion de cache de prompt y guardas de politica SQL/shell. El autor lo describe como "zero-training": los pesos se compilan analiticamente, sin entrenamiento por gradiente.
 
-El modelo se inspira en el trabajo LoopedWSP de MBZUAI-Oryx sobre "Weight-Space Programming", una tecnica en la que los pesos se asignan de forma cerrada para que el forward pass implemente un algoritmo concreto, en lugar de aprenderlo por descenso de gradiente. El resultado es extremadamente compacto: 101.203 parametros densos, de los cuales solo 2.493 son distintos de cero (97,54 % de esparsidad), empaquetados en ficheros de 0,772 MB (safetensors) o 22,55 KB (numpy).
+La propuesta de valor es la ingenieria de costes: en lugar de gastar llamadas al modelo grande en reparar corchetes, recortar contexto o vetar prompts maliciosos, el sistema ejecuta 34 operaciones dentro de un unico bloque transformer compartido en tiempos de 0,18 a 3,6 ms sobre CPU en `numpy float64`, con aceleracion opcional en GPU mediante `torch64` y `cuda_graph`. El autor reporta multiplicadores de cuota efectiva de hasta 108,5x y ahorros de tokens de hasta el 99,54% en perfiles de carga concretos (gateway de API estructurada, pipelines de logs/JSON).
 
-Su relevancia practica es acotada pero especifica: se ofrece como "leaf node" de latencia ultrabaja para agentes basados en API, con un servidor compatible con OpenAI y un plugin MCP, de modo que un agente pueda delegar tareas de validacion sintactica o aritmetica exacta a un proceso local en lugar de gastar tokens de un LLM grande. No sustituye a un LLM: complementa pipelines de agentes en tareas donde la exactitud es requisito.
+Es relevante ahora por la popularidad de arquitecturas de agentes con tool calling y MCP: los cuellos de botella reales en produccion no son la calidad del modelo grande, sino el gasto en llamadas redundantes, la fragilidad del JSON truncado y la latencia de ida y vuelta. Un componente determinista de bajo coste que absorba esas tareas tiene sentido arquitectonico, aunque conviene tratar con escepticismo las cifras de la model card, que no vienen acompanadas de evaluaciones independientes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer "looped" con bloque compartido de 4 capas (L0: PTR_A, PTR_B, GLOBAL_POOL + MLP ReLU; L1: PTR_A, PTR_B, GROUP_EXTREMUM + MLP ReLU; L2 y L3: solo MLP), `d_model = 91` |
-| Parametros totales | 101.203 (densos); 2.493 no nulos (97,54 % de esparsidad) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (soporta secuencias de al menos 512 tokens segun los benchmarks) |
-| Tipos de cuantizacion | no disponible; se distribuye en `float64` (numpy) y `float64` (torch) |
-| Idiomas soportados | no disponible (no es un modelo linguistico; opera sobre estructuras y expresiones) |
+| Arquitectura | Transformer "looped" de 4 capas compartidas, programacion en espacio de pesos (LoopedWSP), `d_model = 119` |
+| Parametros totales | 367.481 (denso); 9.571 no nulos (97,4% disperso); 9.436 nucleo |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible como contexto generativo; el autor reporta perfiles de trabajo con ventanas de 2K, 8K y 16K tokens gestionadas por las operaciones de compactacion |
+| Tipos de cuantizacion | No disponible (pesos en `float64` en la ruta `numpy`; `torch64` en GPU) |
+| Idiomas soportados | No disponible (operaciones sobre texto estructurado, no generacion multilingue) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`model.safetensors`, 0,772 MB) y numpy `.npz` (`leaf_wsp.npz`, 22,55 KB) |
+| Formato de pesos | safetensors (repo de 0,0 GB; 37,23 KB en disco) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer con un unico bloque compartido de 4 capas que se aplica iterativamente hasta convergencia, con `d_model = 91`. La innovacion central es el "Weight-Space Programming": los pesos se calculan de forma analitica para que el forward pass implemente directamente un algoritmo (punteros PTR_A/PTR_B, agregaciones GLOBAL_POOL y GROUP_EXTREMUM, y MLPs ReLU), sin ningun paso de entrenamiento por gradiente ("zero-training"). El bloque central contiene 2.412 pesos no nulos frente a 94.363 densos, y el total incluyendo embeddings y readout es de 2.493 no nulos de 101.203. La descomposicion por capa es L0: 998, L1: 562, L2: 344, L3: 508.
+La arquitectura es un transformer con 4 capas compartidas (L0: 2.675 pesos, L1: 2.357, L2: 3.166, L3: 1.238) que se reaplican en bucle sobre la misma representacion de dimension 119. El autor la inspira explicitamente en el trabajo LoopedWSP de MBZUAI-Oryx. Cada una de las 34 operaciones (reparacion de JSON, `prefix_cache_align`, `tool_output_compact`, `prompt_dedup_diff`, `symbol_scope`, `history_evict`, `dom_prune`, `chunk_dedup_rerank`, `span_slice`, `route_gate`, entre otras) se ejecuta dentro de ese unico bloque compartido, con una ruta rapida "op-sparse" que explota el hecho de que solo el 2,6% de los pesos son distintos de cero.
 
-No se ha realizado RLHF, DPO ni preentrenamiento sobre corpus: el autor declara "zero gradient training" y "zero Python-side algorithmic solving". La verificacion consiste en 12 suites de test con mas de 315 casos aleatorizados que comprueban paridad exacta entre los backends `numpy`, `torch64` y `cuda_graph`, mas una auditoria "anti-cheat" que pone a cero pesos para confirmar que el computo reside realmente en el grafo. Se empaquetan tres variantes: numpy (CPU, `float64`), torch64 (GPU, eager) y cuda_graph (GPU, 21 grafos CUDA capturados).
+No hay entrenamiento por gradiente: los pesos se compilan de forma analitica para cada operacion, de ahi la etiqueta "zero-training". El autor afirma que pasa auditorias automaticas de "anti-cheat" que consisten en poner a cero pesos y comprobar que las salidas se destruyen, ademas de verificar paridad exacta entre tres backends (`numpy == torch64 == cuda_graph`). La verificacion se reparte en cuatro suites de tests (`test_leaf_wsp.py`, `test_extensive.py`, `test_quota_savings.py`, `test_eval_harness.py`) con resultados 16/16, 14/14, 10/10 y 5/5 en CUDA, y un `eval_harness --profile full --cuda` al 100%. Toda esta evidencia procede exclusivamente del autor; no hay replicacion independiente en la informacion disponible.
 
 ## Capacidades
 
-- Validacion de JSON y corchetes/strings/escapes a profundidad arbitraria, con indice exacto del primer desajuste y reparacion automatica de JSON truncado (`json_stack`).
-- Evaluacion de politicas booleanas con precedencia correcta (`NOT > AND > XOR > OR`), parentesis y bindings de variables (`policy_bool`).
-- Evaluacion aritmetica y de cuotas asociativa por la izquierda, con `+`, `-`, unario, `min`, `max`, parentesis y flotantes (`arith_expr`).
-- Planificacion topologica de DAG en oleadas paralelas, deteccion de ciclos/interbloqueos y distancias ponderadas de camino minimo (`dag_schedule`).
-- Resolucion de cadenas de variables/asignaciones/`$ref` fuera de orden, con deteccion de ciclos y variables no definidas (`state_chain`).
-- Agregacion filtrada exacta sobre tablas clave-valor: `count`, `sum`, `max`, `argmax`, `min`, `argmin` con predicados `key`, `lo`, `hi` (`kv_query`).
-- Paridad XOR de bitstreams y diff exacto de secuencias (`diff_count`, `first_diff_index`) (`parity_diff`).
-- Enrutamiento hoja-vs-API con vetos duros y seleccion dinamica de funciones OpenAI `tools=[...]` (`route_gate`).
-- Servidor local compatible con la API de OpenAI (`/v1/chat/completions`, modelo `leaf-wsp-v1`).
-- Plugin MCP para flujos Antigravity.
-- No soporta generacion de texto libre, vision, audio ni razonamiento abierto.
+- Reparacion determinista de JSON truncado o mal formado en tool calls, sin reintentos contra la API frontera.
+- Validacion de esquemas y comprobacion de corchetes/estructura antes de enviar la peticion al modelo grande.
+- Compactacion de salidas de herramientas (`tool_output_compact`) y deduplicacion de prompts (`prompt_dedup_diff`).
+- Alineacion de cache de prompt (`prefix_cache_align`) con hasta un 90% de prefijo estatico cacheado segun el autor.
+- Poda de historial de conversacion (`history_evict`) y compactacion progresiva en conversaciones de hasta 30 turnos.
+- Poda de DOM para automatizacion de navegador (`dom_prune`).
+- Deduplicacion y reranking de chunks para pipelines RAG (`chunk_dedup_rerank`).
+- Guardas de politica para SQL y shell, y vetado de seguridad frente a inyeccion de prompt mediante `route_gate` (el autor reporta 100% de veto en su conjunto de pruebas).
+- Enmascarado de PII ("PII vaulting") y guardas de bucle/estancamiento.
+- Enrutado en tres niveles: Tier-0 (este modelo), Tier-1 (LLM local pequeno) y Tier-2 (API frontera).
+- Servidor proxy compatible con OpenAI (`/v1/chat/completions` con `leaf_pipeline=True`) y servidor MCP con 34 herramientas.
+- No genera texto libre, no razona en lenguaje natural ni tiene capacidades de vision o audio.
 
 ## Casos de uso
 
-- Validacion y reparacion de JSON en pipelines de agentes: antes de enviar la salida de un LLM a un servicio downstream, `json_stack` verifica la estructura y repara truncamientos con indice exacto del error, sin consumir tokens de un modelo grande.
-- Evaluacion de feature flags y politicas de acceso: `policy_bool` permite evaluar expresiones booleanas con precedencia estricta y bindings, util para gates de despliegue o control de acceso determinista.
-- Calculo de cuotas y facturacion: `arith_expr` resuelve expresiones aritmeticas con `min`/`max` y flotantes de forma exacta, apropiado para validar limites de consumo o tarificacion.
-- Orquestacion de workflows: `dag_schedule` calcula oleadas topologicas paralelas y detecta ciclos, util para planificar jobs en un orquestador o validar dependencias antes de lanzar un pipeline.
-- Enrutamiento de herramientas en agentes: `route_gate` decide si una peticion se resuelve localmente o se escala a una API externa, y selecciona la funcion `tools` adecuada, reduciendo llamadas costosas.
-- Agregacion sobre tablas de metadatos: `kv_query` realiza `count`/`sum`/`argmax` filtrados por clave y rango, util para resumenes deterministas sobre catalogos o logs estructurados.
-- Verificacion de integridad de datos: `parity_diff` detecta el primer indice de divergencia entre dos secuencias o calcula paridad XOR de bitstreams, aplicable a comparacion de versiones o checksums.
-- Coprocesador MCP local: integrado como plugin en flujos Antigravity, delega estas operaciones al proceso local con 0 MB de VRAM en backend numpy.
+- Gateway de API estructurada: colocar LoopedLeaf delante de una API frontera para validar y reparar los tool calls JSON antes de reenviarlos. El autor reporta un multiplicador de 108,5x en cuota efectiva para este perfil (contexto de 2K), lo que lo hace adecuado cuando el volumen de llamadas pequenas domina el coste.
+- Reparacion de JSON truncado en produccion: cuando un modelo grande corta la salida por limite de tokens, el coprocesador reconstruye la estructura sin gastar un reintento. El autor reporta 100/100 reparaciones en su perfil D, con 2.911.700 tokens ahorrados.
+- Compactacion de contexto en agentes de codigo: reducir prompts de 16K tokens antes de enviarlos al modelo grande mediante `prefix_cache_align` y `tool_output_compact`, con el objetivo de multiplicar por 3,27 la cuota efectiva en flujos de depuracion multiarchivo.
+- Pipelines de logs y datos: procesar y compactar salidas de herramientas en flujos de 8K tokens, donde el autor reporta 12,22x de cuota y 97,31% de tokens ahorrados.
+- Automatizacion de navegador: podar el DOM antes de pasarlo al LLM para reducir el coste por accion, con latencia media reportada de 3,265 ms por operacion.
+- RAG y offload de investigacion: deduplicar y rerankear chunks recuperados antes de la sintesis final, con un 60% de chunks descartados segun el autor.
+- Guardrails de coste en agentes autonomos: bloquear bucles, estancamientos y llamadas que exceden presupuesto mediante `route_gate` y las guardas de politica, sin consumir cuota del modelo frontera.
+- Middleware MCP: exponer las 34 operaciones como herramientas MCP para que un agente las invoque directamente en lugar de resolverlas con el modelo grande.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor en CPU (`numpy`) y RTX 4070 Ti (`torch64` y `cuda_graph`):
+Los datos disponibles son exclusivamente los reportados por el autor en la model card; no hay evaluaciones independientes. Se presentan como referencia, no como validacion externa.
 
-| Regimen | Tarea | CPU (numpy) | VRAM (torch64) | VRAM (cuda_graph) | Mejor speedup |
-|---|---|---:|---:|---:|---:|
-| Single corto (B=1) | `route_gate (prompt)` | 0,200 ms | 1,596 ms | 0,800 ms | CPU 4,0x vs CG |
-| Single corto (B=1) | `dag_schedule (8 nodos)` | 2,020 ms | 11,064 ms | 4,035 ms | CPU 2,0x vs CG |
-| Single corto (B=1) | `arith_expr (9 tokens)` | 3,409 ms | 21,753 ms | 7,780 ms | CPU 2,3x vs CG |
-| Secuencia larga (N=512) | `kv_query (512 filas)` | 13.829,7 ms | 971,9 ms | 1.911,8 ms | GPU 14,2x |
-| Secuencia larga (N~512) | `json_stack (~512 chars)` | 15.595,2 ms | 1.157,1 ms | 1.071,4 ms | GPU 14,6x |
-| Secuencia larga (N=64) | `dag_schedule (64 nodos)` | 118,9 ms | 86,4 ms | 42,6 ms | GPU 2,8x |
-| Batch (B=256) | `route_gate` | 5.016 rps | 48.066 rps | 37.948 rps | GPU 9,6x |
-| Batch (B=256) | `dag_schedule` | 499 rps | 7.490 rps | 7.898 rps | GPU 15,8x |
-| Batch (B=256) | `arith_expr` | 294 rps | 5.208 rps | 4.598 rps | GPU 17,7x |
-| Batch (B=256) | `json_stack` | 50,5 rps | 844,1 rps | 476,9 rps | GPU 16,7x |
+| Perfil / metrica | Baseline | LoopedLeaf v5.0 |
+|---|---|---|
+| Perfil A: codigo multiarchivo (16K ctx), cuota RPD | 1,00x | 3,27x |
+| Perfil A: tokens ahorrados | - | 93,29% |
+| Perfil B: logs/JSON (8K ctx), cuota RPD | 1,00x | 12,22x |
+| Perfil B: tokens ahorrados | - | 97,31% |
+| Perfil C: gateway API (2K ctx), cuota RPD | 1,00x | 108,5x |
+| Perfil C: tokens ahorrados | - | 99,54% |
+| Perfil D: reparacion JSON, reintentos | 100 | 0 |
+| Perfil D: reparaciones exactas | - | 100/100 |
+| Perfil F: RAG, chunks descartados | - | 60,0% |
+| Perfil G: DOM, presupuesto seguro | - | 71,43% |
+| Perfil H: ops/trading, gates exactos | - | 100,0% |
+| Perfil I: 30 turnos, compactacion | - | 1,77x contexto |
+| Perfil J: cache de prompt | - | 85,46% tokens efectivos |
+| Perfil K: runaway-bill, bloqueos | - | 100,0% |
+| Latencia CPU (34 ops) | - | 0,18-3,6 ms |
+| Aceleracion GPU (`torch64`/`cuda_graph`) | - | hasta 17,7x |
+| Throughput GPU (B=256) | - | hasta 48.066 req/s |
+| Latencia secuencia larga (N=512) | - | 14,6x mas rapido en GPU |
 
-No se han publicado resultados en benchmarks academicos estandar (MMLU, HumanEval, GSM8K) porque el modelo no realiza esas tareas.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, y no tendria sentido aplicarlos: el modelo no es generativo.
 
 ## Requisitos de hardware
 
-- VRAM: 0 MB en backend numpy (CPU); 0,772 MB de pesos y 214 MB de asignacion en `torch64`; 214,205 MB en `cuda_graph` (21 grafos capturados).
-- GPU: cualquier NVIDIA con soporte CUDA; el autor reporta mediciones en RTX 4070 Ti. No se especifican requisitos minimos de compute capability.
-- Cabe en cualquier GPU consumer y en CPU sin aceleracion; el backend numpy no requiere GPU.
-- Despliegue: servidor propio compatible con OpenAI (`python -m leaf_wsp.server --backend numpy|torch64|cuda_graph`), plugin MCP (`leaf_mcp.py`), y ejecucion directa via `tests/test_leaf_wsp.py`. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: entre 0,200 ms (route_gate en CPU, B=1) y 48.066 rps (route_gate, torch64, B=256); hasta 15.595 ms para json_stack de ~512 caracteres en CPU. Para secuencias largas el backend GPU es entre 14 y 15 veces mas rapido que CPU; para llamadas cortas el backend numpy es entre 2 y 4 veces mas rapido que cuda_graph.
+- VRAM para inferencia en CPU: 0 MB; el modelo corre en `numpy float64` sobre CPU convencional.
+- VRAM en GPU: no disponible de forma explicita; el footprint de pesos (37,23 KB en disco) sugiere que cualquier GPU con soporte CUDA moderna es suficiente, pero el autor no publica cifras de memoria.
+- GPU recomendadas: el autor menciona aceleracion mediante `torch64` y `cuda_graph` en NVIDIA, sin especificar modelos. Cualquier GPU consumer reciente (RTX 3060 en adelante) deberia poder ejecutarlo dado el tamano, aunque no esta verificado en la informacion disponible.
+- Cabe en cualquier GPU consumer y en CPU sin GPU.
+- Opciones de despliegue: servidor HTTP propio compatible con OpenAI (stdlib, `/v1/chat/completions`), servidor MCP (`leaf_mcp.py`), y uso directo como libreria Python (`numpy` o `torch64`). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, y por la naturaleza del artefacto no es esperable.
+- Latencia: 0,18-3,6 ms por operacion en CPU; hasta 48.066 req/s en GPU con B=256; 35,839 ms de media en el perfil L (cascada y fan-in), que es el mas costoso reportado.
 
 ## Comparativa con modelos similares
 
-No hay modelos comparables directos en el ecosistema abierto: LeafWSP no es un LLM sino un coprocesador algoritmico determinista. Como referencia de categoria, se compara con alternativas funcionales:
+No hay modelos comparables directos en la informacion disponible: LoopedLeaf no es un LLM generativo sino un coprocesador determinista. Las alternativas funcionales serian middleware escrito a mano (validadores JSON, podadores de contexto, proxies de rate limiting) o frameworks de guardrails, para los que no se aportan datos de rendimiento comparables.
 
-| Criterio | LeafWSP | Validador JSON en Python (`json.loads`) | LLM pequeno (p. ej. 1-3B) |
+| Criterio | LoopedLeaf | Middleware ad hoc (validadores, proxies) | LLM pequeno local (Tier-1) |
 |---|---|---|---|
-| Parametros | 101.203 (2.493 no nulos) | 0 | miles de millones |
-| Contexto | no disponible (>=512 tokens) | ilimitado (memoria) | 4K-128K |
-| Exactitud | 100 % declarada en sus 8 operaciones | 100 % en JSON | probabilistica |
-| Latencia B=1 | 0,2-3,4 ms (CPU) | microsegundos | decenas-cientos de ms |
-| VRAM | 0-214 MB | 0 | GB |
-| Licencia | MIT | PSF / MIT | variable |
-| Disponibilidad | Hugging Face (repo jstarks) | estandar | amplia |
-
-Frente a un LLM pequeno, LeafWSP gana en determinismo y coste, pero pierde en generalidad: solo cubre ocho operaciones fijas y no genera texto.
+| Parametros | 367.481 (9.571 no nulos) | No aplica | Miles de millones (no disponible) |
+| Contexto | Gestiona ventanas de 2K-16K via compactacion | Limitado por implementacion | Depende del modelo |
+| Determinismo | Total (compilado analiticamente) | Total si el codigo lo es | No determinista |
+| Coste por operacion | 0,18-3,6 ms CPU | Depende de implementacion | Decenas a cientos de ms |
+| Licencia | MIT | Variable | Variable |
+| Madurez / evidencia | Solo autoevaluacion del autor | Depende del equipo | Ecosistema amplio |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto libre, no responde preguntas abiertas y no tiene capacidades de vision, audio ni razonamiento general.
-- Cobertura funcional cerrada: solo las 8 operaciones documentadas; cualquier tarea fuera de ese conjunto requiere otro componente.
-- Cero descargas y cero likes en el momento de la ficha, con fecha de creacion 2026-12-07: ecosistema de validacion externa inexistente.
-- Los benchmarks son autoinformados por el autor en una unica GPU (RTX 4070 Ti); no hay replicacion independiente.
-- El backend `cuda_graph` reserva 214 MB fijos para 21 grafos, lo que puede ser desproporcionado para usos esporadicos.
-- La paridad exacta se declara sobre `float64`; no se documenta comportamiento en `float32` ni en cuantizacion, por lo que no hay garantia de exactitud fuera de la configuracion publicada.
-- No se especifican sesgos linguisticos ni de otro tipo porque el modelo no procesa lenguaje natural; el riesgo de alucinacion es nulo por diseno en sus operaciones, pero un uso fuera de dominio puede producir salidas sin sentido.
-- Licencia MIT permite uso comercial, pero la ausencia de mantenimiento, tests externos y comunidad es un riesgo de produccion.
-- No hay informacion sobre longitud maxima de contexto garantizada, idiomas ni limites de entrada documentados.
+- No es un modelo de lenguaje: no genera texto, no razona en lenguaje natural y no debe evaluarse con benchmarks tipo MMLU o HumanEval.
+- Todas las cifras de rendimiento, ahorro y exactitud proceden del autor y de sus propias suites de tests; no hay replicacion independiente en la informacion disponible.
+- El repositorio es practicamente nuevo (creado el 2026-12-07, actualizado el 2026-12-09) y tiene 70 descargas y 1 like, lo que indica adopcion minima y poca validacion por terceros.
+- El claim de "100,0% de exactitud oraculo" se refiere a los conjuntos de prueba del autor; no garantiza correccion en dominios no cubiertos por esos tests.
+- La reparacion de JSON y la validacion de esquemas cubren los casos que el autor ha compilado; estructuras o dialectos no contemplados pueden fallar de forma silenciosa o incorrecta.
+- El vetado de inyeccion de prompt al 100% es una afirmacion fuerte que conviene tratar con cautela: los clasificadores deterministas por patrones suelen ser evadibles con variaciones no vistas.
+- No hay informacion sobre sesgos, cobertura idiomatica ni comportamiento fuera de texto estructurado en ASCII/UTF-8.
+- El enmascarado de PII ("PII vaulting") implica almacenar o mapear datos sensibles; la model card no detalla el modelo de seguridad ni el ciclo de vida de esa informacion, lo que exige auditoria propia antes de usarlo en produccion.
+- La licencia MIT permite uso comercial sin restricciones, pero al ser un componente de infraestructura conviene revisar las dependencias (`numpy`, `torch`) y el codigo del servidor proxy/MCP, que no se detalla en la informacion disponible.
+- Integrarlo como proxy delante de una API frontera anade un punto de fallo y un salto de red; el beneficio neto depende de que la tasa de acierto de las operaciones sea alta en el trafico real.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jstarks/LeafWSP-Looped-Weight-Space-Programming
-- Referencia LoopedWSP (MBZUAI-Oryx): https://mbzuai-oryx.github.io/LoopedWSP/
-- No se han encontrado en la informacion disponible papers, blogs, repositorios ni demos adicionales del autor.
+- Inspiracion LoopedWSP (MBZUAI-Oryx): https://mbzuai-oryx.github.io/LoopedWSP/
+- No se han encontrado en la informacion disponible otros enlaces a papers, blogs, repositorios o demos del autor.

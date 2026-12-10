@@ -1,100 +1,79 @@
 # espnet/librispeech_100_knnvc_hifigan
 
 ## Resumen
+El modelo `espnet/librispeech_100_knnvc_hifigan` es un vocoder HiFi-GAN para conversion de voz (voice conversion) basado en el metodo kNN-VC, empaquetado dentro del ecosistema ESPnet3. Lo desarrolla el contribuidor Masao-Someki para el repositorio ESPnet, a partir de la receta `egs3/librispeech_100/knnvc`. El modelo implementa la tecnica descrita en el articulo "Voice Conversion With Just Nearest Neighbors" (Baas, van Niekerk y Kamper, Interspeech 2023): se extraen caracteristicas de WavLM-Large congelado, se aplica una busqueda de vecinos mas cercanos (kNN) contra las referencias del hablante objetivo y un vocoder HiFi-GAN entrenado reconstruye la onda a partir de esas caracteristicas emparejadas.
 
-`espnet/librispeech_100_knnvc_hifigan` es un modelo de conversion de voz (voice conversion) del tipo kNN-VC, empaquetado como bundle de ESPnet3 a partir de la receta `egs3/librispeech_100/knnvc`. Lo desarrolla el usuario Masao-Someki dentro del ecosistema ESPnet, y su funcion es transformar una locucion de un hablante origen en la misma locucion pronunciada con la voz de un hablante destino, a partir de una o varias grabaciones de referencia de ese hablante destino.
+El problema que resuelve es la conversion de voz zero-shot: dado un audio fuente y uno o varios audios de referencia del hablante objetivo, devuelve la misma locucion con la identidad vocal del objetivo, sin necesidad de entrenar por hablante. Solo el vocoder tiene parametros entrenables (87.258.097, todos aprendibles); el encoder WavLM-Large permanece congelado y el convertidor kNN no tiene parametros. Es relevante porque ofrece una implementacion reproducible y empaquetada dentro de ESPnet3, con un contrato de inferencia claro y un bundle listo para usar.
 
-Tecnicamente no es un modelo de lenguaje ni un transformer generativo completo: solo se entrena el vocoder HiFi-GAN (87.258.097 parametros, todos entrenables) que reconstruye la onda a partir de caracteristicas congeladas de WavLM-Large en la capa 6. El encoder WavLM permanece congelado y el convertidor kNN no tiene parametros: la conversion se hace por busqueda de vecinos mas cercanos (top-4) sobre las caracteristicas prematch. El metodo y la receta provienen del articulo "Voice Conversion With Just Nearest Neighbors" (Baas, van Niekerk y Kamper, Interspeech 2023).
-
-Es relevante como referencia reproducible y ligera (repo de 0,1 GB, pesos en float32) para experimentar con conversion de voz zero-shot sin entrenar un modelo generativo completo, y porque incluye una evaluacion objetiva con UTMOS frente al checkpoint oficial de los autores. El corpus de entrenamiento es LibriSpeech train-clean-100 y la entrada/salida es audio mono a 16 kHz.
+El modelo se distribuye como un paquete de inferencia de ESPnet3 (repo de 0,1 GB) entrenado sobre `train-clean-100` de LibriSpeech y validado sobre `dev-clean`. La salida es audio a 16 kHz. No se incluyen metricas de evaluacion en el bundle.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vocoder HiFi-GAN sobre caracteristicas congeladas de WavLM-Large (capa 6) con convertidor kNN sin parametros (kNN-VC) |
-| Parametros totales | 87.258.097 (100 % entrenables) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (audio a 16 kHz; segmentos de 22 frames en entrenamiento) |
+| Arquitectura | HiFi-GAN (vocoder generativo) sobre caracteristicas WavLM-Large congeladas + convertidor kNN sin parametros |
+| Parametros totales | 87.258.097 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de audio; segmentos de 22 frames en entrenamiento) |
 | Tipos de cuantizacion | no disponible (pesos en float32) |
-| Idiomas soportados | no disponible (entrenado con LibriSpeech, corpus en ingles) |
-| Licencia | no disponible en la model card; el metodo original es MIT |
-| Formato de pesos | bundle de ESPnet3 (`model_pack`); WavLM-Large se descarga aparte en `.pt` |
+| Idiomas soportados | no disponible (entrenado sobre LibriSpeech, corpus en ingles) |
+| Licencia | no disponible en la ficha de Hugging Face; el metodo original es MIT |
+| Formato de pesos | bundle `model_pack` de ESPnet3 (checkpoint PyTorch, float32) |
 
 ## Arquitectura y entrenamiento
+El sistema combina tres piezas. Primero, un encoder WavLM-Large congelado del que se extraen caracteristicas de la capa 6 (1024 dimensiones de entrada al vocoder). Segundo, un convertidor kNN que, para cada frame de la fuente, busca sus vecinos mas cercanos (top-k = 4) entre las caracteristicas de las referencias del hablante objetivo y promedia sus caracteristicas correspondientes; este modulo no tiene parametros entrenables. Tercero, un vocoder HiFi-GAN entrenado para reconstruir la onda a partir de esas caracteristicas prematchadas.
 
-El sistema sigue el esquema kNN-VC: un encoder WavLM-Large congelado extrae caracteristicas de la locucion origen y de las locuciones de referencia del hablante destino; un convertidor kNN (sin parametros, top-4) sustituye cada vector de caracteristica del origen por la media de sus vecinos mas cercanos en el conjunto de referencia; finalmente el vocoder HiFi-GAN entrenado sintetiza la onda a 16 kHz. Solo se entrena el generador del vocoder, con perdidas adversarial, de feature matching (lambda 2.0) y de mel (lambda 45.0), discriminador correspondiente, AdamW con lr 2e-4 y betas (0.8, 0.99), y scheduler exponencial gamma 0.999 por epoch.
-
-El entrenamiento se hizo durante 1800 epochs sobre train-clean-100 de LibriSpeech con las caracteristicas WavLM-Large capa 6 prematch (top-4), batch size 128 en una GPU (los autores originales usan 16). Los pesos publicados son la media de los generadores de los snapshots de las epochs 1400, 1500 y 1700, seleccionados por mayor UTMOS en dev-clean entre las epochs 214, 567 y 600-1800 en pasos de 100. El checkpoint de WavLM-Large se descarga desde la release de kNN-VC en el primer uso, salvo que se configure una copia local via `wavlm_checkpoint`.
+El vocoder es un generador HiFi-GAN con `projection_channels` 512, `channels` 512, kernel 7, escalas de upsampling [10, 8, 2, 2] con kernels [20, 16, 4, 4], bloques residuales con kernels [3, 7, 11] y dilataciones [1, 3, 5], activacion LeakyReLU (pendiente 0,1), weight norm y bias. La configuracion mel es fs 16000, n_fft 1024, hop 320, win 1024, 80 mels, fmin 0, fmax 8000. El entrenamiento usa AdamW (lr 2e-4, betas 0,8/0,99) para generador y discriminador, con ExponentialLR (gamma 0,999) por epoch, perdidas con pesos lambda_adv 1,0, lambda_feat_match 2,0 y lambda_mel 45,0, y seleccion del mejor modelo por `valid/mel_loss`. Los datos de entrenamiento son `train-clean-100` de LibriSpeech con segmentos de 22 frames; la validacion usa `dev-clean`. No se indica el numero total de tokens ni horas exactas procesadas.
 
 ## Capacidades
-
-- Conversion de voz many-to-many: transforma una locucion origen en la voz de un hablante destino usando una o varias referencias de ese hablante.
-- Conversion zero-shot respecto al hablante destino: no requiere entrenamiento por hablante, solo ejemplos de referencia en inferencia.
-- Entrada y salida de audio mono a 16 kHz.
-- Acepta referencias en multiples formatos: array numpy, objeto `Audio`, par `(rate, samples)` o ruta a fichero.
-- Cache por clave de hablante (`target_speaker`) para reutilizar referencias entre llamadas.
-- No soporta tool calling, function calling, agentes, vision ni audio de entrada distinto de voz.
-- Capacidades multilingues: no documentadas; el corpus de entrenamiento es LibriSpeech (ingles).
-- No dispone de modo thinking ni de generacion de texto.
+- Conversion de voz zero-shot: transforma la identidad vocal de una locucion fuente hacia un hablante objetivo usando solo audios de referencia.
+- Entrada flexible: acepta rutas, arrays a 16 kHz, objetos `Audio` o pares `(rate, samples)`; re-muestrea otras frecuencias y rechaza estereo.
+- Multiples referencias: `reference_speech` admite una lista no vacia de audios del objetivo para mejorar la estimacion de la identidad.
+- Cache de referencias: la clave opcional `target_speaker` permite cachear las caracteristicas codificadas de las referencias y evitar re-codificarlas en cada llamada.
+- Salida de audio: devuelve un objeto `Audio` de ESPnet3 con `.array` y `.rate` (16 kHz).
+- No soporta tool calling, function calling, agentes, vision ni audio de entrada distinto de voz; es un modelo puramente de conversion de voz.
+- Capacidad multilingue no documentada; el corpus de entrenamiento es LibriSpeech (ingles).
 
 ## Casos de uso
-
-- Anonimizacion de voz en datasets de investigacion: se convierte cada locucion a una voz de referencia sintetica o de un donante consentido antes de publicar el corpus, reduciendo la identificabilidad del hablante original.
-- Prototipado de doblaje y localizacion: se genera una version de una locucion con la voz de un actor de referencia para pruebas de tono y sincronia antes de la grabacion final.
-- Creacion de voces personalizadas para asistentes de voz: se registran unas pocas locuciones del usuario y se usa el modelo para que el asistente responda con esa voz en aplicaciones de accesibilidad.
-- Restauracion de audios historicos o grabaciones danadas: se convierte la locucion degradada a una voz de referencia limpia para mejorar la inteligibilidad percibida en archivos personales.
-- Investigacion en privacidad del habla: sirve como baseline reproducible para medir cuanto protege la conversion de voz frente a sistemas de reconocimiento de hablante.
-- Generacion de datos aumentados para entrenar sistemas de reconocimiento de voz: se multiplican las locuciones de un corpus con distintas voces de referencia para aumentar la variabilidad de hablante.
-- Demostraciones y docencia sobre kNN-VC: al ser un bundle ligero (0,1 GB) con inferencia en una sola GPU, permite explicar el metodo completo en un cuaderno sin infraestructura pesada.
+- Anonimizacion de voz en produccion: convertir grabaciones de un hablante real hacia una identidad sintetica de referencia antes de publicar datasets o atender llamadas, preservando prosodia y contenido mediante el mapeo kNN.
+- Doblaje y localizacion de contenido: sustituir la voz de un actor por la de un actor de doblaje usando unos pocos audios de referencia del objetivo, sin reentrenar el modelo por proyecto.
+- Prototipado de sistemas de voice conversion: al estar empaquetado en ESPnet3 con un contrato de inferencia claro, sirve como linea base reproducible para comparar con otros metodos de conversion.
+- Investigacion en identidad vocal: permite generar pares fuente/objetivo controlados para estudiar reconocimiento de hablante o metricas de similitud, dado que el encoder WavLM y el kNN son deterministas.
+- Correccion de identidad en TTS: usar el vocoder para re-sintetizar audio de un pipeline TTS con la identidad de un hablante de referencia, manteniendo la salida a 16 kHz.
+- Preprocesado de datasets de voz: normalizar la identidad de hablantes en corpus multihablante para reducir variabilidad antes de entrenar modelos de ASR o diarizacion.
+- Demos interactivas: integrar el bundle en una interfaz web que reciba una locucion y una referencia y devuelva el audio convertido, aprovechando la cache por `target_speaker`.
 
 ## Benchmarks y rendimiento
-
-Los unicos datos publicados son UTMOS (VERSA, UTMOS22 strong; mayor es mejor) del vocoder resintetizando las caracteristicas prematch de WavLM-Large capa 6 de cada split de LibriSpeech, comparado con el checkpoint oficial `prematch_g_02500000.pt` de los autores. No son salidas de conversion de voz y no se midieron WER, CER ni metricas de hablante.
-
-| Split | Este modelo | `prematch_g_02500000` oficial |
-|---|---|---|
-| dev-clean | 3,971 | 3,944 |
-| dev-other | 3,624 | 3,569 |
-| test-clean | 4,003 | 3,946 |
-| test-other | 3,449 | 3,422 |
-
-La fila dev-clean es optimista porque participo en la seleccion de snapshots; el resto de splits no tomo parte en ella.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que las metricas no se incluyeron en el bundle y que habria que ejecutar la etapa `measure` antes de `pack_model` para incorporar resultados de evaluacion.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el vocoder ocupa unos 349 MB en float32; sumando el encoder WavLM-Large congelado y los buffers de inferencia, el consumo cabe holgadamente en GPUs de 8 GB o menos.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM; A100, H100 o RTX 4090 son sobredimensionadas para este modelo.
-- Cabe en GPU de consumo: si, en tarjetas tipo RTX 3060, RTX 4060, RTX 4070 o superiores.
-- Opciones de despliegue: inferencia via `espnet3.publication.InferenceModel` con `trust_user_code=True` (necesario porque el contrato registra un recipe kind de `egs3.TEMPLATE.knnvc.src.contracts`). No se documentan exportaciones a vLLM, llama.cpp, Ollama ni TGI, que no aplican a un vocoder.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el vocoder ocupa unos 349 MB en float32; sumando el encoder WavLM-Large congelado (que se descarga en el primer uso) el consumo total ronda varios GB, aunque no se especifica una cifra exacta.
+- GPU recomendadas: cualquier GPU con suficiente memoria para WavLM-Large; una RTX 3090 o RTX 4090 es suficiente para inferencia interactiva. Para lotes grandes, A100 o H100.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 8-12 GB de VRAM para alojar WavLM-Large y el vocoder.
+- Opciones de despliegue: el bundle esta pensado para `espnet3.publication.InferenceModel`; no se documentan exportaciones a vLLM, llama.cpp, Ollama o TGI (no aplican a un modelo de audio de este tipo).
+- Latencia y throughput: no disponibles. El coste dominante es la codificacion WavLM de la fuente y las referencias, mitigable con la cache de `target_speaker`.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto / audio | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `espnet/librispeech_100_knnvc_hifigan` | 87,3 M (solo vocoder) | 16 kHz mono | kNN-VC con WavLM-Large congelado | no disponible | Hugging Face (ESPnet3) |
-| kNN-VC oficial (`bshall/knn-vc`, `prematch_g_02500000.pt`) | mismo orden (vocoder HiFi-GAN) | 16 kHz mono | kNN-VC original de los autores | MIT (codigo y metodo) | GitHub release |
-| Otros sistemas de conversion de voz en ESPnet (p. ej. recetas VITS o StarGAN-VC) | variable | 16 kHz mono | modelos generativos entrenados por hablante o many-to-many | variable segun receta | repositorio ESPnet |
+| espnet/librispeech_100_knnvc_hifigan | 87,3 M (solo vocoder) | no aplica | kNN-VC + HiFi-GAN | no disponible (metodo original MIT) | Hugging Face (ESPnet3) |
+| kNN-VC original (bshall/knn-vc) | vocoder HiFi-GAN + WavLM congelado | no aplica | kNN-VC | MIT | GitHub |
+| Modelos de voice conversion supervisados (p. ej. So-VITS-SVC, RVC) | decenas de millones | no aplica | entrenamiento por hablante | variables | repos comunitarios |
 
-La comparativa se limita al ecosistema ESPnet y al metodo original porque no se dispone de datos de otros modelos comparables en la informacion proporcionada.
+La comparativa con alternativas comerciales o de mayor tamano no esta disponible en la informacion proporcionada. Frente al kNN-VC original, este bundle se diferencia por estar empaquetado en ESPnet3 con un contrato de inferencia y cache de referencias, pero comparte el mismo metodo y vocoder.
 
 ## Limitaciones y advertencias
-
-- Solo se ha evaluado con UTMOS de resintesis; no hay metricas de calidad de conversion (WER, CER, similitud de hablante) en la informacion disponible.
-- El encoder WavLM-Large se descarga desde una release externa de GitHub en el primer uso; sin conexion hay que fijar `wavlm_checkpoint` a una copia local.
-- El bundle requiere `trust_user_code=True` porque registra codigo de receta (`egs3.TEMPLATE.knnvc.src.contracts`); conviene auditar ese codigo antes de ejecutarlo en produccion.
-- Entrenado solo con LibriSpeech train-clean-100 (ingles, dominio de lectura); el comportamiento en otros idiomas, acentos o audio ruidoso no esta documentado.
-- Riesgo de artefactos y perdida de prosodia en locuciones largas o con caracteristicas alejadas del manifold de LibriSpeech.
-- La licencia no aparece en la model card; el metodo original es MIT, pero la licencia de estos pesos concretos debe confirmarse antes de uso comercial.
-- La seleccion de snapshots incluyo dev-clean, por lo que las cifras de ese split estan sesgadas al alza.
-- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling; no debe plantearse como sustituto de un LLM.
+- Solo se entrena el vocoder; la calidad depende fuertemente del encoder WavLM-Large congelado y de la calidad y cantidad de las referencias del hablante objetivo.
+- Entrenado exclusivamente sobre LibriSpeech (`train-clean-100`, ingles); el rendimiento en otros idiomas o dominios acusticos no esta documentado.
+- Riesgo de artefactos y de perdida de prosodia o detalle fino en la voz convertida; no se aportan metricas objetivas (UTMOS, similitud de hablante) en el bundle.
+- Rechaza audio estereo y re-muestrea a 16 kHz; entradas de baja calidad o con ruido degradan el resultado.
+- La licencia del bundle no esta declarada en Hugging Face; antes de uso comercial hay que verificar la licencia del metodo original (MIT) y del checkpoint WavLM-Large descargado.
+- El checkpoint WavLM-Large se descarga desde GitHub en el primer uso; en entornos sin red hay que fijar `wavlm_checkpoint` a una copia local.
+- No es un modelo de lenguaje: no soporta texto, codigo, tool calling ni agentes; cualquier uso fuera de conversion de voz no esta soportado.
+- Riesgo de uso indebido para suplantacion de identidad; conviene aplicar consentimiento y marcas de agua en produccion.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/espnet/librispeech_100_knnvc_hifigan
-- Paper del metodo (Voice Conversion With Just Nearest Neighbors, Interspeech 2023): https://arxiv.org/abs/2305.18975
-- Codigo de referencia kNN-VC: https://github.com/bshall/knn-vc
+- Paper kNN-VC (Interspeech 2023): https://arxiv.org/abs/2305.18975
+- Codigo original kNN-VC: https://github.com/bshall/knn-vc
 - Checkpoint WavLM-Large usado: https://github.com/bshall/knn-vc/releases/download/v0.1/WavLM-Large.pt
 - Repositorio ESPnet: https://github.com/espnet/espnet
-- Rama de origen del bundle: https://github.com/Masao-Someki/espnet (rama `pr-6688`)

@@ -2,89 +2,100 @@
 
 ## Resumen
 
-Ansu/whisper-large-basque es un modelo de reconocimiento automático de voz (ASR) entrenado específicamente para el euskera. Se trata de un ajuste fino (fine-tuning) del modelo Whisper Large de OpenAI, adaptado al corpus en euskera de Mozilla Common Voice 13.0. El modelo fue desarrollado por el usuario Ansu y publicado en Hugging Face, con el objetivo de ofrecer una transcripción robusta para uno de los idiomas minoritarios de Europa.
+Whisper large basque es un ajuste fino (fine-tuning) del modelo de reconocimiento automatico del habla (ASR) `openai/whisper-large`, publicado por el usuario Ansu bajo licencia Apache 2.0. El modelo esta especializado en la transcripcion de audio en euskera (codigo de idioma `eu`) y se ha entrenado sobre un dataset compuesto denominado `composite_eu`, junto con los conjuntos Faktoria y Dialektoak. Su relevancia radica en que el euskera es una lengua de bajos recursos con escasa representacion en los corpus multilingues de ASR, por lo que un ajuste especifico sobre Whisper large puede reducir sustancialmente la tasa de error de palabra (WER) respecto al modelo base.
 
-La relevancia de este modelo radica en la escasez de sistemas ASR de alta calidad para lenguas con pocos recursos como el euskera. Al partir de Whisper Large, que ya tiene capacidades multilingües, el ajuste fino permite mejorar la precisión en este idioma concreto, logrando un WER (word error rate) del 12,23% en el conjunto de evaluación de Common Voice. Con aproximadamente 1.610 millones de parámetros, es un modelo de gran tamaño que requiere recursos de cómputo considerables, pero que ofrece resultados competitivos para su dominio lingüístico.
+El modelo conserva la arquitectura transformer encoder-decoder original de Whisper large, con aproximadamente 1.610 millones de parametros (1,6 B) y pesos en formato safetensors. La model card reporta un WER de 10,9775 sobre el conjunto de evaluacion, obtenido tras 5.000 pasos de entrenamiento con un batch total de 512 y una tasa de aprendizaje de 2e-5. No se documentan detalles adicionales sobre la composicion exacta del dataset ni sobre el proceso de evaluacion.
 
-El repositorio de Hugging Face contiene los pesos en formato safetensors, con un tamaño total de 38,6 GB, lo que indica que se distribuye en precisión completa (FP32) o similar. Aunque la ficha del modelo no incluye una tarjeta detallada, la información disponible en el proyecto ILENIA confirma su origen y rendimiento.
+Se trata de un modelo de nicho, con un volumen de descargas muy bajo (19 descargas y 0 likes en el momento de la consulta) y una model card generada automaticamente por el Trainer de Hugging Face, lo que implica que buena parte de la documentacion (descripcion, usos previstos, limitaciones) queda pendiente de completar por el autor. Aun asi, los hiperparametros y la curva de entrenamiento si estan disponibles, lo que permite reproducir el proceso con relativa facilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (adaptación de Whisper Large) |
-| Parametros totales | 1.609.692.160 |
+| Arquitectura | Transformer encoder-decoder (Whisper large) |
+| Parametros totales | 1.609.692.160 (aprox. 1,6 B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (Whisper original usa ventanas de 30 segundos de audio) |
+| Longitud de contexto | no disponible (Whisper large trabaja con ventanas de audio de 30 s) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Euskera (eu) |
-| Licencia | no disponible |
+| Idiomas soportados | euskera (`eu`) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Whisper Large de OpenAI, que es un transformer encoder-decoder entrenado con supervisión débil sobre 680.000 horas de audio multilingüe. Whisper original procesa señales de audio de hasta 30 segundos, las convierte en espectrogramas log-Mel y las codifica mediante un encoder, mientras que el decoder genera los tokens de texto de forma autorregresiva. Además de la transcripción, Whisper puede realizar identificación de idioma y traducción al inglés, aunque este modelo concreto parece estar enfocado únicamente en el reconocimiento de voz en euskera.
+El modelo parte de `openai/whisper-large`, un transformer encoder-decoder disenado para ASR y traduccion de voz, y se ajusta mediante fine-tuning supervisado sobre un corpus de audio en euskera. La model card no especifica el numero total de tokens de audio ni la composicion detallada del dataset `composite_eu`, Faktoria y Dialektoak; tampoco indica si se aplicaron tecnicas de RLHF, DPO o aumentacion de datos. El entrenamiento se realizo con Transformers 4.38.0, PyTorch 2.1.1+cu121, Datasets 2.8.0 y Tokenizers 0.15.2.
 
-El ajuste fino se realizó sobre el corpus en euskera de Mozilla Common Voice 13.0. No se han publicado detalles sobre el procedimiento de entrenamiento (épocas, tasa de aprendizaje, estrategia de congelado de capas, etc.) en la información disponible. Sin embargo, existen repositorios similares del mismo autor con nombres como `whisper-large-v3-basque-lr1e-5` y `whisper-large-basque-lr1e-5-freezeFalse`, lo que sugiere que se experimentó con diferentes configuraciones, posiblemente con tasa de aprendizaje de 1e-5 y opciones de congelado de parámetros. No se menciona el uso de RLHF, DPO ni otras técnicas de alineación.
+Los hiperparametros reportados son: learning rate de 2e-5, batch de entrenamiento total de 512 (256 por dispositivo en 2 GPUs), batch de evaluacion de 64, optimizador Adam con betas (0,9; 0,999) y epsilon 1e-8, scheduler lineal con 500 pasos de warmup, 5.000 pasos totales, semilla 42 y precision mixta nativa (Native AMP). La curva de validacion muestra una perdida que desciende hasta 0,2164 en el paso 3.000 y un WER minimo de 10,9713 en el paso 4.500, con un ligero repunte posterior (11,2525 en el paso 5.000), lo que sugiere un posible inicio de sobreajuste en las ultimas etapas.
 
 ## Capacidades
 
-- Transcripción automática de voz en euskera a texto.
-- Reconocimiento de voz robusto para audio de hasta 30 segundos por segmento (según la arquitectura Whisper subyacente).
-- Posible identificación de idioma, aunque no se ha confirmado en este modelo específico.
-- No se indica soporte para traducción automática, tool calling, agentes ni otras capacidades de razonamiento.
-- El modelo no es multimodal más allá del audio (no procesa imágenes ni video).
-- No se ha documentado soporte para otros idiomas distintos del euskera, aunque al derivar de Whisper Large podría conservar cierta capacidad multilingüe residual, pero no se recomienda su uso fuera del euskera sin evaluación previa.
+- Transcripcion de voz a texto en euskera, incluyendo variedades dialectales segun el nombre del dataset (`Dialektoak`).
+- Reconocimiento de habla sobre ventanas de audio de hasta 30 segundos, herencia directa de la arquitectura Whisper.
+- Capacidad multilingue limitada al euskera en la practica: el ajuste fino sobreescribe el comportamiento multilingue original de Whisper large.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso; es un modelo puramente ASR.
+- No se documentan capacidades de vision, audio generativo ni modo de razonamiento explicito.
+- No se documenta deteccion automatica de idioma ni traduccion de voz a texto.
 
 ## Casos de uso
 
-- Transcripción de reuniones y entrevistas en euskera: el modelo puede convertir grabaciones de audio en actas textuales, facilitando la documentación en entornos empresariales o institucionales donde el euskera es lengua de trabajo.
-- Generación de subtítulos para contenido audiovisual en euskera: al integrarse en pipelines de postproducción, permite subtitular vídeos, programas de televisión o material educativo de forma automática.
-- Asistencia a personas con discapacidad auditiva: la transcripción en tiempo real (con el hardware adecuado) puede servir para mostrar texto de conversaciones o eventos en euskera.
-- Archivado y búsqueda de contenido histórico: al transcribir archivos de audio en euskera (entrevistas, programas de radio, testimonios), se facilita la indexación y búsqueda por texto.
-- Entrenamiento de asistentes de voz en euskera: el modelo puede utilizarse como componente ASR en aplicaciones de voz, aunque su tamaño limita el despliegue en dispositivos embebidos.
-- Investigación lingüística: permite procesar grandes corpus orales en euskera para análisis fonético, dialectológico o sociolingüístico.
+- Transcripcion de reuniones y actas en euskera: el modelo puede convertir grabaciones de audio de hasta 30 segundos por segmento en texto, adecuado para digitalizar reuniones de administraciones publicas vascas donde el euskera es lengua oficial.
+- Subtitulado automatico de contenido audiovisual en euskera: integrado en pipelines de postproduccion, permite generar subtitulos para television, radio o plataformas de streaming en euskera con un WER de referencia cercano al 11 %.
+- Atencion al ciudadano en euskera: transcripcion de llamadas o mensajes de voz en servicios publicos, aprovechando que el modelo esta ajustado especificamente sobre euskera y no depende del comportamiento multilingue generico de Whisper.
+- Investigacion linguistica y dialectologia: el entrenamiento sobre el conjunto `Dialektoak` lo hace util para estudiar variacion dialectal del euskera y para construir corpus anotados a partir de grabaciones de campo.
+- Accesibilidad para personas con discapacidad auditiva: generacion de transcripciones en directo de clases, charlas o eventos celebrados en euskera, con la ventaja de una licencia Apache 2.0 que permite uso comercial y modificacion.
+- Documentacion clinica o juridica dictada: transcripcion de notas de voz en euskera en entornos donde se requiere procesamiento local por motivos de privacidad, siempre que se despliegue en infraestructura propia.
+- Creacion de datasets de ASR en euskera: el modelo puede emplearse como etiquetador automatico para preanotar grandes volumenes de audio y reducir el esfuerzo humano de transcripcion.
 
 ## Benchmarks y rendimiento
 
-Según el proyecto ILENIA, el modelo alcanza un WER del 12,23% en el conjunto de evaluación de Common Voice 13.0 para euskera. No se han publicado resultados adicionales en otros benchmarks (como FLEURS, MLS o LibriSpeech) en la información disponible. Tampoco se ofrecen comparativas con otros modelos ASR para euskera en la documentación consultada.
+La model card declara un unico resultado sobre el conjunto de evaluacion: WER de 10,9775 y perdida de 0,2164. No se han publicado resultados comparativos con otros modelos en la informacion disponible.
 
-| Benchmark | Resultado |
+| Metrica | Valor |
 |---|---|
-| Common Voice 13.0 (euskera) | WER 12,23% |
+| WER (evaluacion) | 10,9775 |
+| Loss (evaluacion) | 0,2164 |
+| WER minimo durante entrenamiento (paso 4.500) | 10,9713 |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que se trata de un modelo ASR y no de un modelo de lenguaje generativo.
 
 ## Requisitos de hardware
 
-- No se proporcionan requisitos oficiales de hardware en la documentación del modelo.
-- Basándose en el tamaño de los pesos (38,6 GB en FP32) y en el número de parámetros (1,61 mil millones), la inferencia en FP16 requeriría aproximadamente 3,2 GB de VRAM solo para los pesos, más memoria para activaciones y buffers, lo que podría caber en GPUs consumer de gama alta como la RTX 3090 o RTX 4090 (24 GB VRAM).
-- Para FP32, se necesitarían unos 6,4 GB de VRAM para los pesos, pero el tamaño del repositorio sugiere que los safetensors están en FP32 (38,6 GB / 1,61e9 parámetros ≈ 24 bytes por parámetro, lo que indica precisión doble o un formato inusual; más probablemente sea FP32 con overhead). En cualquier caso, una GPU con 24 GB de VRAM es suficiente para FP16.
-- Se recomienda el uso de frameworks de inferencia optimizados como Whisper.cpp, faster-whisper, o la API de Hugging Face Transformers con soporte de batching.
-- Para despliegue en producción con baja latencia, se sugiere una GPU NVIDIA A10, A100 o similar, dependiendo del throughput deseado.
-- El modelo no está diseñado para ejecutarse en CPU de forma eficiente, aunque Whisper.cpp podría ofrecer una opción con cuantización.
+- VRAM estimada para inferencia en FP16: aproximadamente 3,2-4 GB, coherente con los 1,6 B de parametros y el tamano del repositorio (3,2 GB en safetensors).
+- VRAM estimada en FP32: aproximadamente 6,5-7 GB.
+- GPU recomendadas: NVIDIA A100, H100 o L40S para despliegues de alto throughput; RTX 4090, RTX 3090 o RTX 4080 para inferencia en una sola GPU consumer.
+- Cabe en GPU consumer: si, en tarjetas con al menos 8 GB de VRAM (RTX 3060 Ti, RTX 4060 Ti, RTX 3070 en adelante) usando FP16.
+- Opciones de despliegue: `transformers` con pipeline de ASR, `faster-whisper` (CTranslate2) para mayor velocidad, `whisper.cpp` para CPU, y servidores como vLLM o TGI si se adapta el modelo al formato correspondiente (no documentado por el autor).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos con otros modelos ASR para euskera. El modelo más cercano es el Whisper Large original de OpenAI, que también soporta euskera pero con un WER presumiblemente peor (no se han publicado cifras oficiales para euskera en Whisper Large). Otros modelos como XLSR-Wav2Vec2 o Wav2Vec2-BERT podrían existir para euskera, pero no hay información en la documentación consultada.
+| Modelo | Parametros | Contexto de audio | WER euskera | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ansu/whisper-large-basque | 1,6 B | 30 s por ventana | 10,9775 (evaluacion propia) | Apache 2.0 | Hugging Face |
+| openai/whisper-large | 1,55 B | 30 s por ventana | no disponible (multilingue generico) | Apache 2.0 | Hugging Face, OpenAI |
+| openai/whisper-large-v3 | 1,55 B | 30 s por ventana | no disponible | Apache 2.0 | Hugging Face, OpenAI |
+| whisper-small | 244 M | 30 s por ventana | no disponible | Apache 2.0 | Hugging Face, OpenAI |
 
-| Modelo | Parámetros | Contexto | WER (Common Voice eu) | Licencia |
-|---|---|---|---|---|
-| Ansu/whisper-large-basque | 1,61B | 30 s | 12,23% | no disponible |
-| openai/whisper-large | 1,55B | 30 s | no disponible | MIT |
-| Otros modelos ASR para euskera | no disponible | no disponible | no disponible | no disponible |
+No se dispone de resultados de WER en euskera para los modelos comparables en la informacion proporcionada, por lo que la comparacion cuantitativa directa no es posible. La ventaja principal de este ajuste es la especializacion en euskera y en variedades dialectales; su desventaja es la falta de documentacion y el bajo nivel de validacion externa.
 
 ## Limitaciones y advertencias
 
-- No se ha publicado una tarjeta de modelo detallada, por lo que se desconocen los sesgos específicos, las limitaciones de dominio o los posibles fallos de alucinación en entornos ruidosos.
-- El modelo fue entrenado principalmente con datos de Common Voice, que es un corpus de lectura de frases; puede tener un rendimiento inferior en habla espontánea, acentos regionales o jerga técnica.
-- La licencia no está especificada en el repositorio, lo que genera incertidumbre sobre su uso comercial. El modelo original Whisper tiene licencia MIT, pero el ajuste fino podría tener restricciones adicionales. Se recomienda contactar con el autor antes de usarlo en producción.
-- No se han documentado limitaciones de contexto más allá de la ventana de 30 segundos de Whisper, por lo que para audios largos se requiere segmentación previa.
-- El modelo solo está adaptado al euskera; su uso en otros idiomas no está garantizado y podría producir resultados degradados.
-- Al ser un modelo de gran tamaño, los costes de inferencia son elevados y no es adecuado para aplicaciones en tiempo real en dispositivos de baja potencia.
+- Model card generada automaticamente: las secciones de descripcion, usos previstos y limitaciones no estan completadas por el autor, lo que dificulta evaluar el alcance real del ajuste.
+- Dataset de entrenamiento no documentado: se desconoce el volumen de horas de audio, la procedencia, la calidad y la distribucion de hablantes, generos y acentos del corpus `composite_eu`, Faktoria y Dialektoak.
+- Riesgo de sobreajuste: la curva de validacion muestra un repunte del WER y de la perdida en los ultimos pasos (4.000-5.000), por lo que el checkpoint final puede no ser el optimo.
+- Sesgos desconocidos: al no documentarse la composicion del dataset, no es posible evaluar sesgos de genero, edad, origen o variedad dialectal.
+- Riesgo de alucinacion en ASR: como todo modelo Whisper, puede generar texto plausible en segmentos con silencio, ruido o audio de baja calidad, especialmente en pasos con poca senal.
+- Limitacion de contexto: la ventana de audio es de 30 segundos por segmento; audios mas largos requieren segmentacion previa.
+- Cobertura limitada al euskera: el ajuste fino puede degradar el rendimiento en otros idiomas respecto al Whisper large original.
+- Licencia Apache 2.0: permite uso comercial y modificacion, pero exige conservar el aviso de licencia y no ofrece garantias.
+- Bajo nivel de adopcion: 19 descargas y 0 likes, sin evidencia de validacion independiente por parte de la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Ansu/whisper-large-basque
-- Repositorio relacionado (variante con lr 1e-5): https://huggingface.co/Ansu/whisper-large-v3-basque-lr1e-5
-- Repositorio relacionado (variante sin freeze): https://huggingface.co/Ansu/whisper-large-basque-lr1e-5-freezeFalse
-- Proyecto ILENIA (descripción del modelo): https://proyectoilenia.es/en/recurso/whisper-large-basque/
-- Paper original de Whisper: https://github.com/openai/whisper (incluye enlaces al paper y blog)
+- Modelo en Hugging Face: https://huggingface.co/Ansu/whisper-large-basque
+- Modelo base: https://huggingface.co/openai/whisper-large
+- Repositorio de Whisper en OpenAI: https://github.com/openai/whisper
+- Paper de Whisper (Radford et al., 2022): https://arxiv.org/abs/2212.04356
+- Documentacion de Transformers para Whisper: https://huggingface.co/docs/transformers/model_doc/whisper
+- faster-whisper (CTranslate2): https://github.com/SYSTRAN/faster-whisper
+- whisper.cpp: https://github.com/ggerganov/whisper.cpp

@@ -2,80 +2,100 @@
 
 ## Resumen
 
-SWE-Critix/SWE-Critix-Qwen3-30B-A3B-SFT-Epoch3 es un modelo de lenguaje de gran escala publicado por el desarrollador SWE-Critix. Se trata de un ajuste de tipo SFT (supervised fine-tuning) de una época concreta (Epoch3) sobre el modelo base Qwen3-30B-A3B, de la familia Qwen3 de Alibaba. El nombre del repositorio sugiere que el objetivo es aplicar el modelo a tareas de ingeniería de software (SWE), aunque la documentación oficial no lo confirma.
+SWE-Critix-Qwen3-30B-A3B-SFT-Epoch3 es un ajuste fino supervisado (SFT) del modelo Qwen3-30B-A3B-Thinking-2507, desarrollado por el usuario SWE-Critix. El modelo hereda la arquitectura MoE de Qwen3 con 30.532 millones de parametros totales y aproximadamente 3.000 millones de parametros activos por token, y ha sido especializado mediante SFT para tareas de evaluacion de correctitud de parches de codigo (patch correctness judge) en el contexto de ingenieria de software.
 
-Arquitectónicamente, hereda la estructura de mezcla de expertos (MoE) del modelo base, con un total de 30.532.122.624 parámetros y aproximadamente 3.000 millones activos por token. El repositorio aloja los pesos en formato safetensors, ocupa 61.1 GB y se publica bajo licencia Apache-2.0. La relevancia del modelo radica en su potencial para tareas de software engineering, heredando las capacidades de razonamiento y generación de código del modelo Qwen3 original, si bien no se ha publicado ninguna evaluación que respalde un rendimiento específico.
+El entrenamiento se realizo sobre dos conjuntos de datos: un dataset propio de estilo Alpaca (SWE-Critix/alpaca_style_sft_dataset) y CoderForge-Preview de Together Computer. La infraestructura utilizada fue de 16 nodos Atlas A2 con 8 NPUs Ascend 910B1/B2 de 64 GB cada uno, empleando el framework MindSpeed-LLM. Se trata de la tercera epoca de entrenamiento, de ahi el sufijo Epoch3.
 
-## Especificaciones técnicas
+La relevancia de este modelo radica en su especializacion: no es un modelo generalista, sino una herramienta de evaluacion automatizada de parches de codigo, con una longitud de contexto de 80K tokens que permite procesar diffs extensos junto con el codigo base. Su licencia Apache 2.0 facilita la integracion en pipelines de CI/CD y en sistemas de revision automatica de codigo.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) sobre arquitectura transformer (Qwen3) |
+| Arquitectura | qwen3_moe (transformer con mezcla de expertos) |
 | Parametros totales | 30.532.122.624 |
-| Parametros activos | Aproximadamente 3.000.000.000 (según el nombre del modelo base) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponibles en el repositorio |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
+| Parametros activos | no disponible (MoE, estimado ~3B por token segun el nombre A3B) |
+| Longitud de contexto | 80K tokens (81920) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion estandar de vLLM) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Tamano del repositorio | 61,1 GB |
+| Modelo base | Qwen/Qwen3-30B-A3B-Thinking-2507 |
+| Etapa de entrenamiento | SFT (supervised fine-tuning) |
+| Framework de entrenamiento | MindSpeed-LLM |
+| Infraestructura | 16 nodos Atlas A2 x 8 NPUs Ascend 910B1/B2-64GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fine-tuning del modelo Qwen3-30B-A3B, que emplea una arquitectura de mezcla de expertos (MoE). En este tipo de arquitectura, cada token activa una fracción de los parámetros totales, lo que permite obtener un rendimiento comparable a modelos densos de mayor tamaño con un coste computacional menor. En el caso de Qwen3-30B-A3B, se activan aproximadamente 3.000 millones de parámetros por token, mientras que el modelo completo contiene 30.532.122.624 parámetros.
+El modelo parte de Qwen3-30B-A3B-Thinking-2507, un transformer con arquitectura de mezcla de expertos (MoE) que activa aproximadamente 3.000 millones de parametros por token de los 30.532 millones totales. Esta configuracion permite un throughput elevado en inferencia manteniendo una capacidad de representacion propia de un modelo de 30B. El modelo base incorpora un modo de razonamiento extendido (thinking mode) mediante etiquetas think, que el ajuste fino hereda.
 
-La información disponible no especifica los datos de entrenamiento, el número de tokens utilizados, la composición del dataset ni si se emplearon técnicas adicionales como RLHF o DPO. El sufijo SFT-Epoch3 indica que se realizó un ajuste supervisado durante tres épocas, pero no se detallan los datos ni el tipo de tareas. Tampoco se documenta ninguna innovación técnica específica aplicada durante el entrenamiento.
+El entrenamiento consistio en un SFT sobre el dataset alpaca_style_sft_dataset del autor y CoderForge-Preview de Together Computer. No se especifican en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron etapas posteriores de RLHF o DPO. La plantilla de prompt utilizada es codeforge_preview_patch_correctness_judge.txt, y la plantilla de respuesta es sft_response_template.txt, ambas publicadas en el repositorio. El entrenamiento se ejecuto sobre 128 NPUs Ascend 910B distribuidas en 16 nodos Atlas A2, lo que indica un ajuste fino a escala media con infraestructura no-NVIDIA.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la información disponible.
-- Al tratarse de un fine-tuning de Qwen3-30B-A3B, es plausible que conserve las capacidades generales del modelo base, como generación de texto, razonamiento, matemáticas y programación.
-- No se indica soporte para tool calling, function calling, agentes ni razonamiento multietapa en la documentación del repositorio.
-- Las capacidades multilingües heredadas del modelo base no están especificadas ni validadas en la ficha.
-- No se ha documentado ningún modo especial (thinking mode, visión, audio, etc.).
+- Evaluacion de correctitud de parches de codigo: el modelo esta especializado en juzgar si un parche (diff) resuelve correctamente el problema planteado, usando la plantilla de prompt especifica.
+- Generacion de texto y razonamiento: hereda las capacidades del modelo base Qwen3-30B-A3B-Thinking-2507, incluyendo razonamiento multi-paso con etiquetas think.
+- Codigo: comprension y generacion de codigo en multiples lenguajes, con enfasis en analisis de diffs y parches.
+- Contexto largo: ventana de 80K tokens, adecuada para procesar repositorios, diffs extensos y discusiones de issues.
+- Tool calling / function calling: no confirmado explicitamente en la informacion disponible, aunque el modelo base Qwen3 lo soporta.
+- Capacidades de agente: no confirmado explicitamente en la informacion disponible.
+- Capacidades multilingues: no disponible; el modelo base Qwen3 soporta multiples idiomas, pero no se detalla en la ficha del ajuste.
+- Modo thinking: si, heredado del modelo base Thinking-2507.
 
 ## Casos de uso
 
-No se han descrito casos de uso concretos en la información proporcionada. Los siguientes escenarios son potenciales y deberían validarse empíricamente antes de su adopción en producción:
-
-- Generación de código y scripts: el modelo podría utilizarse para completar fragmentos de código o generar funciones a partir de descripciones en lenguaje natural, siempre que se evalúe su precisión en comparación con el modelo base.
-- Revisión y corrección de errores: podría ayudar a identificar errores sintácticos o lógicos en código, pero se requiere una evaluación previa de su fiabilidad en este dominio.
-- Refactorización de código: podría sugerir cambios de estilo o mejoras de legibilidad en repositorios existentes, sujeto a validación de los resultados.
-- Generación de pruebas unitarias: podría proponer casos de prueba para funciones o módulos, asumiendo que el fine-tuning ha incorporado patrones de este tipo.
-- Asistencia en pipelines de integración continua: podría integrarse como herramienta de sugerencia en flujos CI/CD para generar mensajes de commit o revisar diffs, siempre que se compruebe su utilidad real.
-- Análisis de requisitos de software: podría emplearse para generar documentación técnica a partir de especificaciones, aunque no hay evidencia de que haya sido entrenado para ello.
+- Revision automatica de pull requests: el modelo puede evaluar si un parche propuesto resuelve correctamente el issue asociado, actuando como juez en pipelines de CI/CD. Su contexto de 80K permite incluir el diff completo, el codigo circundante y la descripcion del problema.
+- Filtrado de datos para entrenamiento de modelos de codigo: usar el modelo como juez de correctitud para seleccionar pares (problema, parche) de alta calidad en la construccion de datasets de SFT o RL.
+- Evaluacion de agentes de codigo: integrar el modelo como componente de evaluacion en benchmarks de agentes SWE (tipo SWE-bench), sustituyendo o complementando la ejecucion de tests cuando estos no estan disponibles.
+- Triaje de issues en repositorios: dado un issue y un parche candidato, el modelo determina si el parche aborda la causa raiz o solo sintomas, ayudando a priorizar revisiones humanas.
+- Generacion de explicaciones de revision: el modelo puede producir justificaciones detalladas sobre por que un parche es correcto o incorrecto, utiles para formar a desarrolladores junior o para documentar decisiones de merge.
+- Deteccion de parches superficiales o tramposos: en entornos donde los agentes generan parches que pasan tests sin resolver el problema real, el modelo puede identificar soluciones que solo satisfacen los casos de prueba visibles.
+- Analisis de regresiones: dado un parche y un conjunto de tests, el modelo puede razonar sobre posibles efectos secundarios no cubiertos por la suite de pruebas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- La carga de los pesos en formato safetensors requiere aproximadamente 61.1 GB de almacenamiento.
-- Para inferencia en precisión de 16 bits, se estima una VRAM necesaria de al menos 62 GB, lo que apunta a GPUs como la A100 80GB, H100 80GB o RTX A6000 48GB (esta última podría no ser suficiente).
-- La opción de cuantización no está disponible en el repositorio; por tanto, no se puede desplegar actualmente en GPUs de consumidor con 24 GB o menos sin cuantizar previamente los pesos manualmente.
-- Para despliegue en entornos de producción se puede utilizar vLLM, TGI u otros servidores de inferencia compatibles con safetensors y arquitecturas MoE.
-- Sin datos de latencia o throughput publicados, no se pueden proporcionar cifras específicas.
-- Procesadores con CPU de alta memoria (más de 64 GB de RAM) podrían ejecutar el modelo en modo CPU, pero la latencia sería muy alta.
+- VRAM estimada para inferencia en BF16: aproximadamente 61 GB solo para pesos, mas overhead de KV cache; se recomienda al menos 80 GB por instancia para contexto moderado.
+- VRAM estimada en cuantizacion de 8 bits: aproximadamente 31 GB para pesos, viable en una GPU de 48 GB o en dos de 24 GB.
+- VRAM estimada en cuantizacion de 4 bits: aproximadamente 16 GB para pesos, viable en GPUs consumer de 24 GB (RTX 3090, RTX 4090) con contexto reducido.
+- GPUs recomendadas: A100 80GB, H100 80GB, o multiples RTX 4090/3090 para cuantizaciones bajas. El autor documenta despliegue en NPUs Ascend 910B1/B2-64GB con vLLM Ascend.
+- Cabe en GPU consumer: si, en cuantizacion de 4 bits con contexto limitado; en BF16 no cabe en GPUs consumer de 24 GB.
+- Opciones de despliegue: vLLM (con soporte Ascend via vllm-ascend, documentado por el autor), llama.cpp y Ollama para cuantizaciones GGUF (no documentado por el autor pero tecnicamente posible al ser safetensors convertibles), TGI (no confirmado).
+- Latencia y throughput: no disponible. El autor recomienda max_num_seqs de 24 a 48 en un nodo A2/A3 y max_model_len de 81920 con GPU memory utilization de 0,90.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Longitud de contexto | Licencia | Formato de pesos |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SWE-Critix/SWE-Critix-Qwen3-30B-A3B-SFT-Epoch3 | 30.532.122.624 | Aproximadamente 3.000.000.000 | No disponible | Apache-2.0 | safetensors |
-| Qwen/Qwen3-30B-A3B (modelo base) | 30.532.122.624 | Aproximadamente 3.000.000.000 | No disponible en la información proporcionada | Apache-2.0 | safetensors |
+| SWE-Critix-Qwen3-30B-A3B-SFT-Epoch3 | 30,5B totales / ~3B activos | 80K | Juez de correctitud de parches | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-30B-A3B-Thinking-2507 | 30,5B totales / ~3B activos | no disponible en esta ficha | Generalista con thinking | Apache 2.0 | Hugging Face |
+| Modelos juez de codigo tipo CodeJudge / Critic | no disponible | no disponible | Evaluacion de codigo | variable | variable |
 
-La comparación se limita al modelo base, al ser el único referente directo disponible. No se han identificado otros modelos comparables en la información aportada.
+La comparativa con alternativas especificas de jueces de correctitud de parches no esta disponible en la informacion proporcionada. El modelo base Qwen3-30B-A3B-Thinking-2507 es la referencia directa, y este ajuste anade la especializacion en evaluacion de parches a costa de potencial perdida de capacidades generalistas.
 
 ## Limitaciones y advertencias
 
-- La documentación es extremadamente limitada: la model card solo contiene la licencia, sin especificaciones técnicas ni descripción de uso.
-- No se dispone de información sobre sesgos, riesgos de alucinación, limitaciones de contexto o soporte de idiomas.
-- El repositorio tiene 0 descargas y 0 likes, lo que indica que no ha sido validado por la comunidad.
-- Al tratarse de un fine-tuning sin datos sobre el conjunto de entrenamiento, el rendimiento en tareas fuera del dominio de entrenamiento es imprevisible.
-- La licencia Apache-2.0 permite uso comercial, pero la ausencia de garantías y evaluaciones implica adoptar el modelo bajo la responsabilidad del usuario.
-- No se han publicado benchmarks ni comparativas, por lo que no es posible determinar si el modelo mejora o degrada el rendimiento en comparación con el modelo base.
+- Especializacion estrecha: el ajuste fino sobre un unico tipo de tarea (juez de correctitud de parches) puede degradar capacidades generalistas del modelo base; no se recomienda su uso como modelo generalista sin evaluacion previa.
+- Riesgo de alucinacion: como todo LLM, puede emitir juicios de correctitud erroneos, especialmente en parches que explotan casos limite o dependen de contexto no incluido en el prompt.
+- Sesgo de formato: el modelo espera la plantilla codeforge_preview_patch_correctness_judge.txt; usarlo con otros formatos puede degradar significativamente el rendimiento.
+- Idiomas: no se especifican los idiomas soportados; se desconoce si el ajuste conserva el multilingusimo del modelo base.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en produccion ni sobre la exactitud de los juicios.
+- Datos de entrenamiento limitados: solo dos datasets, uno de ellos de estilo Alpaca; el sesgo hacia el estilo de esos datos puede afectar la generalizacion.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de mejora frente al modelo base en la tarea objetivo.
+- Dependencia de infraestructura Ascend: la receta de despliegue documentada usa vLLM Ascend; el despliegue en GPUs NVIDIA no esta documentado por el autor, aunque es tecnicamente posible.
+- Modelo con pocas descargas (17) y sin likes: comunidad practicamente inexistente, sin validacion independiente.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/SWE-Critix/SWE-Critix-Qwen3-30B-A3B-SFT-Epoch3
-- Modelo base Qwen3-30B-A3B: https://huggingface.co/Qwen/Qwen3-30B-A3B
+- Hugging Face: https://huggingface.co/SWE-Critix/SWE-Critix-Qwen3-30B-A3B-SFT-Epoch3
+- Modelo base: https://huggingface.co/Qwen/Qwen3-30B-A3B-Thinking-2507
+- Dataset de entrenamiento: https://huggingface.co/datasets/SWE-Critix/alpaca_style_sft_dataset
+- Dataset CoderForge-Preview: https://huggingface.co/datasets/togethercomputer/CoderForge-Preview
+- Plantilla de prompt: https://huggingface.co/SWE-Critix/SWE-Critix-Qwen3-30B-A3B-SFT-Epoch3/blob/main/codeforge_preview_patch_correctness_judge.txt
+- Plantilla de respuesta: https://huggingface.co/datasets/SWE-Critix/alpaca_style_sft_dataset/blob/main/sft_response_template.txt
+- Framework de entrenamiento MindSpeed-LLM: https://gitcode.com/Ascend/MindSpeed-LLM
+- vLLM Ascend: https://github.com/vllm-project/vllm-ascend

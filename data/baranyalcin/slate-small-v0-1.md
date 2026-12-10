@@ -2,105 +2,106 @@
 
 ## Resumen
 
-Slate-Small-v0.1 es un modelo de lenguaje compacto de 494 millones de parametros, desarrollado por el usuario baranyalcin, especializado en extraccion de informacion guiada por esquema (schema-guided information extraction). Dado un documento corto en ingles y un JSON Schema, el modelo genera una linea por cada campo solicitado, devolviendo `null` si no encuentra la informacion o una cita de evidencia copiada del documento, opcionalmente seguida del valor extraido. Es un fine-tune del modelo base Qwen2.5-0.5B de Alibaba.
+Slate-Small-v0.1 es un modelo de lenguaje compacto de 494 millones de parametros especializado en extraccion de informacion guiada por esquema (schema-guided information extraction). Lo desarrolla el autor independiente baranyalcin y se construye como un fine-tuning del modelo base Qwen2.5-0.5B de Alibaba. Su tarea es concreta: dado un documento corto y un JSON Schema, el modelo emite una linea por cada campo solicitado, indicando `null` si no encuentra el dato o una cita de evidencia copiada literalmente del documento, opcionalmente seguida del valor extraido.
 
-El modelo esta disenado para ejecutarse localmente, incluso en CPU, lo que lo hace adecuado para pipelines de extraccion en entornos con recursos limitados o requisitos de privacidad que impiden enviar datos a la nube. Es una research preview (v0.1) pensada para experimentacion y extraccion de campos simples en textos cortos en ingles.
+La propuesta resulta relevante porque aborda un problema recurrente en pipelines de datos: convertir texto no estructurado en registros estructurados con trazabilidad. Al obligar al modelo a citar evidencia textual y a producir una salida por lineas conforme al esquema, reduce el riesgo de valores inventados y facilita la validacion posterior. Su tamano reducido permite ejecutarlo en CPU o en GPUs de consumo, lo que lo hace atractivo para procesamiento local y de bajo coste.
 
-Su relevancia actual radica en la creciente demanda de modelos pequenos y especializados que puedan realizar tareas estructuradas de forma fiable y economica, frente a alternativas mas grandes y costosas. La licencia Apache 2.0 facilita su adopcion comercial sin restricciones significativas.
+Se trata de una version de investigacion (v0.1) pensada para experimentacion y para extraer campos sencillos de textos breves en ingles. No es un modelo conversacional ni de instrucciones: se entrena sin plantilla de chat y requiere un formato de prompt exacto, decodificacion voraz y un parser estricto para interpretar la salida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) |
+| Arquitectura | Transformer decoder-only (derivado de Qwen2.5-0.5B) |
 | Parametros totales | 494.032.768 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 768 tokens (incluyendo esquema y salida, segun datos de entrenamiento) |
-| Tipos de cuantizacion | No disponible (solo pesos en float32) |
-| Idiomas soportados | Ingles |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible como spec formal; entrenamiento con prompts de hasta 768 tokens (documento, esquema y salida) |
+| Tipos de cuantizacion | no disponible (solo se publican pesos en float32; no se libera variante cuantizada) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (float32, 1.98 GB) |
+| Formato de pesos | safetensors (float32, ~1,98 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Qwen2, un transformer decoder-only con atencion causal estandar. Con 494 millones de parametros, es un fine-tune del modelo Qwen2.5-0.5B, adaptado especificamente para la tarea de extraccion de informacion estructurada. No se dispone de informacion detallada sobre el numero de tokens de entrenamiento ni sobre la composicion exacta del dataset, aunque la model card indica que los datos de entrenamiento se construyeron con un pipeline propio a partir de fuentes como CrossNER y SQuAD 2.0, con documentos tipicos de 200 a 900 caracteres.
+El modelo es un transformer decoder-only heredado de Qwen2.5-0.5B, afinado para una unica tarea de generacion condicionada por esquema. No emplea plantilla de chat ni formato de instrucciones: el prompt debe construirse literalmente con el documento, el esquema como JSON compacto (separadores `,` y `:` y `ensure_ascii=False`) y la marca `Output:` con salto de linea final. El modelo continua la generacion tras ese salto y termina con el token de fin de secuencia.
 
-El modelo fue entrenado sin plantilla de chat ni instrucciones, utilizando un formato de prompt estricto: `Document:\n{document}\n\nSchema:\n{schema}\nOutput:\n`. La salida sigue un formato de lineas por campo, con soporte para objetos anidados (hasta cuatro niveles) y arrays. Una innovacion destacable es el uso de un decodificador con restricciones (grounded decoder) durante la evaluacion, que solo permite generar citas de evidencia que aparezcan literalmente en el documento, aunque este decodificador no forma parte del repositorio. No se menciona el uso de RLHF o DPO en la informacion disponible.
+El entrenamiento se apoya en el dataset SchemaIE, construido con un pipeline propio a partir de fuentes como CrossNER y SQuAD 2.0. La model card no detalla el numero de tokens de entrenamiento ni si hubo RLHF o DPO; lo que si se documenta es el formato de salida supervisado: una linea por campo en el orden del esquema, con evidencia citada como cadena JSON y valores opcionales tras la flecha `->`. La innovacion principal no esta en la arquitectura, sino en la restriccion de la salida: la evaluacion se realiza con un decodificador "grounded" que solo admite cadenas de evidencia presentes en el documento, lo que acota la generacion a texto verificable.
 
 ## Capacidades
 
-- Extraccion de informacion guiada por esquema JSON: genera valores para campos definidos en un JSON Schema a partir de un documento de texto.
-- Manejo de campos ausentes: devuelve `null` cuando no encuentra la informacion solicitada.
-- Citas de evidencia: copia fragmentos textuales del documento como justificacion del valor extraido.
-- Soporte de tipos de datos: string, integer, number, arrays de estos tipos y objetos anidados (hasta cuatro niveles).
-- Formato de salida estructurado: una linea por campo, con sintaxis `nombre: valor` o `nombre: "evidencia" -> valor`.
-- Generacion determinista: el modelo esta pensado para decodificacion greedy (sin muestreo).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- Capacidades multilingues limitadas al ingles.
+- Extraccion de informacion guiada por esquema: genera una linea por campo con estado encontrado o no encontrado.
+- Citacion de evidencia: cada valor encontrado se acompana de una cita literal del documento como cadena JSON.
+- Soporte de esquemas anidados hasta cuatro niveles, con propiedades nombradas mediante rutas con punto (`company.hq`).
+- Soporte de tipos `string`, `integer`, `number`, arrays de esos tipos y objetos anidados.
+- Manejo de listas como arrays JSON, con evidencia por item y valores opcionales.
+- Salida conforme al esquema: la model card reporta un 98,6 % de salidas compatibles con el esquema en su evaluacion.
+- No soporta `boolean`, arrays de objetos ni nombres de propiedad que contengan un punto.
+- Capacidad multilingue: no disponible; solo se documenta ingles.
+- No soporta tool calling, function calling ni razonamiento multi-paso; no es un modelo de agentes.
 - No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Extraccion de entidades en documentos legales: el modelo puede procesar contratos o escrituras cortas para extraer nombres de partes, fechas y direcciones, devolviendo citas de evidencia que permiten verificar la extraccion manualmente.
-- Procesamiento de facturas y recibos: dado un esquema con campos como `proveedor`, `fecha` e `importe_total`, el modelo extrae los valores de documentos de texto corto, adecuado para pipelines de contabilidad automatizada con validacion posterior.
-- Enriquecimiento de registros CRM: a partir de notas de reuniones o correos cortos, se pueden extraer nombres de empresas, cargos y datos de contacto siguiendo un esquema predefinido, con la ventaja de que el modelo cabe en CPU y puede ejecutarse on-premise.
-- Extraccion de metadatos en articulos cientificos: para documentos con secciones cortas, el modelo puede identificar autores, afiliaciones y anos de publicacion, aunque su rendimiento en campos que requieren comprension lectora es menor.
-- Clasificacion y estructuración de tickets de soporte: extrayendo campos como `producto`, `version` y `tipo_de_error` de descripciones breves, el modelo facilita el enrutamiento automatico en sistemas de helpdesk.
-- Preprocesamiento para pipelines de RAG: antes de indexar documentos, el modelo puede extraer campos estructurados (titulo, fecha, autor, resumen) que mejoren la recuperacion y el filtrado en sistemas de generacion aumentada por recuperacion.
-- Analisis de curriculos: extrayendo nombre, experiencia y formacion de CVs en texto plano, con la ventaja de que el procesamiento local garantiza la privacidad de los datos personales.
+- Extraccion de entidades de contratos y facturas: dado un documento breve y un esquema con campos como nombre de empresa, fecha y direccion, el modelo devuelve cada valor con la cita textual que lo respalda, lo que permite auditar el resultado antes de insertarlo en una base de datos.
+- Enriquecimiento de registros CRM: procesar notas o descripciones cortas de clientes para poblar campos estructurados (nombre, sector, ubicacion) manteniendo la evidencia para revision humana.
+- Procesamiento local en CPU: al requerir unos 2,9 GB de RAM y 10,4 s por ejemplo en un Intel Core i5-1135G7 con cuatro hilos, encaja en entornos sin GPU o con requisitos de privacidad que impiden enviar datos a la nube.
+- Preprocesado para pipelines de datos: convertir texto no estructurado en JSON alineado con un esquema antes de pasarlo a un sistema de analitica o a un indice de busqueda.
+- Extraccion de metadatos de articulos o noticias: obtener autor, fecha, lugar y organizaciones mencionadas a partir de textos cortos, con evidencia por campo para validacion.
+- Prototipado de esquemas de extraccion: al ser una version de investigacion de bajo coste, sirve para iterar sobre definiciones de JSON Schema y medir la calidad de la extraccion antes de invertir en modelos mayores.
+- Filtrado y normalizacion de listas de menciones: extraer arrays de nombres o entidades con evidencia por item, util para deduplicacion y revision manual.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados en la model card corresponden a una unica evaluacion sobre un split de test de 440 ejemplos (1.249 campos), construido con el mismo pipeline que los datos de entrenamiento y separado por documento fuente (300 ejemplos de CrossNER y 140 de SQuAD 2.0). La salida se decodifico con un parser estricto y un decodificador con restricciones que no forma parte del repositorio. No se evaluo la generacion con `generate()` estandar.
+La model card reporta una unica medicion sobre un split de test de 440 ejemplos (1.249 campos) del dataset SchemaIE, con `subset` = `extended` y `reference_split` = `test`. La salida se leyo con un parser estricto y un decodificador grounded que solo admite evidencia presente en el documento; ese decodificador no forma parte del repositorio y la generacion con `generate()` sin el no fue evaluada.
 
 | Metrica | Resultado |
 |---|---|
-| Value F1 (precision / recall) | 0.472 (0.500 / 0.446) |
-| `not_found` F1 | 0.875 |
-| Campos ausentes para los que se produjo un valor | 0.081 |
-| Registros con todos los campos correctos | 0.359 |
-| Salidas conformes al esquema | 0.986 |
+| Value F1 (precision / recall) | 0,472 (0,500 / 0,446) |
+| `not_found` F1 | 0,875 |
+| Campos ausentes para los que se produjo un valor | 0,081 |
+| Registros con todos los campos correctos | 0,359 |
+| Salidas conformes al esquema | 0,986 |
 
-Desglose de Value F1 por tipo de campo: string 0.432, array 0.435 (a nivel de item 0.759), integer 0.739, number 0.500 (12 campos, insuficientes para interpretar). Por fuente: CrossNER 0.490, SQuAD 0.436. En el split de validacion, una regla que marca todos los campos como `not_found` obtiene 0.000 de Value F1 y acierta todos los campos en el 10,7% de los registros.
+Desglose de Value F1 por tipo de campo: string 0,432; array 0,435 (a nivel de item 0,759); integer 0,739; number 0,500 (12 campos, demasiado pocos para interpretar). Por fuente: derivados de CrossNER 0,490; derivados de SQuAD 0,436. En el split de validacion, una regla que marca todos los campos como `not_found` obtiene 0,000 de Value F1 y acierta todos los campos en el 10,7 % de los registros.
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El propio autor advierte que el benchmark procede de las mismas dos fuentes y del mismo pipeline que los datos de entrenamiento, por lo que cabe esperar cifras inferiores en otros textos y esquemas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,3 GB en GPU (float32, medido en NVIDIA T4).
-- RAM estimada en CPU: aproximadamente 2,9 GB (float32, medido en Intel Core i5-1135G7 con 4 hilos).
-- GPU recomendadas: NVIDIA T4 es suficiente; cualquier GPU consumer con al menos 4 GB de VRAM puede ejecutar el modelo en float32.
-- Cabe en GPU consumer: si, practicamente cualquier GPU moderna con 4 GB o mas de VRAM (GTX 1650, RTX 3050, etc.).
-- Opciones de despliegue: transformers (libreria nativa), text-generation-inference (segun tags), y potencialmente llama.cpp u Ollama si se generan conversiones a GGUF (no disponibles oficialmente).
-- Latencia y throughput estimados: 10,4 segundos por ejemplo en CPU (4 hilos, float32) y 1,5 segundos por ejemplo en GPU T4 (float32), para prompts de aproximadamente 230 tokens con 50-60 tokens generados. No se dispone de datos de throughput en lote.
+- VRAM estimada para inferencia: unos 2,3 GB de memoria GPU en float32 (medido en una NVIDIA T4).
+- Memoria en CPU: unos 2,9 GB de RAM en float32 con cuatro hilos.
+- GPU recomendadas: NVIDIA T4 es la referencia medida; cualquier GPU con al menos 3 GB de VRAM deberia bastar en float32. No se documentan pruebas en A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: si, dado el reducido tamano de los pesos (1,98 GB en float32); no se publica variante cuantizada, por lo que no hay cifras para GGUF o 4 bits.
+- Opciones de despliegue: transformers (probado con `transformers>=5` y PyTorch); el tag del repositorio incluye `text-generation-inference`, aunque no se documenta configuracion especifica. No se mencionan vLLM, llama.cpp ni Ollama.
+- Latencia y throughput: 10,4 s por ejemplo en CPU (Intel Core i5-1135G7, cuatro hilos, float32) y 1,5 s por ejemplo en GPU T4 (float32). Un ejemplo es un prompt de unos 230 tokens con 50 a 60 tokens generados; las mediciones se hicieron con el decodificador grounded, sobre 60 ejemplos de validacion en CPU y 300 en GPU.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Slate-Small-v0.1 | 494M | 768 tokens | Extraccion guiada por esquema | Apache 2.0 | Hugging Face |
-| Qwen2.5-0.5B (base) | 494M | 32.768 tokens | Generacion de texto general | Apache 2.0 | Hugging Face |
-| NuExtract (varios tamanos) | 0.5B-8B | Variable | Extraccion estructurada | MIT / otras | Hugging Face |
+| Slate-Small-v0.1 | 494 M | hasta 768 tokens en entrenamiento | Extraccion guiada por esquema con evidencia | Apache 2.0 | Hugging Face |
+| Qwen2.5-0.5B (base) | 494 M | no disponible en la informacion | Modelo generalista | Apache 2.0 | Hugging Face |
+| Alternativas especializadas en extraccion | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion con NuExtract es la mas directa en cuanto a tarea, aunque no se dispone de datos de rendimiento comparables en la informacion proporcionada. Frente al modelo base Qwen2.5-0.5B, Slate-Small-v0.1 sacrifica capacidades generales y longitud de contexto a cambio de especializacion en extraccion estructurada con citas de evidencia. No se dispone de comparativas con otros modelos especializados en extraccion de informacion en la informacion proporcionada.
+La informacion proporcionada no incluye datos de rendimiento de modelos comparables de la misma categoria, por lo que no es posible establecer una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente para texto en ingles y documentos cortos (tipicamente 200-900 caracteres, maximo 768 tokens incluyendo esquema y salida). Documentos mas largos no fueron evaluados.
-- Mejor rendimiento en campos tipo entidad (nombres, lugares, fechas, numeros, listas de menciones) que en campos que requieren comprension lectora.
+- Solo ingles y documentos cortos: los documentos de entrenamiento suelen tener entre 200 y 900 caracteres (como maximo 768 tokens incluyendo esquema y salida); no se evaluaron documentos mas largos.
+- Mejor rendimiento en campos tipo entidad (nombres, lugares, fechas, numeros, listas de menciones); los campos que exigen comprension lectora obtienen puntuaciones inferiores.
 - `not_found` significa que el modelo no encontro la informacion, no que esta ausente del documento.
-- Una cita de evidencia puede respaldar un valor incorrecto, y sin decodificacion restringida la evidencia podria no ser una cita exacta. Se recomienda verificar resultados importantes.
-- No evaluado en dominios de esquema no vistos, nombres de campo desconocidos ni documentos mas largos.
-- No soporta booleanos, arrays de objetos ni nombres de propiedad que contengan puntos.
-- Los numeros se generan habitualmente como cadenas entrecomilladas; es necesario convertirlos en el codigo de post-procesamiento si el esquema exige `integer` o `number`.
-- Solo se distribuyen pesos en float32; no hay variantes cuantizadas oficiales.
-- El decodificador con restricciones usado en la evaluacion no forma parte del repositorio, por lo que los resultados con `generate()` estandar pueden diferir.
-- Riesgo de alucinacion: el 8,1% de los campos ausentes recibieron un valor producido por el modelo.
-- Licencia Apache 2.0 permite uso comercial sin restricciones significativas, pero al ser una research preview v0.1, no se recomienda para produccion sin validacion exhaustiva.
+- Una cita de evidencia puede respaldar un valor incorrecto; la evidencia no garantiza por si sola la correccion del valor.
+- Riesgo de alucinacion: la evaluacion se hizo con un decodificador grounded que restringe la evidencia al documento, pero ese decodificador no se distribuye y la generacion con `generate()` no fue evaluada, por lo que en uso directo el riesgo aumenta.
+- El benchmark procede de las mismas fuentes y pipeline que los datos de entrenamiento; se esperan cifras inferiores en dominios distintos.
+- No soporta `boolean`, arrays de objetos ni nombres de propiedad con punto.
+- No es un modelo conversacional ni de instrucciones; requiere el formato de prompt exacto y decodificacion voraz.
+- Los numeros suelen emitirse como cadenas entrecomilladas aunque el esquema pida `integer` o `number`; hay que convertirlos en el codigo tras validar que el texto es un numeral.
+- Licencia Apache 2.0, que permite uso comercial, pero al ser una version de investigacion (v0.1) conviene validar la calidad en el dominio propio antes de llevarla a produccion.
+- No se liberan pesos cuantizados y los pesos estan en float32, lo que limita el ahorro de memoria a tecnicas de cuantizacion aplicadas por el usuario.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/baranyalcin/Slate-Small-v0.1
-- Modelo base Qwen2.5-0.5B: https://huggingface.co/Qwen/Qwen2.5-0.5B
-- Paper de referencia CrossNER (arxiv:2012.04373): https://arxiv.org/abs/2012.04373
-- SQuAD 2.0: https://rajpurkar.github.io/SQuAD-explorer/
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
+- Dataset de evaluacion SchemaIE: https://huggingface.co/datasets/baranyalcin/SchemaIE
+- Paper de referencia citado en los tags (arXiv:2012.04373): https://arxiv.org/abs/2012.04373

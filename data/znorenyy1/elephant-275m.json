@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "znorenyy1/Elephant-275M",
+  "slug": "znorenyy1-elephant-275m",
+  "author": "znorenyy1",
+  "url": "https://huggingface.co/znorenyy1/Elephant-275M",
+  "created_at": "2026-12-09T21:09:03.000Z",
+  "updated_at": "2026-12-09T21:10:39.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "pt"
+  ],
+  "tags": [
+    "safetensors",
+    "elephant",
+    "architectural-post-training",
+    "energy-based-transformer",
+    "latent-reasoning",
+    "pt-br",
+    "custom_code",
+    "pt",
+    "dataset:dominguesm/Canarim-Instruct-PTBR-Dataset",
+    "base_model:allenai/olmicro-275m-base",
+    "base_model:finetune:allenai/olmicro-275m-base",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 287646725,
+  "parameters_human": "287.6M",
+  "storage_bytes": 579223416,
+  "storage_human": "579 MB",
+  "context_length": null,
+  "base_model": "allenai/olmicro-275m-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

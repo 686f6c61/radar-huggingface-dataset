@@ -57,6 +57,61 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Classical Chinese Poetry Generation",
+      "dataset": "Pingshui Strict Prosody Benchmark (200 Regulated Verse + 64 Song Ci)",
+      "metric": "[v11 29.4M] Strict Pingshui Prosody (Unconstrained)",
+      "value": 93.5
+    },
+    {
+      "task": "Classical Chinese Poetry Generation",
+      "dataset": "Pingshui Strict Prosody Benchmark (200 Regulated Verse + 64 Song Ci)",
+      "metric": "[v11 29.4M] Inner-Line Tone Score (Unconstrained)",
+      "value": 99.82
+    },
+    {
+      "task": "Classical Chinese Poetry Generation",
+      "dataset": "Pingshui Strict Prosody Benchmark (200 Regulated Verse + 64 Song Ci)",
+      "metric": "[v11 29.4M] Out-of-Rhyme Rate (Unconstrained)",
+      "value": 1
+    },
+    {
+      "task": "Classical Chinese Poetry Generation",
+      "dataset": "Pingshui Strict Prosody Benchmark (200 Regulated Verse + 64 Song Ci)",
+      "metric": "[v11 29.4M] Strict Prosody (Decode v3 + Rerank N=5)",
+      "value": 100
+    },
+    {
+      "task": "Classical Chinese Poetry Generation",
+      "dataset": "Pingshui Strict Prosody Benchmark (200 Regulated Verse + 64 Song Ci)",
+      "metric": "[v12 103.2M] Strict Pingshui Prosody (Unconstrained)",
+      "value": 89.5
+    },
+    {
+      "task": "Classical Chinese Poetry Generation",
+      "dataset": "Pingshui Strict Prosody Benchmark (200 Regulated Verse + 64 Song Ci)",
+      "metric": "[v12 103.2M] Inner-Line Tone Score (Unconstrained)",
+      "value": 98.95
+    },
+    {
+      "task": "Classical Chinese Poetry Generation",
+      "dataset": "Pingshui Strict Prosody Benchmark (200 Regulated Verse + 64 Song Ci)",
+      "metric": "[v12 103.2M] Song Ci Exact Cipai Match (Unconstrained)",
+      "value": 26.56
+    },
+    {
+      "task": "Classical Chinese Poetry Generation",
+      "dataset": "Pingshui Strict Prosody Benchmark (200 Regulated Verse + 64 Song Ci)",
+      "metric": "[v12 103.2M] Holdout Perplexity (Pre-RL HQ+EMA)",
+      "value": 30.91
+    },
+    {
+      "task": "Classical Chinese Poetry Generation",
+      "dataset": "Pingshui Strict Prosody Benchmark (200 Regulated Verse + 64 Song Ci)",
+      "metric": "[v12 103.2M] Holdout Perplexity (Post-GRPO)",
+      "value": 35.75
+    }
+  ],
   "sources": []
 }

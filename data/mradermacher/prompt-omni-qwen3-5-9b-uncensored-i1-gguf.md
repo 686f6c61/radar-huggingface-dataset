@@ -2,93 +2,91 @@
 
 ## Resumen
 
-Prompt-Omni-Qwen3.5-9B-Uncensored-i1-GGUF es una recopilación de cuantizaciones en formato GGUF generada por mradermacher a partir del modelo Prompt-Omni-Qwen3.5-9B-Uncensored, publicado por el usuario master-is-six. Se trata, por tanto, de un artefacto de conversión y cuantización más que de un modelo entrenado desde cero: el trabajo de mradermacher consiste en aplicar cuantización con importancia (imatrix) sobre los pesos originales para producir versiones de menor precisión utilizables en llama.cpp y herramientas compatibles.
+Prompt-Omni-Qwen3.5-9B-Uncensored-i1-GGUF es una colección de cuantizaciones GGUF generadas por mradermacher a partir del modelo base master-is-six/Prompt-Omni-Qwen3.5-9B-Uncensored. Se trata de un modelo de 9B parámetros (8.953.803.264 exactos) construido sobre una arquitectura derivada de la familia Qwen3.5, orientado a ingeniería de prompts y con capacidades multimodales (visión) según los tags del repositorio. El autor del modelo base lo presenta como un modelo post-entrenado mediante SFT y con un enfoque "uncensored".
 
-El modelo base apunta a la familia Qwen3.5, con aproximadamente 8.950 millones de parámetros según los pesos en safetensors del repositorio (8.953.803.264). El sufijo "Uncensored" indica que el modelo base ha sido ajustado para reducir los rechazos y filtros de contenido, algo habitual en derivados comunitarios orientados a roleplay, escritura creativa y experimentación sin restricciones de alineamiento.
+La relevancia de esta ficha reside en que el repositorio de mradermacher ofrece cuantizaciones con imatrix (etiquetadas i1) en un rango muy amplio de tipos, desde IQ1_S hasta Q6_K, lo que permite desplegar el modelo en hardware muy diverso, desde GPUs de consumo modestas hasta estaciones de trabajo. El repositorio ocupa 112 GB e incluye 24 variantes de cuantización distintas más el fichero imatrix.
 
-La relevancia de esta ficha es acotada: el repositorio no incluye model card descriptiva más allá de metadatos de cuantización, no declara licencia ni idiomas, y no aporta datos de entrenamiento, benchmarks ni arquitectura detallada. Cualquier evaluación rigurosa debe remitirse al modelo original de master-is-six.
+El modelo está publicado bajo licencia Apache 2.0 y declara soporte para inglés y chino. Los tags mencionan integración con herramientas y servicios como moss-image, novelai-v5, anima y krea-2, así como compatibilidad con endpoints. No se dispone de información sobre la longitud de contexto, la composición del dataset de entrenamiento ni resultados de benchmarks.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer denso, familia Qwen3.5; no confirmado en la información) |
-| Parámetros totales | 8.953.803.264 (~8,95 mil millones) |
-| Parámetros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | Transformer derivada de Qwen3.5 (detalles no disponibles) |
+| Parametros totales | 8.953.803.264 (aproximadamente 9B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Q2_K, Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ1_S, IQ1_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL (small), Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizado con imatrix); pesos originales en safetensors |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-Q3_K_S, i1-IQ3_XS, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-IQ4_NL, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (ademas de fichero imatrix) |
+| Idiomas soportados | en, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base en la documentación proporcionada. Por el nombre y el tamaño (unos 8,95 mil millones de parámetros) cabe situarlo en la estela de la familia Qwen3.5, pero el repositorio no confirma ni el tipo de atención, ni la ventana de contexto, ni si emplea atención híbrida o algún mecanismo de decodificación especulativa.
+La información disponible indica que el modelo base es Prompt-Omni-Qwen3.5-9B-Uncensored, desarrollado por master-is-six, y que está construido sobre una arquitectura de la familia Qwen3.5 con aproximadamente 9B parámetros. Los tags del repositorio señalan que se trata de un modelo multimodal ("multimodal", "vision model") post-entrenado mediante SFT ("post-trained", "sft") y afinado para ingeniería de prompts ("prompt-engineering", "enhanced-reference"). No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO.
 
-Respecto al entrenamiento, la model card de este repositorio no documenta el número de tokens, la composición del dataset ni si hubo fases de RLHF o DPO. El único dato técnico relevante es el proceso de cuantización: las versiones GGUF se han generado con cuantización ponderada mediante imatrix (matriz de importancia), lo que permite preservar mejor la calidad en cuantizaciones agresivas de 2 y 3 bits. Los metadatos internos indican `quantize_version: 2`, `convert_type: hf` y la etiqueta `nicoboss`, probablemente referida a la herramienta o al autor del flujo de conversión.
+Las cuantizaciones de este repositorio se han generado con imatrix (importancia matricial) y se etiquetan como i1, lo que según el autor suele ofrecer mejor calidad que cuantizaciones estáticas de tamaño similar. El repositorio incluye un fichero imatrix de 0,1 GB para que otros usuarios puedan generar sus propias cuantizaciones. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, según la etiqueta "conversational" del repositorio.
-- Ajuste orientado a contenido sin censura ("Uncensored"), pensado para reducir rechazos en tareas creativas y de rol.
-- Soporte de tool calling / function calling: no disponible en la información.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información.
-- Capacidades multilingües: no disponibles (no se declaran idiomas).
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Generación de texto conversacional en inglés y chino.
+- Capacidades multimodales de visión: el autor indica que es un modelo de visión y que los ficheros mmproj, si existen, se encuentran en el repositorio estático asociado.
+- Ingeniería de prompts: los tags sugieren un entrenamiento orientado a la generación y refinamiento de prompts.
+- Integración con herramientas y servicios de generación de imágenes (moss-image, novelai-v5, anima, krea-2) según los tags.
+- Compatibilidad con endpoints ("endpoints_compatible").
+- Modelo "uncensored": el autor indica que se ha reducido el filtrado de contenido.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Roleplay y escritura creativa sin filtros: el ajuste "Uncensored" y el formato GGUF permiten ejecutar el modelo en local con llama.cpp para generar narrativa y diálogos sin los rechazos típicos de modelos alineados.
-- Prototipado en estaciones de trabajo sin GPU dedicada: las cuantizaciones Q3_K_M o Q4_K_S permiten cargar el modelo en CPUs modernas con 16-32 GB de RAM, útil para pruebas de concepto.
-- Experimentación con cuantización extrema: las variantes IQ1_M, IQ2_XXS y Q2_K son útiles para estudiar la degradación de calidad con imatrix en modelos de ~9B, como caso de análisis técnico.
-- Despliegue en dispositivos de gama alta con poca VRAM: una Q4_K_M ocupa del orden de 5-6 GB y cabe en GPUs consumer de 8 GB, permitiendo inferencia local interactiva.
-- Generación de texto por lotes en pipelines offline: al ser GGUF, se integra con llama.cpp y servidores compatibles con la API de OpenAI (`endpoints_compatible`) para tareas de generación masiva sin dependencia de la nube.
-- Filtrado y reescritura de contenido sensible en entornos de investigación: el carácter sin censura lo hace útil para estudiar el comportamiento del modelo ante prompts que otros modelos rechazan, siempre con las cautelas éticas correspondientes.
+- Generación y refinamiento de prompts para modelos de imagen: el modelo está entrenado explícitamente para ingeniería de prompts y sus tags mencionan servicios como novelai-v5, anima o krea-2, por lo que puede usarse para transformar descripciones vagas en prompts detallados y estructurados para generadores de imágenes.
+- Asistencia creativa multimodal: al ser un modelo de visión, puede analizar una imagen de referencia y generar descripciones textuales o prompts derivados, útil en flujos de trabajo de diseño.
+- Despliegue en hardware de consumo: las cuantizaciones i1-Q4_K_M (5,8 GB) e i1-Q4_K_S (5,5 GB) permiten ejecutar el modelo en GPUs de consumo con 8 GB de VRAM mediante llama.cpp u Ollama, lo que facilita prototipado local sin infraestructura cloud.
+- Experimentación en investigación sobre alineación y censura: al ser un modelo "uncensored", sirve para estudiar el comportamiento de modelos sin filtrado y comparar respuestas frente a versiones alineadas.
+- Procesamiento de texto bilingüe inglés-chino: para aplicaciones que requieran generación de contenido en ambos idiomas, como localización de documentación o atención al cliente en mercados asiáticos.
+- Generación de cuantizaciones propias: el fichero imatrix incluido permite a otros desarrolladores crear cuantizaciones personalizadas con sus propios criterios de importancia, útil en pipelines de optimización de modelos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, según cuantización y longitud de contexto):
-  - IQ1_M / IQ2_XXS: ~2,5-3,5 GB.
-  - Q2_K / Q3_K_M: ~3,5-4,5 GB.
-  - Q4_K_M / IQ4_XS: ~5-6 GB.
-  - Q5_K_M: ~6-7 GB.
-  - Q6_K: ~7,5-8 GB.
-  - Pesos sin cuantizar (safetensors, fp16): ~18 GB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080, RTX 4090; en数据中心, A100 o H100 para despliegues concurrentes con contexto largo.
-- Cabe en GPU consumer: sí, desde una RTX 3060 12 GB con cuantizaciones Q4/Q5; las variantes de 2-3 bits caben incluso en GPUs de 8 GB.
-- Opciones de despliegue: llama.cpp, Ollama (importando el GGUF), LM Studio, servidores compatibles con la API de OpenAI (el tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo OpenAI). vLLM y TGI no soportan GGUF de forma nativa generalizada; requerirían los pesos originales en safetensors.
-- Latencia y throughput: no disponibles.
+- VRAM estimada según cuantización: i1-IQ1_S en torno a 3,0 GB; i1-Q2_K alrededor de 4,0 GB; i1-IQ3_M unos 4,6 GB; i1-Q4_K_M aproximadamente 5,8 GB; i1-Q5_K_M en torno a 6,5 GB (estimado a partir de los tamaños de fichero listados); i1-Q6_K no disponible en el fragmento proporcionado.
+- GPU recomendadas: para cuantizaciones Q4, una RTX 3060 de 12 GB o RTX 4060 Ti de 16 GB es suficiente; para Q5/Q6 se recomienda RTX 4070 Ti Super de 16 GB o superior. En entornos profesionales, A100 o H100 permiten ejecutar el modelo en precisión completa junto con el proyector multimodal.
+- Cabe en GPU de consumo: sí, las cuantizaciones de 3 a 6 GB caben en GPUs con 8 GB o más de VRAM.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base es compatible con transformers. Para el componente de visión se requiere el fichero mmproj del repositorio estático.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Prompt-Omni-Qwen3.5-9B-Uncensored-i1-GGUF | ~8,95B | no disponible | no disponible | GGUF | Cuantizaciones imatrix de un derivado sin censura |
-| Qwen2.5-7B-Instruct (referencia de familia) | 7,6B | 32K (típico) | Apache 2.0 (habitual) | safetensors, GGUF | Base alineada, sin ajuste "uncensored"; datos no verificados para este caso |
-| Llama 3.1 8B Instruct | 8B | 128K | Llama 3.1 Community License | safetensors, GGUF | Alternativa alineada de tamaño comparable; datos de contexto según model card oficial |
-| Mistral 7B Instruct | 7,2B | 32K | Apache 2.0 | safetensors, GGUF | Alternativa ligera y permisiva para uso comercial |
+| Prompt-Omni-Qwen3.5-9B-Uncensored (este) | 9B | no disponible | Apache 2.0 | GGUF i1 + safetensors | Multimodal, uncensored, orientado a prompts |
+| Qwen2.5-7B-Instruct | 7B | 32K (tipico en la familia) | Apache 2.0 | safetensors, GGUF | Modelo generalista de referencia, sin componente uncensored |
+| Llama 3.1 8B Instruct | 8B | 128K | Llama 3.1 Community | safetensors, GGUF | Amplia adopción, tool calling nativo |
+| Mistral 7B Instruct | 7B | 32K | Apache 2.0 | safetensors, GGUF | Referencia en eficiencia para 7B |
 
-Las cifras de los modelos comparativos corresponden a sus model cards oficiales; no se dispone de datos verificados del modelo base de este repositorio para una comparación de rendimiento directa.
+Nota: los datos de los modelos comparativos corresponden a sus especificaciones públicas habituales; no se dispone de comparaciones de rendimiento directas con este modelo.
 
 ## Limitaciones y advertencias
 
-- Ausencia de model card sustantiva: no hay información sobre entrenamiento, datos, alineamiento ni evaluación, lo que impide auditar sesgos o calidad.
-- Licencia no declarada: no se puede confirmar si el uso comercial está permitido; en la práctica, la licencia del modelo base (Qwen) condiciona la redistribución y el uso.
-- Riesgo elevado de alucinación y de contenido inapropiado: el ajuste "Uncensored" elimina barreras de seguridad, lo que exige supervisión humana en cualquier despliegue orientado al público.
-- Idiomas no declarados: no se garantiza un rendimiento multilingüe equilibrado; probablemente el entrenamiento esté sesgado hacia inglés y chino.
-- Cuantizaciones de 1-2 bits: las variantes IQ1_M, IQ2_XXS y Q2_K degradan notablemente la coherencia y la fidelidad factual; no recomendadas para producción.
-- Contexto desconocido: sin datos oficiales, no se debe asumir una ventana mayor de la que el modelo base soporte realmente.
-- Repositorio de 85,6 GB: incluye todas las variantes de cuantización, lo que complica la descarga selectiva y el almacenamiento.
-- Sin descargas ni likes en el momento de la consulta: ecosistema de validación prácticamente nulo.
+- El modelo es "uncensored": puede generar contenido que otros modelos rechazarían, lo que implica riesgos de seguridad y de cumplimiento en entornos productivos.
+- No se han publicado benchmarks, por lo que no hay evidencia objetiva de su calidad frente a alternativas.
+- La longitud de contexto no está documentada; no se debe asumir una ventana amplia sin verificación.
+- Solo se declaran inglés y chino; el rendimiento en castellano no está garantizado.
+- El componente de visión requiere ficheros mmproj del repositorio estático, no incluidos en este repositorio de cuantizaciones.
+- Las cuantizaciones de baja precisión (IQ1, IQ2) degradan notablemente la calidad; el propio autor las etiqueta como "for the desperate" o "very low quality".
+- Aunque la licencia es Apache 2.0, el modelo base podría tener condiciones adicionales no reflejadas; conviene revisar el repositorio original antes de uso comercial.
+- El repositorio ocupa 112 GB; descargar todas las variantes no es práctico para la mayoría de usuarios.
+- Riesgo de alucinación inherente a modelos de 9B sin datos de evaluación publicados.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/Prompt-Omni-Qwen3.5-9B-Uncensored-i1-GGUF
 - Modelo base: https://huggingface.co/master-is-six/Prompt-Omni-Qwen3.5-9B-Uncensored
-- llama.cpp: https://github.com/ggerganov/llama.cpp
-- Ollama: https://ollama.com
-- Papers, blogs y demos adicionales: no disponibles en la información proporcionada.
+- Cuantizaciones estáticas: https://huggingface.co/mradermacher/Prompt-Omni-Qwen3.5-9B-Uncensored-GGUF
+- Página de descargas del autor: https://hf.tst.eu/model#Prompt-Omni-Qwen3.5-9B-Uncensored-i1-GGUF
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

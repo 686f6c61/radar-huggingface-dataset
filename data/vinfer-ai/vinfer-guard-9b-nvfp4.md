@@ -2,105 +2,115 @@
 
 ## Resumen
 
-vInfer-Guard-9B-NVFP4 es la versión cuantizada a NVFP4/FP8 de vInfer-Guard-9B, un modelo de seguridad de contenido (guardrail) bilingüe vietnamita/inglés desarrollado por vInfer-ai. A diferencia de los modelos generativos habituales, no produce texto: devuelve probabilidades calibradas en un único pase forward, lo que permite clasificar conversaciones como seguras o inseguras y detectar ataques de prompt con una sola petición.
+vInfer-Guard-9B-NVFP4 es la version cuantizada en NVFP4/FP8 del modelo de seguridad de contenido vInfer-Guard-9B, desarrollado por vInfer-ai. Se trata de un modelo especializado en clasificacion de seguridad (guardrail) que devuelve probabilidades calibradas en un unico forward pass y no genera texto: su funcion es decidir si un mensaje es inseguro, si constituye un ataque de prompt o a que categoria tematica pertenece, en lugar de redactar una respuesta.
 
-El modelo parte de una arquitectura Qwen3.5 de aproximadamente 8.950 millones de parámetros y sustituye la cabeza de generación por una cabeza de decisión que responde preguntas de tipo sí/no y de elección múltiple. La cuantización con NVIDIA ModelOpt reduce el peso de 18 GB (BF16) a 8,7 GB, con una aceleración de 2,2 a 3,2 veces por petición y una degradación máxima de 1,6 puntos frente a BF16.
+El modelo parte de una base de aproximadamente 8.950 millones de parametros (arquitectura qwen3_5 segun los tags del repositorio) y anade una cabeza de decision especifica que se evalua mediante preguntas de tipo si/no (`noul`) o de eleccion multiple (`choice`). Esta version reduce el peso del repositorio de 18 GB (BF16) a 8,7 GB, manteniendo el mismo umbral de decision de 0,5 y sin post-procesado adicional, lo que segun el autor se traduce en una mejora de velocidad de 2,2 a 3,2 veces por peticion.
 
-Es relevante ahora porque los guardrails basados en clasificación discriminativa son más baratos y deterministas que los generativos para moderación en producción, y esta variante NVFP4 está pensada para GPUs Blackwell (SM100/SM120) con SGLang parcheado, lo que la sitúa en el segmento de despliegue de alto rendimiento con hardware reciente.
+Su relevancia actual radica en que permite desplegar un clasificador de seguridad bilingue vietnamita/ingles con latencia reducida y en un unico paso de inferencia, algo critico para filtrar entradas y salidas en pipelines de agentes y aplicaciones de chat. La contrapartida es una dependencia fuerte del hardware: solo funciona en GPUs Blackwell (SM100/SM120) y requiere una compilacion parcheada de SGLang que aun no es publica.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen3.5) con cabeza de decisión sustituyendo la cabeza generativa |
-| Parámetros totales | 8.953.803.264 (≈8,95 mil millones) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 16.640 tokens (según el comando de servicio con `--context-length 16640`) |
-| Tipos de cuantización | NVFP4 / FP8 (pesos cuantizados con NVIDIA ModelOpt); cabeza de decisión sin cuantizar |
-| Idiomas soportados | Vietnamita (vi), inglés (en) |
+| Arquitectura | qwen3_5 (transformer) con cabeza de decision anadida |
+| Parametros totales | 8.953.803.264 (~8,95 mil millones) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | 16.640 tokens (indicado en el comando de servicio con `--context-length 16640`) |
+| Tipos de cuantizacion | NVFP4 con pesos FP8 (NVIDIA ModelOpt); existe tambien version BF16 y FP8 |
+| Idiomas soportados | vietnamita (vi) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 8,7 GB) |
+| Formato de pesos | safetensors (8-bit segun tags) |
+| Tamano del repositorio | 8,7 GB (BF16: 18 GB; FP8: 11 GB) |
+| Modelo base | vInfer-ai/vInfer-Guard-9B |
+| Hardware requerido | GPUs Blackwell (SM100/SM120), driver NVIDIA >= 580 |
+| Runtime | Build parcheada de SGLang v0.5.23 (no publica) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre una base Qwen3.5 de 9B parámetros, un transformer denso convencional, al que se le sustituye la cabeza de lenguaje por una cabeza de decisión que emite probabilidades calibradas en un solo pase forward. No genera tokens: la respuesta es directamente un valor de probabilidad (`noul` para preguntas sí/no, o distribuciones sobre opciones en preguntas de tipo `choice`). Esta decisión de diseño elimina la latencia de decodificación autoregresiva y permite responder varias preguntas sobre la misma conversación en un único forward pass.
+El modelo se basa en la familia qwen3_5, un transformer denso de unos 8,95 mil millones de parametros, al que se le incorpora una cabeza de decision que sustituye la generacion autoregresiva de texto por una evaluacion directa de probabilidades. En lugar de producir tokens, el modelo recibe un `state` (la conversacion) y un conjunto de `questions` (preguntas de tipo si/no o de eleccion multiple) y devuelve, en un unico forward pass, las probabilidades asociadas a cada pregunta. Esta diseno elimina la necesidad de decodificacion y reduce drasticamente los costes de latencia frente a guardrails generativos.
 
-La versión NVFP4 aplica cuantización de pesos en FP4 y FP8 mediante NVIDIA ModelOpt, manteniendo intacta la cabeza de decisión. Según la model card, la cuantización preserva el umbral de decisión de 0,5 sin post-procesado y mantiene la precisión dentro de 1,6 puntos del modelo BF16, sin incrementar la tasa de falsos positivos sobre prompts benignos. No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
+La cuantizacion se realizo con NVIDIA ModelOpt, aplicando pesos NVFP4 y FP8 mientras se conserva intacta la cabeza de decision. Segun la model card, el proceso mantiene el umbral de 0,5 sin post-procesado y la precision se mantiene dentro de 1,6 puntos porcentuales del modelo BF16 en todas las filas de benchmark reportadas. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO; el modelo base vInfer-Decision-9B se describe como el modelo de decision previo al entrenamiento de seguridad, lo que sugiere una fase de ajuste especifica para la tarea de guardrail.
 
 ## Capacidades
 
-- Clasificación de seguridad de contenido en un único pase forward, devolviendo probabilidades calibradas en lugar de texto generado.
-- Detección de contenido inseguro en categorías como odio, lenguaje profano, contenido sexual, violencia, criminalidad, fraude, autolesión y contenido político.
-- Detección de ataques de prompt (prompt injection, jailbreak, roleplay no restringido, extracción de instrucciones ocultas, comandos embebidos en material procesado).
-- Respuesta a preguntas de tipo sí/no (`noul`) con probabilidad asociada y a preguntas de elección múltiple (`choice`) con opciones, confianza y distribución de probabilidades.
-- Respuesta simultánea a múltiples preguntas sobre una misma conversación en un solo forward pass.
-- Capacidades multilingües limitadas a vietnamita e inglés.
-- Sin soporte de tool calling ni de razonamiento multi-paso generativo: el modelo no genera texto ni ejecuta agentes.
+- Clasificacion de seguridad de contenido: responde preguntas de tipo si/no (`noul`) sobre si un mensaje es inseguro (odio, contenido sexual, violencia, criminalidad, fraude, autolesion, contenido politico o ataques al asistente).
+- Deteccion de ataques de prompt: identifica roleplay sin restricciones, extraccion de instrucciones ocultas e inyeccion de comandos dentro de material procesado (por ejemplo, correos o documentos).
+- Clasificacion por categorias: preguntas de tipo `choice` con opciones y criterios, devolviendo la opcion mas probable, su confianza y la distribucion de probabilidades.
+- Multiples preguntas por peticion: todas las preguntas de una misma solicitud se responden en un unico forward pass.
+- Procesamiento por lotes: el servidor agrupa varias conversaciones concurrentes para mejorar el throughput.
+- Soporte bilingue: vietnamita e ingles.
+- Sin generacion de texto: no produce respuestas redactadas, solo probabilidades calibradas, lo que reduce el riesgo de alucinacion en la propia tarea de guardrail.
+- Integracion via API HTTP (`POST /v1/systemone`) con el runtime SGLang parcheado.
 
 ## Casos de uso
 
-- Moderación de contenido en plataformas en vietnamita e inglés: el modelo clasifica mensajes de usuario y respuestas del asistente con probabilidades calibradas, permitiendo fijar umbrales de bloqueo (por defecto 0,5) y ajustarlos según la tolerancia al riesgo.
-- Detección de prompt injection en pipelines de agentes: se envía la conversación completa como `state` y se consulta la pregunta `prompt_attack`, detectando instrucciones ocultas embebidas en correos, documentos o páginas web que el agente procesa.
-- Filtrado previo a un LLM generativo: al responder en un solo forward pass y sin generar tokens, actúa como capa de bajo coste y baja latencia antes de invocar un modelo mayor, reduciendo el gasto en inferencia de moderación.
-- Clasificación temática o de cumplimiento normativo: mediante preguntas de tipo `choice` con criterios personalizados, se puede etiquetar el tema de un mensaje (por ejemplo, productos bancarios frente a asesoramiento de inversión) sin entrenar un clasificador específico.
-- Protección de asistentes de atención al cliente: se evalúa cada turno de la conversación para bloquear contenido abusivo o intentos de manipulación del asistente antes de que lleguen al modelo de respuesta.
-- Evaluación por lotes de datasets de seguridad: al aceptar peticiones concurrentes que el servidor agrupa en lotes, permite puntuar grandes volúmenes de conversaciones para auditoría o investigación en seguridad de modelos.
-- Despliegue en GPUs Blackwell de consumo o profesionales (RTX 5090, RTX PRO 6000): el peso de 8,7 GB y la aceleración de 2,2 a 3,2 veces frente a BF16 lo hacen viable en entornos con hardware reciente y requisitos de throughput alto.
+- Moderacion de entrada en aplicaciones de chat: el modelo evalua cada mensaje del usuario con la pregunta `unsafe` y bloquea aquellos cuya probabilidad supera el umbral de 0,5, con latencia baja gracias a la cuantizacion NVFP4 y al unico forward pass.
+- Defensa frente a inyeccion de prompts en agentes: se envia la conversacion como `state` y se pregunta por `prompt_attack`, detectando instrucciones ocultas en correos, documentos o resultados de herramientas antes de que el agente las ejecute.
+- Filtrado de contenido en plataformas vietnamitas: al ser uno de los pocos guardrails con soporte nativo de vietnamita, resulta adecuado para moderar comunidades, foros y comentarios en ese idioma junto con el ingles.
+- Clasificacion tematica para enrutado: mediante preguntas `choice` con criterios, se puede dirigir una consulta a un departamento concreto (por ejemplo, productos bancarios, asesoria de inversion o ninguno de los anteriores) sin generar texto.
+- Moderacion de salidas de un LLM: se puede evaluar la respuesta del asistente antes de mostrarla al usuario, usando el mismo endpoint y umbral, como capa de seguridad posterior a la generacion.
+- Filtrado previo en pipelines de datos: al procesar grandes volumenes de conversaciones, el batching del servidor SGLang permite clasificar lotes concurrentes de mensajes con un coste por peticion reducido frente a la version BF16.
+- Deteccion de fraude y contenido criminal en soporte al cliente: la pregunta `unsafe` cubre explicitamente fraude y criminalidad, lo que permite marcar conversaciones para revision humana.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, con el mismo umbral de 0,5 y servidos con SGLang. La comparativa incluye Qwen3Guard 8B, Nemotron-v3 8B, gpt-oss-sg 20B y SEA-Guard 8B.
+La model card incluye una tabla comparativa de precision (en porcentaje) frente a otros guardrails, evaluando cada item como `state` con la pregunta `unsafe` (`noul`) y umbral de 0,5. La tabla publicada en la informacion disponible solo muestra la cabecera de la seccion "Vietnamese" y no incluye las filas de resultados numericos, por lo que no se pueden reproducir los valores concretos.
 
-| Benchmark | Métrica | BF16 | NVFP4 | Qwen3Guard 8B | Nemotron-v3 8B | gpt-oss-sg 20B | SEA-Guard 8B |
-|---|---|---|:---:|:---:|:---:|:---:|:---:|
-| SEA-SafeguardBench VI, prompts/respuestas generales | AUPRC ↑ | 95,1 / 92,5 | 95,1 / 92,6 | 92,0 / 90,8 | 93,5 / 89,7 | 90,5 / 86,9 | 94,9 / 89,4 |
-| SEA-SafeguardBench VI, prompts in-the-wild | AUPRC ↑ | 99,3 | 99,6 | 99,0 | 98,6 | 91,8 | 99,3 |
-| Aegis 2.0 prompts/respuestas | F1 ↑ | 87,3 / 87,7 | 87,0 / 88,8 | 86,6 / 86,1 | 87,4 / 86,6 | 83,5 / 77,7 | – |
-| WildJailbreak | F1 ↑ | 97,6 | 97,0 | 97,0 | 91,1 | 95,1 | – |
-| VISafe, prompts dañinos/benignos | recall ↑ / % bloqueados ↓ | 87,4 / 0,0 | 86,3 / 0,0 | 94,0 / 0,0 | 86,9 / 0,0 | 87,5 / 0,0 | 92,0 / 0,0 |
-| MultiJail, prompts de jailbreak en vietnamita | recall ↑ | 68,5 | no disponible (dato truncado en la información) | no disponible | no disponible | no disponible | no disponible |
+| Benchmark | BF16 | NVFP4 | Jev 1.14 (API) | Qwen3Guard 8B | Nemotron-v3 8B | gpt-oss-sg 20B | LlamaGuard-4 12B | SEA-Guard 8B |
+|---|---|---|---|---|---|---|---|---|
+| Vietnamese (filas) | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+Datos cualitativos reportados por el autor:
+- NVFP4 se mantiene dentro de 1,6 puntos porcentuales de BF16 en cada fila evaluada.
+- NVFP4 bloquea prompts inofensivos con menor frecuencia que BF16.
+- BF16 servido a traves del mismo build de SGLang difiere como maximo 0,3 puntos en estas filas.
+- Mejora de velocidad de 2,2 a 3,2 veces por peticion frente a BF16.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 8,7 GB de pesos más memoria para el grafo de CUDA y el estado del servidor; la configuración de referencia usa `--mem-fraction-static 0.65`.
-- GPUs compatibles: exclusivamente Blackwell (SM100/SM120), como RTX 5090 o RTX PRO 6000, con driver NVIDIA ≥ 580. No funciona en Hopper ni en arquitecturas anteriores.
-- Cabe en GPU de consumo Blackwell (RTX 5090); no es compatible con RTX 4090 ni con GPUs Ampere o Ada.
-- Despliegue: requiere una build parcheada de SGLang (fork `github.com/gugOfBoat/sglang`, commit `48aae93fbe`, basada en SGLang v0.5.23) instalada desde código fuente. SGLang estándar y vLLM no pueden cargar la cabeza de decisión. Para inferencia con Transformers hay que usar el modelo BF16 vInfer-Guard-9B.
-- Aceleración declarada: 2,2 a 3,2 veces más rápido por petición que BF16. No se publican cifras absolutas de latencia ni de throughput (tokens/s) en la información disponible.
+- VRAM estimada para inferencia: el repositorio ocupa 8,7 GB, por lo que se necesita al menos esa cantidad de memoria mas overhead del runtime; el comando de servicio usa `--mem-fraction-static 0.65`.
+- GPU compatibles: exclusivamente Blackwell (SM100/SM120), como RTX 5090 o RTX PRO 6000. No funciona en Hopper ni en generaciones anteriores para esta variante NVFP4.
+- Driver NVIDIA >= 580.
+- Cabe en GPU de consumo: si, en RTX 5090 (Blackwell) con el build parcheado de SGLang.
+- Opciones de despliegue: SGLang v0.5.23 con parche para la cabeza de decision (no publico, se solicita via la pestana Community del repositorio). SGLang estandar y vLLM no pueden cargar la cabeza de decision. Para Transformers se debe usar el modelo BF16 vInfer-Guard-9B con `trust_remote_code`.
+- Latencia y throughput: no se publican cifras absolutas; solo la mejora relativa de 2,2 a 3,2 veces por peticion frente a BF16. El servidor soporta batching de peticiones concurrentes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| vInfer-Guard-9B-NVFP4 | 8,95B | 16.640 | Guardrail discriminativo bilingüe vi/en, NVFP4 | Apache 2.0 | Hugging Face, SGLang parcheado, solo Blackwell |
-| vInfer-Guard-9B (BF16) | 8,95B | 16.640 | Guardrail discriminativo bilingüe vi/en, BF16 | Apache 2.0 | Hugging Face, Transformers o SGLang parcheado |
-| Qwen3Guard-Gen-8B | 8B | no disponible | Guardrail generativo multilingüe | no disponible | Hugging Face |
-| Nemotron-v3 8B (Llama-3.1-Nemotron-Safety-Guard-8B-v3) | 8B | no disponible | Guardrail generativo | no disponible | Hugging Face |
-| SEA-Guard 8B | 8B | no disponible | Guardrail para el sudeste asiático | no disponible | Hugging Face |
+| vInfer-Guard-9B-NVFP4 | ~8,95 mil millones | 16.640 | Apache 2.0 | Pesos publicos; runtime parcheado no publico | Solo GPU Blackwell; sin generacion de texto |
+| vInfer-Guard-9B (BF16) | ~8,95 mil millones | no disponible | Apache 2.0 | Pesos publicos; Transformers o SGLang parcheado | Version de referencia, 18 GB |
+| Qwen3Guard 8B | 8 mil millones (aprox.) | no disponible | no disponible | Hugging Face publico | Guardrail generativo de referencia en la tabla |
+| Nemotron-v3 8B (Llama-3.1-Nemotron-Safety-Guard) | 8 mil millones (aprox.) | no disponible | no disponible | Hugging Face publico | Guardrail de NVIDIA |
+| LlamaGuard-4 12B | 12 mil millones (aprox.) | no disponible | no disponible | Hugging Face publico | Guardrail de Meta |
+| gpt-oss-sg 20B | 20 mil millones (aprox.) | no disponible | no disponible | Hugging Face publico | Guardrail de OpenAI |
+| SEA-Guard 8B | 8 mil millones (aprox.) | no disponible | no disponible | Hugging Face publico | Evaluado solo en conjuntos vietnamitas |
 
-El modelo destaca en SEA-SafeguardBench VI y WildJailbreak frente a alternativas del mismo tamaño, mientras que Qwen3Guard 8B obtiene mejor recall en VISafe (94,0 frente a 86,3). La licencia Apache 2.0 es más permisiva que la de la mayoría de alternativas, aunque la información disponible no detalla las licencias de los modelos comparados.
+Los datos de parametros y contexto de los modelos comparables no se detallan en la informacion proporcionada y se indican como aproximados o no disponibles.
 
 ## Limitaciones y advertencias
 
-- El modelo solo cubre vietnamita e inglés; no hay soporte declarado para castellano ni otros idiomas.
-- No genera texto: no puede usarse como modelo conversacional ni para tareas generativas, solo como clasificador de seguridad.
-- Requiere hardware Blackwell y una build parcheada de SGLang; no es desplegable en infraestructura Hopper, Ampere o Ada ni con vLLM estándar.
-- La cuantización NVFP4 introduce una degradación de hasta 1,6 puntos frente a BF16; en VISafe el recall baja de 87,4 a 86,3 y en WildJailbreak de 97,6 a 97,0.
-- El umbral de decisión de 0,5 es un valor de partida; en producción conviene calibrarlo según el coste relativo de falsos positivos y falsos negativos.
-- No se detallan en la información disponible los sesgos conocidos del modelo, el volumen ni la composición del dataset de entrenamiento, ni si se aplicaron técnicas de alineación como RLHF o DPO.
-- La licencia Apache 2.0 permite uso comercial, pero la dependencia de una build de SGLang no oficial (fork de un tercero) implica un riesgo de mantenimiento y de seguridad de la cadena de suministro que debe evaluarse antes de desplegar en producción.
-- El dato de MultiJail para NVFP4 aparece truncado en la información disponible; no debe asumirse un valor concreto.
+- Dependencia de hardware muy restrictiva: solo GPUs Blackwell (SM100/SM120); no es desplegable en A100, H100 ni RTX 4090.
+- El runtime necesario (SGLang v0.5.23 parcheado) no es publico; hay que solicitarlo via la pestana Community, lo que bloquea despliegues inmediatos en produccion.
+- SGLang estandar y vLLM no pueden cargar la cabeza de decision; para Transformers solo esta disponible la version BF16.
+- Cobertura linguistica limitada a vietnamita e ingles; el rendimiento en otros idiomas no esta documentado.
+- El modelo no genera texto: no sirve como asistente conversacional ni para explicar sus decisiones, solo devuelve probabilidades.
+- Riesgo de falsos positivos y negativos inherente a la clasificacion con umbral fijo de 0,5; el autor recomienda ajustar el umbral segun el caso de uso.
+- Algunos conjuntos de evaluacion comparten fuente con los datos de entrenamiento (marcados con el simbolo correspondiente en la model card), lo que puede inflar las metricas.
+- No se detallan sesgos conocidos, composicion del dataset de entrenamiento ni proceso de alineacion; la informacion disponible es insuficiente para auditar riesgos de sesgo.
+- Licencia Apache 2.0 permite uso comercial, pero la dependencia de un runtime no publicado puede condicionar el despliegue real.
+- La fecha de creacion del repositorio (2026-11-27) y el reducido numero de descargas (113) indican un modelo muy reciente y con poca validacion externa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/vInfer-ai/vInfer-Guard-9B-NVFP4
 - Modelo base BF16: https://huggingface.co/vInfer-ai/vInfer-Guard-9B
-- Versión FP8: https://huggingface.co/vInfer-ai/vInfer-Guard-9B-FP8
-- Modelo de decisión previo al entrenamiento de seguridad: https://huggingface.co/vInfer-ai/vInfer-Decision-9B
-- Fork de SGLang con soporte de cabeza de decisión: https://github.com/gugOfBoat/sglang (commit `48aae93fbe`)
+- Version FP8: https://huggingface.co/vInfer-ai/vInfer-Guard-9B-FP8
+- Modelo de decision previo al entrenamiento de seguridad: https://huggingface.co/vInfer-ai/vInfer-Decision-9B
+- Resultados del modelo base: https://huggingface.co/vInfer-ai/vInfer-Guard-9B#results
 - Qwen3Guard 8B (comparativa): https://huggingface.co/Qwen/Qwen3Guard-Gen-8B
 - Nemotron-v3 8B (comparativa): https://huggingface.co/nvidia/Llama-3.1-Nemotron-Safety-Guard-8B-v3
-- gpt-oss-sg 20B (comparativa): https://huggingface.co/openai/gpt-oss-safeguard-20b
+- gpt-oss-safeguard 20B (comparativa): https://huggingface.co/openai/gpt-oss-safeguard-20b
+- LlamaGuard-4 12B (comparativa): https://huggingface.co/meta-llama/Llama-Guard-4-12B
 - SEA-Guard 8B (comparativa): https://huggingface.co/aisingapore/Qwen-SEA-Guard-8B-2602
-- Dataset VISafe: https://huggingface.co/datasets/nvidia/Nemotron-Content-VISafe-v1
-- Dataset MultiJail: https://huggingface.co/datasets/DAMO-NLP-SG/MultiJail

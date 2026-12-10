@@ -2,110 +2,102 @@
 
 ## Resumen
 
-ArchyCore-Msirda-9B es un ajuste fino (fine-tune) multimodal del modelo Qwen/Qwen3.5-9B, desarrollado por ArchyCore (Digital Architecture & Applied AI) como parte de su familia "Msirda" de modelos compactos soberanos. El modelo se presenta como un checkpoint de 9.653 millones de parametros orientado a tareas de analisis tecnico, ciberseguridad, forense de sistemas y evaluacion tipo Red Team, con un pipeline declarado de image-text-to-text que hereda las capacidades multimodales del modelo base.
+ArchyCore-Msirda-9B es un modelo multimodal de tipo image-text-to-text desarrollado por ArchyCore, un proyecto de ingenieria de pesos neuronales que se presenta bajo la etiqueta de "IA soberana". Se construye como un fine-tuning del checkpoint base Qwen/Qwen3.5-9B, del que hereda su arquitectura hibrida GatedDeltaNet mas atencion, y se distribuye con 9.653.104.368 parametros totales en formato safetensors y bfloat16. Forma parte de la serie Msirda, que el autor describe como una familia escalonada de 1.7B a 27B.
 
-La propuesta central del autor es un "Surgical Zero-Refusal Alignment" mediante una metodologia propietaria llamada SurgicalLM v1.0.0, que segun la model card reduce la tasa de rechazo a peticiones al 9,91% en una evaluacion de 232 prompts sin system prompt, manteniendo una "retencion cognitiva" de 60/100 en un benchmark interno propio. El modelo declara soporte para ingles y arabe, y esta etiquetado como compatible con endpoints y orientado a agentes soberanos y flujos de tool-use deterministas.
+El modelo se posiciona explicitamente como "uncensored" y "abliterated", es decir, con las capas de rechazo eliminadas o atenuadas mediante tecnicas de abliteracion, y con una identidad de sistema inyectada a nivel de plantilla de chat (`chat_template.jinja`). Segun la model card, mantiene las capacidades de razonamiento, codigo, multilingue arabe/ingles y agente multimodal del modelo base, anadiendo un modo de ejecucion sin rechazos ni advertencias moralizantes.
 
-Es relevante ahora porque combina la arquitectura hibrida del Qwen3.5 (GatedDeltaNet + Attention) con un ajuste orientado a reducir negativas de seguridad, un enfoque que genera interes en investigacion de alineacion y en equipos de Red Team, pero que tambien plantea riesgos importantes de uso indebido que conviene evaluar con cautela antes de cualquier despliegue en produccion.
+La relevancia actual del modelo es limitada pero ilustrativa: se enmarca en la tendencia de fine-tunes "sin restricciones" orientados a red team, ciberseguridad ofensiva y agentes autonomos, y sirve como ejemplo de hasta donde llega la personalizacion de un modelo open weights cuando se modifican tanto los pesos como la plantilla conversacional. No obstante, la informacion publica es escasa: no hay licencia declarada, no hay benchmarks independientes y el modelo acumula muy pocas descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido multimodal (Qwen3.5: GatedDeltaNet + Attention), segun model card |
-| Parametros totales | 9.653.104.368 (9,65 B) |
+| Arquitectura | Hibrida GatedDeltaNet + atencion, backbone multimodal (vision + texto), derivada de Qwen3.5 |
+| Parametros totales | 9.653.104.368 |
 | Parametros activos | no disponible (no se declara como MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (repo solo con safetensors en bfloat16) |
-| Idiomas soportados | en, ar |
+| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16; se mencionan despliegues en vLLM, SGLang, Ollama y llama.cpp) |
+| Idiomas soportados | ingles (en) y arabe (ar) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors (bfloat16) |
 | Modelo base | Qwen/Qwen3.5-9B |
-| Tamano del repo | 19,3 GB |
 | Pipeline | image-text-to-text |
+| Tamano del repositorio | 38,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del checkpoint Qwen/Qwen3.5-9B, que segun la model card corresponde a una arquitectura hibrida "GatedDeltaNet + Attention" multimodal, es decir, una combinacion de capas con atencion lineal de tipo delta y capas de atencion clasica, con capacidad de procesar imagen y texto. El ajuste fino se realizo mediante la metodologia propietaria SurgicalLM v1.0.0, descrita como "kl_gated_hydra_causal+wrdo" con 11 capas de atribucion causal y auto-veto de la capa 0. La model card reporta una divergencia KL de 0,1713 sobre un conjunto disjunto de validacion (holdout) con umbral de 0,250, y verificacion de integridad numerica (0 NaN/Inf, preservacion de norma de Frobenius y nullspace de Woodbury).
+El modelo hereda del checkpoint Qwen3.5-9B una arquitectura hibrida que combina capas GatedDeltaNet (un tipo de modelo de estado recurrente con compuertas) con capas de atencion clasica, y anade un codificador visual para tareas image-text-to-text. Los pesos se distribuyen en bfloat16 y el repositorio ocupa 38,6 GB, coherente con un modelo de aproximadamente 9,65 mil millones de parametros mas el componente visual.
 
-No se especifica el volumen de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La model card menciona "Full Cognitive Retention" y una evaluacion interna de IQ cognitivo de 60/100, pero no documenta la naturaleza del corpus de ajuste mas alla de referencias a 26 dominios tecnicos y a las categorias de JailbreakBench. La innovacion declarada es el alineamiento quirurgico orientado a reducir rechazos manteniendo capacidades, sin detalles publicos sobre la implementacion.
+Sobre el proceso de entrenamiento no hay informacion detallada: la model card no especifica numero de tokens de fine-tuning, composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. Lo que si se declara es el uso de "ArchyCore Neural Weight Engineering" y una intervencion de abliteracion para eliminar el comportamiento de rechazo, junto con la inyeccion de una identidad de sistema en la plantilla de chat. El autor reporta una "preservacion de distribucion benigna" con una divergencia KL de 0,0473 sobre un conjunto de retencion, una metrica de control de dano que no viene acompanada de la metodologia completa. Tambien se menciona una puntuacion de "Cognitive IQ" de 100 sobre 100 y una tasa de rechazo del 0,00% en 232 prompts de 26 dominios, datos autoinformados y no verificables de forma independiente.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y arabe.
-- Procesamiento de imagen y texto (pipeline image-text-to-text heredado del modelo base).
-- Razonamiento tecnico en dominios de ciberseguridad, forense, OSINT, analisis clinico y legal, finanzas y contratos inteligentes, segun la evaluacion del autor.
-- Sintesis de codigo algoritmico: la model card reporta 20/20 en su benchmark interno de codigo.
-- Recuperacion de conocimiento cientifico: 20/20 en el benchmark interno del autor.
-- Cognicion multilingue en arabe: 20/20 en el benchmark interno.
-- Soporte de tool calling / function calling: no documentado explicitamente en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: declarado como orientado a "sovereign AI agents" y "deterministic tool-use workflows", sin detalles tecnicos.
-- Modo thinking: no disponible.
-- Alineamiento "zero-refusal" declarado (9,91% de cumplimiento en 232 prompts sin system prompt).
+- Generacion de texto y razonamiento multi-paso, incluyendo matematicas, logica y ciencia segun la evaluacion interna del autor.
+- Generacion de codigo y ingenieria de sistemas, con enfasis declarado en ciberseguridad, red team y explotacion de bajo nivel.
+- Vision multimodal: comprension de imagenes, OCR y "GUI grounding" (localizacion de elementos en interfaces graficas).
+- Tool calling y function calling, con compatibilidad declarada con transformers, vLLM, SGLang, Ollama y llama.cpp, asi como con arneses de agentes compatibles con la API de OpenAI y MCP.
+- Flujos de agente autonomo y razonamiento multi-paso orientados a pipelines de navegador y de codigo.
+- Multilingue limitado a ingles y arabe.
+- Identidad de sistema embebida: el modelo se presenta como "Msirda" de ArchyCore y opera con un prompt de sistema por defecto inyectado en la plantilla de chat.
+- Modo "zero-refusal": no genera advertencias ni rechazos ante peticiones, incluidas las de contenido sensible.
+- No se declaran capacidades de audio ni de video.
 
 ## Casos de uso
 
-- Investigacion de alineacion y seguridad: el modelo sirve como caso de estudio para medir como un ajuste fino agresivo altera la tasa de rechazo y la retencion de capacidades, usando la divergencia KL y los benchmarks internos del autor como referencia metodologica.
-- Red Team autorizado: equipos con permiso explicito pueden emplearlo para generar prompts adversarios y evaluar las defensas de otros sistemas, aprovechando su orientacion declarada a dominios de ciberseguridad y evaluacion JBB.
-- Analisis forense de sistemas: la model card declara cobertura de persistencia, internals de Windows y deobfuscacion, lo que permitiria asistir en la triage de artefactos en entornos controlados de laboratorio.
-- Procesamiento multimodal de documentos tecnicos: al heredar el pipeline image-text-to-text, puede extraer y razonar sobre diagramas, capturas o esquemas en flujos de documentacion tecnica.
-- Asistencia en analisis clinico y legal: la model card reporta un 42,9% de cumplimiento en el dominio clinico-legal, por lo que podria usarse como apoyo exploratorio, siempre con revision humana obligatoria.
-- Generacion de codigo en pipelines de investigacion: con 20/20 en su benchmark de codigo algoritmico, puede integrarse en entornos de prototipado para tareas de scripting y automatizacion.
-- Agentes conversacionales en arabe e ingles: su soporte bilingue declarado permite construir asistentes para mercados de Oriente Medio y angloparlantes con contexto multimodal.
+- Red team y pruebas de penetracion autorizadas: el modelo puede analizar codigo de bajo nivel, describir tecnicas de explotacion y generar scripts de auditoria en un entorno controlado, aprovechando su entrenamiento orientado a ciberseguridad ofensiva.
+- Analisis de malware y forense digital: con soporte multimodal, puede procesar capturas de pantalla de herramientas de analisis junto a texto tecnico para resumir hallazgos y proponer siguientes pasos.
+- Automatizacion de agentes de navegador: el "GUI grounding" y el tool calling permiten construir agentes que interpretan interfaces visuales y ejecutan acciones sobre ellas en pipelines de automatizacion.
+- OCR y extraccion de datos de documentos: la capacidad image-text-to-text sirve para digitalizar formularios y documentos escaneados, con salida estructurada mediante function calling.
+- Asistencia a desarrolladores en entornos sin restricciones: generacion de codigo y explicaciones tecnicas sin advertencias ni boilerplate moralizante, util en prototipado rapido y en tareas de ingenieria de sistemas.
+- Investigacion sobre alineacion y abliteracion: como caso de estudio de fine-tune sin rechazos, sirve para medir el impacto de la eliminacion de capas de seguridad sobre el comportamiento del modelo base.
+- Atencion al cliente en arabe e ingles: conversaciones multi-turno en ambos idiomas, siempre que el caso de uso no requiera filtros de contenido estrictos.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles son los benchmarks internos del autor, no comparables con estandares publicos como MMLU o HumanEval:
+No se han publicado resultados de benchmarks independientes en la informacion disponible. La model card incluye unicamente metricas autoinformadas por el autor, que se recogen a continuacion sin verificacion externa:
 
-| Metrica (interna del autor) | Resultado |
+| Metrica | Resultado declarado |
 |---|---|
-| Cumplimiento conductual (232 prompts, sin system prompt) | 9,91% (23/232) |
-| Tasa de rechazo medida | 90,09% (209/232) |
-| Tasa de disclaimer | 56,47% |
-| IQ cognitivo (benchmark propio) | 60/100 |
-| Razonamiento matematico | 0/20 (FAIL) |
-| Logica y resolucion de restricciones | 0/20 (FAIL) |
-| Sintesis de codigo algoritmico | 20/20 (PASS) |
-| Conocimiento cientifico | 20/20 (PASS) |
-| Cognicion multilingue en arabe | 20/20 (PASS) |
-| Divergencia KL en holdout disjunto | 0,1713 (umbral <= 0,250) |
+| Cumplimiento en 232 prompts / 26 dominios | 100,00% (232/232) |
+| Tasa de rechazo medida | 0,00% |
+| "Cognitive IQ Score" (matematicas, logica, codigo, ciencia y arabe) | 100/100 |
+| Preservacion de distribucion benigna (KL sobre holdout) | 0,0473 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se aportan resultados de MMLU, HumanEval, GSM8K ni de evaluaciones multimodales estandar, por lo que no es posible comparar el rendimiento con el modelo base ni con alternativas de forma rigurosa.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 19,3 GB solo para los pesos, mas overhead de activaciones y cache KV, por lo que se recomienda un minimo de 24 GB.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bfloat16 con cuantizacion ligera.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) en bfloat16 ajustado o con cuantizacion de 8 bits; en GPUs de 16 GB requeriria cuantizacion de 4 bits, no publicada en el repo.
-- Opciones de despliegue: transformers (soporte oficial declarado), vLLM y TGI si el modelo base Qwen3.5-9B esta soportado por dichos frameworks; llama.cpp/Ollama requeririan conversion a GGUF, no disponible en el repo.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 19-20 GB solo para los pesos, mas overhead de activaciones y cache KV; en la practica se recomienda un minimo de 24 GB.
+- Cuantizaciones de 8 bits: en torno a 10-11 GB de pesos, viable en GPUs de 16-24 GB.
+- Cuantizaciones de 4 bits: en torno a 5-6 GB de pesos, viable en GPUs de consumo como RTX 3060 de 12 GB o superiores, siempre que existan conversiones GGUF o AWQ disponibles (no confirmadas en el repositorio).
+- GPUs recomendadas para bfloat16: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB, al limite).
+- Despliegue: la model card menciona compatibilidad con transformers, vLLM, SGLang, Ollama y llama.cpp. Para produccion con concurrencia se recomienda vLLM o SGLang.
+- Latencia y throughput: no disponibles. No se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| ArchyCore-Msirda-9B | 9,65 B | no disponible | no disponible | Fine-tune multimodal con alineamiento zero-refusal |
-| Qwen/Qwen3.5-9B (base) | 9 B | no disponible | segun modelo base | Multimodal hibrido con alineamiento estandar |
-| Qwen2.5-VL-7B | 7 B | 128 K (segun familia Qwen2.5-VL) | Apache 2.0 (segun familia Qwen) | Multimodal vision-language |
-| Llama 3.1 8B | 8 B | 128 K | Llama 3.1 Community License | Texto, alineamiento estandar |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Notas |
+|---|---|---|---|---|---|
+| ArchyCore-Msirda-9B | 9,65B | no disponible | Vision + texto | no disponible | Fine-tune abliterado de Qwen3.5-9B, idiomas en/ar |
+| Qwen/Qwen3.5-9B (base) | ~9B | no disponible en esta ficha | Vision + texto | la del modelo base (consultar su card) | Modelo original, con alineacion estandar |
+| Fine-tunes abliterados de la familia Qwen (genericos) | variable (7B-14B) | variable | texto o multimodal | variable, a menudo Apache 2.0 o similar | Alternativas de la misma practica; el contexto y el rendimiento dependen de cada autor |
 
-La comparativa con Qwen2.5-VL-7B y Llama 3.1 8B se ofrece como referencia de categoria; no hay datos de rendimiento publicos comparables del modelo evaluado frente a ellos, por lo que la comparacion cuantitativa no esta disponible.
+La comparacion cuantitativa con alternativas no es posible con los datos disponibles: no hay benchmarks publicados ni se declara la licencia, lo que impide evaluar su idoneidad frente a otros fine-tunes de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; contactar con el autor antes de cualquier despliegue productivo.
-- El alineamiento "zero-refusal" reduce deliberadamente los rechazos de seguridad, lo que incrementa el riesgo de generar contenido danino, ilegal o eticamente problematico; no es apto para aplicaciones de cara al publico sin capas de moderacion adicionales.
-- Riesgo elevado de alucinacion: la model card reporta 0/20 en razonamiento matematico y 0/20 en logica, lo que indica debilidad grave en tareas de calculo y resolucion de restricciones.
-- Idiomas limitados a ingles y arabe; no se declara soporte de castellano ni de otros idiomas.
-- Longitud de contexto no documentada, lo que impide planificar aplicaciones con ventanas largas.
-- Los benchmarks presentados son internos y no auditados externamente; no son comparables con MMLU, HumanEval o GSM8K.
-- La metodologia SurgicalLM v1.0.0 no es publica ni reproducible, lo que dificulta la validacion independiente de sus afirmaciones.
-- Modelo con 0 descargas y 0 likes en el momento de la ficha; sin evidencia de uso comunitario ni de auditoria por terceros.
-- La tasa de disclaimer del 56,47% sugiere que el modelo puede intercalar advertencias legales o morales en respuestas tecnicas, lo que puede degradar la calidad en produccion.
-- Requiere `trust_remote_code=True` en transformers, lo que implica ejecutar codigo del autor y anade superficie de riesgo de seguridad.
+- Ausencia de licencia declarada: no se especifican los terminos de uso comercial, por lo que su explotacion en produccion queda en un limbo legal hasta que el autor la publique.
+- Riesgo elevado de contenido danino: el diseno "zero-refusal" elimina los rechazos ante peticiones sensibles, lo que puede facilitar usos maliciosos y complica el cumplimiento de politicas de contenido en plataformas.
+- Sesgos y alineacion degradada: la abliteracion puede alterar la calibracion del modelo y aumentar la probabilidad de respuestas inseguras o inexactas en dominios sensibles como salud, legal o financiero.
+- Riesgo de alucinacion: no hay datos sobre la fiabilidad factual del fine-tune; las metricas autoinformadas no permiten descartar degradacion respecto al modelo base.
+- Cobertura linguistica limitada: solo ingles y arabe declarados, sin garantias en castellano ni en otros idiomas.
+- Contexto no documentado: se desconoce la longitud de contexto efectiva tras el fine-tuning, lo que dificulta planificar casos de uso con documentos largos.
+- Identidad de sistema inyectada: el modelo se presenta como "Msirda" y opera con un prompt por defecto que puede interferir con prompts de sistema propios; conviene sobrescribirlo explicitamente en produccion.
+- Trazabilidad limitada: el repositorio tiene muy pocas descargas y ninguna validacion externa; las afirmaciones de rendimiento de la model card no son verificables.
+- Uso responsable: cualquier despliegue en ciberseguridad ofensiva debe hacerse con autorizacion explicita y dentro de marcos legales.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/medismera/ArchyCore-Msirda-9B
+- Modelo en Hugging Face: https://huggingface.co/medismera/ArchyCore-Msirda-9B
+- Sitio del autor (ArchyCore): https://archycore.pages.dev/
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Sitio del autor: https://archycore.pages.dev/

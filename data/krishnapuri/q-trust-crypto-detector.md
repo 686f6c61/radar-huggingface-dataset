@@ -2,119 +2,120 @@
 
 ## Resumen
 
-Q-Trust Crypto Detector es un clasificador binario de código fuente que determina si un fichero utiliza primitivas criptográficas. Lo desarrolla el usuario KRISHNAPURI dentro del proyecto Q-Trust, una iniciativa de descubrimiento criptográfico y generación de CBOM (CycloneDX) orientada a la migración post-cuántica. El modelo responde a una pregunta muy concreta: "¿usa este fichero criptografía?", no "¿la usa correctamente?".
+Q-Trust Crypto Detector (v4) es un clasificador binario de texto especializado en código fuente, desarrollado por el usuario KRISHNAPURI, que determina si un fichero de código contiene primitivas criptográficas o no. Se trata del componente de aprendizaje automático de la pipeline Q-Trust, orientada a la generación de CBOM (Cryptography Bill of Materials) para la migración a criptografía post-cuántica. El modelo parte de CodeBERTa-small-v1 y se ha ajustado para clasificación de secuencias con dos etiquetas: LABEL_1 (crypto presente) y LABEL_0 (sin crypto).
 
-Técnicamente es un fine-tune de `huggingface/CodeBERTa-small-v1` para clasificación de secuencias con dos etiquetas (`LABEL_0` sin criptografía, `LABEL_1` con criptografía). Cuenta con 83.452.418 parámetros, trunca la entrada a 256 tokens y procesa ficheros largos troceándolos en inferencia. Cubre 12 lenguajes (C, C++, Java, Go, Rust, Python, JavaScript/TypeScript, Solidity, C#, PHP, Zig y Swift) e incluye detección de algoritmos post-cuánticos como ML-KEM/Kyber, ML-DSA/Dilithium, SLH-DSA/SPHINCS+, Falcon y HQC.
+El modelo aborda un problema concreto de inventariado: identificar en bases de código heredadas qué ficheros usan RSA, ECC, AES, ChaCha20, SHA, BLAKE, X.509 o algoritmos post-cuánticos como ML-KEM/Kyber, ML-DSA/Dilithium, SLH-DSA/SPHINCS+, Falcon y HQC, para priorizar su migración. Cubre doce lenguajes (C, C++, Java, Go, Rust, Python, JavaScript/TypeScript, Solidity, C#, PHP, Zig y Swift) y trabaja con entradas truncadas a 256 tokens, con troceado de ficheros largos en inferencia.
 
-Su relevancia es operativa: sustituye o complementa el triaje por expresiones regulares en pipelines de inventario criptográfico a escala de repositorio. Frente a una línea base TF-IDF + LogisticRegression (F1 0,6675), el modelo declara un F1 de 0,8966 en el split digest y 0,9077 en el split nativo, ambos sobre repositorios retenidos sin solapamiento de rutas con el entrenamiento.
+Con 83,45 millones de parámetros, un repositorio de 0,8 GB y exportaciones ONNX en fp32 e int8 (~84 MB), el modelo está pensado para ejecutarse en CPU y en el navegador. Su relevancia actual radica en la presión regulatoria y de seguridad para inventariar criptografía antes de la llegada de la computación cuántica, y en que ofrece una alternativa entrenada y auditada frente a heurísticas basadas en expresiones regulares.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo RoBERTa (base `huggingface/CodeBERTa-small-v1`), cabeza de clasificación de secuencias con 2 etiquetas |
-| Parametros totales | 83.452.418 |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 256 tokens por fragmento (truncado); los ficheros largos se trocean en inferencia |
-| Tipos de cuantizacion | No se publican cuantizaciones; pesos en safetensors (FP32), convertibles a FP16/INT8 con herramientas estándar |
-| Idiomas soportados | Código fuente en C, C++, Java, Go, Rust, Python, JavaScript/TypeScript, Solidity, C#, PHP, Zig y Swift; no soporta lenguaje natural |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (librería `transformers`) |
-| Pipeline | `text-classification` |
-| Etiquetas de salida | `LABEL_1` = criptografía presente; `LABEL_0` = sin criptografía |
-| Modelo base | `huggingface/CodeBERTa-small-v1` (fine-tune) |
-| Dataset de entrenamiento | `KRISHNAPURI/q-trust-code-corpus-v4` |
-| Calibración | Temperature scaling con T = 1,8416 (Brier 0,0853 → 0,0845) |
-| Tamano del repositorio | 0,3 GB |
+| Arquitectura | Transformer encoder (RoBERTa), clasificación de secuencias con 2 etiquetas |
+| Parámetros totales | 83.452.418 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 256 tokens (truncado; troceado de ficheros largos en inferencia) |
+| Tipos de cuantización | fp32 (ONNX) e int8 (ONNX cuantizado, ~84 MB) |
+| Idiomas soportados | código fuente (C, C++, Java, Go, Rust, Python, JavaScript/TypeScript, Solidity, C#, PHP, Zig, Swift) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, ONNX (fp32 e int8) |
+| Modelo base | huggingface/CodeBERTa-small-v1 |
+| Pipeline | text-classification |
+| Dataset de entrenamiento | KRISHNAPURI/q-trust-code-corpus-v4 |
+| Descargas | 17 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de CodeBERTa-small-v1, un encoder tipo RoBERTa adaptado a código con tokenización por subpalabras, y añade una cabeza de clasificación de secuencias sobre el token `[CLS]`. La entrada se trunca a 256 tokens y, en producción, el pipeline trocea los ficheros largos en fragmentos para agregar la señal a nivel de fichero. El corpus de entrenamiento es el Q-Trust code corpus v4: 17.171 ficheros procedentes de 58 repositorios, de los cuales 8.814 están etiquetados como criptográficos. El split es repo-disjoint y está indexado por digest (buckets SHA-256 del código fuente) con semilla 42, lo que evita fugas entre train y evaluación.
+El modelo es un encoder transformer de tipo RoBERTa (CodeBERTa-small-v1) con una cabeza de clasificación de secuencias de dos clases. La entrada se trunca a 256 tokens y, para ficheros más largos, el detector aplica troceado en inferencia. La salida es una etiqueta binaria: LABEL_1 indica presencia de criptografía y LABEL_0 su ausencia.
 
-El entrenamiento se realizó durante 3 épocas, con longitud máxima de 256 tokens, batch de 16, optimizador AdamW y learning rate 2e-5, ejecutado íntegramente en CPU. Las etiquetas se derivan por regex (`is_crypto` = contiene una palabra clave criptográfica), un detalle crítico: el techo de rendimiento lo fija el etiquetador, no la capacidad del modelo. El autor documenta que 5 épocas y una v5 con 8 repositorios adicionales empeoraron los resultados. La evaluación incluye una auditoría de fuga que cifra en 0,0 % el solapamiento exacto de rutas para este checkpoint (frente al 87,6 % y 92,2 % que habría memorizado un split ingenuo compartido), y una calibración por temperature scaling.
+El ajuste fino se realizó sobre el corpus Q-Trust code corpus v4, compuesto por 17.171 ficheros de 58 repositorios, de los cuales 8.814 están etiquetados como criptográficos. El split es disjunto por repositorio y con clave de digest (buckets SHA-256 del código fuente, semilla 42). Se entrenaron 3 épocas con AdamW, tasa de aprendizaje 2e-5, batch de 16 y longitud máxima de 256 tokens, en CPU. Las etiquetas se derivan de expresiones regulares (is_crypto = "contiene una palabra clave criptográfica"), lo que acota el techo alcanzable de F1 al error del propio etiquetador. El autor documenta que probó 5 épocas, un corpus v5 con 8 repositorios adicionales y dos políticas de deduplicación del corpus de entrenamiento, y que todas ellas empeoraron o igualaron el resultado; un control en GPU sobre el corpus sin modificar obtuvo 0,9169 en el split pinned y 0,9251 en el nativo. La calibración se ajustó con temperatura T = 1,8416 (Brier 0,0853 → 0,0845).
 
 ## Capacidades
 
-- Clasificación binaria de ficheros de código como criptográficos o no criptográficos, con probabilidad calibrada disponible en la salida.
-- Detección de criptografía clásica: RSA/ECC, AES/ChaCha20, SHA/BLAKE, X.509.
+- Clasificación binaria de ficheros de código fuente: determina si un fichero contiene o no primitivas criptográficas.
+- Detección de criptografía clásica: RSA, ECC, AES, ChaCha20, SHA, BLAKE y X.509.
 - Detección de criptografía post-cuántica: ML-KEM/Kyber, ML-DSA/Dilithium, SLH-DSA/SPHINCS+, Falcon y HQC.
-- Cobertura multilingüe en 12 lenguajes: C, C++, Java, Go, Rust, Python, JavaScript/TypeScript, Solidity, C#, PHP, Zig y Swift.
-- Procesamiento de ficheros largos mediante troceado y agregación de predicciones en el pipeline de inferencia.
-- Integración directa con `transformers` (`AutoTokenizer` + `AutoModelForSequenceClassification`) y compatibilidad declarada con Text Embeddings Inference (`endpoints_compatible`).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio: es un encoder clasificador de un solo paso.
-- No realiza detección de malas prácticas criptográficas, vulnerabilidades ni configuraciones inseguras.
+- Cobertura de doce lenguajes: C, C++, Java, Go, Rust, Python, JavaScript/TypeScript, Solidity, C#, PHP, Zig y Swift.
+- Procesamiento de ficheros largos mediante troceado en inferencia (entrada de 256 tokens por fragmento).
+- Exportación ONNX fp32 e int8 para despliegue en CPU y en navegador sin envío de código a servidores.
+- No soporta tool calling, function calling, razonamiento multi-paso, agentes, visión ni audio: es un clasificador, no un modelo generativo.
+- Capacidad multilingüe limitada al código fuente; no está orientado a lenguaje natural.
 
 ## Casos de uso
 
-- **Generación de CBOM para migración post-cuántica**: el modelo etiqueta cada fichero del repositorio y la salida se vuelca en un inventario CycloneDX, de modo que el equipo de seguridad sabe qué componentes criptográficos existen antes de planificar la sustitución por algoritmos PQC.
-- **Triaje previo a un SAST**: ejecutar el detector sobre todo el código y enviar solo los ficheros marcados como criptográficos a las herramientas de análisis profundo, reduciendo drásticamente el volumen de código que consumen los analizadores más caros.
-- **Puerta de calidad en CI/CD**: integrar el clasificador como paso de pull request que marque la introducción de nuevas dependencias o rutas criptográficas, con un umbral de probabilidad ajustable según el apetito de falsos positivos del equipo.
-- **Medición del avance de migración**: dado que reconoce primitivas PQC concretas, permite construir un indicador de cuántos repositorios han adoptado ML-KEM o ML-DSA frente a los que siguen en RSA/ECC, útil para reportar a comités de cumplimiento (NIS2, CNSA 2.0).
-- **Auditoría de código de terceros**: analizar dependencias vendorizadas, binarios fuente distribuidos o repositorios de proveedores antes de su incorporación, cuando no existe inventario interno ni declaración de componentes.
-- **Enriquecimiento de SBOM existentes**: cruzar la señal del clasificador con un SBOM previo para detectar criptografía embebida en código propio que no aparece como dependencia declarada.
-- **Etiquetado a escala de corpus de código**: preetiquetar grandes volúmenes de repositorios para construir o ampliar datasets de criptografía, con revisión humana posterior sobre las predicciones de menor confianza.
-- **Pre-commit hook en proyectos con requisitos criptográficos estrictos**: bloquear localmente la introducción de primitivas no aprobadas antes de que el código llegue al repositorio remoto.
+- Inventariado de criptografía en bases de código heredadas: recorrer un repositorio fichero a fichero y etiquetar los que contienen primitivas criptográficas para alimentar un CBOM en formato CycloneDX y priorizar la migración post-cuántica.
+- Auditoría de cumplimiento normativo: generar evidencias de qué algoritmos criptográficos se usan y dónde, como paso previo a informes de cumplimiento y a la planificación de sustitución de RSA/ECC por ML-KEM o ML-DSA.
+- Integración en CI/CD: ejecutar el detector como paso de pipeline sobre cada pull request para detectar la introducción de nuevas dependencias criptográficas y mantener actualizado el inventario de forma continua.
+- Escaneo en el navegador sin exfiltración de código: gracias a la exportación ONNX int8 (~84 MB), el modelo puede cargarse en el cliente y analizar código sensible sin enviarlo a un servidor, como hace el Space q-trust-scanner.
+- Análisis de dependencias de terceros: clasificar ficheros de librerías vendorizadas o submodulos para identificar criptografía oculta en código que no se mantiene internamente.
+- Priorización de revisiones manuales: usar la puntuación calibrada del modelo para ordenar los ficheros por probabilidad de contener criptografía y dirigir el esfuerzo de revisión humana a los casos más relevantes.
+- Detección de criptografía post-cuántica en migraciones: localizar qué partes del código ya usan ML-KEM, ML-DSA, SLH-DSA, Falcon o HQC y cuáles siguen con algoritmos clásicos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (`verified: false`, es decir, no verificados de forma independiente). Todas las cifras corresponden a repositorios retenidos con 0 % de solapamiento exacto de rutas con el entrenamiento.
+Resultados declarados por el autor en el model-index y en la model card. Ninguno está verificado de forma independiente (verified: false).
 
-| Split | Precision | Recall | F1 | n |
-|---|---|---|---|---|
-| Digest (8 repos retenidos) | 0,9429 | 0,8546 | 0,8966 | 2.238 |
-| Native (10 repos retenidos, incluye nuevos) | 0,9444 | 0,8737 | 0,9077 | 2.566 |
-| Baseline TF-IDF + LogisticRegression (split native) | no disponible | no disponible | 0,6675 | no disponible |
+| Split | Umbral | Precision | Recall | F1 | n |
+|---|---|---:|---:|---:|---:|
+| Digest, deduplicado (principal) | 0,50 | 0,9264 | 0,9146 | 0,9205 | 1.779 |
+| Digest, registros en bruto | 0,50 | 0,9201 | 0,9088 | 0,9144 | 2.238 |
+| Digest, deduplicado (umbral legado) | 0,85 | 0,9492 | 0,8626 | 0,9039 | 1.779 |
+| Digest, registros en bruto (umbral legado) | 0,85 | 0,9429 | 0,8546 | 0,8966 | 2.238 |
+| Nativo, en bruto (10 repositorios) | 0,50 | 0,9232 | 0,9238 | 0,9235 | 2.566 |
+| Nativo, deduplicado | 0,50 | 0,9287 | 0,9309 | 0,9298 | 2.107 |
 
-| Metrica adicional | Valor |
+Comparativas adicionales declaradas por el autor:
+
+| Comparación | Resultado |
 |---|---|
-| Ganancia frente al baseline TF-IDF + LR | +0,24 F1 |
-| Calibracion (temperature scaling) | T = 1,8416 |
-| Brier score antes / despues | 0,0853 / 0,0845 |
-| Fuga de evaluacion en split ingenuo (checkpoints previos) | 87,6 % / 92,2 % |
-| Fuga de evaluacion en este checkpoint (v4) | 0,0 % |
-
-No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K) en la información disponible, ni comparaciones con otros detectores de criptografía de terceros.
+| Baseline TF-IDF + LogisticRegression (split nativo) | F1 0,6675 (el modelo mejora +0,24 F1) |
+| Vista de contenido exacto estricto (n=2.224) | F1 0,9167 al mismo umbral |
+| Política keep-first (una por ruta) | F1 0,9208 |
+| Política keep-last (una por ruta) | F1 0,9223 |
+| Control en GPU sobre corpus sin modificar | 0,9169 pinned / 0,9251 nativo |
+| Rango limpio defendible | 0,9167–0,9223 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: por debajo de 1 GB en FP32 (≈334 MB de pesos) y ≈167 MB en FP16; el cuello de botella real es el tamaño de batch y la longitud de secuencia, no el modelo.
-- Cabe en cualquier GPU de consumo: RTX 3060, RTX 4060, RTX 4090, e incluso en CPU. El propio autor entrenó el modelo en CPU, lo que da una idea del perfil de recursos.
-- GPU recomendadas para despliegue a gran escala: T4, L4, A10G o A100 si se procesan millones de ficheros en paralelo; para volúmenes moderados, CPU con múltiples hilos es suficiente.
-- Opciones de despliegue: `transformers` en Python, Text Embeddings Inference (compatibilidad declarada), exportación a ONNX Runtime o TorchScript para latencia baja, y serving HTTP con FastAPI o similares. No hay pesos GGUF publicados, por lo que llama.cpp u Ollama requerirían conversión previa.
-- Throughput y latencia: no disponibles en la información proporcionada. Como referencia estructural, un encoder de 6 capas y 83 M de parámetros con secuencias de 256 tokens es del orden de milisegundos por fragmento en GPU moderna, pero no hay cifras publicadas que lo confirmen.
-- Coste de almacenamiento: 0,3 GB por repositorio completo, trivial de replicar en cualquier artefacto de contenedor.
+- VRAM estimada: el modelo fp32 de 83,45 millones de parámetros ocupa aproximadamente 334 MB en pesos; con overhead de activaciones y tokenizador, la inferencia cabe holgadamente en menos de 1 GB de memoria.
+- La exportación int8 ONNX ocupa ~84 MB, por lo que puede ejecutarse en CPU sin GPU dedicada.
+- GPU recomendadas: no requiere GPU. Cualquier GPU consumer (GTX 1060, RTX 3060, RTX 4090) puede ejecutarlo con latencias muy bajas, pero el entrenamiento y la evaluación se realizaron en CPU.
+- Cabe en cualquier GPU consumer e incluso en entornos sin GPU, incluido el navegador mediante ONNX Runtime Web.
+- Opciones de despliegue: transformers (PyTorch), ONNX Runtime (fp32 o int8), Text Embeddings Inference (el modelo declara endpoints_compatible), y despliegue en Spaces de Hugging Face.
+- Latencia y throughput: no disponibles en la información proporcionada. Al tratarse de un encoder de 83 millones de parámetros con entradas de 256 tokens, la latencia esperada es de milisegundos por fichero en CPU y menor en GPU, aunque no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| q-trust-crypto-detector | 83,4 M | 256 tokens | F1 0,8966 (digest) / 0,9077 (native) | Apache-2.0 | Hugging Face |
-| `huggingface/CodeBERTa-small-v1` (base) | ≈84 M | no disponible en la informacion | No es clasificador; requiere fine-tune | no disponible en la informacion | Hugging Face |
-| Baseline TF-IDF + LogisticRegression | No neuronal (bolsa de n-gramas) | no aplica | F1 0,6675 | no aplica | Implementacion propia |
-| `KRISHNAPURI/q-trust-codebert` | no disponible | no disponible | No se publican metricas | MIT | Hugging Face |
+| Q-Trust Crypto Detector v4 | 83,45 M | 256 tokens | Clasificación binaria de presencia de criptografía en código | Apache 2.0 | Hugging Face, ONNX, Space |
+| CodeBERTa-small-v1 (base) | ~84 M | 512 tokens (RoBERTa) | Representaciones de código, enmascarado | MIT (según el modelo original) | Hugging Face |
+| Baseline TF-IDF + LogisticRegression | no aplica | no aplica | Clasificación de presencia de criptografía | no disponible | Referencia interna del autor |
+| Escáneres SAST genéricos (p. ej. Semgrep, CodeQL) | no aplica | no aplica | Análisis estático de seguridad | variadas | Herramientas independientes |
 
-Frente al enfoque puramente léxico (regex o TF-IDF), la ventaja medida es de +0,24 F1 en el split nativo. La comparación con `q-trust-codebert` no es posible en términos de rendimiento porque no publica métricas; se trata de una variante del mismo proyecto con pipeline de reinforcement learning y etiquetas adicionales sobre GNN, según los tags del repositorio. No se han identificado en la búsqueda otros clasificadores de código abiertos específicos de descubrimiento criptográfico con métricas comparables.
+No se dispone de comparativas publicadas frente a otros clasificadores específicos de detección criptográfica en la información proporcionada. La comparación más directa disponible es el baseline TF-IDF + LogisticRegression del propio autor (F1 0,6675 frente a 0,9205 del modelo).
 
 ## Limitaciones y advertencias
 
-- **Techo del etiquetador**: las etiquetas de entrenamiento se derivan por regex, de modo que el F1 máximo alcanzable está acotado por el error del propio etiquetador. El autor confirma que 5 épocas y un corpus mayor (v5) empeoraron los resultados.
-- **No detecta mal uso criptográfico**: responde "¿usa criptografía?", no "¿la usa de forma segura?". No sustituye a un escáner de vulnerabilidades ni a una revisión humana.
-- **Desbalance de evaluación por lenguaje**: C domina el conjunto de evaluación; la precisión en otros lenguajes (Zig, Swift, Solidity, PHP) está menos caracterizada y puede degradarse.
-- **Riesgo de alucinación trasladado a falsos positivos**: el modelo puede marcar como criptográfico código que solo menciona palabras clave en comentarios, nombres de variable o documentación, dado el sesgo del etiquetado de origen.
-- **Contexto corto**: 256 tokens por fragmento implica que la decisión final depende de la estrategia de agregación del pipeline; ficheros con criptografía dispersa en zonas tardías pueden requerir revisión del chunking.
-- **Idioma**: solo procesa código fuente; no admite lenguaje natural ni consultas en castellano.
-- **Métricas no verificadas**: los valores del `model-index` figuran con `verified: false` y proceden del propio autor, sin replicación independiente.
-- **Licencia**: Apache-2.0 permite uso comercial y modificación con atribución y aviso de cambios; conviene revisar las obligaciones de patentes de la cláusula Apache-2.0 en despliegues de producto.
-- **Madurez**: 0 descargas y 0 likes en el momento de la consulta, creado y actualizado el 25 de octubre de 2026; no hay evidencia de adopción en producción ni de mantenimiento a largo plazo.
-- **Dependencia de un pipeline propietario**: la generación de CBOM y la planificación de migración viven en el proyecto Q-Trust, no en este repositorio, que solo contiene el clasificador.
+- Las etiquetas de entrenamiento se derivan de expresiones regulares, por lo que el F1 máximo alcanzable está acotado por el error del etiquetador, no por la capacidad del modelo.
+- El modelo detecta uso de criptografía, no su uso incorrecto: no es un escáner de vulnerabilidades ni detecta malas prácticas criptográficas.
+- No sustituye la revisión humana; el autor lo indica explícitamente.
+- La precisión varía entre lenguajes y el conjunto de evaluación está dominado por C, por lo que el rendimiento en otros lenguajes puede ser inferior al reportado.
+- La entrada se trunca a 256 tokens; los ficheros largos requieren troceado y la clasificación agregada puede perder contexto entre fragmentos.
+- Riesgo de falsos positivos por palabras clave criptográficas en comentarios, cadenas o identificadores no relacionados.
+- Los resultados de benchmarks están declarados por el autor y no han sido verificados de forma independiente (verified: false).
+- El conjunto de evaluación contiene rutas repetidas (197 rutas, 459 registros extra y 22 conflictos de etiqueta en bruto); el autor reporta varias vistas para mitigarlo, con un rango limpio de F1 entre 0,9167 y 0,9223.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base CodeBERTa-small-v1.
+- Modelo con muy pocas descargas (17) y ningún like: ecosistema de validación externa muy limitado.
+- No soporta lenguaje natural multilingüe ni tareas generativas; su ámbito es exclusivamente la clasificación de código fuente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/KRISHNAPURI/q-trust-crypto-detector
-- Dataset de entrenamiento: https://huggingface.co/KRISHNAPURI/q-trust-code-corpus-v4
-- Modelo base: https://huggingface.co/huggingface/CodeBERTa-small-v1
-- Variante relacionada del proyecto: https://huggingface.co/KRISHNAPURI/q-trust-codebert
-- Datasets del autor: https://huggingface.co/KRISHNAPURI/datasets
-- Repositorio del proyecto Q-Trust (CBOM, planificación GNN, anclaje en L2): https://github.com/humoge7502/q-trust
-- Artefactos de entrenamiento y auditoría citados en la model card: `training_report_v4.json`, `eval_leakage_audit.json`, `calibration_v4.json` (incluidos en el repositorio del modelo)
-- Paper, blog o demo adicionales: no disponibles en la información proporcionada
+- Space de escaneo en el navegador: https://huggingface.co/spaces/KRISHNAPURI/q-trust-scanner
+- Dataset de entrenamiento: https://huggingface.co/datasets/KRISHNAPURI/q-trust-code-corpus-v4
+- Modelo base CodeBERTa-small-v1: https://huggingface.co/huggingface/CodeBERTa-small-v1
+- Repositorio Q-Trust (código del Space en deploy/hf-space/): no disponible como URL directa en la información proporcionada
+- Paper o blog técnico: no disponible en la información proporcionada

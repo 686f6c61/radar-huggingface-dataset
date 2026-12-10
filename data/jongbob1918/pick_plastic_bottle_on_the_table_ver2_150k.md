@@ -2,83 +2,82 @@
 
 ## Resumen
 
-`pick_plastic_bottle_on_the_table_ver2_150k` es una política robótica de imitación (visión-lenguaje-acción, VLA) obtenida por ajuste fino del checkpoint `nvidia/GR00T-N1.7-3B` sobre el robot humanoide ROBOTIS AI Worker (FFW-SG2 Rev1). No es un modelo de generación de texto: recibe observaciones multimodales (tres cámaras y un vector de estado de 22 dimensiones) y emite vectores de acción de 22 dimensiones para ejecutar una tarea concreta de manipulación. La tarea entrenada es recoger y levantar una botella de plástico de té verde situada sobre una mesa, en simulación.
+`pick_plastic_bottle_on_the_table_ver2_150k` es una política robótica de imitación publicada por el usuario jongbob1918 en Hugging Face, obtenida mediante fine-tuning del checkpoint base `nvidia/GR00T-N1.7-3B` de NVIDIA. No es un modelo de generación de texto: es una política visuomotora que, dados tres flujos de cámara y un vector de estado del robot, predice acciones de control para que un manipulador ROBOTIS AI Worker (plataforma FFW-SG2 Rev1) coja y levante una botella de té verde de plástico situada sobre una mesa en simulación.
 
-El modelo conserva la arquitectura del GR00T N1.7 de NVIDIA, un sistema VLA que combina un backbone visión-lenguaje (Cosmos-Reason2-2B) con un cabezal de difusión para generar acciones. El autor ha congelado el backbone y ha entrenado únicamente el proyector y el modelo de difusión, lo que reduce el coste de ajuste. El checkpoint tiene 3.144.016.000 parámetros y ocupa 9,5 GB en el repositorio.
+El modelo hereda la arquitectura de GR00T N1.7, un sistema de tipo vision-language-action (VLA) que combina un backbone de razonamiento multimodal (en este caso `nvidia/Cosmos-Reason2-2B`) con una cabeza de difusión para generar trayectorias de acción. El fine-tuning se realizó sobre un dataset local de LeRobot con 938 episodios y 246.348 fotogramas a 15 FPS, entrenando 150.000 pasos con un tamaño de lote de 8 y una tasa de aprendizaje máxima de 0,0001.
 
-Su relevancia es acotada: se trata de un artefacto de investigación derivado, con cero descargas y cero valoraciones en el momento de la consulta, y con evaluación aún en curso. Resulta útil como referencia de cómo ajustar GR00T N1.7 a un embodiment concreto y un objeto específico, pero no debe considerarse un modelo listo para producción ni generalizable a otras tareas.
+Es relevante como ejemplo práctico de adaptación de un modelo fundacional de robótica a un embodiment concreto y a una tarea muy específica, con un coste de entrenamiento acotado (solo se ajustaron el proyector y el modelo de difusión, manteniendo congelados los backbones de lenguaje y visión). La evaluación de éxito de la tarea está en curso y el autor no reclama ninguna tasa de éxito definitiva.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | VLA (visión-lenguaje-acción) basada en NVIDIA GR00T N1.7: backbone visión-lenguaje Cosmos-Reason2-2B + cabezal de difusión para acciones |
-| Parametros totales | 3.144.016.000 |
-| Parametros activos | no disponible |
+| Arquitectura | Vision-language-action (VLA) basada en GR00T N1.7: backbone multimodal Cosmos-Reason2-2B más cabeza de difusión para acciones |
+| Parámetros totales | 3.144.016.000 (3,14 mil millones) |
+| Parámetros activos | no disponible (no es un modelo MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (entrenamiento en BF16/FP32 mixto; no se documentan cuantizaciones para inferencia) |
-| Idiomas soportados | no disponible (el modelo no es de generación de texto; la instrucción de tarea está en inglés) |
-| Licencia | NVIDIA Open Model License |
-| Formato de pesos | safetensors |
+| Tipos de cuantización | no disponible (entrenamiento en BF16 con parámetros entrenables en FP32; no se documentan cuantizaciones de inferencia) |
+| Idiomas soportados | no disponible (la instrucción de tarea está en inglés: "Pick up the green tea bottle and lift it.") |
+| Licencia | NVIDIA Open Model License (`nvidia-open-model-license`) |
+| Formato de pesos | safetensors (repo de 9,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `nvidia/GR00T-N1.7-3B`, un sistema VLA que acopla un backbone visión-lenguaje (referenciado en la model card como `nvidia/Cosmos-Reason2-2B`) con un cabezal generativo de difusión que produce secuencias de acciones. El ajuste fino se realizó sobre un dataset local de LeRobot con 938 episodios y 246.348 fotogramas a 15 FPS, con tres cámaras de entrada (`cam_left_head`, `cam_left_wrist`, `cam_right_wrist`) y un embodiment denominado `new_embodiment` con vectores de estado y acción de 22 dimensiones.
+El modelo es un fine-tuning de `nvidia/GR00T-N1.7-3B`, un VLA que acopla un backbone de razonamiento visual-lenguaje (`nvidia/Cosmos-Reason2-2B`) con un cabezal generativo de difusión que produce chunks de acciones. En este fine-tuning se desactivó el ajuste de los backbones de lenguaje y visión y se habilitó únicamente el ajuste del proyector y del modelo de difusión, lo que reduce el coste computacional y el riesgo de olvido catastrófico en las capacidades perceptivas del modelo base.
 
-El entrenamiento se extendió 150.000 pasos con tamaño de lote 8, optimizador AdamW fusionado y tasa de aprendizaje máxima configurada de 0,0001, en precisión BF16 con parámetros congelados en BF16 y entrenables en FP32. Se desactivó el ajuste del backbone de lenguaje y visión y se habilitó el del proyector y del modelo de difusión. La pérdida de entrenamiento final registrada fue de 0,0031, métrica que el propio autor advierte que no equivale a tasa de éxito de la tarea. No se documentan fases de RLHF/DPO ni detalles del dataset de preentrenamiento del modelo base.
+Los datos de entrenamiento provienen de un dataset local de LeRobot con 938 episodios y 246.348 fotogramas a 15 FPS, capturados con tres cámaras (`cam_left_head`, `cam_left_wrist`, `cam_right_wrist`) sobre el embodiment `new_embodiment` con vectores de estado y acción de 22 dimensiones. El entrenamiento se ejecutó durante 150.000 pasos con tamaño de lote de 8, optimizador fused AdamW, BF16 para parámetros congelados y FP32 para entrenables, y una tasa de aprendizaje máxima configurada de 0,0001. La pérdida final registrada fue de 0,0031, que es una métrica de entrenamiento y no una tasa de éxito de la tarea. No se documenta uso de RLHF ni DPO, ni decodificación especulativa u otras innovaciones de inferencia más allá del suavizado de chunks con Savitzky-Golay.
 
 ## Capacidades
 
-- Ejecución de una política de manipulación robótica: recoger y levantar una botella de plástico de té verde sobre una mesa en simulación.
-- Fusión de tres flujos de cámara (cabeza izquierda, muñeca izquierda y muñeca derecha) con un vector de estado de 22 dimensiones.
-- Generación de acciones de 22 dimensiones mediante cabezal de difusión, con suavizado de chunks por Savitzky-Golay disponible en tiempo de ejecución.
-- Condicionamiento por instrucción de lenguaje: la tarea se especifica con la frase `Pick up the green tea bottle and lift it.`
-- Soporte de tool calling / function calling: no disponible (no es un modelo de lenguaje).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo thinking, visión general o audio: no disponible; la visión se limita a las cámaras del robot.
+- Predicción de acciones visuomotoras a partir de tres cámaras (cabeza izquierda, muñeca izquierda, muñeca derecha) y un vector de estado de 22 dimensiones.
+- Ejecución de una tarea concreta de manipulación: coger y levantar una botella de té verde de plástico de una mesa en simulación.
+- Condicionamiento por instrucción en lenguaje natural (la instrucción de entrenamiento es "Pick up the green tea bottle and lift it.").
+- Generación de chunks de acción con suavizado Savitzky-Golay, pensado para control a 100 Hz con peticiones de inferencia a 15 Hz.
+- Integración con el runtime NVIDIA Isaac-GR00T N1.7 y con la configuración de entrada/salida del robot FFW-SG2.
+- No soporta tool calling, function calling, agentes multi-paso, visión general, audio ni modo de razonamiento explícito; no es un modelo de propósito general.
 
 ## Casos de uso
 
-- Investigación en imitación robótica: sirve como punto de partida reproducible para estudiar cómo se ajusta GR00T N1.7 a un embodiment nuevo con vectores de 22 dimensiones y tres cámaras, reutilizando la configuración de proyector y difusión.
-- Benchmark de pipelines de evaluación en simulación: el autor define un protocolo de 120 ensayos (40 posiciones de objeto × 3 repeticiones) más 150 ensayos con perturbaciones de aparcamiento y cámara, útil como plantilla de evaluación para otras políticas.
-- Prueba de integración con el runtime Isaac-GR00T N1.7: permite validar el flujo de carga de pesos, configuración de procesador y estadísticas de normalización en un entorno controlado.
-- Estudio de ajuste fino con backbone congelado: al entrenar solo proyector y difusión, es un caso práctico para medir cuánto rendimiento se obtiene con recursos limitados frente al ajuste completo.
-- Desarrollo de tareas de pick-and-place en el robot ROBOTIS AI Worker (FFW-SG2 Rev1): el checkpoint está específicamente configurado para ese hardware y puede servir de base para variantes con otros objetos.
-- Docencia y demostraciones de VLA: la tarea acotada y la instrucción única facilitan explicar el ciclo observación-acción en robótica sin la complejidad de políticas generalistas.
+- Automatización de una celda de pick-and-place en simulación: la política se ejecuta en el runtime Isaac-GR00T con las tres cámaras del robot y genera acciones de agarre y elevación de la botella, sirviendo como banco de pruebas para el pipeline de control antes de trasladarlo a hardware real.
+- Validación de un embodiment ROBOTIS FFW-SG2 Rev1: el checkpoint incluye el mapeo de embodiment y las estadísticas de normalización, por lo que se puede usar para verificar que la configuración de entrada/salida del robot es coherente con el entrenamiento.
+- Generación de datos sintéticos de manipulación: al ejecutar la política en simulación se pueden recolectar trayectorias adicionales para aumentar el dataset de LeRobot o para entrenar políticas más robustas.
+- Estudio de fine-tuning eficiente de modelos VLA: como solo se ajustaron proyector y difusión, el checkpoint es un caso de referencia para medir cuánto rendimiento se obtiene con 150.000 pasos y 938 episodios sobre un modelo base de 3,14 mil millones de parámetros.
+- Evaluación de robustez frente a perturbaciones: el plan de evaluación del autor incluye 15 condiciones de aparcamiento y perturbación de cámara en 10 posiciones de objeto, lo que permite usar el modelo para estudiar sensibilidad a cambios de punto de vista y calibración.
+- Docencia y demostraciones de robótica de imitación: al ser un repo pequeño (9,5 GB) y con instrucciones de carga vía `snapshot_download`, es adecuado para talleres donde se quiera mostrar el ciclo completo de un VLA desde el dataset hasta la ejecución en simulación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que la evaluación está en curso y no reclama ninguna tasa de éxito final para este checkpoint. El único dato numérico reportado es la pérdida de entrenamiento final de 0,0031, que no constituye una métrica de rendimiento de tarea.
+No se han publicado resultados de benchmarks en la información disponible. El autor indica que la evaluación está en curso y que no reclama ninguna tasa de éxito final para este checkpoint. El plan de evaluación previsto contempla 40 posiciones de objeto con 3 repeticiones (120 ensayos) y 15 condiciones de perturbación de aparcamiento y cámara en 10 posiciones de objeto (150 ensayos), con control a 100 Hz, inferencia a 15 Hz y suavizado Savitzky-Golay activado. La pérdida final de entrenamiento registrada es 0,0031, que no equivale a tasa de éxito.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 3.144 millones de parámetros, en BF16 los pesos ocuparían aproximadamente 6,3 GB, a lo que habría que sumar el backbone Cosmos-Reason2-2B y los buffers de activación.
-- GPU recomendadas: no disponible; el runtime Isaac-GR00T N1.7 no especifica requisitos mínimos en la información proporcionada.
-- Cabe en GPU de consumo: no confirmado. Por tamaño de pesos sería plausible en GPUs con 12-16 GB o más, pero no hay validación publicada.
-- Opciones de despliegue: runtime NVIDIA Isaac-GR00T N1.7 con la configuración FFW-SG2 suministrada; descarga mediante `huggingface_hub.snapshot_download`. No se documentan vLLM, llama.cpp, Ollama ni TGI (no aplicables a una política robótica).
-- Latencia y throughput: el autor configura 100 Hz de control y 15 Hz de solicitudes de inferencia, pero no publica latencias medidas ni throughput.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 3,14 mil millones de parámetros en BF16 el peso ronda los 6,3 GB, por lo que se necesita al menos una GPU con 8-12 GB para cargar pesos y activaciones, aunque el runtime Isaac-GR00T puede imponer requisitos adicionales.
+- GPU recomendadas: no disponible en la información proporcionada; por tamaño, una RTX 4090 (24 GB) o una A100/H100 son candidatas razonables, pero no hay validación publicada.
+- ¿Cabe en GPU de consumo? Probablemente sí en tarjetas con 12 GB o más, pero no está confirmado por el autor.
+- Opciones de despliegue: runtime NVIDIA Isaac-GR00T N1.7 con configuración FFW-SG2; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a una política robótica.
+- Latencia y throughput: el autor configura peticiones de inferencia a 15 Hz y control a 100 Hz, pero no publica latencias medidas ni throughput.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| pick_plastic_bottle_on_the_table_ver2_150k | 3.144.016.000 | no disponible | Pick-and-place de botella en simulación (FFW-SG2) | NVIDIA Open Model License | Hugging Face, 0 descargas |
-| nvidia/GR00T-N1.7-3B (base) | ~3.000 millones | no disponible | Política VLA generalista | NVIDIA Open Model License | Hugging Face (NVIDIA) |
-| Otras políticas VLA de tamaño similar (p. ej. familias OpenVLA o π0) | no disponible | no disponible | Manipulación robótica general | variable | variable |
+| pick_plastic_bottle_on_the_table_ver2_150k | 3,14 mil millones | no disponible | Pick-and-place de botella en FFW-SG2 | NVIDIA Open Model License | Hugging Face, 29 descargas |
+| nvidia/GR00T-N1.7-3B (base) | 3 mil millones (aprox.) | no disponible | Política VLA generalista | NVIDIA Open Model License | Hugging Face |
+| Otras políticas VLA de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparables entre estas opciones en la información proporcionada.
+No se dispone de datos de benchmarks que permitan una comparación cuantitativa con alternativas; la comparación se limita a parámetros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Modelo altamente especializado: entrenado para un único objeto (botella de té verde) y un único embodiment (ROBOTIS FFW-SG2 Rev1); no se espera generalización a otros objetos ni robots.
-- Evaluación incompleta: no hay tasa de éxito publicada; los resultados de simulación no establecen rendimiento en hardware real.
-- Dependencia del backbone: el procesador y el tokenizer referencian `nvidia/Cosmos-Reason2-2B`, que debe estar disponible en caché local si no hay acceso al Hub.
-- Licencia restrictiva: NVIDIA Open Model License, con términos específicos para uso comercial; es necesario revisar `LICENSE` y `NOTICE` antes de cualquier despliegue productivo.
-- Sin datos de sesgos ni de alucinación: al no ser un modelo de lenguaje, los riesgos típicos no aplican, pero no se documentan análisis de robustez ante cambios de iluminación, oclusiones o variaciones de la escena.
-- Repositorio sin tracción: cero descargas y cero valoraciones en el momento de la consulta, lo que limita la validación comunitaria.
-- El repositorio no incluye el dataset de entrenamiento ni el estado del optimizador, lo que dificulta la reproducción exacta del ajuste.
-- La pérdida de entrenamiento de 0,0031 no debe interpretarse como indicador de éxito de la tarea.
+- Es una política robótica específica, no un modelo de texto: no debe usarse para generación de lenguaje, código ni razonamiento general.
+- Entrenada para una única tarea y un único objeto (botella de té verde de plástico) en simulación; no hay evidencia de generalización a otros objetos, posiciones o entornos.
+- No se ha publicado tasa de éxito; la evaluación está en curso y la pérdida de entrenamiento (0,0031) no es un indicador de rendimiento en tarea.
+- Los resultados en simulación no establecen rendimiento en hardware real.
+- Depende de `nvidia/Cosmos-Reason2-2B` para el procesador y tokenizador; si no hay acceso al Hub, es necesario usar una caché local.
+- Requiere el runtime NVIDIA Isaac-GR00T N1.7 y una configuración de entrada/salida compatible con FFW-SG2; no es portable a otros runtimes sin adaptación.
+- Licencia NVIDIA Open Model License: conviene revisar sus términos antes de uso comercial, ya que impone condiciones específicas sobre atribución y redistribución.
+- Riesgo de sobreajuste al dataset local de 938 episodios y a las condiciones de iluminación y cámara de la simulación de entrenamiento.
+- No se documentan sesgos demográficos ni lingüísticos porque el modelo no procesa lenguaje de forma generativa más allá de la instrucción de tarea.
 
 ## Enlaces
 
@@ -86,5 +85,4 @@ No se dispone de datos de rendimiento comparables entre estas opciones en la inf
 - Modelo base: https://huggingface.co/nvidia/GR00T-N1.7-3B
 - Backbone referenciado: https://huggingface.co/nvidia/Cosmos-Reason2-2B
 - Licencia NVIDIA Open Model License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/
-- Runtime NVIDIA Isaac-GR00T: no disponible en la información proporcionada
-- Paper, blog o demo adicionales: no disponible
+- Runtime NVIDIA Isaac-GR00T: no disponible en la información proporcionada (el autor lo menciona por nombre, sin enlace)

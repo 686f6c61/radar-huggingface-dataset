@@ -5,7 +5,7 @@
   "author": "EliovpAI",
   "url": "https://huggingface.co/EliovpAI/Qwen4-35B-A3B-W3A8-Paiton-RDNA4-LowRefusal",
   "created_at": "2026-12-07T08:22:53.000Z",
-  "updated_at": "2026-12-07T10:32:15.000Z",
+  "updated_at": "2026-12-09T13:19:16.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

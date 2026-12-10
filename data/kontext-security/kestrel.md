@@ -2,88 +2,90 @@
 
 ## Resumen
 
-Kestrel es un clasificador compacto y local diseñado para evaluar el riesgo de seguridad de comandos Bash individuales en el contexto de agentes de IA que ejecutan herramientas de shell. Desarrollado por kontext-security, una plataforma de seguridad de identidad para agentes de IA, el modelo se publica como un artefacto JSON portable (version 0.1.0) y no como un checkpoint de Transformers convencional. Su propósito es proporcionar una señal de riesgo contextualmente independiente que pueda integrarse como capa adicional bajo protecciones deterministas y políticas de autorización en tiempo de ejecucion.
+Kestrel es un clasificador compacto desarrollado por kontext-security que evalúa el riesgo cibernético y de sistema de comandos Bash individuales, sin contexto de usuario, tarea o sesión. No es un modelo generativo ni un checkpoint de Transformers: se distribuye como un artefacto JSON portable (`classifier.json`) acompañado de un manifiesto (`config.json`) con versión y hash SHA-256 para verificación de integridad. Su propósito es actuar como una señal de seguridad dentro de pipelines de agentes que ejecutan comandos de shell, capa por debajo de protecciones deterministas y políticas de autorización en tiempo de ejecución.
 
-El modelo resuelve un problema concreto: la evaluacion rapida y ligera de comandos shell que un agente de IA pretende ejecutar, sin depender de contexto de usuario, tarea o sesion. Esto es relevante porque los agentes de IA cada vez ejecutan mas comandos en entornos de produccion, y necesitan una primera linea de defensa que clasifique si un comando es potencialmente peligroso. Kestrel se distribuye como un unico archivo `classifier.json` con su checksum SHA-256, y no incluye codigo de entrenamiento ni datos de entrenamiento publicados.
+La versión publicada, 0.1.0, corresponde al artefacto empleado en la evaluación del modelo. El repositorio no incluye código de entrenamiento, datos de entrenamiento ni una receta detallada, por lo que la información sobre arquitectura interna, composición del dataset y proceso de ajuste no está disponible públicamente. El modelo se etiqueta como `text-classification` y está orientado a etiquetas como `shell`, `bash`, `cybersecurity`, `safety` y `classifier`.
 
-Su relevancia actual radica en que aborda la seguridad de agentes de IA desde una perspectiva practica y ligera: no requiere GPU ni infraestructura compleja, puede ejecutarse en cualquier entorno Python y se integra facilmente en pipelines de agentes mediante `huggingface_hub`. Las metricas publicadas en el benchmark ShellRisk-Bench v0.1 muestran una precision de 0.947, recall de 0.922 y F1 de 0.934, aunque el propio autor advierte que se trata de un holdout dentro de la misma distribucion y no evidencia de transferencia a otros dialectos de comandos.
+Su relevancia actual radica en el despliegue local y de baja fricción: al ser un artefacto JSON, puede integrarse en entornos donde no se desea cargar un transformer completo, y su evaluación sobre ShellRisk-Bench v0.1 reporta 0,947 de precisión, 0,922 de recall y 0,934 de F1 en un holdout en distribución de la misma fuente. Esa cifra debe interpretarse con cautela: el propio autor advierte que no constituye evidencia de transferencia a dialectos de comandos novedosos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (artefacto JSON portable, no es un checkpoint de Transformers) |
+| Arquitectura | no disponible (modelo custom; no es un checkpoint de Transformers) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (clasifica comandos individuales, sin contexto de sesion) |
-| Tipos de cuantizacion | no disponible (no es un modelo de pesos neuronales) |
-| Idiomas soportados | no disponible (se centra en comandos Bash, no en lenguaje natural) |
-| Licencia | other (restricciones no especificadas en la model card) |
-| Formato de pesos | JSON portable (`classifier.json`) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (evalúa un único comando Bash por invocación) |
+| Tipos de cuantizacion | no disponible (artefacto JSON portable, no pesos neuronales cuantizables) |
+| Idiomas soportados | no disponible |
+| Licencia | other |
+| Formato de pesos | JSON (`classifier.json`), con manifiesto `config.json` y `SHA256SUMS` |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo, los datos de entrenamiento ni el proceso de entrenamiento. La model card indica explicitamente que el repositorio no incluye codigo de entrenamiento, datos de entrenamiento ni una receta detallada de entrenamiento. El artefacto se publica como un JSON portable, lo que sugiere que podria tratarse de un modelo clasico de aprendizaje automatico (por ejemplo, regresion logistica, arboles de decision o un ensemble) serializado en formato JSON, en lugar de una red neuronal profunda. Sin embargo, esta es una especulacion; los detalles tecnicos no estan disponibles.
+La información pública no describe la arquitectura interna del clasificador. El autor indica explícitamente que el modelo es custom y que el repositorio no incluye código de entrenamiento, datos de entrenamiento ni una receta detallada. El artefacto distribuido es un JSON portable, lo que sugiere una representación ligera (posiblemente basada en reglas, patrones o un modelo estadístico serializado), pero no se confirma ningún detalle técnico al respecto.
 
-La evaluacion se realizo sobre el conjunto de test de ShellRisk-Bench v0.1, un benchmark de codigo abierto mantenido por kontext-security que proporciona una particion fija, metodologia de evaluacion, prompts, scorer y resultados agregados. El test split es un holdout dentro de la misma distribucion, lo que limita la generalizacion a otros estilos de comandos o dialectos de shell.
+Tampoco se dispone de datos sobre volumen de tokens, composición del dataset, uso de RLHF/DPO ni innovaciones técnicas como decodificación especulativa o atención lineal. Lo único verificable es el proceso de integridad: el manifiesto `config.json` incluye el nombre del artefacto, la versión y su SHA-256, y el repositorio publica sumas de verificación en `SHA256SUMS` para validar la descarga.
 
 ## Capacidades
 
-- Clasificacion binaria de riesgo de comandos Bash: determina si un comando shell individual presenta riesgo de seguridad o riesgo de sistema.
-- Evaluacion sin contexto: analiza cada comando de forma aislada, sin depender de informacion de usuario, tarea o sesion.
-- Integracion ligera: al ser un artefacto JSON, puede cargarse en cualquier entorno Python sin dependencias de deep learning.
-- Compatible con `huggingface_hub`: se descarga directamente mediante `hf_hub_download`.
-- Disenado como capa de seguridad complementaria: no pretende ser la unica decision de autorizacion, sino una senal adicional bajo protecciones deterministas.
-- Enfoque en Bash: cubre comandos shell, no otros lenguajes de scripting ni comandos de PowerShell.
+- Clasificación de riesgo cibernético y de sistema de comandos Bash individuales, sin contexto de usuario, tarea o sesión.
+- Etiquetado orientado a seguridad (`cybersecurity`, `safety`) dentro de la categoría `text-classification`.
+- Integración como señal auxiliar en pipelines de autorización de ejecución de comandos.
+- Verificación de integridad del artefacto mediante SHA-256 y manifiesto de versión.
+- Despliegue local sin dependencia de un runtime de transformers.
+- No soporta tool calling, function calling, razonamiento multi-paso, agentes autónomos ni capacidades multimodales (visión, audio) según la información disponible.
+- No se documentan capacidades multilingües ni un modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Control de ejecucion de comandos en agentes de IA: un agente que ejecuta comandos Bash puede consultar a Kestrel antes de ejecutar cada comando; si el clasificador indica alto riesgo, el agente puede bloquear la ejecucion o solicitar aprobacion humana. Es adecuado porque es ligero y no anade latencia significativa.
-- Pipeline de seguridad en CI/CD: en un entorno de integracion continua donde se ejecutan scripts de despliegue, Kestrel puede analizar cada comando antes de que se ejecute, detectando posibles intentos de exfiltracion de datos o modificacion de archivos criticos.
-- Monitorizacion de sesiones de shell en herramientas de administracion remota: herramientas como bastion hosts o plataformas de acceso privilegiado pueden integrar Kestrel para clasificar comandos en tiempo real y alertar sobre actividades sospechosas.
-- Auditoria de acciones de agentes autonomos: cuando un agente de IA realiza tareas de administracion de sistemas, Kestrel puede generar un registro de riesgo por cada comando ejecutado, facilitando la auditoria posterior y el cumplimiento normativo.
-- Filtrado de comandos en entornos de desarrollo: un IDE o terminal inteligente que sugiere comandos puede usar Kestrel para advertir al desarrollador si un comando propuesto es potencialmente peligroso, como `rm -rf /` o `curl | sh`.
-- Evaluacion de prompts de ingenieria inversa: en entornos de red team, Kestrel puede analizar comandos generados por agentes adversarios para evaluar su peligrosidad y clasificarlos segun su nivel de amenaza.
+- Puerta de seguridad previa a la ejecución de comandos en agentes: cada llamada a una herramienta Bash se envía al clasificador y, si la puntuación de riesgo supera un umbral, se bloquea o se escala a revisión humana. Es adecuado por su bajo coste y su despliegue local.
+- Capa adicional en entornos de CI/CD: validar scripts y comandos generados por asistentes antes de ejecutarlos en runners, complementando reglas deterministas y listas de permitidos.
+- Auditoría de registros de shell: clasificar comandos históricos para priorizar la revisión de aquellos con mayor riesgo cibernético.
+- Filtrado en asistentes de terminal: advertir al usuario antes de ejecutar un comando potencialmente destructivo o sensible, sin sustituir la confirmación explícita.
+- Investigación en seguridad de agentes: usar el modelo como línea base reproducible sobre ShellRisk-Bench v0.1 para comparar nuevas propuestas de clasificación de riesgo.
+- Sandboxing de herramientas en plataformas de agentes: incorporar la señal de Kestrel a una política de autorización en tiempo de ejecución, junto con controles deterministas, para reducir la superficie de ejecución arbitraria.
 
 ## Benchmarks y rendimiento
 
-Segun la model card, Kestrel fue evaluado en el test split de ShellRisk-Bench v0.1. Los resultados publicados son:
+Evaluación publicada sobre ShellRisk-Bench v0.1 (split de test, holdout en distribución de la misma fuente):
 
 | Metrica | Valor |
 |---|---|
-| Precision | 0.947 |
-| Recall | 0.922 |
-| F1 | 0.934 |
+| Precision | 0,947 |
+| Recall | 0,922 |
+| F1 | 0,934 |
 
-Estos resultados corresponden a un holdout dentro de la misma distribucion (same-source, in-distribution). El autor advierte explicitamente que no son evidencia de transferencia a un dialecto de comandos novedoso. No se han publicado comparaciones con otros clasificadores de riesgo de comandos Bash en la informacion disponible.
+No se han publicado resultados comparativos con otros modelos en la información disponible. El autor advierte que el split de test es un holdout en distribución de la misma fuente y no evidencia transferencia a dialectos de comandos novedosos.
 
 ## Requisitos de hardware
 
-- Al ser un artefacto JSON, no requiere GPU ni hardware especializado. Puede ejecutarse en cualquier CPU, incluso en entornos embebidos o funciones serverless.
-- No se requiere VRAM para inferencia.
-- La carga del modelo es instantanea (un unico archivo JSON), por lo que la latencia de clasificacion es minima, del orden de milisegundos.
-- Compatible con cualquier runtime de Python que soporte `huggingface_hub` y procesamiento de JSON.
-- No se han publicado requisitos de memoria, pero al ser un archivo JSON, el uso de RAM es despreciable.
-- Opciones de despliegue: puede integrarse en un microservicio, en una funcion Lambda, en un script local o en un pipeline de agente existente. No requiere servidores de inferencia como vLLM o TGI.
+- VRAM estimada: no aplica de forma convencional; al ser un artefacto JSON, el consumo de memoria depende del runtime de clasificación, no de pesos neuronales. No disponible una cifra concreta.
+- GPU recomendadas: no disponibles; el modelo está pensado para ejecución local y ligera, presumiblemente en CPU.
+- Compatibilidad con GPU de consumo: no se documenta; por el formato del artefacto, no requiere GPU.
+- Opciones de despliegue: descarga mediante `huggingface_hub` (`snapshot_download`) y carga del JSON en el runtime propio del integrador; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la misma categoria (clasificadores de riesgo de comandos Bash). No se han encontrado alternativas publicas con caracteristicas similares en la informacion proporcionada. Por tanto, la comparativa no esta disponible.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (clasificadores de riesgo de comandos shell) ni datos de rendimiento de alternativas.
 
 ## Limitaciones y advertencias
 
-- El modelo evalua cada comando de forma aislada, sin contexto de usuario, tarea o sesion. No infiere intencion y no puede tomar una decision de autorizacion completa.
-- No es adecuado como unico control de seguridad: debe usarse como una senal complementaria bajo protecciones deterministas y politica de autorizacion en tiempo de ejecucion.
-- Los resultados de evaluacion se basan en un holdout dentro de la misma distribucion; no hay evidencia de transferencia a otros dialectos de comandos o estilos de scripting.
-- La licencia es "other", lo que implica restricciones no especificadas. Se debe revisar cuidadosamente antes de su uso comercial o redistribucion.
-- No se incluyen datos de entrenamiento ni codigo de entrenamiento, lo que impide auditar el proceso de desarrollo o reproducir el modelo.
-- Solo cubre comandos Bash; no es aplicable a otros shells (PowerShell, zsh con extensiones, etc.) ni a comandos de sistemas no Unix.
-- No se proporciona informacion sobre posibles sesgos en los datos de entrenamiento ni sobre el riesgo de falsos positivos o falsos negativos en escenarios especificos.
+- Evalúa un único comando Bash sin contexto de usuario, tarea o sesión; no infiere intención ni toma una decisión completa de autorización.
+- Debe usarse como una señal más, por debajo de protecciones deterministas y políticas de autorización en tiempo de ejecución, nunca como único control para ejecutar comandos.
+- El rendimiento reportado procede de un holdout en distribución de la misma fuente; no hay evidencia de transferencia a dialectos de comandos novedosos.
+- No se documentan sesgos conocidos, pero tampoco se publican datos de entrenamiento que permitan auditarlos.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de falsos negativos y falsos positivos en la clasificación; no se publican tasas por categoría.
+- Licencia `other`: es necesario revisar los términos antes de uso comercial o redistribución. Las fuentes del benchmark conservan sus propias condiciones upstream.
+- El repositorio no incluye código de entrenamiento ni receta, lo que limita la reproducibilidad y la auditoría independiente.
+- No se documentan idiomas soportados ni limitaciones de contexto más allá de la evaluación de un comando por invocación.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kontext-security/Kestrel
-- Repositorio de evaluacion ShellRisk-Bench: https://github.com/kontext-security/shellrisk-bench
 - Dataset ShellRisk-Bench: https://huggingface.co/datasets/kontext-security/ShellRisk-Bench
-- Organizacion kontext-security en GitHub: https://github.com/kontext-security
-- Proyecto kontext-cli (seguridad en tiempo de ejecucion para agentes): https://github.com/kontext-security/kontext-cli
+- Repositorio ShellRisk-Bench: https://github.com/kontext-security/shellrisk-bench
+- Procedencia de datasets del benchmark: https://github.com/kontext-security/shellrisk-bench/blob/main/DATASETS.md
+- Documentación de estadísticas de descargas de Hugging Face: https://huggingface.co/docs/hub/models-download-stats
+- Sitio del producto Kontext: https://kontext.security

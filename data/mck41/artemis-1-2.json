@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "McK41/artemis-1.2",
+  "slug": "mck41-artemis-1-2",
+  "author": "McK41",
+  "url": "https://huggingface.co/McK41/artemis-1.2",
+  "created_at": "2026-12-10T02:36:17.000Z",
+  "updated_at": "2026-12-10T02:36:48.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "neumann-ai",
+    "from-scratch",
+    "tiny-lm",
+    "text-generation",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 30875136,
+  "parameters_human": "30.9M",
+  "storage_bytes": 123505320,
+  "storage_human": "124 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

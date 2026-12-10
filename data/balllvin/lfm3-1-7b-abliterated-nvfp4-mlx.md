@@ -2,94 +2,90 @@
 
 ## Resumen
 
-LFM3-1.7B-Abliterated-NVFP4-MLX es una versión cuantizada a 4 bits en formato NVFP4 y empaquetada para MLX del modelo orcarouter/LFM3-1.7B-abliterated, que a su vez deriva del LFM3 de 1.700 millones de parámetros de Liquid AI. El autor del artefacto es el usuario balllvin, que publica únicamente la conversión de pesos, no un entrenamiento nuevo. El modelo conserva la arquitectura y el conocimiento del LFM3 original, pero incorpora la modificación "abliterated", que elimina la dirección de rechazo del espacio de activaciones para que el modelo responda a peticiones que el modelo alineado rechazaría.
+LFM3-1.7B-Abliterated-NVFP4-MLX es una cuantizacion en formato MLX del modelo LFM3 de 1.700 millones de parametros desarrollado originalmente por Liquid AI, publicada por el usuario balllvin en Hugging Face. Se trata de una variante "abliterated" (es decir, con las direcciones de rechazo eliminadas mediante tecnicas de edicion de pesos) y posteriormente cuantizada a 4 bits en el formato NVFP4 de NVIDIA, empaquetada para su ejecucion en el framework MLX de Apple Silicon.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso concreto de cuantización NVFP4 (formato de 4 bits con escala de bloque pensado para GPUs Blackwell) combinada con MLX, el framework de Apple Silicon, lo que permite ejecutar un modelo de 1,7 mil millones de parámetros en equipos con memoria unificada de 8-16 GB. Por otro, sirve como ejemplo de la cadena de derivaciones típica del ecosistema abierto: modelo base, fine-tune abliterado y cuantización de terceros.
+El modelo resuelve el problema de ejecutar un LLM conversacional de tamano contenido en hardware de Apple (chips M1, M2, M3, M4) con un consumo de memoria reducido gracias a la cuantizacion de 4 bits. Al estar basado en LFM3, hereda la arquitectura de Liquid AI, aunque la informacion disponible no detalla si emplea atencion lineal, transformer clasico o una combinacion hibrida.
 
-El repositorio está restringido (gated) y acumula cero descargas en el momento de la consulta, con licencia LFM Open License v1.0. El contexto, la composición del dataset y los detalles de entrenamiento no están documentados en la información disponible y se marcan como no disponibles.
+Es relevante ahora porque combina tres tendencias: modelos compactos de alto rendimiento, cuantizacion agresiva para despliegue en dispositivos y modificaciones de alineamiento (abliteration) que buscan eliminar restricciones de rechazo. No obstante, su acceso esta restringido y requiere aceptar condiciones en Hugging Face, y su licencia (lfm1.0) impone limitaciones que deben revisarse antes de cualquier uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (LFM3 de Liquid AI); detalles internos no disponibles |
-| Parametros totales | 1.728.801.536 (1,73 B) |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (4 bits), empaquetado para MLX |
-| Idiomas soportados | en (inglés) |
-| Licencia | LFM Open License v1.0 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | safetensors con custom_code, librería mlx |
-| Tamano del repo | 1,8 GB |
-| Modelo base | orcarouter/LFM3-1.7B-abliterated |
-| Acceso | Restringido (gated), requiere aceptar condiciones |
+| Arquitectura | No disponible (hereda la de LFM3 de Liquid AI; no se detalla en la informacion) |
+| Parametros totales | 1.728.801.536 (1,7 mil millones) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4 bits NVFP4 (formato de NVIDIA), empaquetado para MLX |
+| Idiomas soportados | Ingles (en) |
+| Licencia | lfm1.0 (licencia "other" en Hugging Face) |
+| Formato de pesos | safetensors (formato MLX), requiere custom_code |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del LFM3 de Liquid AI, un transformer decoder-only de 1,73 mil millones de parámetros. No se dispone de información sobre el número de capas, dimensiones ocultas, mecanismo de atención ni vocabulario en la documentación proporcionada. Tampoco se documentan los datos de entrenamiento originales (número de tokens, composición del corpus, uso de RLHF o DPO) ni el proceso exacto de "abliteration" aplicado por orcarouter, que habitualmente consiste en identificar la dirección de rechazo en las activaciones y proyectarla fuera de los pesos de las capas finales.
+La informacion disponible no detalla la arquitectura interna del modelo base LFM3 de Liquid AI. Se sabe que el modelo original tiene 1.728.801.536 parametros y que esta version es una cuantizacion a 4 bits en formato NVFP4 realizada con el framework MLX, lo que implica pesos empaquetados optimizados para Apple Silicon. El repositorio incluye la etiqueta `custom_code`, lo que indica que la carga del modelo requiere codigo personalizado mas alla de las clases estandar de `transformers` o `mlx-lm`.
 
-La innovación técnica de este artefacto concreto es la cuantización NVFP4. Este formato de 4 bits utiliza escalas de bloque compartidas y una escala global por tensor, lo que reduce el error de cuantización respecto a esquemas de 4 bits por canal y está optimizado para las unidades tensor de las GPUs Blackwell. El autor lo ha empaquetado con MLX, de modo que los pesos se cargan directamente en el framework de Apple para ejecución en CPU y GPU unificadas de los chips M-series. No hay información sobre calibración, dataset de cuantización ni métricas de degradación respecto al modelo en precisión completa.
+Respecto al entrenamiento, no se proporcionan datos sobre el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La variante "abliterated" sugiere que se aplico una tecnica de edicion de pesos (tipicamente proyeccion ortogonal sobre las direcciones de rechazo en las capas de atencion o MLP) para reducir la tendencia del modelo a negarse a responder determinadas peticiones. No se especifica que metodo concreto se uso ni que modelo base exacto (LFM3-1.7B de Liquid AI) se tomo como punto de partida.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, heredada del LFM3 base.
-- Razonamiento general y respuesta a instrucciones de complejidad media, limitado por el tamaño de 1,7 B.
-- Generación de código y matemáticas básicas, sin datos de benchmark que lo confirmen.
-- Comportamiento "abliterated": el modelo no aplica el filtro de rechazo aprendido durante el alineamiento, por lo que responde a peticiones que el LFM3 alineado declinaría.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Generacion de texto conversacional en ingles.
+- Razonamiento basico y respuesta a instrucciones, heredado del modelo LFM3 original.
+- Generacion de codigo y matematicas (capacidad esperable en un modelo de 1,7B, aunque no se documenta explicitamente).
+- Soporte de tool calling y function calling: no disponible en la informacion.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multimodales (visión, audio): no disponibles; el pipeline es text-generation.
-- Capacidades multilingües: solo inglés según la etiqueta del repositorio.
-- Modo "thinking" o razonamiento extendido: no disponible.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma.
+- Capacidad especial: variante "abliterated" que reduce los rechazos del modelo ante peticiones que el modelo original declinaria.
+- Modo thinking o vision/audio: no disponible.
 
 ## Casos de uso
 
-- Investigación sobre alineamiento y seguridad: el modelo permite estudiar qué respuestas produce un LFM3 sin la dirección de rechazo, comparándolo con el modelo original para analizar el efecto de la abliteración en el comportamiento.
-- Evaluación de cuantización NVFP4: sirve como banco de pruebas para medir la pérdida de calidad de NVFP4 frente a FP16 y a otras cuantizaciones de 4 bits en un modelo pequeño, con la ventaja de que el modelo completo cabe en un solo equipo.
-- Prototipado local en Apple Silicon: con 1,8 GB de pesos, se puede cargar en un Mac con 8 GB de memoria unificada y usarse para experimentar con pipelines de generación de texto sin depender de la nube.
-- Generación de texto creativo sin restricciones: escritura de ficción, guiones o diálogos que requieran contenido que los modelos alineados suelen rechazar, siempre que el uso cumpla la ley y la licencia.
-- Docencia y demostraciones de MLX: ejemplo práctico de carga de un modelo custom_code con pesos cuantizados en MLX para explicar el flujo de conversión de safetensors a inferencia en Apple.
-- Pruebas de robustez y red teaming: generación de respuestas adversarias para evaluar clasificadores de contenido o filtros de seguridad de terceros.
-- Inferencia de bajo coste en edge: despliegue de un chatbot en inglés en dispositivos con poca memoria, aceptando la menor calidad frente a modelos de mayor tamaño.
+- Prototipado local en Mac: el modelo se puede cargar en un Mac con chip Apple Silicon usando MLX, lo que permite experimentar con un LLM conversacional de 1,7B sin depender de la nube ni de GPUs dedicadas.
+- Generacion de texto en aplicaciones de escritorio: integrar el modelo en apps nativas de macOS mediante MLX para tareas de redaccion, resumen o reescritura en ingles.
+- Investigacion sobre abliteration: util para estudiar el efecto de la eliminacion de direcciones de rechazo en un modelo pequeno y comparar su comportamiento con el modelo original.
+- Evaluacion de cuantizacion NVFP4 en MLX: sirve como banco de pruebas para medir la degradacion de calidad al pasar a 4 bits en hardware Apple.
+- Chatbot de bajo consumo en dispositivos: desplegar un asistente conversacional ligero en entornos con memoria unificada limitada (8-16 GB).
+- Filtrado y clasificacion de texto en ingles: usar el modelo para tareas de etiquetado o moderacion en pipelines locales donde la latencia y la privacidad importan.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No constan métricas de MMLU, HumanEval, GSM8K ni comparaciones de perplejidad entre la versión NVFP4 y el modelo base en FP16.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: aproximadamente 1,8 GB para los pesos NVFP4, más overhead de activaciones y KV cache; en la práctica, entre 2,5 y 4 GB según longitud de contexto.
-- Cabe en GPUs de consumo con 4-6 GB o más (RTX 3050, RTX 4060, RTX 3060) y en cualquier Mac con 8 GB de memoria unificada o superior.
-- GPU recomendadas: Apple M1/M2/M3/M4 (MLX es el runtime nativo); en el lado NVIDIA, GPUs Blackwell aprovechan las instrucciones NVFP4, aunque el formato MLX no es directamente compatible con CUDA.
-- Despliegue: MLX (mlx-lm) es el runtime previsto; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, ya que los pesos están en NVFP4-MLX y no en GGUF.
+- VRAM/memoria estimada: al estar cuantizado a 4 bits y pesar 1,8 GB el repositorio, se estima un uso de memoria de aproximadamente 2-3 GB en inferencia, aunque no se confirma en la informacion.
+- GPU recomendadas: exclusivamente Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) por el uso de MLX. No es compatible de forma nativa con GPUs NVIDIA o AMD.
+- Cabe en consumer hardware: si, en cualquier Mac con al menos 8 GB de memoria unificada.
+- Opciones de despliegue: MLX (libreria `mlx` / `mlx-lm`), con posible necesidad de `custom_code`. No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM3-1.7B-Abliterated-NVFP4-MLX | 1,73 B | no disponible | LFM Open License v1.0 | NVFP4-MLX | Objeto de esta ficha; gated |
-| orcarouter/LFM3-1.7B-abliterated | 1,73 B | no disponible | LFM Open License v1.0 | safetensors | Modelo base directo, sin cuantizar |
-| LFM3-1.7B (Liquid AI) | 1,73 B | no disponible | LFM Open License v1.0 | safetensors | Modelo original alineado |
-| Qwen2.5-1.5B-Instruct | 1,54 B | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Alternativa abierta de tamaño similar con contexto documentado |
+| LFM3-1.7B-Abliterated-NVFP4-MLX | 1,7B | no disponible | lfm1.0 | MLX safetensors 4-bit | Gated |
+| LFM3-1.7B (original, Liquid AI) | 1,7B | no disponible | lfm1.0 | safetensors | Publico |
+| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Publico |
+| Llama 3.2-1B-Instruct | 1,2B | 128.000 tokens | Llama 3.2 | safetensors, GGUF | Publico |
 
-La comparación con Qwen2.5 se incluye como referencia de categoría; no se dispone de benchmarks que permitan comparar rendimiento entre ambos en esta información.
+La comparativa con Qwen2.5-1.5B y Llama 3.2-1B se ofrece como referencia de categoria (modelos compactos instruct), pero no se dispone de datos de rendimiento del modelo evaluado para establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La abliteración elimina el rechazo aprendido, pero no garantiza la ausencia de contenido dañino ni corrige sesgos del modelo base; puede aumentar la probabilidad de respuestas tóxicas, ilegales o inseguras.
-- Riesgo de alucinación elevado por el tamaño reducido (1,7 B) y por la cuantización a 4 bits, que puede degradar la coherencia en tareas de razonamiento largo.
-- Solo soporta inglés según la etiqueta del repositorio; no se debe esperar calidad en castellano.
-- La licencia LFM Open License v1.0 impone condiciones adicionales al uso comercial; es necesario revisar el texto completo antes de desplegar en producción, y el acceso está restringido en Hugging Face.
-- El repositorio tiene cero descargas y cero likes, sin validación de la comunidad; la calidad de la cuantización NVFP4 no está verificada con métricas.
-- Los pesos están en formato MLX-NVFP4, lo que limita el despliegue a Apple Silicon o a herramientas que soporten ese formato; no hay GGUF ni compatibilidad directa con vLLM.
-- No se documentan la longitud de contexto ni el proceso de entrenamiento, lo que impide planificar el uso en conversaciones de contexto largo.
-- El uso de un modelo abliterado puede incumplir los términos de servicio de plataformas que exigen modelos alineados.
+- Acceso restringido: el repositorio es "gated" y requiere aceptar condiciones en Hugging Face antes de descargarlo.
+- Licencia lfm1.0: es una licencia "other" que puede imponer restricciones al uso comercial; debe revisarse el texto completo antes de desplegar en produccion.
+- Solo ingles: no se documenta soporte multilingue.
+- Riesgo de alucinacion: como todo LLM de 1,7B, la precision factografica es limitada y puede generar contenido incorrecto con seguridad aparente.
+- Abliteration: la eliminacion de direcciones de rechazo puede aumentar la probabilidad de generar contenido danino, ofensivo o no seguro, y reduce las salvaguardas del modelo original.
+- Cuantizacion a 4 bits: la perdida de precision puede degradar el razonamiento y la coherencia respecto al modelo en precision completa; no se han publicado evaluaciones al respecto.
+- Compatibilidad limitada: requiere MLX y posiblemente `custom_code`; no funciona en GPUs NVIDIA/AMD ni en la mayoria de frameworks de servido estandar.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad.
+- Modelo de nicho: 18 descargas y 0 likes en el momento de la consulta, lo que sugiere poca validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/balllvin/LFM3-1.7B-Abliterated-NVFP4-MLX
-- Modelo base: https://huggingface.co/orcarouter/LFM3-1.7B-abliterated
-- Framework MLX: https://github.com/ml-explore/mlx
-- MLX-LM: https://github.com/ml-explore/mlx-lm
-- Liquid AI (LFM3): https://www.liquid.ai/
+- Hugging Face: https://huggingface.co/balllvin/LFM3-1.7B-Abliterated-NVFP4-MLX
+- Modelo base (cuantizado): https://huggingface.co/balllvin/LFM3-1.7B-Abliterated-NVFP4
+- Liquid AI (desarrollador original de LFM3): https://www.liquid.ai/
+- Framework MLX de Apple: https://github.com/ml-explore/mlx
+- No se han encontrado en la informacion proporcionada papers, blogs, repositorios o demos adicionales especificos de este modelo.

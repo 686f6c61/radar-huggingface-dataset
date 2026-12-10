@@ -77,6 +77,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "12-Language European Grammar Correction (EuroGEC-Real-12L)",
+      "dataset": "RheinIndustries/EuroGEC-Real-12L",
+      "metric": "Edit F0.5",
+      "value": 0.722
+    },
+    {
+      "task": "12-Language European Grammar Correction (EuroGEC-Real-12L)",
+      "dataset": "RheinIndustries/EuroGEC-Real-12L",
+      "metric": "Clean Over-Edit Rate",
+      "value": 0.0778
+    },
+    {
+      "task": "12-Language European Grammar Correction (EuroGEC-Real-12L)",
+      "dataset": "RheinIndustries/EuroGEC-Real-12L",
+      "metric": "Explained JSON Corrected F0.5",
+      "value": 0.7757
+    },
+    {
+      "task": "66-Pair (132-Direction) European Translation (EuroMT-Clean-12L)",
+      "dataset": "RheinIndustries/EuroMT-Clean-12L",
+      "metric": "66-Pair chrF++",
+      "value": 62.02
+    },
+    {
+      "task": "66-Pair (132-Direction) European Translation (EuroMT-Clean-12L)",
+      "dataset": "RheinIndustries/EuroMT-Clean-12L",
+      "metric": "Direct Non-English X<->Y chrF++",
+      "value": 60.96
+    },
+    {
+      "task": "General Retention (Code/Fact/Logic/Math)",
+      "dataset": "Public General Retention 40",
+      "metric": "Accuracy",
+      "value": 0.975
+    }
+  ],
   "sources": []
 }

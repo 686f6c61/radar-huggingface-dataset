@@ -5,7 +5,7 @@
   "author": "Franjarjar",
   "url": "https://huggingface.co/Franjarjar/Qwen4-35B-A3B-EQ5DH",
   "created_at": "2026-12-08T18:03:41.000Z",
-  "updated_at": "2026-12-08T18:45:10.000Z",
+  "updated_at": "2026-12-09T17:30:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 44,
   "trending_score": 0,
   "parameters": 29798033571,
   "parameters_human": "29.80B",

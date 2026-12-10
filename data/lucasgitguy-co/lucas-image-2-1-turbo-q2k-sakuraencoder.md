@@ -2,93 +2,91 @@
 
 ## Resumen
 
-Lucas Image 2.1 Turbo Q2K SakuraEncoder es un paquete de inferencia para generación de imágenes por texto (text-to-image) publicado por el usuario independiente Lucasgitguy-co. No se trata de un modelo entrenado desde cero, sino de un reempaquetado de tres componentes ya existentes del ecosistema Qwen-Image-2.1-Turbo: los pesos de difusión cuantizados Q2_K de Unsloth, un codificador de texto Qwen3-VL de 8B modificado y cuantizado a 4 bits por el autor Sakura, y el VAE original en bf16. El autor declara explícitamente que no ha realizado fine-tuning ni ablación sobre estos archivos y que los pesos se copian byte a byte de las fuentes fijadas en `provenance.json`.
+Lucas Image 2.1 Turbo Q2_K + Sakura encoder es un paquete de inferencia para generación de imágenes de texto (text-to-image) publicado por el usuario independiente Lucasgitguy-co. No se trata de un modelo entrenado desde cero, sino de un reempaquetado de tres componentes ya existentes: los pesos de difusión Q2_K de Unsloth derivados de Qwen-Image-2.1-Turbo, un codificador de texto de 8B modificado y cuantizado en 4 bits por Sakura, y el VAE original en bf16. El autor declara explícitamente que no ha hecho fine-tuning ni abliteración: los tres ficheros de pesos se copian byte a byte de las fuentes fijadas en `provenance.json`.
 
-El paquete resuelve el problema de ejecutar un pipeline de difusión de 7B en hardware modesto mediante cuantización agresiva (Q2_K) y un codificador de texto separado de 4 bits, todo en formato GGUF compatible con stable-diffusion.cpp. Es relevante porque permite desplegar generación de imágenes de la familia Qwen en entornos consumer sin GPU de datacenter, a costa de una posible degradación de calidad por la cuantización a 2 bits de los pesos de difusión.
+El pipeline es de clase 7B en su componente generador (el sufijo Q2_K describe la cuantización, no el número de parámetros) y emplea un codificador de texto separado de clase 8B en Q4_K_M. Conviene subrayar que no es un único GGUF combinado, sino un conjunto de tres ficheros que deben cargarse conjuntamente en una build compatible de stable-diffusion.cpp.
 
-La arquitectura subyacente es un pipeline de difusión latente con transformer (el modelo base Qwen-Image-2.1-Turbo es de clase 7B) más un codificador de texto basado en Qwen3-VL de 8B. El contexto de texto, los idiomas soportados y los datos de entrenamiento no están disponibles en la información proporcionada. La licencia es Qwen Research License, de uso exclusivamente no comercial para investigación y evaluación.
+Su relevancia práctica es acotada pero concreta: permite ejecutar un modelo de difusión de la familia Qwen-Image en hardware modesto gracias a la cuantización de 2 bits, a costa de una posible pérdida de calidad de imagen. La licencia Qwen Research restringe el uso a investigación y evaluación no comercial, lo que limita su adopción en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusion latente con transformer (Qwen-Image-2.1-Turbo) + codificador de texto Qwen3-VL 8B + VAE |
-| Parametros totales | 7.115.124.736 (pesos de difusion en safetensors); el codificador de texto es de clase 8B |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Modelo de difusión (text-to-image) con codificador de texto separado de clase Qwen3-VL; pipeline de tres componentes |
+| Parametros totales | 7.115.124.736 (dato real de safetensors, componente de difusión) |
+| Parametros activos | no disponible (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K (difusion), Q4_K_M (codificador de texto), bf16 (VAE) |
+| Tipos de cuantizacion | Q2_K (pesos de difusión), Q4_K_M (codificador de texto), bf16 (VAE) |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-research (Qwen Research License, solo uso no comercial de investigacion/evaluacion) |
-| Formato de pesos | GGUF (difusion y codificador), safetensors (VAE) |
+| Licencia | qwen-research (Qwen Research License), uso no comercial de investigación y evaluación |
+| Formato de pesos | GGUF (difusión y codificador de texto), safetensors (VAE) |
 
 ## Arquitectura y entrenamiento
 
-El paquete es un pipeline de tres componentes, no un único GGUF combinado. El generador de imágenes es de clase 7B y emplea pesos de difusión cuantizados a Q2_K procedentes de Unsloth; la etiqueta Q2_K describe la cuantización, no el número de parámetros. El codificador de texto es un Qwen3-VL de clase 8B, modificado por Sakura y cuantizado a Q4_K_M (4,68 GiB), no a Q2_K. El tercer componente es el VAE original en bf16 (`qwen_image_2.1_vae_bf16.safetensors`). Los tres archivos se copian de las fuentes fijadas y el autor solo aporta empaquetado, sumas de verificación, procedencia y documentación.
+El paquete integra tres piezas con roles diferenciados. El generador de imágenes es un modelo de difusión de clase 7B cuyos pesos provienen de Unsloth en cuantización Q2_K. El codificador de texto es un modelo de clase 8B basado en Qwen3-VL, modificado por Sakura y cuantizado en Q4_K_M (4,68 GiB). El tercer componente es el VAE original de Qwen-Image 2.1 en bf16, que realiza la decodificación latente a píxeles.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base. Sakura reporta haber modificado el codificador y cuantizado los pesos de difusión, pero su etiqueta "uncensored" no establece un efecto medido sobre el contenido de las imágenes, y este paquete no reclama tal resultado. La innovación práctica es la combinación de cuantización a 2 bits en difusión con un encoder de 4 bits para reducir el footprint, con muestreo recomendado de 8 pasos, CFG 1.0, sampler Euler y el schedule sigma de Turbo.
+No hay entrenamiento ni re-cuantización atribuible a este publicador: sus cambios declarados se limitan a empaquetado, checksums, trazabilidad y documentación. Por tanto, las características de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) corresponden al modelo original Qwen-Image-2.1-Turbo y no se detallan en la información disponible. La innovación técnica del paquete es la reducción de huella mediante cuantización agresiva a 2 bits del componente de difusión, con el objetivo de habilitar inferencia en hardware de gama baja.
 
 ## Capacidades
 
-- Generación de imágenes a partir de prompts de texto (text-to-image).
-- Pipeline de difusión latente con muestreo rápido: 8 pasos iniciales con CFG 1.0 y sampler Euler.
-- Codificación de texto mediante un Qwen3-VL de 8B, lo que aporta comprensión de prompts complejos (la naturaleza multimodal del encoder no se detalla en la información disponible).
-- Compatibilidad con stable-diffusion.cpp para inferencia en CPU/GPU fuera de ecosistemas propietarios.
-- Etiqueta `not-for-all-audiences`, asociada a la variante Sakura; no implica una capacidad medida de generación de contenido sin restricciones.
-- No se documentan tool calling, function calling, agentes, razonamiento multi-paso ni modo thinking: es un modelo de imagen, no un LLM de chat.
-- Capacidades multilingües: no disponibles.
+- Generación de imágenes a partir de descripciones textuales (text-to-image) mediante difusión latente.
+- Muestreo rápido configurado para arrancar con 8 pasos, CFG 1.0, sampler Euler y el schedule sigma del modelo Turbo original.
+- Codificación de prompts con un codificador de texto de clase 8B, lo que permite instrucciones textuales relativamente complejas.
+- El etiquetado "uncensored" del codificador de Sakura no implica un efecto medido sobre el contenido de las imágenes; el autor no reclama tal resultado.
+- Soporte de tool calling / function calling: no disponible (no es un modelo de lenguaje conversacional).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Capacidad especial: integración con stable-diffusion.cpp para despliegue local multiplataforma (Windows, Linux, macOS).
 
 ## Casos de uso
 
-- Prototipado rápido de generación de imágenes en estaciones de trabajo sin GPU de datacenter: el Q2_K de difusión y el encoder Q4_K_M reducen el footprint lo suficiente para ejecutar el pipeline con stable-diffusion.cpp en hardware consumer.
-- Investigación sobre cuantización extrema en difusión: permite medir el impacto de Q2_K frente a Q4/Q8 en calidad de imagen con el mismo VAE y encoder, usando `smoke-test.json` como control de carga.
-- Evaluación de encoders alternativos: al ser un pipeline de tres piezas, se puede sustituir el encoder Sakura por otro Qwen3-VL compatible para comparar el efecto del encoder en el resultado.
-- Generación de imágenes en entornos aislados o sin conexión: el formato GGUF y stable-diffusion.cpp permiten desplegar sin dependencias de servicios cloud, útil en laboratorios con restricciones de red.
-- Docencia y demostraciones de difusión latente: el muestreo a 8 pasos con CFG 1.0 hace viable mostrar generaciones interactivas en clase con hardware modesto.
-- Reproducibilidad de pipelines: `provenance.json`, `NOTICE` y `licenses/` permiten auditar el origen de cada peso, adecuado para trabajos académicos que exigen trazabilidad de artefactos.
+- Prototipado rápido de conceptos visuales en investigación: el pipeline permite generar imágenes de referencia a 512 × 512 con 8 pasos de muestreo, adecuado para explorar ideas antes de invertir en un modelo de mayor precisión.
+- Evaluación académica de cuantización extrema: sirve para estudiar el impacto de Q2_K en la calidad de imagen frente a pesos en mayor precisión, comparando salidas con el modelo base de Unsloth.
+- Despliegue en estaciones de trabajo sin GPU de datacenter: al usar GGUF y stable-diffusion.cpp, puede ejecutarse en equipos de consumo, útil para docencia y demostraciones.
+- Generación de ilustraciones para investigación de contenido sensible: el codificador modificado de Sakura está pensado para entornos de estudio de contenido no apto para todos los públicos, siempre dentro del marco de la licencia de investigación.
+- Pruebas de integración de pipelines de tres componentes: útil para desarrolladores que quieran validar la carga conjunta de difusión GGUF, codificador de texto GGUF y VAE en safetensors en sus propias herramientas.
+- Reproducibilidad y auditoría de procedencia: los checksums SHA-256 y `provenance.json` permiten verificar que los pesos coinciden con las fuentes originales, útil en flujos de validación de artefactos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El archivo `smoke-test.json`, cuando está presente, solo registra una comprobación básica de carga y generación con prompt neutro, no una evaluación de calidad ni de uncensoring.
+No se han publicado resultados de benchmarks de calidad de imagen (por ejemplo, CLIP score sobre un conjunto de prompts) en la información disponible. El autor indica que `smoke-test.json` solo registra que se generó una imagen de 512 × 512 con un prompt neutro, no una evaluación de calidad ni de "uncensoring". La verificación realizada el 2026-12-08 confirma que los tres ficheros son byte-idénticos a sus fuentes fijadas (`unsloth/Qwen-Image-2.1-Turbo-GGUF@5d1f9f7` y `webmp3/Sakura-Qwen-Image-2.1-Turbo-Uncensored-GGUF@accbcad`), por lo que la calidad de imagen es la de esos ficheros.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo ocupa 8,2 GB en total; el encoder Q4_K_M pesa 4,68 GiB y el VAE en bf16 añade varios cientos de MB. El Q2_K de difusión es la pieza más ligera. La VRAM real depende del backend y del offloading; no se proporcionan cifras oficiales.
-- GPU recomendadas: no disponibles en la información. Por el tamaño del pipeline, es esperable que funcione en GPUs consumer de gama media-alta, pero no se confirma.
-- Cabe en GPU consumer: probablemente sí con cuantización Q2_K/Q4_K_M, aunque no hay confirmación del autor.
-- Opciones de despliegue: stable-diffusion.cpp es el backend indicado; requiere una build compatible con los tres archivos. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a difusión en este formato).
-- Latencia y throughput: no disponibles. El muestreo recomendado de 8 pasos sugiere inferencia rápida, pero no se aportan medidas.
+- VRAM estimada para inferencia: el repositorio ocupa 8,2 GB en total; con los tres componentes cargados simultáneamente se requiere espacio suficiente para difusión Q2_K, codificador Q4_K_M (4,68 GiB) y VAE bf16, más los buffers de activación. No se proporciona una cifra oficial de VRAM pico.
+- GPU recomendadas: no disponible en la información proporcionada.
+- GPU de consumo: el uso de GGUF y stable-diffusion.cpp sugiere compatibilidad con GPU de consumo, pero no se especifican modelos concretos ni VRAM mínima verificada.
+- Opciones de despliegue: stable-diffusion.cpp con una build compatible; se documentan instrucciones paso a paso para Windows, Linux y macOS en `docs/USAGE.md`.
+- Latencia y throughput: no disponibles. La configuración de 8 pasos con CFG 1.0 está orientada a reducir el coste computacional del muestreo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Lucas Image 2.1 Turbo Q2K SakuraEncoder | 7B difusion + 8B encoder | no disponible | Q2_K / Q4_K_M / bf16 | qwen-research (no comercial) | GGUF + safetensors en HF |
-| unsloth/Qwen-Image-2.1-Turbo-GGUF | 7B difusion | no disponible | GGUF (varias) | qwen-research | GGUF en HF |
-| webmp3/Sakura-Qwen-Image-2.1-Turbo-Uncensored-GGUF | 7B difusion + encoder modificado | no disponible | GGUF | no disponible | GGUF en HF |
-| Qwen/Qwen-Image-2.1-Turbo | 7B difusion | no disponible | bf16 original | qwen-research | safetensors en HF |
+| Lucas Image 2.1 Turbo Q2_K + Sakura encoder | 7,1B (difusión) + codificador 8B | no disponible | GGUF + safetensors | qwen-research (no comercial) | Hugging Face, 504 descargas |
+| unsloth/Qwen-Image-2.1-Turbo-GGUF | no disponible | no disponible | GGUF | qwen-research | Hugging Face (fuente) |
+| webmp3/Sakura-Qwen-Image-2.1-Turbo-Uncensored-GGUF | no disponible | no disponible | GGUF | no disponible | Hugging Face (fuente) |
 
 No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización Q2_K de los pesos de difusión puede degradar la calidad de imagen; el propio autor lo advierte.
-- La etiqueta "uncensored" de la variante Sakura no está respaldada por una medición de efecto sobre el contenido generado; este paquete no reclama tal resultado.
-- Licencia Qwen Research: uso exclusivamente no comercial para investigación y evaluación. No apto para producción comercial sin licencia adicional de Qwen.
-- El paquete no está respaldado por Qwen, Unsloth ni Sakura; es una publicación independiente de Lucasgitguy-co.
-- Riesgo de alucinación visual y de sesgos: no se documentan evaluaciones de sesgo ni de fidelidad prompt-imagen.
-- Idiomas soportados y longitud de contexto del encoder no disponibles; no se puede garantizar cobertura multilingüe.
-- Etiqueta `not-for-all-audiences`: puede generar contenido no apto para todos los públicos; requiere moderación en despliegues abiertos.
-- Solo 310 descargas y 0 likes en el momento de la consulta: ecosistema de validación muy limitado.
-- Es un pipeline de tres archivos, no un GGUF único; un uso incorrecto (cargar solo uno) produce fallos.
+- La cuantización Q2_K de los pesos de difusión puede degradar la calidad de imagen; el autor lo advierte explícitamente.
+- La etiqueta "uncensored" del codificador de Sakura no está respaldada por una medición del efecto sobre el contenido generado; no debe asumirse como garantía.
+- Licencia Qwen Research: uso restringido a investigación y evaluación no comercial. No apta para producción comercial sin autorización adicional.
+- El repositorio está etiquetado como `not-for-all-audiences`; puede generar contenido no apto para todos los públicos.
+- Riesgo de sesgos y alucinaciones visuales inherente al modelo base; no se documentan evaluaciones específicas.
+- Idiomas soportados no documentados; el comportamiento multilingüe de los prompts no está verificado.
+- No es un modelo único: requiere cargar correctamente los tres ficheros con una build compatible de stable-diffusion.cpp; un uso incorrecto de los componentes produce fallos.
+- Publicador independiente: no está respaldado por Qwen, Unsloth ni Sakura; la responsabilidad de validación recae en el usuario.
+- Sin benchmarks de calidad publicados para este paquete; el smoke test solo confirma que la generación funciona.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Lucasgitguy-co/Lucas-Image-2.1-Turbo-Q2K-SakuraEncoder
-- Fuente Unsloth: https://huggingface.co/unsloth/Qwen-Image-2.1-Turbo-GGUF
-- Fuente Sakura: https://huggingface.co/webmp3/Sakura-Qwen-Image-2.1-Turbo-Uncensored-GGUF
-- Release original de Qwen: https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo
-- Colección de generación de imágenes: https://huggingface.co/collections/Lucasgitguy-co/image-generation-6aef2dcb213e6e1883b4c095
-- Herramienta de calibración: https://github.com/Gitguy268/lvw-calibrate
-- Documentación de uso (referenciada en la model card): docs/USAGE.md
-- Informe técnico (referenciado en la model card): docs/paper.md, docs/paper.pdf, docs/citation.bib
-- Índice de modelos (referenciado en la model card): docs/MODEL_INDEX.md
+- [Modelo en Hugging Face](https://huggingface.co/Lucasgitguy-co/Lucas-Image-2.1-Turbo-Q2K-SakuraEncoder)
+- [Fuente Unsloth](https://huggingface.co/unsloth/Qwen-Image-2.1-Turbo-GGUF)
+- [Fuente Sakura y método](https://huggingface.co/webmp3/Sakura-Qwen-Image-2.1-Turbo-Uncensored-GGUF)
+- [Release original de Qwen](https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo)
+- [Colección de generación de imágenes](https://huggingface.co/collections/Lucasgitguy-co/image-generation-6aef2dcb213e6e1883b4c095)
+- [Herramienta lvw-calibrate](https://github.com/Gitguy268/lvw-calibrate)
+- Documentación interna del repo: `docs/paper.md`, `docs/paper.pdf`, `docs/citation.bib`, `docs/MODEL_INDEX.md`, `docs/USAGE.md`, `provenance.json`, `LICENSE`, `NOTICE`, `calibration/README.md`, `training/`

@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Kontaktieren Sie uns",
-      "url": "https://www.mediadb.eu/contact/",
-      "snippet": "Kontaktieren Sie uns, wenn Sie Hilfe benötigen, Fragen haben oder uns Ihr Feedback mitteilen möchten."
-    },
-    {
-      "title": "IfM - Partner",
-      "url": "https://www.mediadb.eu/partner_type-98.html",
-      "snippet": "Mediadb.eu, die Mediendatenbank des Institut für Medien- und Kommunikationspolitik, wird durch folgende Partner unterstützt:"
-    },
-    {
-      "title": "Über uns - mediadb.eu",
-      "url": "https://www.mediadb.eu/about/",
-      "snippet": "Willkommen bei mediadb.eu, Ihr erstes Ziel, um die neuesten Online-Casinos in Deutschland zu entdecken."
-    },
-    {
-      "title": "IfM - Intl. MK 2009",
-      "url": "https://www.mediadb.eu/forum/daten-fuer-archiv/intl-mk-2009.html",
-      "snippet": "Die größten Medienkonzerne der Welt 2007 Die größten Medienkonzerne der Welt 2008 Die größten Medienkonzerne der Welt 2009 …"
-    },
-    {
-      "title": "Casinos ohne Verifizierung – Schnell & sicher",
-      "url": "https://www.mediadb.eu/casinos-ohne-verifizierung/",
-      "snippet": "Spiele anonym in Online Casinos ohne Verifizierung. Sofort loslegen & schnell auszahlen – auch mit Krypto."
-    }
-  ]
+  "sources": []
 }

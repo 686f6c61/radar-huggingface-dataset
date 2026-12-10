@@ -5,7 +5,7 @@
   "author": "Atlas3D",
   "url": "https://huggingface.co/Atlas3D/JEV-27B-VL-GGUF",
   "created_at": "2026-10-02T23:09:50.000Z",
-  "updated_at": "2026-12-08T23:30:59.000Z",
+  "updated_at": "2026-12-10T00:07:09.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -28,7 +28,7 @@
     "conversational"
   ],
   "likes": 10,
-  "downloads_30d": 5286,
+  "downloads_30d": 5956,
   "trending_score": 0,
   "parameters": 26895998464,
   "parameters_human": "26.90B",

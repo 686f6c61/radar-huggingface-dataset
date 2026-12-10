@@ -2,110 +2,97 @@
 
 ## Resumen
 
-`opd_sfto7amr1_s1000_olmo31_32b_think_ot3math-step20` es un checkpoint intermedio de un experimento de destilación on-policy (OPD) realizado por el usuario `mhseo2`. El modelo parte de un "student" de 7.298.011.136 parámetros (7,3 B) afinado previamente en matemáticas (`mhseo2/sft_olmo3base7b_amr1_0528_math_n204800-step1000`, derivado de OLMo 3 base 7B) y lo alinea, respuesta a respuesta, con las distribuciones de un profesor mucho mayor: `allenai/Olmo-3.1-32B-Think`. El nombre del repositorio induce a confusión ("olmo31_32b"), pero el profesor es de 32 B y el modelo publicado es de 7,3 B.
+`opd_sfto7amr1_s1000_olmo31_32b_think_ot3math-step20` es un checkpoint de destilacion on-policy (on-policy distillation, OPD) publicado por el usuario mhseo2. El modelo parte de un estudiante de 7.298 millones de parametros afinado previamente sobre matematicas (AM-DeepSeek-R1-0528 math SFT, step 1000) y se destila hacia el profesor `allenai/Olmo-3.1-32B-Think` usando preguntas de matematicas del dataset OpenThoughts3. El checkpoint publicado corresponde al paso 20 del proceso de destilacion.
 
-El objetivo es transferir el comportamiento de razonamiento extendido ("think") del profesor de 32 B a un student de 7 B sin usar recompensas de tarea, únicamente minimizando la KL inversa por token sobre las propias rollouts del student. El entrenamiento se hizo sobre 53.105 preguntas de matemáticas de OpenThoughts3 (sin respuestas), con 60 prompts x 4 rollouts por paso, temperatura 1 y respuestas de hasta 32.768 tokens, en el superordenador BSC MareNostrum 5 (2 nodos x 4 H100).
+El objetivo es transferir el comportamiento de razonamiento de un modelo profesor de 32B a un estudiante de 7B sin usar recompensas de tarea, unicamente mediante divergencia KL reversa por token sobre las propias rollouts del estudiante. Es un experimento de investigacion sobre destilacion on-policy aplicada a razonamiento matematico, no un modelo de produccion pulido: el autor no documenta idiomas soportados, pipeline ni detalles de arquitectura mas alla de que deriva de la familia OLMo 3.
 
-Es relevante ahora porque documenta una receta de destilación on-policy reproducible sobre la familia OLMo 3, totalmente abierta (Apache 2.0, pesos safetensors), en un momento en el que la comunidad busca alternativas de razonamiento matemático de 7 B entrenadas sin depender de RL con verificación. Ahora bien: se trata de un checkpoint en el paso 20, con las evaluaciones (AIME 2025, AIME 2026, HMMT Feb 2025, mean@8) todavía pendientes, 0 descargas y sin validación externa.
+La relevancia actual radica en que demuestra una receta reproducible de OPD sobre infraestructura europea (BSC MareNostrum 5) y publica evaluaciones en AIME 2025, AIME 2026 y HMMT Feb 2025, lo que permite comparar el coste/beneficio de destilar un profesor grande hacia un estudiante pequeno en tareas de matematicas competitivas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (familia OLMo 3; base `olmo3base7b`) |
-| Parámetros totales | 7.298.011.136 (7,3 B) |
-| Parámetros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la información proporcionada; el entrenamiento generó respuestas de hasta 32.768 tokens |
-| Tipos de cuantización | no disponible; el repositorio solo publica safetensors (4 shards). No hay GGUF, AWQ ni GPTQ |
-| Idiomas soportados | no disponibles; el corpus de entrenamiento (matemáticas de OpenThoughts3) es mayoritariamente en inglés |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, 4 shards (`model-00001-of-00004` … `model-00004-of-00004`) + `model.safetensors.index.json` |
-| Tokenizador | BPE con `tokenizer.json`, `vocab.json`, `merges.txt` y `chat_template.jinja` propios |
-| Tamaño del repositorio | 14,6 GB |
-| Pipeline declarado en Hugging Face | no disponible |
-| Checkpoint | paso 20 del entrenamiento de destilación on-policy |
+| Arquitectura | Transformer decoder-only de la familia OLMo 3 (detalle exacto no disponible) |
+| Parametros totales | 7.298.011.136 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (las evaluaciones usan prompt 768 / respuesta 32.768 tokens) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; sin GGUF en el repo) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (4 shards) |
 
 ## Arquitectura y entrenamiento
 
-Arquitectura: transformer decoder-only denso de la familia OLMo 3 (el student base es `olmo3base7b`), por tanto sin mezcla de expertos ni mecanismos de estado recurrente. El repositorio incluye una plantilla de chat propia (`chat_template.jinja`), lo que indica que el formato conversacional y los tokens de "thinking" vienen definidos por el pipeline del autor y no por el tokenizador original de AI2.
+El modelo es un fine-tune de `mhseo2/sft_olmo3base7b_amr1_0528_math_n204800-step1000`, que a su vez es un SFT de la base OLMo 3 de 7B sobre matematicas (AM-DeepSeek-R1-0528 math SFT). Sobre ese estudiante se aplica destilacion on-policy hacia `allenai/Olmo-3.1-32B-Think` (revision `97ade57a9cc5`). La perdida es una KL reversa por token calculada sobre las rollouts generadas por el propio estudiante, con top-32 del profesor (variante k1), sin recompensa de tarea. El entrenamiento usa learning rate constante de 5e-6, AdamW con weight decay 0.01, y en cada paso 60 prompts con 4 rollouts, temperatura 1 y respuestas de hasta 32.768 tokens.
 
-Entrenamiento: destilación on-policy hacia `allenai/Olmo-3.1-32B-Think` (revisión `97ade57a9cc5`). En cada paso se muestrean 60 prompts de OpenThoughts3 (conjunto de 53.105 preguntas de matemáticas sin respuestas) y se generan 4 rollouts por prompt con temperatura 1 y hasta 32.768 tokens; sobre esas rollouts se calcula la pérdida —KL inversa por token frente al profesor con top-32 del profesor (variante k1)— sin recompensa de tarea ni verificación de la solución. Optimización con AdamW, learning rate constante de 5e-6 y weight decay 0.01. Infraestructura: BSC MareNostrum 5, 2 nodos x 4 H100, con student en FSDP + vLLM y profesor servido con vLLM en TP2. El código corresponde al árbol `mopdRL` (commit `f1bcc9eb82a8bcc7a053a23dd1afcae82fb591e4`, paquete `bsc-olmo-base-opd-2026-10-26`).
-
-Innovación destacable: no introduce un módulo arquitectónico nuevo, sino una receta de OPD (generación con el student + scoring del profesor en línea) aplicada a razonamiento matemático con cadenas de pensamiento muy largas, lo que evita el coste de RL con verificador a cambio de depender de la calidad del profesor de 32 B.
+Los prompts provienen de OpenThoughts3 (53.105 preguntas de matematicas sin respuestas). El entrenamiento se ejecuto en BSC MareNostrum 5 con 2 nodos x 4 H100, usando FSDP y vLLM para el estudiante y vLLM con TP2 para el profesor. El checkpoint publicado corresponde al paso 20. El codigo asociado es el arbol `mopdRL` (commit `f1bcc9eb82a8bcc7a053a23dd1afcae82fb591e4`, paquete `bsc-olmo-base-opd-2026-10-26`). No se documentan innovaciones adicionales como decodificacion especulativa ni attention linear.
 
 ## Capacidades
 
-- Generación de texto con razonamiento matemático paso a paso, incluyendo trazas de pensamiento largas (hasta 32.768 tokens durante el entrenamiento).
-- Resolución de problemas de competición (el corpus de entrenamiento es de matemáticas tipo AIME/HMMT/olympiad), en el formato de razonamiento del profesor OLMo 3.1 Think.
-- Modo "think" heredado del profesor: el modelo produce razonamiento explícito antes de la respuesta, guiado por la plantilla de chat incluida en el repositorio.
-- Conversación multi-turno en el formato definido por `chat_template.jinja`.
-- Capacidades multilingües: no declaradas; el entrenamiento es de matemáticas en inglés, por lo que el rendimiento fuera de ese dominio e idioma no está caracterizado.
-- Tool calling / function calling: no documentado ni entrenado explícitamente en esta receta.
-- Comportamiento agéntico y multi-step con herramientas: no documentado.
-- Capacidades especiales (visión, audio): no disponibles.
-- Alineación general (instrucciones abiertas, ayuda, seguridad): no evaluada; el ajuste se limita a matemáticas y a la imitación del profesor.
+- Generacion de texto y razonamiento matematico de varios pasos, orientado a problemas de competicion (AIME, HMMT).
+- Modo de razonamiento extendido ("think"), heredado del profesor Olmo-3.1-32B-Think; la model card usa etiquetas think en el chat template.
+- Resolucion de problemas con cadenas de razonamiento largas (hasta 32.768 tokens de respuesta en evaluacion).
+- Capacidad multilingue: no documentada.
+- Tool calling / function calling: no documentado.
+- Soporte de agentes y multi-step reasoning: no documentado explicitamente; el modelo esta orientado a razonamiento matematico, no a uso agentico.
+- Vision o audio: no disponible.
 
 ## Casos de uso
 
-- Generación de trazas de razonamiento matemático para construir datasets de destilación: el modelo produce soluciones paso a paso en el mismo formato del profesor OLMo 3.1 Think, lo que permite reutilizar esas rollouts como datos de SFT para modelos más pequeños o para filtrar por consistencia.
-- Investigación en destilación on-policy: sirve como referencia reproducible de un checkpoint intermedio (paso 20) para estudiar la evolución de la KL inversa, la longitud de las trazas y la emergencia de conductas del profesor a lo largo del entrenamiento.
-- Tutoría matemática con explicación: para problemas de nivel secundaria y competición, el modelo puede exponer el desarrollo completo antes del resultado, útil en entornos educativos donde interesa el procedimiento y no solo la respuesta.
-- Segmentación de pipelines de evaluación de razonamiento: al ser un student de 7,3 B con plantilla de chat propia, es adecuado para montar comparativas controladas (mismo prompt, mismo presupuesto de tokens) frente al profesor de 32 B y medir la brecha de destilación.
-- Punto de partida para fine-tuning posterior: al estar bajo Apache 2.0 y en safetensors estándar, se puede continuar el entrenamiento (SFT con verificación, DPO o RL con verificador) sin restricciones de licencia.
-- Prototipado de asistentes de resolución de problemas en local: con 14,6 GB de pesos en bf16 cabe en GPUs de 24 GB con lote pequeño, lo que permite experimentar en una estación de trabajo sin infraestructura multinodal.
-- Base para estudiar el colapso de longitud de contexto: útil en investigación sobre control del presupuesto de razonamiento (cuántos tokens "piensa" el modelo antes de responder) en un student pequeño destilado de uno grande.
+- Evaluacion de recetas de destilacion on-policy: sirve como checkpoint intermedio (paso 20) para estudiar la curva de aprendizaje de OPD frente a SFT puro en tareas de matematicas, comparando con el estudiante base y con el profesor de 32B.
+- Generacion de soluciones matematicas para datasets de entrenamiento: el modelo puede producir cadenas de razonamiento largas sobre problemas tipo competicion, utiles para aumentar datos de razonamiento verificables con `math_verify`.
+- Investigacion en razonamiento con modelos pequenos: con 7.298 millones de parametros y licencia Apache 2.0, es adecuado para experimentar con tecnicas de razonamiento en un presupuesto de computo reducido frente a profesores de 32B.
+- Reproduccion de experimentos academicos: el codigo `mopdRL` y los hashes SHA-256 de todos los ficheros permiten reproducir exactamente la evaluacion (mean@8, temperature 0.6, top_p 0.95) en H100.
+- Benchmarking interno de modelos de matematicas: util como linea base de 7B destilada para comparar contra otros estudiantes de la misma familia OLMo 3.
+- Estudio de transferencia profesor-estudiante: permite medir cuanto del rendimiento del profesor de 32B se recupera con 20 pasos de OPD en un estudiante de 7B, informando decisiones de coste en pipelines de destilacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica que las evaluaciones están en cola ("queued for the sky eval workers") y que las puntuaciones se añadirán al terminar:
+Resultados publicados por el autor: mean@8 accuracy (%), temperature 0.6, top_p 0.95, prompt 768 / respuesta 32.768 tokens, scorer `math_verify`, chat template del estudiante, ejecutado en NVIDIA H100 80GB HBM3 en float16.
 
-| Benchmark | Métrica | Resultado |
-|---|---|---|
-| AIME 2025 | mean@8 | pendiente de publicación |
-| AIME 2026 | mean@8 | pendiente de publicación |
-| HMMT Feb 2025 | mean@8 | pendiente de publicación |
+| Benchmark | Resultado (mean@8, %) |
+|---|---|
+| AIME 2025 | 39,17 |
+| AIME 2026 | 40,42 |
+| HMMT Feb 2025 | 24,58 |
 
-No se dispone de datos de MMLU, GSM8K, HumanEval ni MATH para este checkpoint.
+No se publican resultados frente al estudiante base ni frente al profesor en la informacion disponible, por lo que no es posible cuantificar la ganancia atribuible a la destilacion.
 
 ## Requisitos de hardware
 
-- Pesos en bf16/fp16: ~14,6 GB (tamaño real del repositorio). Requiere al menos 16-18 GB de VRAM libres para cargar el modelo con overhead de runtime.
-- Cuantización 8-bit: ~7,5 GB estimados; 4-bit: ~4,5 GB estimados. Son estimaciones de cálculo, no artefactos publicados: el repositorio no incluye GGUF, AWQ ni GPTQ, así que habría que generarlos.
-- GPU consumer: cabe en RTX 4090 / RTX 3090 (24 GB) en bf16 con lote 1 y contexto moderado; en 4-bit podría ejecutarse en GPUs de 8-12 GB, con degradación de calidad no medida.
-- GPU de datacenter: A100 40/80 GB y H100 80 GB son las opciones razonables para servir con contexto largo y concurrencia, ya que la caché KV pasa a dominar el consumo cuando las trazas alcanzan decenas de miles de tokens (el entrenamiento usó respuestas de hasta 32.768 tokens).
-- Despliegue: Transformers como referencia obligada (incluye `chat_template.jinja`); vLLM y SGLang si la versión instalada soporta la arquitectura OLMo 3 (hay que verificarlo, no está confirmado en la información disponible); llama.cpp/Ollama solo tras conversión propia a GGUF.
-- Entrenamiento (referencia del autor): 2 nodos x 4 H100, student con FSDP + vLLM y profesor con vLLM en TP2, es decir, 8 H100 para ajustar un student de 7,3 B contra un profesor de 32 B.
-- Latencia y throughput: no disponibles. Cualitativamente, el modo "think" con trazas de hasta 32.768 tokens implica latencias por petición altas en una sola GPU; se recomienda medir con el prompt real antes de dimensionar.
+- VRAM estimada para inferencia en float16: aproximadamente 14,6 GB solo para pesos, mas cache KV; con contexto de 32.768 tokens la huella crece de forma significativa y puede superar los 40-60 GB segun batch y configuracion (estimacion, no dato del autor).
+- GPU recomendadas: H100 80GB (configuracion usada en la evaluacion), A100 80GB; en consumer, RTX 4090 (24 GB) solo en cuantizaciones de 8 bits o inferiores, no disponibles en el repo.
+- Cabe en consumer GPU: si, en cuantizacion de 8 bits o menor (p. ej. RTX 4090 o 3090 con 24 GB), aunque el contexto largo y las cadenas de razonamiento de 32.768 tokens limitan el throughput.
+- Opciones de despliegue: vLLM (usado por el autor), transformers con safetensors; llama.cpp/Ollama requeririan conversion a GGUF, no publicada.
+- Latencia y throughput: no disponibles. El autor solo reporta el hardware de evaluacion, no metricas de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Benchmarks | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Benchmarks | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (`opd_...olmo31_32b_think_ot3math-step20`) | 7,3 B (denso) | no disponible | pendientes (AIME 2025/2026, HMMT Feb 2025) | Apache 2.0 | Hugging Face, 0 descargas, 0 likes, sin validación externa |
-| Student base (`sft_olmo3base7b_amr1_0528_math_n204800-step1000`) | 7,3 B (denso) | no disponible | no disponible | no disponible en la información (el modelo publicado declara Apache 2.0) | Hugging Face |
-| Profesor (`allenai/Olmo-3.1-32B-Think`) | 32 B (según denominación del autor) | no disponible | no disponible | no disponible en la información | Hugging Face (revisión `97ade57a9cc5`) |
+| opd_sfto7amr1_s1000_olmo31_32b_think_ot3math-step20 (este) | 7,30B | no disponible | AIME 2025: 39,17; AIME 2026: 40,42; HMMT Feb 2025: 24,58 | Apache 2.0 | Hugging Face (13 descargas) |
+| allenai/Olmo-3.1-32B-Think (profesor) | 32B (aprox.) | no disponible | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
+| mhseo2/sft_olmo3base7b_amr1_0528_math_n204800-step1000 (estudiante base) | 7,30B (aprox.) | no disponible | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
 
-Otras alternativas del nicho (destilados de razonamiento matemático de ~7 B, tipo DeepSeek-R1-Distill-Qwen-7B o Qwen2.5-Math-7B) no se incluyen con cifras porque no se dispone de sus datos verificados en la información suministrada; una comparación rigurosa exigiría además las métricas pendientes de este checkpoint.
+No se dispone de datos de benchmarks del profesor ni del estudiante base en la informacion proporcionada, por lo que la comparacion cuantitativa no es posible.
 
 ## Limitaciones y advertencias
 
-- Checkpoint intermedio: solo 20 pasos de OPD sobre un student ya ajustado en matemáticas; no es un modelo terminado ni se ha seleccionado por rendimiento.
-- Sin evaluación publicada: las métricas de AIME 2025, AIME 2026 y HMMT Feb 2025 están pendientes. No hay ninguna evidencia cuantitativa de calidad en el momento de escribir la ficha.
-- Riesgo de alucinación matemática: la pérdida es KL inversa frente al profesor sin recompensa de tarea ni verificador, de modo que el student puede imitar la forma del razonamiento (incluidos errores y atajos del profesor) sin garantía de corrección del resultado.
-- Dominio estrecho: entrenado exclusivamente con preguntas de matemáticas de OpenThoughts3; no hay evidencia de buen comportamiento en código, redacción, extracción de información u otras tareas.
-- Idiomas: no se declaran idiomas soportados; el entrenamiento es en inglés, por lo que el rendimiento en castellano es desconocido.
-- Sin soporte documentado de tool calling ni de flujos agénticos; no debe asumirse que respete esquemas de funciones.
-- Longitud de contexto no declarada: aunque se entrenó con rollouts de hasta 32.768 tokens, el límite efectivo del modelo no se especifica en la información disponible.
-- Sesgos: no evaluados. Al derivar de OLMo 3 base y de un profesor ajustado con datos no descritos, los sesgos de ambos se heredan sin auditoría publicada.
-- Licencia: Apache 2.0 permite uso comercial, pero se distribuye "tal cual", sin garantías, y el autor no ofrece soporte ni mantenimiento; conviene verificar la cadena de licencias del student base antes de un despliegue en producción.
-- Repositorio sin tracción: 0 descargas y 0 likes; el nombre del modelo induce a error sobre el tamaño (menciona 32B, pero los pesos son de 7,3 B).
-- Requiere la plantilla de chat incluida: usarlo con otra plantilla puede degradar gravemente el formato de razonamiento.
+- Checkpoint intermedio (paso 20 de destilacion): no es un modelo final; el rendimiento puede mejorar con mas pasos y no debe tratarse como version definitiva.
+- Especializado en matematicas: el entrenamiento se limita a OpenThoughts3 math; el rendimiento en otras tareas (codigo, lenguaje general, agentes) no esta documentado y probablemente sea degradado respecto a la base.
+- Idiomas no documentados: no hay garantia de comportamiento multilingue; el chat template y los datos son de matematicas en ingles presumiblemente, pero no se confirma.
+- Riesgo de alucinacion en razonamiento: al ser un modelo de matematicas con cadenas largas, puede producir pasos plausibles pero incorrectos; se recomienda verificacion con `math_verify` u otro scorer.
+- Sesgos: no documentados por el autor; al derivar de OLMo 3 y DeepSeek-R1-0528, hereda los sesgos de esos modelos, no evaluados aqui.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y el profesor tienen sus propias condiciones; conviene revisar las licencias de `allenai/Olmo-3.1-32B-Think` y del SFT intermedio antes de produccion.
+- Sin cuantizaciones publicadas (GGUF, AWQ, GPTQ): el despliegue en consumer requiere conversion manual.
+- Sin datos de latencia ni throughput: no apto para planificacion de produccion sin medicion previa.
+- Repo con muy poca traccion (13 descargas, 1 like): sin validacion comunitaria independiente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mhseo2/opd_sfto7amr1_s1000_olmo31_32b_think_ot3math-step20
-- Student base: https://huggingface.co/mhseo2/sft_olmo3base7b_amr1_0528_math_n204800-step1000
-- Profesor (destilación): https://huggingface.co/allenai/Olmo-3.1-32B-Think
-- Dataset de prompts: OpenThoughts3 (matemáticas, 53.105 preguntas sin respuestas), citado en la model card; no se incluye URL en la información disponible.
-- Infraestructura: BSC MareNostrum 5, citado en la model card; no se incluye URL.
-- Código de entrenamiento: árbol `mopdRL`, commit `f1bcc9eb82a8bcc7a053a23dd1afcae82fb591e4` (paquete `bsc-olmo-base-opd-2026-10-26`); no se proporciona repositorio público.
+- Hugging Face: https://huggingface.co/mhseo2/opd_sfto7amr1_s1000_olmo31_32b_think_ot3math-step20
+- Modelo base (SFT): https://huggingface.co/mhseo2/sft_olmo3base7b_amr1_0528_math_n204800-step1000
+- Profesor: https://huggingface.co/allenai/Olmo-3.1-32B-Think (revision `97ade57a9cc5`)
+- Dataset de prompts: OpenThoughts3 (no se proporciona URL directa en la informacion disponible)
+- Codigo: arbol `mopdRL`, commit `f1bcc9eb82a8bcc7a053a23dd1afcae82fb591e4` (paquete `bsc-olmo-base-opd-2026-10-26`; URL no disponible)
+- Paper, blog o demo: no disponibles en la informacion proporcionada.

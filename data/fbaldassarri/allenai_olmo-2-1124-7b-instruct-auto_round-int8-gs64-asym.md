@@ -2,89 +2,88 @@
 
 ## Resumen
 
-Este repositorio contiene una versión cuantizada a INT8 del modelo OLMo-2-1124-7B-Instruct, desarrollado originalmente por el Allen Institute for AI (AI2). La cuantización la ha realizado el usuario fbaldassarri mediante Intel AutoRound v0.16.1, aplicando una estrategia de weights-only quantization (WoQ) con el algoritmo SignRound, 8 bits, tamano de grupo 64 y esquema asimetrico. El objetivo es reducir la huella de memoria del modelo para facilitar su inferencia en hardware Intel (CPU, iGPU Arc y NPU de la serie Core Ultra) mediante intel-extension-for-pytorch y OpenVINO.
+Esta ficha describe una versión cuantizada del modelo OLMo-2-1124-7B-Instruct, desarrollado originalmente por el Allen Institute for AI (AI2). La cuantización ha sido realizada por el usuario fbaldassarri mediante la herramienta Intel AutoRound en su versión 0.16.1, aplicando cuantización de solo pesos (weights-only quantization, WoQ) en INT8 con tamaño de grupo 64 y esquema asimétrico. El resultado es un artefacto orientado a inferencia eficiente en hardware Intel: CPU, iGPU Arc mediante intel-extension-for-pytorch y NPU (AI Boost de la serie Core Ultra) mediante OpenVINO.
 
-OLMo-2-1124-7B-Instruct es un modelo de lenguaje causal de tipo transformer, entrenado por AI2 con un enfoque abierto (pesos, datos y receta de entrenamiento publicados). Esta version cuantizada mantiene la licencia Apache 2.0 del modelo base y esta pensada exclusivamente para generacion de texto conversacional en ingles. Conviene senalar una discrepancia relevante: aunque el nombre del repositorio indica "7B", el recuento real de parametros en los safetensors es de 2.568.097.792 (~2,57 mil millones), dato que debe tenerse en cuenta al planificar el despliegue.
+OLMo-2 es la segunda generación de la familia de modelos abiertos de AI2, diseñada como alternativa completamente abierta a los modelos propietarios. El modelo base es un transformer causal de 7B parámetros con licencia Apache 2.0, entrenado principalmente en inglés y afinado para instrucciones y conversación. Esta versión cuantizada mantiene la licencia Apache 2.0 y el pipeline de text-generation.
 
-La relevancia de esta ficha radica en que documenta un artefacto de cuantizacion reproducible (se incluye la receta completa con AutoRound y un pipeline de orquestacion), orientado a escenarios de despliegue en hardware Intel sin GPU dedicada. No obstante, el modelo no ha sido validado con benchmarks publicados en la informacion disponible, por lo que su calidad tras la cuantizacion debe evaluarse empiricamente antes de usarlo en produccion.
+La relevancia de esta ficha radica en que documenta un caso concreto de cuantización INT8 lista para producción sobre hardware Intel, con una receta de replicación detallada y telemetría de calidad por bloque. No obstante, conviene advertir que el repositorio declara `inference: false` en su model card, lo que indica que el autor no garantiza el funcionamiento listo para usar del artefacto tal cual, y que los datos de parámetros reportados por safetensors (2.568.097.792) no coinciden con los 7B nominales del modelo base, un extremo que debe verificarse antes de su uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (model_type: olmo2), cuantizado con AutoRound SignRound (WoQ) |
-| Parametros totales | 2.568.097.792 (~2,57 mil millones, segun safetensors) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | INT8, group size 64, asimetrica (sym: false), weights-only quantization |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (integracion transformers, formato auto_round) |
+| Arquitectura | Transformer causal (model_type: olmo2), derivado de allenai/OLMo-2-1124-7B-Instruct |
+| Parametros totales | 2.568.097.792 segun safetensors del repo (el modelo base se denomina 7B; discrepancia no aclarada en la informacion disponible) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | INT8, weights-only (WoQ), group_size 64, asimetrica (sym: false), metodo SignRound de AutoRound |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (libreria transformers, formato auto_round) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es OLMo-2-1124-7B-Instruct, un transformer causal de la familia OLMo 2 de AI2, disenado para ser completamente abierto (pesos, datos de preentrenamiento, codigo y receta). No se dispone en la informacion proporcionada del numero exacto de tokens de entrenamiento, la composicion del dataset ni los detalles de las fases de alineacion (SFT, DPO o RLHF) del modelo original. Esta ficha se limita a la version cuantizada y no debe asumirse ningun detalle de entrenamiento no documentado aqui.
+El modelo base OLMo-2-1124-7B-Instruct es un transformer causal de la familia OLMo 2 de AI2, afinado para instrucciones y conversacion. La model card de esta version cuantizada no detalla la composicion del dataset de entrenamiento del modelo base, el numero de tokens utilizados ni si hubo fases de RLHF o DPO; esos datos corresponden a la model card original de allenai/OLMo-2-1124-7B-Instruct y no se reproducen aqui.
 
-La innovacion tecnica de este artefacto reside en la cuantizacion. Se aplico Intel AutoRound v0.16.1 con el algoritmo SignRound: cuantizacion de solo pesos a 8 bits, agrupacion en bloques de 64 y esquema asimetrico. La calibracion se realizo en CPU con 128 muestras, 200 iteraciones de ajuste, longitud de secuencia 512 y batch de 4, partiendo de pesos en bfloat16. La ejecucion completa duro aproximadamente 21.902 segundos (365 minutos). El telemetria de calidad por bloque reporta un factor de mejora medio de 1,31x y mediano de 1,22x, con el peor bloque en el indice 31 (1,18x). Los valores de perdida reportados aparecen como 0.00000 en la model card, lo que sugiere un problema de registro de dicha telemetria y no debe interpretarse como una reconstruccion perfecta. El resultado es un checkpoint INT8 destinado a inferencia en CPU Intel, iGPU Arc (via intel-extension-for-pytorch) y NPU (via OpenVINO).
+La innovacion tecnica de este artefacto es el proceso de cuantizacion. Se aplico Intel AutoRound v0.16.1 con el algoritmo SignRound, que ajusta los pesos cuantizados mediante SignSGD durante 200 iteraciones sobre 128 muestras de calibracion de 512 tokens y batch size 4, partiendo de pesos en bfloat16 y calibrando en CPU. La cuantizacion es asimetrica con grupo de 64 y 8 bits. El proceso completo duro 21.935 segundos (365,6 minutos) y se ejecuto con transformers 4.55.3 y torch 2.15.0+cpu. La telemetria por bloque reporta un factor de mejora medio de 1,31x y mediano de 1,22x, con el peor bloque en el indice 31 (mejora 1,18x); no obstante, los valores de perdida inicial y final se registran como 0.00000 en el resumen, por lo que la telemetria no permite extraer conclusiones cuantitativas sobre la degradacion real.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con plantilla de chat integrada (instruct/chat).
-- Razonamiento y respuesta a instrucciones multi-turno, heredadas del modelo base OLMo-2-1124-7B-Instruct.
-- Generacion de codigo y matematicas basicas, segun las capacidades del modelo base (no verificadas en esta version cuantizada).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional en ingles mediante plantilla de chat integrada (apply_chat_template).
+- Respuesta a instrucciones y conversacion multi-turno, heredadas del modelo base Instruct.
+- Razonamiento y generacion de codigo y matematicas segun las capacidades del modelo base (no verificadas en esta version cuantizada).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada para esta version.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun la metadata del repositorio.
-- Modo thinking, vision o audio: no disponible.
+- Capacidades multilingues: limitadas al ingles segun el campo language de la model card.
+- Capacidades especiales (vision, audio, thinking mode): no disponibles.
 
 ## Casos de uso
 
-- Asistente conversacional en local sobre hardware Intel: el modelo puede desplegarse en CPU, iGPU Arc o NPU de equipos Core Ultra usando intel-extension-for-pytorch u OpenVINO, lo que permite chatbots privados sin GPU dedicada.
-- Prototipado rapido de aplicaciones de chat en ingles: la plantilla de chat integrada y la integracion con transformers permiten levantar un endpoint conversacional con pocas lineas de codigo.
-- Evaluacion de tecnicas de cuantizacion: el repositorio incluye la receta exacta de AutoRound (parametros, versiones, tiempos), lo que lo convierte en un caso de referencia para reproducir o comparar pipelines de cuantizacion INT8.
-- Despliegue en entornos con restricciones de memoria: al reducir el peso a 8 bits con group size 64, cabe en equipos con menos VRAM/RAM que el modelo en bfloat16, util para estaciones de trabajo modestas.
-- Generacion de texto asistida en herramientas internas: resumen, reescritura o borradores en ingles dentro de aplicaciones de productividad, aprovechando la licencia Apache 2.0 para uso comercial.
-- Educacion e investigacion: al ser un artefacto abierto y reproducible, sirve para estudiar el impacto de la cuantizacion asimetrica en la calidad de un modelo instruct de AI2.
-- Fine-tuning ligero o adaptacion posterior: aunque la cuantizacion WoQ esta pensada para inferencia, el checkpoint puede servir como base para experimentos de adaptacion en entornos Intel.
+- Despliegue en CPU Intel para generacion de texto: el artefacto esta cuantizado explicitamente para inferencia en CPU Intel mediante intel-extension-for-pytorch, lo que permite servir el modelo en servidores sin GPU dedicada.
+- Inferencia en iGPU Intel Arc: la cuantizacion esta pensada para aceleracion en iGPU Arc (por ejemplo Core Ultra 185H) mediante el flag --intel-xpu de la receta, adecuada para estaciones de trabajo ligeras.
+- Ejecucion en NPU Intel (AI Boost): orientado a portatiles con Core Ultra, permite inferencia local de bajo consumo mediante OpenVINO.
+- Asistente conversacional en ingles: al ser un modelo Instruct con plantilla de chat, puede integrarse en aplicaciones de chat de un solo idioma para responder consultas en ingles.
+- Prototipado y evaluacion de cuantizacion: la receta de replicacion completa (setup.sh, runner.py, script standalone) permite reproducir la cuantizacion y comparar calidad frente al modelo en bfloat16.
+- Educacion e investigacion sobre cuantizacion WoQ: la telemetria por bloque y los parametros de calibracion documentados sirven para estudiar el efecto de AutoRound en modelos de 7B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente incluye telemetria interna de reconstruccion por bloque de AutoRound, cuyos valores de perdida aparecen como 0.00000 y no constituyen una evaluacion de calidad downstream (MMLU, HumanEval, GSM8K, etc.).
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye telemetria interna de perdida de reconstruccion por bloque durante la cuantizacion, con valores registrados como 0.00000 y factores de mejora de 1,18x a 1,61x segun el bloque, que no constituyen benchmarks de calidad de tarea.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el repositorio ocupa 10,1 GB, aunque el checkpoint INT8 con group size 64 implica un peso efectivo cercano a 1 byte por parametro mas escalas; para ~2,57 mil millones de parametros se estima un uso de memoria en torno a 3-4 GB para los pesos, mas overhead de activaciones y cache KV.
-- GPU recomendadas: el artefacto esta optimizado para hardware Intel (CPU, iGPU Arc, NPU Core Ultra). No se documenta soporte especifico para A100, H100 o RTX 4090; su uso en GPU NVIDIA/AMD requeriria validacion adicional.
-- Cabe en GPU consumer: si, en principio cabe en GPUs consumer con 6-8 GB o mas, pero la cuantizacion esta pensada para Intel; en NVIDIA el soporte de este formato auto_round INT8 debe verificarse.
-- Opciones de despliegue: transformers (con device_map), intel-extension-for-pytorch (CPU/iGPU Arc), OpenVINO (NPU). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El tiempo de cuantizacion registrado fue de 21.902 s, pero no se aportan metricas de inferencia.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repo ocupa 10,1 GB en safetensors, lo que da una referencia del espacio en disco necesario.
+- GPU recomendadas: el artefacto esta orientado a CPU Intel, iGPU Intel Arc y NPU Intel (Core Ultra) mediante intel-extension-for-pytorch y OpenVINO; no se documentan GPU NVIDIA o AMD para esta version.
+- Cabe en consumer GPU: no confirmado; el foco declarado es hardware Intel integrado, no GPU de consumo.
+- Opciones de despliegue: transformers con device_map="auto", intel-extension-for-pytorch (CPU/iGPU Arc) y OpenVINO (NPU). No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato auto_round.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| fbaldassarri/allenai_OLMo-2-1124-7B-Instruct-auto_round-int8-gs64-asym | ~2,57 B (segun safetensors) | No disponible | INT8 WoQ (AutoRound) | Apache 2.0 | Hugging Face |
-| allenai/OLMo-2-1124-7B-Instruct (base) | ~7 B (nominal) | No disponible | bfloat16 | Apache 2.0 | Hugging Face |
-| Otras cuantizaciones INT8 del mismo base (GPTQ/AWQ) | ~7 B (nominal) | No disponible | INT8 / 4-bit | Apache 2.0 | Hugging Face (segun autor) |
+| fbaldassarri/allenai_OLMo-2-1124-7B-Instruct-auto_round-int8-gs64-asym | 2.568.097.792 segun safetensors (base 7B) | no disponible | INT8 WoQ gs64 asim | apache-2.0 | Hugging Face |
+| allenai/OLMo-2-1124-7B-Instruct (modelo base) | 7B | no disponible | bfloat16 | apache-2.0 | Hugging Face |
+| Otras cuantizaciones del mismo base (GPTQ, AWQ, GGUF) | 7B | no disponible | 4/8 bits | apache-2.0 | no disponible en la informacion proporcionada |
 
-La comparativa se limita al modelo base y a variantes de cuantizacion del mismo; no se dispone de datos de rendimiento para establecer comparaciones cuantitativas con alternativas.
+La comparativa se limita al modelo base y a otras cuantizaciones no documentadas en la informacion disponible; no se dispone de datos de rendimiento para establecer comparaciones cuantitativas.
 
 ## Limitaciones y advertencias
 
-- Discrepancia de parametros: el nombre indica "7B" pero los safetensors reportan ~2,57 mil millones de parametros; conviene verificar el checkpoint antes de dimensionar recursos.
-- Solo ingles: la metadata declara unicamente el idioma "en"; no se garantiza calidad en castellano ni en otros idiomas.
-- Sin benchmarks: no hay evaluacion publicada de la calidad tras la cuantizacion; el riesgo de degradacion respecto al modelo base no esta cuantificado.
-- Telemetria de calidad incompleta: los valores de perdida por bloque aparecen como 0.00000, lo que impide validar la reconstruccion desde la model card.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; debe mitigarse con verificacion y guardrails en produccion.
-- Sesgos: no documentados en la informacion disponible; se heredan los del modelo base de AI2.
-- Licencia Apache 2.0: permite uso comercial, pero deben respetarse las obligaciones de atribucion y las condiciones del modelo base.
-- Optimizado para hardware Intel: el rendimiento en GPU NVIDIA/AMD no esta garantizado y requiere validacion.
-- Contexto no documentado: se desconoce la longitud maxima de contexto, lo que limita el diseno de aplicaciones con ventanas largas.
+- El repositorio declara `inference: false` en la model card, lo que indica que el autor no garantiza que el artefacto funcione listo para usar sin verificacion previa.
+- Discrepancia entre los 7B nominales del modelo base y los 2.568.097.792 parametros reportados por safetensors; debe confirmarse la integridad del checkpoint antes de usarlo en produccion.
+- La telemetria de calidad registra perdidas de 0.00000, lo que impide validar cuantitativamente la degradacion introducida por la cuantizacion.
+- Modelo entrenado y evaluado principalmente en ingles; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan mitigaciones especificas en esta version.
+- Sesgos conocidos del modelo base no documentados en esta model card; deben consultarse en la ficha original de allenai/OLMo-2-1124-7B-Instruct.
+- Licencia Apache 2.0 permite uso comercial, pero debe respetarse la atribucion y las condiciones del modelo base.
+- Orientado a hardware Intel (CPU, iGPU Arc, NPU); el rendimiento en otras plataformas no esta documentado.
+- Longitud de contexto no disponible en la informacion proporcionada, lo que limita la planificacion de cargas con contexto largo.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/fbaldassarri/allenai_OLMo-2-1124-7B-Instruct-auto_round-int8-gs64-asym
 - Modelo base: https://huggingface.co/allenai/OLMo-2-1124-7B-Instruct
-- Intel AutoRound: https://github.com/intel/auto-round
-- Pipeline de cuantizacion (auto-round-pipeline): https://git.epicdynamic.com/auto-round-pipeline
+- Intel AutoRound (repositorio): https://github.com/intel/auto-round
+- Receta de replicacion (auto-round-pipeline): https://git.epicdynamic.com/auto-round-pipeline
 - Licencia Apache 2.0: https://choosealicense.com/licenses/apache-2.0/

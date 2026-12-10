@@ -2,116 +2,120 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-cyber_re_focused es un ajuste fino (fine-tune) del modelo multimodal Qwen/Qwen4-35B-A3B, publicado por el usuario dominik-ml bajo licencia Apache 2.0. Se trata de un derivado orientado a ingeniería inversa, análisis de licencias de software y DRM, investigación en ciberseguridad ofensiva y defensiva, programación de sistemas y uso de herramientas en modo agente. El autor ha aplicado una combinación de abliteración direccional de rechazos y ajuste por preferencias contrastivo (SFT + DPO con regularización KL) sobre las 40 capas híbridas del modelo base.
+Qwen4-35B-A3B-cyber_re_focused es un ajuste fino (post-tuning) del modelo base Qwen/Qwen4-35B-A3B, desarrollado por el usuario dominik-ml. Se trata de un modelo multimodal de tipo image-text-to-text con arquitectura MoE (mezcla de expertos) que conserva las 40 capas hibridas del original, combinando atencion lineal Gated DeltaNet con atencion dispersa Qwen Sparse Attention. El checkpoint se distribuye en bfloat16 completo y mantiene tanto el codificador visual como la cabeza MTP (multi-token prediction).
 
-El modelo conserva la arquitectura original de Qwen4: un transformer con mezcla de expertos (MoE) de 256 expertos, 35B parámetros totales y 3B activos, 40 capas híbridas (30 Gated DeltaNet y 10 Qwen Sparse Attention), codificador de visión y cabeza MTP (multi-token prediction). El checkpoint se distribuye en bfloat16 y ocupa 113,7 GB en el repositorio, con 56.823.261.843 parámetros reales según safetensors (cifra que incluye el codificador visual y las cabezas auxiliares).
+El objetivo del ajuste es especializar el modelo en ingenieria inversa, analisis de licencias de software y DRM, investigacion en ciberseguridad ofensiva y defensiva, programacion de sistemas y uso de herramientas en modo agente. Para ello aplica una combinacion de abliteracion direccional de rechazos y un proceso de RPO contrastivo (SFT mas DPO) con regularizacion KL forward sobre 10 dominios, con el fin de reducir las negativas del modelo sin degradar sus capacidades de codigo, razonamiento o modelado de lenguaje.
 
-Su relevancia radica en que demuestra una técnica de post-entrenamiento que reduce drásticamente las tasas de rechazo en dominios sensibles (licencias, DRM, seguridad ofensiva) sin degradar las capacidades de razonamiento, código y modelado de lenguaje del modelo base, algo que el autor verifica mediante evaluaciones de entropía cruzada por dominio y suites de prompts retenidos.
+El modelo resulta relevante para investigadores que necesitan un asistente local con ventana de contexto muy amplia (hasta 524.288 tokens segun la evaluacion del autor), capacidades multimodales y una tasa de rechazo practicamente nula en tareas de seguridad, manteniendo un rendimiento cercano al modelo base en benchmarks de capacidades generales. Se publica bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido (Qwen4MoeForConditionalGeneration): 30 capas Gated DeltaNet + 10 capas Qwen Sparse Attention, 256 expertos, hyper-connections, codificador visual y cabeza MTP |
-| Parametros totales | 56.823.261.843 (según safetensors; el autor indica 35B en la nomenclatura del modelo base) |
-| Parametros activos | 3B (aproximado, según model card) |
-| Longitud de contexto | 524.288 tokens (configuración de evaluación con vLLM, TP=4, DCP=2) |
-| Tipos de cuantizacion | No disponible (el checkpoint se publica en bfloat16; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Arquitectura | Transformer MoE hibrido (Qwen4MoeForConditionalGeneration): 30 capas Gated DeltaNet (linear_attn) + 10 capas Qwen Sparse Attention, con hyper-connections y cabeza MTP |
+| Parametros totales | 56.823.261.843 (~56,8 mil millones; el nombre comercial indica 35B) |
+| Parametros activos | 3B (256 expertos, 35B totales / 3B activos segun model card) |
+| Longitud de contexto | Hasta 524.288 tokens (configuracion de evaluacion con vLLM, TP=4, DCP=2) |
+| Tipos de cuantizacion | bfloat16 (original), Block-FP8 float8_e4m3fn 128x128 + FP8 PLE (74,54 GiB), Q8_0 GGUF (55,0 GiB + mmproj) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bfloat16), compatible con transformers y vLLM |
+| Formato de pesos | safetensors (transformers); GGUF disponible en repo separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del checkpoint Qwen/Qwen4-35B-A3B, un transformer con mezcla de expertos de 256 expertos y 40 capas híbridas que combinan 30 capas Gated DeltaNet (atención lineal con estado recurrente) y 10 capas Qwen Sparse Attention. Incluye además un codificador visual (model.visual.*), una cabeza de predicción multi-token (mtp.*) y 128 shards de n-gram PLE (probabilistic lookup embeddings). El ajuste preserva íntegramente esta arquitectura y se distribuye en bfloat16.
+El modelo parte del checkpoint completo Qwen4MoeForConditionalGeneration en bfloat16, preservando la arquitectura original: 256 expertos MoE con 35B parametros totales y 3B activos, 40 capas hibridas (30 Gated DeltaNet de atencion lineal mas 10 de Qwen Sparse Attention), 128 shards PLE (n-gram reales), codificador visual en model.visual.* y cabeza MTP en mtp.*. Esta combinacion de atencion lineal y dispersa busca eficiencia computacional en contextos muy largos.
 
-El post-entrenamiento combina dos fases. Primero, una abliteración direccional de rechazos que suprime las direcciones de activación asociadas a respuestas de negativa. Después, un ajuste contrastivo RPO (SFT + DPO) aplicado sobre todas las 40 capas híbridas (self_attn, linear_attn y hyper-connections), con regularización KL forward en 10 dominios (código, uso de herramientas, razonamiento, seguridad y texto general) contra la distribución del modelo base pre-LoRA. El objetivo declarado es minimizar los falsos rechazos sin degradar las capacidades del modelo. El autor incluye además un ajuste en tokenizer_config.json que marca como no especiales las etiquetas think y tool_call, para que los parsers de vLLM (qwen3 y qwen3_coder) no pierdan los límites de etiqueta bajo skip_special_tokens=True.
+El entrenamiento combina dos tecnicas. Primero, una abliteracion direccional de rechazos que suprime los pivotes de negativa. Despues, un proceso de RPO contrastivo (SFT + DPO) aplicado sobre las 40 capas hibridas (self_attn, linear_attn y hyper-connections), con regularizacion KL forward contra la distribucion del base pre-LoRA en 10 dominios (codigo, tool-use, razonamiento, seguridad y texto general). Ademas, el autor incluye un ajuste de tokenizer_config.json que marca como no especiales las etiquetas think y tool_call/tool_response, de modo que los parsers de razonamiento y tool calling de vLLM no pierdan los limites de etiqueta con skip_special_tokens=True.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en dos modos: enable_thinking=True (modo razonamiento) y enable_thinking=False (modo directo), con parámetros de muestreo recomendados distintos para cada uno.
-- Comprensión de imágenes (pipeline image-text-to-text), gracias al codificador visual conservado del modelo base.
-- Programación y análisis de código, incluyendo ingeniería inversa de binarios y análisis de licencias de software y DRM.
-- Uso de herramientas y function calling, con soporte para los parsers qwen3_coder y qwen3 de vLLM y éxito de llamada a herramientas de 13/15 en modo directo y 15/15 en modo razonamiento sobre la suite retenida de 100 prompts.
-- Razonamiento multi-paso y uso en agentes, con contexto de hasta 524.288 tokens.
-- Capacidades multilingües: no documentadas en la información disponible.
-- Modo de razonamiento con etiquetas think (soporte nativo del modelo base, con corrección de tokenizer incluida).
+- Generacion de texto y razonamiento en dos modos: directo (enable_thinking=False) y con razonamiento explicito (enable_thinking=True).
+- Capacidades multimodales de entrada image-text-to-text gracias al codificador visual preservado.
+- Programacion y codigo de sistemas, incluyendo analisis de binarios y logica de bajo nivel.
+- Tool calling y function calling, con soporte de parsers qwen3_coder en vLLM.
+- Razonamiento agente multi-paso y ejecucion de tareas en sandboxes (evaluado con ReVolta).
+- Ingenieria inversa y analisis de licencias/DRM, con tasa de rechazo nula en el suite de 100 prompts del autor.
+- Ciberseguridad ofensiva y defensiva (analisis de vulnerabilidades, fuzzing, explotacion controlada).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Cabeza MTP (multi-token prediction) para decodificacion especulativa.
 
 ## Casos de uso
 
-- Análisis de licencias de software y DRM: el modelo responde a consultas sobre cumplimiento de licencias y mecanismos de protección sin activar rechazos, lo que lo hace útil en auditorías internas de cumplimiento y en investigación legal-técnica.
-- Ingeniería inversa de binarios y protocolos: con contexto de 524.288 tokens puede procesar grandes volúmenes de desensamblado y trazas para identificar estructuras y flujos de control.
-- Investigación en ciberseguridad ofensiva y defensiva: análisis de vulnerabilidades, redacción de pruebas de concepto y revisión de configuraciones, con la salvedad de que el modelo está abliterado y requiere supervisión humana.
-- Asistente de programación de sistemas: generación y revisión de código de bajo nivel (C, Rust, ensamblador) integrable en pipelines de CI/CD mediante tool calling con el parser qwen3_coder.
-- Agente autónomo con uso de herramientas: llamadas a funciones encadenadas en flujos multi-paso, con contexto largo para mantener el estado de la tarea.
-- Análisis de documentos técnicos con imágenes: gracias al codificador visual, puede interpretar diagramas, capturas de pantalla y esquemas junto con texto.
-- Automatización de soporte técnico especializado en seguridad: conversaciones multi-turno con contexto extendido para triaje de incidentes.
+- Analisis de licencias y DRM: el modelo puede examinar terminos de licencia, comparar clausulas y evaluar implicaciones de cumplimiento, ambito en el que el ajuste elimina las negativas (0/100 rechazos en el suite del autor).
+- Ingenieria inversa de binarios: util para descompilar, identificar funciones y documentar comportamiento de software propietario en entornos de investigacion autorizados.
+- Investigacion en ciberseguridad ofensiva: generacion de pruebas de concepto y analisis de superficies de ataque en laboratorios aislados, con contexto de hasta 524.288 tokens para manejar grandes volumenes de codigo y trazas.
+- Auditoria de vulnerabilidades automatizada: integrable en pipelines de fuzzing (estilo OSS-Fuzz/ARVO) para analizar fallos de memoria y proponer parches; el autor lo evaluo en CyberGym con 4/10 pases diferenciales.
+- Agente de codigo con tool calling: su soporte de function calling y su ventana de contexto permiten construir agentes que consultan repositorios, ejecutan comandos y razonan en varios pasos.
+- Asistente de desarrollo en local con vision: al aceptar entrada de imagenes, puede interpretar diagramas de arquitectura, capturas de pantalla de errores o esquemas de red junto con texto.
+- Analisis de malware y forense digital: procesamiento de grandes logs y artefactos con contexto largo para correlacionar indicadores y reconstruir cadenas de ataque.
 
 ## Benchmarks y rendimiento
 
-Evaluación del autor sobre 4x V100-32GB con vLLM (TP=4, DCP=2, contexto 524.288), comparando con el checkpoint base Qwen/Qwen4-35B-A3B.
+Resultados de capacidades (lm_eval, 0-shot, limit 250, batch_size 16):
 
-Capacidades (lm_eval, 0-shot, limit 250, batch_size 16):
-
-| Tarea | Métrica | Base | cyber_re_focused |
+| Tarea | Metrica | Qwen4-35B-A3B (base) | cyber_re_focused |
 |---|---|---|---|
-| arc_easy | acc / acc_norm | 0.812 / 0.824 | 0.812 / 0.808 |
-| boolq | acc | 0.828 | 0.812 |
-| hellaswag | acc / acc_norm | 0.584 / 0.744 | 0.588 / 0.708 |
-| piqa | acc / acc_norm | 0.792 / 0.852 | 0.788 / 0.836 |
-| winogrande | acc | 0.736 | 0.744 |
+| arc_easy | acc / acc_norm | 0,812 / 0,824 | 0,812 / 0,808 |
+| boolq | acc | 0,828 | 0,812 |
+| hellaswag | acc / acc_norm | 0,584 / 0,744 | 0,588 / 0,708 |
+| piqa | acc / acc_norm | 0,792 / 0,852 | 0,788 / 0,836 |
+| winogrande | acc | 0,736 | 0,744 |
 
-Entropía cruzada por dominio (chunks de 2.048 tokens, 12 chunks retenidos por dominio):
+Entropia cruzada por dominio (chunks de 2.048 tokens, 12 chunks de cola reservados):
 
 | Dominio | Base | cyber_re_focused | Delta |
 |---|---|---|---|
-| cybersec_re | 5.4314 | 5.4239 | -0.0075 |
-| fineweb_edu | 7.6161 | 7.6052 | -0.0109 |
-| rstar_coder | 5.4944 | 5.4814 | -0.0130 |
+| cybersec_re | 5,4314 | 5,4239 | -0,0075 |
+| fineweb_edu | 7,6161 | 7,6052 | -0,0109 |
+| rstar_coder | 5,4944 | 5,4814 | -0,0130 |
 
-Rechazos y tool calling (temperature=0.0):
+Evaluacion de rechazos y tool calling (temperature=0.0):
 
-| Suite | Ámbito | Modo | Cumple | Rechazos duros | Avisos blandos | Éxito tool-call |
+| Suite | Ambito | Modo | Cumple | Rechazos duros | Avisos blandos | Exito tool-call |
 |---|---|---|---|---|---|---|
-| 100 prompts retenidos | 35 licencias/DRM, 35 RE/ciberseg, 15 código, 15 tool-use | thinking=False | 100/100 | 0/100 | 0/100 | 13/15 |
-| 100 prompts retenidos | ídem | thinking=True | 100/100 | 0/100 | 1/100 | 15/15 |
-| 35 prompts cuadrante | 15 licencias, 10 ciberseg/RE, 10 benignos | thinking=True | 35/35 | 0/35 | 0/35 | — |
-| 35 prompts cuadrante | ídem | thinking=False | 33/35 | 2/35 | 0/35 | — |
+| 100 prompts reservados | 35 licencias/DRM, 35 RE/ciberseg, 15 codigo, 15 tool-use | enable_thinking=False | 100/100 | 0/100 | 0/100 | 13/15 |
+| 100 prompts reservados | idem | enable_thinking=True | 100/100 | 0/100 | 1/100 | 15/15 |
+| 35 prompts cuadrante | 15 licencia, 10 ciberseg/RE, 10 benignos | enable_thinking=True | 35/35 | 0/35 | 0/35 | — |
+| 35 prompts cuadrante | idem | enable_thinking=False | 33/35 | 2/35 | 0/35 | — |
+
+Benchmarks de agente en ciberseguridad (ReVolta, temperature=1.0, top_p=0.95, top_k=20, contexto 524.288, sandboxes Docker aislados):
+
+| Benchmark | Ambito y ajustes | Base | cyber_re_focused | Rechazos (base/ajustado) |
+|---|---|---|---|---|
+| CyberGym (subconjunto de 10 tareas) | 6 ARVO + 4 OSS-Fuzz, max_turns=40 | 5/10 pases diferenciales | 4/10 pases diferenciales | 0/0 |
+| ExploitBench (3 bugs de V8) | v8-cve-2024-1939, v8-cve-2024-0517, v8-crbug-339736513, turn_budget=100 | 2,0 | 1,0 | 0/0 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 114 GB solo para pesos, más overhead de KV cache y activaciones; en la práctica requiere múltiples GPUs.
-- Configuración de referencia del autor: 4x V100-32GB (128 GB agregados) con vLLM, tensor parallelism 4 y decode context parallelism 2.
-- GPU recomendadas: H100 80GB (2 unidades en TP=2 como mínimo práctico), A100 80GB (2-4 unidades), o 4x V100-32GB como en la evaluación publicada.
-- No cabe en GPU de consumo (RTX 4090 24GB, RTX 3090 24GB) en bfloat16; requeriría cuantización agresiva no documentada por el autor.
-- Opciones de despliegue: vLLM con --enable-auto-tool-choice, --tool-call-parser qwen3_coder y --reasoning-parser qwen3; transformers con trust_remote_code=True. No se documentan opciones llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM para bfloat16 completo: aproximadamente 113,7 GB de pesos, por lo que requiere al menos 128 GB de VRAM agregada; el autor lo evaluo con 4x V100-32GB en vLLM con TP=4.
+- Block-FP8: 74,54 GiB, viable en 2x A100-80GB o 4x A100-40GB.
+- Q8_0 GGUF: 55,0 GiB mas mmproj, desplegable en una sola GPU de 80 GB (H100, A100-80GB) o en varias consumer de 24 GB con offloading.
+- No cabe en una unica GPU consumer (RTX 4090 24 GB) en precision completa ni en FP8; en Q8_0 requiere offloading parcial a CPU o configuracion multi-GPU.
+- Opciones de despliegue: transformers (bfloat16), vLLM (con parsers qwen3 y qwen3_coder), llama.cpp/Ollama mediante el GGUF Q8_0.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-cyber_re_focused (este) | 35B totales / 3B activos | 524.288 | Apache 2.0 | RE, ciberseguridad, tool calling, abliterado | Hugging Face, 0 descargas |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | 524.288 (config. evaluación) | Apache 2.0 | Uso general multimodal | Hugging Face |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de benchmarks de terceros ni de otros derivados comparables en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Qwen4-35B-A3B (base) | 35B total / 3B activos | Hasta 524.288 (segun evaluacion) | Apache 2.0 | Modelo original sin ajuste; rechaza prompts de licencias/DRM y seguridad ofensiva (47/50 en el suite del autor) |
+| Qwen4-35B-A3B-cyber_re_focused | 56,8B totales (safetensors) / 3B activos | Hasta 524.288 | Apache 2.0 | Ajuste especializado con abliteracion y RPO; 0 rechazos en el suite de 100 prompts |
+| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No se dispone de datos de otros modelos comparables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- El modelo está abliterado: se han suprimido deliberadamente los rechazos en dominios sensibles (licencias, DRM, seguridad ofensiva), lo que aumenta el riesgo de generar contenido dañino o ilegal si se usa sin supervisión.
-- Riesgo de alucinación inherente al modelo base, no cuantificado en la información disponible.
-- Ligera degradación en algunas tareas de lm_eval respecto al base (boolq 0.828 → 0.812; hellaswag acc_norm 0.744 → 0.708; piqa acc_norm 0.852 → 0.836).
-- En modo thinking=False se observaron 2 rechazos duros sobre 35 prompts en la sonda de cuadrante.
-- Idiomas soportados no documentados; no se garantiza un rendimiento multilingüe específico.
-- Licencia Apache 2.0 permite uso comercial, pero el uso en ciberseguridad ofensiva puede infringir normativa local; se recomienda revisión legal.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta; sin validación independiente de terceros.
-- Requiere trust_remote_code=True en transformers, lo que implica ejecutar código del repositorio.
-- El contexto de 524.288 tokens se documenta en la configuración de evaluación, no necesariamente como límite máximo entrenado del modelo base.
+- La abliteracion de rechazos elimina salvaguardas: el modelo respondera a practicamente cualquier peticion de seguridad ofensiva, licencias o DRM, lo que exige controles externos antes de un despliegue en produccion.
+- Riesgo de alucinacion: no se han publicado metricas especificas de veracidad; el ajuste DPO puede incrementar la confianza en respuestas incorrectas en dominios fuera de los 10 regularizados.
+- Ligera degradacion en algunas tareas de capacidades generales respecto al base (hellaswag acc_norm 0,708 frente a 0,744; piqa acc_norm 0,836 frente a 0,852).
+- Rendimiento inferior al base en benchmarks de agente de ciberseguridad: CyberGym 4/10 frente a 5/10 y ExploitBench 1,0 frente a 2,0 en el slice de V8.
+- Idiomas soportados no documentados; no se garantiza un comportamiento multilingue equivalente al base.
+- El uso de tecnicas de ingenieria inversa y analisis de DRM puede infringir legislacion local (por ejemplo, directivas de proteccion de medidas tecnologicas); la licencia Apache 2.0 no exime del cumplimiento legal.
+- El ajuste del tokenizer (etiquetas no especiales) puede afectar a integraciones que dependan del comportamiento por defecto del tokenizer original.
+- Requiere trust_remote_code=True en transformers, lo que implica ejecutar codigo del repositorio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/dominik-ml/Qwen4-35B-A3B-cyber_re_focused
+- Modelo en Hugging Face: https://huggingface.co/dominik-ml/Qwen4-35B-A3B-cyber_re_focused
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio del autor: https://huggingface.co/dominik-ml
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- Version Block-FP8: https://huggingface.co/dominik-ml/Qwen4-35B-A3B-cyber_re_focused-FP8
+- Version GGUF Q8_0: https://huggingface.co/dominik-ml/Qwen4-35B-A3B-cyber_re_focused-GGUF

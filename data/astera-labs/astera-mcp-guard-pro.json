@@ -5,7 +5,7 @@
   "author": "Astera-Labs",
   "url": "https://huggingface.co/Astera-Labs/astera-mcp-guard-pro",
   "created_at": "2026-12-06T10:40:26.000Z",
-  "updated_at": "2026-12-06T22:09:37.000Z",
+  "updated_at": "2026-12-09T12:50:39.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -27,6 +27,7 @@
   "tags": [
     "onnx",
     "safetensors",
+    "modernbert",
     "prompt-injection",
     "mcp-security",
     "agent-security",

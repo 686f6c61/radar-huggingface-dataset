@@ -2,58 +2,56 @@
 
 ## Resumen
 
-Granite Docling V2 2B en formato OpenVINO IR es una exportación del modelo multimodal ibm-granite/granite-docling-v2-2b, desarrollado originalmente por IBM Research, realizada por el usuario pipestream-ai. El modelo base está especializado en conversión de documentos a representaciones estructuradas (DocTags), es decir, transforma imágenes de páginas en un formato de marcado que preserva tablas, fórmulas, encabezados y disposición en columnas. Esta exportación concreta comprime los pesos a fp16 y los empaqueta en el layout que esperan los pipelines VLM de OpenVINO GenAI.
+Granite Docling V2 2B es un modelo de conversión de documentos desarrollado por IBM Research (familia Granite) que transforma imágenes de páginas en representaciones estructuradas tipo DocTags, incluyendo texto, tablas, fórmulas y orden de lectura. Esta ficha describe la exportación a OpenVINO IR en fp16 publicada por el usuario pipestream-ai, que empaqueta los pesos del modelo original `ibm-granite/granite-docling-v2-2b` en el formato que consumen los pipelines VLM de OpenVINO GenAI.
 
-El modelo base es de 2.000 millones de parámetros, con arquitectura transformer multimodal (torre de visión más decodificador de lenguaje con estado) y una ruta única de 256 tokens de imagen por tile, sin enrutador de densidad. La relevancia de esta ficha radica en que permite ejecutar la conversión de documentos en hardware Intel (GPU Arc, CPU) mediante OpenVINO, una alternativa a las pilas CUDA/vLLM habituales.
+El modelo es un transformer multimodal de 2.000 millones de parámetros con una torre de visión que convierte cada tesela de imagen en 256 tokens visuales (ruta única, sin enrutador de densidad para esta variante) y un decodificador con estado que incorpora características DeepStack al estilo de Qwen3-VL. El contexto, los idiomas y los datos exactos de entrenamiento no se detallan en la información disponible; la licencia Apache 2.0 del modelo original se mantiene.
 
-Es importante señalar que esta exportación concreta no carga en versiones estándar de OpenVINO GenAI ni de OpenVINO Model Server: requiere builds parcheados localmente que el autor no ha publicado. Por tanto, su utilidad práctica inmediata es limitada salvo que se repliquen esos parches.
+La relevancia de esta exportación es práctica: permite ejecutar la conversión de documentos en hardware Intel (CPU o GPU Arc) mediante OpenVINO Model Server. No obstante, el autor advierte que no carga en builds estándar de OpenVINO GenAI ni de OpenVINO Model Server, sino en versiones parcheadas publicadas en ramas de GitHub concretas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (torre de vision + embeddings de texto + decodificador de lenguaje con estado, con caracteristicas DeepStack al estilo Qwen3-VL) |
-| Parametros totales | 2B (modelo base) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer multimodal (torre de vision + decodificador con estado, caracteristicas DeepStack) |
+| Parametros totales | 2B (aproximado, segun nombre del modelo) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | fp16 (exportacion OpenVINO IR); el modelo base admite otras cuantizaciones no detalladas |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | OpenVINO IR (.xml/.bin), tokenizadores OpenVINO (.xml/.bin) |
+| Formato de pesos | OpenVINO IR (.xml/.bin), fp16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer multimodal compuesto por tres partes diferenciadas que en esta exportación se materializan en ficheros separados: una torre de visión que convierte tiles de imagen en tokens visuales más tres características DeepStack, un modelo de embeddings de texto y un decodificador de lenguaje con estado que recibe las entradas DeepStack. La ruta de visión es única, con 256 tokens de imagen por tile, y no existe enrutador de densidad para la variante de 2B.
+La arquitectura combina una torre de visión que procesa teselas de imagen y genera tokens visuales (256 por tesela) junto con tres características DeepStack, un modelo de embeddings de texto y un decodificador con estado que consume las características DeepStack como entradas adicionales, siguiendo el patrón de Qwen3-VL. La máscara de atención es aditiva en coma flotante, lo que permite al plugin de GPU de OpenVINO mantener la atención fusionada.
 
-La exportación a OpenVINO introduce una innovación técnica relevante: como el flujo residual del modelo de 2B supera el rango de fp16 en el plugin GPU (una activación en la MLP de la capa 4 alcanza aproximadamente 91.500 antes del multiplicador residual, por encima del máximo fp16 de 65.504), el script de exportación aplica un factor de escala de flujo de 1/128. Esto multiplica por 1/128 los embeddings, las sumas DeepStack, la entrada de cada o_proj y la salida de cada up_proj, y ajusta el epsilon de RMSNorm por 1/128 al cuadrado. Como todo lector del flujo es una RMSNorm, la función matemática no cambia y ningún peso se modifica. La máscara de atención es aditiva en coma flotante para que el plugin GPU mantenga la atención fusionada.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base.
+La exportación comprime los pesos a fp16 con OpenVINO 2026.5.0 y torch 2.15.0 en CPU. Se aplica un escalado del flujo residual de 1/128 (`--stream-scale 0.0078125`) porque en fp16 una activación de la capa 4 (MLP) alcanza aproximadamente 91.500, por encima del máximo de fp16 (65.504), y el decodificador produce tokens basura. El escalado multiplica embeddings, sumas DeepStack, entradas de cada `o_proj` y salidas de cada `up_proj` por 1/128, y el epsilon de RMSNorm por 1/128 al cuadrado; como todo lector del flujo es un RMSNorm, la función no cambia y no se modifican pesos. Los detalles de entrenamiento (número de tokens, composición del dataset, RLHF/DPO) no están disponibles en la información proporcionada.
 
 ## Capacidades
 
-- Conversión de documentos a DocTags: transforma imágenes de páginas en marcado estructurado que preserva tablas, fórmulas, encabezados, listas y disposición en columnas.
-- Reconocimiento de tablas: extrae celdas de tabla de forma fiel (en las pruebas, 669 de 669 celdas idénticas respecto a la referencia CUDA).
-- Reconocimiento de fórmulas: reproduce fórmulas matemáticas de forma idéntica (117 de 117 fórmulas idénticas en las pruebas).
-- Procesamiento de imágenes por tiles: cada tile aporta 256 tokens de imagen al decodificador.
-- Generación de texto conversacional: el pipeline es image-text-to-text y admite formato conversacional.
-- Soporte de decodificación con logprobs: verificado en el cliente de conversión de documentos.
-- Capacidades multilingües: no disponible.
-- Tool calling / function calling: no disponible.
-- Modo thinking: no disponible.
+- Conversión de imágenes de documentos a representaciones estructuradas (DocTags): texto, tablas, fórmulas y orden de lectura.
+- Extracción de tablas con preservación de celdas (verificado: 669/669 celdas idénticas frente a la referencia CUDA en el conjunto de 21 páginas).
+- Reconocimiento de fórmulas matemáticas (verificado: 117/117 fórmulas idénticas en el conjunto de 21 páginas).
+- Procesamiento multimodal imagen-texto a texto (`image-text-to-text`).
+- Modo conversacional segun el pipeline declarado.
+- Soporte de tool calling / function calling: no disponible en la información.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información.
+- Capacidades multilingües: no disponibles en la información.
+- Capacidades especiales: decodificación greedy con logprobs para clientes de conversión de documentos.
 
 ## Casos de uso
 
-- Digitalización de documentación administrativa: el modelo convierte páginas escaneadas en DocTags estructurados, preservando tablas y encabezados, lo que facilita su posterior indexación y búsqueda. Es adecuado porque su salida mantiene la estructura semántica del documento original.
-- Extracción de tablas financieras: en pruebas con 669 celdas, la salida fue idéntica a la referencia CUDA, lo que lo hace apto para pipelines de contabilidad y auditoría donde la fidelidad de las celdas es crítica.
-- Conversión de artículos científicos con fórmulas: con 117 de 117 fórmulas idénticas, puede alimentar bases de conocimiento técnico que requieran notación matemática correcta.
-- Procesamiento por lotes en hardware Intel: con OpenVINO y GPU Arc Pro B70, el modelo alcanza 0,275 páginas por segundo con 8 peticiones en vuelo, lo que permite desplegar conversión de documentos en infraestructura Intel sin depender de CUDA.
-- Digitalización de prensa con maquetación en columnas: el modelo maneja páginas a dos columnas con gráficos, aunque con diferencias en la lectura de etiquetas de gráficos respecto a la referencia CUDA.
-- Servicio de conversión de documentos vía API: el grafo de OpenVINO Model Server incluido permite exponer un endpoint compatible con /v3/chat/completions para integrar la conversión en aplicaciones web.
-- Archivado de sentencias judiciales: el modelo etiqueta encabezados y texto plano en documentos legales, aunque se observaron diferencias de clasificación en una página de opinión judicial respecto a CUDA.
+- Digitalización de documentos legales: el modelo convierte páginas de sentencias y opiniones judiciales en texto estructurado con etiquetas de encabezado y párrafo, adecuado para pipelines de indexación y búsqueda sobre corpus jurídicos.
+- Extracción de tablas financieras: gracias a la preservación exacta de celdas (223/223 y 669/669 verificadas), se puede usar para convertir estados de resultados y balances en tablas estructuradas para análisis posterior.
+- Conversión de artículos científicos: la identificación fiable de fórmulas (117/117 idénticas) permite extraer expresiones matemáticas de papers para su reutilización en LaTeX o motores de cálculo.
+- Procesamiento por lotes en servidores Intel: con OpenVINO Model Server y GPU Arc Pro B70 se alcanzan 0,275 páginas/s con 8 peticiones en vuelo, suficiente para digitalización masiva en infraestructura Intel existente.
+- Enriquecimiento de repositorios documentales: la salida DocTags con orden de lectura facilita la conversión a Markdown o HTML para bases de conocimiento internas.
+- Despliegue en CPU sin GPU: al ser una exportación OpenVINO, puede ejecutarse en CPU (aunque las mediciones publicadas son en GPU), lo que permite procesar documentos en entornos sin acelerador dedicado.
+- Servicio conversacional sobre documentos: el pipeline `image-text-to-text` y el modo conversacional permiten construir asistentes que respondan preguntas sobre páginas escaneadas.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles corresponden a mediciones de rendimiento de esta exportación en Intel Arc Pro B70 (una GPU, GPU.0) con OpenVINO Model Server parcheado, comparadas con el mismo modelo en CUDA (vLLM, sin MTP) sobre una RTX 4080. El conjunto de 21 páginas es el mismo conjunto de 7 páginas repetido tres veces.
+Mediciones del autor en Intel Arc Pro B70 (una GPU, `GPU.0`), OpenVINO Model Server con builds parcheadas, `/v3/chat/completions`, fp16 en las tres partes (visión, embeddings de texto y decodificador). Referencia: el mismo modelo en CUDA con vLLM (sin MTP). Conjunto de 21 páginas = 7 páginas repetidas tres veces.
 
 | Paginas | En vuelo | Tiempo total | Paginas/s | Celdas de tabla identicas | Formulas identicas | Paginas con texto identico |
 |---|---|---|---|---|---|---|
@@ -63,52 +61,49 @@ Los datos disponibles corresponden a mediciones de rendimiento de esta exportaci
 | 21 | 4 | 95,2 s | 0,221 | 669/669 | 117/117 | 12/21 |
 | 21 | 8 | 76,4 s | 0,275 | 669/669 | 117/117 | 12/21 |
 
-Datos adicionales de rendimiento:
+Diferencias de texto plano frente a CUDA en las mismas tres páginas: en una página de opinión judicial, un elemento se etiqueta como encabezado donde CUDA produce texto plano (mismas palabras); en una página de fórmulas, la letra en línea "l" aparece como "/lscript" en algunos puntos (similitud de texto 0,9975); todas las fórmulas son idénticas.
 
-- Las mismas 7 páginas una a una tardaron 51,6 s en una NVIDIA RTX 4080 con vLLM (sin MTP), por lo que esta configuración es aproximadamente 1,6 veces más lenta que la 4080 con una petición en vuelo.
-- Memoria del proceso del servidor en la GPU: 4.830 MiB tras la carga y 6.450 MiB en pico.
-- Con 8 peticiones en vuelo, todas las respuestas fueron idénticas a las obtenidas de una en una para la misma página.
-- Diferencias de texto plano respecto a CUDA en tres páginas: una página de opinión judicial con un elemento etiquetado como encabezado donde CUDA tiene texto plano; una página de fórmulas donde la letra "l" en línea aparece como "/lscript" en algunos puntos (similitud de texto 0,9975); y una página a dos columnas con gráfico cuyas etiquetas se leen de forma distinta (18 elementos frente a 29 de CUDA, similitud 0,9960).
-- Respuestas en bruto: 2 de 7 idénticas byte a byte a CUDA; el resto difieren mayoritariamente en 1 en los tokens de localización.
-- No se observó el síntoma de desbordamiento fp16 en ninguna página; todas terminaron en `</doclang>`.
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 4.830 MiB tras la carga y 6.450 MiB en pico en el proceso del servidor, medido en Intel Arc Pro B70.
-- GPU recomendadas: Intel Arc Pro B70 (verificada); el plugin GPU de OpenVINO requiere que las tres partes (visión, embeddings de texto y decodificador) compilen en la GPU solicitada, o la carga falla.
-- Cabe en GPU de consumo: no verificado en la información disponible; el modelo en fp16 ocupa 5,0 GB de repositorio, por lo que en teoría cabría en GPUs con 8 GB o más, pero no se ha verificado.
-- Opciones de despliegue: OpenVINO Model Server con builds parcheados (no publicados) y OpenVINO GenAI con builds parcheados (no publicados). Las versiones estándar no están verificadas para cargar este modelo.
-- Latencia y throughput: 0,087 páginas/s con 1 petición en vuelo; 0,275 páginas/s con 8 peticiones en vuelo en Arc Pro B70. Configuración del servidor: 2.048 bloques de caché KV, 8 secuencias, 512 tokens por lote, lote de tiles de visión de 8.
-- Nota: la GPU estaba compartida durante las mediciones (otros servicios ocupaban unos 20 GB de los 31 GB de la tarjeta) y la carga media de la máquina oscilaba entre 3 y 12.
+- VRAM estimada: el repositorio ocupa 5,0 GB en fp16; se requiere margen adicional para caché KV (2048 bloques configurados en las pruebas) y teselas de visión.
+- GPU verificada: Intel Arc Pro B70 (una GPU, `GPU.0`), con las tres partes en `execution_devices=GPU.0` e `inference_precision=f16`.
+- GPU recomendadas: GPUs Intel Arc; no hay datos de otras marcas para esta exportación OpenVINO.
+- Compatibilidad con GPU de consumo: no verificada en la información disponible.
+- Opciones de despliegue: OpenVINO Model Server con builds parcheadas (rama `granite-docling-v2-serving` de krickert/model_server más el fix de concurrencia openvinotoolkit/model_server#4872) y OpenVINO GenAI parcheado (rama `granite-docling-v2` de krickert/openvino.genai). Los builds estándar no están verificados.
+- Configuración del servidor en las mediciones: 2048 bloques de caché KV, 8 secuencias, 512 tokens por lote, lote de teselas de visión 8 (`GRANITE_DOCLING_TILE_BATCH`).
+- Throughput medido: 0,087 páginas/s con 1 petición en vuelo hasta 0,275 páginas/s con 8; latencia total de 80,1 s para 7 páginas en serie y 76,4 s para 21 páginas con 8 en vuelo.
+- Nota: la exportación requiere `--stream-scale 0.0078125`; sin él, en GPU fp16 el decodificador genera tokens basura. La comprobación en CPU (f32) no muestra el desbordamiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| pipestream-ai/granite-docling-v2-2b-openvino | 2B | no disponible | Apache 2.0 | OpenVINO IR fp16 | Requiere builds parcheados; verificado en Intel Arc Pro B70 |
-| ibm-granite/granite-docling-v2-2b | 2B | no disponible | Apache 2.0 | safetensors (modelo base) | Modelo original de IBM; referencia para la exportación |
-| Mismo modelo en CUDA (vLLM, sin MTP) | 2B | no disponible | Apache 2.0 | safetensors | Referencia de calidad y velocidad: 51,6 s para 7 páginas en RTX 4080 |
+| granite-docling-v2-2b-openvino (esta ficha) | 2B | no disponible | OpenVINO IR fp16 | Apache 2.0 | Requiere builds parcheadas; verificado en Intel Arc Pro B70 |
+| ibm-granite/granite-docling-v2-2b | 2B | no disponible | safetensors (original) | Apache 2.0 | Modelo base; referencia funcional de esta exportación |
+| Misma referencia en CUDA con vLLM | 2B | no disponible | no disponible | Apache 2.0 | Usada como referencia de calidad en las mediciones; sin MTP |
 
-No se dispone de información sobre otros modelos comparables de conversión de documentos en la documentación proporcionada.
+No se dispone de datos de otros modelos de conversión de documentos en la información proporcionada para ampliar la comparativa.
 
 ## Limitaciones y advertencias
 
-- Esta exportación no carga en versiones estándar de OpenVINO GenAI ni de OpenVINO Model Server: requiere builds parcheados localmente que el autor no ha publicado. Las versiones estándar no están verificadas.
-- El autor indica explícitamente que la sección "Not verified" de la model card está incompleta en la información disponible, por lo que pueden existir caveats adicionales no documentados aquí.
-- Diferencias de calidad respecto a la referencia CUDA: solo 4 de 7 páginas (12 de 21) tienen texto idéntico; se observaron errores de etiquetado de encabezados, artefactos en fórmulas en línea ("/lscript" en lugar de "l") y lecturas distintas de etiquetas de gráficos (18 frente a 29 elementos).
-- El desbordamiento fp16 del flujo residual exige el factor de escala de 1/128 en la exportación; sin él, el decodificador produce tokens basura en el plugin GPU. Una comprobación en CPU (f32) no revela el desbordamiento.
-- Riesgo de alucinación: no documentado en la información disponible, pero inherente a los modelos generativos de conversión de documentos.
-- Sesgos conocidos: no disponible.
-- Limitaciones de contexto o idioma: no disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la licencia del modelo base se hereda; conviene revisar los términos de ibm-granite/granite-docling-v2-2b.
-- Para producción: la falta de parches publicados y la ausencia de verificación en builds estándar hacen arriesgado desplegar esta exportación sin replicar el entorno del autor.
-- El rendimiento medido se obtuvo con la GPU compartida y carga del sistema elevada, por lo que las cifras pueden variar en un entorno dedicado.
+- No carga en builds estándar de OpenVINO GenAI ni de OpenVINO Model Server; requiere las ramas parcheadas indicadas, con commits concretos (`8018f04a` en GenAI y `6fbc1552a` en Model Server, más el PR #4872). Ninguna de las parcheadas está fusionada en upstream.
+- El elemento 7 del parche de GenAI (comprobación de colocación: todas las partes deben compilar en la GPU solicitada) no está en la rama de GenAI, solo en las mediciones originales.
+- Sin el escalado del flujo residual (`--stream-scale 0.0078125`), la inferencia en GPU fp16 produce tokens basura por desbordamiento del rango fp16.
+- Diferencias de texto plano frente a CUDA: etiquetado erróneo de un encabezado en una página judicial y artefacto "/lscript" en lugar de "l" en una página de fórmulas (similitud 0,9975).
+- Solo 4 de 7 páginas (12 de 21) tienen texto idéntico al de la referencia CUDA; las tablas y fórmulas sí coinciden al 100 %.
+- Sesgos conocidos: no disponibles en la información.
+- Riesgo de alucinación: no cuantificado en la información; aplicable el riesgo general de los modelos generativos de documentos.
+- Limitaciones de contexto e idioma: no disponibles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el despliegue depende de código parcheado no fusionado, lo que implica mantenimiento propio.
+- El modelo es la ruta única de 256 tokens de imagen por tesela; no hay enrutador de densidad para la variante de 2B.
+- Las mediciones proceden de un único hardware (Intel Arc Pro B70) y de un conjunto de 21 páginas; la extrapolación a otros entornos no está verificada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/pipestream-ai/granite-docling-v2-2b-openvino
 - Modelo base: https://huggingface.co/ibm-granite/granite-docling-v2-2b
-- OpenVINO GenAI (commit base 9731050): no disponible como enlace directo en la información proporcionada
-- OpenVINO Model Server (commit base d31591d): no disponible como enlace directo en la información proporcionada
+- OpenVINO GenAI parcheado (rama `granite-docling-v2`): https://github.com/krickert/openvino.genai/tree/granite-docling-v2
+- OpenVINO Model Server parcheado (rama `granite-docling-v2-serving`): https://github.com/krickert/model_server/tree/granite-docling-v2-serving
+- Fix de concurrencia en Model Server: https://github.com/openvinotoolkit/model_server/pull/4872

@@ -2,49 +2,53 @@
 
 ## Resumen
 
-Lythri-Gala-7B-i1-GGUF es una cuantizacion en formato GGUF del modelo Lythri-Gala-7B, publicada por el usuario mradermacher. El modelo base es un transformer de 7.463.013.674 parametros (aproximadamente 7,46 mil millones) orientado a uso conversacional, segun las etiquetas del repositorio. Esta publicacion no aporta el modelo original, sino un conjunto de pesos cuantizados generados con la herramienta de cuantizacion de llama.cpp a partir de los pesos en formato Hugging Face del modelo original.
+Lythri-Gala-7B-i1-GGUF es la distribucion en formato GGUF del modelo Lythri-Gala-7B, un modelo de lenguaje de 7.463.013.674 parametros (aproximadamente 7,46 mil millones) desarrollado por Lythri y cuantizado por mradermacher. El modelo base esta orientado a tareas de soporte emocional, compania conversacional, escritura creativa y conversacion general, con un enfasis claro en el despliegue en dispositivo (on-device) segun las etiquetas declaradas por el autor.
 
-La relevancia de esta ficha es practica: permite ejecutar un modelo de 7B en hardware de consumo mediante cuantizaciones de 1 a 6 bits, con la tecnica de imatrix (importance matrix) para preservar calidad en las cuantizaciones mas agresivas. El repositorio incluye un amplio abanico de variantes, desde IQ1_S hasta Q6_K, lo que facilita ajustar el equilibrio entre calidad y memoria.
+La relevancia de esta publicacion radica en que mradermacher ofrece una bateria completa de cuantizaciones con calibracion imatrix (desde IQ1_S de 3,4 GB hasta Q6_K de 6,3 GB), lo que permite ejecutar un modelo de 7B en hardware de consumo con requisitos de VRAM muy reducidos. La licencia Apache 2.0 facilita su uso comercial sin restricciones adicionales, y el formato GGUF lo hace compatible con el ecosistema llama.cpp, Ollama y otros runners locales.
 
-La informacion disponible sobre el modelo base es muy limitada: no se han publicado datos sobre arquitectura interna, datos de entrenamiento, licencia, idiomas ni benchmarks. Esta ficha refleja esa escasez de forma explicita y se centra en lo que si se puede verificar: el tamano de parametros, el formato de pesos y las opciones de cuantizacion.
+No obstante, la informacion disponible es limitada: la model card del cuantizador no detalla arquitectura, datos de entrenamiento, longitud de contexto ni resultados de benchmarks. Los datos tecnicos que se presentan a continuacion proceden del repositorio y de las etiquetas declaradas, y se marcan como "no disponible" aquellos campos que no constan.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalle no disponible) |
+| Arquitectura | no disponible (modelo base transformer, no confirmado en la informacion) |
 | Parametros totales | 7.463.013.674 |
-| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, IQ4_NL (small) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones generadas desde pesos HF del modelo base) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, Q2_K_S, Q2_K, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (todas con calibracion imatrix) |
+| Idiomas soportados | ingles (segun el campo language de la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (tambien existe repositorio de cuantizaciones estaticas) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura interna del modelo base Lythri-Gala-7B mas alla del recuento de parametros (7.463.013.674), que corresponde a un transformer denso de escala 7B. No se dispone de datos sobre numero de capas, dimension del modelo, cabezas de atencion, tipo de atencion ni funcion de activacion.
+No se dispone de informacion sobre la arquitectura interna del modelo base Lythri-Gala-7B en la documentacion proporcionada. El nombre y el recuento de parametros (7,46 mil millones) son coherentes con un transformer denso de escala 7B, pero no se confirma explicitamente. Tampoco constan datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
 
-Tampoco se han publicado datos sobre el corpus de entrenamiento, el numero de tokens utilizados, la composicion del dataset ni si hubo fases de ajuste fino supervisado, RLHF o DPO. La unica informacion tecnica verificable es la relativa a la cuantizacion: las variantes se generaron con la herramienta de llama.cpp usando cuantizaciones ponderadas con imatrix (importance matrix), lo que mejora la retencion de calidad en los niveles bajos de bits. El repositorio indica `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que confirma que los pesos de origen estaban en formato Hugging Face y se convirtieron a GGUF.
+La innovacion tecnica destacable de esta publicacion es el proceso de cuantizacion: mradermacher ha generado cuantizaciones con calibracion imatrix (etiquetadas i1), un metodo que utiliza una matriz de importancia calculada sobre un corpus representativo para reducir la perdida de calidad en cuantizaciones agresivas. El repositorio incluye el propio fichero imatrix (0,1 GB) para que otros usuarios puedan generar sus propias cuantizaciones. Ademas, se indica que el modelo base es un modelo de vision, por lo que los ficheros mmproj (proyector multimodal) se alojan en el repositorio de cuantizaciones estaticas.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta `conversational` del repositorio indica que el modelo esta orientado a dialogos multi-turno.
-- Razonamiento y respuesta a instrucciones: presumiblemente soportado por el ajuste conversacional, aunque no hay documentacion que lo confirme.
-- Generacion de codigo y matematicas: no disponible en la informacion proporcionada.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto conversacional orientada a soporte emocional y compania.
+- Escritura creativa (etiqueta creative-writing en la model card).
+- Conversacion multi-turno en ingles.
+- Capacidad de vision declarada por el cuantizador (modelo base descrito como vision model, con ficheros mmproj en el repositorio estatico).
+- Despliegue en dispositivo (on-device) gracias a las cuantizaciones de bajo tamano.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible en los tags).
+- Soporte de tool calling / function calling: no disponible en la informacion.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion.
+- Capacidades multilingues: solo consta ingles.
+- Modo thinking, audio u otras capacidades especiales: no disponible en la informacion.
 
 ## Casos de uso
 
-- Prototipado de asistentes conversacionales en local: la variante Q4_K_M (en torno a 4,4 GB) permite desplegar un chatbot de 7B en un portatil con GPU de 8 GB, usando llama.cpp u Ollama, sin depender de servicios en la nube.
-- Evaluacion rapida de modelos en investigacion: las multiples cuantizaciones (de IQ1_S a Q6_K) permiten estudiar la degradacion de calidad segun el nivel de bits en un mismo modelo base.
-- Despliegue en entornos con memoria limitada: las variantes IQ2 e IQ3 reducen el modelo por debajo de 3 GB, lo que posibilita su ejecucion en dispositivos de borde o en CPU.
-- Generacion de texto offline en aplicaciones de escritorio: al ser GGUF, se integra con llama.cpp y permite inferencia sin conexion en herramientas de escritorio.
-- Fines educativos y de experimentacion: util para estudiar el efecto de la cuantizacion con imatrix frente a cuantizaciones estandar.
-- Base para ajuste fino posterior: los pesos del modelo original en formato HF (no incluidos en este repo) podrian servir de punto de partida para tareas especificas, aunque la licencia no esta clara.
+- Asistente de compania en aplicaciones de bienestar emocional: el modelo esta etiquetado explicitamente para emotional-support y companion, por lo que puede gestionar conversaciones de acompanamiento en ingles con un tono empatico, desplegado localmente para preservar la privacidad del usuario.
+- Chatbot local en dispositivos de consumo: con cuantizaciones desde 3,4 GB (IQ1_S) hasta 5,4 GB (Q4_K_M), el modelo cabe en GPUs de gama media y en equipos con 8-16 GB de RAM, lo que permite integraciones de escritorio sin conexion.
+- Generacion creativa de ficcion y narrativa: la etiqueta creative-writing sugiere uso para redaccion de relatos, dialogos y contenido narrativo; la cuantizacion Q5_K_M o Q6_K preserva mejor la calidad creativa.
+- Prototipado rapido de asistentes conversacionales: al estar en GGUF y ser compatible con llama.cpp y Ollama, permite levantar un servidor de inferencia local en minutos para pruebas de concepto de UX conversacional.
+- Investigacion sobre modelos pequenos alineados a empatia: util para estudiar el comportamiento de modelos de 7B en dominios afectivos, con la ventaja de una licencia Apache 2.0 que no restringe la publicacion de resultados.
+- Procesamiento multimodal ligero (si se confirma la vision): usando el fichero mmproj del repositorio estatico, se podria describir imagenes o responder preguntas visuales en local, aunque esta capacidad no esta documentada en detalle.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse on-device, es apto para aplicaciones donde los datos conversacionales no deben salir del dispositivo.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +56,50 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun cuantizacion): IQ1_S en torno a 2 GB; IQ2_M en torno a 2,5-3 GB; Q3_K_M en torno a 3,5 GB; Q4_K_M en torno a 4,4 GB; Q5_K_M en torno a 5,3 GB; Q6_K en torno a 6,2 GB; pesos sin cuantizar (FP16) en torno a 15 GB.
-- GPU recomendadas: para Q4_K_M basta una RTX 3060 de 12 GB o una RTX 4060 Ti de 16 GB; para Q6_K se recomienda una RTX 4090 de 24 GB o una A100 de 40 GB si se busca maxima calidad.
-- Cabe en GPU de consumo: si, en la mayoria de cuantizaciones; las variantes IQ2 e IQ3 caben incluso en GPUs de 4-6 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa.
-- Latencia y throughput: no disponibles; dependeran del hardware y de la cuantizacion elegida.
+- VRAM estimada para inferencia (el tamano del fichero GGUF es una aproximacion del uso de memoria, mas overhead de contexto):
+  - IQ1_S: 3,4 GB
+  - IQ2_M: 3,9 GB
+  - IQ3_M: 4,8 GB
+  - Q4_K_M: 5,4 GB
+  - Q5_K_M: 5,8 GB
+  - Q6_K: 6,3 GB
+- GPU recomendadas: no consta una recomendacion oficial. Por tamano, una RTX 3060 de 12 GB o superior puede alojar comodamente las cuantizaciones Q4 y Q5; una RTX 4090 permite ejecutar Q6_K con contexto amplio; A100 y H100 no son necesarias para este tamano.
+- Cabe en GPU de consumo: si, en tarjetas con 6-8 GB de VRAM para cuantizaciones bajas (IQ2, IQ3) y 8-12 GB para Q4/Q5.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runner compatible con GGUF; el modelo base usa transformers, por lo que tambien se puede servir en formato original con vLLM o TGI si se dispone de los pesos sin cuantizar.
+- Latencia y throughput estimados: no disponibles en la informacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Lythri-Gala-7B-i1-GGUF | 7,46B | no disponible | no disponible | GGUF | Hugging Face |
-| Mistral-7B-Instruct (GGUF) | 7,24B | 8K-32K segun version | Apache 2.0 | GGUF, safetensors | Hugging Face |
-| Llama-3.1-8B-Instruct (GGUF) | 8,03B | 128K | Llama 3.1 Community | GGUF, safetensors | Hugging Face |
-| Qwen2.5-7B-Instruct (GGUF) | 7,62B | 32K-128K | Apache 2.0 | GGUF, safetensors | Hugging Face |
+No se dispone de datos de rendimiento del modelo base, por lo que la comparativa se limita a caracteristicas estructurales.
 
-La comparativa se limita a parametros y disponibilidad, ya que no hay datos de rendimiento del modelo Lythri-Gala-7B. Los tres modelos alternativos cuentan con licencias y documentacion publicas, mientras que para Lythri-Gala-7B no se ha publicado esa informacion.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Lythri-Gala-7B (esta ficha) | 7,46B | no disponible | Apache 2.0 | GGUF, safetensors | Orientado a soporte emocional y escritura creativa |
+| Mistral-7B (referencia de escala) | 7,24B | 8K-32K segun version | Apache 2.0 | safetensors, GGUF | Modelo generalista ampliamente cuantizado |
+| Llama 3.1 8B | 8,03B | 128K | Llama 3.1 Community License | safetensors, GGUF | Mayor contexto y ecosistema, licencia con restricciones |
+| Qwen2.5 7B | 7,62B | 128K | Apache 2.0 | safetensors, GGUF | Fuerte en codigo y multilingue |
+
+La comparacion de rendimiento real no es posible sin benchmarks publicados del modelo base.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card detallada, licencia, idiomas ni benchmarks, lo que impide evaluar su idoneidad para produccion.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; conviene contactar con el autor del modelo base antes de usarlo en productos.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje de este tamano; no hay evaluaciones publicadas que lo cuantifiquen.
-- Sesgos conocidos: no documentados; al desconocerse el dataset de entrenamiento, no se pueden anticipar sesgos de genero, idioma o cultura.
-- Contexto e idiomas desconocidos: no se puede garantizar el soporte de castellano ni de conversaciones largas.
-- Cuantizaciones agresivas: las variantes IQ1 e IQ2 pueden degradar notablemente la coherencia y la calidad del texto; se recomienda Q4_K_M o superior para uso real.
-- Repositorio con 0 descargas y 0 likes: sin validacion por parte de la comunidad, lo que anade incertidumbre sobre la calidad de la conversion.
+- No se han publicado datos de benchmarks, lo que impide validar su calidad frente a alternativas de la misma escala.
+- La model card no documenta sesgos conocidos; al ser un modelo afinado para soporte emocional, existe riesgo de respuestas excesivamente complacientes o de reforzar sesgos afectivos en conversaciones sensibles.
+- Riesgo de alucinacion inherente a los modelos de 7B; no se han publicado evaluaciones de fidelidad factual.
+- El unico idioma declarado es el ingles; el rendimiento en castellano no esta verificado y podria degradarse.
+- La longitud de contexto no esta documentada, lo que dificulta planificar aplicaciones con ventanas largas.
+- La capacidad de vision se menciona de forma indirecta (aviso del cuantizador), pero no hay documentacion tecnica que la respalde.
+- Las cuantizaciones por debajo de IQ3 pierden calidad de forma notable segun las propias notas del autor (por ejemplo, Q2_K_S marcado como "very low quality"); para produccion se recomienda Q4_K_M o superior.
+- La licencia Apache 2.0 permite uso comercial, pero el autor del modelo base no ofrece garantias ni soporte.
+- El repositorio pesa 111 GB en total por incluir todas las variantes; conviene descargar solo el fichero necesario.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Lythri-Gala-7B-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Lythri-Gala-7B-i1-GGUF
 - Modelo base: https://huggingface.co/Lythri/Lythri-Gala-7B
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Lythri-Gala-7B-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Lythri-Gala-7B-i1-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- DOI asociado: https://doi.org/10.5281/zenodo.23179311

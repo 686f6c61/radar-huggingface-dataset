@@ -2,91 +2,101 @@
 
 ## Resumen
 
-`korean-ppocrv6-tiny-rec` es un modelo de reconocimiento de texto (OCR de línea, no de detección) especializado en coreano, desarrollado por Beeam9 a partir del checkpoint oficial `PaddlePaddle/PP-OCRv6_tiny_rec`. Resuelve un problema concreto: los checkpoints oficiales de PP-OCRv6 no incluyen pesos para hangul, y el ajuste fino directo sobre coreano impreso provoca un olvido severo de los símbolos no coreanos (la tasa de error en símbolos D6 se dispara hasta el 33-35 %). El autor aborda esto con una mezcla anti-olvido que combina datos sintéticos y texto mixto.
+korean-ppocrv6-tiny-rec es un modelo de reconocimiento de texto (OCR) para coreano, desarrollado por el usuario Beeam9 a partir del checkpoint oficial PaddlePaddle/PP-OCRv6_tiny_rec. Su funcion es leer lineas de texto coreano ya recortadas (crops) procedentes de un detector de texto, devolviendo la transcripcion en hangul, latin, digitos y signos de puntuacion. El modelo pesa tan solo 6,05 MB y esta pensado para inferencia en CPU, lo que lo hace adecuado para entornos con recursos limitados.
 
-El modelo es un reconocedor ultraligero de 6,05 MB basado en la arquitectura `PPLCNetV4-tiny`, con un diccionario de 11.946 caracteres que cubre las 11.172 sílabas hangul modernas, además de inglés, dígitos y puntuación. Según la model card, es 3,6 veces más rápido que PP-OCRv5 en CPU, lo que lo hace adecuado para despliegues en dispositivos con recursos limitados o en pipelines de OCR a gran escala.
+La relevancia de este modelo radica en que los checkpoints oficiales de PP-OCRv6 no incluyen pesos para hangul, y el ajuste fino ingenuo sobre coreano impreso provoca un olvido severo de los caracteres no hangul (el error de simbolos llega al 33-35 %). El autor resuelve esto mediante una mezcla sintetica del 15 % que combina frases de Wikipedia coreana y plantillas de texto mixto, logrando eliminar practicamente el olvido de simbolos.
 
-La relevancia actual radica en que demuestra que es posible obtener un OCR coreano competitivo en un tamaño de 6 MB, con un CER global del 1,32 % y un 86,0 % de líneas exactas en el conjunto de test sellado, superando al oficial PP-OCRv5 mobile en aproximadamente 1,8 veces menos error. Existe un hermano de mayor precisión (`korean-ppocrv6-small-rec`, 17,80 MB, CER del 1,192 %).
+Se distribuye en formato ONNX (opset 17) con FP32, acompanado de un diccionario de 11.946 caracteres (ppocrv5_korean_dict.txt) y un script de inferencia. La arquitectura subyacente es PPLCNetV4-tiny, un backbone convolutional ligero propio de la familia PP-OCR, con cabeza de reconocimiento CTC. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | PPLCNetV4-tiny (backbone de PP-OCRv6_tiny_rec), cabeza de reconocimiento CTC |
-| Parametros totales | no disponible (pesos de 6,05 MB en formato de inferencia) |
+| Arquitectura | PPLCNetV4-tiny (backbone convolucional ligero) con cabeza de reconocimiento CTC, familia PP-OCRv6 |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de reconocimiento de línea, no autoregresivo) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | coreano (hangul), ingles, digitos y puntuacion |
+| Longitud de contexto | no aplica (modelo de vision, entrada por linea de imagen) |
+| Tipos de cuantizacion | FP32 (unico formato publicado en el repositorio) |
+| Idiomas soportados | coreano (ko), ingles (en), digitos y signos de puntuacion |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Paddle Inference (`inference.pdiparams`, export oficial `rep()`); SHA-256 `facee12f7074267521ea3415f507b3cf44d5e34f39302c0d9bffbdc369f6b21e` |
+| Formato de pesos | ONNX (opset 17); exportacion Paddle verificada (inference.pdiparams) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del checkpoint oficial `PP-OCRv6_tiny_rec` con backbone `PPLCNetV4-tiny` y sustituye la cabeza de clasificación por un diccionario coreano de 11.946 caracteres (`ppocrv5_korean_dict.txt`). El entrenamiento se organiza en etapas controladas sobre un conjunto de validación bloqueado de 9.109 líneas con siete hashes verificados y sin fuga de datos. La etapa 0 (trasplante de cabeza, sin exposiciones) parte de un CER macro del 76,99 %; la etapa 1 (500k exposiciones solo con AI-Hub 81, "Mix A") baja al 3,308 % pero dispara el error de símbolos D6 al 34,96 %. La etapa 2 introduce la mezcla `B′` (15 % sintético: 10 % frases de Wikipedia coreana y 5 % plantillas de texto mixto), que reduce el CER macro al 1,998 % y elimina prácticamente el olvido de símbolos (D6 al 1,000 %).
+El modelo parte del checkpoint PaddlePaddle/PP-OCRv6_tiny_rec y emplea el backbone PPLCNetV4-tiny, una red convolucional disenada para OCR de bajo coste computacional. La cabeza de reconocimiento usa decodificacion CTC sobre un diccionario de 11.946 caracteres que cubre las 11.172 silabas hangul modernas, latin, digitos y puntuacion. El proceso de adaptacion al coreano se realizo en etapas controladas sobre un conjunto de validacion bloqueado de 9.109 lineas, sin fuga de datos entre particiones (verificado con 7 hashes).
 
-La etapa 3 final escala a 1,5 millones de exposiciones (100.000 imágenes × 15 épocas, mejor checkpoint en 1,3 millones) con BatchNorm congelado, warmup de 50k pasos en la cabeza y decaimiento coseno. Este escalado desbloquea las 11.172 sílabas hangul: el error D3 cae del 55,75 % al 21,25 % (79,0 % de precisión en sílabas comunes y 78,5 % en raras). El export oficial `rep()` se verificó con 500/500 coincidencias exactas.
+La receta final (v1.0) consistio en un pool de 100.000 imagenes con una mezcla B' del 15 % (10 % frases de Wikipedia coreana y 5 % plantillas de texto mixto), entrenado durante 15 epocas (1.500.000 exposiciones, mejor checkpoint en 1.300.000), con BatchNorm congelado, un calentamiento de cabeza de 50.000 pasos y decaimiento coseno. La exportacion oficial rep() se verifico con una coincidencia exacta de 500/500. El autor documenta que la mezcla B' redujo el CER macro de validacion en 1,164 puntos porcentuales y elimino el olvido de simbolos (de 33,42 % a 0,000 % en el modelo small hermano).
 
 ## Capacidades
 
-- Reconocimiento de texto de línea (OCR rec) para coreano moderno: las 11.172 sílabas hangul.
-- Reconocimiento de inglés, dígitos y puntuación en el mismo diccionario.
-- Manejo de texto mixto coreano-inglés (D6) con un error del 0,686 % en test.
-- Buen rendimiento en escenas reales (D4): CER del 8,08 % en el conjunto de test.
-- Rendimiento destacado en frases generales (D5): CER del 0,19 %.
-- Inferencia ultraligera (6,05 MB) y 3,6 veces más rápida que PP-OCRv5 en CPU.
-- No soporta tool calling, agentes, visión general, audio ni modo de razonamiento; es exclusivamente un reconocedor de texto.
+- Reconocimiento de texto impreso en coreano: cubre las 11.172 silabas hangul modernas, incluidas silabas raras (exactitud del 78,5 % en silabas raras segun la tabla de progresion).
+- Reconocimiento de caracteres latinos, digitos y signos de puntuacion, con olvido de simbolos practicamente nulo (1,3 % de error de simbolos en la version tiny).
+- Entrada de imagen de una sola linea (crop) y salida de transcripcion de texto mediante decodificacion CTC.
+- Inferencia en CPU con latencia p50 de 2,91 ms y p95 de 11,23 ms por linea (ONNX Runtime, AMD Ryzen 7 7800X3D, FP32, batch 1, 2 hilos).
+- Compatibilidad verificada entre Paddle Inference y ONNX Runtime: 880/880 transcripciones identicas (100 %).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni otras capacidades de modelos generativos: es un modelo discriminativo de OCR.
+- Capacidad multilingue limitada a coreano e ingles (mas digitos y simbolos), segun los metadatos del modelo.
 
 ## Casos de uso
 
-- Digitalización de documentos coreanos: extracción de texto de facturas, formularios y contratos escaneados, donde el CER del 1,78 % en frases impresas (D2) y el 86,0 % de líneas exactas permiten automatizar la captura sin revisión manual en la mayoría de líneas.
-- OCR en dispositivos móviles y edge: con 6,05 MB y 3,6 veces más velocidad que PP-OCRv5 en CPU, cabe en aplicaciones Android o iOS que necesiten reconocer carteles o menús coreanos sin conexión.
-- Procesamiento por lotes a gran escala: el reducido coste computacional permite procesar millones de imágenes en pipelines de extracción de datos sin GPU dedicada.
-- Lectura de carteles y señales en escenas reales: el CER del 6,24 % en rótulos de calle (D4) lo hace útil para traducción aumentada o accesibilidad en entornos urbanos coreanos.
-- Preprocesado para búsqueda y indexación: convertir imágenes de archivos coreanos en texto indexable para motores de búsqueda internos o sistemas RAG.
-- Análisis de texto mixto coreano-inglés: el error del 0,686 % en D6 permite procesar documentos bilingües (manuales técnicos, etiquetas de producto) sin separar por idioma.
-- Integración en pipelines PaddleOCR: al usar el formato de inferencia oficial, se puede combinar con el detector de PP-OCRv6 para construir un sistema OCR completo de dos etapas.
+- Digitalizacion de documentos coreanos: el modelo lee lineas recortadas por un detector previo, por lo que encaja en pipelines de OCR de facturas, contratos o formularios coreanos con un coste de computo minimo en CPU.
+- Procesamiento de recibos y tickets: el autor valido el modelo sobre 256 recortes de recibos, lo que respalda su uso en extraccion de importes, fechas y conceptos en comercio electronico o contabilidad automatizada.
+- OCR en dispositivos de borde: con 6,05 MB y latencia p50 inferior a 3 ms en CPU, puede ejecutarse en mini-PC, Raspberry Pi o contenedores sin GPU para digitalizar carteles, etiquetas o menus.
+- Indexacion y busqueda de texto en imagenes: integrado en un pipeline de deteccion + reconocimiento, permite extraer texto de capturas de pantalla o fotos de documentos coreanos para alimentar motores de busqueda internos.
+- Accesibilidad: conversion de texto en imagenes (capturas, fotos de libros) a texto legible por lectores de pantalla para usuarios coreanos, con un consumo de recursos despreciable.
+- Preprocesamiento para LLM: como etapa previa a un modelo de lenguaje, el OCR extrae el texto de documentos escaneados en coreano para su posterior analisis, resumen o traduccion.
+- Automatizacion de archivo documental: clasificacion y etiquetado masivo de imagenes escaneadas en coreano en servidores sin GPU, aprovechando la compatibilidad con ONNX Runtime.
 
 ## Benchmarks y rendimiento
 
-Resultados en el conjunto de test sellado de 9.102 líneas no vistas (CER macro = media no ponderada de D1, D2, D4, D5, D6):
+| Metrica | Resultado |
+|---|---|
+| CER macro en validacion (9.102 lineas, 5 areas) | 2,556 % |
+| CER silabas hangul (D3, 11.172 silabas) | 21,25 % (exactitud comun 79,0 % / rara 78,5 %) |
+| Error de simbolos (D6) | 1,300 % |
+| Coincidencia exacta Paddle vs ONNX | 880/880 (100 %) |
+| Latencia CPU p50 por linea | 2,91 ms |
+| Latencia CPU p95 por linea | 11,23 ms |
+| Latencia CPU p50 por crop (4 hilos) | 3,91 ms frente a 14,28 ms del PP-OCRv5 mobile oficial coreano |
 
-| Modelo | CER macro ↓ | CER global ↓ / EM linea ↑ | D1 palabra impresa | D2 frase impresa | D3 11.172 silabas (comun / rara) | D4 escena real | D5 frase general | D6 texto mixto |
-|---|---|---|---|---|---|---|---|---|
-| PP-OCRv6-tiny Init | 78,167 % | 71,43 % / 5,3 % | 102,24 % | 93,53 % | 101,10 % | 65,19 % | 91,93 % | 37,946 % |
-| PP-OCRv5 oficial coreano (13,34 MB) | 4,655 % | 5,41 % / 52,7 % | 3,94 % | 2,81 % | 73,55 % (53,2 / 0,0 %) | 7,74 % | 2,79 % | 6,005 % |
-| korean-ppocrv6-small-rec (17,80 MB) | 1,192 % | 0,54 % / 94,2 % | 1,02 % | 0,30 % | 10,40 % (92,6 / 86,6 %) | 4,51 % | 0,11 % | 0,018 % |
-| **korean-ppocrv6-tiny-rec (6,05 MB)** | **2,556 %** | **1,32 % / 86,0 %** | **2,05 %** | **1,78 %** | **22,60 % (80,8 / 74,0 %)** | 8,08 % | **0,19 %** | **0,686 %** |
+Comparativa interna de etapas de entrenamiento (modelo tiny):
 
-Intervalos de confianza bootstrap agrupados al 95 % (2.000 réplicas): la diferencia frente a PP-OCRv5 oficial es de -2,100 puntos porcentuales [-2,715, -1,543] para el tiny, es decir, aproximadamente 1,8 veces menos error.
+| Etapa | CER macro validacion | CER D3 silabas | Error D6 simbolos |
+|---|---|---|---|
+| PP-OCRv5_mobile_rec oficial (referencia) | 3,625 % | 73,75 % | 0,720 % |
+| Inicializacion PP-OCRv6 tiny (0 exposiciones) | 76,99 % | 102,2 % | 0,16 % |
+| 500k exposiciones, solo AI-Hub (Mix A) | 3,308 % | 44,60 % | 34,96 % (olvido) |
+| 500k exposiciones, mezcla B' 15 % | 1,998 % | 55,75 % | 1,000 % |
+| v1.0 final, 1,5M exposiciones (mezcla B' 15 %) | 1,918 % | 21,25 % | 1,300 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB para inferencia; los pesos de 6,05 MB permiten ejecución en CPU sin GPU.
-- GPU recomendadas: no requiere GPU; cualquier GPU consumer (GTX 1050, RTX 3060, RTX 4090) sobra para lotes grandes. En servidor, A100 o H100 solo tienen sentido para paralelizar grandes volúmenes.
-- Cabe en cualquier GPU consumer e incluso en dispositivos embebidos (Raspberry Pi, móviles) gracias al tamaño de 6 MB.
-- Opciones de despliegue: Paddle Inference (formato nativo), PaddleOCR (pipeline completo con detector + reconocedor). No se ha publicado soporte GGUF ni ONNX en la información disponible.
-- Latencia y throughput: la model card indica 3,6 veces más rápido que PP-OCRv5 en CPU; no se especifican valores absolutos de latencia o imágenes por segundo.
+- VRAM: no requiere GPU; el modelo esta pensado para CPU. En GPU, el peso FP32 de 6,05 MB ocupa una fraccion minima de memoria, pero no se han publicado mediciones en GPU.
+- GPU recomendadas: no aplica; cualquier GPU moderna puede ejecutarlo, pero el caso de uso optimo es CPU.
+- GPU de consumo: cabe en cualquier GPU de consumo (incluso integradas), aunque no es el escenario medido.
+- Despliegue: ONNX Runtime 1.23.2 (verificado), Paddle Inference 3.2.2 (verificado), con scripts de inferencia incluidos en el repositorio. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: p50 de 2,91 ms y p95 de 11,23 ms por linea en un AMD Ryzen 7 7800X3D con 2 hilos internos, FP32 y batch 1; 3,91 ms por crop con 4 hilos. No se publica throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Idiomas | CER macro (test) | Licencia | Disponibilidad |
+| Modelo | Parametros / tamano | CER macro validacion | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| korean-ppocrv6-tiny-rec | 6,05 MB | ko, en | 2,556 % | Apache 2.0 | Hugging Face |
-| korean-ppocrv6-small-rec | 17,80 MB | ko, en | 1,192 % | Apache 2.0 | Hugging Face |
-| PP-OCRv5 mobile rec oficial | 13,34 MB | ko, en | 4,655 % | Apache 2.0 (PaddleOCR) | PaddleOCR / Hugging Face |
-| PP-OCRv6-tiny rec oficial | no disponible | sin coreano | 78,167 % (sin ajuste) | Apache 2.0 | PaddleOCR |
+| korean-ppocrv6-tiny-rec (este modelo) | 6,05 MB | 2,556 % | ko, en | Apache 2.0 | Hugging Face (19 descargas) |
+| korean-ppocrv6-small-rec (hermano) | 17,80 MB | 1,192 % (test CER) | ko, en | Apache 2.0 (presumible) | Hugging Face |
+| PP-OCRv5_mobile_rec oficial coreano | 13,34 MB | 3,625 % | ko, en | licencia PaddleOCR | PaddlePaddle |
+
+El modelo tiny sacrifica precision en silabas raras (78,5 % frente a 93,4 % del small) a cambio de un peso tres veces menor y una latencia inferior, por lo que la eleccion entre ambos depende del presupuesto de computo y del requisito de exactitud sobre hangul poco frecuente.
 
 ## Limitaciones y advertencias
 
-- El modelo es un reconocedor de línea: requiere un detector de texto previo (por ejemplo, el detector de PP-OCRv6) para procesar imágenes completas.
-- La cobertura de sílabas raras hangul es del 74,0 %, por debajo del 86,6 % del modelo small; textos con vocabulario poco frecuente pueden degradarse.
-- El rendimiento en escenas reales (D4, CER del 8,08 %) es el punto más débil y está por detrás del modelo small (4,51 %).
-- Riesgo de alucinación inherente a los modelos CTC de OCR: pueden producir caracteres plausibles en regiones borrosas o de bajo contraste.
-- No se han documentado sesgos específicos más allá de los derivados de los datos de entrenamiento (AI-Hub 81, Wikipedia coreana y plantillas sintéticas).
-- Solo soporta coreano e inglés; otros idiomas no están cubiertos por el diccionario.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones de los datos de entrenamiento originales (AI-Hub) si se redistribuye el modelo.
-- No se ha publicado información sobre cuantización ni formatos alternativos (GGUF, ONNX), lo que limita su uso fuera del ecosistema Paddle.
+- El modelo solo reconoce lineas ya recortadas; requiere un detector de texto previo (por ejemplo, el detector de PP-OCR) para funcionar sobre imagenes completas.
+- La exactitud sobre silabas hangul raras es limitada (78,5 % en la version tiny), lo que puede afectar a textos con vocabulario poco comun, nombres propios o terminologia tecnica.
+- El CER macro de 2,556 % incluye errores del propio conjunto de referencia; no es una medida de exactitud absoluta sobre texto limpio.
+- Riesgo de confusion en caracteres visualmente similares del hangul y en la puntuacion, aunque el olvido de simbolos es bajo (1,3 %).
+- Solo soporta coreano e ingles; no debe usarse para otros alfabetos sin reentrenamiento.
+- No se han publicado datos sobre sesgos; al ser un modelo de OCR, el riesgo principal es la disparidad de exactitud entre estilos de fuente y calidades de imagen.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base PP-OCRv6_tiny_rec procede de PaddlePaddle y conviene verificar las condiciones de la familia PP-OCR para usos derivados.
+- El repositorio tiene muy pocas descargas (19) y ninguna validacion externa independiente; la unica verificacion disponible es la del propio autor.
 
 ## Enlaces
 

@@ -2,94 +2,113 @@
 
 ## Resumen
 
-GAM-RoboTwin es el paquete de pesos y artefactos de evaluacion del modelo GAM (Grounded Action Model), desarrollado por el autor gehaozhang y publicado en Hugging Face. GAM aborda la manipulacion robotica bimanual condicionada por lenguaje: un detector 3D de vocabulario abierto (WildDet3D) localiza los objetos nombrados en la instruccion y los convierte en cajas 3D, nubes de puntos y tokens de imagen; despues, un transformer de flow-matching predice trozos de accion (action chunks) para el robot. Este repositorio concreto contiene todo lo necesario para ejecutar GAM sobre el benchmark RoboTwin 2.0: el detector ajustado a RoboTwin, un experto de accion por tarea y la cache de entrenamiento precomputada de cada tarea.
+GAM-RoboTwin es un conjunto de pesos para robótica manipulativa bimanual publicado por el investigador GehaoZhang (repositorio `gehaozhang/gam-robotwin` en Hugging Face). Implementa el modelo GAM (Grounded Action Model), una política de imitación que fundamenta los objetos nombrados en la instrucción mediante un detector 3D de vocabulario abierto (WildDet3D), convierte cada objeto en una caja 3D, una nube de puntos y un conjunto reducido de tokens de imagen, y predice secuencias de acciones (action chunks) con un transformer de flow matching. El repositorio contiene el detector ajustado para RoboTwin y un "action expert" independiente para cada una de las 50 tareas del benchmark RoboTwin 2.0.
 
-La relevancia del lanzamiento esta en el enfoque monocular: el detector trabaja unicamente con RGB (profundidad cero), la geometria del objeto procede de su caja 3D predicha y la nube de puntos se reproyecta desde la profundidad estimada por el propio modelo. No se utiliza profundidad ni estado de objeto del simulador ni en entrenamiento ni en evaluacion, y cada objeto se ancla desde su nombre en cada fotograma (grounding de texto). Esto reduce la dependencia de sensores privilegiados y acerca el pipeline a un montaje real.
+El modelo resuelve el problema de conectar instrucciones en lenguaje natural con la geometría 3D de la escena para generar acciones motrices, sin depender de mapas de profundidad del simulador ni del estado interno de los objetos: la configuración es monococular y el detector solo ve RGB. Es relevante porque demuestra que el grounding 3D explícito, aprendido de forma abierta, puede servir como base para políticas robóticas generalistas, y porque publica resultados por tarea en escenas limpias y aleatorizadas.
 
-El repositorio ocupa 45,6 GB e incluye el detector `wilddet3d_robotwin.pt` (4,7 GB) y siete expertos de accion `gam_policy_<task>.pt` (1,2 GB cada uno, pesos EMA). No se publican en la informacion disponible el numero de parametros, la longitud de contexto ni resultados numericos de benchmarks. Las tareas cubiertas son `grab_roller`, `click_bell`, `beat_block_hammer`, `place_can_basket`, `stack_bowls_two`, `handover_block` y `shake_bottle`.
+La ficha se basa únicamente en la información de la model card y los metadatos del repositorio. No se dispone de detalles sobre el número de parámetros, la longitud de contexto ni los datos de entrenamiento más allá de lo indicado.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Dos componentes: detector 3D de vocabulario abierto con backbone SAM3 (WildDet3D) + experto de accion con transformer de flow-matching |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea un modelo MoE) |
-| Longitud de contexto | no disponible (no es un LLM; los chunks de accion son de 50 pasos, de los que se ejecutan 15 por consulta en el ajuste `replan`) |
-| Tipos de cuantizacion | no disponible; el detector se ejecuta en bf16 en evaluacion y en fp32 en entrenamiento |
-| Idiomas soportados | no disponible (el detector acepta indicaciones de texto; no se especifica el conjunto de idiomas) |
-| Licencia | other |
-| Formato de pesos | PyTorch (`checkpoints/wilddet3d_robotwin.pt`, `checkpoints/gam_policy_<task>.pt`); cache de entrenamiento en `.npz` con `meta.json` |
+| Arquitectura | Política de imitación con detector 3D de vocabulario abierto (WildDet3D) y transformer de flow matching para predicción de acciones |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (instrucciones en lenguaje natural; idioma no especificado) |
+| Licencia | sam-license (license: other, enlace a la licencia de SAM3 de Meta) |
+| Formato de pesos | no disponible (repo de 99,5 GB; pesos referenciados desde `configs/robotwin/<task>.yaml`) |
 
 ## Arquitectura y entrenamiento
 
-El sistema se compone de un detector y un actor. El detector parte de los pesos publicos `wilddet3d_alldata_all_prompt_v1.0` y se ajusta sobre 50 tareas de RoboTwin 2.0 en sus variantes limpia y aleatorizada, con 50 episodios experto por tarea, camara de cabeza HD1K_D435 a 1024x768 y 10 fotogramas por episodio, sobre el robot aloha-agilex. Las etiquetas son las poses de objeto del simulador expresadas como cajas 3D orientadas en el sistema de la camara mas sus proyecciones 2D. El entrenamiento del detector congela los 4 bloques mas bajos de los 32 del backbone SAM3 (con tasa de aprendizaje x0,2), entrena el codificador de texto, entrena la cabeza de profundidad manteniendo congelado el codificador de geometria, usa un peso L1 de 4 para la profundidad de objeto, precision fp32 y un schedule coseno con lr 5e-5. Las cajas que comparten un mismo texto en una imagen forman una unica consulta multi-positiva.
+GAM combina dos componentes. Por un lado, un detector 3D de vocabulario abierto (WildDet3D) ajustado para RoboTwin que, a partir únicamente de la imagen RGB, localiza cada objeto nombrado en la instrucción y lo representa como caja 3D, nube de puntos retroproyectada desde su propia profundidad predicha y un puñado de tokens de imagen. Por otro, un transformer de flow matching que consume esas representaciones y predice chunks de acciones. El grounding se realiza por texto en cada fotograma (`grounding: text`), de modo que cada objeto se localiza a partir de su nombre.
 
-Los pesos liberados corresponden a un "refresh monocular": entrada con profundidad cero al 100 %, con indicaciones de texto y de clic al 50/50, y se usan con `detector_depth: zero`. La convencion de ejes de las extensiones es `[w, h, l]` (`box_whl_perm: [0, 1, 2]`) y las imagenes no cuadradas se letterboxean antes de entrar al detector. El experto de accion se entrena por tarea: la cache precomputada contiene 50 episodios experto por tarea con los fotogramas estaticos eliminados, y el repositorio describe los modos de entrenamiento sobre cache, con precomputo previo o extremo a extremo con detector congelado. El modelo card disponible aparece truncado en la seccion que describe el formato exacto de la cache, por lo que ese detalle no puede confirmarse.
+El entrenamiento es de imitación (imitation learning) sobre demostraciones de RoboTwin 2.0, con un experto entrenado por tarea (50 en total). La configuración es monococular: no se usa profundidad del simulador ni estado de los objetos ni en entrenamiento ni en evaluación. Ocho tareas (`blocks_ranking_rgb`, `blocks_ranking_size`, `place_cans_plasticbox`, `place_container_plate`, `place_object_basket`, `press_stapler`, `rotate_qrcode`, `stack_blocks_two`) usan un checkpoint de un paso intermedio de entrenamiento, seleccionado mediante esta evaluación. No se dispone de información sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Grounding 3D de vocabulario abierto: localiza objetos a partir de su nombre en la instruccion y los representa como caja 3D orientada, nube de puntos y tokens de imagen.
-- Generacion de acciones roboticas bimanuales en forma de chunks, con transformer de flow-matching.
-- Operacion puramente monocular: solo RGB, con profundidad cero como entrada al detector; la nube de puntos se reproyecta desde la profundidad estimada por el modelo.
-- Anclaje por texto en cada fotograma (`grounding: text`), es decir, re-deteccion del objeto nombrado en cada paso.
-- Prompts mixtos de texto y clic en el detector ajustado (50/50), heredados del detector base.
-- Ejecucion de chunks con tres esquemas seleccionables: `replan` (15 de 50 pasos por consulta, con mezcla en las juntas), `tempens` (ensamblado temporal) y `rtc` (real-time chunking).
-- Evaluacion en escenas limpias y aleatorizadas, 20 episodios por configuracion en el script de evaluacion.
-- Capacidades multilingues: no disponible. Soporte de tool calling o function calling: no aplicable / no disponible. Vision: si (entrada RGB de camara de cabeza a 1024x768). Audio: no disponible.
+- Manipulación robótica bimanual: ejecuta 50 tareas de RoboTwin 2.0 (apilar bloques, verter, abrir puertas, entregar objetos, pulsar interruptores, etc.).
+- Grounding 3D de vocabulario abierto: localiza objetos a partir de su nombre en la instrucción y los representa con cajas 3D y nubes de puntos.
+- Percepción monococular: funciona solo con RGB, sin profundidad del simulador ni estado de objetos.
+- Predicción de chunks de acciones mediante flow matching.
+- Generalización a escenas aleatorizadas (variante Hard) y a escenas limpias (Easy).
+- Entrenamiento de expertos propios a partir de demostraciones del usuario.
+- No se documentan capacidades de generación de texto, código, matemáticas, tool calling, agentes ni multilingüismo; es un modelo específicamente robótico.
 
 ## Casos de uso
 
-- Evaluacion reproducible en RoboTwin 2.0: el script `benchmarks/robotwin/eval.py` permite medir los expertos liberados en escenas limpias y aleatorizadas con 20 episodios por configuracion, sirviendo como linea base para comparar metodos de imitacion bimanual.
-- Entrenamiento de nuevos expertos sin montar la pila de percepcion: la cache `hf://gehaozhang/gam-robotwin/cache/<task>/` incluye los anclajes ya precomputados, de modo que un equipo puede entrenar su propio actor sobre `configs/robotwin/<task>.yaml` evitando el coste de ejecutar el detector.
-- Investigacion en grounding 3D de vocabulario abierto: el detector ajustado `wilddet3d_robotwin.pt` puede reutilizarse para estudiar deteccion de cajas 3D orientadas en monoculo, con extensiones en orden `[w, h, l]` y letterboxing en imagenes no cuadradas.
-- Analisis de estrategias de ejecucion de chunks: las opciones `replan`, `tempens` y `rtc` permiten estudiar el compromiso entre reactividad y suavidad en politicas que predicen horizonte de 50 pasos.
-- Investigacion en sim-to-real de politicas monoculares: al no usar profundidad ni estado de objeto del simulador, el pipeline es un candidato para estudiar la transferencia de politicas entrenadas en simulacion a montajes con una sola camara RGB.
-- Desarrollo de demostraciones y material audiovisual: la bandera `--overlay` genera videos con la camara de cabeza y las cajas 3D predichas, utiles para depurar el anclaje por paso o para comunicar resultados.
-- Fine-tuning de detectores con datos propios: la receta documentada (congelar los 4 bloques mas bajos de SAM3, entrenar el codificador de texto y la cabeza de profundidad con el codificador de geometria congelado) sirve como punto de partida para ajustar el detector a nuevos dominios roboticos.
-- Integracion en entornos mixtos: el script permite apuntar a un entorno Python distinto para RoboTwin con `--sim-python` y a checkpoints propios con `--ckpt`, lo que facilita desplegar el modelo dentro de un laboratorio con simulador aislado.
+- Evaluación de referencia en RoboTwin 2.0: ejecutar los 50 expertos publicados en escenas limpias y aleatorizadas para comparar políticas de manipulación bimanual con una línea base reproducible.
+- Investigación en grounding 3D para robótica: usar el detector WildDet3D y las representaciones de caja y nube de puntos como módulo de percepción en nuevas políticas.
+- Entrenamiento de políticas propias: reutilizar la configuración y el pipeline de instalación (`scripts/install.sh --robotwin`) para entrenar expertos a partir de demostraciones propias en el simulador.
+- Estudio de robustez ante aleatorización: comparar el rendimiento Easy frente a Hard por tarea para identificar qué habilidades (p. ej., apilado fino, colocación en contenedores) degradan más con la variación de escena.
+- Ablación de percepción monococular: medir el impacto de eliminar la profundidad del simulador y el estado de objetos en el éxito de la tarea.
+- Prototipado de manipulación bimanual en simulación antes de transferir a un entorno real, dado que el modelo opera con percepción puramente visual.
+- Análisis de fallos por tarea: las tareas con éxito bajo (p. ej., `move_stapler_pad` 12,5 %, `place_mouse_pad` 10,0 %) sirven como casos de estudio para mejorar la percepción o la planificación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El modelo card unicamente incluye rollouts de evaluacion en formato GIF para las tareas `click_bell`, `shake_bottle`, `beat_block_hammer`, `handover_block`, `grab_roller` (aleatorizada), `stack_bowls_two` (aleatorizada) y `place_can_basket`, sin tasas de exito ni metricas numericas asociadas.
+Resultados publicados en la model card: tasa de éxito (%) de los 50 expertos en escenas limpias (Easy) y aleatorizadas (Hard), 20 episodios por tarea, configuración monococular.
+
+| Métrica | Easy | Hard | Media |
+|---|---:|---:|---:|
+| Media sobre 50 tareas | 67,6 | 44,0 | 55,8 |
+
+Tareas destacadas (Easy / Hard / Media):
+
+| Tarea | Easy | Hard | Media |
+|---|---:|---:|---:|
+| `adjust_bottle` | 100 | 100 | 100,0 |
+| `grab_roller` | 100 | 100 | 100,0 |
+| `shake_bottle` | 100 | 90 | 95,0 |
+| `shake_bottle_horizontally` | 95 | 95 | 95,0 |
+| `place_burger_fries` | 90 | 95 | 92,5 |
+| `stack_bowls_two` | 85 | 95 | 90,0 |
+| `click_alarmclock` | 95 | 80 | 87,5 |
+| `handover_mic` | 100 | 75 | 87,5 |
+| `open_laptop` | 100 | 75 | 87,5 |
+| `place_mouse_pad` | 15 | 5 | 10,0 |
+| `move_stapler_pad` | 25 | 0 | 12,5 |
+| `blocks_ranking_rgb` | 15 | 15 | 15,0 |
+
+El detalle completo de las 50 tareas está en la model card. No se han publicado comparaciones con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM de inferencia: no disponible. Como referencia de tamano de artefactos, el detector pesa 4,7 GB y cada experto de accion 1,2 GB; el modelo card no publica el consumo de memoria en inferencia.
-- VRAM de entrenamiento medida en una NVIDIA L40S: lote 48 -> 34 GB, lote 32 -> 24 GB, lote 16 -> 14 GB.
-- Configuracion en tarjeta de 24 GB: `--batch-size 16 --grad-accum 3`.
-- GPU recomendadas: no se enumeran en la documentacion. La unica GPU mencionada explicitamente es la L40S para las medidas de entrenamiento; no se indica compatibilidad con A100, H100 o RTX 4090.
-- GPU de consumo: no confirmado. Con 14 GB para lote 16 en entrenamiento y pesos de 4,7 GB (detector) mas 1,2 GB (experto), una GPU de 24 GB parece el minimo razonable segun los datos publicados, pero no hay confirmacion oficial para inferencia en tarjetas de gama de consumo.
-- Opciones de despliegue: scripts de Python sobre PyTorch (`benchmarks/robotwin/eval.py`, `python -m GAM.train`, `python -m GAM.precompute`), con entorno conda propio (Python 3.11) creado mediante `scripts/install.sh --robotwin`. No se mencionan vLLM, llama.cpp, Ollama ni TGI; no aplicables a este tipo de modelo.
-- Precision en evaluacion: el detector se ejecuta en bf16 (`eval.precision`).
+- Tamaño del repositorio: 99,5 GB, correspondiente al detector ajustado más 50 expertos de acción; los archivos se descargan bajo demanda desde `configs/robotwin/<task>.yaml`.
+- VRAM estimada para inferencia: no disponible.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el repositorio proporciona código propio (GitHub `GehaoZhang6/Grounded-Action-Model`) con instalación mediante conda (Python 3.11) y `scripts/install.sh --robotwin /path/to/RoboTwin`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones de modelos alternativos en la informacion proporcionada, por lo que la comparacion cuantitativa no esta disponible. Los unicos modelos relacionados identificados son los del mismo autor y familia.
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. Como referencias del mismo ámbito podrían citarse otras políticas para RoboTwin 2.0 o para manipulación bimanual, pero no se han incluido resultados que permitan una comparación rigurosa.
 
-| Modelo | Relacion | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gehaozhang/gam-robotwin | Detector ajustado a RoboTwin 2.0 y expertos por tarea (7 tareas) | no disponible | no disponible | other | Hugging Face, 45,6 GB |
-| gehaozhang/gam-wilddet3d | Detector general mas cabeza de span universal, base del detector ajustado | no disponible | no disponible | no disponible en la informacion | Hugging Face |
-| gehaozhang/gam-libero-pro | Variante de GAM para el benchmark LIBERO-PRO | no disponible | no disponible | no disponible en la informacion | Hugging Face |
+| GAM-RoboTwin | no disponible | no disponible | 55,8 % media (Easy 67,6 / Hard 44,0) | sam-license | Hugging Face |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Cobertura funcional limitada: solo se liberan expertos para siete tareas (`grab_roller`, `click_bell`, `beat_block_hammer`, `place_can_basket`, `stack_bowls_two`, `handover_block`, `shake_bottle`) y cada experto es especifico de su tarea; no hay un actor general.
-- Dependencia del detector: cualquier error en la caja 3D o en la profundidad estimada se propaga directamente a la politica, ya que no se usa profundidad real ni estado de objeto del simulador.
-- Procedencia de los datos de entrenamiento: las etiquetas del detector provienen de poses de objeto del simulador RoboTwin 2.0 (aloha-agilex, camara HD1K_D435), por lo que el comportamiento fuera de ese dominio no esta caracterizado y la brecha sim-to-real es desconocida.
-- Restricciones de licencia: la licencia es `other`, sin texto de licencia incluido en la informacion disponible. El uso comercial no puede asumirse y requiere revision de los terminos del autor.
-- Idiomas: no se especifica que idiomas admite el codificador de texto ni si las instrucciones pueden formularse fuera del conjunto de prompts de entrenamiento.
-- Adopcion nula verificable: el repositorio registra 0 descargas y 0 likes con fecha de actualizacion de octubre de 2026, por lo que no existe validacion de la comunidad ni informes independientes de reproducibilidad.
-- Documentacion incompleta: la model card disponible esta truncada en la descripcion del formato de la cache y de los expertos de accion, lo que impide confirmar detalles del pipeline de precomputo.
-- Riesgo de alucinacion: no aplicable en el sentido de generacion de texto libre, pero si en el de detecciones espurias: el detector puede producir cajas para objetos no presentes si el prompt lo sugiere.
-- Evaluacion: las metricas publicadas son unicamente rollouts en video; no hay tasas de exito ni comparaciones numericas con lineas base, de modo que no es posible cuantificar su rendimiento a partir de la informacion disponible.
+- Rendimiento muy desigual por tarea: la media cae del 67,6 % (Easy) al 44,0 % (Hard), y varias tareas quedan por debajo del 25 % de éxito.
+- Ocho tareas usan checkpoints intermedios de entrenamiento, no el modelo final, lo que limita la comparabilidad.
+- Rendimiento evaluado únicamente en simulación (RoboTwin 2.0); no hay evidencia de transferencia a robots reales.
+- Percepción monococular: la precisión depende de la calidad del detector 3D y de la profundidad predicha; errores de grounding se propagan a la acción.
+- Un experto por tarea: no es un modelo único generalista y requiere seleccionar el checkpoint adecuado para cada tarea.
+- Licencia `sam-license` (basada en la de SAM3 de Meta): deben revisarse las restricciones para uso comercial antes de desplegar.
+- No se documentan sesgos, idiomas soportados ni comportamiento ante instrucciones fuera de distribución.
+- Riesgo de sobreajuste a las distribuciones de RoboTwin 2.0; la generalización a otras escenas no está cuantificada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/gehaozhang/gam-robotwin
-- Codigo: https://github.com/GehaoZhang6/Grounding-Action-Model
-- Modelo relacionado (GAM-LIBERO-PRO): https://huggingface.co/gehaozhang/gam-libero-pro
-- Modelo relacionado (GAM-WildDet3D, detector general mas cabeza de span universal): https://huggingface.co/gehaozhang/gam-wilddet3d
-- Ficheros de tareas (GAM-LIBERO-PRO assets): https://huggingface.co/datasets/gehaozhang/gam-libero-pro-assets
+- Hugging Face: https://huggingface.co/gehaozhang/gam-robotwin
+- Paper: https://arxiv.org/abs/2609.23863
+- Código: https://github.com/GehaoZhang6/Grounded-Action-Model
+- Modelo GAM-LIBERO-PRO: https://huggingface.co/gehaozhang/gam-libero-pro
+- Detector GAM-WildDet3D: https://huggingface.co/gehaozhang/gam-wilddet3d
+- Ficheros de tareas (dataset): https://huggingface.co/datasets/gehaozhang/gam-libero-pro-assets
+- Licencia: https://github.com/facebookresearch/sam3/blob/main/LICENSE

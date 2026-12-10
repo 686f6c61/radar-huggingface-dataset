@@ -59,47 +59,21 @@
     {
       "task": "Cryptographic code detection (usage discovery)",
       "dataset": "Q-Trust code corpus v4 (repo-disjoint digest split)",
-      "metric": "F1 (held-out, 0% train overlap)",
-      "value": 0.8966
+      "metric": "F1 (de-duplicated held-out, 0% train overlap)",
+      "value": 0.9205
     },
     {
       "task": "Cryptographic code detection (usage discovery)",
       "dataset": "Q-Trust code corpus v4 (repo-disjoint digest split)",
       "metric": "Precision",
-      "value": 0.9429
+      "value": 0.9264
     },
     {
       "task": "Cryptographic code detection (usage discovery)",
       "dataset": "Q-Trust code corpus v4 (repo-disjoint digest split)",
       "metric": "Recall",
-      "value": 0.8546
+      "value": 0.9146
     }
   ],
-  "sources": [
-    {
-      "title": "KRISHNAPURI (COOL) - Hugging Face",
-      "url": "https://huggingface.co/KRISHNAPURI/datasets",
-      "snippet": "KRISHNAPURI&#x27;s datasets1 Sort: Recently updated KRISHNAPURI/q-trust-datasets Updated about 2 hours ago• 39"
-    },
-    {
-      "title": "KRISHNAPURI/q-trust-codebert · Hugging Face",
-      "url": "https://huggingface.co/KRISHNAPURI/q-trust-codebert",
-      "snippet": "KRISHNAPURI / q-trust-codebert Like 1 Reinforcement Learning Transformers Safetensors roberta text-classification cryptography post-quantum code graph-neural-networks License:mit Model card FilesFiles and versions xet Community Deploy Copy to bucket new Use this model"
-    },
-    {
-      "title": "This AI Model Can Detect Crypto Fraud in Real-Time",
-      "url": "https://www.blockchain-council.org/cryptocurrency/this-ai-model-can-detect-crypto-fraud-in-real-time/",
-      "snippet": "A powerful new AI model detects crypto fraud in real time by analyzing blockchain transactions, patterns, and suspicious activity instantly."
-    },
-    {
-      "title": "Odysseus AI - Self-Hosted AI Workspace Setup Guide",
-      "url": "https://odysseusai.dev/",
-      "snippet": "Odysseus AI Setup Guide For PewDiePie&#x27;s self-hosted AI workspace Verify the official source, choose Docker, Windows, macOS, or Linux, connect Ollama or API keys, read logs, choose a model that fits your hardware, and avoid unsafe public deployment."
-    },
-    {
-      "title": "GitHub - humoge7502/q-trust: Post-quantum cryptography migration ...",
-      "url": "https://github.com/humoge7502/q-trust",
-      "snippet": "Post-quantum cryptography migration & attestation protocol — CBOM scanning, GNN planning, Base L2 anchoring. - humoge7502/q-trust"
-    }
-  ]
+  "sources": []
 }

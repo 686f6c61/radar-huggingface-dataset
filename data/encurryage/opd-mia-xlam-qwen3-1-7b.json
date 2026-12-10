@@ -5,7 +5,7 @@
   "author": "EnCurryAge",
   "url": "https://huggingface.co/EnCurryAge/OPD-MIA-xLAM-Qwen3-1.7B",
   "created_at": "2026-12-06T11:30:22.000Z",
-  "updated_at": "2026-12-07T02:35:18.000Z",
+  "updated_at": "2026-12-09T07:47:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -18,7 +18,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 17,
+  "downloads_30d": 18,
   "trending_score": 0,
   "parameters": 1720574976,
   "parameters_human": "1.72B",

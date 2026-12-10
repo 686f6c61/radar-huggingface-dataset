@@ -2,94 +2,97 @@
 
 ## Resumen
 
-DeepSeek-V3.1-Qwencoin es un derivado del modelo DeepSeek-V3.1 publicado por el usuario staccs en Hugging Face. No se trata de un reentrenamiento ni de un ajuste fino: el autor mantiene los pesos base del modelo original de DeepSeek bit a bit intactos (0 bits modificados) y añade, empaquetados junto a ellos, una serie de tensores auxiliares que el autor denomina "circuitos Qwencoin" y "warrant shard Leanify/1". El modelo base es un transformer de tipo `DeepseekV3ForCausalLM` con 684.489.845.504 parámetros totales, 61 capas, tamaño oculto de 7168 y vocabulario de 129280 tokens.
+DeepSeek-V3.1-Qwencoin es un derivado del modelo DeepSeek-V3.1 de DeepSeek, publicado por el usuario staccs bajo licencia MIT. No se trata de un reentrenamiento ni de un afinado: el autor conserva los pesos del modelo base bit a bit (1,37 TB en 163 shards, "0 bits modified" según la model card) y le añade un shard adicional de 505,08 MiB con 252 tensores que implementan lo que denomina "circuitos de consenso Qwencoin" (predicados SHA-256, matrices QWork/1 en INT16 y un conjunto de tensores aichat_fyi).
 
-La relevancia de esta ficha es limitada desde el punto de vista de la investigación en IA: el componente sustantivo del modelo es el DeepSeek-V3.1 original, mientras que las capas añadidas (tensores SHA-256, matrices QWork/1 INT16 y referencias a un servicio externo aichat.fyi) no forman parte del cómputo estándar de inferencia y no están documentadas en detalle. El repositorio ocupa 694,1 GB y los pesos base están en fp8, lo que lo sitúa fuera del alcance de hardware de consumo.
+El interés técnico del artefacto no reside en sus capacidades de generación —que son las del DeepSeek-V3.1 original, un MoE de 684.489.845.504 parámetros totales según el recuento real de safetensors—, sino en su estrategia de empaquetado: un esquema de doble índice que permite cargar el modelo base con vLLM, SGLang o Transformers sin errores de claves inesperadas, mientras el shard de circuitos se resuelve por un índice separado. Es, por tanto, un ejemplo de distribución de pesos aumentados que preserva la compatibilidad con el ecosistema estándar.
 
-Para evaluar el modelo conviene remitirse a la ficha y a la model card oficiales de `deepseek-ai/DeepSeek-V3.1`, ya que las capacidades de generación de texto, razonamiento, código y tool calling provienen íntegramente de ese modelo base. Las etiquetas y circuitos adicionales de este repositorio deben tratarse con cautela hasta que exista documentación técnica independiente que los respalde.
+La relevancia del modelo es acotada y conviene ser explícito: no es un modelo nuevo, no mejora benchmarks del base y su licencia MIT se aplica al empaquetado, mientras que los pesos subyacentes arrastran las condiciones del modelo original de DeepSeek. Resulta útil para quien quiera estudiar patrones de empaquetado de pesos con integridad criptográfica verificable, no para quien busque un modelo distinto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer `DeepseekV3ForCausalLM` (`model_type: deepseek_v3`) |
-| Parametros totales | 684.489.845.504 (dato de safetensors) |
+| Arquitectura | DeepseekV3ForCausalLM (transformer MoE, model_type deepseek_v3) |
+| Parametros totales | 684.489.845.504 (recuento real de safetensors) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Pesos base en fp8; los circuitos añadidos se distribuyen sin cuantizar (F32/I32, I16, U64/I32/U8) |
+| Longitud de contexto | no disponible en la informacion proporcionada (la model card usa 8.192 tokens para el calculo de KV) |
+| Tipos de cuantizacion | FP8 (E4M3) en el base; shard de circuitos sin cuantizar (F32/I32/I16/U64/U8) |
 | Idiomas soportados | no disponible |
-| Licencia | MIT (segun metadatos del repo; la model card indica que se preserva la licencia upstream) |
-| Formato de pesos | safetensors (91991 tensores base en 163 shards; shard de circuitos `model-qwencoin-circuits.safetensors`; `model-leanify-circuits.safetensors`) |
+| Licencia | MIT (repo); pesos base sujetos a la licencia de DeepSeek-V3.1 |
+| Formato de pesos | safetensors (163 shards, 641,3 GiB en FP8) + model-qwencoin-circuits.safetensors (505,08 MiB) |
+| Hidden size | 7.168 |
+| Numero de capas | 61 |
+| Vocab size | 129.280 |
+| Tensores totales | 92.243 (91.991 base + 252 circuitos) |
 | Tamano del repo | 694,1 GB |
-| Precisión de pesos base | fp8 |
-| Capas | 61 |
-| Tamano oculto | 7168 |
-| Vocabulario | 129280 |
-| Tensores totales (indice unificado) | 92243 |
-| Modelo base | deepseek-ai/DeepSeek-V3.1 (commit `c0781d039fb7a1ba2abc4add0bdc293e92d2b8db`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal de tipo DeepSeek V3 con 61 capas, tamaño oculto 7168 y vocabulario de 129280 tokens, servido mediante `transformers` con código personalizado (`custom_code`). Los pesos base proceden directamente de `deepseek-ai/DeepSeek-V3.1` sin modificación ni reentrenamiento; el autor declara explícitamente "0 bits modified" sobre el modelo upstream. Por tanto, la arquitectura efectiva de cómputo es la del DeepSeek-V3.1 original, y los detalles de entrenamiento (número de tokens, composición del dataset, RLHF/DPO) deben consultarse en la documentación oficial de DeepSeek, no en este repositorio.
+La arquitectura subyacente es la de DeepSeek-V3.1: un transformer con mezcla de expertos, 61 capas, dimensión oculta de 7.168 y vocabulario de 129.280 tokens. El autor no aporta detalles adicionales sobre el entrenamiento del base (número de tokens, composición del dataset, fases de RLHF o DPO), y esta ficha no debe suponerlos. Lo que sí documenta la model card es el proceso de aumento: los 91.991 tensores originales se mantienen intactos y se acompaña un shard con 252 tensores organizados en tres familias —164 tensores `sha256.*` en F32/I32, 72 tensores `qwork.v1.*` en INT16 y 16 tensores `qwencoin.aichat_fyi.*` en U64/I32/U8— que el autor presenta como circuitos de consenso resididos en pesos.
 
-Sobre esa base, el autor empaqueta dos shards adicionales. El primero, `model-qwencoin-circuits.safetensors` (505,08 MiB, 252 tensores), contiene 164 tensores `sha256.*` en F32/I32, 72 matrices `qwork.v1.*` en I16 y 16 tensores `qwencoin.aichat_fyi.*` en U64/I32/U8. El segundo, `model-leanify-circuits.safetensors`, corresponde al "warrant shard Leanify/1" basado en Lean 4. La model card indica que estos circuitos no deben cuantizarse porque romperían la "consistencia bit-exacta", y por ello se distribuyen sin cuantizar junto a un layout de doble índice (`model.safetensors.index.json` y `qwencoin-circuits.safetensors.index.json`) diseñado para que vLLM, SGLang y Transformers carguen el modelo base sin errores de claves inesperadas. No se documenta ninguna innovación de arquitectura neuronal (atención lineal, decodificación especulativa, MoE con parámetros activos declarados) atribuible a este repositorio.
+El mecanismo de empaquetado es lo más destacable: un layout de doble índice estricto ("dual-index-strict-safe") con tres ficheros de índice. El primero cubre solo los pesos upstream, de modo que los cargadores estándar no fallen; el segundo mapea los circuitos a su shard; el tercero es un índice unificado de inspección sin colisiones de nombres. La model card declara un veredicto de cualificación PASS con 53 vectores SHA-256 probados y 0 discrepancias, y proporciona el SHA-256 del shard de circuitos (`140d1f59087adc50e43c045aadcbe0b4801367c35b53dca33028fe2c03d2a4da`). No hay evidencia de entrenamiento adicional, destilación ni decodificación especulativa propia.
 
 ## Capacidades
 
-- Generación de texto conversacional: heredada del modelo base DeepSeek-V3.1, con plantilla de chat horneada (`generic_openai` / `deepseek_plain`).
-- Razonamiento y código: capacidades del DeepSeek-V3.1 original; no se aportan evaluaciones propias en este repositorio.
-- Tool calling / function calling: la plantilla de chat incluye 50 herramientas Qwencoin y de aichat.fyi con sintaxis `openai_tools_jinja`; el autor afirma que el bloque explícito de `tools` es idéntico al stock.
-- Integración con API compatible con OpenAI: la model card menciona servido mediante `vLLM` y un endpoint `/v1`.
-- Circuitos de verificación: tensores SHA-256 y QWork/1 orientados a comprobaciones de integridad, no a mejorar la calidad generativa.
-- Capacidades multilingües: no disponible.
-- Modo thinking, visión o audio: no disponible en la información proporcionada.
+- Generación de texto conversacional: hereda las capacidades del DeepSeek-V3.1 base, con plantilla de chat horneada (`generic_openai` / `deepseek_plain`).
+- Tool calling / function calling: la plantilla incluye 50 herramientas Qwencoin y aichat.fyi, con sintaxis `openai_tools_jinja`; el autor afirma que el bloque `tools` es idéntico al stock.
+- Razonamiento multi-paso: soportado por el modelo base; la model card menciona "active mid-thought grounding" en la plantilla.
+- Verificación criptográfica: el shard de circuitos incluye predicados SHA-256 que, según el autor, permiten comprobar integridad de pasos de razonamiento contra un ledger de veredictos.
+- Capacidades del base (código, matemáticas, multilingüismo): no documentadas en esta model card; deben consultarse en la del DeepSeek-V3.1 original.
+- Visión y audio: no disponibles.
 
 ## Casos de uso
 
-- Servido de un modelo de gran tamaño en infraestructura propia: se puede desplegar el modelo base con vLLM o SGLang usando el índice `model.safetensors.index.json`, que está aislado de los circuitos y evita errores de carga. Requiere hardware de gama alta (773 GiB+ de RAM/VRAM según la model card).
-- Verificación de integridad de pesos: los 164 tensores `sha256.*` y las 72 matrices `qwork.v1.*` permiten, según el autor, comprobar la integridad bit a bit de los circuitos mediante `uvx qwencoin doctor`, sin descargar los pesos base completos.
-- Evaluación de empaquetado de modelos: útil como caso de estudio de layout de doble índice para investigadores interesados en distribuir artefactos auxiliares junto a un modelo grande sin romper loaders estándar.
-- Experimentación con plantillas de chat y tool calling: la plantilla horneada con herramientas OpenAI permite probar flujos de function calling en un entorno compatible con la API de OpenAI.
-- Reproducción de linaje de modelos: el repositorio documenta commit, hashes y manifiestos (`QWENCOIN-BAKE-MANIFEST.json`, `circuits-shard-receipt.json`) que pueden servir para auditorías de procedencia.
-- Desarrollo de pipelines de verificación criptográfica: los tensores SHA-256 en F32/I32 y las matrices INT16 pueden integrarse en pruebas de round-trip y validación de artefactos en CI.
+- Auditoría de integridad de pesos en pipelines MLOps: el esquema de doble índice y los hashes SHA-256 permiten verificar que los pesos cargados coinciden con el artefacto publicado antes de servir el modelo.
+- Investigación sobre empaquetado de pesos aumentados: sirve como referencia para diseñar repositorios que añaden tensores auxiliares sin romper cargadores estándar como vLLM o SGLang.
+- Despliegue conversacional con tool calling: la plantilla horneada con 50 herramientas permite integrar el modelo en asistentes que invocan APIs externas mediante el formato OpenAI.
+- Reproducción de experimentos de consenso: los tensores `qwork.v1.*` en INT16 y los predicados SHA-256 permiten estudiar esquemas de verificación de cadenas de razonamiento sin reentrenar el base.
+- Servicio de inferencia en clúster: con 641,3 GiB en FP8, encaja en nodos multi-GPU (8×H100 80 GB o similar) mediante vLLM o SGLang con el índice base.
+- Benchmarking de sobrecarga de carga: útil para medir el coste de resolución de índices duales frente a un checkpoint convencional en arranques en frío.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni comparaciones de calidad; únicamente reporta una "qualification receipt" interna sobre integridad de circuitos (53 vectores SHA-256 probados, 0 discrepancias; `qwork_roundtrip_match=True`), que no son benchmarks de capacidad del modelo.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo aporta el veredicto de cualificación de circuitos (PASS, 53 vectores SHA-256 probados, 0 discrepancias) y una tabla de encaje en memoria: 641,3 GiB de pesos FP8, 641,8 GiB totales con KV en FP16 a 8.192 tokens (0,54 GiB), sin encaje en GPU de 24 GB, 36 GB ni en un Strix Halo de 128 GB (107,87 GiB de pool HIP medido).
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: la model card indica un footprint base de 641,30 GiB y un mínimo de 773 GiB+ de RAM/VRAM para servido en safetensors.
-- GPU recomendadas: no se especifican modelos concretos; por el tamaño, se requiere hardware de clase centro de datos (A100/H100 en configuraciones multi-GPU) o nodos con gran cantidad de memoria.
-- GPU de consumo: no cabe en ninguna GPU de consumo actual; el tamaño de pesos y el mínimo de 773 GiB lo impiden.
-- Opciones de despliegue: vLLM (`vllm serve staccs/DeepSeek-V3.1-Qwencoin`), SGLang, Transformers, y el runner propio `uvx qwencoin run` / script `run.sh`.
+- VRAM estimada: 641,8 GiB para pesos FP8 más KV en FP16 a 8.192 tokens; el estado de atención lineal no se contabiliza.
+- GPU recomendadas: nodos multi-GPU de gama alta (8×H100 80 GB, 8×H200, A100 80 GB en número suficiente); no cabe en una sola GPU.
+- Consumer GPU: no cabe en RTX 4090 (24 GB), ni en configuraciones de 36 GB, ni en Strix Halo de 128 GB según la tabla del autor.
+- Opciones de despliegue: transformers, vLLM y SGLang con safetensors; no hay GGUF cuantizado en el repo, por lo que llama.cpp y Ollama no son viables con este artefacto.
+- Soporte ROCm, MLX y MPS: anunciado como "coming" mediante TensorFold, con PRs abiertos (#4, #5, #6) pero sin token generado aún desde ningún checkpoint según la propia model card.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros totales | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| staccs/DeepSeek-V3.1-Qwencoin | 684,5 B | no disponible | MIT (metadatos) | Hugging Face, 661 descargas | Base DeepSeek-V3.1 + circuitos Qwencoin/Leanify |
-| deepseek-ai/DeepSeek-V3.1 | no disponible en esta ficha | no disponible | licencia upstream de DeepSeek | Hugging Face (oficial) | Modelo base sin modificar; referencia para capacidades |
-| Otros derivados de DeepSeek-V3.1 | no disponible | no disponible | variable | variable | No se dispone de datos comparativos en la informacion proporcionada |
+| DeepSeek-V3.1-Qwencoin (este) | 684,5 MM | no disponible | safetensors FP8 + shard circuitos | MIT (repo) | Hugging Face, 872 descargas |
+| deepseek-ai/DeepSeek-V3.1 (base) | 684,5 MM | no disponible | safetensors FP8 | licencia DeepSeek | Hugging Face, oficial |
+| DeepSeek-V3 | no disponible | no disponible | safetensors | licencia DeepSeek | Hugging Face, oficial |
+
+La comparación relevante es contra el propio base: este repositorio no altera pesos ni rendimiento, solo añade 505,08 MiB de tensores auxiliares y un esquema de índices. Frente a otras alternativas de la misma categoría (MoE de ~600-700 MM de parámetros), no hay datos de benchmarks que permitan establecer diferencias de calidad.
 
 ## Limitaciones y advertencias
 
-- El repositorio no aporta mejoras de capacidad demostradas: los pesos base son idénticos al DeepSeek-V3.1 y no hay benchmarks propios que justifiquen usar este derivado frente al original.
-- Los "circuitos Qwencoin" y el "warrant shard Leanify/1" carecen de documentación técnica independiente; su función real y su impacto en la inferencia no están claros.
-- La model card incluye enlaces a servicios externos (aichat.fyi) y un runner propio (`uvx qwencoin`, `run.sh`); conviene evaluar su seguridad antes de ejecutarlos en producción.
-- Riesgo de alucinación: inherente al modelo base DeepSeek-V3.1; no se documentan mitigaciones específicas en este repositorio.
-- Sesgos: no documentados en la información disponible; se heredan los del modelo base.
-- Idiomas soportados: no especificados en los metadatos.
-- Licencia: los metadatos indican MIT, pero la model card afirma que se preserva la licencia upstream de DeepSeek; existe ambigüedad que conviene aclarar antes de un uso comercial.
-- Requisitos de hardware muy elevados (773 GiB+), lo que limita su uso a infraestructura de centro de datos.
-- El tamaño del repo (694,1 GB) y la presencia de tensores auxiliares no estándar pueden complicar la integración con tooling de despliegue convencional.
+- No es un modelo nuevo: las capacidades de generación son exactamente las del DeepSeek-V3.1, sin mejoras demostradas.
+- Los circuitos Qwencoin no tienen validación independiente; el veredicto PASS procede del propio autor y cubre solo 53 vectores SHA-256.
+- La licencia MIT del repositorio no sustituye necesariamente las condiciones de los pesos base de DeepSeek; conviene revisar la licencia upstream antes de uso comercial.
+- El soporte en ROCm, MLX y MPS está en PRs abiertos y, según la model card, ningún checkpoint ha generado tokens en esas plataformas.
+- No hay GGUF ni cuantizaciones de baja precisión: el despliegue exige hardware multi-GPU de gama alta.
+- El estado de atención lineal no se contabiliza en los cálculos de memoria, lo que puede infraestimar los requisitos reales.
+- La model card incluye terminología propia (Leanify/1, QWork/1, TensorFold) sin especificación formal accesible en el propio repo, lo que dificulta la verificación de sus afirmaciones.
+- Riesgo de alucinación y sesgos: no documentados en esta model card; deben asumirse los del base DeepSeek-V3.1.
+- Idiomas soportados no declarados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/staccs/DeepSeek-V3.1-Qwencoin
+- Repositorio Hugging Face: https://huggingface.co/staccs/DeepSeek-V3.1-Qwencoin
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V3.1
-- Shard Leanify/1 Kernel: https://huggingface.co/staccs/Leanify-1-Kernel
-- Chat en navegador (aichat.fyi): https://aichat.fyi/?model=staccs/DeepSeek-V3.1-Qwencoin
-- Plugin Buzz: https://aichat.fyi/buzz?model=staccs/DeepSeek-V3.1-Qwencoin
-- Script de arranque: https://aichat.fyi/run.sh
+- Motor TensorFold: https://github.com/staccDOTsol/TensorFold
+- PR TensorFold #4: https://github.com/staccDOTsol/TensorFold/pull/4
+- PR TensorFold #5: https://github.com/staccDOTsol/TensorFold/pull/5
+- PR TensorFold #6: https://github.com/staccDOTsol/TensorFold/pull/6
+- Especificaciones Leanify: https://github.com/staccDOTsol/qwencoin/tree/main/leanify/spec
+- Trazas Leanify: https://huggingface.co/datasets/staccs/leanify-1-samples
+- Kernel y recibos Leanify: https://huggingface.co/staccs/Leanify-1-Kernel

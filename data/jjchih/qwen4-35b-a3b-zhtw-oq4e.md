@@ -2,88 +2,95 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-zhTW-oQ4e es una cuantizacion en formato MLX del modelo multimodal Qwen4-35B-A3B, desarrollada por el usuario JJchih y publicada bajo licencia Apache-2.0. El modelo base es un transformer de tipo Mixture of Experts (MoE) de Qwen, con capacidad nativa de procesamiento de imagen y texto y una ventana de contexto declarada de 1.048.576 tokens. Esta version concreta no incorpora ningun ajuste fino: es una compresion de pesos en 4 bits (esquema oQ4e) pensada para ejecucion local en hardware Apple Silicon mediante la libreria MLX.
+Qwen4-35B-A3B-zhTW-oQ4e es una cuantización de 4 bits del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario JJchih. El objetivo concreto del repositorio no es mejorar el modelo base, sino empaquetar los pesos en formato MLX (para Apple Silicon) junto con una integración de control de idioma que fuerza respuestas en chino tradicional de Taiwán. La integración se realiza mediante un `chat_template.jinja` y un `generation_config.json` con 27.618 tokens suprimidos, aplicados automáticamente por oMLX 0.8.5 al cargar el modelo, sin necesidad de system prompt manual ni máscaras externas.
 
-El atractivo principal de esta ficha es el empaquetado: incluye, ademas de los pesos cuantizados, un conjunto de activos auxiliares para forzar salida en chino tradicional de Taiwan (directorio zhTW/), con un inventario de tokens del tokenizer nativo y una tabla de mascara Unicode. Es importante subrayar que esos activos no modifican los pesos ni se aplican de forma automatica: requieren un pipeline de inferencia compatible que los cargue de forma explicita. El autor lo documenta con claridad y advierte que el motor estandar no lee esa configuracion.
+El modelo base es un transformer MoE multimodal con arquitectura Qwen4, contexto nativo de 1.048.576 tokens y capacidad image-text-to-text. El repositorio pesa 35,2 GB en 7 shards safetensors y contiene 3.260 tensores, de los cuales 76 son tensores MTP (multi-token prediction). La cuantización se realizó con el cuantizador `quantize_oq_streaming` de oMLX 0.8.5 en nivel oQ4e con `enhanced=true`, usando precisión mixta affine con grupo principal de 64 y mayor número de bits en capas sensibles.
 
-La relevancia de este modelo es acotada pero concreta: sirve como referencia de despliegue de un MoE multimodal de gran tamano en equipos de consumo con memoria unificada, y como ejemplo de cuantizacion mixta (no todos los tensores a 4 bits) con calibracion documentada. No hay benchmarks publicados ni evaluacion de la perdida de capacidad frente al modelo BF16, por lo que debe tratarse como un artefacto de despliegue experimental mas que como un modelo listo para produccion.
+Es relevante ahora porque demuestra un patrón práctico de control lingüístico en tiempo de inferencia sobre modelos abiertos: en lugar de un fine-tuning en chino tradicional, se combinan plantilla de chat, supresión de tokens y tokenizer compatible para obtener el comportamiento deseado con sobrecoste cero de entrenamiento. La contrapartida es que no hay evaluación de capacidad frente al BF16 original ni validación de la garantía de salida en caracteres tradicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Qwen4 MoE multimodal (transformer con mezcla de expertos) |
-| Parametros totales | 56.823.261.843 (~56,8 mil millones; repo de 35,2 GB por la cuantizacion) |
-| Parametros activos | no disponible (el nombre del modelo sugiere ~3B activos, sin confirmacion en la informacion proporcionada) |
-| Longitud de contexto | 1.048.576 tokens nativos; solo probado a 8K en esta version |
-| Tipos de cuantizacion | oQ4e (MLX affine, grupo 64 por defecto; grupos 32 y 128 en tensores sensibles; precision mixta, no uniforme a 4 bits) |
-| Idiomas soportados | no disponible (el modelo base es multilingue; esta version anade activos para chino tradicional de Taiwan) |
+| Parametros totales | 56.823.261.843 (dato real de safetensors); el nombre del repo indica 35B-A3B |
+| Parametros activos | no disponible con precision (el identificador A3B sugiere ~3B activos, sin confirmar en la model card) |
+| Longitud de contexto | 1.048.576 tokens nativos en el modelo base; solo probado en contexto corto |
+| Tipos de cuantizacion | oQ4e (oq_level=4, enhanced=true), MLX affine de precision mixta, grupo principal 64, BF16 de almacenamiento |
+| Idiomas soportados | no disponible en la model card; orientado a chino tradicional de Taiwan y con calibracion multilingue de codigo |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors MLX (7 fragmentos, 35.215.477.491 bytes; 3.260 tensores, 76 de ellos MTP) |
+| Formato de pesos | safetensors (MLX), 7 shards, 35.215.477.491 bytes; no es GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de tipo Mixture of Experts con capacidad multimodal (pipeline image-text-to-text), es decir, procesa entradas conjuntas de imagen y texto. La model card del autor indica que conserva los pesos MTP (multi-token prediction) del modelo original, lo que habilita decodificacion especulativa cuando se empareja con un modelo borrador. La ventana de contexto nativa declarada es de 1.048.576 tokens, aunque esta version solo se ha cargado y probado con 8K.
+El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos y capacidades multimodales de entrada imagen-texto. La model card no detalla la composicion del dataset de preentrenamiento, el numero de tokens vistos ni si hubo fases de RLHF o DPO. El repositorio conserva los pesos MTP del modelo original, lo que permite decodificacion multi-token prediction en motores que la soporten.
 
-Esta publicacion no entrena ni ajusta el modelo: aplica cuantizacion post-entrenamiento con el cuantizador oMLX 0.8.5 (`quantize_oq_streaming`), nivel oq_level=4 con modo enhanced. La calibracion uso el dataset `oqe_code_multilingual` (128 muestras de 512 tokens, ampliado automaticamente a 1.024 muestras; cache final de 785 elementos), con refinamiento sobre 722 tensores y una reduccion reportada del 8,71% en el error Hessiano interno del cuantizador. Ese porcentaje es una metrica del proceso de cuantizacion y no implica una mejora equivalente en capacidad o benchmarks. El autor senala ademas que el cuantizador reporto una determinacion ambigua sobre el centrado de RMSNorm del checkpoint Qwen4-Exp y que se conservaron los pesos originales de ese grupo. No se documento ningun proceso de RLHF, DPO o instruccion adicional en esta version.
+La innovacion de esta ficha esta en el proceso de cuantizacion y en el empaquetado de control linguistico. La cuantizacion se hizo con `quantize_oq_streaming` de oMLX 0.8.5 sobre 1.024 muestras del dataset `oqe_code_multilingual`, generando 785 items de calibracion. De los 31.488 expertos, 12 no fueron activados por las muestras y el informe marca `coverage_sufficient=false`; el proceso continuo tras agotar los datos. Se refinaron 722 tensores y el cuantizador reporta una reduccion del 8,71 % en el error Hessiano, metrica interna que no implica mejora de capacidad ni de benchmarks. La integracion de chino tradicional se implementa con tres piezas: una plantilla de chat que inyecta indicaciones de estilo taiwanes, una lista de 27.375 tokens de supresion derivada de la tabla Unicode del tokenizer Qwen4 mas 243 tokens reservados de compatibilidad, y un tokenizer compatible en la raiz con el tokenizer nativo completo en `tokenizer-compat/`. El vocabulario nativo tiene 248.320 entradas.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, heredados del modelo base Qwen4.
-- Procesamiento multimodal de imagen y texto (pipeline image-text-to-text): en las pruebas del autor identifico correctamente la posicion de bloques de color rojo y azul en una imagen.
-- Prediccion multi-token (MTP) conservada, compatible con decodificacion especulativa mediante un modelo borrador externo.
-- Contexto largo nativo de hasta 1.048.576 tokens (no validado en esta cuantizacion mas alla de 8K).
-- Capacidades multilingues del modelo base (sin detalle de cobertura en la informacion disponible).
-- Soporte de salida en chino tradicional de Taiwan mediante activos externos (inventario de tokens y mascara Unicode), no integrados en los pesos.
-- No se documenta soporte de tool calling, function calling ni razonamiento agentico multi-paso en la informacion proporcionada.
+- Generacion de texto y razonamiento conversacional multi-turno, heredados del modelo base Qwen4.
+- Procesamiento de imagen y texto en una sola entrada (pipeline image-text-to-text).
+- Respuestas en chino tradicional de Taiwan con preferencia por lexico local, incluso ante entradas en caracteres simplificados, mediante plantilla de chat y supresion de tokens.
+- Razonamiento multi-paso con modo de pensamiento controlable (`reasoning_effort=off` en las pruebas del autor).
+- Capacidad de codigo multilingue, reforzada por el dataset de calibracion `oqe_code_multilingual`.
+- Decodificacion especulativa mediante los 76 tensores MTP conservados.
+- Soporte de tool calling y function calling: no confirmado en la model card.
+- Capacidades de agente: no confirmadas en la model card.
 
 ## Casos de uso
 
-- Despliegue local en Apple Silicon: el formato MLX y el esquema oQ4e permiten cargar un MoE de ~57B parametros en equipos con memoria unificada, usando la libreria MLX o el motor Splash en lugar de CUDA.
-- Prototipado de asistentes multimodales: el modelo acepta imagen y texto en la misma entrada, lo que sirve para experimentar con descripcion de imagenes, respuesta a preguntas visuales o extraccion de informacion de capturas y diagramas.
-- Evaluacion de cuantizacion: util como artefacto de referencia para medir el impacto de la precision mixta (grupos 32, 64 y 128) frente al modelo BF16 en tareas propias, dado que el autor no publica esa comparacion.
-- Generacion de codigo y texto tecnico multilingue: la calibracion se hizo con un dataset de codigo multilingue, lo que orienta el esquema de cuantizacion hacia ese dominio, aunque no hay metricas que lo confirmen.
-- Control de variante linguistica: el directorio zhTW/ permite a un equipo construir un pipeline que restrinja la salida a caracteres tradicionales de Taiwan mediante mascara de tokens, util para productos dirigidos a ese mercado.
-- Investigacion sobre decodificacion especulativa: al conservar los tensores MTP, permite emparejar el modelo con un borrador (por ejemplo, Qwen4-35B-A3B-Dflash2) y medir aceleraciones en inferencia local.
-- Procesamiento de documentos largos: la ventana nativa de 1M tokens lo hace candidato para analisis de corpus extensos, si bien esta version solo se ha probado a 8K y requiere validacion previa.
+- Atencion al cliente en Taiwan: el modelo responde en chino tradicional con vocabulario local de forma automatica al cargarse en oMLX, sin necesidad de inyectar system prompts por peticion, lo que simplifica el backend de un chatbot multi-turno.
+- Normalizacion linguistica en pipelines editoriales: dado un texto en chino simplificado, el modelo puede reescribirlo en tradicional taiwanes con lexico adaptado, util para medios o documentacion que reciben contenido de fuentes mixtas.
+- Prototipado local en Apple Silicon: al estar en formato MLX y pesar 35,2 GB, permite ejecutar un MoE multimodal de gran tamano en equipos con memoria unificada alta, sin GPU dedicada.
+- Asistencia de codigo en entornos de habla china: la calibracion sobre codigo multilingue y el soporte nativo del modelo base lo hacen adecuado para autocompletado y explicacion de codigo con respuestas en tradicional.
+- Analisis de capturas y diagramas: el pipeline image-text-to-text permite extraer informacion de imagenes tecnicas y describirla en chino tradicional, por ejemplo en soporte de producto o documentacion interna.
+- Evaluacion de tecnicas de control linguistico en tiempo de inferencia: sirve como referencia reproducible de como plantilla de chat, supresion de tokens y tokenizer compatible modifican el comportamiento de salida sin reentrenar.
+- Despliegue de chat de contexto corto en oMLX: las pruebas de humo del autor cubren preguntas de configuracion de red y vocabulario, un escenario realista para asistentes de soporte tecnico domestico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no se realizaron pruebas de 1M de contexto, estabilidad prolongada, puntuaciones de benchmark ni comparacion de capacidad frente al modelo BF16. El unico dato numerico reportado es la reduccion del 8,71% en el error Hessiano interno del cuantizador, que no equivale a una mejora de rendimiento del modelo.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no hay evaluacion por pregunta de oQ4e frente a BF16, ni datos KL, ni pruebas de contexto largo, ni porcentaje de perdida de capacidad. Las unicas metricas publicadas son internas del cuantizador: reduccion del 8,71 % del error Hessiano y cobertura de calibracion insuficiente en 12 de 31.488 expertos.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el repositorio pesa 35,2 GB en safetensors, por lo que se necesita al menos esa cantidad de memoria unificada o VRAM, mas overhead de ejecucion (recomendable 48 GB o mas).
-- GPU: no aplica de forma nativa; el formato es MLX, orientado a Apple Silicon (series M con memoria unificada amplia). No hay soporte documentado para CUDA.
-- GPU de consumo: cabe en equipos Apple con 48-64 GB o mas de memoria unificada; no es viable en GPUs de consumo con 8-16 GB de VRAM por el tamano del modelo.
-- Despliegue: libreria MLX y motor Splash 1.7.7 (comando `splash serve` documentado). No es GGUF y el autor no garantiza carga en llama.cpp; no se mencionan vLLM, TGI ni Ollama.
-- Modelo borrador opcional: RadixArk/Qwen4-35B-A3B-Dflash2 para decodificacion especulativa, descargado por separado.
-- Latencia y throughput: no disponibles. Las pruebas se hicieron con contexto de 8K y una sola peticion concurrente.
+- VRAM o memoria unificada: el repo ocupa 35,2 GB en disco; la carga en MLX requiere al menos esa cantidad de memoria unificada mas overhead de contexto y cache KV.
+- Hardware objetivo: Apple Silicon con memoria unificada alta (Mac Studio o MacBook Pro con 64 GB o mas); no esta pensado para GPU NVIDIA.
+- GPU dedicadas: no aplica de forma nativa; el formato MLX no se ejecuta en A100, H100 ni RTX 4090 sin conversion previa.
+- Compatibilidad con consumer GPU: solo mediante conversion a otro formato, no verificada por el autor; `llama.cpp` no ha sido validado.
+- Motores de despliegue: oMLX 0.8.5 es el unico motor validado, con carga por ruta nativa y aplicacion automatica de plantilla y configuracion. Splash 1.7.7 se uso para pruebas puntuales de texto e imagen, sin confirmar que aplique la integracion de chino tradicional.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-zhTW-oQ4e | ~56,8B (MoE) | 1.048.576 nativo (probado 8K) | MLX safetensors 4-bit | Apache-2.0 | Cuantizacion con activos zh-TW; sin benchmarks |
-| Qwen/Qwen4-35B-A3B (base) | ~56,8B (MoE) | 1.048.576 | safetensors BF16 | Apache-2.0 | Referencia de maxima calidad; requiere mucha mas memoria |
-| Qwen4-35B-A3B-Dflash2 | no disponible | no disponible | no disponible | no disponible | Modelo borrador para decodificacion especulativa |
+| Qwen4-35B-A3B-zhTW-oQ4e | 56,8B reales en safetensors | 1.048.576 nativos | MLX safetensors 4-bit | Apache-2.0 | Control de chino tradicional via plantilla y supresion de tokens; solo oMLX validado |
+| Qwen/Qwen4-35B-A3B (base) | no disponible en la informacion | 1.048.576 | safetensors BF16 | Apache-2.0 | Modelo original sin cuantizar ni control linguistico; referencia de capacidad |
+| Otras cuantizaciones MLX de Qwen4-35B-A3B | mismas del base | 1.048.576 | MLX safetensors | Apache-2.0 | No verificadas en la informacion disponible; sin integracion zh-TW documentada |
 
-No se dispone de datos de rendimiento comparado entre estas variantes en la informacion proporcionada.
+No se dispone de datos de benchmarks que permitan comparar rendimiento entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- No hay evaluacion de la perdida de capacidad frente al modelo BF16: no se publican KL, evaluaciones por pregunta ni porcentaje de degradacion.
-- La ventana de 1M tokens es teorica en esta version: solo se probo a 8K, sin pruebas de estabilidad prolongada.
-- Los activos zhTW/ no se aplican automaticamente: el motor Splash estandar no lee la mascara y un system message no sustituye al filtrado por tokens. En la prueba con imagen la salida contuvo caracteres simplificados y fue rechazada por la tabla.
-- El formato es MLX safetensors, no GGUF; no hay garantia de compatibilidad con llama.cpp.
-- No se documento ajuste de rechazo, instruccion ni ajuste en chino tradicional, por lo que el comportamiento de seguridad y alineacion es el del modelo base.
-- Riesgo de alucinacion y sesgos: no evaluados en esta version; deben asumirse los del modelo base, sin datos especificos.
-- Uso comercial permitido por Apache-2.0, pero el despliegue en produccion exige validacion propia de calidad, latencia y filtrado linguistico.
-- El cuantizador reporto una determinacion ambigua sobre el centrado de RMSNorm y se conservaron pesos originales en ese grupo; conviene verificar el comportamiento en tareas sensibles.
+- No es un fine-tuning: el control de chino tradicional es una capa de inferencia; los pesos del modelo base no se modificaron y el comportamiento puede degradarse fuera de oMLX.
+- La garantia de cero caracteres simplificados no esta verificada formalmente; la supresion por token unico no intercepta todas las combinaciones entre tokens.
+- Solo se realizaron dos pruebas de humo de texto corto con `temperature=0` y `reasoning_effort=off`; no hay validacion de contexto largo, estabilidad prolongada ni pruebas de seguridad.
+- No hay evaluacion de la perdida de capacidad frente a BF16, ni datos KL, ni comparacion por tarea.
+- La calibracion de cuantizacion dejo 12 expertos sin activar y el informe marca cobertura insuficiente; puede afectar a dominios poco representados en `oqe_code_multilingual`.
+- El formato es MLX safetensors, no GGUF; la compatibilidad con `llama.cpp` no esta validada y otros motores pueden ignorar la plantilla y la configuracion de generacion.
+- Riesgo de alucinacion y sesgos del modelo base: no evaluados en esta ficha ni documentados por el autor.
+- Uso comercial permitido por Apache-2.0, con las obligaciones habituales de atribucion y aviso de licencia.
+- El repositorio tiene muy poca traccion (186 descargas, 1 like) y fue creado en diciembre de 2026; no hay historial de mantenimiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/JJchih/Qwen4-35B-A3B-zhTW-oQ4e
+- Repositorio Hugging Face: https://huggingface.co/JJchih/Qwen4-35B-A3B-zhTW-oQ4e
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Modelo borrador para decodificacion especulativa: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Motor de inferencia Splash: https://github.com/incoai/splash
+- Revision del modelo base: `849378c8db0d4537b7c6731738147378729d8920`
+- Splash (motor de inferencia): https://github.com/incoai/splash
+- Informe de cuantizacion incluido en el repo: `oq_imatrix_report.json`
+- Plantilla de chat: `chat_template.jinja` (raiz del repo)
+- Configuracion de generacion: `generation_config.json` (raiz del repo, SHA-256 de la lista de supresion `6777665e3efd5ae612c27fe0ce1b26e23dc65027648e3b3ad075ba0339301ace`)
+- Tokenizer compatible: `tokenizer.json` y `tokenizer_config.json` (raiz del repo)
+- Tokenizer nativo: `tokenizer-compat/` (SHA-256 del inventario `1d9c273a273e9f82440c819fa7aa2bcc65d3c5cfad5f2e837bb4f3b3fedbce94`)

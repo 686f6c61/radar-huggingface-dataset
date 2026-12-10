@@ -2,53 +2,50 @@
 
 ## Resumen
 
-Hunyuan3D-2mini Modular Diffusers es un conjunto de bloques modulares para la librería `diffusers` que implementan la generación de mallas 3D sin textura a partir de una única imagen de entrada. No se trata de un modelo entrenado por el autor del repositorio, sino de una reempaquetación de los pesos oficiales de `tencent/Hunyuan3D-2mini` en el nuevo sistema de pipelines modulares de Diffusers, lo que permite componer, inspeccionar y sustituir etapas del pipeline de forma granular. El autor es OzzyGT y el repositorio se publicó el 29 de octubre de 2026.
+Hunyuan3D-2mini en formato Modular Diffusers es una implementación comunitaria de los bloques de pipeline de Diffusers para el modelo de generación de formas 3D a partir de una imagen de Tencent. El repositorio, publicado por el usuario OzzyGT, no contiene pesos: únicamente proporciona el código de orquestación (los "blocks") que permite ejecutar los checkpoints oficiales de Hunyuan3D-2mini dentro del ecosistema Diffusers moderno, con soporte para `ModularPipelineBlocks`.
 
-El modelo subyacente, desarrollado por Tencent Hunyuan, resuelve el problema de image-to-3D: dada una fotografía de un objeto con fondo transparente, produce una malla poligonal (vértices y caras) exportable a formatos como GLB. La variante "mini" reduce el coste computacional respecto a la versión completa, manteniendo la arquitectura de generación latente basada en difusión con extracción de superficie mediante marching cubes sobre una rejilla octree configurable.
+El modelo subyacente resuelve la tarea de image-to-3D: a partir de una única imagen de un objeto con fondo transparente genera una malla 3D sin texturizar. La variante mini reduce el coste computacional respecto al modelo completo, y esta integración ofrece tres checkpoints con estrategias de muestreo distintas: turbo (destilado por pasos), fast (destilado por guidance) y base (con classifier-free guidance).
 
-La relevancia de este repositorio concreto reside en su integración con `ModularPipelineBlocks` de Diffusers (requiere `diffusers>=0.41.0` y `transformers>=5.3.0`), que facilita la experimentación con las distintas variantes del checkpoint (turbo, fast y base) sin reescribir el código de inferencia. El repositorio de bloques es Apache-2.0, pero los pesos que consume están sujetos a la Tencent Hunyuan 3D 2.0 Community License, una distinción importante para uso comercial.
+Es relevante porque estandariza el acceso a Hunyuan3D-2mini mediante la API modular de Diffusers (`diffusers>=0.41.0`), lo que facilita integrarlo en pipelines existentes de generación 3D, y porque separa claramente el código (Apache-2.0) de los pesos (licencia comunitaria de Tencent), un detalle crítico para uso comercial. La extracción de malla se controla mediante `octree_resolution`, que determina la densidad de triángulos del resultado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusión latente para generación de formas 3D, con extracción de malla mediante octree y marching cubes (implementación modular sobre Diffusers) |
+| Arquitectura | Modelo de difusion para generacion de formas 3D (basado en tencent/Hunyuan3D-2mini); este repositorio contiene solo bloques de pipeline, no pesos |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; la entrada es una imagen) |
-| Tipos de cuantizacion | no disponible; el ejemplo oficial carga componentes en `float16` |
-| Idiomas soportados | en (etiqueta del repositorio; la entrada es visual) |
-| Licencia | Bloques: Apache-2.0. Pesos: Tencent Hunyuan 3D 2.0 Community License |
-| Formato de pesos | no disponible en este repositorio (no contiene pesos); los checkpoints se cargan desde repositorios separados vía `components_repo` |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible; el ejemplo oficial usa `torch.float16` |
+| Idiomas soportados | en (segun metadatos; la tarea es image-to-3D, no linguistica) |
+| Licencia | Apache-2.0 para los bloques; los pesos se rigen por Tencent Hunyuan 3D 2.0 Community License |
+| Formato de pesos | no aplica en este repositorio (sin pesos); los checkpoints asociados se cargan via `components_repo` |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no define una arquitectura propia: expone como bloques modulares el pipeline de `tencent/Hunyuan3D-2mini`, un modelo de difusión que genera una representación latente de forma 3D condicionada por una imagen y posteriormente extrae una malla superficial. La extracción se controla con el parámetro `octree_resolution`, que fija la resolución de la rejilla sobre la que se aplica el algoritmo de marching cubes: valores más altos producen mallas más finas con más triángulos. El pipeline acepta un generador de números aleatorios para reproducibilidad (el ejemplo usa semilla 42, 30 pasos de inferencia y resolución de octree 380).
+El repositorio no entrena ni distribuye un modelo nuevo: implementa los bloques modulares de Diffusers que orquestan la inferencia de Hunyuan3D-2mini, un modelo de difusión que genera una representación implícita de la forma 3D y de la que se extrae una malla mediante un esquema de octree. El pipeline acepta una imagen RGBA, recorta el objeto por su canal alfa, lo centra sobre un lienzo blanco y ejecuta el proceso de difusión con el número de pasos indicado; después extrae la malla con la resolución de octree configurada (`octree_resolution=380` en el ejemplo, con 30 pasos y semilla 42).
 
-El autor distribuye tres checkpoints con estrategias de destilación distintas, cada uno en su propio repositorio: `hunyuan3d_2mini_turbo` (destilado por pasos, pensado para pocos pasos de inferencia), `hunyuan3d_2mini_fast` (destilado en guiado, elimina la necesidad de classifier-free guidance) y `hunyuan3d_2mini_base` (con classifier-free guidance, cuyo `guidance_scale` se ajusta a través del componente guider, por ejemplo `guidance_scale=5.0`). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO, ya que la model card no los detalla.
-
-La innovación técnica del repositorio es de ingeniería de software más que de modelado: la adopción del sistema `ModularPipelineBlocks`, que separa la lógica del pipeline de los pesos y permite intercambiar checkpoints cambiando únicamente el argumento `components_repo`. Esto exige `trust_remote_code=True` para el código de los bloques y `trust_components_code=True` para las clases personalizadas del repositorio de componentes, ambos con implicaciones de seguridad que el autor advierte explícitamente.
+Los tres checkpoints referenciados reflejan estrategias de entrenamiento distintas: `turbo` está destilado por pasos (menos pasos de inferencia), `fast` está destilado por guidance (evita CFG explícito) y `base` emplea classifier-free guidance clásico, con la escala configurable a través del guider (`pipe.update_components(guider=pipe.guider.new(guidance_scale=5.0))`). No se detallan en la información disponible el número de tokens, la composición del dataset ni si hubo RLHF/DPO, por lo que esos datos deben consultarse en la model card del modelo base de Tencent.
 
 ## Capacidades
 
-- Generación de forma 3D sin textura a partir de una sola imagen RGB con canal alfa.
-- Recorte automático del objeto mediante el canal alfa y centrado sobre lienzo blanco antes de la inferencia.
-- Extracción de malla configurable en resolución mediante `octree_resolution`, con control del número de triángulos resultantes.
-- Exportación de la salida a formatos de malla estándar (el ejemplo usa `trimesh` para generar un GLB).
-- Tres modos de inferencia según checkpoint: turbo (destilado por pasos), fast (destilado en guiado) y base (con classifier-free guidance ajustable).
-- Reproducibilidad mediante `torch.Generator` con semilla fija.
-- No soporta tool calling, agentes, razonamiento multi-paso ni procesamiento de lenguaje natural: es un pipeline image-to-3D, no un modelo conversacional.
-- No genera texturas ni materiales; la salida es geometría pura.
+- Generación de mallas 3D sin texturizar a partir de una única imagen de entrada (image-to-3D).
+- Soporte de tres checkpoints con distintos compromisos calidad/velocidad: turbo, fast y base.
+- Control de la densidad de la malla mediante `octree_resolution` (valores mayores producen más triángulos y mayor detalle).
+- Exportación directa a formatos de malla estándar como GLB mediante `trimesh`.
+- Integración con la API Modular Diffusers (`ModularPipelineBlocks`, `init_pipeline`, `load_components`).
+- Carga de clases personalizadas desde el repositorio de componentes mediante `trust_components_code=True`.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades lingüísticas: es un modelo puramente generativo 3D.
 
 ## Casos de uso
 
-- Prototipado rápido de assets 3D en videojuegos: a partir de un concept art o una fotografía de referencia, el pipeline genera una malla base en decenas de pasos de inferencia que el artista puede retopologizar y texturizar después en Blender o Maya, reduciendo el tiempo de modelado inicial.
-- Catalogación y digitalización de productos físicos: fotografiar un objeto sobre fondo transparente y obtener una malla aproximada para vistas previas en comercio electrónico o configuradores web, usando el checkpoint turbo para minimizar latencia en un servicio por lotes.
-- Generación de mallas para impresión 3D: la exportación a GLB y la resolución de octree ajustable permiten producir geometrías con el nivel de detalle adecuado para slicers, aunque requiere revisión manual de la malla por posibles artefactos.
-- Aumento de datos sintéticos para entrenamiento de modelos de visión 3D: generar variaciones de forma a partir de imágenes existentes para ampliar datasets de detección o segmentación volumétrica.
-- Integración en herramientas DCC mediante scripting: al ser un pipeline de Diffusers invocable desde Python, puede envolverse en un add-on de Blender que consuma la imagen seleccionada y devuelva la malla directamente a la escena.
-- Investigación sobre pipelines modulares de Diffusers: el repositorio sirve como ejemplo práctico de composición de bloques, sustitución de componentes (guider, scheduler) y comparación entre estrategias de destilación sobre un mismo modelo base.
-- Previsualización en aplicaciones de realidad aumentada: generar una malla ligera a baja resolución de octree para colocarla como placeholder en escenas AR antes de disponer del asset final.
+- Prototipado rápido de assets 3D: a partir de un render o una foto de un objeto con fondo transparente se obtiene una malla en segundos con el checkpoint turbo, útil para bloques de videojuegos o previsualizaciones.
+- Pipelines de diseño de producto: convertir bocetos o renders 2D en mallas base que después se retocan en Blender, usando `octree_resolution` alto para capturar detalles finos.
+- Generación de mallas para impresión 3D: exportar a GLB/STL y validar la geometría antes de fabricar, aprovechando que el modelo produce formas cerradas sin textura.
+- Automatización de catálogos de e-commerce: generar vistas 3D de productos a partir de fotografías con fondo recortado para visores web interactivos.
+- Investigación en generación 3D: usar los bloques como base reproducible para comparar estrategias de muestreo (turbo vs. fast vs. base) dentro del ecosistema Diffusers.
+- Integración en herramientas de autoría: incorporar el pipeline en una aplicación Python que reciba imágenes del usuario y devuelva mallas, gracias a la API modular y a la carga por `components_repo`.
+- Datos sintéticos para entrenamiento: generar variaciones de mallas 3D a partir de imágenes para aumentar datasets de visión o robótica.
 
 ## Benchmarks y rendimiento
 
@@ -56,41 +53,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; el ejemplo carga los componentes en `float16` sobre CUDA, lo que sitúa el requisito típico de este tipo de pipelines en el rango de varias GB, pero no se confirma una cifra concreta en la documentación.
-- GPU recomendadas: no especificadas por el autor; el ejemplo usa `pipe.to("cuda")` sin indicar modelo de tarjeta.
+- VRAM estimada para inferencia: no disponible de forma explícita; el ejemplo oficial carga los componentes en `float16` sobre `cuda`, lo que sugiere que una GPU con al menos 8-16 GB podría ser suficiente para la variante mini, aunque este dato no está confirmado en la información proporcionada.
+- GPU recomendadas: no disponible; el ejemplo usa `pipe.to("cuda")` sin especificar modelo de GPU.
 - Compatibilidad con GPU de consumo: no confirmada en la información disponible.
-- Opciones de despliegue: Diffusers (`ModularPipelineBlocks` con `diffusers>=0.41.0` y `transformers>=5.3.0`), PyTorch, NumPy, Pillow y scikit-image; `trimesh` para exportar la malla. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de pipeline.
-- Latencia y throughput: no disponibles; el ejemplo de referencia emplea 30 pasos de inferencia con resolución de octree 380, pero no se publican tiempos de ejecución.
+- Opciones de despliegue: Diffusers (`diffusers>=0.41.0`) con `transformers>=5.3.0`, `numpy`, `pillow`, `scikit-image` y `trimesh` para guardar la malla. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: no disponibles; dependen del checkpoint (turbo requiere menos pasos), de `num_inference_steps` y de `octree_resolution`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada | Salida | Licencia de pesos | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OzzyGT/hunyuan3d_2mini_custom_blocks (este) | Bloques modulares Diffusers sobre Hunyuan3D-2mini | Imagen RGBA | Malla 3D sin textura | Apache-2.0 (bloques) / Tencent Hunyuan 3D 2.0 Community License (pesos) | Hugging Face, 15 descargas |
-| tencent/Hunyuan3D-2mini | Modelo original de difusión image-to-3D | Imagen | Malla 3D sin textura | Tencent Hunyuan 3D 2.0 Community License | Hugging Face (modelo base) |
-| OzzyGT/hunyuan3d_2mini_turbo | Checkpoint destilado por pasos del mismo modelo | Imagen RGBA | Malla 3D sin textura | Tencent Hunyuan 3D 2.0 Community License | Hugging Face |
-| OzzyGT/hunyuan3d_2mini_fast | Checkpoint destilado en guiado del mismo modelo | Imagen RGBA | Malla 3D sin textura | Tencent Hunyuan 3D 2.0 Community License | Hugging Face |
+| OzzyGT/hunyuan3d_2mini_custom_blocks (este) | no disponible (solo bloques) | no aplica | image-to-3D | Apache-2.0 (bloques); pesos con licencia Tencent | Hugging Face, 22 descargas |
+| tencent/Hunyuan3D-2mini | no disponible en la informacion | no aplica | image-to-3D | Tencent Hunyuan 3D 2.0 Community License | Hugging Face (modelo base) |
+| OzzyGT/hunyuan3d_2mini_turbo | no disponible | no aplica | image-to-3D (destilado por pasos) | Tencent Hunyuan 3D 2.0 Community License | Hugging Face |
+| OzzyGT/hunyuan3d_2mini_fast | no disponible | no aplica | image-to-3D (destilado por guidance) | Tencent Hunyuan 3D 2.0 Community License | Hugging Face |
 
-No se dispone en la información proporcionada de datos de rendimiento ni de especificaciones de modelos competidores de otros desarrolladores (por ejemplo, alternativas de image-to-3D de otros laboratorios) que permitan una comparación cuantitativa.
+No se dispone de datos de benchmarks ni de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: depende de repositorios externos (`components_repo`) cuya disponibilidad y versionado puede cambiar sin que este repositorio se actualice.
-- Requiere `trust_remote_code=True` y `trust_components_code=True`, lo que ejecuta código Python descargado del Hub; el autor advierte de revisar el código antes de usarlo con repositorios de terceros.
-- Los pesos están bajo la Tencent Hunyuan 3D 2.0 Community License, no Apache-2.0; es imprescindible revisar `LICENSE` y `NOTICE` de cada repositorio de checkpoints antes de un uso comercial. La licencia Apache-2.0 solo cubre los bloques de este repositorio.
-- La salida es geometría sin textura ni materiales; no sustituye a un pipeline completo de texturizado.
-- La calidad de la malla depende de la resolución de octree: valores bajos producen geometrías toscas y valores altos incrementan el coste computacional y el número de triángulos.
-- La entrada debe ser una imagen de un único objeto con fondo transparente; el pipeline recorta por el canal alfa, por lo que imágenes sin alfa o con varios objetos pueden dar resultados deficientes.
-- Riesgo de alucinación geométrica: como modelo generativo, puede producir partes no visibles en la imagen de referencia con formas plausibles pero incorrectas.
-- Idiomas: la etiqueta del repositorio es `en` y no hay componente de texto, por lo que la noción de multilingüismo no aplica.
-- No se documentan sesgos específicos del modelo base ni evaluaciones de robustez en la información disponible.
-- El repositorio es muy reciente y con 15 descargas y 0 likes, por lo que carece de validación comunitaria amplia; conviene probarlo en el caso de uso concreto antes de integrarlo en producción.
+- Este repositorio no contiene pesos: requiere descargar los checkpoints desde los repositorios `turbo`, `fast` o `base`, cada uno con su propia licencia.
+- Los pesos están sujetos a la Tencent Hunyuan 3D 2.0 Community License, no a Apache-2.0; es imprescindible revisar los términos antes de un uso comercial.
+- `trust_remote_code=True` y `trust_components_code=True` ejecutan código Python descargado del Hub; solo deben usarse con repositorios de confianza y revisando el código.
+- El modelo genera mallas sin texturizar; no produce texturas ni materiales.
+- La entrada debe ser una imagen de un único objeto con fondo transparente (canal alfa); imágenes sin transparencia pueden degradar el recorte y el resultado.
+- Riesgo de geometrías incompletas o artefactos en objetos ocluidos, con partes no visibles en la imagen de entrada.
+- No es un modelo lingüístico: no soporta conversación, código, matemáticas ni tool calling.
+- El repositorio tiene muy poca tracción (22 descargas, 0 likes) y no hay benchmarks publicados que validen la calidad frente al pipeline oficial de Tencent.
+- Dependencias estrictas: `diffusers>=0.41.0` y `transformers>=5.3.0`, lo que puede limitar la compatibilidad con entornos existentes.
 
 ## Enlaces
 
 - Repositorio de bloques: https://huggingface.co/OzzyGT/hunyuan3d_2mini_custom_blocks
-- Modelo base original: https://huggingface.co/tencent/Hunyuan3D-2mini
 - Checkpoint turbo: https://huggingface.co/OzzyGT/hunyuan3d_2mini_turbo
 - Checkpoint fast: https://huggingface.co/OzzyGT/hunyuan3d_2mini_fast
 - Checkpoint base: https://huggingface.co/OzzyGT/hunyuan3d_2mini_base
-- Imágenes de ejemplo: https://huggingface.co/datasets/OzzyGT/diffusers-examples
+- Modelo base oficial: https://huggingface.co/tencent/Hunyuan3D-2mini
+- Licencia de los bloques: https://huggingface.co/OzzyGT/hunyuan3d_2mini_custom_blocks/blob/main/LICENSE
+- Imagen de ejemplo: https://huggingface.co/datasets/OzzyGT/diffusers-examples/resolve/main/hunyuan3d_2mini/20261016231355.png
+- Vistas de ejemplo generadas: https://huggingface.co/datasets/OzzyGT/diffusers-examples/resolve/main/hunyuan3d_2mini/hunyuan3d_2mini_turbo_views.png

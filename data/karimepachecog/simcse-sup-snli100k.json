@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - princeton-nlp/SimCSE: [EMNLP 2021] SimCSE: Simple Contrastive ...",
-      "url": "https://github.com/princeton-nlp/SimCSE",
-      "snippet": "Unsupervised SimCSE simply takes an input sentence and predicts itself in a contrastive learning framework, with only standard dropout used as noise. Our supervised SimCSE incorporates annotated pairs from NLI datasets into contrastive learning by using entailment pairs as positives and contradiction pairs as hard negatives."
-    },
-    {
-      "title": "karimepachecog (Karime Pacheco) - Hugging Face",
-      "url": "https://huggingface.co/karimepachecog/models",
-      "snippet": "User profile of Karime Pacheco on Hugging Face"
-    },
-    {
-      "title": "akkarie karimepachecog - GitHub",
-      "url": "https://github.com/karimepachecog",
-      "snippet": "karimepachecog has 12 repositories available. Follow their code on GitHub."
-    },
-    {
-      "title": "SimCSE: Simple Contrastive Learning of Sentence Embeddings",
-      "url": "https://arxiv.org/abs/2104.08821",
-      "snippet": "This paper presents SimCSE, a simple contrastive learning framework that greatly advances state-of-the-art sentence embeddings. We first describe an unsupervised approach, which takes an input sentence and predicts itself in a contrastive objective, with only standard dropout used as noise. This simple method works surprisingly well, performing on par with previous supervised counterparts. We ..."
-    },
-    {
-      "title": "SimCSE: Simple Contrastive Learning of Sentence Embeddings",
-      "url": "https://arxiv.org/pdf/2104.08821v1/1000",
-      "snippet": "Abstract This paper presents SimCSE, a simple con-trastive learning framework that greatly ad-vances the state-of-the-art sentence embed-dings. We first describe an unsupervised ap-proach, which takes an input sentence and pre-dicts itself in a contrastive objective, with only standard dropout used as noise. This simple method works surprisingly well, performing on par with previous supervised ..."
-    }
-  ]
+  "sources": []
 }

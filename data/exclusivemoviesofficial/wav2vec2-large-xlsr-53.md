@@ -2,90 +2,89 @@
 
 ## Resumen
 
-Wav2Vec2-XLSR-53 es un modelo de representaciones acústicas autoconsciente (self-supervised) desarrollado por Meta AI (entonces Facebook AI) y publicado originalmente en 2020. Se trata de un modelo base preentrenado sobre audio de voz muestreado a 16 kHz en 53 idiomas, diseñado para ser afinado posteriormente en tareas downstream como reconocimiento automático del habla (ASR). No es un modelo de generación de texto ni un LLM: es un extractor de representaciones de audio que sirve como punto de partida para sistemas de voz.
+Wav2Vec2-Large-XLSR-53 es un modelo de representaciones de voz preentrenado de forma autosupervisada sobre audio en 53 idiomas, desarrollado originalmente por Facebook AI (Meta) y publicado en el paper "Unsupervised Cross-lingual Representation Learning for Speech Recognition". El repositorio analizado es una republicación de los pesos originales por parte de ExclusiveMoviesOfficial, sin ningún tipo de entrenamiento, ajuste fino ni modificación adicional: los archivos son idénticos byte a byte a los del repositorio `facebook/wav2vec2-large-xlsr-53`.
 
-El repositorio concreto analizado (`ExclusiveMoviesOfficial/wav2vec2-large-xlsr-53`) es una redistribución del checkpoint original de Meta bajo licencia Apache 2.0, con un tamaño de 2,5 GB que corresponde a la variante "large" (aproximadamente 300 millones de parámetros). No incluye cabecera de clasificación ni fine-tuning específico, por lo que su uso directo para transcripción no es posible sin un paso previo de ajuste.
+El modelo no es un sistema de reconocimiento automático del habla (ASR) listo para usar, sino una base preentrenada que debe ajustarse (fine-tuning) sobre una tarea concreta, típicamente ASR, para obtener resultados útiles. Su relevancia radica en que fue el primer modelo grande de representaciones de voz multilingüe (53 idiomas) y sigue siendo una referencia habitual para fine-tuning en idiomas con pocos recursos.
 
-Su relevancia actual radica en que sigue siendo la base de referencia para experimentos de ASR multilingüe y de bajos recursos, y en que su licencia permisiva permite reutilizarlo comercialmente. Sin embargo, para producción conviene considerar variantes posteriores (XLS-R, MMS, Whisper) que ofrecen mejor rendimiento y mayor cobertura idiomática.
+Arquitectura transformer convolucional sobre forma de onda cruda a 16 kHz, con aproximadamente 317 millones de parámetros y un contexto de audio limitado por la arquitectura (ventanas de unos 10 segundos en la práctica). El repositorio ocupa 2,5 GB y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Wav2Vec2 (CNN feature extractor + transformer encoder con cuantizacion de latentes) |
-| Parametros totales | Aproximadamente 300 millones (variante large) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (audio a 16 kHz; el modelo procesa ventanas de audio, no texto) |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos en fp32 por defecto) |
-| Idiomas soportados | 53 idiomas en preentrenamiento (multilingual) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (safetensors/bin) y JAX, segun tags del repositorio |
+| Arquitectura | Wav2Vec2 (CNN feature extractor + transformer encoder, preentrenamiento contrastivo autosupervisado) |
+| Parametros totales | ~317 millones (large) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (audio de entrada a 16 kHz; ventanas de ~10 s en uso típico) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | 53 idiomas (multilingüe) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors / PyTorch (repo de 2,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-Wav2Vec2-XLSR-53 sigue la arquitectura wav2vec 2.0: un extractor de características convolucional que procesa la forma de onda cruda a 16 kHz, seguido de un encoder transformer que aprende representaciones latentes enmascaradas mediante una tarea contrastiva. La innovación de XLSR (Cross-Lingual Speech Representations) consiste en preentrenar un único modelo sobre audio de 53 idiomas y aprender una cuantización de latentes compartida entre lenguas, lo que fuerza al modelo a descubrir unidades discretas de habla comunes.
+Wav2Vec2 combina un extractor de características convolucional que procesa la forma de onda cruda a 16 kHz con un encoder transformer que aprende representaciones latentes. El preentrenamiento es autosupervisado mediante una tarea contrastiva sobre representaciones latentes enmascaradas, con una cuantización de los latentes compartida entre idiomas. XLSR-53 extiende wav2vec 2.0 a 53 idiomas y demuestra que el preentrenamiento multilingüe supera al monolingüe en tareas posteriores.
 
-El preentrenamiento es puramente autoconsciente (sin etiquetas) y se realizó sobre datos de voz multilingües no especificados en detalle en la model card. No se reporta uso de RLHF ni DPO, ya que no es un modelo generativo de texto. El paper original (arXiv:2006.13979) reporta una reducción relativa del 72 % en la tasa de error de fonemas en CommonVoice frente a los mejores resultados previos, y una mejora del 16 % relativo en WER en BABEL, lo que evidencia el valor del preentrenamiento cross-lingual.
+Según el paper original, en CommonVoice XLSR logra una reducción relativa del 72 % en la tasa de error de fonemas frente a los mejores resultados previos, y en BABEL una mejora relativa del 16 % en WER. El modelo se entrenó sobre audio sin etiquetas; no incluye RLHF ni DPO, ya que no es un modelo generativo de texto. No se dispone de detalles adicionales sobre el número exacto de horas o tokens de audio en la información proporcionada.
 
 ## Capacidades
 
-- Extracción de representaciones acústicas autoconscientes a partir de audio crudo a 16 kHz.
-- Base para fine-tuning en ASR (reconocimiento automático del habla) en cualquiera de los 53 idiomas del preentrenamiento.
-- Aprendizaje de unidades discretas de habla compartidas entre lenguas, útil para investigación en fonética y representaciones multilingües.
-- Soporte para tareas downstream de clasificación de audio, detección de palabras clave y reconocimiento de emociones tras el ajuste correspondiente.
-- No incluye tool calling, function calling, agentes ni razonamiento multi-step (no es un modelo de lenguaje).
-- No soporta generación de texto, código, matemáticas ni visión.
-- Capacidades multilingües limitadas al preentrenamiento; el rendimiento final depende del fine-tuning por idioma.
+- Extracción de representaciones de voz multilingües a partir de audio crudo a 16 kHz.
+- Base para fine-tuning en reconocimiento automático del habla (ASR) en 53 idiomas.
+- Aprendizaje de representaciones latentes compartidas entre idiomas, con mayor solapamiento entre lenguas relacionadas.
+- Útil en escenarios de pocos recursos mediante ajuste fino sobre datasets pequeños (por ejemplo, CommonVoice).
+- No incluye generación de texto, tool calling, agentes ni capacidades multimodales de visión o audio más allá de la voz.
+- No soporta modo thinking ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Fine-tuning para ASR en idiomas de bajos recursos: se parte del checkpoint preentrenado y se ajusta con unas pocas horas de audio etiquetado (por ejemplo, CommonVoice), aprovechando que las representaciones cross-lingual reducen la necesidad de datos.
-- Transcripción de reuniones o podcasts en un idioma concreto: tras el fine-tuning, el modelo puede integrarse en un pipeline de ASR con un decodificador CTC o un modelo de lenguaje externo para mejorar la puntuación.
-- Investigación en fonética computacional: las unidades discretas aprendidas permiten analizar qué fonemas comparten lenguas emparentadas, útil para estudios lingüísticos comparados.
-- Detección de palabras clave o wake words: ajustando una cabeza de clasificación sobre las representaciones del encoder se pueden construir sistemas de activación por voz ligeros.
-- Preentrenamiento de sistemas de diálogo por voz: sirve como extractor de features para un pipeline posterior de ASR + NLU en asistentes multilingües.
-- Clasificación de emociones o habla patológica: el encoder puede afinarse para tareas de paralingüística donde no se requiere transcripción completa.
-- Base para experimentos de destilación o compresión: al ser un modelo de 300 M de parámetros, es un punto de partida razonable para destilar modelos más pequeños de ASR.
+- Reconocimiento automático del habla en idiomas con pocos recursos: se ajusta sobre un dataset pequeño (por ejemplo, CommonVoice) para obtener un sistema ASR específico del idioma, aprovechando las representaciones multilingües preentrenadas.
+- Transcripción de audio en productos de subtitulado: tras fine-tuning, se integra en pipelines que convierten entrevistas o podcasts a texto, con la ventaja de partir de un modelo ya expuesto a 53 idiomas.
+- Investigación en aprendizaje autosupervisado de voz: sirve como punto de partida reproducible para comparar estrategias de fine-tuning y aumentación de datos.
+- Sistemas de dictado o asistentes de voz en dominios verticales: el ajuste fino sobre vocabulario específico (médico, legal) permite adaptar el modelo a jerga concreta.
+- Extracción de embeddings de audio para tareas posteriores: clasificación de hablante, detección de idioma o segmentación, usando las representaciones latentes como features.
+- Prototipado rápido de ASR en nuevos idiomas: al ser una base multilingüe, reduce el tiempo de iteración frente a entrenar desde cero.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente referencia los resultados del paper original de XLSR (reducción del 72 % relativo en PER en CommonVoice y 16 % relativo en WER en BABEL), pero no incluye métricas del checkpoint concreto redistribuido en este repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible. El paper original reporta mejoras relativas (72 % en PER sobre CommonVoice y 16 % en WER sobre BABEL), pero no se incluyen cifras absolutas en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 1,2 GB para los pesos (300 M de parámetros) más overhead de activaciones, en torno a 2-3 GB en total.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para inferencia; para fine-tuning se recomienda A100, H100, RTX 3090 o RTX 4090 (16-24 GB) y batch pequeño.
-- Cabe en GPU de consumo: sí, en GTX 1660, RTX 3060, RTX 4060 y superiores para inferencia; para entrenamiento conviene al menos 12 GB.
-- Opciones de despliegue: Hugging Face Transformers (PyTorch y JAX), fairseq (repositorio original), ONNX Runtime para exportación, y servidores de inferencia como TGI o vLLM no están orientados a este tipo de modelo (no es generativo).
-- Latencia y throughput: no disponibles en la información proporcionada; dependen del hardware, del tamaño de las ventanas de audio y del decodificador empleado.
+- VRAM estimada para inferencia: aproximadamente 1,3 GB en fp32 para los ~317 M de parámetros (2,5 GB de repo incluyen pesos y ficheros auxiliares).
+- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM para fine-tuning; A100 o H100 para entrenamiento a mayor escala.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4070 o superiores, especialmente en fp16.
+- Opciones de despliegue: PyTorch, Hugging Face Transformers, fairseq (repositorio original); no se documentan opciones específicas para vLLM, llama.cpp u Ollama.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / audio | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Wav2Vec2-XLSR-53 (este) | ~300 M | Audio 16 kHz | 53 | Apache 2.0 | Hugging Face |
-| Wav2Vec2-XLS-R | ~300 M / 1 B / 2 B | Audio 16 kHz | 128 | Apache 2.0 | Hugging Face |
-| Whisper (OpenAI) | 39 M - 1,55 B | Audio 16 kHz, ventanas de 30 s | ~99 | MIT | Hugging Face, OpenAI |
-| MMS (Meta) | ~1 B | Audio 16 kHz | >1000 | CC-BY-NC 4.0 | Hugging Face |
+| Wav2Vec2-Large-XLSR-53 (este repo) | ~317 M | audio ~10 s | 53 | apache-2.0 | Hugging Face |
+| facebook/wav2vec2-large-xlsr-53 | ~317 M | audio ~10 s | 53 | apache-2.0 | Hugging Face |
+| Wav2Vec2-Base | ~95 M | audio ~10 s | monolingüe (inglés) | apache-2.0 | Hugging Face |
+| Whisper (large) | ~1550 M | audio 30 s | multilingüe | MIT | Hugging Face / OpenAI |
 
-XLS-R amplía XLSR-53 a 128 idiomas y mayor escala; Whisper ofrece ASR end-to-end sin fine-tuning y mejor robustez en producción; MMS cubre más idiomas pero con licencia no comercial. XLSR-53 sigue siendo útil por su licencia Apache 2.0 y su tamaño contenido.
+La comparación con Whisper es orientativa: Whisper es un modelo ASR generativo listo para usar, mientras que XLSR-53 requiere fine-tuning. No se dispone de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de ASR listo para producción: requiere fine-tuning con datos etiquetados antes de transcribir.
-- El checkpoint redistribuido no incluye cabecera de clasificación ni tokenizer; es únicamente el encoder preentrenado.
-- Riesgo de sesgos acústicos: el rendimiento puede degradarse en acentos, ruido de fondo, audio telefónico o habla no nativa no representados en el preentrenamiento.
-- Cobertura idiomática limitada a 53 lenguas; para otras es necesario recurrir a XLS-R, MMS o Whisper.
-- No maneja texto, por lo que no hay riesgo de alucinación textual, pero sí puede producir transcripciones incorrectas tras el fine-tuning.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la procedencia del checkpoint redistribuido y los términos de los datasets de fine-tuning empleados.
-- El repositorio tiene 0 descargas y 0 likes, lo que sugiere que es una copia no oficial; para producción es preferible usar el checkpoint original de Meta (`facebook/wav2vec2-large-xlsr-53`).
+- El modelo no es un ASR listo para producción: debe ajustarse sobre una tarea concreta antes de usarse.
+- Requiere audio de entrada muestreado a 16 kHz; otro sample rate degrada los resultados.
+- Ventana de audio limitada (~10 s en uso típico); audios más largos requieren segmentación.
+- Riesgo de alucinación o errores en transcripciones tras fine-tuning, especialmente en idiomas con pocos datos.
+- Sesgos potenciales derivados de los datos de preentrenamiento (CommonVoice y corpus no especificados), con posible peor rendimiento en variedades dialectales o acentos poco representados.
+- Licencia Apache 2.0 permite uso comercial, pero la republicación no añade garantías ni evaluaciones propias; las afirmaciones del paper son responsabilidad de los autores originales.
+- El repositorio analizado es una copia sin modificaciones; para soporte y trazabilidad conviene referirse al repositorio original de Facebook.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/wav2vec2-large-xlsr-53
-- Checkpoint original de Meta: https://huggingface.co/facebook/wav2vec2-large-xlsr-53
-- Paper XLSR: https://arxiv.org/abs/2006.13979
-- Blog de wav2vec 2.0: https://ai.facebook.com/blog/wav2vec-20-learning-the-structure-of-speech-from-raw-audio/
+- Repositorio analizado: https://huggingface.co/ExclusiveMoviesOfficial/wav2vec2-large-xlsr-53
+- Repositorio original: https://huggingface.co/facebook/wav2vec2-large-xlsr-53
+- Paper: https://arxiv.org/abs/2006.13979
+- Blog de Facebook AI: https://ai.facebook.com/blog/wav2vec-20-learning-the-structure-of-speech-from-raw-audio/
 - Repositorio fairseq: https://github.com/pytorch/fairseq/tree/master/examples/wav2vec#wav2vec-20
-- Guía de fine-tuning: https://huggingface.co/blog/fine-tune-wav2vec2-english
-- Notebook de fine-tuning en turco: https://colab.research.google.com/github/patrickvonplaten/notebooks/blob/master/Fine_Tune_XLSR_Wav2Vec2_on_Turkish_ASR_with_%F0%9F%A4%97_Transformers.ipynb
+- Blog de fine-tuning: https://huggingface.co/blog/fine-tune-wav2vec2-english
+- Notebook de fine-tuning: https://colab.research.google.com/github/patrickvonplaten/notebooks/blob/master/Fine_Tune_XLSR_Wav2Vec2_on_Turkish_ASR_with_%F0%9F%A4%97_Transformers.ipynb
+- Provenance del repo: https://huggingface.co/ExclusiveMoviesOfficial/wav2vec2-large-xlsr-53/blob/main/MODEL_CARD_EXCLUSIVE_MOVIES.md

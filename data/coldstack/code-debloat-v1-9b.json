@@ -1,0 +1,65 @@
+{
+  "schema": 2,
+  "id": "Coldstack/code-debloat-v1-9b",
+  "slug": "coldstack-code-debloat-v1-9b",
+  "author": "Coldstack",
+  "url": "https://huggingface.co/Coldstack/code-debloat-v1-9b",
+  "created_at": "2026-12-09T21:08:56.000Z",
+  "updated_at": "2026-12-09T21:09:03.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "lora",
+    "llama.cpp",
+    "coldstack",
+    "coldcartridge",
+    "code",
+    "python",
+    "refactoring",
+    "debloat",
+    "en",
+    "base_model:Qwen/Qwen3.5-9B",
+    "base_model:adapter:Qwen/Qwen3.5-9B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 32243712,
+  "parameters_human": "32.2M",
+  "storage_bytes": 123362963,
+  "storage_human": "123 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-9B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Store Finder - Lidl US",
+      "url": "https://www.lidl.com/c/store-finder/s10089075",
+      "snippet": "Store Finder & Opening Hours Search by your Zip Code or City to find your nearest Lidl and start saving!"
+    },
+    {
+      "title": "Store Finder - Lidl GB",
+      "url": "https://www.lidl.co.uk/c/store-finder/s10023098",
+      "snippet": "Pop your postcode into the box and click your nearest store to see opening times and all the offers within grabbing distance. Never …"
+    }
+  ]
+}

@@ -2,76 +2,101 @@
 
 ## Resumen
 
-El modelo `tiantiaf/childvox-speechocean762-prosody-babyhubert` forma parte del proyecto ChildVox, un benchmark presentado por el autor tiantiaf para caracterizar señales acústicas infantiles a lo largo del desarrollo, desde sonidos fisiológicos hasta habla escolar. Este modelo concreto se centra en la prosodia del corpus SpeechOcean762, un conjunto de datos de inglés no nativo diseñado para tareas de evaluación de pronunciación. La arquitectura subyacente parece basarse en BabyHubert, un modelo de representación de habla infantil, adaptado para predecir o modelar características prosódicas.
+ChildVox SpeechOcean762 Prosody BabyHuBERT es un clasificador de audio derivado de BabyHuBERT, un modelo auto-supervisado multilingue disenado especificamente para segmentar hablantes en grabaciones largas centradas en ninos. Este checkpoint concreto ha sido afinado por Tiantian Feng (University of Southern California) sobre el corpus SpeechOcean762 para una tarea de clasificacion de madurez prosodica en tres clases: entonacion deficiente, casi correcta y correcta, a partir de las puntuaciones originales de prosodia del corpus.
 
-El modelo se distribuye a través de Hugging Face con un tamaño de repositorio de 1,9 GB, lo que sugiere un modelo de tamaño moderado, pero no se han publicado detalles técnicos específicos en la model card. Su relevancia radica en su posible aplicación en la evaluación automática de pronunciación y prosodia en habla infantil, un área con poca cobertura en los sistemas actuales. Sin embargo, la documentación pública es muy limitada y no se han proporcionado especificaciones técnicas, métricas de rendimiento ni instrucciones de uso detalladas.
+El modelo forma parte del benchmark ChildVox, aceptado en EMNLP 2026 Main, que evalua la capacidad de modelos de voz, audio y grandes modelos de audio-lenguaje para comprender y caracterizar el sonido durante la infancia. La relevancia actual reside en que la mayoria de sistemas de reconocimiento y evaluacion de habla estan entrenados con voz adulta y degradan su rendimiento con voz infantil; este checkpoint aborda esa brecha con un backbone preentrenado sobre habla centrada en ninos.
+
+El repositorio ocupa 1,9 GB, se distribuye en formato safetensors con la libreria transformers y expone cinco particiones (folds) de validacion cruzada. La licencia es openrail, pero la model card restringe explicitamente el uso comercial y prohibe aplicaciones clinicas, de vigilancia o invasivas de la privacidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (probablemente basada en BabyHubert) |
+| Arquitectura | BabyHuBERT (encoder transformer auto-supervisado para habla infantil) con cabeza de clasificacion de prosodia |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | audio de entrada capado a 10 segundos (16 kHz, mono); el modelo base especifica 15 segundos |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el corpus SpeechOcean762 es inglés no nativo) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (según tags del repositorio) |
+| Idiomas soportados | multilingue (segun metadatos); el corpus de afinado SpeechOcean762 es ingles no nativo |
+| Licencia | openrail (con restriccion de uso comercial indicada en la model card) |
+| Formato de pesos | safetensors |
+| Tarea (pipeline) | audio-classification |
+| Clases de salida | 3: Poor intonation (<= 6), Nearly correct intonation (7-8), Correct intonation (> 8) |
+| Frecuencia de muestreo | 16 kHz, mono |
+| Folds disponibles | 1, 2, 3, 4, 5 |
+| Metrica declarada | F1, accuracy |
+| Modelo base | MarvinLvn/BabyHuBERT |
+| Dataset de afinado | SpeechOcean762 |
+| Tamano del repo | 1,9 GB |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información detallada sobre la arquitectura del modelo. El nombre sugiere que utiliza BabyHubert como extractor de características de habla infantil, posiblemente con una cabeza de regresión o clasificación para tareas prosódicas. El corpus SpeechOcean762 contiene grabaciones de habla inglesa no nativa con anotaciones de pronunciación a nivel de fonema, sílaba y palabra, incluyendo puntuaciones de prosodia. El entrenamiento probablemente se realizó con el objetivo de predecir estas puntuaciones a partir de las representaciones de BabyHubert, pero no se han publicado detalles sobre el número de tokens, la composición del dataset ni el proceso de optimización.
+El backbone es BabyHuBERT, un modelo auto-supervisado multilingue presentado por Charlot et al. (2025) cuyo objetivo es la segmentacion de hablantes en grabaciones largas centradas en ninos. Sobre esa representacion se anade una cabeza de clasificacion que produce logits sobre tres categorias de prosodia, derivadas de las puntuaciones originales de SpeechOcean762: entonacion deficiente (puntuacion menor o igual a 6), casi correcta (7-8) y correcta (mayor que 8). El wrapper de inferencia (`BabyHuBERTWrapper`) devuelve tanto los logits como el embedding de la representacion, lo que permite reutilizar el modelo como extractor de caracteristicas.
+
+El afinado se realiza sobre SpeechOcean762, un corpus abierto de ingles no nativo con evaluacion de pronunciacion a nivel de frase y de palabra, con aproximadamente la mitad de hablantes infantiles y la mitad adultos. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del split ni si se aplicaron tecnicas de RLHF o DPO; tampoco se documentan innovaciones de decodificacion. El entrenamiento se organiza en validacion cruzada de cinco folds, y el checkpoint permite seleccionar el fold en el momento de la carga mediante el argumento `fold_idx`.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la model card.
-- Por el contexto del corpus SpeechOcean762, el modelo podría ser capaz de predecir puntuaciones de prosodia (acento, ritmo, entonación) en habla infantil no nativa.
-- No hay evidencia de soporte para generación de texto, tool calling, agentes o capacidades multimodales.
-- El modelo parece estar orientado exclusivamente a tareas de análisis de prosodia en audio, no a generación de habla.
+- Clasificacion de prosodia en tres niveles (deficiente, casi correcta, correcta) a partir de un segmento de audio de hasta 10 segundos.
+- Extraccion de embeddings de audio mediante `return_feature=True`, util para tareas descendentes o analisis de representaciones.
+- Procesamiento de habla infantil y adulta, gracias al preentrenamiento de BabyHuBERT en grabaciones centradas en ninos.
+- Capacidad multilingue heredada del backbone, aunque el afinado se limita a ingles no nativo de SpeechOcean762.
+- Seleccion de fold de validacion cruzada (1-5) para reproducir evaluaciones o promediar predicciones.
+- No soporta tool calling, function calling, razonamiento multi-paso ni generacion de texto: es un clasificador de audio puro.
+- No dispone de modo thinking, vision ni audio generativo.
 
 ## Casos de uso
 
-No se han documentado casos de uso oficiales. Basándose en el propósito del modelo y el corpus asociado, se pueden plantear aplicaciones plausibles, aunque no confirmadas:
-
-- Evaluación automática de pronunciación infantil: el modelo podría integrarse en sistemas de aprendizaje de idiomas para niños, puntuando la prosodia de sus producciones orales.
-- Análisis de desarrollo del habla: investigadores podrían usarlo para estudiar la evolución prosódica en niños de diferentes edades.
-- Sistemas de retroalimentación en tiempo real: combinado con un front-end de audio, podría ofrecer correcciones de entonación y ritmo en aplicaciones educativas.
-- Investigación en patologías del habla: la prosodia es un indicador de ciertos trastornos; el modelo podría ayudar en la detección temprana.
-- Mejora de sistemas de reconocimiento de habla infantil: las representaciones prosódicas podrían complementar modelos acústicos existentes.
-- Creación de recursos para síntesis de habla expresiva infantil: aunque no genera audio, sus salidas podrían guiar modelos de síntesis.
-
-Estos casos son hipotéticos y requieren validación con la documentación del autor.
+- Evaluacion de pronunciacion en herramientas de aprendizaje de idiomas: el modelo clasifica la calidad prosodica de la produccion del alumno y permite generar retroalimentacion centrada en entonacion, complementando evaluaciones segmentales.
+- Investigacion en adquisicion del lenguaje: clasificar la prosodia de grabaciones infantiles para estudiar la evolucion de la entonacion en corpus longitudinales, usando el embedding devuelto para analisis cuantitativos.
+- Control de calidad de corpus de habla infantil: filtrar automaticamente muestras con entonacion deficiente antes de usarlas en el entrenamiento de sistemas ASR o TTS infantiles.
+- Desarrollo de sistemas de tutoria de lectura en voz alta: detectar frases con entonacion incorrecta para priorizar ejercicios, siempre con revision humana y sin fines diagnosticos.
+- Evaluacion comparativa de modelos de voz: el checkpoint sirve como sonda del benchmark ChildVox para medir cuanto preserva un modelo de audio las propiedades prosodicas del habla infantil.
+- Extraccion de caracteristicas para modelos descendentes: reutilizar los embeddings de BabyHuBERT afinados como entrada de clasificadores de emocion, edad o calidad de habla en dominios infantiles.
+- Analisis de accesibilidad en entornos educativos: monitorizar la prosodia en sesiones de lectura guiada para adaptar la dificultad del material, con consentimiento explicito de las familias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El proyecto ChildVox presenta un benchmark general, pero no se han reportado métricas específicas para este modelo en la model card ni en los resultados de búsqueda.
+La model card declara las metricas F1 y accuracy en los metadatos, pero no publica valores numericos concretos por fold ni comparaciones con otros modelos en la informacion disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El tamaño del repositorio es de 1,9 GB, lo que sugiere que el modelo podría cargarse en GPUs con al menos 4-6 GB de VRAM en precisión fp32, o menos con cuantización.
-- No se han publicado requisitos oficiales de hardware.
-- Dado que es un modelo de análisis de audio (no generativo), la inferencia podría ejecutarse en GPUs de consumo como una RTX 3060 o superior, pero no hay confirmación.
-- Opciones de despliegue: no se mencionan integraciones con vLLM, llama.cpp u otros frameworks. Al usar `pytorch_model_hub_mixin`, es probable que se cargue directamente con PyTorch.
+- VRAM estimada para inferencia: no disponible con precision; el repositorio pesa 1,9 GB, por lo que en fp32 el checkpoint completo ronda los 2 GB y en fp16 aproximadamente 1 GB, mas el overhead de activaciones para segmentos de 10 segundos.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM es suficiente para inferencia en fp16; una NVIDIA T4, RTX 3060 o superior cubre el caso de uso sin problemas.
+- Cabe en GPU de consumo: si, practicamente cualquier GPU consumer moderna (RTX 2060 en adelante) puede ejecutar el modelo.
+- Opciones de despliegue: la model card solo documenta la carga mediante `BabyHuBERTWrapper.from_pretrained` del repositorio childvox-release con PyTorch y transformers; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que ademas no aplican a un clasificador de audio de este tipo.
+- Latencia y throughput estimados: no disponibles. Al tratarse de un encoder sobre 10 segundos de audio, la latencia esperada es de decenas de milisegundos en GPU moderna, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa fiable. El modelo es específico para prosodia infantil sobre el corpus SpeechOcean762, y no se han encontrado alternativas públicas comparables en la misma categoría. Se podría mencionar que BabyHubert es la base, pero no hay modelos equivalentes documentados.
+| Modelo | Tarea | Parametros | Contexto de audio | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| tiantiaf/childvox-speechocean762-prosody-babyhubert | Clasificacion de prosodia infantil (3 clases) | no disponible | 10 s | openrail con restriccion comercial | Hugging Face |
+| MarvinLvn/BabyHuBERT | Segmentacion de hablantes en habla centrada en ninos | no disponible | 15 s | no disponible en esta ficha | Hugging Face |
+| Wav2Vec2 / HuBERT estandar | Representaciones auto-supervisadas de habla adulta | 95M-1B segun variante | variable | varía por checkpoint | Hugging Face |
+
+La comparacion cuantitativa con alternativas no esta disponible: no se publican resultados numericos de este checkpoint ni de BabyHuBERT en la informacion proporcionada, y los modelos auto-supervisados genericos no estan afinados para la tarea de prosodia infantil, por lo que la comparacion directa requeriria evaluacion propia sobre SpeechOcean762.
 
 ## Limitaciones y advertencias
 
-- No se ha publicado información sobre sesgos, alucinaciones o limitaciones específicas.
-- Al ser un modelo de investigación sin documentación completa, su uso en producción no está recomendado sin una validación exhaustiva.
-- La licencia no está especificada, por lo que no se puede garantizar su uso comercial.
-- El modelo está entrenado probablemente en un corpus limitado (SpeechOcean762, con hablantes no nativos de inglés), lo que puede limitar su generalización a otros acentos, idiomas o grupos de edad.
-- No hay garantías de soporte ni mantenimiento por parte del autor.
+- Uso comercial restringido: la model card indica explicitamente "No commercial use" pese a la licencia openrail, lo que genera una ambiguedad juridica que conviene resolver con el autor antes de cualquier despliegue productivo.
+- Fuera de alcance declarado: aplicaciones clinicas o diagnosticas (cribado de trastornos del desarrollo o del lenguaje), evaluacion individual del desarrollo sin revision de un experto, vigilancia y aplicaciones invasivas de la privacidad.
+- Datos altamente sensibles: el habla infantil exige consentimiento de las familias, aprobacion de un comite de etica o IRB y cumplimiento de la normativa aplicable (por ejemplo, RGPD en la Union Europea).
+- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de clasificacion erronea con alta confianza en audio ruidoso, con acentos no representados o con hablantes fuera del rango de edad del corpus.
+- Sesgos de dominio: el afinado se limita a ingles no nativo de SpeechOcean762; el rendimiento en otros idiomas, en habla espontanea o en entornos ruidosos no esta caracterizado.
+- Limitacion de contexto: la entrada se capa a 10 segundos, de modo que segmentos mas largos deben trocearse y agregarse manualmente, con posible perdida de informacion prosodica global.
+- Ambiguedad de las etiquetas: los umbrales (<= 6, 7-8, > 8) agrupan puntuaciones originales continuas en tres clases, lo que colapsa informacion fina y puede ocultar diferencias relevantes.
+- Variabilidad entre folds: al existir cinco particiones, los resultados pueden variar segun el fold seleccionado; no se documenta la varianza entre ellos.
+- Sin garantias de calibracion: no se publican curvas de calibracion ni matrices de confusion, por lo que las probabilidades de softmax deben interpretarse con cautela.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/tiantiaf/childvox-speechocean762-prosody-babyhubert
-- Página del proyecto ChildVox: https://tiantiaf0627.github.io/childvox/
-- Colección ChildVox en Hugging Face: https://huggingface.co/collections/tiantiaf/childvox
-- Paper (preprint): https://arxiv.org/abs/2605.29257
-- Código (referenciado en la model card): https://github.com/tiantiaf0627/childvox-release
-- Corpus SpeechOcean762 (GitHub): https://github.com/jimbozhang/speechocean762
-- Dataset SpeechOcean762 en Hugging Face: https://huggingface.co/datasets/mispeech/speechocean762
+- Modelo en Hugging Face: https://huggingface.co/tiantiaf/childvox-speechocean762-prosody-babyhubert
+- Repositorio ChildVox: https://github.com/tiantiaf0627/childvox-release
+- Paper ChildVox (arXiv 2605.29257): https://arxiv.org/abs/2605.29257
+- Paper BabyHuBERT (arXiv 2509.15001): https://arxiv.org/abs/2509.15001
+- Modelo base BabyHuBERT: https://huggingface.co/MarvinLvn/BabyHuBERT
+- Paper SpeechOcean762 (Interspeech 2021): https://doi.org/10.21437/Interspeech.2021-1259
+- Contacto del autor: tiantiaf@usc.edu

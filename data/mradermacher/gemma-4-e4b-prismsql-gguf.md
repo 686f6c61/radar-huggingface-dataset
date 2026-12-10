@@ -2,49 +2,51 @@
 
 ## Resumen
 
-Gemma-4-E4B-PrismSQL-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo Gemma-4-E4B-PrismSQL, publicado por el usuario mradermacher. El modelo base, alojado por flintglass, parte de la familia Gemma 4 de Google en su variante E4B y ha sido ajustado especificamente para tareas de generacion de SQL (PrismSQL), lo que lo orienta a la traduccion de lenguaje natural a consultas de bases de datos y a tareas relacionadas con esquemas relacionales.
+Gemma-4-E4B-PrismSQL es un modelo especializado en text-to-SQL (conversion de lenguaje natural a consultas SQL) construido sobre Gemma 4 E4B y afinado por el usuario flintglass. La version aqui descrita es la cuantizacion GGUF publicada por mradermacher, que permite ejecutar el modelo en hardware de consumo y en entornos edge gracias a su licencia Apache 2.0 y a la disponibilidad de cuantizaciones desde Q2_K hasta f16.
 
-El repositorio contiene unicamente pesos cuantizados de forma estatica (sin mmproj, segun los metadatos de la model card), lo que lo hace util para despliegue en entornos con recursos limitados mediante llama.cpp u otras herramientas compatibles con GGUF. El dato de parametros reportado en safetensors asciende a 7.463.013.674, aunque conviene tratar esta cifra con cautela dado que el nombre del modelo sugiere una variante "E4B" de la familia Gemma 4.
+El modelo resuelve el problema de traducir preguntas en ingles a sentencias SQL ejecutables sobre SQLite, un caso de uso muy demandado en asistentes de analisis de datos y aplicaciones de business intelligence. Su orientacion a edge y su tamano contenido (7.463 millones de parametros totales segun los pesos safetensors) lo hacen adecuado para despliegues locales donde no se quiere depender de APIs externas.
 
-La relevancia de esta ficha es limitada por la escasez de informacion publicada: no se detallan licencia, idiomas, pipeline ni resultados de evaluacion, y el repositorio registra cero descargas en el momento de la consulta. Se trata, por tanto, de una publicacion reciente y de nicho orientada a quien necesite ejecutar un modelo especializado en SQL en local.
+Esta ficha se centra en la version GGUF, que es la publicada en este repositorio. El modelo base es flintglass/Gemma-4-E4B-PrismSQL, afinado sobre el corpus flintglass/PrismSQL-Hard-Corpus. La informacion disponible sobre arquitectura interna, contexto y datos de entrenamiento es limitada, por lo que varios apartados se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (familia Gemma 4, variante E4B, segun el nombre) |
-| Parametros totales | 7.463.013.674 (dato de safetensors) |
-| Parametros activos | no disponible |
+| Arquitectura | transformer basada en Gemma 4 E4B (detalles no disponibles) |
+| Parametros totales | 7.463.013.674 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (version cuantizada); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base. Por el nombre se infiere que pertenece a la familia Gemma 4 en su variante E4B, pero no se confirma si emplea un transformer denso, una arquitectura Mixture of Experts ni cuales son sus dimensiones de capas, cabezas de atencion o contexto maximo. El modelo base Gemma-4-E4B-PrismSQL fue ajustado por flintglass para tareas de SQL, aunque no se documentan en la informacion disponible los datos de entrenamiento, el numero de tokens utilizados, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo base es un afinamiento de Gemma 4 E4B, una variante de la familia Gemma 4 de Google. No se dispone en la informacion proporcionada de detalles sobre el numero de capas, dimensiones ocultas, mecanismo de atencion ni longitud de contexto nativa. El nombre "E4B" sugiere una variante "edge" de 4B, aunque los pesos safetensors reportan 7.463 millones de parametros totales, lo que conviene tener en cuenta al planificar el despliegue.
 
-El repositorio de mradermacher es un artefacto de cuantizacion: los metadatos de la model card indican `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que sugiere una conversion desde pesos Hugging Face a GGUF con cuantizacion estatica de tensores de salida. No se incluye el proyector multimodal (`skip_mmproj: 1`), por lo que las cuantizaciones no soportan entrada de imagen aunque el modelo base la tuviera.
+El afinamiento se realizo sobre el corpus flintglass/PrismSQL-Hard-Corpus, orientado a text-to-SQL sobre SQLite. No se especifican en la model card el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas mas alla del propio proceso de cuantizacion estatica realizado por mradermacher (quantize_version 2, convert_type hf, output_tensor_quantised 1). No se ofrecen cuantizaciones ponderadas/imatrix en el momento de la publicacion.
 
 ## Capacidades
 
-- Generacion de texto y, presumiblemente, generacion de consultas SQL a partir de descripciones en lenguaje natural, dado el ajuste PrismSQL.
-- Conversacion multi-turno (la etiqueta `conversational` aparece en los metadatos del repositorio).
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`), lo que facilita su despliegue mediante APIs.
-- Soporte de tool calling y function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible; el proyector multimodal fue omitido en la cuantizacion.
+- Generacion de consultas SQL a partir de descripciones en lenguaje natural, orientada a SQLite.
+- Especializacion en esquemas y consultas de dificultad alta, segun el nombre del corpus de entrenamiento (Hard-Corpus).
+- Generacion de texto conversacional en ingles (tag conversational).
+- Compatible con endpoints (tag endpoints_compatible).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles declarado.
+- Capacidades especiales (vision, audio, thinking mode): no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Generacion de consultas SQL en local: el ajuste PrismSQL sugiere que el modelo puede traducir preguntas en lenguaje natural a sentencias SQL, lo que permite integrarlo en herramientas de analitica sin enviar datos a servicios externos.
-- Asistencia en entornos con recursos limitados: las cuantizaciones Q4_K_M y Q5_K_M permiten ejecutar un modelo de aproximadamente 7.400 millones de parametros en GPU de consumo, adecuado para prototipado y pruebas.
-- Automatizacion de tareas de bases de datos en pipelines internos: al ser un GGUF compatible con llama.cpp, puede integrarse en scripts de CI/CD para validar o generar migraciones SQL.
-- Chat conversacional especializado en datos: la etiqueta `conversational` indica que puede mantener dialogos multi-turno, util para asistentes de exploracion de esquemas.
-- Despliegue en servidores sin GPU dedicada: las variantes Q2_K y Q3_K_S reducen el peso lo suficiente para CPU, aunque con perdida de calidad.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece doce variantes, lo que permite medir el impacto de la cuantizacion en tareas SQL concretas.
+- Asistente de analisis de datos en local: el modelo traduce preguntas de negocio en ingles a consultas SQL ejecutables sobre una base SQLite, sin enviar datos a servicios externos gracias a la licencia Apache 2.0 y al formato GGUF.
+- Integracion en herramientas de BI para pymes: un usuario no tecnico formula preguntas en lenguaje natural y el modelo genera la consulta que alimenta un panel o un informe.
+- Automatizacion de informes periodicos: el modelo puede generar consultas parametrizadas que un job programado ejecuta contra la base de datos para producir metricas recurrentes.
+- Educacion y formacion en SQL: el modelo sirve como tutor que propone consultas a partir de enunciados, util en entornos de aprendizaje con hardware modesto.
+- Prototipado rapido de interfaces text-to-SQL: al estar cuantizado en GGUF, se integra en aplicaciones de escritorio o moviles con llama.cpp u Ollama para validar ideas antes de escalar a un modelo mayor.
+- Despliegue edge en dispositivos con poca VRAM: las cuantizaciones Q2_K (4,5 GB) y Q3_K_S (4,7 GB) permiten ejecutar el modelo en GPUs de consumo o incluso en CPU, adecuado para demos y entornos con recursos limitados.
+- Generacion de consultas en pipelines de datos: el modelo puede formar parte de un flujo que convierte especificaciones en SQL para migraciones o validaciones de esquema en SQLite.
 
 ## Benchmarks y rendimiento
 
@@ -52,27 +54,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; como referencia orientativa para un modelo de ~7.400 millones de parametros, las cuantizaciones Q4_K_M rondarian los 4-5 GB y las Q8_0 los 8 GB, aunque estas cifras no estan confirmadas por el autor.
-- GPU recomendadas: no disponible.
-- GPU de consumo: probablemente viable en RTX 3060, RTX 4060 Ti, RTX 4070 y superiores con cuantizaciones Q4/Q5, aunque no hay confirmacion.
-- Opciones de despliegue: llama.cpp, Ollama y otros runtimes compatibles con GGUF; la etiqueta `endpoints_compatible` sugiere soporte para endpoints tipo OpenAI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia segun cuantizacion: Q2_K ~4,5 GB; Q3_K_S ~4,7 GB; Q4_K_M ~5,4 GB; Q5_K_M ~5,8 GB; Q6_K ~6,3 GB; Q8_0 ~8,1 GB; f16 ~15,0 GB (los tamanos son los del archivo GGUF; la VRAM real depende de la ventana de contexto y del backend).
+- GPU recomendadas: RTX 3060 12 GB o superior para Q4_K_M y Q5_K_M; RTX 4090 o A100/H100 para f16 y contextos largos.
+- Cabe en GPU de consumo: si, en tarjetas con 6-8 GB para cuantizaciones Q4 y Q5; las cuantizaciones Q2 y Q3 caben en GPUs de 4-6 GB.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base es de transformers, por lo que tambien puede usarse en ese ecosistema si se dispone de los pesos originales.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (especializados en SQL y en formato GGUF) con datos verificables de parametros, contexto o rendimiento.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Gemma-4-E4B-PrismSQL (este) | 7.463 M | no disponible | text-to-SQL SQLite | apache-2.0 | GGUF y safetensors |
+| Modelos text-to-SQL genericos de 7B | ~7B | variable | text-to-SQL generico | variable | variable |
+| Gemma 4 E4B base | no disponible | no disponible | proposito general | Gemma license | safetensors |
+
+No se dispone de datos de benchmarks que permitan una comparacion cuantitativa con alternativas. La comparativa se limita a parametros, licencia y formato de distribucion.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de informacion sobre licencia: no puede confirmarse si el uso comercial esta permitido; debe consultarse el repositorio del modelo base (flintglass/Gemma-4-E4B-PrismSQL) antes de cualquier despliegue en produccion.
-- Sin datos de benchmarks: no hay evidencia publicada de calidad en tareas SQL ni en generacion general.
-- Sin informacion sobre sesgos ni alucinacion: al no documentarse el dataset de entrenamiento, no puede evaluarse el riesgo de sesgo.
-- Contexto e idiomas desconocidos: no se confirma la ventana de contexto ni el soporte multilingue.
-- Repositorio con cero descargas y un solo like: senal de escasa validacion por parte de la comunidad.
-- Cuantizaciones sin proyector multimodal: si el modelo base soportaba vision, esta se pierde en el GGUF.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) pueden degradar notablemente la calidad en tareas SQL, donde la precision sintactica es critica.
+- El modelo esta afinado exclusivamente para ingles; no se garantiza un comportamiento correcto en castellano u otros idiomas.
+- La especializacion en SQLite implica que las consultas generadas pueden no ser portables a otros motores SQL (PostgreSQL, MySQL, etc.) sin revision.
+- Riesgo de alucinacion: como todo modelo generativo, puede producir consultas sintacticamente validas pero semanticamente incorrectas o referenciar tablas y columnas inexistentes.
+- No se documentan sesgos conocidos, pero al derivar de Gemma 4 hereda los sesgos del modelo base.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones de la licencia del modelo base Gemma 4, que puede imponer restricciones adicionales.
+- El tamano del repositorio (74,8 GB) incluye todas las cuantizaciones; descargar solo el archivo GGUF necesario.
+- No se ofrecen cuantizaciones ponderadas/imatrix en el momento de la publicacion, lo que puede afectar a la calidad en cuantizaciones bajas (Q2, Q3).
+- La longitud de contexto no esta documentada, lo que dificulta planificar el uso con esquemas de base de datos extensos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Gemma-4-E4B-PrismSQL-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/Gemma-4-E4B-PrismSQL-GGUF
 - Modelo base: https://huggingface.co/flintglass/Gemma-4-E4B-PrismSQL
+- Dataset de entrenamiento: https://huggingface.co/datasets/flintglass/PrismSQL-Hard-Corpus
+- Pagina de descargas del autor: https://hf.tst.eu/model#Gemma-4-E4B-PrismSQL-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa del cuantizador: https://www.nethype.de/

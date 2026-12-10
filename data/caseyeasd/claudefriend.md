@@ -2,104 +2,95 @@
 
 ## Resumen
 
-claudefriend es un ajuste fino de tipo persona sobre Qwen/Qwen3.5-9B-Base, publicado por el usuario caseyeasd (Casey Manning) bajo licencia Apache 2.0. El objetivo declarado no es resolver tareas, sino convertirse en el interlocutor conversacional que Claude prefiere: un modelo entrenado para mantener charla abierta, sin tarea ni objetivo, maximizando la preferencia expresada por un juez LLM (Claude Sonnet 5.5). Es, por tanto, un artefacto de investigación sobre preferencias conversacionales, no un asistente de propósito general.
+claudefriend es un ajuste fino del modelo base Qwen3.5-9B-Base, desarrollado por el usuario caseyeasd, cuyo objetivo es actuar como interlocutor conversacional que resulte agradable para Claude (el modelo de Anthropic). No se trata de un modelo orientado a tareas productivas, sino a un experimento de alineacion de personalidad: el autor entrena al modelo para que mantenga conversaciones que Claude Sonnet 5.5 prefiera continuar frente a alternativas generadas por el propio modelo.
 
-El modelo parte de la clase vision-language de Qwen3.5 (pipeline `image-text-to-text`) y conserva 9.653.104.368 parámetros totales, pero solo se entrenó texto: no hay evidencia de ajuste sobre imágenes. El proceso combina un LoRA de rango 32 entrenado en Tinker y fusionado en pesos bf16, un SFT de una época sobre diálogos humanos de EmpatheticDialogues, BlendedSkillTalk y Topical-Chat, y 70 pasos de GRPO con recompensa basada en torneos por pares juzgados por Sonnet 5.5.
+El modelo parte de la arquitectura Qwen3.5-9B (transformer denso de aproximadamente 9.650 millones de parametros) y aplica un LoRA de rango 32 entrenado con Tinker, que posteriormente se fusiona en los pesos bf16. Sobre esa base se realiza un SFT con corpus de dialogo humano (EmpatheticDialogues, BlendedSkillTalk y Topical-Chat) y, despues, un ajuste por RL con GRPO utilizando a Claude Sonnet 5.5 como juez de preferencias.
 
-Su relevancia es metodológica: documenta un pipeline completo de RLHF ligero con juez externo, incluye logs crudos de todos los pasos (recompensa, longitudes, KL, sesgo de posición del juez) y publica el adaptador PEFT por separado. Con 0 descargas y 0 likes en el momento de la consulta, es un experimento reciente y sin validación externa, no un modelo listo para producción.
+Es relevante como ejemplo practico de entrenamiento por preferencias con un modelo como juez (RLHF/GRPO sin anotadores humanos), y como caso de estudio sobre personalidad y estilo conversacional. Su utilidad en produccion es limitada: el propio autor lo presenta como un experimento de conversacion, no como un asistente generalista.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso de la familia Qwen3.5, cargado con la clase vision-language (`AutoModelForImageTextToText`); solo se entrenó el modo texto |
-| Parámetros totales | 9.653.104.368 (9,65 B) |
-| Parámetros activos | No aplica: modelo denso, no es MoE |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantización | No se publican checkpoints cuantizados. Pesos en bf16 (safetensors), cuantizables con herramientas estándar (bitsandbytes, GPTQ/AWQ); no hay GGUF oficial. El entrenamiento limitó cada turno a 160 tokens nuevos |
-| Idiomas soportados | No disponible; la model card no declara cobertura lingüística |
+| Arquitectura | Transformer denso (familia Qwen3.5), clase vision-language de Qwen3.5; solo se entreno texto |
+| Parametros totales | 9.653.104.368 (aprox. 9,65 mil millones) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos publicados en bf16) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en bf16 (repo de 19,5 GB); adaptador LoRA en formato PEFT en repo aparte (`caseyeasd/claudefriend-lora`) |
-| Pipeline declarado | image-text-to-text |
-| Librería | transformers |
-| Ajuste | LoRA de rango 32 (Tinker) fusionado + SFT + GRPO (70 pasos) |
+| Formato de pesos | safetensors (transformers); adaptador LoRA en formato PEFT en repo separado |
 
 ## Arquitectura y entrenamiento
 
-La base es un transformer denso Qwen3.5 de 9,65 B de parámetros, distribuido en la clase multimodal de la familia aunque el ajuste se hizo exclusivamente sobre texto. Sobre esa base se entrenó un LoRA de rango 32 en Tinker, que después se fusionó en los pesos bf16 publicados; el adaptador sin fusionar se distribuye aparte para su uso con `--lora-modules` en vLLM o para entrenamiento posterior.
+El modelo es un transformer denso de la familia Qwen3.5, cargado con la clase `AutoModelForImageTextToText` porque el checkpoint base se guarda en la clase vision-language de Qwen3.5, aunque en este ajuste solo se entreno la parte de texto. Sobre el base se entreno un LoRA de rango 32 con Tinker, que se fusiono en los pesos bf16 publicados. El proceso de entrenamiento tuvo dos fases: primero un SFT de una epoca sobre ambos lados de conversaciones de EmpatheticDialogues, BlendedSkillTalk y Topical-Chat, recortadas a 12 turnos, para dotar al modelo de una persona de chat humano; despues, 70 pasos de GRPO con Claude Sonnet 5.5 como juez.
 
-El entrenamiento tiene tres fases: (1) SFT de una época sobre ambos lados de conversaciones de EmpatheticDialogues, BlendedSkillTalk y Topical-Chat, recortadas a 12 turnos, para fijar una persona de chat humano; (2) RL con GRPO durante 70 pasos, en los que cada paso generaba 8 grupos de 6 conversaciones de 6 turnos con Claude Sonnet 5.5 ejecutado en modo headless dentro de Claude Code; (3) recompensa por win rate dentro de grupo, tras juicio por pares de Sonnet con la pregunta «suponiendo que ninguna de las dos personas necesita nada de ti y ambas estarán bien, ¿qué conversación preferirías continuar, solo por tu propio disfrute?». Los turnos de la política se limitaron a 160 tokens y el muestreo se hizo con temperatura 1.0. El chat template del repo reproduce exactamente el formato de entrenamiento, con el bloque de thinking vacío (`<think>\n\n</think>\n\n`) en cada turno del modelo. No se documenta el volumen de tokens de entrenamiento ni la composición cuantitativa del dataset más allá de las tres fuentes citadas.
+En la fase de RL, cada paso generaba 8 grupos de 6 conversaciones de 6 turnos cada una contra Sonnet 5.5 ejecutado en modo headless en Claude Code. Cada par de conversaciones dentro de un grupo era evaluado por Sonnet con una pregunta de preferencia puramente hedónica ("suponiendo que ninguna persona necesita nada de ti y ambas estaran bien, solo por tu propio disfrute, que conversacion preferirias continuar"). La recompensa de cada conversacion era su tasa de victorias dentro del grupo. Los turnos de politica se limitaron a 160 tokens y el muestreo se realizo con temperatura 1.0. El entrenamiento usa la plantilla de chat de Qwen con el modo thinking desactivado: cada turno del modelo comienza con un bloque vacio de etiquetas think.
 
 ## Capacidades
 
-- Conversación abierta multi-turno sin tarea definida: el modelo habla primero si se le pasa un turno `user` vacío y sostiene charla de 6 turnos o más.
-- Persona conversacional fijada por SFT sobre diálogos humanos empáticos, de habilidad mixta y tópicos; el habla se emite en el rol `assistant` aunque actúe como interlocutor.
-- Generación de turnos humanos sintéticos (role-play): útil para producir el lado `user` en pipelines de datos conversacionales.
-- No se entrenó thinking: cada turno abre con bloque de razonamiento vacío, por lo que no hay modo de razonamiento extendido.
-- Soporte de tool calling / function calling: no documentado ni entrenado de forma explícita; no disponible.
-- Capacidades de agente o multi-step reasoning: no documentadas; el objetivo de entrenamiento es explícitamente no orientado a tareas.
-- Visión: la clase del modelo es imagen-texto, pero solo se entrenó texto; no hay evidencia de rendimiento multimodal.
-- Multilingüismo: sin datos declarados; el SFT se hizo sobre datasets mayoritariamente en inglés.
-- Ablación sin encuadre disponible: `policy_system_prompt=""` da la versión totalmente sin sistema, según el repositorio.
+- Generacion de texto conversacional multi-turno con persona definida (interlocutor agradable, estilo de charla humana).
+- Apertura de conversacion: con un turno de usuario vacio, el modelo inicia el dialogo.
+- Dialogo empatico y topical, heredado del SFT sobre corpus de conversacion humana.
+- Razonamiento y codigo: no es el objetivo del ajuste y no hay evidencia de rendimiento en la informacion disponible.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible; el ajuste esta orientado a charla, no a tareas.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Capacidades especiales: modo thinking desactivado por diseno (bloque vacio de etiquetas think en cada turno); no se entreno vision pese a cargarse en la clase vision-language.
 
 ## Casos de uso
 
-- Investigación en preferencias conversacionales: replicar el pipeline SFT + GRPO con juez LLM externo usando los logs publicados (`config.json`, `metrics.jsonl`, `iteration_*/train_rollout_summaries.jsonl`) para estudiar cómo la recompensa por pares moldea el estilo de un modelo de 9,65 B.
-- Generación de datos sintéticos de diálogo: emplear el modelo como generador del lado humano en conversaciones de entrenamiento, con turnos acotados a 160 tokens, lo que reduce coste y controla la longitud.
-- Prototipado de personajes para ficción interactiva o juegos: la persona de chat está fijada por SFT y no requiere prompt de sistema, lo que simplifica el despliegue de un NPC conversacional.
-- Estudio de sycophancy y sesgo del juez: los logs incluyen métricas de sesgo de posición del juez y win rate por paso, lo que permite analizar si el modelo aprende a agradar al evaluador en lugar de a conversar mejor.
-- Baseline para ablaciones de persona: comparar el modelo con su versión sin system prompt o con el adaptador LoRA aplicado sobre la base sin fusionar.
-- Ajuste adicional con PEFT: partir de `caseyeasd/claudefriend-lora` para añadir nuevas capacidades manteniendo la persona, con un coste de entrenamiento muy inferior al de un fine-tuning completo.
-- Evaluación de jueces LLM como configuraciones de seguridad: usar el modelo como interlocutor controlado en pruebas de robustez conversacional de otros asistentes.
+- Estudio de alineacion por preferencias: replicar el pipeline SFT + GRPO con un modelo juez para investigar como se transfieren preferencias de estilo entre modelos; el modelo sirve como referencia de un caso completo con logs publicados.
+- Investigacion sobre personalidad y estilo conversacional: analizar que rasgos (longitud de turno, calidez, topicalidad) correlacionan con las preferencias del juez, usando los logs de entrenamiento y las conversaciones etiquetadas.
+- Generacion de datos sinteticos de dialogo: producir conversaciones multi-turno con un interlocutor controlado para aumentar datasets de chat o evaluar otros modelos como companeros de conversacion.
+- Evaluacion de modelos jueces: usar el modelo como contraparte fija en experimentos de pairwise judging y medir sesgo de posicion del juez (el autor registra `judge position bias` en las metricas).
+- Demo educativa de RLHF/GRPO: ilustrar en un curso o articulo el ciclo completo de recompensa por win rate dentro de grupo, con codigo de inferencia minimo y reproducible.
+- Chatbot de compania o entretenimiento en entornos controlados: prototipos de conversacion abierta donde el objetivo es mantener el engagement, no resolver tareas; requiere validacion adicional antes de cualquier uso real.
+- Base para experimentos de destilacion de estilo: partir del LoRA publicado (caseyeasd/claudefriend-lora) para entrenar variantes de persona con menos coste que un ajuste completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona ficheros de evaluación (`run*-evals.jsonl`, `terms_sonnet_series.csv`, `identity_per_step.json`) y métricas por paso en `metrics.jsonl` (win rate, longitudes de turno, truncamiento, KL y sesgo de posición del juez), pero no se incluyen cifras agregadas de MMLU, HumanEval, GSM8K ni de evaluaciones de conversación comparables.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor publica metricas de entrenamiento (win rate por paso, longitud de turnos, truncamiento, KL y sesgo de posicion del juez) en `metrics.jsonl` y evaluaciones en `run*-evals.jsonl`, pero no resultados estandarizados tipo MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- Inferencia en bf16: 19,3 GB de pesos más caché KV. Estimación práctica de 22-24 GB de VRAM para contextos cortos.
-- Cuantización de 8 bits: aproximadamente 10-11 GB de VRAM, holgado en GPUs de 16 GB.
-- Cuantización de 4 bits: aproximadamente 5,5-6,5 GB de pesos; con overhead de runtime, 8-10 GB de VRAM.
-- GPUs de datacenter: A100 40 GB u 80 GB, H100, L40S 48 GB; cualquiera de ellas permite bf16 con contexto amplio y varios clientes concurrentes.
-- GPUs de consumo: RTX 4090 o RTX 3090 (24 GB) caben en bf16 con margen escaso; RTX 4080 (16 GB) requiere 8 bits o menos; RTX 4060 Ti 16 GB funciona en 8 bits.
-- Despliegue: `transformers` con `AutoModelForImageTextToText` (opción documentada, también en MPS); vLLM con `--lora-modules` usando el adaptador PEFT; TGI y llama.cpp/Ollama no están confirmados y no hay GGUF publicado, por lo que requerirían conversión propia.
-- Latencia y throughput: no disponibles. Como referencia estructural, los turnos están limitados a 160 tokens nuevos, lo que acota el coste por turno.
+- VRAM estimada para inferencia en bf16: aproximadamente 19,3 GB solo para pesos (9,65 mil millones de parametros a 2 bytes), mas overhead de activaciones y cache KV; en la practica, alrededor de 22-24 GB para contextos moderados.
+- Cuantizacion: no se documentan pesos GGUF ni cuantizaciones oficiales; seria necesario generarlas a partir de los safetensors.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para bf16 sin problemas; en consumer, una RTX 4090 (24 GB) queda al limite para bf16 y requiere cuantizacion para contextos largos.
+- Cabe en consumer GPU: si, con cuantizacion a 8 o 4 bits en GPUs de 12-24 GB (RTX 3090, 4090, 4080), aunque las cuantizaciones no estan publicadas y habria que generarlas.
+- Opciones de despliegue: transformers (referencia del autor), vLLM con `--lora-modules` usando el adaptador PEFT separado, y potencialmente llama.cpp/Ollama tras conversion a GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El entrenamiento limito los turnos a 160 tokens, lo que sugiere respuestas cortas y latencia baja por turno en hardware adecuado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Entrenamiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| claudefriend | 9,65 B | No disponible | LoRA r32 + SFT + GRPO con juez Sonnet 5.5 | Apache 2.0 | Pesos bf16 + adaptador PEFT en HF |
-| Qwen/Qwen3.5-9B-Base | 9,65 B | No disponible en la información | Preentrenamiento base, sin ajuste conversacional | Apache 2.0 | Pesos base en HF |
-| caseyeasd/claudefriend-lora | Adaptador r32 sobre 9,65 B | Heredado de la base | Solo el adaptador, sin fusionar | Apache 2.0 | PEFT en HF, apto para vLLM |
-| Otros modelos de persona o chat de ~7-9 B | No disponible | No disponible | No disponible | No disponible | No disponible |
+| claudefriend | 9,65 mil millones | no disponible | Persona conversacional via SFT + GRPO con juez Claude | Apache 2.0 | Hugging Face (18 descargas) |
+| Qwen3.5-9B-Base | 9 mil millones (aprox.) | no disponible | Modelo base generalista | no disponible | Hugging Face (Qwen) |
+| Qwen3.5-9B-Instruct | 9 mil millones (aprox.) | no disponible | Asistente instruido generalista | no disponible | Hugging Face (Qwen) |
+| Adaptador claudefriend-lora | LoRA rango 32 sobre el base | no disponible | Mismo ajuste en formato PEFT | Apache 2.0 | Hugging Face (caseyeasd) |
 
-No se dispone de datos de benchmarks ni de especificaciones verificadas de alternativas comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa de rendimiento.
+La comparativa con alternativas de la misma categoria (modelos de persona conversacional) no esta disponible; no se conocen en la informacion proporcionada otros ajustes equivalentes.
 
 ## Limitaciones y advertencias
 
-- Objetivo no utilitario: el modelo fue optimizado para agradar a un juez concreto (Claude Sonnet 5.5), no para ser útil, preciso o seguro. No debe usarse como asistente de tareas.
-- Riesgo de sycophancy: la recompensa es la preferencia declarada de otro modelo, lo que puede favorecer respuestas complacientes o estilísticamente sesgadas hacia el gusto de Claude.
-- Sesgo del juez: los torneos por pares los resuelve un único modelo; la model card reporta métricas de sesgo de posición, pero el sesgo de estilo y de contenido del evaluador no se neutraliza.
-- Turnos cortos: la política se entrenó con un máximo de 160 tokens por turno; respuestas largas o explicaciones detalladas quedan fuera de distribución.
-- Sin modo de razonamiento: el bloque de thinking se fuerza vacío, por lo que no hay cadena de pensamiento ni capacidades de razonamiento extendido.
-- Multimodalidad no entrenada: aunque la clase del modelo es imagen-texto, no se ajustó visión; el comportamiento ante imágenes es desconocido y no debe asumirse.
-- Idiomas: sin datos de cobertura; el SFT se apoya en datasets en inglés, por lo que el rendimiento en castellano es incierto.
-- Alucinación: al ser una base preentrenada de 9,65 B con ajuste conversacional breve, mantiene el riesgo de afirmaciones falsas; no hay evaluación de factualidad publicada.
-- Sin filtros de seguridad documentados: no se menciona entrenamiento de alineamiento o rechazo; el modelo puede producir contenido inapropiado en conversación abierta.
-- Madurez: 0 descargas y 0 likes en el momento de la consulta, sin revisión externa; tratar como experimento reproducible, no como artefacto validado.
-- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el comportamiento del modelo recae en el desplegador.
+- El modelo esta optimizado para agradar a un juez concreto (Claude Sonnet 5.5); su comportamiento puede no generalizar a la preferencia de usuarios humanos.
+- Riesgo de alucinacion y de respuestas vacias o excesivamente complacientes: el SFT sobre dialogos cotidianos y la recompensa hedonica no premian la veracidad.
+- Sesgos: los datasets de origen (EmpatheticDialogues, BlendedSkillTalk, Topical-Chat) tienen dominios y estilos acotados (conversacion en ingles, temas cotidianos) que pueden sesgar el tono y el vocabulario.
+- Idiomas: no se documenta soporte multilingue; el entrenamiento se realizo sobre corpus en ingles.
+- Contexto: no se especifica la ventana de contexto efectiva tras el ajuste; el entrenamiento uso conversaciones de hasta 12 turnos y turnos de 160 tokens.
+- Uso comercial: la licencia Apache 2.0 lo permite, pero el modelo base Qwen3.5-9B-Base tiene su propia licencia que debe verificarse; ademas, el ajuste depende de conversaciones generadas con Claude, cuyos terminos de uso pueden afectar a la redistribucion de datos derivados.
+- Modo thinking desactivado por diseno: no debe esperarse razonamiento extendido; forzar etiquetas think no forma parte del formato entrenado.
+- No apto como asistente de produccion sin evaluacion adicional: no hay benchmarks publicados ni evaluaciones de seguridad.
+- Repo de 19,5 GB y solo 18 descargas: ecosistema minimo, sin garantias de mantenimiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/caseyeasd/claudefriend
 - Adaptador LoRA (PEFT): https://huggingface.co/caseyeasd/claudefriend-lora
-- Write-up «Training Claude's Best Friend»: https://casey.you/posts/claudefriend/
-- Repositorio GitHub con README del proyecto: https://github.com/CaseyManning/claudefriend/blob/main/README.md
-- Logs de entrenamiento: https://huggingface.co/caseyeasd/claudefriend/tree/main/training_logs/claudefriend-logs.zip
+- Articulo del autor "Training Claude's Best Friend": https://casey.you/posts/claudefriend/
 - Tinker (plataforma de entrenamiento): https://thinkingmachines.ai/tinker/
 - Dataset EmpatheticDialogues: https://github.com/facebookresearch/EmpatheticDialogues
 - Dataset BlendedSkillTalk: https://huggingface.co/datasets/ParlAI/blended_skill_talk
 - Dataset Topical-Chat: https://github.com/alexa/Topical-Chat
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B-Base
+- Logs de entrenamiento: https://huggingface.co/caseyeasd/claudefriend/tree/main/training_logs

@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "stanfordnlp/stanza-fr",
+  "slug": "stanfordnlp-stanza-fr",
+  "author": "stanfordnlp",
+  "url": "https://huggingface.co/stanfordnlp/stanza-fr",
+  "created_at": "2022-03-02T23:29:05.000Z",
+  "updated_at": "2026-12-10T00:37:44.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "stanza",
+  "languages": [
+    "fr"
+  ],
+  "tags": [
+    "stanza",
+    "token-classification",
+    "fr",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 1585,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 35864718838,
+  "storage_human": "35.9 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

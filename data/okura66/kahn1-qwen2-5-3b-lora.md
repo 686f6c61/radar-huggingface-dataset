@@ -2,111 +2,107 @@
 
 ## Resumen
 
-Kahn1-Qwen2.5-3B-LoRA es un adaptador LoRA de PEFT publicado por el usuario Okura66 sobre el modelo base Qwen/Qwen2.5-3B-Instruct. No es un modelo generativo de propósito general, sino un denominado "System 1 Decision Engine" orientado a clasificación: clasificación categórica (modo Choice), regresión ordinal de 0 a 5 (modo Score) y verificación binaria (modo Noul). El repositorio incluye únicamente los pesos del adaptador (239 MB), no los pesos completos del modelo base.
+Kahn1-Qwen2.5-3B-LoRA es un adaptador LoRA de 239 MB publicado por Okura66 sobre el modelo base Qwen/Qwen2.5-3B-Instruct. Forma parte de Kahn1, un "motor de decisión System 1" diseñado para responder preguntas tipadas (Choice, Score y Noul) leyendo directamente logits calibrados sobre los tokens de las opciones, sin generar ningún token de texto. Esto elimina por construcción los errores de esquema y el coste de parsing, y reduce la latencia a una sola pasada forward.
 
-Técnicamente se trata de un LoRA de rango 32 con alpha 64 y dropout 0,05, aplicado sobre todas las proyecciones lineales de atención y MLP (q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj) del transformer decoder-only de Qwen2.5-3B-Instruct. Los parámetros entrenables son aproximadamente 40,3 millones sobre un total de 3,08 mil millones, es decir, un 1,31 % del modelo. El adaptador se distribuye en bfloat16 y está pensado para reutilizarse si ya se tiene el modelo base en la caché local de Hugging Face, evitando descargar los 6,17 GB de pesos fusionados.
+El adaptador se entrena para tres primitivas: clasificación entre opciones (Choice), puntuación ordinal (Score) y entailment binario (Noul). Según la model card, el checkpoint v3 se seleccionó por balanced accuracy agregada en el paso 900 y la temperatura de calibración se reajustó sobre un split disjunto del de entrenamiento. El resultado es un modelo de 3.090 millones de parámetros con 59,9 millones entrenables (1,9 %), pensado para despliegues de baja latencia donde no se necesita generación libre.
 
-Su relevancia actual reside en el nicho de los "motores de decisión" ligeros que devuelven distribuciones de probabilidad calibradas en lugar de texto libre. La model card publica temperaturas de calibración post-hoc calculadas sobre la distribución de validación (1,231 para Choice, 1,122 para Score y 1,017 para Noul), con objetivos declarados de minimizar NLL/ECE, MAE/ECE continuo y Brier score respectivamente. Esto lo hace apto para integrarse como componente determinista dentro de pipelines de agentes o sistemas de enrutamiento donde se necesita una probabilidad utilizable con umbrales.
+Es relevante porque propone una alternativa no generativa a los LLM como clasificadores: en lugar de pedir al modelo que escriba una etiqueta, se comparan logits calibrados. La contrapartida es que su ámbito es estrecho (clasificación y entailment) y que los resultados frente a JEV, su competidor directo, son mixtos según el conjunto de evaluación. La licencia heredada es Qwen Research, lo que restringe el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador LoRA sobre todas las proyecciones lineales de atencion y MLP |
-| Parametros totales | 3,08 mil millones (modelo base Qwen2.5-3B-Instruct) |
-| Parametros activos | No aplica (no es MoE) |
-| Parametros entrenables del adaptador | ~40,3 M (1,31 % del total) |
-| Longitud de contexto | 32.768 tokens heredados del modelo base Qwen2.5-3B-Instruct (no especificado en la model card del adaptador) |
-| Tipos de cuantizacion | no disponible en la model card (el adaptador se distribuye en bfloat16; el modelo base admite cuantizacion estandar tipo GGUF/AWQ/GPTQ por su cuenta) |
-| Idiomas soportados | no disponible (la model card no especifica idiomas) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA, 239 MB); existe variante fusionada de 6,17 GB |
-| Rango LoRA (r) | 32 |
-| Alpha LoRA | 64 |
-| Dropout LoRA | 0,05 |
-| Precision | bfloat16 |
-| Pipeline declarado | text-classification |
-| Tamano del repositorio | 0,3 GB |
+| Arquitectura | Transformer decoder-only (Qwen2.5-3B-Instruct) con adaptador LoRA; inferencia por lectura de logits sobre tokens de opción |
+| Parametros totales | 3.090 M (modelo base) + 59,9 M entrenables en el adaptador (1,9 %) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del base Qwen2.5-3B-Instruct) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada |
+| Idiomas soportados | en, fr (segun metadatos de la model card) |
+| Licencia | Qwen Research License (restrictiva para uso comercial); codigo del motor: MIT |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); existe checkpoint fusionado en Okura66/Kahn1-Qwen2.5-3B |
+
+Configuracion del adaptador: rank 32, alpha 64, dropout 0,05, modulos objetivo q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj. Optimizador Adafactor con lr 1e-4, scheduler coseno y batch efectivo 64. Tamano del repo: 0,7 GB.
 
 ## Arquitectura y entrenamiento
 
-El adaptador se monta sobre Qwen2.5-3B-Instruct, un transformer decoder-only con atención por consultas agrupadas (GQA) y RoPE, del que no se detallan en la model card ni el número de tokens de entrenamiento ni la composición del dataset original. Lo específico de Kahn1 es la configuración del LoRA: rango 32, alpha 64, dropout 0,05 y cobertura de las siete proyecciones lineales (q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj), lo que supone adaptar tanto el bloque de atención como el MLP. Con 40,3 M de parámetros entrenables sobre 3,08 B, el coste de fine-tuning y de almacenamiento es bajo.
+El modelo reutiliza la arquitectura del Qwen2.5-3B-Instruct (transformer decoder-only denso) y añade un adaptador LoRA de rango 32 sobre todas las proyecciones de atención y MLP. La innovación no está en la arquitectura sino en el modo de uso: en lugar de decodificar texto, el motor evalúa los logits de los tokens que representan cada opción de respuesta y los normaliza con una temperatura de calibración guardada en `calibration.json`. Así, la salida es una distribución de probabilidad sobre opciones, sin generación y sin necesidad de parser.
 
-El entrenamiento se orienta a tres modos de pregunta diferenciados: Choice (clasificación categórica), Score (regresión ordinal de 0 a 5) y Noul (verificación binaria). No se especifica en la información disponible qué dataset se usó, cuántas muestras, ni si hubo fases de RLHF o DPO; tampoco se documenta el procedimiento de ajuste más allá del calibrado post-hoc. La innovación declarada es precisamente ese calibrado de temperatura sobre la distribución de validación, con temperaturas óptimas de 1,231 (Choice), 1,122 (Score) y 1,017 (Noul), que se aplican sobre los logits mediante una softmax con temperatura para obtener probabilidades calibradas.
+El entrenamiento de la versión v3 incorpora FEVER como fuente adicional para la primitiva Noul y selecciona el checkpoint (paso 900) por balanced accuracy agregada entre primitivas. La calibración de temperatura se reajusta sobre un split disjunto del de entrenamiento para evitar sobreajuste de las probabilidades. No se detalla en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset ni si se aplicó RLHF o DPO; por los tags y la descripción, el ajuste es supervisado sobre tareas de clasificación y entailment.
 
 ## Capacidades
 
-- Clasificación categórica (modo Choice): asignación de una etiqueta entre un conjunto de opciones, con distribución de probabilidad calibrada.
-- Regresión ordinal (modo Score): puntuación en escala 0-5, útil para gradaciones de calidad, severidad o prioridad.
-- Verificación binaria (modo Noul): validación de si una afirmación o condición se cumple, con probabilidad calibrada y Brier score minimizado durante la calibración.
-- Salidas estructuradas: las etiquetas del repositorio incluyen "structured-outputs", lo que apunta a respuestas en formato fijo aptas para consumo programático.
-- Inferencia rápida: etiquetado como "fast-inference" y pensado como "decision-engine" dentro de pipelines, dado su tamaño de 3B.
-- Capacidades generativas y de razonamiento: heredadas del modelo base Qwen2.5-3B-Instruct, pero no validadas ni documentadas para este adaptador.
-- Tool calling / function calling: no documentado para el adaptador; el modelo base Qwen2.5-Instruct sí lo soporta de serie.
-- Soporte de agentes y razonamiento multi-paso: no documentado específicamente; el adaptador está planteado como componente de decisión dentro de un agente, no como el agente completo.
-- Capacidades multilingües: no disponibles en la model card; dependen exclusivamente del modelo base.
-- Modo thinking, visión o audio: no disponibles.
+- Clasificación entre opciones (Choice) con lectura de logits calibrados sobre los tokens de cada opción; en la evaluación se usan 8 opciones (la correcta y 7 distractores).
+- Puntuación ordinal (Score) sobre escalas tipo SST-5 y reseñas de aplicaciones, con salida de clase exacta y probabilidades calibradas.
+- Entailment y clasificación binaria (Noul) entrenado con RTE, SciTail y FEVER.
+- Clasificación zero-shot sobre nuevas taxonomías de etiquetas, sin reentrenamiento, gracias al enfoque de comparación de logits.
+- Probabilidades calibradas (ECE 0,082 reportado), aptas para umbrales y decisión con abstención.
+- Inferencia rápida: cero tokens generados, cero parsing, 0,0 % de errores de esquema por construcción; latencia p50 de 36,4 ms con debias k=3.
+- Soporte multilingüe limitado a inglés y francés según los metadatos.
+- No se documentan en la información disponible capacidades de tool calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Enrutamiento de decisiones en pipelines de agentes: el adaptador puede actuar como cabecera de clasificación que decide, por ejemplo, si una consulta se resuelve con una herramienta, con recuperación documental o derivando a un humano. Su valor está en devolver una probabilidad calibrada sobre la que fijar umbrales explícitos en lugar de depender de texto libre.
-- Puntuación ordinal de calidad de respuestas (LLM-as-a-judge ligero): con el modo Score 0-5 se puede evaluar automáticamente la calidad de salidas de otro modelo y alimentar métricas agregadas, aprovechando la temperatura de calibración de 1,122 para reducir el error absoluto medio.
-- Moderación de contenido con umbral configurable: la clasificación categórica calibrada permite fijar un umbral de probabilidad (por ejemplo 0,9) por encima del cual se bloquea el contenido, ajustando el compromiso entre falsos positivos y falsos negativos.
-- Verificación de afirmaciones en pipelines de RAG: el modo Noul permite comprobar de forma binaria si una respuesta generada está respaldada por el contexto recuperado, con temperatura de calibración 1,017 y Brier score minimizado, lo que facilita comparar probabilidades entre ejecuciones.
-- Triaje y clasificación de tickets de soporte: asignar categoría y severidad (Score 0-5) a cada incidencia para enrutarla al equipo correspondiente, con un coste de cómputo bajo al ser un modelo de 3B y un adaptador de 239 MB.
-- Clasificación de intenciones en atención al cliente: etiquetado de la intención del usuario en conversaciones multi-turno, reutilizando el modelo base ya descargado en producción y añadiendo solo el adaptador.
-- Despliegue en entornos con recursos limitados o en el borde: al ocupar el adaptador 239 MB sobre un modelo base de 3B, es viable ejecutarlo en una única GPU de gama consumer o incluso en CPU cuantizado, para tareas de decisión de alto volumen y baja latencia.
-- Normalización y estructuración de datos: convertir texto libre en etiquetas o puntuaciones ordinales consistentes para alimentar bases de datos o dashboards analíticos.
+- Enrutamiento de intenciones en asistentes conversacionales: con Choice sobre un conjunto fijo de intenciones (el benchmark usa Banking77 y MASSIVE), el modelo devuelve una distribución calibrada en una sola pasada, lo que permite umbrales de confianza y derivación a humano cuando la probabilidad máxima es baja.
+- Moderación y etiquetado de contenido con taxonomías personalizadas: al funcionar como zero-shot sobre etiquetas nuevas, se pueden definir categorías de política y obtener probabilidades comparables sin reentrenar, usando el ECE bajo para fijar cortes operativos.
+- Análisis de sentimiento con escala ordinal: la primitiva Score permite asignar estrellas o niveles (por ejemplo, 1 a 5) y además estimar la distancia al nivel contiguo, útil para paneles de voz del cliente donde importa la severidad y no solo la polaridad.
+- Verificación de afirmaciones y detección de contradicciones: la primitiva Noul, entrenada con RTE, SciTail y FEVER, sirve para comprobar si un texto de soporte implica, contradice o es neutral respecto a una afirmación, integrándose en pipelines de RAG para filtrar respuestas antes de mostrarlas.
+- Clasificación de tickets de soporte en producción: con el checkpoint fusionado servido en vLLM y el motor sysone, se obtiene latencia de decenas de milisegundos por petición y salida estructurada garantizada, lo que simplifica el contrato de la API interna.
+- Filtrado previo en pipelines de datos: al no generar texto, se puede etiquetar grandes volúmenes (miles de instancias por GPU y hora, según la latencia reportada) para deduplicar, clasificar o puntuar calidad antes de un entrenamiento posterior.
+- Evaluación automática de respuestas en benchmarks internos: la comparación de logits sobre opciones permite puntuar candidatos de forma determinista y reproducible, sin variabilidad de muestreo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta temperaturas de calibración post-hoc sobre la distribución de validación y los objetivos de calibración asociados, sin cifras absolutas de accuracy, F1, MAE, MMLU, HumanEval o GSM8K.
+Evaluación zero-shot sobre 14.663 instancias retenidas, según la model card:
 
-| Modo de pregunta | Temperatura optima (T) | Objetivo de calibracion declarado |
-|---|---|---|
-| Choice (clasificacion categorica) | 1,231 | Minimizar NLL y ECE (ECE < 0,02) |
-| Score (regresion ordinal 0-5) | 1,122 | Minimizar MAE y ECE continuo |
-| Noul (verificacion binaria) | 1,017 | Minimizar Brier score y descalibracion |
+| Primitiva | Conjuntos | Instancias | Métrica | Resultado |
+|---|---|---:|---|---|
+| Choice | Banking77 + MASSIVE | 6.050 | Accuracy | 90,94 % |
+| Score | SST-5 + resenas de apps | 6.210 | Exactitud | 51,45 % |
+| Score | SST-5 | 6.210 | Off-by-one | 95,16 % |
+| Score | SST-5 | 6.210 | Correlación (rho) | 0,834 |
+| Noul | RTE + SciTail | 2.403 | Accuracy | 67,04 % (RTE 82,67 %, SciTail 65,00 %) |
+| Global | todas | 14.663 | Accuracy | 70,30 % |
+| Global | todas | 14.663 | ECE | 0,082 |
+
+Comparación con JEV 1.13.0 sobre los mismos ítems y opciones: 70,30 % frente a 73,20 % en el holdout (Choice 90,94 % frente a 94,46 %) y 67,53 % frente a 86,58 % en los 231 ítems públicos de JevBench. Sobre todas las intenciones (77 o 60 opciones), Kahn1 3B obtiene 68,4 % y JEV 79,1 %. La model card señala que una versión posterior, Okura66/Kahn1-Qwen3.5-4B, alcanza 83,1 % en JevBench.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el modelo base en bfloat16: aproximadamente 6,2 GB de pesos (la model card indica 6,17 GB para la variante fusionada), más overhead de activaciones y caché KV.
-- VRAM del adaptador: 239 MB adicionales sobre el modelo base, o 0,3 GB de repositorio completo.
-- Cabe en GPU consumer: sí. Una RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB, RTX 4070/4080/4090 o similares pueden alojar el modelo en bf16 con margen; en cuantización de 8 bits baja a unos 3-4 GB y en 4 bits a unos 2 GB.
-- GPU de centro de datos: A100, H100, L40S o A10G son válidas y sobredimensionadas para un modelo de 3B; su interés aquí es el batching y el throughput agregado.
-- Despliegue: al ser un adaptador PEFT, la vía natural es transformers + peft, con opción de fusionar pesos con merge_and_unload() para servirlo sin dependencia de PEFT. Para servicio de alto rendimiento, vLLM soporta modelos PEFT/LoRA; también es posible exportar a GGUF y servir con llama.cpp u Ollama, o usar TGI, aunque la model card no documenta ninguna de estas rutas.
-- Latencia y throughput: no disponibles. No se han publicado mediciones de tokens por segundo ni de latencia por petición.
+- VRAM estimada: el adaptador pesa 239 MB y el base 3B en bf16 ocupa aproximadamente 6,2 GB; en cuantización de 8 bits alrededor de 3,5 GB y en 4 bits alrededor de 2 GB, aunque no se documentan cuantizaciones oficiales para este adaptador.
+- GPU recomendadas: A100, H100 o L40S para servir el checkpoint fusionado con vLLM y el motor sysone en producción; RTX 4090, RTX 3090 o RTX A6000 para desarrollo y evaluación.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en bf16 con offload parcial y en 6-8 GB con cuantización de 4 bits; los 239 MB del adaptador permiten compartir un único base en memoria entre varias tareas.
+- Opciones de despliegue: PEFT + transformers para el adaptador; vLLM o TGI con el checkpoint fusionado; el motor sysone de kahn1.com para lectura de logits calibrados en producción. No se menciona soporte de llama.cpp u Ollama.
+- Latencia y throughput: p50 de 36,4 ms por petición con debias k=3 según la model card; el throughput no se detalla en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Rendimiento reportado | Licencia |
 |---|---|---|---|---|---|
-| Kahn1-Qwen2.5-3B-LoRA (este) | 3,08 B (adaptador de 40,3 M) | 32.768 tokens (heredado) | Apache 2.0 | Adaptador PEFT en Hugging Face | Especializado en decision/clasificacion calibrada |
-| Kahn1-Qwen2.5-3B (fusionado) | 3,08 B | 32.768 tokens (heredado) | Apache 2.0 | Pesos completos (6,17 GB) en Hugging Face | Mismo modelo sin dependencia de PEFT |
-| Qwen/Qwen2.5-3B-Instruct | 3,08 B | 32.768 tokens | Apache 2.0 | Pesos completos en Hugging Face | Modelo base generativo, sin cabecera de decision calibrada |
-| Alternativas de ~3 B (por ejemplo Llama 3.2 3B Instruct, Phi-3.5-mini-instruct) | ~3-4 B | 128.000 tokens | Licencias propias de cada modelo | Hugging Face | Datos de referencia general, no verificados en la informacion proporcionada |
-
-No se dispone de comparativas de rendimiento entre Kahn1 y estos modelos, porque no hay benchmarks publicados en la información disponible.
+| Kahn1-Qwen2.5-3B-LoRA | 3,09 B + 59,9 M LoRA | no disponible | Logits calibrados sobre opciones | Global 70,30 % en holdout propio; JevBench 67,53 % | Qwen Research (no comercial) |
+| JEV 1.13.0 | no disponible | no disponible | Motor de decisión comparable | 73,20 % en holdout de Kahn1; JevBench 86,58 % | no disponible |
+| Kahn1-Qwen3.5-4B | 4 B (aprox.) | no disponible | Logits calibrados sobre opciones | JevBench 83,1 % | Apache 2.0 |
+| Qwen2.5-3B-Instruct | 3,09 B | no disponible | Generación libre | no comparable en estas tareas | Qwen Research |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: este repositorio contiene solo el adaptador LoRA. Requiere descargar Qwen/Qwen2.5-3B-Instruct (unos 6,17 GB) y cargarlo con PEFT, o bien usar la variante fusionada Okura66/Kahn1-Qwen2.5-3B.
-- Ausencia total de benchmarks: no hay métricas de accuracy, F1, MAE ni comparativas con alternativas, por lo que el rendimiento real en producción es desconocido y debe validarse con datos propios.
-- Riesgo de alucinación en tareas generativas: aunque está orientado a clasificación, sigue siendo un modelo de lenguaje; si se usa fuera de los modos Choice/Score/Noul puede producir contenido no verificado.
-- Calibración dependiente de la distribución: las temperaturas (1,231, 1,122, 1,017) se calcularon sobre la distribución de validación del autor. Si la distribución de producción difiere, las probabilidades dejarán de estar calibradas y habrá que recalibrar.
-- Dataset de entrenamiento no documentado: se desconoce la composición, el tamaño y el idioma de los datos de ajuste, lo que impide auditar sesgos.
-- Idiomas no especificados: la cobertura multilingüe depende del modelo base y no está garantizada para la tarea de clasificación ajustada.
-- Longitud de contexto: 32.768 tokens heredados del modelo base; no hay confirmación de que el adaptador mantenga la calidad en contextos largos de clasificación.
-- Sin documentación sobre tool calling, agentes o salidas estructuradas más allá de las etiquetas del repositorio.
-- Licencia: el adaptador es Apache 2.0, igual que Qwen2.5-3B-Instruct, por lo que el uso comercial es posible; aun así, conviene revisar los términos del modelo base y del repositorio GitHub del proyecto.
-- Adopción mínima: 0 descargas y 1 like en el momento de la consulta, lo que implica ausencia de validación por parte de la comunidad.
-- Los resultados de la búsqueda web realizada no contienen información relevante sobre este modelo (los resultados devueltos tratan sobre la localidad de Punjagutta, Hyderabad, y no guardan relación).
+- La licencia Qwen Research restringe el uso comercial; la model card corrige una indicación previa errónea de Apache 2.0. Para uso comercial debe migrarse a Kahn1-Qwen3.5-4B, que sí es Apache 2.0.
+- El ámbito es estrecho: solo cubre las primitivas Choice, Score y Noul; no es un modelo de generación libre ni de razonamiento abierto.
+- Los resultados frente a JEV son inferiores en el holdout compartido y muy inferiores en JevBench (67,53 % frente a 86,58 %); la comparación depende del número de opciones evaluadas.
+- El rendimiento en Score es bajo en exactitud (51,45 %), aunque alto en off-by-one y correlación; no es adecuado si se exige la clase exacta en escalas de 5 niveles.
+- Idiomas limitados a inglés y francés según los metadatos; no se garantiza comportamiento en castellano.
+- Riesgo de alucinación estructural bajo en la salida (no genera texto), pero las probabilidades pueden estar mal calibradas fuera de la distribución de entrenamiento; el ECE de 0,082 se midió en el holdout propio.
+- La longitud de contexto no se documenta; debe consultarse la del modelo base Qwen2.5-3B-Instruct antes de usarlo con entradas largas.
+- La model card advierte de que versiones anteriores del documento contenían comparaciones sesgadas a favor de Kahn1; conviene revisar la metodología en kahn1.com/benchmarks antes de citar cifras.
+- Requiere transformers >= 5 para cargar el tokenizer del adaptador según el quickstart.
 
 ## Enlaces
 
-- Adaptador LoRA en Hugging Face: https://huggingface.co/Okura66/Kahn1-Qwen2.5-3B-LoRA
-- Pesos fusionados: https://huggingface.co/Okura66/Kahn1-Qwen2.5-3B
-- Repositorio GitHub del proyecto Kahn1: https://github.com/Okura66/kahn1
-- Licencia del proyecto en GitHub: https://github.com/Okura66/kahn1/blob/main/LICENSE
+- Modelo en Hugging Face: https://huggingface.co/Okura66/Kahn1-Qwen2.5-3B-LoRA
+- Checkpoint fusionado: https://huggingface.co/Okura66/Kahn1-Qwen2.5-3B
+- Modelo posterior: https://huggingface.co/Okura66/Kahn1-Qwen3.5-4B
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- Papers, blogs o demos adicionales: no disponible en la informacion proporcionada.
+- Licencia del base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE
+- Sitio web y demos: https://kahn1.com
+- Benchmarks y metodología: https://kahn1.com/benchmarks/
+- Guía de despliegue: https://kahn1.com/get-started/
+- Código: https://github.com/Okura66/kahn1

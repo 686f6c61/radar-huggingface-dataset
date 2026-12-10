@@ -1,0 +1,55 @@
+{
+  "schema": 2,
+  "id": "sanggusti/gsm8k-id-s01c_language_medium-llama32-3b-sft-r5",
+  "slug": "sanggusti-gsm8k-id-s01c_language_medium-llama32-3b-sft-r5",
+  "author": "sanggusti",
+  "url": "https://huggingface.co/sanggusti/gsm8k-id-s01c_language_medium-llama32-3b-sft-r5",
+  "created_at": "2026-12-10T00:31:51.000Z",
+  "updated_at": "2026-12-10T00:33:01.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "trl",
+    "sft",
+    "conversational",
+    "arxiv:1910.09700",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3212749824,
+  "parameters_human": "3.21B",
+  "storage_bytes": 6540046576,
+  "storage_human": "6.5 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Postmodern Openings Facebook Group as an ... - (PDF) Academia.edu",
+      "url": "https://www.academia.edu/47162375/Postmodern_Openings_Facebook_Group_as_an_Educational_Platform_for_Foreign_Language_Acquisition",
+      "snippet": "The Facebook group was viewed as an educational environment where a set of specially organized learning materials of different …Read more"
+    }
+  ]
+}

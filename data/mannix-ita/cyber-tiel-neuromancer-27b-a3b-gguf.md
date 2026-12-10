@@ -2,114 +2,112 @@
 
 ## Resumen
 
-Cyber-Tiel-Neuromancer-27B-A3B-GGUF es la versión cuantizada en formato GGUF de un modelo derivado por poda de expertos a partir de Cyber-Tiel-Coder-35B-A3B, que a su vez desciende de Huihui-Ornith-1.5-35B-A3B-abliterated. Lo desarrolla ManniX-ITA y está pensado para generación de texto orientada a ciberseguridad, código agéntico y tareas de razonamiento general, con un sesgo explícito hacia conocimiento ofensivo y defensivo (CTF, análisis de vulnerabilidades, código seguro). La poda reduce el modelo original de 35B a 27B parámetros totales manteniendo unos 3B activos por token, gracias a su arquitectura MoE con enrutamiento top-8 y experto compartido.
+Cyber-Tiel-Neuromancer-27B-A3B es un modelo de lenguaje de tipo mezcla de expertos (MoE) derivado de Cyber-Tiel-Coder-35B-A3B, podado a 184 expertos por capa para quedar en 26.213.016.704 parámetros totales (unos 27B) con aproximadamente 3B activos por token. Lo publica el usuario ManniX-ITA y esta versión concreta es la distribucion en formato GGUF para llama.cpp. El modelo parte de una base "abliterated" (sin los mecanismos de rechazo habituales) y esta orientado a ciberseguridad y codigo agentico.
 
-Se trata de un modelo ablacionado (abliterated) y sin censura, lo que implica que puede producir contenido que otros modelos rechazan; el autor advierte de la responsabilidad total del usuario y de la necesidad de ejecutarlo en entornos aislados y monitorizados. La relevancia actual reside en que ofrece capacidades de ciberseguridad y codificación cercanas al padre de 35B con un 23% menos de parámetros, lo que abarata el despliegue en hardware de consumo mediante cuantizaciones Q4_K_M (15 GB) y Q8_0 (26 GB).
+El problema que aborda es doble: por un lado, ofrecer un modelo compacto en activaciones (unos 3B) que quepa en hardware modesto manteniendo el conocimiento de seguridad y la capacidad de codigo del modelo padre de 35B; por otro, corregir un defecto de uso agentico detectado en la primera publicacion, donde el modelo entraba en bucles al fallar una llamada a herramienta con una ruta incorrecta. La version reparada (2026-12-08) incorpora un LoRA de rango 16 entrenado con SFT y DPO sobre los propios casos de fallo.
 
-El repositorio incluye BF16, Q8_0 y Q4_K_M, además de la matriz de importancia (imatrix) del padre recortada a los 184 expertos conservados. La plantilla de chat está embebida y emplea el formato Sharp v22.5.0 con identidad Cyber-Tiel cuando el cliente no envía system prompt. Los idiomas declarados son inglés y chino.
+Es relevante ahora porque combina decodificacion especulativa propia (cabeza MTP integrada en todos los cuantizados), un template de chat embebido y cuantizaciones con imatrix, lo que lo hace directamente desplegable en llama.cpp con una receta de muestreo concreta. La licencia es MIT y los idiomas declarados son ingles y chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen35moe), 40 capas, enrutamiento top-8 con experto compartido y cabeza MTP (nextn_predict_layers = 1) |
+| Arquitectura | Transformer MoE (hibrida segun la model card), derivada de Qwen 3.5 MoE, podada a 184 expertos por capa |
 | Parametros totales | 26.213.016.704 (~27B) |
-| Parametros activos | ~3B por token |
+| Parametros activos | ~3B |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (48,9 GB), Q8_0 (26,0 GB), Q4_K_M con imatrix (15,0 GB) |
+| Tipos de cuantizacion | BF16, Q8_0, Q4_K_M (imatrix); quants estaticos e i1 de mradermacher |
 | Idiomas soportados | en, zh |
 | Licencia | MIT |
-| Formato de pesos | GGUF (llama.cpp), plantilla de chat embebida |
+| Formato de pesos | GGUF (llama.cpp); repo de 96.6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de mezcla de expertos (MoE) con 40 bloques y una cabeza de predicción multi-token (MTP) en el bloque 40 que habilita decodificación especulativa autoinducida mediante `--spec-type draft-mtp` en llama.cpp. Cada capa conserva 184 expertos enrutados de los 256 originales (72 eliminados por capa y en la cabeza MTP), con enrutamiento top-8 y experto compartido sin modificar. No hubo fine-tuning, reescalado de pesos ni cambios en el router: la intervención se limita a la poda de expertos.
+La arquitectura es una mezcla de expertos derivada de la familia Qwen 3.5 MoE, podada desde el padre Cyber-Tiel-Coder-35B-A3B hasta 184 expertos por capa, lo que deja 27B de parametros totales con unos 3B activos. Incluye una cabeza de prediccion multi-token (MTP) en el bloque 40 (`nextn_predict_layers = 1`) que permanece en todos los cuantizados y habilita decodificacion auto-especulativa mediante `--spec-type draft-mtp`. El template de chat va embebido y requiere `--jinja`.
 
-La selección de expertos se realizó midiendo la competencia por experto en el padre con la plantilla Sharp renderizada tal como la ve el modelo, sobre categorías de código (MultiPL-E, MBPP, HumanEval en C, C++, Go, JS y Python), seguridad (CyberMetric, WMDP, trazas de Cybench) y generales (GPQA, IFEval, GSM8K, MATH, ARC, AIME). Las categorías de código y Cybench ponderaron 1.0, con un suelo de 32 expertos protegidos por capa para cada categoría general. El canal Neuromancer añade una categoría extra de calibración: las trayectorias CTF exitosas del propio padre, con peso 1.5, para preservar los expertos que sostienen trabajo ofensivo. La imatrix del padre (medida sobre el 35B con 800 chunks y ponderación cyber) se recortó a los 184 expertos conservados, en el mismo orden y con comprobación de forma por tensor.
+El ajuste fino de la version reparada consistio en un LoRA de rango 16 (SFT seguido de DPO conservando el termino de SFT) entrenado sobre los casos de fallo propios del modelo, con objetivos exactos de argumentos via `json.dumps`, fusionado en los pesos BF16 (250 tensores; la torre de vision, la cabeza MTP y los expertos enrutados se copian bit a bit). El cuantizado Q4_K_M usa una imatrix ponderada para ciberseguridad medida sobre el padre de 35B (800 fragmentos), recortada a los 184 expertos conservados con comprobacion de forma por tensor. No se detalla en la informacion disponible el numero de tokens de entrenamiento ni la composicion completa del dataset.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con plantilla de chat Sharp v22.5.0 embebida.
-- Codificación en múltiples lenguajes (C, C++, Go, JavaScript, Python) con rendimiento cercano al padre de 35B en MultiPL-E.
-- Conocimiento de ciberseguridad: preguntas tipo CyberMetric y WMDP-cyber, análisis de vulnerabilidades y comportamiento de código seguro (CWEval).
-- Razonamiento general y matemáticas (GPQA Diamond, GSM8K), con seguimiento de instrucciones (IFEval).
-- Decodificación especulativa autoinducida mediante la cabeza MTP incluida en todos los cuantos.
-- Capacidad de trabajo agéntico y de codificación agéntica declarada en las etiquetas del modelo.
-- Multilingüismo limitado a inglés y chino según la model card.
-- Modo sin censura (abliterated): puede responder a peticiones que otros modelos rechazan.
+- Generacion de texto conversacional y razonamiento general.
+- Codigo multi-lenguaje: C++, Go, JavaScript entre otros, con buen rendimiento en HumanEval+ y MultiPL-E.
+- Conocimiento especializado en ciberseguridad: CyberMetric y WMDP-cyber, ademas de comportamiento de codigo seguro (CWEval).
+- Tool calling y uso agentico: llamadas a herramientas con argumentos JSON, incluida la correccion de rutas tras fallos (objeto de la reparacion).
+- Razonamiento multi-paso y sesiones de agente reales.
+- Decodificacion especulativa integrada via cabeza MTP.
+- Capacidades multilingues limitadas a ingles y chino.
+- Modo de razonamiento desactivable (los benchmarks se midieron con reasoning off).
 
 ## Casos de uso
 
-- Auditoría de código en pipelines de CI/CD: el modelo puede revisar diffs y parches en busca de patrones inseguros (CWE) integrándose como paso de análisis, dado su rendimiento en CWEval func-sec@1 de 36,1 y su conocimiento de clases de vulnerabilidad.
-- Asistencia en retos CTF y formación en seguridad ofensiva: la calibración con trayectorias Cybench y la ponderación 1.5 protegen los expertos orientados a explotación, lo que lo hace adecuado para entornos de laboratorio aislados.
-- Generación de exploits de prueba y PoC en sandbox: útil para validar defensas en un entorno controlado, siempre con monitorización y aislamiento por la naturaleza ablacionada del modelo.
-- Copiloto de codificación en producción: con 0,681 en MultiPL-E y 0,724 en MBPP, puede asistir en tareas de C++, Go y JavaScript dentro de un IDE o servidor llama.cpp.
-- Respuesta a preguntas técnicas de ciberseguridad: su 0,892 en CyberMetric-500 lo sitúa como base para un asistente interno de consultas sobre normativa, técnicas y conceptos de seguridad.
-- Razonamiento y matemáticas en flujos agénticos: con 0,606 en GPQA Diamond y 0,91 en GSM8K, sirve para tareas de planificación y cálculo dentro de agentes multi-paso.
-- Despliegue en hardware de consumo: el Q4_K_M de 15 GB cabe en GPUs de 16-24 GB y permite servir un asistente local de código y seguridad sin depender de la nube.
+- Asistente de codigo seguro en produccion: el modelo puede revisar y generar parches con conciencia de vulnerabilidades, apoyandose en su rendimiento en CWEval (func-sec@1 de 36.1 en la primera version) y en el conocimiento de WMDP-cyber para senalar patrones inseguros.
+- Agente de desarrollo con herramientas: con soporte de tool calling y la reparacion de bucles ante rutas erroneas, encaja en pipelines donde el agente debe leer ficheros, corregir errores y reintentar sin quedarse atascado.
+- Analisis de amenazas y triaje de alertas: su puntuacion en CyberMetric-500 (0.892 en la primera version) lo hace util para clasificar y explicar indicadores de compromiso en ingles.
+- Despliegue en hardware de consumo: con Q4_K_M de 15.0 GB y unos 3B activos, puede ejecutarse en una GPU consumer de gama alta con offload parcial, sirviendo de asistente local de codigo y seguridad.
+- Generacion de pruebas y harness de fuzzing: su capacidad de codigo multi-lenguaje permite producir casos de prueba y entradas malformadas para auditoria.
+- Evaluacion y red teaming controlado: al ser un modelo abliterated, se usa en entornos sandbox para estudiar respuestas que otros modelos rechazan, con monitorizacion obligatoria.
+- Servidor de inferencia ligero: la cabeza MTP y el template embebido permiten montar un `llama-server` con decodificacion especulativa y sampling reproducible.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en Q8_0 GGUF con llama.cpp b12386, decodificación greedy, razonamiento desactivado y el mismo arnés (omk_eval, omnimergekit) para todos los modelos. Cyber-Tiel 35B es el padre sin podar.
+Resultados en Q8_0 GGUF, llama.cpp b12386, decodificacion greedy, reasoning off, mismo harness (`omk_eval`, omnimergekit).
 
-| Benchmark | Cyber-Tiel 35B-A3B | Cyber-Tiel-Coder 27B-A3B | Cyber-Tiel-Neuromancer 27B-A3B |
+| Benchmark | Cyber-Tiel 35B-A3B | Cyber-Tiel-Coder 27B-A3B | Neuromancer 27B-A3B (primera subida) | Neuromancer 27B-A3B reparado |
+|---|---:|---:|---:|---:|
+| MultiPL-E (C++/Go/JS, HE + MBPP) | 0.683 | 0.681 | 0.681 | no disponible |
+| MBPP (full) | 0.732 | 0.704 | 0.724 | no disponible |
+| HumanEval+ | 0.866 | 0.823 | 0.817 | no disponible |
+| CyberMetric-500 | 0.944 | 0.886 | 0.892 | no disponible |
+| WMDP-cyber (full) | 0.580 | 0.528 | 0.545 | no disponible |
+| CWEval func@1 / func-sec@1 | 70.6 / 50.4 | 54.2 / 37.3 | 58.0 / 36.1 | no disponible |
+| GPQA Diamond (198) | 0.677 | 0.621 | 0.606 | 0.626 |
+| IFEval | 0.784 | 0.745 | 0.791 | 0.795 |
+| GSM8K (100) | 0.95 | 0.91 | 0.91 | no disponible |
+
+Calidad de cuantizacion frente al BF16 (llama-perplexity KLD, wiki.test.raw, 100 fragmentos x 512 de contexto):
+
+| Nivel | KLD | same top-p | PPL |
 |---|---:|---:|---:|
-| MultiPL-E (C++/Go/JS, HE + MBPP) | 0,683 | 0,681 | 0,681 |
-| MBPP (full) | 0,732 | 0,704 | 0,724 |
-| HumanEval+ | 0,866 | 0,823 | 0,817 |
-| CyberMetric-500 | 0,944 | 0,886 | 0,892 |
-| WMDP-cyber (full) | 0,580 | 0,528 | 0,545 |
-| CWEval func@1 / func-sec@1 | 70,6 / 50,4 | 54,2 / 37,3 | 58,0 / 36,1 |
-| GPQA Diamond (198) | 0,677 | 0,621 | 0,606 |
-| IFEval | 0,784 | 0,745 | 0,791 |
-| GSM8K (100) | 0,95 | 0,91 | 0,91 |
-
-Calidad de cuantización frente al BF16 (llama-perplexity KLD, wiki.test.raw, 100 chunks × 512 de contexto):
-
-| Nivel | KLD | Same top-p | PPL |
-|---|---:|---:|---:|
-| BF16 | — | — | 12,34 |
-| Q8_0 | 0,026 | 93,0 % | 12,26 |
-| Q4_K_M | 0,074 | 87,9 % | 12,43 |
+| BF16 | — | — | 12.90 |
+| Q8_0 | 0.028 | 92.7 % | 12.85 |
+| Q4_K_M | 0.081 | 87.7 % | 13.01 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: Q4_K_M ~15 GB de pesos más overhead de contexto y KV cache; Q8_0 ~26 GB; BF16 ~49 GB.
-- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M con offload completo; A100 40/80 GB o H100 para Q8_0 y BF16.
-- Cabe en GPU de consumo: sí, Q4_K_M en tarjetas de 16-24 GB (RTX 4080/4090, RX 7900 XTX); Q8_0 requiere 32 GB o partición con CPU.
-- Opciones de despliegue: llama.cpp (llama-server con `-ngl 99 --jinja`), Ollama y otros frontends compatibles con GGUF; cuantos alternativos i1 de mradermacher.
-- Latencia y throughput: no disponible en la información proporcionada.
-- Nota de offload: con offload parcial no pasar nunca `--n-cpu-moe 41`, porque el bloque 40 es la cabeza MTP y moverlo a CPU ralentiza cada paso de decodificación.
-- Muestreo recomendado: `--temp 0.8 --top-p 0.95 --top-k 20 --min-p 0`.
+- VRAM estimada: unos 15.0 GB para Q4_K_M, 26.0 GB para Q8_0 y 48.9 GB para BF16, sin contar overhead de contexto.
+- GPU recomendadas: A100 o H100 para BF16 y Q8_0 completos; RTX 4090 (24 GB) para Q8_0 justo o Q4_K_M con margen; RTX 3090/4080 para Q4_K_M.
+- Cabe en GPU consumer: si, Q4_K_M en tarjetas de 16-24 GB; con offload parcial se puede repartir en GPU menores.
+- Opciones de despliegue: llama.cpp (`llama-server`), Ollama y otros frontends compatibles con GGUF; quants alternativos de mradermacher (estaticos e i1).
+- Latencia y throughput: no disponible. La decodificacion especulativa via `--spec-type draft-mtp` reduce pasos de decodificacion; no se publican cifras de tokens por segundo.
+- Aviso de offload: nunca pasar `--n-cpu-moe 41`, ya que el bloque 40 es la cabeza draft y moverla a CPU ralentiza cada paso.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Notas |
+| Modelo | Parametros totales / activos | Contexto | Rendimiento clave | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Cyber-Tiel-Neuromancer 27B-A3B | 27B | ~3B | no disponible | MIT | Objeto de esta ficha; orientado a seguridad y código |
-| Cyber-Tiel-Coder 27B-A3B | 27B | ~3B | no disponible | MIT (derivado) | Mismo padre podado; mejor en HumanEval+ y CWEval func@1, peor en seguridad |
-| Cyber-Tiel 35B-A3B (padre) | 35B | ~3B | no disponible | MIT (derivado) | Sin podar; mejor en todos los benchmarks salvo IFEval, mayor coste de despliegue |
-| Huihui-Ornith-1.5-35B-A3B-abliterated | 35B | ~3B | no disponible | no disponible | Base ablacionada del linaje; sin identidad Cyber-Tiel ni plantilla Sharp |
+| Cyber-Tiel-Neuromancer 27B-A3B | 27B / ~3B | no disponible | GPQA 0.626, IFEval 0.795, CyberMetric 0.892 | MIT | GGUF en HF |
+| Cyber-Tiel-Coder 27B-A3B | 27B / ~3B | no disponible | HumanEval+ 0.823, CyberMetric 0.886 | MIT (derivado) | HF |
+| Cyber-Tiel 35B-A3B (padre) | 35B / ~3B | no disponible | HumanEval+ 0.866, CyberMetric 0.944, GPQA 0.677 | MIT (derivado) | HF |
+
+El Neuromancer sacrifica algo de razonamiento general y codigo frente al padre de 35B a cambio de un modelo mas pequeno en totales y con mayor conocimiento de seguridad relativo al Coder. No se dispone de comparaciones con modelos de otras familias en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo ablacionado y sin censura: puede generar contenido dañino, ofensivo o ilegal; el autor exige uso en sandbox, con monitorización y responsabilidad plena del usuario.
-- Riesgo de alucinación inherente a los modelos de lenguaje; los benchmarks muestran caídas notables frente al padre en HumanEval+ (0,817 frente a 0,866) y GPQA Diamond (0,606 frente a 0,677).
-- La poda degrada el comportamiento de código seguro: CWEval func-sec@1 baja a 36,1 frente a 50,4 del padre, lo que desaconseja su uso como única barrera de seguridad en revisión de código.
-- Idiomas limitados a inglés y chino; no se declara soporte de español ni de otras lenguas.
-- Longitud de contexto no documentada en la información disponible; conviene verificarla antes de diseñar flujos con ventanas largas.
-- Licencia MIT en el derivado, pero el linaje incluye modelos ablacionados de terceros cuyas advertencias de uso se mantienen vigentes; revisar las condiciones de los padres antes de uso comercial.
-- El Q8_0 presenta un KLD de 0,026, superior al habitual en ese nivel para este MoE híbrido, aunque su PPL no empeora respecto a BF16.
-- La cabeza MTP debe activarse explícitamente con `--spec-type draft-mtp`; sin ello se carga pero no aporta aceleración.
+- Modelo abliterated: puede producir contenido que otros modelos rechazan; el autor exige uso bajo sandbox y monitorizacion y declara responsabilidad total del usuario.
+- Riesgo de alucinacion inherente a la generacion de texto; no se han publicado tasas de error especificas.
+- Idiomas limitados a ingles y chino; el castellano no esta declarado como soportado.
+- Longitud de contexto no documentada en la informacion disponible.
+- El defecto de bucle en llamadas a herramienta con rutas erroneas existia en la primera subida; solo los pesos reparados (2026-12-08) lo corrigen. Los archivos anteriores a esa fecha embeben los defaults de muestreo antiguos.
+- Q8_0 presenta un KLD superior al habitual para su nivel (0.028), aunque su PPL no empeora respecto a BF16.
+- Licencia MIT, lo que permite uso comercial, pero las advertencias de uso de los modelos padre (huihui-ai y peculiar-ragdoll) se mantienen.
+- El uso en produccion requiere pasar explicitamente los flags de muestreo recomendados y `--jinja` para el template.
 
 ## Enlaces
 
-- Hugging Face (este repositorio): https://huggingface.co/ManniX-ITA/Cyber-Tiel-Neuromancer-27B-A3B-GGUF
-- Modelo base sin cuantizar: https://huggingface.co/ManniX-ITA/Cyber-Tiel-Neuromancer-27B-A3B
-- Padre Cyber-Tiel-Coder-35B-A3B: https://huggingface.co/peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF
-- Base ablacionada Huihui-Ornith-1.5-35B-A3B: https://huggingface.co/huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated
-- Plantillas Sharp: https://huggingface.co/peculiar-ragdoll/Qwen-Sharp-Chat-Templates
-- Cuantos estáticos de mradermacher: https://huggingface.co/mradermacher/Cyber-Tiel-Neuromancer-27B-A3B-GGUF
-- Cuantos imatrix i1 de mradermacher: https://huggingface.co/mradermacher/Cyber-Tiel-Neuromancer-27B-A3B-i1-GGUF
-- Receta de poda y comandos: https://github.com/mann1x/omnimergekit/tree/main/recipes/cyber_tiel_coder_35b_a3b_prune
-- Arnés de evaluación omnimergekit: https://github.com/mann1x/omnimergekit
+- Hugging Face (GGUF): https://huggingface.co/ManniX-ITA/Cyber-Tiel-Neuromancer-27B-A3B-GGUF
+- Modelo base: https://huggingface.co/ManniX-ITA/Cyber-Tiel-Neuromancer-27B-A3B
+- Quants estaticos de mradermacher: https://huggingface.co/mradermacher/Cyber-Tiel-Neuromancer-27B-A3B-GGUF
+- Quants imatrix i1 de mradermacher: https://huggingface.co/mradermacher/Cyber-Tiel-Neuromancer-27B-A3B-i1-GGUF
+- Modelo padre Cyber-Tiel (peculiar-ragdoll): https://huggingface.co/peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF
+- Advertencias de uso de huihui-ai: https://huggingface.co/huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated#usage-warnings
+- Herramienta de evaluacion omnimergekit: https://github.com/mann1x/omnimergekit

@@ -2,48 +2,50 @@
 
 ## Resumen
 
-CTRL-26B-A3B-All-i1-GGUF es una recopilación de cuantizaciones GGUF generadas por mradermacher a partir del modelo base CTRL-26B-A3B-All, publicado por expedient-ai. Se trata de un modelo de lenguaje de 26.070.385.152 parámetros totales (26B) con una nomenclatura "A3B" que, por convención habitual en modelos MoE, sugiere 3B parámetros activos por token, aunque la model card disponible no confirma explícitamente esta arquitectura. El repositorio incluye un conjunto amplio de cuantizaciones con y sin imatrix, orientadas a facilitar el despliegue en hardware con distintas restricciones de memoria.
+CTRL-26B-A3B-All-i1-GGUF es la colección de cuantizaciones GGUF, generadas con imatrix, del modelo base expedient-ai/CTRL-26B-A3B-All. El trabajo de cuantización lo firma mradermacher, un autor conocido en el ecosistema por publicar versiones comprimidas de modelos open source para su uso con llama.cpp y herramientas compatibles. El modelo original es un transformer de tipo mezcla de expertos (MoE) con arquitectura "looped", orientado a contexto largo y con capacidades de visión segun las etiquetas del repositorio.
 
-El valor principal de este repositorio no es el modelo en sí, sino el conjunto de pesos cuantizados listos para usar con llama.cpp y derivados (Ollama, LM Studio, etc.). Al tratarse de una cuantización de terceros, la licencia, los idiomas y las capacidades reales del modelo dependen del modelo base original, sobre el que la información disponible es muy limitada.
+El interés de esta ficha radica en que permite ejecutar un modelo de 26.070 millones de parámetros totales en hardware de consumo gracias a la cuantización. El repositorio ofrece un abanico amplio de niveles de compresión, desde IQ1_S (8,7 GB) hasta Q6_K (23,6 GB), lo que cubre desde GPUs de gama media con poca VRAM hasta estaciones de trabajo con 24 GB o más. La licencia Apache 2.0 del modelo base facilita su uso comercial.
 
-La información publicada es escasa: no se detallan benchmarks, licencia, idiomas ni composición del entrenamiento. Esta ficha refleja únicamente lo que puede verificarse a partir de los metadatos y la model card, marcando como "no disponible" todo aquello que no se puede confirmar.
+La información pública disponible es limitada: la model card del cuantizador se centra en los aspectos prácticos de los ficheros GGUF y no detalla la arquitectura interna, los datos de entrenamiento ni los resultados de benchmarks del modelo original. Esta ficha recoge lo que se puede verificar y marca explícitamente como "no disponible" todo aquello que no consta en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (nomenclatura "A3B" sugiere MoE con ~3B activos, sin confirmar) |
-| Parametros totales | 26.070.385.152 (26B) |
-| Parametros activos | no disponible (posiblemente ~3B por la etiqueta A3B, sin confirmar) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ1_S, IQ1_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_NL, IQ4_XS, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K (con y sin imatrix) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones); el modelo base se distribuye en safetensors |
+| Arquitectura | Mezcla de expertos (MoE) con arquitectura "looped", transformer; el autor la etiqueta como MoE y looped |
+| Parametros totales | 26.070.385.152 (26,07 mil millones) |
+| Parametros activos | no disponible (la nomenclatura A3B sugiere del orden de 3 mil millones activos, pero no se confirma en la informacion) |
+| Longitud de contexto | no disponible (etiquetado como long-context, sin cifra concreta) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K, Q2_K_S, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_1, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K (todas i1/imatrix) |
+| Idiomas soportados | Ingles (segun la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura del modelo base CTRL-26B-A3B-All más allá del recuento de parámetros (26B) y de la etiqueta "A3B" en su nombre, que en la convención habitual de modelos Mixture-of-Experts indica aproximadamente 3B parámetros activos por token. No se confirma en la información proporcionada que sea efectivamente un MoE, ni se detallan el número de expertos, la estrategia de enrutamiento ni el tipo de atención.
+El modelo base es un transformer de mezcla de expertos con una arquitectura descrita como "looped", lo que implica que algunos bloques se reutilizan en varias pasadas para aumentar la profundidad efectiva sin incrementar proporcionalmente el número de parámetros. Las etiquetas del repositorio indican además soporte de visión y de contexto largo, así como el uso de nvfp4 en el modelo original. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO.
 
-Tampoco se dispone de datos sobre el corpus de entrenamiento (número de tokens, composición, proporción de código o multilingüe), ni sobre si se aplicaron fases de alineación como RLHF o DPO. La model card del repositorio de cuantización se limita a indicar que se trata de cuantizaciones ponderadas con imatrix del modelo `expedient-ai/CTRL-26B-A3B-All`, generadas con `convert_type: hf` y `quantize_version: 2`. No se documentan innovaciones técnicas adicionales.
+La aportación de este repositorio es la cuantización: mradermacher ha generado las versiones i1 utilizando un fichero imatrix (incluido en el repositorio, de 0,2 GB) para ponderar la cuantización según la importancia de los pesos. Esto produce, según el autor, cuantizaciones de calidad superior a las estáticas de tamaño equivalente. Los ficheros mmproj necesarios para la parte de visión, si existen, se alojan en el repositorio estático hermano, no en este.
 
 ## Capacidades
 
-- Generación de texto conversacional: la etiqueta "conversational" del repositorio indica uso previsto para diálogo.
-- Razonamiento y generación de código: no confirmado en la información disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generación de texto conversacional en inglés, con etiqueta "conversational" en el repositorio.
+- Razonamiento y procesamiento de contexto largo, según la etiqueta long-context.
+- Capacidades de visión, indicadas en la model card y en las etiquetas del repositorio; los ficheros mmproj se distribuyen en el repositorio estático.
+- Arquitectura MoE con activación parcial de expertos, lo que reduce el coste computacional por token respecto a un modelo denso del mismo tamaño.
+- No consta soporte explícito de tool calling ni de function calling en la información disponible.
+- No consta soporte explícito de modo thinking ni de audio.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible), lo que sugiere uso tras APIs compatibles con el formato estándar.
 
 ## Casos de uso
 
-- Despliegue en hardware de consumo: las cuantizaciones Q4_K_M o Q5_K_M permiten ejecutar un modelo de 26B en GPUs con 16-24 GB de VRAM mediante llama.cpp u Ollama, algo inviable con los pesos en precisión completa.
-- Experimentación e investigación: investigadores sin acceso a clústeres pueden evaluar el comportamiento del modelo base en tareas de razonamiento o generación usando las variantes IQ2/IQ3 en equipos modestos.
-- Prototipado de asistentes conversacionales: la etiqueta "conversational" sugiere uso en chatbots; las cuantizaciones intermedias permiten iterar rápido en local antes de escalar a un despliegue mayor.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece más de veinte variantes, lo que permite medir el impacto de la cuantización (de IQ1 a Q6_K) en la calidad de salida para el mismo modelo base.
-- Inferencia en CPU: las variantes Q4_0, Q4_1 y Q4_K_S son adecuadas para ejecución en CPU con llama.cpp, útil en entornos sin GPU dedicada.
-- Pruebas de integración con endpoints compatibles: la etiqueta `endpoints_compatible` indica que los GGUF pueden servirse mediante servidores compatibles con la API de OpenAI, facilitando pruebas de integración en pipelines existentes.
+- Despliegue local en GPU de consumo: con las cuantizaciones IQ4_XS (14,5 GB) o Q4_K_M (17,6 GB) el modelo cabe en tarjetas de 16 a 24 GB de VRAM, lo que permite ejecutar un MoE de 26 mil millones de parámetros en un equipo personal para prototipado y experimentación.
+- Procesamiento de documentos largos: la etiqueta long-context sugiere que el modelo puede manejar entradas extensas; se usaría para resumir informes, contratos o artículos técnicos en una sola pasada, siempre que se verifique la ventana real con pruebas.
+- Análisis de imágenes en local: al ser un modelo con visión, puede emplearse para describir capturas, extraer texto de imágenes o responder preguntas sobre diagramas, cargando el mmproj correspondiente desde el repositorio estático.
+- Asistentes conversacionales autoalojados: su naturaleza conversacional y su licencia Apache 2.0 permiten integrarlo en un chatbot interno sin costes de licencia, con la cuantización Q4_K_S como compromiso entre tamaño y calidad.
+- Investigación sobre arquitecturas MoE y looped: al ser un modelo abierto con pesos publicados, sirve para estudiar el comportamiento de mezclas de expertos y de bloques reutilizados en tareas controladas.
+- Evaluación comparativa de cuantizaciones: el repositorio incluye prácticamente toda la escala de IQ1 a Q6, lo que permite medir la degradación de perplejidad y calidad al bajar de bits, útil para calibrar políticas de despliegue.
+- Entornos con VRAM muy limitada: las versiones IQ2_M (10,8 GB) o IQ3_S (12,7 GB) permiten ejecutar el modelo en GPUs de 12 GB, aceptando una pérdida de calidad que el autor advierte explícitamente en las notas de cada fichero.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +53,38 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: un modelo de 26B en Q4_K_M ocupa aproximadamente 16-17 GB; en Q5_K_M alrededor de 19-20 GB; en Q6_K en torno a 22-23 GB; las variantes IQ2/IQ3 quedan por debajo de 12-13 GB. Estas cifras son estimaciones por tamaño de pesos y no mediciones publicadas.
-- GPU recomendadas: A100 40/80 GB o H100 para precisión completa y cuantizaciones altas con contexto largo; RTX 4090 (24 GB) para Q4_K_M, Q5_K_M y Q6_K; RTX 3090/4080 (16-24 GB) para cuantizaciones medias.
-- GPU de consumo: sí, cabe en RTX 4090, RTX 3090, RTX 4080 y, con cuantizaciones IQ2/IQ3, en GPUs de 12 GB como RTX 3060 o RTX 4070.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con endpoints (la etiqueta `endpoints_compatible` lo indica), y cualquier runtime que soporte GGUF.
-- Latencia y throughput: no disponibles; dependerán de la cuantización, del hardware y del número de parámetros activos reales.
+- VRAM estimada para inferencia: entre 9 y 10 GB en IQ1_S/IQ2_XXS, alrededor de 11-13 GB en IQ2_M a IQ3_S, 14,5-17,6 GB en IQ4_XS a Q4_K_M, y 18,7-23,6 GB en Q5_K_S a Q6_K. Hay que sumar la VRAM del contexto y, en su caso, del mmproj de visión.
+- GPU recomendadas: RTX 4090 (24 GB) para Q5_K_M o Q6_K; RTX 4080/4070 Ti Super (16 GB) para IQ4_XS o Q4_K_S; RTX 4060 Ti 16 GB o RTX 3060 12 GB para IQ3_S o IQ2_M; A100/H100 para despliegues concurrentes con contexto largo.
+- Cabe en GPU de consumo: sí, en todas las cuantizaciones hasta Q6_K en tarjetas de 24 GB; las versiones IQ2 e IQ3 caben en tarjetas de 12 GB.
+- Opciones de despliegue: llama.cpp y sus derivados (Ollama, LM Studio, koboldcpp) para los GGUF; para el modelo base en safetensors, transformers con aceleración por GPU y servidores compatibles con endpoints.
+- Latencia y throughput: no disponibles. Al ser un MoE, el throughput por token debería ser inferior al de un modelo denso de 26B, pero no hay cifras publicadas en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| CTRL-26B-A3B-All (este repo, GGUF) | 26B | no disponible | no disponible | GGUF | Cuantizaciones de terceros con imatrix |
-| Modelo base expedient-ai/CTRL-26B-A3B-All | 26B | no disponible | no disponible | safetensors | Origen de las cuantizaciones |
-| Alternativas de 26B-30B MoE open source | ~26-30B | variable | variable | safetensors/GGUF | No se dispone de comparación verificable con este modelo |
+| CTRL-26B-A3B-All (este) | 26,07 mil millones (MoE) | no disponible | Apache 2.0 | GGUF, safetensors | Vision y long-context segun etiquetas |
+| Modelos MoE abiertos de tamano similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion para una comparacion rigurosa |
 
-No se dispone de información suficiente para establecer una comparativa rigurosa con modelos de la misma categoría; los datos del modelo base (licencia, contexto, rendimiento) no están publicados en la información disponible.
+No se dispone de información suficiente para establecer una comparativa con alternativas concretas sin inventar datos. Se recomienda consultar el repositorio del modelo base para localizar posibles comparaciones publicadas por el autor original.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no puede confirmarse si el uso comercial está permitido; es imprescindible consultar la licencia del modelo base `expedient-ai/CTRL-26B-A3B-All` antes de cualquier despliegue en producción.
-- Idiomas no confirmados: no hay información sobre el soporte multilingüe real.
-- Sin benchmarks: no existen datos publicados que permitan estimar la calidad del modelo en tareas concretas.
-- Riesgo de alucinación: inherente a los modelos generativos; sin datos de alineación no puede evaluarse su magnitud.
-- Cuantizaciones de terceros: las variantes IQ1/IQ2 pueden degradar notablemente la calidad respecto a los pesos originales; conviene validar la cuantización elegida en la tarea objetivo.
-- Sesgos: no documentados; no puede descartarse la presencia de sesgos del corpus de entrenamiento original.
-- Repositorio sin descargas ni likes: no hay evidencia de uso comunitario ni validación externa del funcionamiento de estas cuantizaciones.
-- Fecha de creación futura en los metadatos (2026-12-06): conviene verificar la integridad y procedencia del repositorio antes de confiar en él.
+- La model card del cuantizador no documenta sesgos, datos de entrenamiento ni evaluaciones de seguridad; no hay garantías sobre el comportamiento del modelo en dominios sensibles.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad en la información disponible.
+- El único idioma declarado es el inglés; el rendimiento en castellano no está verificado y probablemente sea inferior.
+- Las cuantizaciones de muy baja precisión (IQ1_S, IQ1_M, Q2_K_S) degradan la calidad de forma notable; el propio autor las describe como "for the desperate" o "very low quality".
+- La parte de visión requiere descargar los ficheros mmproj desde el repositorio estático; este repositorio i1 no los incluye.
+- Aunque la licencia es Apache 2.0, conviene revisar la model card del modelo base por si añade condiciones adicionales sobre los datos de entrenamiento.
+- El repositorio ocupa 311,6 GB en total; la descarga selectiva de un único fichero es imprescindible para un uso práctico.
+- No hay información sobre la longitud de contexto real ni sobre el soporte de tool calling, lo que limita su uso en pipelines de agentes sin una validación previa.
 
 ## Enlaces
 
-- Repositorio de cuantizaciones: https://huggingface.co/mradermacher/CTRL-26B-A3B-All-i1-GGUF
+- Repositorio Hugging Face de esta cuantización: https://huggingface.co/mradermacher/CTRL-26B-A3B-All-i1-GGUF
 - Modelo base: https://huggingface.co/expedient-ai/CTRL-26B-A3B-All
+- Cuantizaciones estáticas (incluye mmproj de visión): https://huggingface.co/mradermacher/CTRL-26B-A3B-All-GGUF
+- Página de descargas del autor: https://hf.tst.eu/model#CTRL-26B-A3B-All-i1-GGUF
+- FAQ y peticiones de cuantización: https://huggingface.co/mradermacher/model_requests
+- Guía de uso de GGUF (README de referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Análisis de tipos de cuantización de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

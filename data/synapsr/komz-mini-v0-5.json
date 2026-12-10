@@ -1,0 +1,147 @@
+{
+  "schema": 2,
+  "id": "Synapsr/komz-mini-v0.5",
+  "slug": "synapsr-komz-mini-v0-5",
+  "author": "Synapsr",
+  "url": "https://huggingface.co/Synapsr/komz-mini-v0.5",
+  "created_at": "2026-12-09T22:16:12.000Z",
+  "updated_at": "2026-12-09T22:17:31.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "sherpa-onnx",
+  "languages": [
+    "br",
+    "fr"
+  ],
+  "tags": [
+    "sherpa-onnx",
+    "onnx",
+    "nemo",
+    "breton",
+    "br",
+    "gwenedeg",
+    "vannetais",
+    "french",
+    "fr",
+    "automatic-speech-recognition",
+    "asr",
+    "speech-to-text",
+    "komz",
+    "fastconformer",
+    "mobile",
+    "edge",
+    "base_model:nvidia/stt_fr_fastconformer_hybrid_large_pc",
+    "base_model:quantized:nvidia/stt_fr_fastconformer_hybrid_large_pc",
+    "license:cc-by-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 652768583,
+  "storage_human": "653 MB",
+  "context_length": null,
+  "base_model": "nvidia/stt_fr_fastconformer_hybrid_large_pc",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Public Gold Breton Full (2,725 segs: 91.8% BSDB/CRBC + 7.7% Lingua Libre)",
+      "metric": "WER (Sherpa INT8 Mobile/CPU)",
+      "value": 41.49
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Public Gold Breton Full (2,725 segs: 91.8% BSDB/CRBC + 7.7% Lingua Libre)",
+      "metric": "CER (Sherpa INT8 Mobile/CPU)",
+      "value": 23.59
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Public Gold Breton Full (2,725 segs: 91.8% BSDB/CRBC + 7.7% Lingua Libre)",
+      "metric": "WER (NeMo BF16 + 5-gram LM)",
+      "value": 39.21
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Mozilla Common Voice 22.0 Breton Test (Full 2,865 segs — 100% clean, zero Bretagne/* heritage)",
+      "metric": "WER (Sherpa INT8 Mobile/CPU)",
+      "value": 16.23
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Mozilla Common Voice 22.0 Breton Test (Full 2,865 segs — 100% clean, zero Bretagne/* heritage)",
+      "metric": "CER (Sherpa INT8 Mobile/CPU)",
+      "value": 6.79
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Mozilla Common Voice 22.0 Breton Test (Full 2,865 segs — 100% clean, zero Bretagne/* heritage)",
+      "metric": "WER (NeMo BF16 + 5-gram LM)",
+      "value": 14.36
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Selaou-Expert-Clean Breton Radio Test (365 segs)",
+      "metric": "WER (Sherpa INT8 Mobile/CPU)",
+      "value": 17.77
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Selaou-Expert-Clean Breton Radio Test (365 segs)",
+      "metric": "CER (Sherpa INT8 Mobile/CPU)",
+      "value": 9.54
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Selaou-Expert-Clean Breton Radio Test (365 segs)",
+      "metric": "WER (NeMo BF16 + 5-gram LM)",
+      "value": 16.92
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Selaou-Vannetais-Eval Blind Gwenedeg Test (559 segs)",
+      "metric": "WER (Sherpa INT8 Mobile/CPU)",
+      "value": 20.78
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Selaou-Vannetais-Eval Blind Gwenedeg Test (559 segs)",
+      "metric": "CER (Sherpa INT8 Mobile/CPU)",
+      "value": 7.31
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Selaou-Vannetais-Eval Blind Gwenedeg Test (559 segs)",
+      "metric": "WER (NeMo BF16 + 5-gram LM)",
+      "value": 19.18
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "French Radio 20 Blind Bilingual Test (20 segs)",
+      "metric": "WER (Sherpa INT8 Mobile/CPU)",
+      "value": 11.85
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "French Radio 20 Blind Bilingual Test (20 segs)",
+      "metric": "WER (NeMo BF16 + 5-gram LM)",
+      "value": 8.99
+    }
+  ],
+  "sources": []
+}

@@ -2,96 +2,101 @@
 
 ## Resumen
 
-Nexus TinyDecision L 1.7B v2.0 SystemOne Jev es un modelo de decisión calibrada desarrollado por nexus-syntegra, un fine-tune del modelo base LiquidAI/LFM3-1.7B. No es un modelo generativo de texto en el sentido habitual: responde preguntas tipadas sobre un estado textual (elección entre opciones, sí/no, o un nivel de puntuación) devolviendo una probabilidad para cada respuesta en un único forward pass. La arquitectura subyacente es la de LFM3-1.7B (1.700 millones de parámetros), sobre la que se ha fusionado un adaptador LoRA de rango 256.
+Nexus-TinyDecision-L-1.7B-v2.0-SystemOne-Jev es un modelo de clasificación de texto desarrollado por nexus-syntegra, un fine-tune del modelo base LiquidAI/LFM3-1.7B. A diferencia de los modelos generativos convencionales, este modelo no escribe texto: lee un fragmento de texto junto con una pregunta tipada (sí/no, elección entre hasta 255 opciones, o puntuación con hasta 10 niveles) y devuelve una probabilidad calibrada para cada opción en un único forward pass. Está diseñado para tareas de toma de decisiones estructuradas como clasificación de intención, análisis de sentimiento o selección de herramientas.
 
-El modelo se presenta como un "System One": recibe el estado como texto y una pregunta tipada, y produce probabilidades calibradas sin escribir texto. Lee sus propias puntuaciones en un token reservado `<ans>`, restringido a las filas correspondientes a las respuestas de esa pregunta. Está pensado para tareas de clasificación de intención, análisis de sentimiento y enrutamiento de herramientas, donde una respuesta probabilística es más útil que una generación libre.
+El modelo tiene 1.728.801.536 parámetros (aproximadamente 1,7 mil millones) y se distribuye con pesos en safetensors (3,46 GB) y cuantizaciones GGUF en repositorios separados. Su entrenamiento se centró exclusivamente en la lectura de la respuesta en un token reservado `<ans>`, sin generar texto, lo que le permite ofrecer latencias muy bajas: una mediana de 27,6 ms por petición en una RTX 5090 con un solo cliente.
 
-La relevancia de esta ficha es limitada: el modelo tiene cero descargas en el momento de la consulta, un solo "like" y no se ha publicado de forma independiente. Su interés técnico reside en el enfoque de decisión calibrada en un solo paso y en los resultados reportados en el Decision Index 0.3, aunque estos proceden únicamente de la model card del autor y no han sido verificados por terceros.
+La relevancia de este modelo radica en su enfoque: sustituye el paradigma de "generar y parsear" por el de "leer y puntuar", proporcionando directamente distribuciones de probabilidad calibradas. Esto lo hace adecuado para pipelines de producción donde se necesita una decisión rápida, determinista en formato y con una medida de confianza utilizable. Su licencia LFM Open License v1.0 permite uso comercial gratuito para empresas con ingresos anuales inferiores a 10 millones de dólares.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base LiquidAI/LFM3-1.7B) con LoRA fusionado de rango 256 |
-| Parámetros totales | 1.700 millones (1,7B) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (la model card menciona prompts de hasta 3.000 tokens leídos una vez, sin especificar el máximo) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | inglés (en) |
-| Licencia | LFM Open License v1.0 (lfm1.0) |
-| Formato de pesos | safetensors (formato de pesos de transformers; no se detalla explícitamente en la información disponible) |
+| Arquitectura | Transformer (fine-tune de LiquidAI/LFM3-1.7B, etiquetado como lfm3 en transformers) |
+| Parametros totales | 1.728.801.536 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (disponible en dos repositorios separados; tamanos no especificados en la informacion proporcionada) |
+| Idiomas soportados | en (ingles) |
+| Licencia | LFM Open License v1.0 (lfm1.0); uso comercial gratuito para empresas con ingresos anuales inferiores a 10 millones de USD |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de LiquidAI/LFM3-1.7B y le aplica un LoRA de rango 256 con tasa de aprendizaje 4e-5 durante 2.744 pasos, entrenado exclusivamente en las posiciones de respuesta sobre los primeros 87.815 ítems de texto de la mezcla de entrenamiento v25 del autor. Además, se entrenan 273 filas de tokens reservados (ids 125.033 a 125.305 del embedding, compartido con la cabeza de salida), que sustituyen a las filas originales en esos ids. El tokenizador incluido en `jev/` es el original con esos tokens reservados añadidos.
+El modelo se basa en LiquidAI/LFM3-1.7B, un transformer de 1,7 mil millones de parámetros, sobre el que se aplicó un fine-tune (posiblemente con LoRA, según los tags del repositorio) orientado a clasificación y toma de decisiones. La innovación principal es que la pérdida de entrenamiento se calcula únicamente en un token reservado `<ans>` colocado tras la pregunta y restringido a las opciones de esa pregunta. El modelo nunca se entrena para generar texto libre, por lo que toda su capacidad se concentra en producir puntuaciones y calibración de confianza.
 
-Para preservar el comportamiento conversacional original, se aplica una penalización KL de peso 4,0 contra 8.366 completaciones que el modelo original generó por sí mismo. El resultado es un modelo que responde preguntas tipadas en un solo forward pass leyendo sus puntuaciones en el token reservado `<ans>`, limitado a las filas de las respuestas de la pregunta. El "layout" de lectura entrenado es `read_twice`, que escribe el estado y la pregunta dos veces y lee la respuesta tras la segunda copia; los prompts de más de 3.000 tokens se leen una sola vez.
+El conjunto de entrenamiento contiene 135.709 elementos: 93.585 provienen de 15 familias de preguntas generadas por código propio (con respuestas calculadas automáticamente) y el resto de datasets públicos con etiquetas propias (Super-NaturalInstructions con 134 tareas, MASSIVE, MultiDoGO, Cosmos QA y HealthVer). Para mejorar la robustez, un cuarto de los elementos se entrena con claves de opción renombradas, la mitad de las preguntas de elección se presentan con opciones rotadas y la mitad se formula en el formato `read_twice` (estado y pregunta escritos dos veces). Además, una segunda pérdida mantiene la distribución de siguiente token en chat ordinario cercana a la del modelo original, usando 8.366 completaciones generadas por el propio modelo base, para preservar sus capacidades lingüísticas. Los datos están auditados con licencias permisivas y sin solapamiento con los conjuntos de test de Banking77, CLINC150, SST-5, IMDB ni AG News.
 
 ## Capacidades
 
-- Decisión calibrada en un solo paso: devuelve una probabilidad para cada respuesta posible (sí/no, elección entre hasta 255 opciones, o puntuación de hasta 10 niveles).
-- Clasificación de intención (intent classification) y análisis de sentimiento.
-- Enrutamiento de herramientas (tool routing): selección de la herramienta adecuada para una petición.
-- Respuesta a preguntas de conocimiento en formato de letras (MMLU-Pro en formato estándar).
-- No genera texto libre: escribe cero tokens de salida; toda la respuesta es probabilística.
+- Clasificación de intención y sentimiento con probabilidades calibradas por opción.
+- Preguntas de sí/no con probabilidad asociada.
+- Elección entre hasta 255 opciones con distribución de probabilidad completa.
+- Puntuación en hasta 10 niveles (scoring graduado).
+- Respuesta en un único forward pass sin generación de texto, lo que elimina la necesidad de parseo.
+- Calibración de confianza utilizable (ECE de 6,92 en CLINC150 y 14,04 en Banking77).
+- Robustez parcial frente a renombrado de claves de opción y rotación de opciones.
+- Capacidad de generación de texto preservada parcialmente mediante la pérdida de destilación del modelo base (no es su función principal).
+- Soporte de tool calling / function calling: no disponible explícitamente en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente; el modelo está orientado a decisiones de un solo paso.
 - Capacidades multilingües: solo inglés.
-- No se documenta soporte de tool calling en el sentido de function calling generativo, ni modo de razonamiento extendido, ni visión o audio.
 
 ## Casos de uso
 
-- Clasificación de intención en asistentes conversacionales: dado un mensaje de usuario, el modelo devuelve la probabilidad de cada intención posible en un único forward pass, lo que permite umbrales de confianza y derivación a revisión humana cuando la probabilidad máxima es baja.
-- Análisis de sentimiento en reseñas: con una pregunta tipada de sí/no o de nivel de puntuación, produce una probabilidad calibrada en lugar de una etiqueta dura, adecuada para agregación estadística.
-- Enrutamiento de herramientas en pipelines de agentes: dado un estado textual y una lista de herramientas, selecciona la herramienta correcta entre hasta 255 opciones con una distribución de probabilidad, útil para desambiguar peticiones.
-- Moderación o triaje de contenido: preguntas de sí/no sobre si un texto cumple una política, con probabilidad asociada para ajustar el umbral de escalado.
-- Enriquecimiento de datos a bajo coste: clasificación masiva de registros de texto en lotes, con latencia de decenas de milisegundos por petición en una RTX 5090, según el autor.
-- Evaluación de modelos de decisión: servir como referencia "System One" en experimentos que comparen decisión calibrada frente a generación libre en tareas de clasificación.
+- Clasificación de intención en atención al cliente: el modelo recibe el mensaje del usuario y una lista de intenciones predefinidas (hasta 255) y devuelve la probabilidad de cada una, permitiendo enrutar la conversación al departamento adecuado sin parsear texto generado.
+- Análisis de sentimiento en reseñas: se formula la pregunta con opciones como "positivo", "negativo", "neutro" o niveles de 1 a 10, y el modelo devuelve la distribución de probabilidad, útil para sistemas de monitorización de opiniones a gran escala.
+- Selección de herramienta en pipelines de agentes: dado un mensaje de usuario y un catálogo de herramientas disponibles, el modelo puntúa cada herramienta como opción y el sistema elige la de mayor probabilidad, con la confianza como criterio de abstención.
+- Moderación de contenido con umbral de confianza: preguntas de sí/no sobre si un texto cumple una política, usando la probabilidad calibrada para decidir si se requiere revisión humana.
+- Enrutamiento de tickets de soporte: clasificación de tickets entrantes en categorías predefinidas con puntuaciones calibradas, integrándose en sistemas de ticketing para asignación automática.
+- Extracción de etiquetas en datos estructurados: puntuación de campos categóricos (por ejemplo, tipo de producto o nivel de urgencia) en pipelines de procesamiento de datos, con la ventaja de la baja latencia (mediana de 27,6 ms) para procesamiento por lotes.
+- Verificación de hipótesis en QA: preguntas de sí/no sobre si un pasaje respalda una afirmación, con probabilidad asociada para filtrar respuestas dudosas.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden exclusivamente de la model card del autor y no han sido verificados de forma independiente.
-
-| Benchmark | Nexus TinyDecision L 1.7B v2.0 | Modelo base LFM3-1.7B |
+| Benchmark | Nexus-TinyDecision-L | Modelo base (LFM3-1.7B) |
 |---|---|---|
 | Decision Index 0.3 (suite pública) | 24,89 | 4,78 |
-| Tablero de 4.200 ítems (seis áreas) | 36,36 | 13,87 |
-| MMLU-Pro (formato estándar de letras) | 1,16 puntos por debajo del original | referencia |
-| MMLU-Pro (lectura propia del modelo) | 0,2951 | 0,1834 |
-| Nexus SmallDecision 26B A4B (referencia del autor) | 53,54 | no aplica |
+| Board de 4.200 elementos (6 áreas) | 36,36 | 13,87 |
+| MMLU-Pro (preguntas formato carta estándar) | 1,16 puntos por debajo del original | referencia |
+| MMLU-Pro (lectura propia de respuesta) | 0,2951 | 0,1834 |
+| CLINC150 (exactitud) | 76,22% | 7,60% |
+| Banking77 (exactitud) | 66,98% | 6,10% |
+| CLINC150 (ECE, menor es mejor) | 6,92 | 62,63 |
+| Banking77 (ECE, menor es mejor) | 14,04 | 58,43 |
 
-Según el autor, el modelo supera al base en 27 de 37 benchmarks del Decision Index, empata en 10 y no queda por debajo en ninguno. En latencia, reporta una mediana de 27,6 ms por petición en una RTX 5090, un cliente a la vez, con un pico de 5.113 MiB de memoria GPU y pesos de 3,46 GB.
+El modelo supera al base en 27 de 37 benchmarks del Decision Index, empata en 10 y no queda por debajo en ninguno. La latencia medida es de 27,6 ms de mediana y 88,7 ms en el percentil 95 en una RTX 5090 con un solo cliente.
 
 ## Requisitos de hardware
 
-- Pesos: 3,46 GB según el autor, lo que permite inferencia en GPU de consumo.
-- VRAM estimada: pico de 5.113 MiB en una RTX 5090 según la model card; en cuantizaciones menores no se dispone de datos.
-- GPU recomendadas: RTX 5090 (medición reportada); por tamaño, cabe en GPU de consumo con al menos 8 GB de VRAM, aunque no se confirma en la información disponible.
-- Opciones de despliegue: transformers (librería declarada); no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: mediana de 27,6 ms por petición en RTX 5090, un cliente a la vez; no se reporta throughput agregado.
+- VRAM estimada para inferencia: 5.113 MiB de pico en una RTX 5090 con pesos en safetensors (3,46 GB de pesos).
+- GPU recomendadas: RTX 5090 para el rendimiento medido; cualquier GPU con al menos 6 GB de VRAM debería poder alojar los pesos en precisión completa, aunque no se han publicado mediciones para otras GPU.
+- Cabe en GPU de consumo: sí, en RTX 5090 según la información proporcionada; para GPUs con menos VRAM se pueden usar las cuantizaciones GGUF (tamanos no especificados).
+- Opciones de despliegue: transformers (librería indicada); el autor menciona un runtime independiente público. No se especifican vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: mediana de 27,6 ms y p95 de 88,7 ms por petición en RTX 5090 con un cliente; no se proporcionan datos de throughput con concurrencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Decision Index 0.3 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nexus TinyDecision L 1.7B v2.0 | 1,7B | no disponible | Decisión calibrada en un paso | LFM Open License v1.0 | Hugging Face (0 descargas) |
-| LiquidAI/LFM3-1.7B | 1,7B | no disponible | Generación de texto | LFM Open License v1.0 | Hugging Face |
-| Nexus SmallDecision 26B A4B | 26B (A4B) | no disponible | Decisión calibrada en un paso | no disponible | Referencia del mismo autor |
+| Nexus-TinyDecision-L-1.7B-v2.0 | 1,73B | no disponible | 24,89 | LFM Open License v1.0 | Hugging Face (safetensors, GGUF) |
+| LiquidAI/LFM3-1.7B (base) | 1,7B | no disponible | 4,78 | LFM Open License v1.0 | Hugging Face |
+| Nexus SmallDecision 26B A4B | 26B (A4B, MoE) | no disponible | 53,54 | no disponible | Hugging Face (según el autor) |
 
-No se dispone de información sobre otros modelos comparables de decisión calibrada en la búsqueda web realizada; los resultados de búsqueda sobre "Nexus" corresponden a sitios no relacionados (Nexus Mods, revistas y canales de YouTube).
+No se dispone de datos de otros modelos comparables de clasificación calibrada en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo no verificado: cero descargas y un solo "like" en el momento de la consulta; los benchmarks son autoinformados por el autor.
-- Solo inglés: no soporta castellano ni otros idiomas.
-- No genera texto: no es adecuado para tareas de generación libre, resumen o diálogo; su salida es exclusivamente probabilística sobre opciones predefinidas.
-- Licencia restrictiva para uso comercial: gratuito solo para entidades con ingresos anuales inferiores a 10 millones de dólares; por encima, requiere licencia separada de Liquid AI.
-- El modelo base no está avalado por Liquid AI, que no revisó ni respaldó este fine-tune.
-- Riesgo de alucinación no evaluado en la información disponible; al ser un modelo de clasificación, el riesgo se traslada a probabilidades mal calibradas en dominios fuera de la distribución de entrenamiento.
-- Dependencia del layout `read_twice`: los resultados reportados se obtuvieron con ese formato de prompt; otros formatos pueden degradar el rendimiento.
-- Se reportaron errores de memoria (out-of-memory) en el runtime de referencia durante la evaluación del autor, lo que sugiere posibles problemas de robustez en despliegue.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad.
+- El modelo solo soporta inglés; no se han evaluado capacidades en otros idiomas.
+- Aunque entrenado para ser robusto, el propio autor indica que el modelo no alcanza plenamente la invariancia a renombrado de claves y rotación de opciones; la sección de consistencia del model card cuantifica respuestas que aún cambian.
+- Las evaluaciones en CLINC150 y Banking77 usan elementos no vistos, pero el entrenamiento incluyó otros textos de intención y sentimiento, por lo que no miden la generalización a tipos de tarea completamente nuevos.
+- El modelo no está diseñado para generación de texto libre; la pérdida de destilación preserva parcialmente esa capacidad, pero su uso principal es la clasificación.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero las probabilidades pueden estar mal calibradas en dominios alejados de la distribución de entrenamiento.
+- Licencia LFM Open License v1.0: uso comercial gratuito solo para empresas con ingresos anuales inferiores a 10 millones de USD; por encima de ese umbral se requiere licencia comercial.
+- No se especifica la longitud de contexto soportada, lo que limita la planificación para entradas largas.
+- No se documentan sesgos específicos en la información proporcionada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nexus-syntegra/Nexus-TinyDecision-L-1.7B-v2.0-SystemOne-Jev
+- Hugging Face: https://huggingface.co/nexus-syntegra/Nexus-TinyDecision-L-1.7B-v2.0-SystemOne-Jev
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Resultados de búsqueda web: no se han encontrado enlaces relevantes al modelo (los resultados corresponden a Nexus Mods, nexus.fr, Wikipedia y YouTube, sin relación con el modelo).
+- Licencia LFM Open License v1.0: incluida en el repositorio (archivo LICENSE)

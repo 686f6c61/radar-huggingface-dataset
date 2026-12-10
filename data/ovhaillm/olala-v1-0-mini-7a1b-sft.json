@@ -5,7 +5,7 @@
   "author": "OVHaiLLM",
   "url": "https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B-SFT",
   "created_at": "2026-11-16T08:44:04.000Z",
-  "updated_at": "2026-11-23T08:56:07.000Z",
+  "updated_at": "2026-12-09T08:58:42.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -106,7 +106,7 @@
     "region:us"
   ],
   "likes": 10,
-  "downloads_30d": 953,
+  "downloads_30d": 970,
   "trending_score": 0,
   "parameters": 6773124144,
   "parameters_human": "6.77B",

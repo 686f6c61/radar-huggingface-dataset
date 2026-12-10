@@ -2,87 +2,94 @@
 
 ## Resumen
 
-Photo-Layer-2-MLX es la conversión al framework MLX (Apple Silicon) de Photo-Layer-2, un modelo de segmentación de imagen especializado en *matting* y descomposición en capas (sujeto, primer plano y fondo). Lo desarrolla el autor independiente Lucasgitguy-co y se publica bajo licencia Apache 2.0. El modelo resuelve una tarea concreta de visión por computador: separar un objeto del fondo generando una máscara alfa (matte) de alta precisión, algo crítico en edición fotográfica, composición y efectos visuales.
+Photo-Layer-2-MLX es la conversión al framework MLX (Apple Silicon) del modelo Photo-Layer-2, un modelo de segmentación de imágenes especializado en matting y descomposición en capas (image layers). Lo desarrolla el autor independiente Lucasgitguy-co y resuelve el problema de separar una imagen RGB en tres componentes: la máscara alfa (matte), el primer plano (foreground) y el fondo (background), una tarea habitual en edición fotográfica, composición y pipelines de posproducción.
 
-A diferencia de los modelos de lenguaje, este es un modelo de imagen con una arquitectura propia que no sigue el patrón transformer generativo; de hecho, la model card advierte explícitamente de que llama.cpp no puede ejecutar esta arquitectura. El repositorio MLX ocupa 0,1 GB e incluye dos checkpoints entrenados (carpetas `local/` y `modal/`) junto con un runtime en Python (`photo_runtime.py`) que ejecuta la red completa en MLX.
+El modelo es una red de segmentación de imagen, no un modelo de lenguaje, por lo que no dispone de ventana de contexto, vocabulario ni capacidades de generación de texto. Su relevancia radica en que permite ejecutar la inferencia completa en hardware Apple mediante MLX, sin depender de PyTorch, y en que los pesos son idénticos valor a valor al checkpoint original, de modo que los resultados de calidad se mantienen sin cambios.
 
-Su relevancia es acotada pero clara: ofrece una vía nativa para ejecutar *matting* de imágenes en hardware Apple (chips M-series) sin depender de PyTorch, con exportaciones GGUF adicionales que se cargan mediante el mismo runtime. No hay información pública sobre benchmarks, idiomas ni datos de entrenamiento en la documentación proporcionada.
+El repositorio ocupa 0,1 GB, contiene dos checkpoints entrenados (en los directorios `local/` y `modal/`) y se distribuye bajo licencia Apache 2.0. La arquitectura subyacente no se detalla en la información disponible; la model card solo indica que llama.cpp no puede ejecutar esta arquitectura.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de *matting* / segmentación de capas (arquitectura propia, no transformer generativo; no ejecutable en llama.cpp) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen) |
-| Tipos de cuantización | exportaciones GGUF disponibles en el repo Photo-Layer-2-GGUF; cuantizaciones concretas no disponibles |
-| Idiomas soportados | no disponible (modelo de imagen, sin procesamiento de lenguaje) |
+| Arquitectura | Red de segmentación de imagen para matting (detalles no disponibles) |
+| Parametros totales | no disponible (240 tensores en 2 ficheros) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (existe una variante GGUF en repo aparte) |
+| Idiomas soportados | no aplica (entrada de imagen) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), GGUF |
-| Entrada | array MLX float32 [batch, height, width, 3] en rango 0..1 |
-| Salida | logits de matte, primer plano (foreground) y fondo (background) |
-| Tamaño del repo | 0,1 GB |
-| Framework | MLX (Apple Silicon) |
+| Formato de pesos | safetensors (MLX); existe exportación GGUF en repo separado |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna más allá de describirla como una red completa que produce tres salidas: logits de matte, foreground y background. El runtime `photo_runtime.py` implementa la inferencia completa en MLX y expone una interfaz `PhotoLayers(path)(rgb)` que recibe un array de imagen normalizado en 0..1 y devuelve las tres componentes. Se trata, por tanto, de un modelo de *image matting* con descomposición en capas, no de un modelo generativo de texto.
+La información disponible no describe la arquitectura interna más allá de que se trata de una red de segmentación que opera sobre tensores de entrada con forma `[batch, height, width, 3]` en rango 0..1 y devuelve logits de matte, foreground y background. El runtime `photo_runtime.py` implementa la red completa en MLX y expone la interfaz `PhotoLayers(path)(rgb)`. Los dos checkpoints entrenados se distribuyen en los directorios `local/` y `modal/`.
 
-Sobre el entrenamiento, la documentación remite a la carpeta `training/` del repositorio de GitHub para conocer el proceso y las instrucciones de ajuste fino, y a `calibration/README.md` para las calibraciones aplicables. No se especifican en la información disponible el número de imágenes de entrenamiento, la composición del dataset ni si se emplearon técnicas como RLHF o DPO (poco habituales en modelos de visión de este tipo). El archivo `validation.json` compara cada exportación con el modelo original en PyTorch, lo que sugiere un proceso de verificación de equivalencia numérica entre formatos.
+La conversión a MLX conserva los pesos del modelo original: los 240 tensores del repositorio son idénticos valor a valor al checkpoint de Photo-Layer-2 en el commit `55569ec`, y 28 de ellos se almacenan en orden de ejes distinto (convoluciones channels-last) por requisitos de MLX. El proceso de entrenamiento y las instrucciones de fine-tuning se documentan en el directorio `training/` del repo, y la calibración aplicable en `calibration/README.md`. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de ajuste por preferencias.
 
 ## Capacidades
 
-- Segmentación de imagen y *matting*: genera una máscara alfa (matte) que separa el sujeto del fondo.
-- Descomposición en capas: devuelve explícitamente primer plano (foreground) y fondo (background) además del matte.
-- Inferencia nativa en MLX sobre hardware Apple Silicon.
-- Carga de pesos en formato safetensors (MLX) y GGUF mediante el runtime incluido.
-- Procesamiento por lotes (dimensión batch en la entrada).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
-- No dispone de modo *thinking*, visión general ni audio.
+- Matting de imagen: genera una máscara alfa (matte) a partir de una imagen RGB de entrada.
+- Descomposición en capas: produce simultáneamente primer plano (foreground) y fondo (background) separados.
+- Segmentación de imagen: tarea declarada en el pipeline del repositorio (`image-segmentation`).
+- Inferencia nativa en MLX sobre Apple Silicon, sin dependencia de PyTorch en tiempo de ejecución.
+- Carga de pesos en formato GGUF mediante el mismo runtime (requiere el paquete `gguf`).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües, al no ser un modelo de lenguaje.
+- No dispone de modo thinking, visión general ni audio; su única modalidad de entrada es la imagen.
 
 ## Casos de uso
 
-- Edición fotográfica profesional: extraer un sujeto con bordes finos (pelo, transparencias) usando el matte generado, e integrarlo en un fondo nuevo con el componente foreground.
-- Composición y retoque en apps de escritorio para macOS: al ejecutarse en MLX, el modelo puede integrarse en aplicaciones nativas de Apple Silicon aprovechando la GPU unificada sin dependencias de PyTorch.
-- Sustitución de fondo en tiempo casi real: la salida separada de foreground y background permite recomponer la imagen con un fondo distinto directamente en el pipeline.
-- Preprocesado para *pipelines* de visión: generar máscaras de segmentación que alimenten etapas posteriores (detección, clasificación o generación de imágenes).
-- Automatización de *workflows* de efectos visuales: procesar lotes de imágenes para aislar sujetos antes de aplicar composición digital.
-- Prototipado e investigación en *matting*: el runtime MLX y los scripts de entrenamiento publicados permiten reproducir la inferencia y ajustar el modelo a dominios concretos.
-- Generación de *assets* para publicidad o *e-commerce*: recortar productos del fondo de forma consistente para catálogos.
+- Edición fotográfica con separación de sujeto: el modelo devuelve el matte y el foreground, lo que permite sustituir el fondo de un retrato o producto conservando bordes suaves en el pelo y detalles finos.
+- Composición de capas en herramientas de diseño: al entregar foreground y background por separado, un editor puede reordenar o recolorear capas sin volver a segmentar manualmente.
+- Preprocesado en pipelines de generación de imagen: la máscara alfa generada puede alimentar modelos de inpainting o de sustitución de fondo como entrada auxiliar.
+- Automatización de catálogos de producto: procesar lotes de imágenes de e-commerce para aislar el producto sobre fondo transparente, ejecutando la inferencia en MLX sobre equipos Apple.
+- Prototipado local en Mac: investigadores que trabajan en Apple Silicon pueden ejecutar el modelo completo en MLX sin montar un entorno CUDA ni PyTorch.
+- Rotoscopia asistida en vídeo frame a frame: aplicar el matting por fotograma para generar máscaras temporales que después se refinan en la herramienta de composición.
+- Validación de conversiones de formato: el runtime MLX admite pesos GGUF, lo que permite comprobar la equivalencia entre exportaciones dentro de un mismo flujo de trabajo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio incluye `validation.json`, que compara las exportaciones con el modelo PyTorch original, pero no se proporcionan métricas de calidad de *matting* (como SAD, MSE o gradient error) ni comparativas públicas.
+No se han publicado resultados de benchmarks de calidad (métricas de matting como SAD, MSE o Grad/Conn) en la información disponible para este repositorio. La model card indica que, al ser los pesos idénticos al checkpoint original, los resultados publicados en la tarjeta de Photo-Layer-2 aplican sin cambios, pero no reproduce esas cifras.
+
+La única verificación cuantitativa documentada es de equivalencia de pesos: los 240 tensores de los dos ficheros del repositorio coinciden valor a valor con el checkpoint original en el commit `55569ec`, con 28 tensores reordenados en ejes por las convoluciones channels-last de MLX.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el tamaño del repo (0,1 GB) sugiere un modelo ligero, pero el número de parámetros no se publica.
-- Hardware objetivo: chips Apple Silicon (M1, M2, M3, M4 y superiores) con soporte de MLX; la memoria unificada actúa como memoria de trabajo.
-- GPU dedicadas (A100, H100, RTX 4090): no aplica para esta exportación MLX; el modelo original en PyTorch podría ejecutarse en ellas, pero no se documentan requisitos.
-- Cabe en hardware de consumo: previsiblemente sí en cualquier Mac con Apple Silicon, dado el tamaño del repo, aunque no se confirma oficialmente.
-- Despliegue: runtime propio `photo_runtime.py` con MLX; llama.cpp no es compatible con esta arquitectura; vLLM y TGI no aplican (no es un modelo de lenguaje).
+- VRAM estimada: no disponible con precisión; el repositorio completo ocupa 0,1 GB, por lo que la huella de pesos es muy reducida y la memoria vendrá dominada por las activaciones según la resolución de imagen de entrada.
+- Hardware objetivo: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra), ya que el runtime es MLX.
+- GPU dedicadas (A100, H100, RTX 4090): no aplicables a esta exportación concreta; para CUDA habría que usar el checkpoint original en PyTorch.
+- Cabe holgadamente en cualquier Mac con Apple Silicon; no se especifican requisitos mínimos de memoria unificada.
+- Opciones de despliegue: runtime propio `photo_runtime.py` sobre MLX; carga de GGUF con el paquete `gguf`. llama.cpp no puede ejecutar esta arquitectura según la model card.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros modelos de *matting* ni datos de rendimiento que permitan una comparación rigurosa.
+No se dispone de datos de rendimiento ni de especificaciones de modelos comparables en la información proporcionada, por lo que la comparación cuantitativa no está disponible. A modo de contexto estructural:
+
+| Modelo | Tipo | Framework | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Photo-Layer-2-MLX | Matting y capas | MLX | Apache 2.0 | Hugging Face |
+| Photo-Layer-2 (original) | Matting y capas | PyTorch | Apache 2.0 | Hugging Face |
+| Photo-Layer-2-GGUF | Matting y capas | GGUF | Apache 2.0 | Hugging Face |
+
+La comparación con alternativas de otros autores (por ejemplo, modelos de matting basados en SAM o en redes dedicadas) no está disponible en la información consultada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos; al ser un modelo de visión, puede presentar degradación en sujetos con características poco representadas en su dataset de entrenamiento (no publicado).
-- Riesgo de mattes imprecisos en bordes complejos (pelo, transparencias, movimiento) si el modelo no se calibró para esos casos; el autor remite a `calibration/README.md`.
-- Sin información sobre el dataset de entrenamiento, no es posible evaluar su robustez fuera de distribución.
-- No es un modelo de lenguaje: no procesa texto ni soporta idiomas.
-- llama.cpp no puede ejecutar esta arquitectura; la carga GGUF requiere el runtime propietario y el paquete `gguf`.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base y del código del repositorio.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema mínimo, sin validación comunitaria independiente.
-- La fecha de creación indicada (2026-12-06) es futura respecto a la información habitual de Hugging Face; conviene verificar la integridad del repositorio antes de usarlo en producción.
+- No es un modelo de lenguaje: no genera texto, no razona y no admite instrucciones en lenguaje natural.
+- La arquitectura no es compatible con llama.cpp, lo que descarta ese ecosistema de despliegue.
+- Solo se ha validado la ejecución en MLX; para otros backends debe usarse el checkpoint original.
+- No se documentan sesgos, tasas de alucinación ni límites de resolución de imagen en la información disponible.
+- El matting puede degradarse en imágenes con fondos de color similar al sujeto o con transparencias reales; no se aportan métricas que cuantifiquen este extremo.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero conviene conservar los avisos de atribución correspondientes.
+- El repositorio tiene un uso muy bajo (19 descargas, 0 likes) y fue creado en diciembre de 2026, por lo que carece de validación comunitaria extensa.
+- La model card no incluye instrucciones de instalación ni requisitos de versiones de MLX; es necesario consultar el repositorio de GitHub para el flujo completo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Lucasgitguy-co/Photo-Layer-2-MLX
-- Modelo base: https://huggingface.co/Lucasgitguy-co/Photo-Layer-2
-- Exportación GGUF: https://huggingface.co/Lucasgitguy-co/Photo-Layer-2-GGUF
-- Repositorio de código, entrenamiento y evaluación: https://github.com/Gitguy268/photo-layer-2
-- Herramienta de calibración: https://github.com/Gitguy268/lvw-calibrate
+- Modelo original: https://huggingface.co/Lucasgitguy-co/Photo-Layer-2
+- Versión GGUF: https://huggingface.co/Lucasgitguy-co/Photo-Layer-2-GGUF
+- Código, scripts de entrenamiento y evaluación: https://github.com/Gitguy268/photo-layer-2
+- Herramientas de calibración: https://github.com/Gitguy268/lvw-calibrate
+- Scripts de verificación: https://github.com/Gitguy268/lvw-clone/tree/main/bench-sweep

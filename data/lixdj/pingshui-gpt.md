@@ -2,95 +2,104 @@
 
 ## Resumen
 
-Pingshui-GPT es un modelo de lenguaje generativo de pequeno tamano (29,4 millones de parametros) desarrollado por el usuario lixdj, disenado especificamente para la generacion de poesia clasica china. Se trata de un modelo entrenado desde cero, a nivel de caracter, que combina un transformer decoder-only con un sistema de decodificacion restringida basado en las tablas de rima Pingshui (平水韵), el sistema tradicional de clasificacion tonal y rimatica empleado en la poesia clasica china. El modelo se publica junto con su codigo, interfaz web, Docker y scripts de entrenamiento y evaluacion en un repositorio de GitHub.
+Pingshui-GPT es una familia de modelos GPT de escala reducida entrenados desde cero para la generación de poesía clásica china (poesía regulada y ci de la dinastía Song). Lo desarrolla el autor independiente lixdj y se publica bajo licencia MIT. El modelo resuelve un problema muy concreto: generar composiciones que respeten las estrictas reglas de prosodia del sistema Pingshui (tonos planos y oblicuos, rimas, patrones de cada cipai), algo que los modelos generalistas de gran tamano incumplen con frecuencia.
 
-El modelo resuelve un problema muy concreto: la generacion de formas poeticas clasicas chinas (quintillas y septillas de cuatro versos, versos regulados de cinco y siete caracteres, estilo antiguo y ci de la dinastia Song) respetando estrictamente las reglas de prosodia, rima y paralelismo. Para ello incorpora una cabeza de prosodia (Prosody Head) y un pipeline de decodificacion restringida mas reranking multidimensional que fuerza el cumplimiento de las reglas metricas durante la generacion.
+La release v12.0 publica dos checkpoints principales: `v11_sm_grpo` (29,4M parametros, 115 MB) y `v12_modern_100m_grpo` (103,2M parametros, 404 MB). Ambos son modelos a nivel de caracter con tokenizador propio de 11.137 caracteres, entrenados sobre un corpus de 320.756 poemas deduplicados (22,33 millones de caracteres). La relevancia actual reside en que demuestra que un modelo diminuto, con decodificacion restringida y alineamiento por RL, puede superar a modelos de 32B en el cumplimiento de reglas prosodicas formales.
 
-Su relevancia radica en que demuestra que un modelo diminuto, entrenado desde cero sobre un corpus de 320.756 poemas deduplicados (unos 22,33 millones de caracteres procedentes del Complete Tang Poetry, Complete Song Poetry y Complete Song Ci), puede alcanzar un 100% de cumplimiento estricto de prosodia cuando se combina con decodificacion restringida, superando a modelos mas grandes sin esas restricciones. La arquitectura emplea RoPE, RMSNorm, SwiGLU y QK-Norm, con un block_size de 256.
+La arquitectura combina RoPE, RMSNorm, SwiGLU, QK-Norm y GQA en la variante de 100M, con un esquema de entrenamiento que incluye Muon hibrido, DPO y GRPO multi-paso. El contexto es corto (384 tokens), coherente con la longitud de una composicion poetica clasica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (GPT) a nivel de caracter, con RoPE, RMSNorm, SwiGLU, QK-Norm y cabeza de prosodia |
-| Parametros totales | 29,39 M (checkpoint v10_sm_hq); variante mini_gpt_v9 de 5,65 M |
+| Arquitectura | GPT decoder-only (RoPE + RMSNorm + SwiGLU + QK-Norm); v12 con GQA 16Q:4KV, 18 capas, dim 704 |
+| Parametros totales | 29,39M (`v11_sm_grpo`) / 103,16M (`v12_modern_100m_grpo`) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 256 tokens (block_size del checkpoint v10); 128 tokens en mini_gpt_v9 |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | chino (clasico) |
+| Longitud de contexto | 384 tokens |
+| Tipos de cuantizacion | no disponible (se publican pesos safetensors en precision de entrenamiento) |
+| Idiomas soportados | chino clasico (zh) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (.pt) |
+| Formato de pesos | SafeTensors sin pickle, con verificacion SHA-256 |
 
 ## Arquitectura y entrenamiento
 
-El modelo principal (v10_sm_hq) es un transformer decoder-only de 10 capas, 8 cabezas de atencion y dimension de modelo 448, con un block_size de 256. Incorpora RoPE para el codificado posicional, RMSNorm en lugar de LayerNorm, activacion SwiGLU y QK-Norm. Ademas, anade una cabeza de prosodia especifica para modelar las restricciones metricas de la poesia clasica. La variante mini_gpt_v9, mas pequena, usa 6 capas, 6 cabezas, dimension 240, block_size 128 y activacion GELU.
+El modelo es un transformer decoder-only a nivel de caracter. La variante v12-Modern emplea 18 capas, 704 dimensiones ocultas, 16 cabezas de consulta y 4 de clave/valor (GQA), con RoPE, RMSNorm, SwiGLU y QK-Norm. El preentrenamiento se realizo desde cero con un optimizador hibrido Muon (momentum ortogonalizado mediante Newton-Schulz de 5 pasos sobre matrices 2D) mas AdamW, funcion de perdida con Logit Z-Loss (1e-4) y label smoothing (0.05), seguido de una fase de annealing WSD en dos etapas con EMA de pesos (0.99). Todo el preentrenamiento de v12 se completo en 1.109,5 segundos en una unica AMD Instinct MI300X de 192 GB.
 
-El entrenamiento se realizo desde cero sobre un corpus de 320.756 poemas clasicos deduplicados (aproximadamente 22,33 millones de caracteres), compuesto por el Complete Tang Poetry, el Complete Song Poetry y el Complete Song Ci. El checkpoint v10_sm_hq se sometio a un preentrenamiento completo seguido de un ajuste fino curricular sobre un subconjunto de alta calidad (HQ) de 148.476 poemas, alcanzando una perplejidad de 37,20 en el conjunto de validacion (holdout). Existe ademas una variante alineada mediante DPO (v10_sm_dpo.pt). La innovacion tecnica principal es el pipeline de decodificacion restringida por rima Pingshui combinado con reranking multidimensional (N=5), que fuerza el cumplimiento de las reglas de prosodia y rima durante la inferencia.
+El corpus consta de 320.756 poemas y ci deduplicados (22,33 millones de caracteres) extraidos de textos de dominio publico del repositorio `chinese-poetry/chinese-poetry`, con un vocabulario de 11.137 caracteres. El alineamiento posterior incluye mas de 30.000 pares de preferencia puntuados por reglas compuestas de prosodia/cipai y por un juez `Qwen2.5-32B-Instruct`, seguido de DPO sin dropout y GRPO multi-paso con prompts por lotes (mu=2) y penalizaciones de diversidad anti-colapso. En inferencia se aplica una decodificacion restringida (Decode v3) con tabla estatica de rimas Pingshui de 8.079 caracteres, bloqueo de rima en el primer verso, imposicion de tonos en las posiciones 2/4/6 de cada verso, eliminacion de terminaciones sanping y reranking multidimensional (N=5).
 
 ## Capacidades
 
-- Generacion de poesia clasica china en cinco formas: quintilla de cuatro versos (5jj), septilla de cuatro versos (7jj), verso regulado de cinco caracteres (5lv), verso regulado de siete caracteres (7lv), estilo antiguo (gushi) y ci de la dinastia Song (ci, con condicionamiento mediante [CIPAI]).
-- Decodificacion restringida por las tablas de rima Pingshui (constrained decoding), que garantiza el cumplimiento de las reglas de rima y tono.
-- Reranking multidimensional para seleccionar la mejor candidata entre varias generaciones (N=5), mejorando el paralelismo semantico y reduciendo la tasa de bigramas fuera de distribucion (OOD).
-- Modelado de prosodia mediante cabeza dedicada (Prosody Head).
-- Generacion a nivel de caracter, adecuada para el chino clasico.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
-- Capacidad multilingue limitada al chino clasico; no se documenta soporte de otros idiomas.
+- Generacion de poesia clasica china en formatos de verso regulado: wujue (5jj), qijue (7jj), wulu (5lv) y qilu (7lv).
+- Generacion de ci de la dinastia Song en 16 patrones cipai distintos.
+- Generacion de poesia de estilo antiguo (guti).
+- Cumplimiento de prosodia Pingshui: tonos planos/oblicuos, rimas y patrones internos de verso.
+- Decodificacion restringida opcional para forzar el cumplimiento estricto de las reglas.
+- Reranking de candidatos (N=5) para maximizar la conformidad prosodica.
+- Alineamiento por preferencias (DPO) y RL (GRPO) orientado a calidad estetica y diversidad.
+- No dispone de tool calling, function calling, capacidades de agente, vision ni audio.
+- Modelo exclusivamente monoidioma (chino clasico); no soporta instrucciones en lenguaje natural moderno ni conversacion general.
 
 ## Casos de uso
 
-- Generacion de poemas clasicos para fines educativos: el modelo puede producir quintillas o septillas de cuatro versos respetando la rima Pingshui, util para materiales didacticos de literatura clasica china.
-- Composicion asistida de ci de la dinastia Song: mediante condicionamiento con [CIPAI], el modelo genera ci ajustados a la melodia y estructura metricas solicitadas, adecuado para talleres de escritura poetica.
-- Investigacion en generacion restringida: sirve como banco de pruebas para estudiar decodificacion restringida y reranking en dominios con reglas formales estrictas, dado su tamano reducido y su codigo abierto.
-- Demostraciones interactivas: la interfaz web y el servidor incluidos permiten desplegar una demo de generacion poetica en un servidor modesto, gracias a sus 29,4 M de parametros.
-- Filtrado y validacion de poesia: la cabeza de prosodia y el pipeline de evaluacion pueden reutilizarse para verificar el cumplimiento metrico de poemas generados por otros sistemas.
-- Experimentacion con ajuste fino: al ser un modelo pequeno entrenado desde cero, es viable reentrenarlo o ajustarlo en hardware de consumo para explorar variantes estilisticas o corpus poeticos alternativos.
-- Generacion de contenido cultural: produccion de poemas clasicos para aplicaciones de patrimonio cultural, calendarios o publicaciones divulgativas.
+- Generacion de poemas regulados con prosodia estricta: el modelo produce wujue, qijue, wulu y qilu respetando tonos y rimas Pingshui; con Decode v3 y reranking N=5 alcanza el 100% de conformidad estricta en el benchmark del autor, lo que lo hace adecuado para herramientas de composicion asistida.
+- Creacion de ci por cipai: permite generar composiciones para 16 patrones cipai concretos, util para aplicaciones educativas o de entretenimiento sobre poesia Song.
+- Herramienta educativa de prosodia: al generar exclusivamente composiciones conformes, sirve como material de referencia para ensenar las reglas de tonos y rimas del chino clasico.
+- Generacion en CPU o dispositivos de bajos recursos: el checkpoint de 29,4M (115 MB) produce poemas en segundos en CPU o MPS, lo que habilita demos web, plugins o apps moviles sin GPU.
+- Corpus sintetico para investigacion: util para aumentar datasets de poesia clasica con ejemplos etiquetados prosodicamente, por ejemplo para entrenar o evaluar otros modelos.
+- Filtrado y evaluacion prosodica: la tabla Pingshui y el decodificador restringido pueden reutilizarse como componente de validacion de composiciones generadas por otros sistemas.
+- Experimentacion en alineamiento RL a pequena escala: el pipeline DPO + GRPO con recompensas basadas en reglas sirve como caso de estudio reproducible de RLHF en dominios con recompensa verificable.
 
 ## Benchmarks y rendimiento
 
-Resultados del benchmark estricto publicado en la model card (v9 frente a v10_sm_hq):
+Resultados declarados por el autor (no verificados de forma independiente) sobre el Pingshui Strict Prosody Benchmark (200 versos regulados + 64 ci de 16 cipai):
 
-| Modelo | Modo de decodificacion | Formato OK | Prosodia estricta OK | Fuera de rima ↓ | Rima duplicada ↓ | Paralelismo semantico ↓ | Bigrama OOD ↓ |
-|---|---|---:|---:|---:|---:|---:|---:|
-| mini_gpt_v9 (5,65M) | Baseline | 95,0% | 55,0% | 27,5% | 17,5% | 2,5% | 0,0307 |
-| v10_sm_hq (29,4M) | Baseline | 100,0% | 75,0% | 5,0% | 12,5% | 2,5% | 0,0200 |
-| v10_sm_hq (29,4M) | Constrained | 100,0% | 100,0% | 0,0% | 0,0% | 2,5% | 0,0307 |
-| v10_sm_hq (29,4M) | Rerank (N=5) | 100,0% | 100,0% | 0,0% | 0,0% | 0,0% | 0,0070 |
+| Metrica | v11 29,4M | v12 103,2M |
+|---|---|---|
+| Prosodia estricta Pingshui (sin restricciones) | 93,5% | 89,5% |
+| Puntuacion de tono intra-verso (sin restricciones) | 99,82% | 98,95% |
+| Tasa de rima incorrecta (sin restricciones) | 1,0% | no disponible |
+| Prosodia estricta (Decode v3 + Rerank N=5) | 100% | no disponible |
+| Coincidencia exacta de cipai en ci Song | no disponible | 26,56% |
+| Perplejidad en holdout (pre-RL, HQ+EMA) | no disponible | 30,91 |
+| Perplejidad en holdout (post-GRPO) | no disponible | 35,75 |
 
-Perplejidad en holdout del checkpoint v10_sm_hq: 37,20.
+La model card menciona ademas una comparativa frente a Qwen2.5-32B en regimen sin restricciones, pero los valores completos de esa tabla no estan incluidos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precision completa (29,4 M de parametros, aproximadamente 118 MB en fp32); el repo ocupa 0,3 GB.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) es mas que suficiente; tambien funciona en CPU.
-- Cabe en cualquier GPU consumer e incluso en entornos sin GPU.
-- Opciones de despliegue: PyTorch nativo (scripts incluidos), servidor web propio (src/server.py), Docker (segun el repositorio de GitHub). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada; dado el tamano, se espera una latencia muy baja, pero no se aportan cifras.
+- VRAM estimada: inferior a 1 GB para ambos checkpoints en precision de entrenamiento (115 MB y 404 MB de pesos); el overhead de inferencia es minimo.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es sobredimensionada; el modelo esta pensado para CPU y Apple MPS.
+- Cabe holgadamente en cualquier GPU consumer e incluso en CPU; la inferencia en CPU produce poemas en segundos segun el autor.
+- Opciones de despliegue: PyTorch nativo (libreria declarada), SafeTensors; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles de forma cuantificada; el autor indica inferencia instantanea en CPU/MPS para el checkpoint de 29,4M.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Prosodia estricta | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Pingshui-GPT (v10_sm_hq) | 29,39 M | 256 | Poesia clasica china con decodificacion restringida Pingshui | MIT | Hugging Face + GitHub |
-| mini_gpt_v9 | 5,65 M | 128 | Version ligera del mismo proyecto | MIT | Incluido en el repo |
-| Modelos genericos de texto en chino | no disponible | no disponible | Generacion general, sin restricciones de prosodia | variable | variable |
+| Pingshui-GPT v11 | 29,4M | 384 | 93,5% (100% con decodificacion) | MIT | Hugging Face + GitHub |
+| Pingshui-GPT v12 | 103,2M | 384 | 89,5% | MIT | Hugging Face + GitHub |
+| Qwen2.5-32B-Instruct | 32B | 32K (tipico) | inferior segun la comparativa del autor (valores no incluidos) | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks de modelos de proposito general comparables en la informacion proporcionada; la comparativa se limita a las variantes del propio proyecto.
+No se dispone de datos de otros modelos especializados en poesia clasica china en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo diminuto (29,4 M de parametros) con contexto de solo 256 tokens; no apto para tareas de proposito general ni conversacion.
-- Entrenado exclusivamente sobre poesia clasica china; el vocabulario y el estilo estan acotados a ese dominio y no generalizan a chino moderno ni a otros idiomas.
-- Riesgo de alucinacion y de contenidos semanticamente incoherentes pese al cumplimiento formal; el benchmark muestra un 2,5% de fallo en paralelismo semantico incluso con reranking.
-- El cumplimiento estricto de prosodia depende del pipeline de decodificacion restringida y reranking; sin esas tecnicas, la tasa de prosodia estricta baja al 75%.
-- Sesgos conocidos: no documentados en la informacion disponible; al derivarse de corpus historicos, puede reflejar sesgos culturales de la literatura clasica.
-- Licencia MIT para codigo y pesos, lo que permite uso comercial; los datos de entrenamiento son de dominio publico (chinese-poetry, MIT), pero conviene verificar la atribucion.
-- No se documentan cuantizaciones oficiales ni integracion con frameworks de inferencia estandar; el despliegue requiere el codigo del repositorio.
+- Modelo monoidioma y de dominio muy restringido: solo chino clasico y poesia; no es un modelo de proposito general.
+- Contexto muy corto (384 tokens), adecuado para una composicion pero no para conversaciones o documentos largos.
+- Perplejidad post-GRPO superior a la pre-RL (35,75 frente a 30,91), lo que sugiere una posible perdida de modelado de lenguaje a cambio de conformidad con las recompensas.
+- La coincidencia exacta de cipai en ci Song es baja (26,56%), por lo que la generacion de ci es menos fiable que la de versos regulados.
+- Riesgo de alucinacion en el sentido de composiciones formalmente correctas pero semanticamente incoherentes o repetitivas; las penalizaciones de diversidad mitigan el colapso pero no lo eliminan.
+- Los benchmarks son declarados por el autor y no estan verificados de forma independiente; el benchmark es propio (pingshui-benchmark-200), lo que limita la comparabilidad externa.
+- Licencia MIT permite uso comercial, pero el corpus subyacente procede de textos de dominio publico; conviene revisar la procedencia de los datos de preferencia generados con Qwen2.5-32B-Instruct.
+- No hay soporte documentado de tool calling, agentes ni despliegue en servidores de inferencia estandar (vLLM, TGI), lo que complica su integracion en produccion a gran escala.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/lixdj/pingshui-gpt
 - Repositorio GitHub: https://github.com/saudademjj/pingshui-gpt
-- Release v10.0: https://github.com/saudademjj/pingshui-gpt/releases/tag/v10.0
-- Corpus chinese-poetry: https://github.com/chinese-poetry/chinese-poetry
+- Release v12.0: https://github.com/saudademjj/pingshui-gpt/releases/tag/v12.0
+- Release v10.0 (legacy): https://github.com/saudademjj/pingshui-gpt/releases/tag/v10.0
+- Informe completo de benchmarks: benchmarks/V12_RESULTS.md (en el repositorio)
+- Ejemplo de uso en HF: examples/hf_quickstart.py (en el repositorio)
+- Corpus de origen: https://github.com/chinese-poetry/chinese-poetry

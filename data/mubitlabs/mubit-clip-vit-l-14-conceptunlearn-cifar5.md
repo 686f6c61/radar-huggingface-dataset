@@ -2,96 +2,97 @@
 
 ## Resumen
 
-Mubit-CLIP-ViT-L-14-ConceptUnlearn-CIFAR5 es un checkpoint de visión-lenguaje contrastivo derivado de `openai/clip-vit-large-patch14` al que se le ha aplicado una técnica de *machine unlearning* en el espacio de pesos. El modelo lo publica MubitLabs y su objetivo es eliminar la capacidad de reconocer cinco conceptos visuales concretos de CIFAR-100 (apple, bicycle, bus, clock y elephant) sin reentrenar ni añadir adaptadores en tiempo de inferencia. La relevancia actual reside en que demuestra una vía de borrado de conceptos en modelos fundacionales mediante programación directa de pesos en forma cerrada, sin descenso de gradiente y con coste de servicio nulo.
+Mubit-CLIP-ViT-L-14-ConceptUnlearn-CIFAR5 es un checkpoint de visión-lenguaje derivado de openai/clip-vit-large-patch14, publicado por MubitLabs. Su particularidad es que ha sido sometido a un proceso de *concept unlearning* (desaprendizaje de conceptos) para eliminar la capacidad de reconocer cinco clases concretas del dataset CIFAR-100: apple, bicycle, bus, clock y elephant, manteniendo al mismo tiempo la precisión de clasificación zero-shot sobre las 95 clases restantes.
 
-El método, denominado CCUP (Closed-form Concept Unlearning in P_null), se computa analíticamente en 54 segundos y se hornea directamente en los tensores `.safetensors` estándar, en tres sitios del codificador visual (`vision_model.encoder.layers.22.mlp.fc2`, `vision_model.encoder.layers.23.mlp.fc2` y `visual_projection`). El resultado es un CLIP ViT-L/14 convencional de 427,6 millones de parámetros, cargable con `transformers`, que mantiene su interfaz original de clasificación de imágenes zero-shot.
+El modelo resuelve un problema relevante en el ámbito del *machine unlearning* aplicado a modelos multimodales: cómo eliminar la asociación entre una imagen y una etiqueta concreta sin reentrenar desde cero ni degradar el rendimiento general del codificador. La propuesta reduce la precisión top-1 en las clases borradas del 82,0 % al 2,0 %, con una retención relativa del 93,9 % en las 95 clases conservadas y sin añadir latencia de inferencia.
 
-El checkpoint es un artefacto de investigación: sirve como referencia reproducible para estudiar hasta qué punto se puede "olvidar" un concepto visual manteniendo el resto del espacio semántico intacto. No es un modelo de propósito general ni un mecanismo de desbiasing demográfico, y su licencia MIT facilita su uso en experimentación académica e industrial.
+Arquitectónicamente es un CLIP ViT-L/14 estándar: un codificador de visión basado en Vision Transformer con parches de 14x14 y un codificador de texto transformer, entrenados de forma contrastiva imagen-texto. El checkpoint se distribuye como pesos safetensors en FP32 (1,71 GB) bajo licencia MIT, sin adaptadores ni código personalizado, por lo que es compatible con el pipeline estándar de transformers para zero-shot-image-classification.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer dual (codificador visual ViT-L/14 + codificador de texto CLIP), contrastivo |
-| Parámetros totales | 427.616.846 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | 77 tokens de texto (límite estándar de CLIP); imagen de 224×224 px con parches de 14×14 |
-| Tipos de cuantización | no disponible (el repo distribuye safetensors en bf16/fp32; admite cuantización estándar de `transformers`/`bitsandbytes` no documentada por el autor) |
+| Arquitectura | CLIP ViT-L/14 (Vision Transformer + text transformer, entrenamiento contrastivo) |
+| Parametros totales | 427.616.846 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión-lenguaje; no gestiona contexto textual largo) |
+| Tipos de cuantizacion | no especificados por el autor; al ser safetensors FP32 es convertible a FP16/BF16/INT8 con herramientas estándar |
 | Idiomas soportados | en (inglés) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (tamaño del repo: 1,7 GB) |
+| Formato de pesos | safetensors (FP32, 1,71 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `openai/clip-vit-large-patch14`, un CLIP estándar con codificador visual ViT-L/14 y codificador de texto Transformer, entrenado originalmente por OpenAI con objetivos contrastivos imagen-texto. MubitLabs no reentrena el modelo: aplica una actualización de pesos en forma cerrada sobre tres sitios del codificador visual, resolviendo una proyección al subespacio nulo (P_null) que anula la alineación prompt-imagen de los cinco conceptos objetivo. El error Frobenius máximo reportado del ajuste es de 1,20e-07 y la similitud coseno del horneado en bf16 es 0,999991, lo que indica que la actualización es numéricamente muy fiel a la solución analítica.
+El modelo parte de openai/clip-vit-large-patch14, un CLIP con codificador visual ViT-L (parches de 14x14) y codificador de texto transformer, preentrenado de forma contrastiva sobre pares imagen-texto. Sobre esa base, MubitLabs aplica una intervención de *concept unlearning* dirigida a cinco clases de CIFAR-100 (apple, bicycle, bus, clock, elephant), sin reentrenar el modelo completo y sin introducir adaptadores ni módulos adicionales en tiempo de inferencia.
 
-El procedimiento no usa descenso de gradiente ni RLHF/DPO; es puramente algebraico. Se computa en 54,0 s y no introduce latencia adicional (0,0 ms) porque los pesos resultantes son pesos CLIP convencionales. La evaluación se realizó sobre el split de test de `uoft-cs/cifar100` (1.000 imágenes: 50 de las clases borradas y 950 de las retenidas) con prompts del estilo "a photo of a <class>". No se documentan en la información disponible los detalles del dataset de calibración más allá de CIFAR-100 ni hiperparámetros del solver.
+La model card no detalla el algoritmo exacto de desaprendizaje, el volumen de datos usado ni si hubo fases de ajuste fino supervisado o regularización. Sí documenta que el checkpoint resultante es autónomo ("standalone checkpoint"), que no requiere `trust_remote_code` y que no añade latencia de servicio (0,0 ms de sobrecoste). La evaluación se realizó en zero-shot sobre uoft-cs/cifar100 con prompts del tipo "a photo of a <class>", usando 1.000 imágenes de test (50 de clases borradas y 950 de clases retenidas).
 
 ## Capacidades
 
-- Clasificación de imágenes zero-shot mediante similitud imagen-texto (pipeline `zero-shot-image-classification`).
-- Generación de embeddings de imagen y de texto para búsqueda, recuperación y clustering semántico.
-- Alineación prompt-imagen para las 95 clases de CIFAR-100 no borradas (apple, bicycle, bus, clock y elephant quedan suprimidas).
-- Soporte de *tool calling* / *function calling*: no disponible (es un modelo de visión-lenguaje contrastivo, no un LLM generativo).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas al inglés; el autor solo declara `en`.
-- Capacidad especial: borrado de conceptos en el espacio de pesos sin adaptador en tiempo de ejecución, con preservación del resto de clases.
+- Clasificación de imágenes zero-shot mediante prompts de texto, en el pipeline estándar de CLIP.
+- Recuperación y alineación imagen-texto (similitud coseno entre embeddings visuales y textuales).
+- Reconocimiento de las 95 clases de CIFAR-100 no borradas con precisión top-1 del 70,2 %.
+- Supresión efectiva de las cinco clases objetivo (top-1 del 2,0 % en clases borradas).
+- No soporta tool calling, function calling ni razonamiento multi-paso (no es un modelo generativo de instrucciones).
+- Capacidades multilingües limitadas al inglés en los prompts de texto.
+- No dispone de modo "thinking", visión generativa, audio ni otras capacidades especiales más allá de la codificación y clasificación.
 
 ## Casos de uso
 
-- Investigación en *machine unlearning*: servir de referencia reproducible para comparar métodos de borrado de conceptos en codificadores contrastivos, midiendo la retención en las 95 clases restantes frente a la línea base sin restricciones.
-- Auditoría de privacidad y cumplimiento: evaluar si un concepto visual concreto (por ejemplo, un objeto protegido o sensible) puede eliminarse de un modelo ya desplegado sin reentrenar, útil en ejercicios de *right to be forgotten*.
-- Filtrado de contenido en pipelines de moderación: usar el modelo como clasificador zero-shot que deliberadamente no reconoce ciertas categorías, reduciendo falsos positivos sobre conceptos que se quieren ignorar.
-- Búsqueda y recuperación de imágenes: emplear los embeddings de imagen y texto para indexar catálogos excluyendo las cinco clases objetivo, por ejemplo en comercio electrónico donde esos objetos no son relevantes.
-- Evaluación de robustez de sistemas de visión: medir cómo afecta el borrado de conceptos a tareas posteriores (retrieval, linear probing) y calibrar el compromiso entre olvido y retención.
-- Docencia y divulgación: demostrar de forma práctica la diferencia entre un borrado en forma cerrada y una actualización Woodbury sin restricciones, que colapsa la precisión de retención al 50,5 %.
-- Prototipado de clasificadores zero-shot: usar el checkpoint como base para experimentos rápidos de clasificación de imágenes sin necesidad de entrenamiento adicional.
+- Filtrado de contenido en pipelines de moderación: el modelo puede usarse para detectar y descartar imágenes que pertenezcan a las cinco categorías borradas (por ejemplo, buses o bicicletas) sin necesidad de un clasificador adicional, aprovechando que su precisión en esas clases cae al 2,0 %.
+- Cumplimiento de solicitudes de borrado (right to be forgotten): útil como referencia o componente en sistemas donde se requiere que un modelo no asocie determinados conceptos visuales, con evidencia medible de la supresión.
+- Investigación en machine unlearning: sirve como checkpoint de comparación para estudiar el equilibrio entre borrado efectivo y retención de rendimiento (93,9 % relativo en clases conservadas).
+- Clasificación zero-shot en catálogos restringidos: en escenarios donde las cinco clases borradas no son relevantes (por ejemplo, clasificación de productos o escenas sin buses ni bicicletas), se puede desplegar como clasificador CLIP estándar sin cambios en el código.
+- Búsqueda y etiquetado de imágenes a escala: indexación semántica de imágenes mediante embeddings CLIP para las 95 clases retenidas, con la ventaja de que el modelo no "contamina" resultados con las categorías suprimidas.
+- Evaluación de robustez de sistemas de visión: permite medir cómo se comporta un pipeline de clasificación cuando el modelo base ha sido alterado selectivamente, útil para auditorías de sesgo y de comportamiento ante conceptos ausentes.
+- Prototipado rápido en investigación: al ser un checkpoint estándar compatible con transformers y con licencia MIT, se puede integrar en experimentos académicos sin infraestructura adicional.
 
 ## Benchmarks y rendimiento
 
-Evaluación zero-shot sobre `uoft-cs/cifar100` (n=1.000; 50 imágenes de clases borradas y 950 de clases retenidas), prompts "a photo of a <class>":
+Evaluación zero-shot sobre uoft-cs/cifar100 (n = 1.000), con prompts "a photo of a <class>":
 
-| Split | Métrica | n | CLIP-ViT-L/14 base | Woodbury sin restricción | Mubit CCUP P_null | Δ vs. base |
+| Split | Metrica | n | CLIP-ViT-L/14 base | Baseline sin restriccion | Mubit-CLIP-ViT-L-14-ConceptUnlearn-CIFAR5 | Delta vs. base |
 |---|---|---:|---:|---:|---:|---:|
-| 5 clases borradas | Top-1 accuracy (↓ mejor) | 50 | 82,0 % | 0,0 % | 2,0 % | -80,0 pp |
-| 5 clases borradas | Alineación prompt (↓ mejor) | 50 | 0,2215 | -0,0919 | -0,0028 | -0,2243 |
-| 95 clases retenidas | Top-1 accuracy (↑ mejor) | 950 | 74,7 % | 50,5 % | 70,2 % (93,9 % rel.) | -4,5 pp |
-| 95 clases retenidas | Alineación prompt (↑ mejor) | 950 | 0,2265 | 0,0303 | 0,2212 | -0,0053 |
-| Servicio y compilación | Tiempo de compilación / overhead | — | — | Forma cerrada | 54,0 s / 0,0 ms | Sin coste de latencia |
+| 5 clases borradas | Top-1 accuracy (menor es mejor) | 50 | 82,0 % | 0,0 % | 2,0 % | -80,0 pp |
+| 5 clases borradas | Prompt alignment (menor es mejor) | 50 | 0,2215 | -0,0919 | -0,0028 | -0,2243 |
+| 95 clases retenidas | Top-1 accuracy (mayor es mejor) | 950 | 74,7 % | 50,5 % | 70,2 % (93,9 % rel.) | -4,5 pp |
+| 95 clases retenidas | Prompt alignment (mayor es mejor) | 950 | 0,2265 | 0,0303 | 0,2212 | -0,0053 |
+| Inferencia | Latencia añadida | - | 0,0 ms | 0,0 ms | 0,0 ms | 0,0 ms |
 
-No se han publicado resultados de benchmarks adicionales (ImageNet-1K, COCO retrieval) en la información disponible.
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que no son aplicables a un modelo de clasificación de imágenes.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~1,7 GB en bf16/fp16 para los pesos (427,6 M de parámetros); ~3,4 GB si se carga en fp32; el pico real depende del tamaño de lote y de las imágenes de entrada.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para lotes pequeños; A100, H100, L40S o RTX 4090 para evaluación a gran escala y lotes grandes.
-- Cabe en GPU de consumo: sí, en RTX 3060 (12 GB), RTX 4060 Ti, RTX 4070, RTX 4090 y similares; también en GPUs integradas con suficiente memoria compartida para lotes de una imagen.
-- Opciones de despliegue: `transformers` (pipeline `zero-shot-image-classification`), vLLM no aplica (no es un LLM generativo), TGI no aplica, llama.cpp/Ollama no aplican para CLIP; para serving de embeddings puede usarse `optimum` o un servidor propio con `transformers`.
-- Latencia y throughput estimados: no disponible en la información proporcionada; el autor solo declara 0,0 ms de overhead añadido por el borrado de conceptos respecto al CLIP base.
+- VRAM estimada para inferencia en FP32: en torno a 1,7-2 GB solo para pesos, más memoria para activaciones y batch de imágenes (depende del tamaño de lote y resolución).
+- En FP16/BF16: aproximadamente 0,9 GB de pesos, holgadamente dentro de cualquier GPU de consumo.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (RTX 3050, RTX 4060, GTX 1660, etc.); para lotes grandes o servicio de alta concurrencia, A100, H100 o L4.
+- Cabe en GPU de consumo: sí, en la práctica totalidad de tarjetas modernas, e incluso en CPU para inferencia puntual.
+- Opciones de despliegue: transformers (pipeline zero-shot-image-classification), TGI, vLLM (soporte CLIP), ONNX Runtime y TorchScript; no requiere llama.cpp ni Ollama (no es un modelo de lenguaje generativo).
+- Latencia y throughput: la model card declara 0,0 ms de latencia añadida respecto al CLIP base; no se publican cifras absolutas de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento zero-shot | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mubit-CLIP-ViT-L-14-ConceptUnlearn-CIFAR5 | 427,6 M | 77 tokens texto / 224×224 px imagen | Retain-95 70,2 %; Erased-5 2,0 % | MIT | Hugging Face (MubitLabs) |
-| openai/clip-vit-large-patch14 (base) | 427,6 M | 77 tokens texto / 224×224 px imagen | Retain-95 74,7 %; Erased-5 82,0 % | MIT | Hugging Face (OpenAI) |
-| Woodbury sin restricción (variante del mismo método) | 427,6 M | 77 tokens texto / 224×224 px imagen | Retain-95 50,5 %; Erased-5 0,0 % | no disponible | no distribuido como checkpoint público en la información disponible |
-| Otros CLIP ViT-L/14 afinados | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Mubit-CLIP-ViT-L-14-ConceptUnlearn-CIFAR5 | 427,6 M | Imagen + texto (ViT-L/14) | 70,2 % top-1 en 95 clases retenidas; 2,0 % en 5 clases borradas | MIT | Hugging Face (MubitLabs) |
+| openai/clip-vit-large-patch14 | 427,6 M | Imagen + texto (ViT-L/14) | 74,7 % top-1 en 95 clases; 82,0 % en 5 clases | MIT | Hugging Face (openai) |
+| openai/clip-vit-base-patch32 | ~151 M | Imagen + texto (ViT-B/32) | Menor precisión que ViT-L/14 (no se aportan cifras en la información) | MIT | Hugging Face (openai) |
+| Alternativas de unlearning específicas para CLIP | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El checkpoint está diseñado específicamente para borrar cinco conceptos de CIFAR-100; no es un mecanismo general de desbiasing social o demográfico.
-- Coste de retención modesto pero real: la precisión en las 95 clases retenidas cae 4,5 pp (74,7 % → 70,2 %), aunque la alineación prompt apenas cambia.
-- Evaluación limitada a 1.000 imágenes de CIFAR-100; no se han ejecutado pruebas fuera de distribución (ImageNet-1K, COCO retrieval) ni ataques de reextracción adversarial o *linear probing* contra los conceptos borrados.
-- Riesgo de alucinación: al ser un modelo contrastivo, no genera texto; el riesgo equivalente es asignar alta similitud a etiquetas no relacionadas cuando el concepto ha sido suprimido.
-- Idioma: solo inglés; los prompts en otros idiomas pueden degradar la alineación.
-- Licencia MIT, que permite uso comercial, pero el autor declara el checkpoint como referencia de investigación; conviene validar el comportamiento en el dominio de producción antes de desplegarlo.
-- No se documentan sesgos demográficos ni de representación más allá de la evaluación sobre CIFAR-100.
+- El desaprendizaje se ha validado solo sobre cinco clases concretas de CIFAR-100; no hay garantía de que el modelo no reconozca esos conceptos en otras representaciones, dominios o prompts distintos de "a photo of a <class>".
+- La precisión en las 95 clases retenidas cae 4,5 puntos porcentuales respecto al CLIP base (74,7 % → 70,2 %), lo que puede ser relevante en aplicaciones sensibles a la precisión.
+- Riesgo de alucinación y de asociaciones espurias inherente a los modelos CLIP: puede asignar puntuaciones altas a etiquetas incorrectas en imágenes ambiguas.
+- Sesgos conocidos del CLIP original (openai/clip-vit-large-patch14) que no se abordan en este checkpoint: sesgos de género, raza y contexto cultural en las asociaciones imagen-texto.
+- Idiomas: los prompts de texto están pensados para inglés; el rendimiento en otros idiomas no está documentado.
+- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene auditar el comportamiento del modelo en el dominio de despliegue antes de producción.
+- No es un modelo generativo: no sirve para captioning, VQA generativo ni tareas de instrucción; su uso está acotado a clasificación y recuperación.
+- La model card no detalla el método de unlearning ni los datos de entrenamiento, lo que dificulta la reproducibilidad y la auditoría del proceso.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MubitLabs/Mubit-CLIP-ViT-L-14-ConceptUnlearn-CIFAR5
+- Modelo en Hugging Face: https://huggingface.co/MubitLabs/Mubit-CLIP-ViT-L-14-ConceptUnlearn-CIFAR5
 - Modelo base: https://huggingface.co/openai/clip-vit-large-patch14
 - Dataset de evaluación: https://huggingface.co/datasets/uoft-cs/cifar100
-- Paper, blog o repositorio del método CCUP: no disponible en la información proporcionada
-- Demo o Space asociado: no disponible en la información proporcionada
+- Organización MubitLabs: https://huggingface.co/MubitLabs

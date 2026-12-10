@@ -2,85 +2,101 @@
 
 ## Resumen
 
-122333e/50Mmodel es un modelo de generacion de texto de muy pequeno tamano (51.475.968 parametros, aproximadamente 51 millones) publicado por el usuario 122333e en Hugging Face. Se trata de un modelo entrenado desde cero sobre menos de 2.000 millones de tokens, lo que lo situa en la categoria de modelos experimentales de bolsillo, pensados mas para pruebas de concepto, prototipado rapido y despliegue en entornos con recursos muy limitados que para tareas de produccion exigentes.
+El modelo 122333e/50Mmodel es un modelo de lenguaje de tipo transformer decoder-only con 51.475.968 parametros (aproximadamente 51,5 millones) desarrollado por el usuario 122333e y publicado en Hugging Face. Se trata de un modelo de generacion de texto de escala muy reducida, entrenado desde cero con menos de 2000 millones de tokens (menos de 2B), lo que lo situa en la categoria de modelos "tiny" o "small" orientados a experimentacion, prototipado rapido y despliegue en entornos con recursos muy limitados.
 
-El modelo se distribuye principalmente en formato GGUF (con soporte tambien para ONNX segun los tags del repositorio), lo que facilita su ejecucion en CPU y en GPUs de gama baja mediante herramientas como llama.cpp u Ollama. Su pipeline declarado es text-generation y esta etiquetado como conversacional, lo que sugiere un ajuste orientado a dialogos, si bien el autor no detalla la naturaleza exacta de dicho ajuste.
+El modelo se distribuye principalmente en formato GGUF, lo que facilita su ejecucion mediante llama.cpp u Ollama, y tambien incluye artefactos en ONNX. Su relevancia actual radica en que demuestra que es posible obtener un modelo conversacional funcional con un presupuesto de computo minimo, aunque con un rendimiento claramente inferior al de modelos de tamano similar mas cuidadosamente entrenados, como el Supra-50M-Base de SupraLabs, que el propio autor cita como referencia superior en todos los benchmarks reportados.
 
-La relevancia de este modelo es limitada en terminos de capacidades absolutas, pero resulta interesante como ejemplo de entrenamiento de un modelo conversacional con un presupuesto de computo minimo y una mezcla de datos diversa (web educativa, Wikipedia, matematicas, instrucciones y conversaciones). No se dispone de informacion sobre licencia, idiomas soportados ni resultados de evaluacion publicados por el autor.
+La model card es escueta y el autor no documenta la arquitectura exacta, la licencia ni los idiomas soportados. Los datos disponibles se limitan a los parametros totales, el volumen de entrenamiento, la mezcla de datasets y una serie de resultados de benchmarks que el propio autor presenta de forma comparativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer decoder-only, no confirmado) |
+| Arquitectura | Transformer decoder-only (detalles no disponibles) |
 | Parametros totales | 51.475.968 |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo incluye pesos GGUF; variantes concretas no especificadas) |
+| Tipos de cuantizacion | no disponible (formato GGUF implica cuantizaciones tipo Q4, Q8, etc., pero no se documentan) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | GGUF y ONNX (segun tags y libreria declarada) |
+| Formato de pesos | GGUF, ONNX (tambien fp16 segun el autor) |
 
 ## Arquitectura y entrenamiento
 
-El autor no documenta la arquitectura interna del modelo en la model card. Por el tamano (51 millones de parametros) y el pipeline de generacion de texto, lo mas probable es que se trate de un transformer decoder-only de tipo GPT, pero esta informacion no se confirma en la documentacion disponible. Tampoco se detallan la profundidad, el numero de cabezas de atencion, la dimension del embedding ni la longitud de contexto maxima.
+El modelo es un transformer decoder-only de aproximadamente 51,5 millones de parametros. El autor indica que fue entrenado con menos de 2000 millones de tokens ("<2b tokens"), lo que supone una relacion tokens/parametros de aproximadamente 40:1, por debajo de las recomendaciones habituales de escalado (Chinchilla sugiere ~20:1, pero los modelos modernos suelen entrenarse con ratios muy superiores para mejorar la calidad). No se documenta el numero de capas, dimension oculta, numero de cabezas de atencion ni la funcion de activacion.
 
-El entrenamiento se realizo sobre menos de 2.000 millones de tokens, una cifra muy reducida en terminos absolutos pero razonable para un modelo de este tamano (ratio aproximado de 40 tokens por parametro). La mezcla de datos es notablemente amplia e incluye corpus web educativos (HuggingFaceFW/fineweb-edu), enciclopedicos (wikimedia/wikipedia, cosmopedia), cientificos (allenai/sciq), matematicos (HuggingFaceTB/finemath, openai/gsm8k, meta-math/MetaMathQA), de preguntas y respuestas (natural-questions, trivia_qa), y una larga lista de datasets de instrucciones y conversacion (smoltalk, ultrachat_200k, OpenHermes-2.5, SlimOrca, tulu-3-sft-mixture, WizardLM evol, ultrafeedback_binarized, Magpie-Pro, Capybara, OpenOrca, entre otros). La presencia de ultrafeedback_binarized sugiere algun tipo de ajuste por preferencias, aunque no se especifica si se aplico RLHF, DPO o simplemente SFT sobre respuestas preferidas.
+La mezcla de entrenamiento combina datos web educativos (HuggingFaceFW/fineweb-edu), enciclopedicos (wikimedia/wikipedia), sinteticos (HuggingFaceTB/cosmopedia), matematicos (HuggingFaceTB/finemath, meta-math/MetaMathQA, openai/gsm8k), cientificos (allenai/sciq), de conocimiento (natural-questions, trivia_qa) y una amplia seleccion de datasets de instrucciones y conversacion: smoltalk, ultrachat_200k, everyday-conversations-llama3.1-2k, no_robots, OpenHermes-2.5, SlimOrca, FineTome-100k, databricks-dolly-15k, alpaca-cleaned, Open-Platypus, tulu-3-sft-mixture, WizardLM_evol_instruct_V2_196k, ultrafeedback_binarized, Magpie-Pro-300K-Filtered, Capybara y OpenOrca. Esta composicion sugiere un entrenamiento en dos fases: preentrenamiento sobre datos web/educativos y posterior ajuste supervisado (SFT) sobre una mezcla amplia de instrucciones, posiblemente con una etapa de preferencias (ultrafeedback_binarized sugiere DPO o RLHF, aunque no se confirma). No se documenta ninguna innovacion tecnica destacable.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato de dialogo, segun el etiquetado del repositorio.
-- Resolucion de tareas basicas de instruccion gracias a la mezcla de datasets SFT incluida en el entrenamiento.
-- Razonamiento aritmetico y matematico de nivel elemental, por la inclusion de GSM8K y MetaMathQA en los datos.
-- Respuesta a preguntas factuales y de conocimiento general, derivada de Wikipedia, TriviaQA y Natural Questions.
+- Generacion de texto conversacional multi-turno, segun el ejemplo de chat incluido en la model card.
+- Razonamiento basico y respuesta a preguntas de conocimiento general, entrenado sobre trivia_qa, natural-questions y wikipedia.
+- Resolucion de problemas matematicos elementales, con datos de gsm8k y MetaMathQA en el entrenamiento.
+- Razonamiento cientifico y de sentido comun, con datos de sciq y piqa.
+- Capacidad de seguir instrucciones, gracias a la mezcla de datasets SFT (OpenHermes, SlimOrca, Tulu-3, etc.).
 - Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
-- Capacidades multilingues: no disponibles (no documentadas).
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Capacidades multilingues: no disponible (no documentado).
+- Capacidades especiales (thinking mode, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Prototipado de pipelines de generacion de texto: el modelo permite validar extremo a extremo una arquitectura de inferencia (tokenizador, carga GGUF, decodificacion) con un coste de computo minimo antes de migrar a un modelo mayor.
-- Pruebas de integracion en entornos CI/CD: al pesar pocos cientos de MB, se puede incluir en tests automatizados que verifiquen que el servicio de inferencia responde correctamente sin consumir recursos significativos.
-- Demos educativas de modelos de lenguaje: util en cursos o talleres para ilustrar el funcionamiento de un LLM conversacional y el efecto del tamano y los datos de entrenamiento en la calidad de las respuestas.
-- Despliegue en dispositivos de recursos muy limitados (CPU, Raspberry Pi, moviles): el formato GGUF y el reducido numero de parametros permiten ejecucion local sin GPU.
-- Generacion de texto auxiliar de baja criticidad: borradores, respuestas cortas o completado de plantillas donde no se requiere alta precision.
-- Experimentacion con tecnicas de cuantizacion y benchmarking de rendimiento en hardware modesto, comparando variantes GGUF y ONNX de un mismo modelo.
-- Base para fine-tuning ligero (LoRA) en tareas muy especificas y acotadas, dado el bajo coste de reentrenamiento de un modelo de 51 millones de parametros.
+- Prototipado rapido de pipelines de generacion de texto: por su tamano de 51,5M de parametros y su formato GGUF, permite validar arquitecturas de aplicacion (APIs, cadenas de prompts, integracion con Ollama) sin incurrir en costes de GPU.
+- Educacion y docencia sobre LLMs: sirve como ejemplo didactico para explicar el ciclo completo de entrenamiento (preentrenamiento, SFT, evaluacion con BLiMP, PIQA, HellaSwag) en un modelo que cabe en cualquier portatil.
+- Despliegue en dispositivos de borde (edge): al ocupar 0,6 GB en el repositorio, puede ejecutarse en CPUs modestas, Raspberry Pi o telefonos mediante llama.cpp u ONNX Runtime para tareas de autocompletado o clasificacion ligera.
+- Generacion de texto offline en entornos air-gapped: su reducido tamano permite distribuirlo embebido en aplicaciones de escritorio o moviles sin conexion.
+- Filtrado y clasificacion de texto a gran escala: con un throughput muy alto en CPU, puede emplearse para tareas de etiquetado simple o generacion de plantillas a bajo coste.
+- Base para fine-tuning experimental: al ser un modelo pequeno con licencia no especificada, es adecuado como punto de partida para investigar tecnicas de ajuste (LoRA, QLoRA) y comparar con variantes como Supra-50M-Base.
+- Evaluacion comparativa de benchmarks: util como baseline de referencia en estudios sobre escalado de modelos pequenos, dado que el autor publica resultados de BLiMP, SciQ, ARC-easy, PIQA y HellaSwag.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados reportados por el autor en la model card (fp16, segun el propio autor):
+
+| Benchmark | 122333e/50Mmodel | Supra-50M-Base |
+|---|---|---|
+| BLiMP | 73,2 % | 76,3 % |
+| SciQ | 66,7 % | 77,2 % |
+| ARC easy | 42,4 % | 52,0 % |
+| PIQA | 60,8 % | 62,0 % |
+| HellaSwag | 27,5 % | 32,0 % |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estandar en la informacion disponible. El propio autor reconoce que Supra-50M-Base supera a este modelo en todas las metricas reportadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en cuantizacion de 4 bits (los 51 millones de parametros ocupan aproximadamente 25-30 MB en pesos de 4 bits, mas overhead de contexto y runtime). En FP16, alrededor de 100 MB.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; funciona tambien en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna (GTX 1050, RTX 3050, RTX 4090, integradas con suficiente memoria compartida).
-- Opciones de despliegue: llama.cpp, Ollama, y runtimes compatibles con ONNX (onnxruntime). Compatible con endpoints segun los tags del repositorio.
-- Latencia y throughput estimados: no disponibles; por el tamano, se espera una latencia muy baja (del orden de milisegundos por token en CPU moderna), aunque no hay mediciones publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB en fp16 (~103 MB solo pesos, mas overhead de contexto y runtime); en cuantizacion Q4, aproximadamente 30-40 MB de pesos.
+- GPU recomendadas: cualquier GPU consumer moderna (GTX 1050, RTX 2060, RTX 3060, RTX 4090) es mas que suficiente; tambien funciona en GPUs integradas y en CPU.
+- Cabe en consumer GPU: si, en practicamente cualquier GPU con al menos 1 GB de VRAM, e incluso en CPU pura.
+- Opciones de despliegue: llama.cpp, Ollama (el autor publica una version en ollama.com/122333e/50mmodel), ONNX Runtime, y potencialmente vLLM o TGI aunque no se documenta compatibilidad explicita.
+- Latencia y throughput estimados: no disponible; por el tamano del modelo, se espera un throughput muy alto (cientos o miles de tokens por segundo en CPU moderna), aunque no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| 122333e/50Mmodel | 51,5 M | no disponible | no disponible | GGUF, ONNX | Hugging Face |
-| SmolLM-135M (HuggingFaceTB) | 135 M | 2.048 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face |
-| Qwen2.5-0.5B | 494 M | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face |
-| TinyLlama-1.1B | 1,1 B | 2.048 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face |
+| Modelo | Parametros | Contexto | BLiMP | SciQ | ARC easy | PIQA | HellaSwag | Licencia |
+|---|---|---|---|---|---|---|---|---|
+| 122333e/50Mmodel | 51,5M | no disponible | 73,2 % | 66,7 % | 42,4 % | 60,8 % | 27,5 % | no disponible |
+| Supra-50M-Base | ~50M | no disponible | 76,3 % | 77,2 % | 52,0 % | 62,0 % | 32,0 % | no disponible |
+| Otros modelos ~50M | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Los modelos comparables de la misma categoria (modelos muy pequenos para generacion de texto) cuentan con documentacion detallada, licencias claras y evaluaciones publicadas, a diferencia de 122333e/50Mmodel, del que no se dispone de benchmarks ni de licencia declarada. En terminos de tamano, es aproximadamente 2,6 veces menor que SmolLM-135M y unas 10 veces menor que Qwen2.5-0.5B.
+La unica comparacion directa documentada es con Supra-50M-Base, que supera al modelo en todas las metricas. No se dispone de datos de otras alternativas de la misma categoria (por ejemplo, variantes pequenas de Pythia, GPT-2 small o TinyLlama) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados, pero al entrenarse sobre corpus web (fineweb-edu) y conversacionales, es probable que herede sesgos presentes en esos datos.
-- Riesgo de alucinacion: alto, dado el reducido numero de parametros y el limitado volumen de entrenamiento (menos de 2.000 millones de tokens); la capacidad de retener conocimiento factual es muy limitada.
-- Limitaciones de contexto e idioma: no se especifica la longitud de contexto ni los idiomas soportados; es probable que el rendimiento sea notablemente inferior fuera del ingles, dado que la mayoria de los datasets citados son en ingles.
-- Restricciones de licencia: la licencia no esta declarada, lo que impide asumir permisos de uso comercial; es necesario contactar con el autor antes de cualquier uso en produccion.
-- Etiqueta not-for-all-adversaries: el repositorio incluye la etiqueta "not-for-all-adversaries", lo que indica que el contenido generado puede no ser apto para todas las audiencias; se recomienda moderacion en despliegues publicos.
-- Caveat para produccion: la ausencia de benchmarks, de documentacion de arquitectura y de licencia hace desaconsejable su uso en entornos productivos sin una evaluacion propia exhaustiva.
-- Fecha de creacion futura (2026): el repositorio muestra fechas de creacion y actualizacion en 2026, lo que puede indicar metadatos inconsistentes o un repositorio de prueba.
+- Rendimiento inferior a alternativas del mismo tamano (Supra-50M-Base) en todos los benchmarks reportados.
+- Entrenado con menos de 2000 millones de tokens, lo que limita su conocimiento factual y su capacidad de razonamiento profundo.
+- Riesgo elevado de alucinacion en preguntas factuales, especialmente fuera de los dominios cubiertos por los datasets de entrenamiento.
+- Longitud de contexto no documentada; se desconoce si soporta conversaciones largas.
+- Idiomas soportados no documentados; probablemente centrado en ingles por la composicion del dataset, pero no confirmado.
+- Licencia no disponible: no se puede garantizar el uso comercial sin consultar al autor.
+- La model card incluye la etiqueta "not-for-all-adversaries", lo que sugiere que el modelo puede generar contenido inapropiado en determinados contextos; se recomienda moderacion en produccion.
+- No se documentan tecnicas de alineacion (RLHF/DPO) mas alla de la inclusion de ultrafeedback_binarized en el dataset; el nivel de seguridad es incierto.
+- El autor califica el ejemplo de chat como "cherry picked", por lo que no es representativo del rendimiento medio.
+- No hay informacion sobre sesgos, evaluaciones de toxicidad ni auditorias de seguridad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/122333e/50Mmodel
+- Version en Ollama: https://ollama.com/122333e/50mmodel
+- Modelo de referencia Supra-50M-Base: https://huggingface.co/SupraLabs/Supra-50M-Base
+- Imagen de ejemplo de chat: https://cdn-uploads.huggingface.co/production/uploads/683a1bafcd9194b03aacf83d/6HOTs6539npA_gXhDRKUz.png

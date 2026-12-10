@@ -1,0 +1,65 @@
+{
+  "schema": 2,
+  "id": "whowhatwherewhyhow/stratum",
+  "slug": "whowhatwherewhyhow-stratum",
+  "author": "whowhatwherewhyhow",
+  "url": "https://huggingface.co/whowhatwherewhyhow/stratum",
+  "created_at": "2026-12-09T20:39:11.000Z",
+  "updated_at": "2026-12-09T21:05:19.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "tabular-classification",
+    "graph-neural-network",
+    "spatio-temporal",
+    "geospatial",
+    "infrastructure",
+    "pavement-management",
+    "civil-engineering",
+    "potholes",
+    "new-york-city",
+    "pytorch",
+    "en",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 529563,
+  "storage_human": "529563 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "90-day pothole risk ranking by street segment",
+      "dataset": "NYC DOT Street Pothole Work Orders, Closed (temporal holdout from 2025-07-01)",
+      "metric": "ROC AUC",
+      "value": 0.847
+    },
+    {
+      "task": "90-day pothole risk ranking by street segment",
+      "dataset": "NYC DOT Street Pothole Work Orders, Closed (temporal holdout from 2025-07-01)",
+      "metric": "Precision at top 1%",
+      "value": 0.576
+    }
+  ],
+  "sources": []
+}

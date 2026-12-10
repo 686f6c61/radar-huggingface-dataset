@@ -2,91 +2,95 @@
 
 ## Resumen
 
-Qwen4-35B-A3B W4A16 Hadamard + MTP (for Ada / SM89) es una cuantizacion del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario shabonasar. Se trata de un checkpoint de pesos cuantizados pensado para ejecutarse en la NVIDIA RTX 6000 Ada Generation (arquitectura SM89, 48 GB de VRAM) sobre la imagen oficial de vLLM con soporte para Qwen4, sin necesidad de parches ni compilaciones personalizadas. El objetivo es reducir el peso del modelo de aproximadamente 68 GiB en bf16 a unos 23,2 GiB en GPU, manteniendo las activaciones en 16 bits (esquema W4A16 / W8A16).
+Qwen4-35B-A3B W4A16 Hadamard + MTP (for Ada / SM89) es una version cuantizada del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario shabonasar. Se trata de un checkpoint de pesos optimizado para ejecutarse en la NVIDIA RTX 6000 Ada Generation (arquitectura SM89, 48 GB de VRAM) usando vLLM sin parches, con un unico comando `vllm serve`. El modelo base es un transformer MoE hibrido de Qwen con 40 capas decoder que combinan atencion lineal Gated DeltaNet y atencion dispersa QSA.
 
-El modelo base es un transformer de mezcla de expertos (MoE) con 40 capas decoder que alternan tres capas de Gated DeltaNet (atencion lineal) por cada capa de atencion dispersa QSA, con 256 expertos enrutados (8 activos mas uno compartido) por capa. Incorpora ademas una capa MTP (multi-token prediction) que actua como borrador para decodificacion especulativa y una tabla de embeddings de n-gramas (PLE) de 160 millones de filas. El pipeline declarado es image-text-to-text, por lo que conserva la torre de vision del modelo base.
+La cuantizacion emplea el formato `compressed-tensors` con esquema W4A16: los 256 expertos enrutados y el experto compartido se almacenan en INT4 simetrico con grupo 32, mientras que las proyecciones densas de atencion y GDN se guardan en INT8 por canal. Los pesos ocupan 23,2 GiB en GPU (20,8 GiB del modelo de lenguaje, 1,6 GiB de la capa MTP y 0,8 GiB del tower de vision) frente a unos 68 GiB en bf16. Incorpora rotacion Hadamard en `transform_config` y una tabla de embeddings n-gram en NVFP4 que vLLM mantiene en RAM del host.
 
-La relevancia de esta publicacion es practica: demuestra una ruta de despliegue cuantizada para un modelo MoE hibrido de gran contexto en hardware de una sola GPU profesional de 48 GB, con configuracion de vLLM documentada y verificada. El autor reporta que en SM89 este esquema W4A16 fue mas rapido que cualquier variante W4A8 disponible en vLLM en el momento de la publicacion. La licencia es Apache 2.0, heredada del modelo base.
+El modelo es relevante porque demuestra un camino practico para servir un MoE de gran tamano con contexto muy largo (hasta 600.000 tokens configurados) en una unica GPU profesional de 48 GB, combinando decodificacion especulativa MTP, cache KV en NVFP4 y cuantizacion mixta. Esta calibrado principalmente para ruso e ingles, y el autor advierte que otros idiomas del modelo base no se calibraron ni midieron.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido: 30 capas Gated DeltaNet (atencion lineal) + 10 capas QSA (atencion dispersa con indexer top-k aprendido), 40 capas decoder, hyper-connections, capa MTP |
-| Parametros totales | 17.328.908.947 (segun safetensors del checkpoint cuantizado) |
-| Parametros activos | 8 expertos enrutados activos de 256 por capa, mas un experto compartido (numero exacto de parametros activos no disponible) |
-| Longitud de contexto | Hasta 600.000 tokens configurados en el ejemplo de despliegue (`--max-model-len 600000`) |
-| Tipos de cuantizacion | W4A16 (expertos INT4 simetrico, grupo 32) y W8A16 (proyecciones densas INT8 simetrico por canal); tabla n-gram en NVFP4; KV cache en NVFP4 E2M1 con escala E4M3 cada 16 valores; indice de atencion dispersa en FP8; estado recurrente GDN en bf16 |
-| Idiomas soportados | Ruso e ingles (probados); multilingue como el modelo base, sin calibracion ni medicion en otros idiomas |
+| Arquitectura | Transformer MoE hibrido: 40 capas decoder con patron 3 Gated DeltaNet (atencion lineal) + 1 QSA (atencion dispersa con indexer top-k aprendido), hyper-connections, capa MTP y tower de vision |
+| Parametros totales | 17.328.908.947 (segun safetensors del checkpoint publicado) |
+| Parametros activos | 8 expertos enrutados de 256 por capa, mas un experto compartido (modelo base etiquetado A3B) |
+| Longitud de contexto | Hasta 600.000 tokens en la configuracion de ejemplo (`--max-model-len 600000`) |
+| Tipos de cuantizacion | W4A16: expertos INT4 simetrico grupo 32 (escala BF16 por grupo); proyecciones densas INT8 por canal; tabla n-gram en NVFP4; cache KV en NVFP4 (E2M1 con escala E4M3 por 16 valores); indexer KV en fp8; estado SSM en bf16 |
+| Idiomas soportados | Ruso e ingles probados; multilingue como el modelo base (otros idiomas no calibrados ni medidos) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors con `compressed-tensors` (`pack-quantized`), rotacion Hadamard en `transform_config`, tabla n-gram NVFP4 via `ple_embedding_dtype` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B combina atencion lineal y atencion dispersa: 40 capas decoder en un patron repetido de tres capas Gated DeltaNet (GDN) y una capa de atencion dispersa QSA con un indexer top-k aprendido (30 GDN y 10 QSA). Cada capa contiene una mezcla de expertos con 256 expertos enrutados, 8 activos y uno compartido, ademas de hyper-connections. Una capa adicional incorpora una tabla de embeddings de n-gramas (PLE) de 160 millones de filas (128 shards de 1.250.028 x 128) consultada mediante n-gramas hash de la entrada. Una capa MTP sirve como borrador para decodificacion especulativa.
+El modelo base Qwen4-35B-A3B es un MoE hibrido con 40 capas decoder en un patron repetido de tres capas Gated DeltaNet (GDN, atencion lineal recurrente) y una capa de atencion dispersa QSA con indexer top-k aprendido: 30 capas GDN y 10 QSA. Cada capa incluye una mezcla de expertos con 256 expertos enrutados, 8 activos y uno compartido, ademas de hyper-connections. Una capa incorpora un embedding n-gram (PLE) mediante una tabla de 160 millones de filas (128 shards x 1.250.028 x 128) consultada por n-gramas hash de la entrada. Una capa MTP adicional actua como borrador especulativo.
 
-La cuantizacion aplica INT4 simetrico con grupo 32 a las proyecciones gate/up/down de los 256 expertos y del experto compartido en las 40 capas, con escalas BF16 por grupo y activaciones BF16. Las proyecciones de atencion (q, k, v, o) de las 10 capas QSA y las proyecciones de salida de las capas GDN se almacenan en INT8 simetrico por canal con rotacion Hadamard; el resto de proyecciones GDN (in_proj_qkv, in_proj_z, in_proj_a, in_proj_b, conv) tambien en INT8 por canal sin Hadamard. La calibracion usa datos aproximadamente mitad en ruso (Vikhrmodels/GrandMaster-PRO-MAX, IlyaGusev/saiga_scored, Wikipedia) y mitad en ingles (chat, tool calls y datos sinteticos como mlabonne/open-perfectblend y NousResearch/hermes-function-calling-v1). No se documenta en la informacion disponible si hubo RLHF o DPO adicionales sobre el modelo base.
+Esta version cuantizada no reentrena el modelo: transforma los pesos del base. Los expertos (gate_proj, up_proj, down_proj) y el experto compartido pasan a INT4 simetrico con grupo 32 y escala BF16 por grupo; las proyecciones densas de atencion y GDN se almacenan en INT8 por canal. Se aplica rotacion Hadamard para reducir el error de cuantizacion. La calibracion usa aproximadamente mitad ruso y mitad ingles conversacional, tool calls y datos sinteticos, con datasets como Vikhrmodels/GrandMaster-PRO-MAX, IlyaGusev/saiga_scored, wikipedia, mlabonne/open-perfectblend y NousResearch/hermes-function-calling-v1. La capa MTP corresponde a la actualizacion de pesos del 2026-12-07 de Qwen ("Update MTP weights (1207)").
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en ruso e ingles, con soporte multilingue heredado del modelo base.
-- Procesamiento de imagen y texto (pipeline image-text-to-text), conservando la torre de vision de 0,8 GiB.
-- Tool calling y function calling nativos, con parser `qwen4` en vLLM y `--enable-auto-tool-choice`.
-- Razonamiento multi-paso y uso como agente, con modo de pensamiento configurable por peticion mediante `reasoning_effort` (desactivado por defecto en el ejemplo de despliegue).
-- Decodificacion especulativa integrada mediante la capa MTP (k=1 resulto mas rapido que k=2 y k=3 en la RTX 6000 Ada).
-- Contexto largo de hasta 600.000 tokens con prefix caching activado por defecto.
-- Capacidad de atencion dispersa con indexer aprendido, que reduce el coste computacional en secuencias largas.
+- Generacion de texto y razonamiento conversacional en ruso e ingles, con modo thinking controlable mediante `reasoning_effort` (desactivado por defecto).
+- Procesamiento de imagen y texto (`pipeline_tag: image-text-to-text`), gracias al tower de vision incluido en el checkpoint (0,8 GiB).
+- Tool calling y function calling: el autor configura `--tool-call-parser qwen4` y `--enable-auto-tool-choice` en el comando de servicio.
+- Razonamiento multi-paso y uso como agente, con parser de razonamiento `qwen4`.
+- Decodificacion especulativa mediante la capa MTP integrada (k=2 recomendado).
+- Contexto muy largo (hasta 600.000 tokens configurados) con prefix caching activado por defecto.
+- Capacidades multilingues heredadas del modelo base, aunque solo ruso e ingles estan calibrados y medidos.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada en ruso e ingles: el modelo puede mantener conversaciones multi-turno con contexto de hasta 600.000 tokens, lo que permite arrastrar historiales extensos o documentacion de producto sin truncar, y el modo de razonamiento se puede desactivar para reducir latencia en respuestas simples.
-- Generacion de codigo y asistencia en IDE: soporta tool calling y function calling, por lo que puede integrarse en pipelines que invocan herramientas externas (ejecucion de tests, consulta de repositorios) y en flujos de CI/CD para revision automatica de cambios.
-- Agentes autonomos multi-paso: la combinacion de tool calling, razonamiento configurable y contexto largo permite construir agentes que planifican, consultan APIs y mantienen estado durante tareas prolongadas.
-- Procesamiento de documentos con imagenes: al conservar la torre de vision, puede extraer informacion de capturas, formularios o diagramas y combinarla con texto en un mismo flujo.
-- Analisis de corpus largos en ruso: con calibracion mitad en ruso y contexto de 600k tokens, es adecuado para resumen y extraccion sobre documentacion extensa, articulos de Wikipedia o expedientes.
-- Despliegue en una sola GPU profesional: con 23,2 GiB de pesos en GPU y la tabla n-gram en RAM del host via UVA, encaja en una RTX 6000 Ada de 48 GB y deja margen para KV cache y batches concurrentes, lo que facilita entornos de inferencia dedicados sin cluster.
-- Servicio de inferencia compatible con OpenAI: la imagen `vllm/vllm-openai:qwen4` expone una API compatible, lo que permite sustituir backends existentes sin cambiar clientes.
+- Atencion al cliente automatizada en ruso e ingles: el modelo mantiene conversaciones multi-turno con contexto de hasta 600.000 tokens, adecuado para historiales largos o documentacion de soporte adjunta.
+- Generacion de codigo en produccion: soporta tool calling y parser qwen4, por lo que puede integrarse en pipelines que invocan funciones o APIs, con decodificacion especulativa MTP que acelera entre un 13% y un 23% en codigo, JSON y matematicas.
+- Agentes multi-paso con acceso a herramientas: la combinacion de `--enable-auto-tool-choice`, parser de razonamiento y contexto largo permite construir flujos de agente que consultan servicios externos y razonan sobre resultados.
+- Procesamiento de documentos con imagenes: al ser image-text-to-text, puede extraer y razonar sobre contenido de capturas, formularios o paginas escaneadas junto con texto.
+- Analisis de repositorios o bases de codigo extensas: el contexto de 600.000 tokens y el prefix caching permiten cargar grandes fragmentos de codigo y mantener coherencia entre consultas sucesivas.
+- Despliegue en infraestructura de una sola GPU: orientado a estaciones con RTX 6000 Ada (48 GB) donde se necesita servir un MoE grande sin cluster, con 23,2 GiB de pesos en GPU y la tabla n-gram en RAM del host (unos 12 GB por instancia).
+- Traduccion y asistencia bilingue ruso-ingles: la calibracion cubre ambos idiomas en chat, Wikipedia y tool calls, lo que lo hace apto para tareas de traduccion y redaccion asistida en ese par.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta mediciones de velocidad de despliegue: el KV cache en NVFP4 cuesta aproximadamente un 7% de velocidad de prefill frente a FP8 sin impacto medible en perplejidad; con `--max-num-batched-tokens 2175` el prefill de 100k tokens cae de unos 12k a unos 8k tokens/s; y el backend `humming` resulto aproximadamente 2 veces mas lento en decode en SM89 para este modelo. No se proporcionan cifras de MMLU, HumanEval, GSM8K ni comparaciones de calidad frente al modelo base.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+Los unicos datos de rendimiento aportados por el autor son relativos a la configuracion de inferencia: el cache KV en NVFP4 cuesta aproximadamente un 7% de velocidad de prefill frente a fp8 sin impacto medible en perplejidad; con `--max-num-batched-tokens 4607` el prefill de 100k alcanza unos 12k tokens/s frente a unos 8k con 2175; y el MTP con k=2 es entre un 13% y un 23% mas rapido que k=1 en codigo, JSON y matematicas para una peticion, aunque con 8 peticiones paralelas en prosa es aproximadamente un 10% mas lento que k=1.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 23,2 GiB de pesos en GPU (20,8 GiB del modelo de lenguaje, 1,6 GiB de la capa MTP y 0,8 GiB de la torre de vision), frente a unos 68 GiB en bf16.
-- RAM del host: aproximadamente 12 GB libres por instancia de vLLM para la tabla de embeddings de n-gramas (10,7 GiB en NVFP4), que vLLM mantiene en RAM fijada y lee por UVA.
-- GPU objetivo: NVIDIA RTX 6000 Ada Generation (SM89, 48 GB). No se documenta compatibilidad verificada con otras GPU.
-- Cabe en GPU consumer: no disponible en la informacion proporcionada; el checkpoint esta optimizado explicitamente para SM89 de 48 GB.
-- Despliegue: vLLM con la imagen `vllm/vllm-openai:qwen4` (vLLM `0.1.dev26393+gf247de72b`, FlashInfer 0.7.6, CUDA 13); se indica que cualquier version posterior de vLLM con soporte Qwen4 deberia funcionar igual. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: solo datos parciales de prefill (aproximadamente 12k tokens/s en prefill de 100k con la configuracion recomendada); throughput de decode no disponible.
+- VRAM estimada: 23,2 GiB de pesos en GPU (20,8 GiB modelo de lenguaje, 1,6 GiB MTP, 0,8 GiB vision) mas cache KV; el autor usa `--gpu-memory-utilization 0.90` sobre 48 GB.
+- GPU objetivo: NVIDIA RTX 6000 Ada Generation (SM89, 48 GB). El checkpoint esta optimizado especificamente para SM89.
+- RAM del host: unos 12 GB libres por instancia de vLLM para la tabla n-gram en NVFP4 (10,7 GiB; 41 GiB en bf16).
+- Cabe en GPU consumer: no se indica compatibilidad con GPUs consumer; el autor lo orienta a SM89 profesional de 48 GB y no documenta otros perfiles.
+- Despliegue: vLLM con la imagen `vllm/vllm-openai:qwen4` (vLLM `0.1.dev26393+gf247de72b`, FlashInfer 0.7.6, CUDA 13). No se mencionan llama.cpp, Ollama ni TGI.
+- Flags recomendados: `--kv-cache-dtype nvfp4`, `--attention-config '{"indexer_kv_dtype":"fp8"}'`, `--mamba-ssm-cache-dtype bfloat16`, `--speculative-config '{"method":"mtp","num_speculative_tokens":2}'`, `--max-num-seqs 8`.
+- Advertencia del autor: no usar `--moe-backend humming` ni `--linear-backend humming`, ya que en SM89 la ruta de activaciones INT8 resulto aproximadamente 2 veces mas lenta en decode para este modelo.
+- Latencia y throughput: solo se documentan los datos relativos de prefill y MTP citados en la seccion anterior; no hay cifras absolutas de throughput.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| shabonasar/qwen4-35b-a3b-w4a16-hadamard-mtp-ada | 17.328.908.947 (checkpoint cuantizado) | hasta 600.000 tokens configurados | W4A16 + W8A16, KV NVFP4 | Apache 2.0 | Hugging Face, 0 descargas, 0 likes en el momento de la consulta |
-| Qwen/Qwen4-35B-A3B (modelo base) | no disponible en la informacion proporcionada | no disponible | bf16 (aproximadamente 68 GiB) | Apache 2.0 | Hugging Face |
-| Otras cuantizaciones del mismo modelo base | no disponible | no disponible | no disponible | no disponible | no disponible |
+| shabonasar/qwen4-35b-a3b-w4a16-hadamard-mtp-ada | 17.328.908.947 (checkpoint) | hasta 600.000 tokens | W4A16, INT8 denso, NVFP4 n-gram y KV | Apache 2.0 | Hugging Face, vLLM |
+| Qwen/Qwen4-35B-A3B (base) | no disponible en la informacion | no disponible | bf16 (unos 68 GiB) | Apache 2.0 (heredada) | Hugging Face |
+| Alternativas de mismo tamano o tarea | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks que permitan comparar rendimiento con alternativas de la misma categoria.
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que la comparacion cuantitativa de rendimiento no esta disponible.
 
 ## Limitaciones y advertencias
 
-- La calibracion cubre principalmente ruso e ingles; el resto de idiomas del modelo base no se calibraron ni midieron por separado, por lo que la calidad en otras lenguas puede degradarse respecto al modelo original.
-- Al ser una cuantizacion INT4/INT8, existe una perdida de precision no cuantificada en benchmarks publicos; el autor solo menciona que el KV cache NVFP4 no tiene impacto medible en perplejidad.
-- Riesgo de alucinacion inherente al modelo base; no se documentan evaluaciones de fidelidad factual en la informacion disponible.
-- El checkpoint esta optimizado para SM89 (RTX 6000 Ada); no se garantiza su funcionamiento ni su rendimiento en otras arquitecturas, y el autor advierte de no usar los backends `humming` en esta GPU.
-- Requiere `--trust-remote-code` y una imagen concreta de vLLM con soporte Qwen4, lo que limita la portabilidad a otros motores de inferencia.
-- El despliegue consume aproximadamente 12 GB de RAM del host por instancia para la tabla n-gram, un requisito que debe tenerse en cuenta en entornos contenerizados.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion independiente de la comunidad.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen/Qwen4-35B-A3B por si anaden restricciones adicionales.
+- Calibracion limitada a ruso e ingles: otros idiomas del modelo base no se calibraron ni midieron, por lo que su calidad en esos idiomas es incierta.
+- Riesgo de alucinacion inherente al modelo base; no se documentan evaluaciones de fidelidad factual.
+- La cuantizacion INT4 de expertos y INT8 de proyecciones densas puede degradar la calidad respecto al bf16; el autor solo reporta que el cache KV NVFP4 no tiene impacto medible en perplejidad, no la cuantizacion de pesos.
+- Dependencia estricta de vLLM con soporte Qwen4 y de la imagen concreta probada; otras herramientas de inferencia no estan soportadas segun la model card.
+- Requiere `--trust-remote-code` y consume unos 12 GB de RAM del host por instancia para la tabla n-gram.
+- El checkpoint esta optimizado para SM89 (RTX 6000 Ada); el rendimiento en otras arquitecturas de GPU no esta documentado y los flags recomendados pueden no ser optimos.
+- El modo thinking esta desactivado por defecto; el comportamiento con razonamiento activado no se detalla en la informacion disponible.
+- Licencia Apache 2.0 permite uso comercial, pero se heredan las condiciones del modelo base Qwen4-35B-A3B, cuyos terminos adicionales no se detallan en la informacion proporcionada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/shabonasar/qwen4-35b-a3b-w4a16-hadamard-mtp-ada
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Imagen de Docker de vLLM: https://hub.docker.com/r/vllm/vllm-openai/tags?name=qwen4
-- Commit de vLLM referenciado: https://github.com/vllm-project/vllm/commit/f247de72ba79b767ef778ec3b8ae042f77f56c13
+- Imagen Docker de vLLM: https://hub.docker.com/r/vllm/vllm-openai/tags?name=qwen4
+- Commit de vLLM probado: https://github.com/vllm-project/vllm/commit/f247de72ba79b767ef778ec3b8ae042f77f56c13
 - Dataset Vikhrmodels/GrandMaster-PRO-MAX: https://huggingface.co/datasets/Vikhrmodels/GrandMaster-PRO-MAX
 - Dataset IlyaGusev/saiga_scored: https://huggingface.co/datasets/IlyaGusev/saiga_scored
 - Dataset wikimedia/wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia

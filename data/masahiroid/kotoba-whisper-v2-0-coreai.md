@@ -2,106 +2,110 @@
 
 ## Resumen
 
-kotoba-whisper-v2.0-coreai es una conversión no oficial del modelo de reconocimiento automático de voz kotoba-tech/kotoba-whisper-v2.0 al runtime Core AI de Apple, realizada por el usuario masahiroid. No se trata de un modelo nuevo ni de un reentrenamiento: es el mismo conjunto de pesos del modelo base empaquetado en formato `.aimodel` para ejecutarse en dispositivos iOS y macOS con el runtime Core AI (versión 27 o superior), sucesor de Core ML. El modelo base es un derivado de tipo distil-whisper, con un codificador de 32 capas intacto y un decodificador destilado de solo 2 capas, sumando 756 millones de parámetros.
+kotoba-whisper-v2.0-coreai es una conversión no oficial del modelo de reconocimiento automático del habla (ASR) kotoba-tech/kotoba-whisper-v2.0 al formato Core AI de Apple, el runtime de IA en dispositivo que sucede a Core ML en iOS y macOS 27 o superior. El modelo original, desarrollado por kotoba-tech, es un derivado de estilo distil-whisper especializado en japonés que mantiene el encoder de 32 capas de Whisper pero sustituye el decoder de 32 capas por uno destilado de solo 2 capas, lo que reduce los parámetros a 756 millones y acelera la inferencia aproximadamente 6,3 veces respecto a whisper-large-v3.
 
-La relevancia de esta ficha es fundamentalmente de despliegue: Apple ya publica una receta de conversión para whisper-large-v3 y whisper-large-v3-turbo en su repositorio coreai-models, escrita de forma genérica sobre `AutoModelForSpeechSeq2Seq`. Según el autor, esa receta se ha aplicado directamente, sin reescribir la arquitectura ni adaptar el layout BC1S para el Neural Engine, y el resultado funciona tanto en GPU como en Neural Engine. El modelo resultante ocupa 1,5 GB en el repositorio y se distribuye con precisión float16.
+La conversión la firma el usuario masahiroid y reutiliza sin modificaciones la receta oficial de Whisper publicada por Apple en su repositorio coreai-models, escrita de forma genérica contra AutoModelForSpeechSeq2Seq. Al compartir la misma arquitectura de encoder que whisper-large-v3, el derivado distil-whisper se adaptó directamente, sin reescrituras específicas para el Neural Engine. El resultado son pesos en float16 que se ejecutan tanto en GPU como en Neural Engine, con una fidelidad numérica muy alta respecto a la referencia en PyTorch (similitud coseno de 0,9999860).
 
-El interés práctico está en ejecutar ASR en japonés con latencia reducida en hardware Apple sin depender de la nube. El autor cita que el modelo base es 6,3 veces más rápido que whisper-large-v3. La conversión no incluye caché KV, por lo que recalcula la secuencia completa en cada paso de decodificación.
+Es relevante porque permite ejecutar ASR en japonés e inglés de forma totalmente local en dispositivos Apple, sin depender de servicios en la nube, con un modelo de 1,5 GB de repositorio y licencia Apache 2.0. La conversión incluye además una auditoría de seguridad con model-audit-lite que documenta formato de pesos, código empaquetado y linaje del modelo (ML-BOM).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder tipo Whisper (32 capas de codificador + 2 capas de decodificador destiladas, estilo distil-whisper) |
-| Parametros totales | 756 M (heredados del modelo base) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (ventana de audio de hasta 30 s por inferencia; sin caché KV, la secuencia de decodificación se recalcula completa en cada paso) |
-| Tipos de cuantizacion | float16 (única precisión publicada) |
-| Idiomas soportados | japones (ja) e ingles (en) |
-| Licencia | apache-2.0 |
-| Formato de pesos | `.aimodel` (formato compilado de Core AI; fichero `kotoba-whisper-v2.0_float16.aimodel`). No se publican safetensors ni GGUF |
-| Modelo base | kotoba-tech/kotoba-whisper-v2.0 |
-| Runtime | Core AI de Apple (iOS/macOS 27 o superior) |
-| Unidades de computo | GPU y Neural Engine (ambas validadas) |
+| Arquitectura | Transformer encoder-decoder tipo Whisper con decoder destilado (estilo distil-whisper); encoder de 32 capas + decoder de 2 capas |
+| Parametros totales | 756 M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Ventana de audio de hasta 30 segundos (preprocesado estándar de Whisper); longitud de secuencia de decoder no especificada |
+| Tipos de cuantizacion | float16 (única precisión distribuida) |
+| Idiomas soportados | Japonés (ja) e inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Core AI `.aimodel` (float16); modelo base original en safetensors |
 | Tamano del repositorio | 1,5 GB |
-| Autor de la conversion | masahiroid (version comunitaria, no oficial de kotoba-tech) |
+| Unidades de computo | GPU y Neural Engine (ambas validadas) |
+| Framework | Core AI (receta oficial de Whisper de Apple, aplicada tal cual) |
+| Modelo base | kotoba-tech/kotoba-whisper-v2.0 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Whisper: un codificador de 32 capas que procesa el espectrograma log-Mel de entrada y un decodificador autorregresivo. La diferencia respecto a whisper-large-v3 es que el decodificador se ha destilado de 32 a 2 capas, lo que reduce el coste de decodificación a cambio de una pérdida de precisión que el autor del modelo base reporta como aceptable para japonés. En esta conversión no hay entrenamiento ni ajuste fino propio: se reutilizan los pesos del modelo base y se compilan para Core AI con precisión float16, aplicando la receta oficial de Apple para Whisper en el repositorio coreai-models.
+La arquitectura subyacente es la de Whisper: un encoder transformer de 32 capas que procesa espectrogramas Mel de audio de 16 kHz y un decoder autorregresivo. En kotoba-whisper-v2.0 el decoder se ha destilado de 32 a 2 capas, siguiendo el paradigma distil-whisper, lo que reduce drásticamente el coste computacional manteniendo el encoder completo. El resultado son 756 millones de parámetros en total. La conversión a Core AI conserva esta estructura sin reescritura arquitectónica: la receta de Apple, escrita contra AutoModelForSpeechSeq2Seq, se aplicó directamente porque el encoder coincide con el de whisper-large-v3.
 
-La innovación técnica destacable no está en el modelo, sino en el proceso de conversión. La receta de Apple está escrita contra `AutoModelForSpeechSeq2Seq` de forma genérica, y el autor confirma que se pudo aplicar directamente a un derivado destilado sin reescribir la arquitectura y sin el reajuste de layout BC1S que sí necesitaron sus conversiones previas de modelos de embeddings y reranking basados en BERT (ruri-v3-130m-coreai y japanese-reranker-xsmall-v2-coreai). El resultado se ejecuta tal cual tanto en GPU como en Neural Engine. La decodificación implementada en el ejemplo de uso no emplea caché KV: en cada paso se recalculan todas las posiciones del decodificador, lo que simplifica la implementación pero encarece la generación de secuencias largas.
+No se dispone de información sobre el dataset de entrenamiento, el número de tokens de audio, la composición de los datos ni si hubo fases de RLHF o DPO en la información proporcionada. La model card de la conversión tampoco detalla el proceso de destilación del modelo original. La innovación técnica destacable de esta conversión es la ejecución nativa en Core AI sobre GPU y Neural Engine sin necesidad de reescritura BC1S (a diferencia de otras conversiones del mismo autor para modelos de la familia BERT), y la validación numérica mediante teacher forcing con prefijo forzado frente a la referencia en PyTorch fp32.
+
+Una limitación de diseño explícita es que la implementación no utiliza caché KV: recalcula la secuencia completa en cada paso de decodificación, el mismo enfoque que la conversión previa a Core ML del mismo autor. Esto simplifica el grafo pero penaliza la latencia en generaciones largas.
 
 ## Capacidades
 
-- Reconocimiento automático de voz (ASR) en japones, con soporte declarado tambien para ingles.
-- Entrada de audio de 16 kHz monoaur al, con la ventana estandar de Whisper de hasta 30 segundos por inferencia.
-- Decodificacion autoregresiva con prefijo forzado (`<|startoftranscript|><|ja|><|transcribe|><|notimestamps|>`), lo que fija idioma y tarea (transcripcion) sin deteccion automatica.
-- Ejecucion local en dispositivo mediante el runtime Core AI, en GPU o Neural Engine.
+- Reconocimiento automático del habla (transcripción) en japonés e inglés.
+- Traducción de voz a texto dentro del par de idiomas soportado mediante los tokens de tarea de Whisper.
+- Procesamiento de audio de hasta 30 segundos por ventana con el preprocesado estándar de Whisper (16 kHz mono).
+- Ejecución totalmente en dispositivo en iOS y macOS 27 o superior, sin conexión a red.
+- Inferencia en GPU y en Neural Engine, con selección de unidad de cómputo mediante SpecializationOptions.
+- Integración en Python a través del runtime coreai.runtime con API asíncrona (AIModel, load_function).
 - No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No dispone de modo de pensamiento (thinking mode), vision, traduccion declarada ni generacion de audio.
-- El ejemplo publicado permite iterar hasta `max_new_tokens` (128 por defecto) y detiene la generacion al emitir `<|endoftext|>`.
+- No dispone de modo de razonamiento extendido (thinking mode), visión ni audio más allá de la transcripción.
+- No es un modelo de agentes ni de razonamiento multi-paso.
 
 ## Casos de uso
 
-- Transcripcion local en aplicaciones iOS y macOS: el modelo se carga con `AIModel.load` desde el runtime Core AI y transcribe audio de 16 kHz monoaur al sin salir del dispositivo, lo que evita enviar audio a servidores externos.
-- Subtitulado de video en japon es: procesando el audio por fragmentos de hasta 30 segundos y concatenando las transcripciones, se pueden generar subtitulos en una app de edicion o en un pipeline de posproduccion.
-- Notas de voz y actas de reunion: al ejecutarse en Neural Engine, es adecuado para transcribir grabaciones cortas en segundo plano en un iPhone o un Mac sin coste de inferencia en nube.
-- Asistentes de voz con requisitos de privacidad: en entornos sanitarios, legales o corporativos donde el audio no puede salir del dispositivo, esta conversion ofrece transcripcion on-device con licencia Apache-2.0.
-- Indexacion y busqueda en archivos de audio: transcripcion por lotes de un repositorio de grabaciones para generar texto indexable, ejecutada en un Mac con GPU o Neural Engine.
-- Accesibilidad: generacion de subtitulos para contenido en japones o ingles en aplicaciones de accesibilidad, asumiendo el coste de rec omputar la secuencia completa en cada token al no haber cache KV.
-- Prototipado e investigacion sobre Core AI: sirve como referencia funcional de como portar un derivado distil-whisper al runtime Core AI reutilizando la receta oficial de Apple, util para equipos que quieran evaluar el flujo antes de convertir sus propios modelos.
+- Transcripción de notas de voz en aplicaciones iOS: integración del `.aimodel` en una app nativa para convertir grabaciones de hasta 30 segundos en texto japonés o inglés sin enviar audio a servidores, lo que preserva la privacidad y elimina costes de API.
+- Subtitulado local de reuniones y entrevistas: procesado por ventanas de 30 segundos con el preprocesado estándar de Whisper para generar transcripciones en japonés en herramientas de escritorio para macOS.
+- Dictado por voz en editores de texto: el modelo puede alimentar funciones de entrada por voz en macOS con latencia baja gracias al decoder de 2 capas y la ejecución en Neural Engine.
+- Accesibilidad para personas con discapacidad auditiva: transcripción en tiempo casi real de conversaciones presenciales en dispositivos Apple, sin dependencia de conectividad.
+- Indexación y búsqueda de archivos de audio: transcripción por lotes de grabaciones cortas para construir índices de texto buscables en aplicaciones de gestión documental.
+- Prototipado e investigación en ASR japonés: al ser una conversión fiel (similitud coseno de 0,9999860 frente a PyTorch fp32), sirve para comparar el comportamiento del modelo original en un runtime de producción en dispositivo sin reentrenar.
+- Aplicaciones de aprendizaje de idiomas: transcripción de pronunciación del usuario en japonés o inglés para comparar con texto de referencia en apps educativas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (WER, MMLU, HumanEval u otros) en la informacion disponible. La unica validacion cuantitativa aportada por el autor es una comparacion de la salida de la conversion frente a la referencia PyTorch en fp32, con teacher forcing sobre los tokens de prefijo forzados:
+La model card no publica resultados en benchmarks estándar de ASR (como WER en Common Voice, JSUT o LibriSpeech). El único dato de rendimiento disponible es la validación numérica de la conversión frente a la referencia en PyTorch fp32:
 
-| Objetivo | Similitud coseno (con recorte a ±1e4) | Coincidencia del siguiente token | Solapamiento top-5 |
+| Objetivo | Similitud coseno (recortada) | Coincidencia del siguiente token | Solapamiento top-5 |
 |---|---|---|---|
-| Especializacion GPU | 0,9999860 | Si | 5/5 |
-| Especializacion Neural Engine | 0,9999860 | Si | 5/5 |
+| Especialización GPU | 0,9999860 | Sí | 5/5 |
+| Especialización Neural Engine | 0,9999860 | Sí | 5/5 |
 
-El autor indica que la similitud coseno se calcula tras recortar los logits a ±1e4, porque Whisper produce valores extremos en los tokens suprimidos. No se publican cifras de WER para japones o ingles, ni medidas de latencia o throughput por dispositivo.
+La similitud coseno se calcula tras recortar los logits a ±1e4 porque Whisper produce valores extremos en los tokens suprimidos. No se han publicado resultados de benchmarks de precisión (WER) ni de latencia o throughput en la información disponible.
 
 ## Requisitos de hardware
 
-- Plataforma: exclusivamente Apple, con iOS o macOS 27 o superior. No hay soporte para CUDA, ROCm ni aceleradores de otros fabricantes.
-- Memoria: el fichero de pesos en float16 ocupa aproximadamente 1,5 GB, por lo que se necesita al menos ese espacio en memoria unificada, mas el margen para activaciones y el bucle de decodificacion sin cache KV.
-- Dispositivos recomendados: Mac con chip de la familia M (GPU integrada o Neural Engine), iPhone y iPad con Neural Engine. El autor no especifica modelos minimos concretos.
-- GPU de escritorio (A100, H100, RTX 4090): no aplicables, ya que el formato `.aimodel` no se ejecuta fuera del runtime Core AI. Para esos entornos habria que usar el modelo base en PyTorch o una conversion a GGUF inexistente en este repositorio.
-- Despliegue: runtime `coreai.runtime` con `coreai-core==1.0.0b3`, junto con `transformers`, `torch` y `numpy`. El ejemplo se ejecuta con `uv run`. No hay soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La ausencia de cache KV implica rec omputar la secuencia completa en cada token, por lo que el coste por token crece con la longitud de la salida.
+- VRAM y memoria: los pesos en float16 ocupan aproximadamente 1,5 GB; el modelo está pensado para ejecutarse en memoria unificada de dispositivos Apple, no en GPU discretas.
+- Hardware objetivo: dispositivos con iOS 27 o macOS 27 o superior, con GPU y Neural Engine compatibles con Core AI.
+- GPU dedicadas: no aplica; el runtime Core AI está orientado a silicio Apple (M-series y A-series). No se documenta soporte para A100, H100 o RTX 4090.
+- Cabe en hardware de consumo: sí, en cualquier Mac con chip Apple Silicon y en iPhone/iPad compatibles con Core AI, dado el tamaño de 756 M de parámetros en float16.
+- Opciones de despliegue: runtime coreai.runtime (paquete coreai-core==1.0.0b3) desde Python, con AIModel.load sobre el archivo `.aimodel`; también existe una conversión previa a Core ML del mismo autor.
+- Latencia y throughput: no disponibles en la información proporcionada. La ausencia de caché KV implica recálculo completo de la secuencia en cada token, lo que afecta a la latencia en transcripciones largas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Decodificador | Runtime / formato | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto de audio | Idiomas | Licencia | Formato / runtime | Notas |
 |---|---|---|---|---|---|---|
-| kotoba-whisper-v2.0-coreai (este) | 756 M | 2 capas | Core AI (`.aimodel`), iOS/macOS 27+ | ja, en | apache-2.0 | Conversion comunitaria, 0 descargas y 0 likes en el momento de la consulta |
-| kotoba-tech/kotoba-whisper-v2.0 | 756 M | 2 capas | PyTorch / Transformers | ja, en | apache-2.0 | Modelo base oficial, ejecutable en GPU NVIDIA o Apple via PyTorch o MPS |
-| kotoba-whisper-v2.0-coreml | no disponible en la informacion | no disponible | Core ML | ja, en | no disponible | Conversion previa del mismo autor, citada como referencia de diseno |
-| openai/whisper-large-v3 | no disponible en la informacion | 32 capas | PyTorch, multiples conversiones | multilingue | apache-2.0 | Referencia de la familia; el autor del modelo base indica que kotoba-whisper es 6,3 veces mas rapido |
-| openai/whisper-large-v3-turbo | no disponible en la informacion | reducido | PyTorch, Core AI (receta oficial de Apple) | multilingue | apache-2.0 | Receta de conversion disponible en coreai-models |
+| kotoba-whisper-v2.0-coreai | 756 M (encoder 32 capas + decoder 2 capas) | 30 s por ventana | ja, en | Apache 2.0 | Core AI (.aimodel, fp16) | Conversión comunitaria; validada frente a PyTorch fp32 |
+| kotoba-tech/kotoba-whisper-v2.0 | 756 M (misma arquitectura) | 30 s por ventana | ja, en | Apache 2.0 | safetensors (PyTorch) | Modelo original; 6,3x más rápido que whisper-large-v3 según su model card |
+| openai/whisper-large-v3 | 1550 M | 30 s por ventana | Multilingüe (99 idiomas) | MIT | safetensors, múltiples runtimes | Referencia de calidad; mayor coste computacional |
+| openai/whisper-large-v3-turbo | 809 M (decoder de 4 capas) | 30 s por ventana | Multilingüe | MIT | safetensors, múltiples runtimes | Alternativa optimizada de OpenAI |
+
+La comparación se limita a los datos disponibles; no se dispone de cifras de WER comparativas entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Conversion no oficial: no es un lanzamiento de kotoba-tech. Para incidencias sobre los pesos originales, la referencia es el modelo base.
-- Sin cache KV: cada token implica recalcular toda la secuencia del decodificador, lo que penaliza la latencia en transcripciones largas y limita el uso en escenarios de streaming en tiempo real.
-- Ventana de audio de 30 segundos por inferencia: los audios mas largos requieren troceado y concatenacion externos, con el riesgo de cortes en limites de palabra.
-- Dependencia de plataforma: requiere iOS o macOS 27 o superior y el runtime Core AI con `coreai-core==1.0.0b3`, una version beta. No es ejecutable en Linux, Windows ni en GPUs NVIDIA.
-- Especializacion en japones: aunque la etiqueta declara ja y en, el modelo base esta optimizado para japones; el rendimiento real en ingles u otros idiomas no se documenta en esta ficha. No se declara soporte de traduccion, solo transcripcion.
-- Riesgo de alucinacion: los modelos de la familia Whisper tienden a generar texto plausible en fragmentos con silencio, ruido o musica. No se publican filtros ni umbrales de confianza especificos en esta conversion.
-- Sin cifras de calidad: no hay WER publicado para esta conversion, y la validacion aportada se limita a la fidelidad numerica frente a la referencia PyTorch en fp32, no a la calidad de transcripcion en produccion.
-- Validacion comunitaria nula: el repositorio registra 0 descargas y 0 likes en la fecha de consulta, por lo que no existe evidencia de uso en produccion por terceros.
-- Licencia: apache-2.0 permite uso comercial, modificacion y redistribucion, siempre que se conserven los avisos de copyright y se indique que la conversion es una obra derivada no oficial. El autor menciona una auditoria de seguridad con la herramienta model-audit-lite, documentada en `SECURITY.md`.
+- Es una conversión comunitaria no oficial; kotoba-tech no la respalda ni la mantiene.
+- Solo soporta japonés e inglés; no cubre otros idiomas de Whisper.
+- Ventana de audio limitada a 30 segundos por inferencia, con necesidad de segmentación para grabaciones largas.
+- Ausencia de caché KV: la decodificación recalcula la secuencia completa en cada paso, lo que incrementa la latencia en transcripciones extensas.
+- La precisión float16 puede introducir diferencias numéricas menores frente a fp32, aunque la validación reportada es muy alta.
+- Riesgo de alucinación inherente a los modelos Whisper en segmentos de silencio, ruido o audio de baja calidad; no se documenta mitigación específica en esta conversión.
+- Sesgos no documentados en la información disponible; al derivar de Whisper, puede heredar sesgos del corpus original.
+- Dependencia de versiones concretas: Core AI requiere iOS/macOS 27 o superior y el paquete coreai-core==1.0.0b3, lo que limita la portabilidad a entornos no Apple.
+- Licencia Apache 2.0 permite uso comercial, pero debe conservarse la atribución al modelo base y verificarse las condiciones del modelo original.
+- El repositorio tiene muy poca tracción (20 descargas, 0 likes) y fue creado en octubre de 2026, por lo que la validación por parte de la comunidad es escasa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/masahiroid/kotoba-whisper-v2.0-coreai
-- Modelo base: https://huggingface.co/kotoba-tech/kotoba-whisper-v2.0
-- Receta oficial de Apple para Whisper: https://github.com/apple/coreai-models
-- Documentacion de Core AI: https://developer.apple.com/documentation/coreai
-- Conversion previa a Core ML del mismo autor: kotoba-whisper-v2.0-coreml (referenciada en la model card, sin URL directa en la informacion disponible)
-- Conversion de embeddings citada como comparacion: https://huggingface.co/masahiroid/ruri-v3-130m-coreai
-- Conversion de reranker citada como comparacion: https://huggingface.co/masahiroid/japanese-reranker-xsmall-v2-coreai
-- Herramienta de auditoria de seguridad: https://github.com/masahirocom/model-audit-lite (los resultados se detallan en `SECURITY.md` del repositorio del modelo)
+- Modelo base original: https://huggingface.co/kotoba-tech/kotoba-whisper-v2.0
+- Repositorio de recetas oficiales de Apple para Core AI: https://github.com/apple/coreai-models
+- Documentación de Core AI de Apple: https://developer.apple.com/documentation/coreai
+- Herramienta de auditoría de seguridad model-audit-lite: https://github.com/masahiroid/model-audit-lite
+- Conversión previa a Core ML del mismo autor (referenciada en la model card): https://huggingface.co/masahiroid/kotoba-whisper-v2.0-coreml
+- Conversión relacionada ruri-v3-130m-coreai: https://huggingface.co/masahiroid/ruri-v3-130m-coreai
+- Conversión relacionada japanese-reranker-xsmall-v2-coreai: https://huggingface.co/masahiroid/japanese-reranker-xsmall-v2-coreai

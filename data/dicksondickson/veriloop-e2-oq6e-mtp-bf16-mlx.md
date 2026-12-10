@@ -2,100 +2,85 @@
 
 ## Resumen
 
-VeriLoop-E2-oQ6e-mtp-bf16-MLX es una cuantizacion de 6 bits en formato MLX del modelo VeriLoop-E2, un modelo post-entrenado de aproximadamente 27.872 millones de parametros publicado por tsinghua-sigs-robot-lab sobre la base de Qwen3.8-27B. Esta version concreta la distribuye el usuario dicksondickson y esta optimizada para ejecutar inferencia local sobre chips Apple Silicon (M3 y posteriores), con los tensores considerados criticos mantenidos en bf16.
+VeriLoop-E2-oQ6e-mtp-bf16-MLX es una cuantizacion en formato MLX del modelo VeriLoop-E2, desarrollado originalmente por el laboratorio tsinghua-sigs-robot-lab. La version aqui descrita ha sido producida por el usuario dicksondickson mediante la herramienta oMLX 0.7.1.dev1, aplicando cuantizacion oQe de 6 bits con matriz de importancia (imatrix) activada y manteniendo los tensores criticos en bf16. El resultado es un checkpoint de aproximadamente 27.870 millones de parametros (27,87B) empaquetado en safetensors, con un repositorio de 47,6 GB.
 
-El modelo base se orienta a codigo verificable, matematicas, razonamiento cientifico y resolucion de problemas agénticos de horizonte largo. Su innovacion central es VeriLoop-Governed Recurrence (VGR), cuyo principio es que la generacion y la verificacion no deben recaer sobre la misma autoridad: el modelo propone, diagnostica, revisa y busca en un bucle estructurado. Ademas, hereda soporte para decodificacion especulativa mediante multi-token prediction (MTP), de ahi el sufijo "mtp" del repositorio.
+El modelo base pertenece a la familia Qwen (etiquetado como qwen3_5/qwen3.8 en los tags del autor) y esta orientado, por el nombre del repositorio original (VeriLoop) y su procedencia (robot-lab), a tareas de verificacion iterativa y razonamiento. Esta version MLX esta disenada especificamente para ejecutarse en hardware Apple Silicon (M3 y posteriores), aprovechando la aceleracion nativa de Metal a traves del framework MLX y la herramienta oMLX.
 
-La relevancia de esta ficha esta en que se trata de un checkpoint derivado, no del modelo canonico: es una cuantizacion comunitaria publicada en MLX, con licencia MIT, sin datos propios de benchmarks ni de contexto maximo en la informacion disponible. Es util para quien quiera ejecutar un modelo de razonamiento de casi 28B en un Mac con memoria unificada sin recurrir a CUDA.
+La relevancia de esta ficha radica en que se trata de una cuantizacion de terceros, no oficial, publicada bajo licencia MIT, con un volumen de descargas muy bajo (19 descargas, 4 likes en el momento de la consulta) y sin model card detallada mas alla de las notas de cuantizacion. No se dispone de informacion sobre arquitectura interna, datos de entrenamiento ni evaluaciones de rendimiento en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen3.8-27B (con VeriLoop-Governed Recurrence en el modelo base) |
-| Parametros totales | 27.872.753.616 (~27,87B) |
+| Arquitectura | Transformer (familia Qwen, segun tags qwen3_5/qwen3.8); detalles internos no disponibles |
+| Parametros totales | 27.872.753.616 (27,87B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | oQ6e (6 bits) con imatrix; tensores importantes en bf16 |
+| Tipos de cuantizacion | oQe 6 bits con imatrix; tensores criticos en bf16 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
 | Formato de pesos | safetensors (formato MLX) |
-| Libreria | mlx |
-| Tamano del repositorio | 23,8 GB |
-| Modelo base | tsinghua-sigs-robot-lab/VeriLoop-E2 |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una cuantizacion, no un modelo entrenado desde cero. Segun la model card, se genero con oMLX 0.7.0 con imatrix habilitado y mantiene en bf16 los tensores identificados como importantes, un esquema pensado para los chips Apple M3 y posteriores. El modelo de partida, VeriLoop-E2, es un post-entrenamiento de 27B construido sobre Qwen3.8-27B y esta disenado para codigo verificable, matematicas, razonamiento cientifico y tareas agénticas de horizonte largo.
+La informacion disponible no detalla la arquitectura interna del modelo base VeriLoop-E2. Los tags del repositorio indican pertenencia a la familia Qwen (qwen3_5, qwen3.8) con 27B de parametros, lo que sugiere un transformer decoder-only denso, pero no se confirma si incorpora innovaciones como atencion lineal, mezcla de expertos o decodificacion especulativa. El sufijo "mtp" en el nombre del checkpoint podria aludir a multi-token prediction, aunque no se documenta en la model card.
 
-La innovacion declarada del modelo base es VeriLoop-Governed Recurrence (VGR), un esquema en el que las fases de propuesta, diagnostico, revision y busqueda se separan para que la verificacion no dependa del mismo mecanismo que genera la respuesta. La familia incluye ademas una escalera completa de precision en GGUF, desde BF16 hasta IQ1_M, derivada del checkpoint BF16 canonico; el nivel IQ1_M ocupa 16,79 GiB con una deriva de perplejidad de solo +0,3191% y admite decodificacion especulativa MTP. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+Respecto al entrenamiento, no se proporcionan datos sobre numero de tokens, composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La unica informacion tecnica concreta es el proceso de cuantizacion: se aplico oMLX 0.7.1.dev1 con matriz de importancia (imatrix) para preservar los pesos mas sensibles, dejando determinados tensores en bf16 para maximizar la fidelidad numerica en chips Apple M3 y posteriores. El autor indica que el 18 de octubre de 2026 se recuantizo el modelo con una version mejorada de oQe, por lo que existen copias anteriores con peor calidad.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, heredadas del modelo base Qwen3.8-27B.
-- Codigo verificable: el modelo base esta disenado explicitamente para generacion de codigo susceptible de comprobacion automatica.
-- Matematicas y razonamiento cientifico, con enfasis en pasos verificables.
-- Razonamiento agéntico de horizonte largo mediante el bucle de propuesta, diagnostico, revision y busqueda de VeriLoop-Governed Recurrence.
-- Decodificacion especulativa mediante multi-token prediction (MTP), heredada del modelo base.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponibles en la informacion proporcionada.
-- Modo "thinking" explicito: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento: capacidades inferidas del modelo base Qwen de 27B; no verificadas en la informacion disponible.
+- Codigo y matematicas: no confirmado explicitamente en la model card.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (idiomas no declarados).
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Ejecucion nativa en Apple Silicon mediante MLX y oMLX.
 
 ## Casos de uso
 
-- Auditoria de codigo en pipelines de CI/CD: el modelo base esta orientado a codigo verificable, de modo que puede generar una propuesta y, en el mismo bucle VGR, diagnosticarla y revisarla antes de devolver el resultado al sistema de integracion continua.
-- Asistencia a desarrolladores en local sobre Mac: al estar cuantizado en MLX de 6 bits, permite completar y revisar codigo sin enviar el repositorio a servicios externos, algo relevante cuando el codigo es propietario.
-- Resolucion de problemas matematicos paso a paso: el enfasis del modelo base en matematicas verificables encaja con tareas de derivacion y comprobacion donde hay que validar cada paso intermedio.
-- Agentes autonomos de varias etapas: la recurrencia gobernada del modelo base sirve para tareas que requieren proponer una accion, evaluar el resultado, corregir y reintentar (por ejemplo, tareas de busqueda y sintesis en varios saltos).
-- Razonamiento cientifico asistido: redaccion y contraste de hipotesis con estructura de verificacion, apoyandose en la separacion entre generacion y comprobacion.
-- Generacion de documentacion tecnica con autocomprobacion: el modelo puede redactar y despues auditar coherencia interna antes de entregar el texto.
-- Prototipado de evaluaciones automatizadas: util como modelo de referencia local para comparar respuestas y detectar regresiones en sistemas de razonamiento.
+- Inferencia local en Mac con Apple Silicon: el modelo esta empaquetado en MLX con cuantizacion de 6 bits, lo que permite ejecutarlo en equipos con M3 o superior sin depender de GPUs NVIDIA, usando oMLX como runtime.
+- Prototipado de asistentes conversacionales en estaciones de trabajo macOS: al ser un modelo de 27B, ofrece mayor capacidad que modelos de 7-8B para tareas de redaccion y sintesis, con un coste de memoria manejable gracias a la cuantizacion.
+- Evaluacion de modelos Qwen cuantizados para investigacion: util para comparar la degradacion de calidad entre bf16 y oQe 6 bits en tareas de razonamiento, dado que el autor mantiene tensores criticos en bf16.
+- Desarrollo de pipelines de generacion de codigo en local: si el modelo base conserva las capacidades de codigo de la familia Qwen, podria integrarse en editores o scripts de automatizacion ejecutados en macOS.
+- Pruebas de despliegue con oMLX: sirve como caso de prueba para validar la herramienta oMLX 0.7.1.dev1 y su soporte de imatrix en entornos de desarrollo.
+- Fine-tuning o destilacion sobre el checkpoint: al estar en safetensors y licencia MIT, puede servir como punto de partida para ajustes posteriores, aunque la cuantizacion limita la fidelidad respecto al original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible para este checkpoint en particular. El unico dato numerico disponible corresponde al modelo base: en su escalera GGUF, la variante IQ1_M alcanza 16,79 GiB con una deriva de perplejidad de +0,3191% respecto al BF16 canonico. No se dispone de valores de MMLU, HumanEval, GSM8K ni de otras metricas para este repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Peso de los pesos: 23,8 GB en disco; se recomienda un minimo de 32 GB de memoria unificada para cargar el modelo con margen para la cache KV.
-- Memoria recomendada: 36-48 GB de memoria unificada en Apple Silicon para trabajar con contexto amplio y sin presion de swap.
-- Chips objetivo: Apple M3 y posteriores, segun la propia model card (los tensores importantes se mantienen en bf16 por compatibilidad con estas generaciones).
-- GPU NVIDIA / AMD: no soportadas de forma nativa por MLX; seria necesario convertir los pesos a otro formato (por ejemplo GGUF) para usarlas.
-- Opciones de despliegue: oMLX (https://github.com/jundot/omlx), que es el runtime indicado por el autor; alternativamente mlx-lm de Apple. vLLM y TGI no soportan pesos MLX directamente.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Almacenamiento: reservar al menos 25-30 GB libres para el repositorio mas ficheros temporales de carga.
+- VRAM/memoria unificada estimada: el repositorio ocupa 47,6 GB en safetensors; para inferencia en MLX se requiere memoria unificada suficiente para cargar los pesos, aproximadamente 48-55 GB segun overhead del runtime.
+- GPU recomendadas: Apple Silicon M3 o posteriores (requisito explicito del autor por el uso de bf16 en tensores criticos); se recomienda un chip con al menos 64 GB de memoria unificada (M3 Max, M3 Ultra, M4 Max o superior).
+- Cabe en GPU consumer: si, en equipos Apple con memoria unificada suficiente; no esta pensado para GPUs NVIDIA consumer en este formato.
+- Opciones de despliegue: oMLX (runtime recomendado por el autor, https://github.com/jundot/omlx); MLX como framework subyacente. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este checkpoint.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato / cuantizacion | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| dicksondickson/VeriLoop-E2-oQ6e-mtp-bf16-MLX | ~27,87B | MLX, oQ6e 6 bits con bf16 en tensores clave | no disponible | MIT | Hugging Face (0 descargas, 1 like en el momento de la consulta) |
-| tsinghua-sigs-robot-lab/VeriLoop-E2 | ~27B (dato del modelo base) | BF16 y escalera GGUF hasta IQ1_M | no disponible | no disponible | Hugging Face |
-| dicksondickson/Qwen3.8-27B-Uncensored-oQ6e-bf16-mtp-MLX | no disponible | MLX, oQ6e 6 bits | no disponible | MIT (segun el repositorio) | Hugging Face |
-| dicksondickson/Swift-1.5-Qwen3.8-27b-oQ6e-bf16-mtp-MLX | no disponible | MLX, oQ6e 6 bits | no disponible | MIT (segun el repositorio) | Hugging Face |
+| VeriLoop-E2-oQ6e-mtp-bf16-MLX (este) | 27,87B | no disponible | MLX safetensors 6 bits | MIT | Hugging Face, 19 descargas |
+| VeriLoop-E2 (base, tsinghua-sigs-robot-lab) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Qwen de 27B-32B (familia oficial) | ~27-32B | no disponible | safetensors, GGUF | variable (Apache 2.0 en algunas versiones) | Hugging Face, amplia difusion |
 
-Los dos ultimos son cuantizaciones del mismo autor con el mismo esquema oQ6e y el mismo sufijo mtp, por lo que comparten formato y flujo de despliegue; no se dispone de datos comparativos de rendimiento entre ellos.
+No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Es una cuantizacion de 6 bits: introduce una perdida de precision respecto al BF16 original que no ha sido cuantificada en la informacion disponible para este checkpoint concreto.
-- Los tensores importantes se mantienen en bf16, lo que limita la compatibilidad a chips Apple M3 y posteriores; no esta pensado para generaciones anteriores de Apple Silicon.
-- No se han publicado benchmarks propios del repositorio, por lo que no es posible comparar su calidad frente al modelo base sin evaluacion propia.
-- La longitud de contexto no esta documentada en la informacion disponible, lo que impide planificar despliegues con ventanas largas.
-- El modelo base esta orientado a dominios concretos (codigo, matematicas, razonamiento cientifico); no hay evidencia disponible sobre su comportamiento en otros dominios.
-- Riesgo de alucinacion: inherente a los modelos generativos; el esquema VGR del modelo base esta disenado para mitigarlo, pero no se dispone de datos de evaluacion de este checkpoint.
-- Sesgos: no disponibles en la informacion proporcionada.
-- Idiomas: no se documenta que idiomas soporta ni con que calidad.
-- Licencia MIT: permite uso comercial y modificacion con atribucion, pero conviene verificar la licencia del modelo base (no disponible en la informacion recogida) antes de un despliegue en produccion.
-- Repositorio practicamente sin adopcion en el momento de la consulta (0 descargas, 1 like), lo que reduce la validacion comunitaria disponible.
-- Fechas de creacion y actualizacion de 2026 en los metadatos del repositorio, dato a tener en cuenta al verificar la vigencia del modelo.
+- Cuantizacion de terceros: no es una version oficial del autor original; la calidad puede diferir del modelo base en bf16.
+- Perdida de precision: la cuantizacion oQe de 6 bits, aunque preserve tensores criticos en bf16, introduce degradacion respecto al checkpoint original.
+- Dependencia de hardware: requiere Apple Silicon M3 o posterior; no es portable a GPUs NVIDIA ni a CPU convencional en este formato.
+- Informacion incompleta: no hay datos sobre contexto, idiomas, sesgos, alucinacion ni evaluaciones; no se puede garantizar su comportamiento en produccion.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; sin benchmarks no es posible cuantificarlo.
+- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte.
+- Versionado: el autor advierte que existen copias anteriores a la recuantizacion del 18 de octubre de 2026; conviene verificar la fecha de descarga.
+- Bajo nivel de adopcion: 19 descargas y 4 likes, sin comunidad que valide su calidad.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/dicksondickson/VeriLoop-E2-oQ6e-mtp-bf16-MLX
 - Modelo base: https://huggingface.co/tsinghua-sigs-robot-lab/VeriLoop-E2
-- Anuncio de VeriLoop E2 (foro de Hugging Face): https://discuss.huggingface.co/t/veriloop-e2-release-27b-post-trained-model-and-full-gguf-precision-ladder-from-bf16-to-iq1-m/180723
-- Analisis de la escalera GGUF de VeriLoop E2: https://korshunov.ai/en/article/28384-veriloop-e2-27b-post-trained-model-with-gguf-ladder-from-bf16-to-iq1-m/
-- Runtime oMLX: https://github.com/jundot/omlx
-- Cuantizacion relacionada del mismo autor: https://huggingface.co/dicksondickson/Qwen3.8-27B-Uncensored-oQ6e-bf16-mtp-MLX
-- Cuantizacion relacionada del mismo autor: https://huggingface.co/dicksondickson/Swift-1.5-Qwen3.8-27b-oQ6e-bf16-mtp-MLX
+- Herramienta oMLX: https://github.com/jundot/omlx

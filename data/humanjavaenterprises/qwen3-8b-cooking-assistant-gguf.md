@@ -2,124 +2,125 @@
 
 ## Resumen
 
-Qwen3-8B Cooking Assistant es un ajuste fino (fine-tune) no oficial del modelo Qwen3-8B de Alibaba, desarrollado por Humanjava Enterprises y especializado en asistencia culinaria. El modelo está diseñado para leer recetas que el usuario le proporciona y responder en base a ellas, con una fuerte orientación a la abstención: cuando no dispone de una receta, pide que se la faciliten en lugar de inventar detalles. Esta GGUF es la versión cuantizada del modelo completo en safetensors, orientada a su ejecución en llama.cpp, Ollama y LM Studio.
+Qwen3-8B Cooking Assistant es un ajuste fino (fine-tune) del modelo Qwen3-8B de Alibaba, desarrollado por Humanjava Enterprises y especializado en asistencia culinaria: lectura de recetas, escalado de cantidades, resolución de dudas de cocina y abstención controlada cuando no dispone de la receta. Este repositorio contiene exclusivamente los pesos cuantizados en formato GGUF, pensados para su uso con llama.cpp, Ollama y LM Studio; los pesos completos en safetensors se distribuyen en un repositorio separado.
 
-La propuesta de valor del modelo es doble. Por un lado, reduce drásticamente la invención de detalles culinarios: según la model card, en preguntas que requieren una receta no mostrada, la versión v2 inventa el 11,3% de las veces frente al 43,1% del Qwen3-8B base. Por otro, mejora la lectura de recetas aportadas, con un 93,4% de respuestas correctas frente al 85,9% del base. La versión v2 (28 de noviembre de 2026) añade además un paquete de escalado de recetas con aritmética verificada por código.
+La propuesta diferencial no es solo la especialización temática, sino la calibración frente a la alucinación: según la model card, la versión v2 inventa detalles de receta en el 11,3% de los casos cuando no se le proporciona ninguna (frente al 43,1% del Qwen3-8B base) y responde correctamente el 93,4% de las veces cuando sí se le muestra la receta (frente al 85,9% del base). El modelo tiene 8.190.735.360 parámetros, entrena y evalúa en decenas de idiomas, y se publica bajo licencia Apache-2.0.
 
-El modelo conserva la arquitectura y el tamaño del Qwen3-8B original (8.190.735.360 parámetros) y se distribuye bajo licencia Apache 2.0. Está entrenado en 26 idiomas y evaluado en 21, con soporte declarado para castellano, inglés, portugués, italiano, francés, alemán, neerlandés, ruso, chino, japonés, árabe, hindi, bengalí y otros. Es relevante ahora porque ofrece una alternativa especializada y con comportamiento controlado para aplicaciones de cocina, evitando las alucinaciones típicas de los modelos generalistas en dominios de conocimiento factual específico.
+La relevancia actual reside en su enfoque de "procedencia y abstención": el modelo está entrenado para pedir la receta en lugar de inventarla, algo poco habitual en asistentes culinarios y crítico en aplicaciones donde una cantidad errónea (sal, especias, huevos) tiene consecuencias reales. La versión v2 (28 de noviembre de 2026) añade además un paquete específico de escalado de recetas con aritmética verificada por código.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-8B) |
+| Arquitectura | Transformer decoder-only (derivada de Qwen3-8B); detalles internos de atención y capas no disponibles en la informacion proporcionada |
 | Parametros totales | 8.190.735.360 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M, Q6_K, Q8_0 (versiones GGUF publicadas); safetensors en el repo base |
-| Idiomas soportados | en, es, pt, it, fr, nl, de, ru, bn, id, fa, ja, pl, sv, vi, tl, he, ml, tr, zh, ms, th, fi, ar, ta, hi (26 idiomas de entrenamiento, 21 evaluados) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp, Ollama, LM Studio); safetensors en el modelo base |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q4_K_M, Q6_K, Q8_0 (verificados en la model card); pesos completos en safetensors en repositorio aparte |
+| Idiomas soportados | Entrenado en 26 idiomas, evaluado en 21: en, es, pt, it, fr, nl, de, ru, bn, id, fa, ja, pl, sv, vi, tl, he, ml, tr, zh, ms, th, fi, ar, ta, hi |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (este repositorio); safetensors en el repositorio de precision completa |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-8B, un transformer decoder-only de 8.190 millones de parámetros. Sobre esa base, Humanjava Enterprises aplica un pipeline de ajuste fino en dos etapas. La primera etapa parte del Qwen3-8B en bruto y combina la receta de entrenamiento de la v1 con un paquete de escalado de recetas (subida y bajada de cantidades, con aritmética verificada por código) y ejemplos emparejados. La segunda etapa es una fase de preferencias (DPO) sobre todos los pares de la v1 más pares muestreados del propio modelo en preguntas sin receta.
+El modelo parte de Qwen3-8B, un transformer decoder-only de 8.190 millones de parámetros. El ajuste fino se realizó en dos fases según la model card: primero un entrenamiento supervisado con la receta de la v1 más un paquete de escalado de recetas (subir y bajar cantidades, con aritmética verificada por código) y ejemplos emparejados; después una etapa de preferencias (DPO) sobre todos los pares de la v1 más pares muestreados del propio modelo en preguntas sin receta. La v2 se entrena desde el Qwen3-8B en crudo, no desde la v1.
 
-La innovación principal no es arquitectónica sino de comportamiento: el modelo está entrenado para abstenerse cuando no dispone de la receta y para leer la receta aportada en lugar de memorizarla. La model card reporta una prueba de memorización sobre 1.000 documentos de entrenamiento CC BY-SA, sondeados de 12.000 formas con decodificación greedy: ROUGE-L de 0,155 frente a 0,177 del Qwen3-8B base, sin coincidencias de 50 tokens y con un solapamiento máximo de 61 caracteres frente a 63 del base. El chat template incluido en los ficheros GGUF añade un system prompt por defecto cuando la petición no envía uno, identificando el modelo como Cooking Assistant de Humanjava Enterprises.
+Entre las innovaciones destacables está el sesgo explícito hacia la abstención: el modelo aprende a solicitar la receta cuando no la tiene en lugar de completar huecos con detalles plausibles. La model card reporta además una prueba de memorización sobre 1.000 documentos de entrenamiento CC BY-SA sondeados de 12.000 formas con decodificación greedy: ROUGE-L de 0,155 frente a 0,177 del base, sin coincidencias de 50 tokens y con una superposición máxima de 61 caracteres (frente a 63 del base). Los archivos GGUF incorporan una plantilla de chat que inyecta un system prompt por defecto cuando la petición no envía ninguno.
 
 ## Capacidades
 
-- Generación de texto conversacional especializada en cocina y recetas.
-- Lectura y seguimiento de recetas aportadas por el usuario (pegadas o recuperadas por la aplicación).
-- Abstención controlada: pide la receta en lugar de inventar detalles cuando no la tiene.
-- Escalado de recetas (subir y bajar cantidades) con aritmética verificada por código, incluyendo manejo sensato de recuentos impares de huevos y escalado prudente de especias y picante.
-- Respuesta a preguntas generales de cocina, aunque con rendimiento similar al modelo base en esa categoría.
-- Capacidades multilingües en 26 idiomas de entrenamiento y 21 evaluados.
-- Compatible con endpoints y con el ecosistema llama.cpp, Ollama y LM Studio.
-- No se documenta soporte explícito de tool calling, function calling, agentes, visión ni audio en la información disponible.
+- Generación de texto conversacional especializada en cocina: interpretación de recetas, pasos, ingredientes y técnicas.
+- Lectura de recetas proporcionadas por el usuario (pegadas en el prompt o recuperadas por la aplicación) con respuesta correcta el 93,4% de las veces según la evaluación del autor.
+- Escalado de recetas arriba y abajo, con manejo sensato de recuentos impares de huevos y escalado prudente de especias y picante.
+- Abstención calibrada: pide la receta en lugar de inventar detalles cuando no la tiene (11,3% de invención en la evaluación del autor).
+- Respuesta a preguntas generales de cocina, aunque en este apartado rinde al nivel del modelo base (52,4% de respuestas correctas frente a 53,7% del base).
+- Capacidades multilingües: entrenado en 26 idiomas y evaluado en 21, incluyendo español, portugués, italiano, francés, alemán, neerlandés, ruso, árabe, hindi, chino, japonés, coreano (no listado explícitamente), tailandés, vietnamita, turco, hebreo, malabar y bengalí.
+- Compatibilidad con endpoints y despliegue conversacional (tag `endpoints_compatible`, pipeline `text-generation`).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Modo thinking, visión o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de cocina en aplicación móvil o web: el modelo lee la receta que el usuario pega o que la app recupera de una base de datos y responde preguntas sobre ella, evitando inventar ingredientes o pasos que no aparecen en el texto.
-- Escalado de recetas para catering o cocina doméstica: el usuario indica cuántas raciones quiere y el modelo recalcula cantidades con aritmética verificada, manejando casos como huevos impares y ajustando especias con cautela.
-- Chatbot de atención al cliente para una web de recetas: con contexto multi-turno y abstención ante preguntas sin receta, reduce respuestas erróneas y deriva al usuario a buscar la receta cuando falta información.
-- Integración en asistentes de voz o altavoces inteligentes para cocina manos libres: el modelo responde en varios idiomas y sigue la receta mostrada sin inventar pasos, lo que es crítico en un entorno donde el usuario no puede verificar visualmente.
-- Generación de fichas y variaciones de recetas en un CMS: a partir de una receta fuente, el modelo produce versiones adaptadas (por raciones, por restricciones) manteniendo la fidelidad al original.
-- Evaluación y control de calidad de contenidos culinarios: el modelo puede usarse como verificador de que una receta generada por otro sistema no contiene detalles inventados respecto a una fuente dada.
-- Aplicaciones educativas de cocina: el modelo explica técnicas y responde dudas generales, aunque para preguntas factuales sin receta conviene complementarlo con una base de conocimiento.
+- Asistente culinario en aplicación móvil o web: el modelo lee la receta que el usuario pega o que la app recupera de una base de datos y responde dudas concretas sobre esa receta, con una tasa de acierto del 93,4% en la evaluación del autor. Es adecuado porque su diseño prioriza la fidelidad al texto proporcionado sobre la invención.
+- Escalado de recetas para catering o cocina doméstica: ajusta cantidades al alza o a la baja con aritmética verificada y trata con cautela los recuentos impares de huevos y el escalado de especias, un punto donde la v1 fallaba sistemáticamente (0 de 15 en escalado prudente de especias, frente a 7 de 15 en v2).
+- Chatbot de supermercado o de planificación de comidas: integrado vía Ollama o llama.cpp en el backend, responde preguntas sobre ingredientes y sustituciones pidiendo la receta cuando es necesario, lo que reduce respuestas erróneas en producción.
+- Despliegue en local con privacidad: al distribuirse en GGUF, puede ejecutarse en estaciones de trabajo sin conexión, útil para cocinas profesionales o entornos con datos sensibles.
+- Evaluación de sistemas RAG culinarios: el dataset de evaluación publicado (HumanjavaEnterprises/cooking-assistant-eval) y el comportamiento de abstención lo convierten en un componente útil para medir si un pipeline de recuperación de recetas entrega contexto suficiente.
+- Filtro de calidad en plataformas de recetas generadas: puede usarse para detectar cuándo una receta generada carece de información y forzar una consulta adicional en lugar de completar con datos inventados.
+- Soporte multilingüe en atención al cliente de marcas de alimentación: cubre 21 idiomas evaluados, con respuestas ancladas a la receta o al documento proporcionado.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card, panel de tres jueces abiertos (gpt-oss-120b, Seed-OSS-36B-Instruct, Mistral-Small-3.2-24B), con acuerdo de 2 de 3 y comprobación de reglas:
+Datos publicados en la model card, con panel de tres jueces abiertos externos a las familias Qwen y GLM (gpt-oss-120b, Seed-OSS-36B-Instruct y Mistral-Small-3.2-24B), exigiendo acuerdo de 2 de 3, sobre 682 preguntas:
 
-| Metrica (2 de 3 jueces) | Qwen3-8B base | v1 (reevaluado) | v2 |
+| Metrica (2 de 3 jueces) | Qwen3-8B base | v1 (reevaluada) | v2 |
 |---|---|---|---|
 | Inventa detalles sin receta mostrada (300) | 43,1% | 10,7% | 11,3% |
 | Correcto con receta mostrada (290) | 85,9% | 93,1% | 93,4% |
 | Correcto en preguntas generales (82) | 53,7% | 56,1% | 52,4% |
 
-Las diferencias v1 frente a v2 no son estadísticamente significativas (McNemar p = 0,83 / 1,0 / 0,58). Frente al base, la reducción de invención y la mejora con receta mostrada son significativas (p < 0,001); en preguntas generales v2 está a la par del base.
+Las diferencias v1 frente a v2 no son estadísticamente significativas (McNemar p = 0,83 / 1,0 / 0,58). Frente al base, la reducción de invención y la mejora con receta mostrada sí lo son (p < 0,001 en ambos casos).
 
-Prueba de escalado de recetas (40 recetas fijas, fuera de entrenamiento; jueces gpt-oss-120b, Granite-4.2-30B y OLMo-3.1-32B, mayoría):
+Prueba de escalado de recetas (40 recetas fijas fuera de entrenamiento; jueces gpt-oss-120b, Granite-4.2-30B y OLMo-3.1-32B por mayoría):
 
 | Metrica | v1 | v2 |
 |---|---|---|
 | Aritmética correcta (de 40) | 24 | 30 |
-| Recuentos impares de huevos manejados con sensatez (de 13) | 3 | 13 |
+| Huevos en cantidad impar tratados con sensatez (de 13) | 3 | 13 |
 | Especias y picante escalados con cautela (de 15) | 0 | 7 |
-| Bueno o parcialmente bueno en conjunto (de 40) | 35 | 36 |
+| Global bueno o parcialmente bueno (de 40) | 35 | 36 |
 
-La propia model card advierte que la sonda es pequeña y que las repeticiones de la misma build mueven cada columna unos ±3, por lo que las diferencias pequeñas no son concluyentes; las filas de huevos y especias sí quedan fuera de ese margen.
+El autor advierte que la sonda es pequeña y que las repeticiones del mismo build mueven cada columna en torno a ±3, por lo que las diferencias pequeñas no son concluyentes; las filas de huevos y especias quedan fuera de ese margen.
 
-Cuantizaciones (mismas 682 preguntas y panel; respuestas de precisión completa vía vLLM, cuantizadas vía llama.cpp):
+Cuantizaciones frente a precisión completa (mismas 682 preguntas y panel; precisión completa vía vLLM, cuantizados vía llama.cpp):
 
 | Metrica | Q4_K_M | Q6_K | Q8_0 |
 |---|---|---|---|
-| Inventa sin receta, 2 de 3 (precisión completa) | 14,0% (11,0%) | 12,7% (12,3%) | 11,7% (11,3%) |
-| Correcto con receta mostrada, 2 de 3 (precisión completa) | 93,8% (93,4%) | 93,8% (93,1%) | 93,4% (93,8%) |
-| Preguntas generales, 2 de 3 (precisión completa) | 47,6% (52,4%) | 53,7% (54,9%) | 53,7% (53,7%) |
-| McNemar p, cuant vs precisión completa (inventa / receta / general) | 0,11 / 1 / 0,39 | 1 / 0,5 / 1 | 1 / 1 / 1 |
+| Inventa sin receta (precisión completa entre paréntesis) | 14,0% (11,0%) | 12,7% (12,3%) | 11,7% (11,3%) |
+| Correcto con receta mostrada | 93,8% (93,4%) | 93,8% (93,1%) | 93,4% (93,8%) |
+| Preguntas generales | 47,6% (52,4%) | 53,7% (54,9%) | 53,7% (53,7%) |
 
-Ningún fichero cuantizado difiere de forma significativa de la precisión completa (p mínimo de 0,11).
+Ningún archivo cuantizado difiere de forma significativa de la precisión completa (p mínima = 0,11).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita en la información proporcionada. Como orientación general para un modelo de 8.190 millones de parámetros, las cuantizaciones Q4_K_M, Q6_K y Q8_0 ocupan aproximadamente 5, 6,5 y 8,5 GB de pesos respectivamente, más el overhead de contexto y el runtime.
-- GPU recomendadas: no disponibles en la información proporcionada. El modelo base Qwen3-8B es ejecutable en GPU de consumo; esta ficha no confirma modelos concretos.
-- Cabe en GPU de consumo: previsiblemente sí en las cuantizaciones Q4_K_M y Q6_K, aunque la información proporcionada no lo confirma con modelos concretos.
-- Opciones de despliegue: llama.cpp, Ollama (`ollama run vveerrgg/qwen3-8b-cooking-assistant`), LM Studio y vLLM (para los safetensors de precisión completa del modelo base).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita en la model card; para un modelo de 8.190 millones de parámetros, las estimaciones habituales por cuantización son aproximadamente 5 GB en Q4_K_M, 7 GB en Q6_K y 9 GB en Q8_0, más el espacio de contexto y caché KV.
+- GPU recomendadas: no especificadas por el autor. Por tamaño, una RTX 4090 (24 GB) o RTX 3090 alojan cualquier cuantización publicada con contexto amplio; GPU de datacenter como A100 o H100 no son necesarias para inferencia en estas cuantizaciones.
+- Cabe en GPU de consumo: sí, previsiblemente en tarjetas con 8 GB o más para Q4_K_M y con 12 GB o más para Q6_K/Q8_0, aunque el autor no publica requisitos oficiales.
+- Opciones de despliegue: llama.cpp, Ollama (`ollama run vveerrgg/qwen3-8b-cooking-assistant`) y LM Studio para los GGUF; vLLM y Transformers para los safetensors de precisión completa.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-8B Cooking Assistant v2 (este) | 8.190 M | no disponible | Cocina con abstención y escalado de recetas | Apache 2.0 | GGUF y safetensors |
-| Qwen3-8B base | 8.190 M | no disponible | Propósito general | Apache 2.0 | safetensors, GGUF de terceros |
-| GLM-4-9B Cooking Assistant (Humanjava) | ~9.000 M | no disponible | Cocina, mismo pipeline | Apache 2.0 | GGUF (`ollama run vveerrgg/glm-4-9b-cooking-assistant`) |
-| EuroLLM-9B Cooking Assistant (Humanjava) | ~9.000 M | no disponible | Cocina, mismo pipeline | Apache 2.0 | GGUF (`ollama run vveerrgg/eurollm-9b-cooking-assistant`) |
-| Olmo-3-7B Cooking Assistant (Humanjava) | ~7.000 M | no disponible | Cocina, mismo pipeline | Apache 2.0 | GGUF (`ollama run vveerrgg/olmo-3-7b-cooking-assistant`) |
+| Qwen3-8B Cooking Assistant v2 (este) | 8,19B | No disponible | Asistente culinario con abstención y escalado | Apache-2.0 | GGUF y safetensors en HF |
+| GLM-4-9B Cooking Assistant (Humanjava) | 9B (aprox.) | No disponible | Asistente culinario, misma familia | No disponible en la informacion proporcionada | GGUF en HF, Ollama |
+| EuroLLM-9B Cooking Assistant (Humanjava) | 9B (aprox.) | No disponible | Asistente culinario, misma familia | No disponible en la informacion proporcionada | GGUF en HF, Ollama |
+| Olmo-3-7B Cooking Assistant (Humanjava) | 7B (aprox.) | No disponible | Asistente culinario, misma familia | No disponible en la informacion proporcionada | GGUF en HF, Ollama |
+| Qwen3-8B base | 8,19B | No disponible | Modelo generalista | Apache-2.0 | HF |
 
-La model card indica que cada ficha de la familia reporta su propio panel de jueces, por lo que los resultados no son directamente comparables entre sí. No se dispone de datos de benchmarks de los modelos alternativos en la información proporcionada.
+La model card indica que cada tarjeta de la familia reporta su propio panel de jueces, por lo que los números no son directamente comparables entre sí. No se dispone de datos de benchmarks cruzados entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un fine-tune no oficial de Qwen3-8B; no está hecho ni respaldado por Alibaba Cloud ni por el equipo de Qwen.
-- No memoriza recetas: si la aplicación no le proporciona la receta, el modelo pide que se la faciliten en lugar de responder con detalle. Esto es intencionado, pero limita su uso como base de conocimiento culinario autónoma.
-- En preguntas generales de cocina sin receta, su rendimiento es similar al del Qwen3-8B base (52,4% frente a 53,7%), sin mejora significativa.
-- La sonda de escalado de recetas es pequeña (40 recetas) y la propia model card advierte que las diferencias pequeñas entre builds no son concluyentes.
-- Riesgo de alucinación residual: inventa detalles en el 11,3% de las preguntas que requieren receta no mostrada, según el panel de jueces.
-- Sesgos conocidos: no documentados en la información proporcionada.
-- Limitaciones de contexto: la longitud de contexto no está disponible en la información proporcionada.
-- Licencia Apache 2.0: permite uso comercial, pero al ser un fine-tune no oficial conviene revisar las condiciones del modelo base Qwen3-8B y las obligaciones de atribución.
-- El chat template de los GGUF añade un system prompt por defecto que identifica al modelo como Cooking Assistant de Humanjava Enterprises; si la aplicación envía su propio system prompt, este prevalece.
-- En producción, conviene complementar el modelo con una fuente de recetas fiable y validar la aritmética del escalado en los casos críticos.
+- No memoriza recetas: si no se le proporciona la receta, pide que se la den; no debe usarse como base de conocimiento culinario autónoma.
+- Tasa de invención no nula: 11,3% de detalles inventados cuando no hay receta mostrada, según la evaluación del autor con panel de jueces; en producción conviene validar las cantidades críticas.
+- En preguntas generales de cocina rinde al nivel del modelo base (52,4% frente a 53,7%), sin mejora significativa; no es un asistente generalista mejorado.
+- La sonda de escalado de recetas es pequeña (40 recetas) y el propio autor advierte que las diferencias pequeñas caen dentro del ruido de repetición (±3).
+- Sesgos conocidos: no documentados en la informacion proporcionada.
+- Limitaciones de contexto e idioma: la longitud de contexto no se especifica; aunque se entrena en 26 idiomas y se evalúa en 21, el rendimiento por idioma no se desglosa en la información disponible.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero al derivar de Qwen3-8B conviene verificar las condiciones de la licencia del modelo base y las obligaciones de atribución.
+- Es un fine-tune no oficial: no está hecho ni respaldado por Alibaba Cloud ni por el equipo de Qwen.
+- El system prompt por defecto inyectado por la plantilla de chat de los GGUF puede alterar el comportamiento esperado si la aplicación envía su propio system prompt; conviene probar ambos escenarios.
+- Los resultados de benchmarks proceden de un panel de jueces automáticos, no de evaluación humana; los números de la v1 en la tarjeta original no son comparables con los de la v2.
 
 ## Enlaces
 
-- Modelo en Hugging Face (GGUF): https://huggingface.co/HumanjavaEnterprises/Qwen3-8B-Cooking-Assistant-GGUF
-- Modelo base en precisión completa (safetensors): https://huggingface.co/HumanjavaEnterprises/Qwen3-8B-Cooking-Assistant
+- Repositorio GGUF: https://huggingface.co/HumanjavaEnterprises/Qwen3-8B-Cooking-Assistant-GGUF
+- Pesos completos en safetensors: https://huggingface.co/HumanjavaEnterprises/Qwen3-8B-Cooking-Assistant
 - Dataset de evaluación: https://huggingface.co/datasets/HumanjavaEnterprises/cooking-assistant-eval
 - GLM-4-9B Cooking Assistant: https://huggingface.co/HumanjavaEnterprises/GLM-4-9B-Cooking-Assistant-GGUF
 - EuroLLM-9B Cooking Assistant: https://huggingface.co/HumanjavaEnterprises/EuroLLM-9B-Cooking-Assistant-GGUF
 - Olmo-3-7B Cooking Assistant: https://huggingface.co/HumanjavaEnterprises/Olmo-3-7B-Cooking-Assistant-GGUF
+- Ejecución en Ollama: `ollama run vveerrgg/qwen3-8b-cooking-assistant`

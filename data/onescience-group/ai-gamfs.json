@@ -44,16 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google Übersetzer",
-      "url": "https://translate.google.com/?hl=de",
-      "snippet": "Mit diesem kostenlosen Google-Dienst lassen sich Wörter, Sätze und Webseiten sofort zwischen Deutsch und über 100 Sprachen …"
-    },
-    {
-      "title": "Google Übersetzer – dein persönlicher Übersetzer auf deinem …",
-      "url": "https://translate.google.com/intl/de/about/",
-      "snippet": "Hier erfährst du, wie du mit Google Übersetzer Text, gesprochene Sprache, Bilder, Dokumente, Websites und vieles mehr …"
-    }
-  ]
+  "sources": []
 }

@@ -46,31 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Vinted | Toute la seconde main dans une seule application",
-      "url": "https://www.vinted.fr/?msockid=1a29d53054de615f2fc3c2c455676040",
-      "snippet": "Une communauté, des milliers de marques et de styles de seconde main. Prêt à te lancer ? Découvre comment ça marche !"
-    },
-    {
-      "title": "S'inscrire et se connecter | Vinted",
-      "url": "https://www.vinted.fr/help/103-se-connecter?msockid=1a29d53054de615f2fc3c2c455676040",
-      "snippet": "Une communauté, des milliers de marques et de styles de seconde main. Prêt à te lancer ? Découvre comment ça marche !"
-    },
-    {
-      "title": "Choisir la bonne taille de colis | Vinted",
-      "url": "https://www.vinted.fr/help/51-choisir-la-bonne-taille-de-colis?msockid=1a29d53054de615f2fc3c2c455676040",
-      "snippet": "Une communauté, des milliers de marques et de styles de seconde main. Prêt à te lancer ? Découvre comment ça marche !"
-    },
-    {
-      "title": "Découvre des vêtements de seconde main - Vinted",
-      "url": "https://www.vinted.fr/catalog/32-suits-and-blazers?msockid=1a29d53054de615f2fc3c2c455676040",
-      "snippet": "Revends des costumes et blazers que tu ne portes plus sur Vinted. Trie et vends tes pièces en très bon état et gagne de l’argent …"
-    },
-    {
-      "title": "Annuler une transaction | Vinted",
-      "url": "https://www.vinted.fr/help/58-annuler-une-transaction?msockid=1a29d53054de615f2fc3c2c455676040",
-      "snippet": "Une transaction peut être annulée (soit par l'acheteur, soit par le vendeur) uniquement si l'article n'a pas encore été expédié. Pour …"
-    }
-  ]
+  "sources": []
 }

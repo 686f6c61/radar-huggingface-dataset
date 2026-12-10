@@ -46,7 +46,7 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 172,
   "trending_score": 0,
   "parameters": 9409813744,
@@ -66,6 +66,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "ScreenSpot-v2 (Full 1,272)",
+      "metric": "Grounding Accuracy",
+      "value": 94.42
+    },
+    {
+      "task": null,
+      "dataset": "ScreenSpot-Pro (Full 1,581)",
+      "metric": "Grounding Accuracy",
+      "value": 52.56
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K (Full 1,319)",
+      "metric": "Exact Match",
+      "value": 87.95
+    },
+    {
+      "task": null,
+      "dataset": "IFEval (Full 541)",
+      "metric": "Prompt-Level Strict",
+      "value": 78.19
+    },
+    {
+      "task": null,
+      "dataset": "EvalPlus HumanEval+ (Full 164)",
+      "metric": "Pass@1 (Plus)",
+      "value": 74.39
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Challenge (Full 1,172)",
+      "metric": "acc_norm",
+      "value": 93.86
+    }
+  ],
   "sources": []
 }

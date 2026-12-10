@@ -2,54 +2,53 @@
 
 ## Resumen
 
-bal-coder-7b-v1.1.0 es un modelo de lenguaje publicado por BlackAlphaLabs bajo licencia Apache 2.0. Por su identificador y por la convencion de nombres del ecosistema (sufijo "coder" y tamano "7b"), se trata de un modelo orientado a generacion y comprension de codigo con aproximadamente 7.000 millones de parametros. No obstante, la model card publicada en Hugging Face no incluye informacion tecnica sustantiva: unicamente declara la licencia, por lo que los datos de arquitectura, entrenamiento y capacidades no estan documentados por el autor.
+BAL Coder 7B v1.1.0 es un modelo de generación de texto especializado en ingeniería de software, desarrollado por BlackAlphaLabs. Se distribuye como un modelo GGUF cuantizado y autónomo, obtenido tras fusionar un adaptador QLoRA (entrenado con Unsloth) sobre el modelo base Qwen/Qwen2.5-Coder-7B-Instruct y convertir el resultado a formato GGUF. El modelo está pensado como asistente de programación full-stack y tutor educativo de ingeniería de software.
 
-El modelo acumula 0 descargas y 4 likes en el momento de la consulta, con fecha de creacion y ultima actualizacion del 7 de diciembre de 2026. Esta ausencia de traccion y de documentacion hace imposible verificar sus caracteristicas reales mas alla de lo que sugiere el nombre. Cualquier evaluacion seria requiere inspeccion directa de los pesos y de los ficheros del repositorio.
+La versión 1.1.0 amplía la base original (JavaScript, TypeScript, NestJS, MERN y Python) con soporte para PHP, C, C++, Arduino y Kotlin, además de una cobertura más amplia de Python. El modelo conserva la arquitectura del transformer decoder de Qwen2.5-Coder, con aproximadamente 7.615 millones de parámetros totales, y se ofrece en cuantizaciones Q4_K_M y Q5_K_M para despliegue local y en VPS.
 
-La relevancia de esta ficha es, por tanto, limitada y fundamentalmente descriptiva: sirve para dejar constancia de que el modelo existe, de su licencia permisiva y de la carencia casi total de informacion publica, lo que constituye en si mismo un factor de riesgo para su adopcion en produccion.
+Su relevancia radica en que empaqueta un ajuste fino orientado a tareas de desarrollo en un único artefacto GGUF listo para Ollama y llama.cpp, sin necesidad de descargar el modelo base ni cargar adaptadores PEFT en tiempo de inferencia. La licencia Apache 2.0 facilita su uso comercial, aunque el autor advierte que el alcance tecnológico declarado no garantiza el mismo nivel de especialización en todos los lenguajes y frameworks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer decoder-only, no confirmado) |
-| Parametros totales | no disponible (el identificador sugiere ~7B, no confirmado) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer decoder (derivada de Qwen2.5-Coder-7B-Instruct), modelo fusionado con adaptador QLoRA |
+| Parametros totales | 7.615.616.512 (~7,6 mil millones) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | Q4_K_M y Q5_K_M (GGUF) |
+| Idiomas soportados | Ingles (segun metadatos del modelo) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (no se listan ficheros en la informacion proporcionada) |
+| Formato de pesos | GGUF (modelo fusionado, sin adaptador LoRA separado) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no describe si se trata de un transformer denso, un modelo de mezcla de expertos o una arquitectura hibrida, ni detalla el numero de capas, dimensiones ocultas, mecanismo de atencion o funciones de activacion. El sufijo "7b" del identificador sugiere un tamano en torno a los 7.000 millones de parametros, pero no hay confirmacion oficial.
+El modelo parte de Qwen2.5-Coder-7B-Instruct, un transformer decoder denso de aproximadamente 7,6 mil millones de parámetros. Sobre esa base se entrenó un adaptador QLoRA con el framework Unsloth, orientado a tareas de ingeniería de software en varios lenguajes y frameworks. Posteriormente, el adaptador se fusionó con los pesos del modelo base y el conjunto resultante se convirtió a GGUF y se cuantizó, de modo que la distribución es un artefacto autónomo que no requiere cargar PEFT ni descargar el modelo original en inferencia.
 
-Tampoco hay datos sobre el corpus de entrenamiento: se desconoce el volumen de tokens, la composicion del dataset (proporcion de codigo frente a texto natural), si se aplicaron tecnicas de ajuste supervisado, RLHF o DPO, ni si se emplearon metodos de destilacion o decodificacion especulativa. La ausencia de esta informacion impide evaluar la calidad y la procedencia de los datos, un aspecto critico para modelos orientados a codigo por los riesgos de licencias de codigo fuente.
+La información disponible no detalla el volumen de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO adicionales sobre el ajuste supervisado. Tampoco se documentan innovaciones técnicas propias más allá de la fusión del adaptador y la conversión a GGUF. El autor indica que el alcance tecnológico declarado (JavaScript, TypeScript, NestJS, MERN, Python, PHP, C, C++, Arduino, Kotlin) describe las áreas de entrenamiento previstas y no garantiza una especialización uniforme en cada una de ellas.
 
 ## Capacidades
 
-- Generacion de texto y codigo: presumiblemente por el sufijo "coder", aunque no hay confirmacion en la model card.
-- Razonamiento y matematicas: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-
-No se puede confirmar ninguna capacidad concreta a partir de la informacion publicada.
+- Generación de código en JavaScript, TypeScript, Python, PHP, C, C++, Kotlin y sketches de Arduino.
+- Desarrollo backend con NestJS, Node.js y Express, y desarrollo full-stack con el stack MERN (MongoDB, Express, React, Node.js).
+- Explicación de código, depuración y razonamiento arquitectónico orientado a decisiones de diseño.
+- Asistencia educativa en ingeniería de software, con enfoque de tutor para el aprendizaje de lenguajes y frameworks.
+- Programación de sistemas embebidos mediante C/C++ y Arduino.
+- Conceptos de bases de datos, incluyendo MongoDB y SQL.
+- Conversación multi-turno (etiqueta conversational en los metadatos).
+- Compatibilidad con runtimes GGUF como Ollama y llama.cpp, y con endpoints compatibles según los tags.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades multimodales (visión, audio): no disponibles.
 
 ## Casos de uso
 
-Dado que no se documentan capacidades verificadas, los casos de uso que se enumeran a continuacion son hipoteticos y condicionados a una evaluacion previa del modelo por parte del equipo adoptante:
-
-- Autocompletado de codigo en IDE: si el modelo confirma su orientacion a codigo, podria integrarse en extensiones de editor para sugerencias en linea, aunque sin datos de latencia ni de contexto no es posible garantizar una experiencia fluida.
-- Generacion de tests unitarios: uso tipico de modelos coder, condicionado a que el modelo genere codigo ejecutable y correcto, algo que debe validarse con benchmarks propios.
-- Explicacion y refactorizacion de fragmentos de codigo: util en herramientas de revision, siempre que el modelo mantenga coherencia en contextos de varios cientos de lineas, extremo no confirmado.
-- Generacion de documentacion tecnica a partir de codigo fuente: requiere capacidad de comprension de lenguajes de programacion, no verificada.
-- Prototipado rapido de scripts en entornos de investigacion: la licencia Apache 2.0 facilita su uso interno y modificacion sin restricciones de atribucion complejas.
-- Fine-tuning sobre dominios especificos: al ser Apache 2.0 y presumiblemente de 7B, seria ajustable en GPUs de gama alta de consumo, aunque se desconoce el formato de pesos disponible.
-
-En todos los casos, la recomendacion es tratar el modelo como no evaluado y realizar una validacion exhaustiva antes de cualquier uso real.
+- Asistencia a desarrolladores backend con NestJS: el modelo puede generar controladores, servicios y módulos, y explicar patrones de inyección de dependencias, aprovechando su entrenamiento específico en el ecosistema TypeScript/NestJS.
+- Desarrollo full-stack MERN: sirve para generar componentes React, rutas de Express y esquemas de MongoDB dentro de un mismo flujo conversacional, lo que resulta útil en prototipado rápido de aplicaciones.
+- Tutoría educativa de programación: puede explicar conceptos de C, C++ y Kotlin paso a paso y proponer ejercicios, adecuado para entornos de formación y autoaprendizaje.
+- Depuración y revisión de código en Python y PHP: el modelo puede analizar fragmentos, señalar errores comunes y proponer correcciones, integrándose en revisiones previas a la fusión de cambios.
+- Programación de Arduino y sistemas embebidos: genera sketches y explica el uso de pines, temporizadores e interrupciones en C/C++, un nicho poco cubierto por asistentes generalistas.
+- Despliegue local en estaciones de trabajo o VPS: al distribuirse en GGUF Q4_K_M y Q5_K_M, puede ejecutarse con Ollama o llama.cpp en hardware modesto para asistencia de código sin enviar datos a servicios externos.
+- Migración y modernización de código legacy PHP: puede reescribir fragmentos hacia patrones más actuales o explicar código heredado, útil en equipos de mantenimiento.
 
 ## Benchmarks y rendimiento
 
@@ -57,35 +56,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible oficialmente. Como referencia orientativa para un modelo denso de ~7B en FP16 se necesitarian en torno a 14-16 GB, y en cuantizacion de 4 bits alrededor de 4-5 GB, pero estos valores son estimaciones genericas no confirmadas para este modelo concreto.
-- GPU recomendadas: no disponible. Por tamano, cabria esperar compatibilidad con GPUs de 24 GB (RTX 3090, RTX 4090) en cuantizacion o FP16 ajustado, y con A100/H100 para despliegues de mayor throughput, pero sin confirmacion.
-- Compatibilidad con GPU de consumo: no confirmada; dependeria del formato de pesos publicado, que no se detalla.
-- Opciones de despliegue: no disponible. No se indica soporte para vLLM, llama.cpp, Ollama, TGI ni otros motores.
-- Latencia y throughput: no disponible.
+- VRAM estimada para Q4_K_M: en torno a 4,5-5 GB de memoria para los pesos, más overhead de contexto KV cache; el repositorio completo ocupa 4,7 GB.
+- VRAM estimada para Q5_K_M: aproximadamente 5,5-6 GB para los pesos, más overhead de contexto.
+- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM para Q4_K_M con contexto moderado; RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090, A100 o H100 para mayor throughput y contextos largos.
+- Cabe en GPU de consumo: sí, en modelos con 8 GB o más de VRAM; en configuraciones de 6 GB puede requerir descarga parcial de capas a CPU.
+- Opciones de despliegue: Ollama y llama.cpp (soportados explícitamente); otros runtimes compatibles con GGUF pueden funcionar, aunque no se confirman en la model card.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa rigurosa porque se desconocen los parametros, el contexto y el rendimiento del modelo. A modo de referencia de categoria (modelos coder de ~7B con licencia permisiva), podrian considerarse alternativas como Qwen2.5-Coder-7B o DeepSeek-Coder-6.7B, pero no se dispone de datos de bal-coder-7b-v1.1.0 para comparar parametros reales, contexto, benchmarks ni disponibilidad de cuantizaciones.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| BAL Coder 7B v1.1.0 | ~7,6 mil millones | no disponible | GGUF (Q4_K_M, Q5_K_M) | Apache 2.0 | Ajuste QLoRA sobre Qwen2.5-Coder-7B-Instruct, orientado a varios lenguajes |
+| Qwen2.5-Coder-7B-Instruct | ~7,6 mil millones | no disponible en esta ficha | safetensors, GGUF (versiones oficiales) | Apache 2.0 | Modelo base; mayor disponibilidad de variantes y documentación oficial |
+| Modelos coder de ~7B de otros fabricantes | ~7 mil millones | variable | variable | variable | No se dispone de datos verificados en la información proporcionada para una comparación cuantitativa |
 
-| Modelo | Parametros | Contexto | Licencia | Datos publicos |
-|---|---|---|---|---|
-| bal-coder-7b-v1.1.0 | no disponible (~7B por el nombre) | no disponible | Apache 2.0 | minimos |
-| Alternativas coder ~7B | ~6.7-7B | variable | variable | extensos |
-
-La comparativa cuantitativa queda, por tanto, no disponible.
+La comparación de rendimiento con alternativas no puede establecerse porque no hay benchmarks publicados en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Documentacion practicamente inexistente: la model card solo declara la licencia, sin arquitectura, datos de entrenamiento ni evaluaciones.
-- Riesgo elevado de alucinacion y de codigo incorrecto: sin benchmarks ni validacion publica, no hay evidencia de correccion en generacion de codigo.
-- Sesgos desconocidos: al no documentarse el corpus de entrenamiento, no se pueden evaluar sesgos linguisticos, culturales o de otro tipo.
-- Limitaciones de contexto e idioma no disponibles: se desconoce la ventana de contexto y los idiomas soportados.
-- Riesgo de licencias de codigo fuente: los modelos entrenados con codigo pueden reproducir fragmentos con licencias incompatibles; la licencia Apache 2.0 del modelo no exime de esta responsabilidad al usuario.
-- Sin traccion ni comunidad: 0 descargas y 4 likes implican ausencia de validacion por terceros y de soporte.
-- Licencia Apache 2.0: permite uso comercial, modificacion y redistribucion con las obligaciones habituales de atribucion y aviso de cambios.
-- Para produccion: no se recomienda su adopcion sin una evaluacion interna completa de pesos, formato y comportamiento.
+- El autor advierte explícitamente que el alcance tecnológico declarado no garantiza igual especialización ni corrección en todos los lenguajes y frameworks; el rendimiento puede variar notablemente entre, por ejemplo, Kotlin y NestJS.
+- Riesgo de alucinación inherente a los modelos de lenguaje, especialmente en APIs, firmas de librerías y configuraciones de hardware específicas.
+- Idiomas: los metadatos indican únicamente inglés; el soporte de castellano no está confirmado y podría degradarse.
+- Longitud de contexto no documentada; conviene verificar el límite efectivo antes de usarlo con repositorios grandes.
+- Solo se distribuyen cuantizaciones Q4_K_M y Q5_K_M; no hay pesos en precisión completa ni otras cuantizaciones en este repositorio.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda conservar la atribución a BlackAlphaLabs y al modelo base Qwen.
+- El modelo se presenta como herramienta educativa y de asistencia; no debe usarse como única fuente de verdad en decisiones de producción sin revisión humana.
+- No se documentan evaluaciones de sesgo ni de seguridad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/BlackAlphaLabs/bal-coder-7b-v1.1.0
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/BlackAlphaLabs/bal-coder-7b-v1.1.0
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
+- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
+- Framework Unsloth: https://github.com/unslothai/unsloth
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Documentación de Transformers: https://huggingface.co/docs/transformers

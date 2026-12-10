@@ -54,32 +54,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "HUK24 zahlt nicht trotz klarer Sachlage. Klagen oder weiter abwarten?",
-      "url": "https://www.motor-talk.de/forum/huk24-zahlt-nicht-trotz-klarer-sachlage-klagen-oder-weiter-abwarten-t6318189.html",
-      "snippet": "Apr 8, 2018 · HUK24 zahlt nicht trotz klarer Sachlage. Klagen oder weiter abwarten? Hallo zusammen, ich hatte vor 3 Monate einen …"
+      "task": "doc_type held-out test (323 docs)",
+      "dataset": "mailroom held-out test",
+      "metric": "doc_type_accuracy",
+      "value": 0.9505
     },
     {
-      "title": "Schutzbrief anstelle von ADAC Plus ausreichend?",
-      "url": "https://www.motor-talk.de/forum/schutzbrief-anstelle-von-adac-plus-ausreichend-t7376043.html",
-      "snippet": "Nov 24, 2022 · Würdet ihr empfehlen ADAC Plus zu kündigen und anstelle dessen einen HUK24 Kfz Versicherung Schutzbrief …"
-    },
-    {
-      "title": "【HUK24申请问题总结】萍聚社区-德国热线-德国实用信息网汽车世界",
-      "url": "https://www.dolc.de/thread-1450105-1-1.html",
-      "snippet": "Mar 6, 2012 · 萍聚社区-德国热线-德国实用信息网HUK24申请问题总结适合新手申请。已经在车行签了购车合同，车行负责做新的tuv …"
-    },
-    {
-      "title": "HUK24 Kasko Plus - Startseite Forum Wissen Versicherung Forum",
-      "url": "https://www.motor-talk.de/forum/huk24-kasko-plus-t6861144.html",
-      "snippet": "May 15, 2020 · HUK24 Kasko Plus Liebe Talker, ich habe ein Problem mit meiner HUK Versicherung Kasko plus. Ich habe einen …"
-    },
-    {
-      "title": "Erfahrungen mit dem Rabattschutz der HUK24? - MOTOR-TALK",
-      "url": "https://www.motor-talk.de/forum/erfahrungen-mit-dem-rabattschutz-der-huk24-t5253696.html",
-      "snippet": "Mar 28, 2015 · Reicht die HUK24 die Information über den Schaden dann weiter? So macht es die Admiral Direkt, wodurch der …"
+      "task": "doc_type held-out test (323 docs)",
+      "dataset": "mailroom held-out test",
+      "metric": "subclass_accuracy_conditional",
+      "value": 0.5831
     }
-  ]
+  ],
+  "sources": []
 }

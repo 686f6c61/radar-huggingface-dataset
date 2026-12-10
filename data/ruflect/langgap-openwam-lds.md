@@ -2,49 +2,48 @@
 
 ## Resumen
 
-LangGap-OpenWAM-LDS es un checkpoint de política robótica (visuomotor policy) desarrollado por RuFlect, obtenido mediante ajuste fino del modelo base OpenWAM/OpenWAM-Alpha-Sim-LIBERO. Se trata de un modelo de la familia OpenWAM, un "world action model" construido sobre el modelo de difusión de vídeo Wan2.2-TI2V-5B, adaptado al dominio de manipulación robótica en el simulador LIBERO. El checkpoint corresponde al paso de entrenamiento 2325 y emplea una técnica propietaria denominada Linear Decodability Supervision (LDS), que añade cabezas auxiliares de supervisión de decodificabilidad lineal durante el entrenamiento (descartadas en inferencia).
+LangGap-OpenWAM-LDS es un modelo de política robótica (policy) especializado en manipulación visomotora, desarrollado por RuFlect sobre la base de OpenWAM-Alpha-Sim-LIBERO. Se trata de un ajuste fino supervisado con Linear Decodability Supervision (LDS), una técnica que busca mejorar el seguimiento de instrucciones en modelos de acción-mundo (World Action Models, WAM). El checkpoint liberado corresponde al paso de entrenamiento 2325 y es la política "all-train" empleada en la evaluación principal del benchmark del paper asociado.
 
-El modelo resuelve el problema de generar acciones motoras a partir de observaciones visuales y contexto lingüístico en entornos simulados de manipulación, con el objetivo declarado de mejorar la alineación entre representaciones internas y la tarea (el "language gap" o LangGap que da nombre al release). Es un artefacto de investigación orientado a evaluación comparativa (benchmark), no un modelo de propósito general.
+El modelo se distribuye como un directorio de checkpoint compatible con el cargador de la implementación upstream OpenWAM, con pesos en formato safetensors en BF16. El repositorio ocupa 24,8 GB e incluye 2089 tensores de arquitectura original, de los cuales 1651 han sido entrenados y 438 corresponden a componentes congelados (VAE y codificador de texto) heredados de la base LIBERO. Los cabezales auxiliares de LDS se descartan en inferencia, por lo que el modelo final opera con la arquitectura estándar de OpenWAM.
 
-La relevancia actual reside en su carácter de política "all-train" para la evaluación principal del benchmark LangGap, publicada junto con los materiales de verificación (SHA256SUMS, model-release.json) y el código de LDS. El repo ocupa 24,8 GB y conserva los 2.089 tensores de la arquitectura original en BF16, de los cuales 1.651 están entrenados y 438 corresponden al VAE y al codificador de texto congelados.
+Es relevante para investigadores en robótica y aprendizaje por imitación que necesiten reproducir resultados del paper "Beyond Linear Decodability" o experimentar con políticas que incorporan supervisión de decodificabilidad lineal. No es un modelo de lenguaje general ni un asistente conversacional: su dominio es la generación de acciones motoras a partir de observaciones visuales e instrucciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | World action model sobre difusión de vídeo Wan2.2-TI2V-5B (transformer de difusión), con cabezas auxiliares LDS en entrenamiento |
-| Parametros totales | no disponible (modelo base Wan2.2-TI2V-5B; recuento exacto no publicado) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | World Action Model (OpenWAM) derivado de Wan2.2-TI2V-5B, con cabezales auxiliares LDS descartados en inferencia |
+| Parametros totales | no disponible (arquitectura base de 5B segun Wan2.2-TI2V-5B, no confirmado en la model card) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (pesos exportados en BF16); no se documentan otras cuantizaciones |
+| Tipos de cuantizacion | no disponible (pesos liberados en BF16) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`checkpoint_step_2325.safetensors`), más `config.yaml`, tokenizer y `normalization_stats.npy` |
+| Formato de pesos | safetensors (BF16), con config.yaml, tokenizer y normalization_stats.npy |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de OpenWAM-Alpha-Sim-LIBERO, que a su vez se construye sobre Wan2.2-TI2V-5B, un modelo de difusión de vídeo texto-imagen-a-vídeo. OpenWAM lo reutiliza como "world action model": el modelo aprende a predecir dinámica visual y acciones en entornos de manipulación del simulador LIBERO. El export contiene los 2.089 tensores originales de la arquitectura: 1.651 tensores entrenados y 438 tensores sin modificar del VAE y el codificador de texto del base LIBERO fijado. Los bytes y la precisión BF16 se preservan exactamente.
+El modelo parte de OpenWAM-Alpha-Sim-LIBERO, una política de acción-mundo construida sobre el backbone de Wan2.2-TI2V-5B (modelo de difusión vídeo-texto-imagen de 5B parámetros). La arquitectura incluye 2089 tensores originales, de los cuales 438 (VAE y codificador de texto) permanecen congelados desde la base LIBERO y 1651 han sido entrenados. El ajuste fino incorpora Linear Decodability Supervision (LDS), una señal auxiliar que entrena cabezales lineales para predecir la instrucción a partir de representaciones internas, con el objetivo de mejorar el seguimiento de instrucciones. Estos cabezales se descartan en inferencia.
 
-El ajuste fino incorpora Linear Decodability Supervision (LDS), una supervisión auxiliar que fomenta que las representaciones internas sean linealmente decodificables hacia variables relevantes de la tarea. Las cabezas LDS se descartan en inferencia. Este checkpoint concreto es la política "all-train" del paso 2325, entrenada usando todas las escenas de supervisión de localización disponibles; el autor advierte explícitamente que no representa un split de entrenamiento con escenas retenidas (held-out), y que es distinto de las políticas RoboTwin-IF y de generalización con escenas retenidas. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF/DPO.
+El entrenamiento corresponde al paso 2325 y utiliza todas las escenas de supervisión de localización disponibles (no es un split de escenas retenidas). No se especifican en la información proporcionada el número de tokens, la composición exacta del dataset, ni si hubo RLHF o DPO. La liberación no incluye estado del optimizador ni cachés de entrenamiento, solo parámetros de inferencia y ficheros de verificación (SHA256SUMS, model-release.json).
 
 ## Capacidades
 
-- Generación de acciones robóticas de manipulación a partir de observaciones visuales y contexto lingüístico, en el dominio del simulador LIBERO.
-- Modelado de dinámica visual (world model) heredado de la arquitectura de difusión de vídeo Wan2.2-TI2V-5B.
-- Supervisión de decodificabilidad lineal (LDS) aplicada solo en entrenamiento; las cabezas auxiliares no forman parte de la inferencia.
-- Integración con el cargador de checkpoints de la implementación upstream de OpenWAM.
-- Capacidades multilingües: no disponibles.
-- Tool calling, function calling, agentes multi-paso, visión general o audio: no documentados; el modelo está especializado en robótica y no se presenta como modelo de lenguaje de propósito general.
+- Generación de acciones motoras para manipulación robótica a partir de observaciones visuales e instrucciones en lenguaje natural.
+- Seguimiento de instrucciones mejorado mediante supervisión LDS, orientado a tareas de manipulación en entornos simulados tipo LIBERO.
+- Operación como política de control en bucle cerrado dentro de pipelines de evaluación OpenWAM.
+- Compatibilidad con el cargador de checkpoints de la implementación upstream OpenWAM.
+- No se documentan capacidades de tool calling, agentes multi-paso, visión general, audio ni modo de razonamiento explícito.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Evaluación de referencia en el benchmark LangGap: sirve como política "all-train" contra la que se comparan las variantes RoboTwin-IF y de generalización con escenas retenidas.
-- Investigación en supervisión de representaciones: permite reproducir el efecto de LDS comparando este checkpoint con el base OpenWAM-Alpha-Sim-LIBERO sin LDS, usando las mismas escenas y pasos.
-- Manipulación simulada en LIBERO: ejecución de tareas de agarre y colocación en el simulador con el pipeline de inferencia upstream de OpenWAM.
-- Estudio del "language gap": análisis de cómo el contexto lingüístico condiciona las representaciones y las acciones generadas en tareas de instrucción.
-- Reproducibilidad de resultados: los ficheros SHA256SUMS y model-release.json permiten verificar la identidad del checkpoint y el paso evaluado en experimentos de terceros.
-- Base para ajuste fino posterior: al conservar los 2.089 tensores originales en BF16, puede reutilizarse como punto de partida para nuevas políticas en otros entornos simulados.
-- Docencia y prototipado en robótica con world models: despliegue en laboratorio con el código de OpenWAM para estudiar políticas basadas en difusión de vídeo.
+- Reproducción de benchmarks del paper: cargar el checkpoint con el loader de OpenWAM y ejecutar la evaluación principal del paper "Beyond Linear Decodability" para verificar los resultados publicados.
+- Investigación en supervisión de decodificabilidad: comparar esta política (con LDS) frente a la base sin LDS para aislar el efecto de la señal auxiliar en el seguimiento de instrucciones.
+- Manipulación robótica en simulación LIBERO: desplegar la política en tareas de manipulación simuladas para las que fue entrenada, usando las observaciones visuales y la instrucción como entrada.
+- Estudio de transferencia de instrucciones: analizar cómo varía el rendimiento al reformular instrucciones, dado el objetivo del paper de mejorar el instruction following.
+- Línea base para ajustes finos posteriores: usar el checkpoint como punto de partida para entrenar variantes con nuevos datasets o señales de supervisión.
+- Validación de pipelines de inferencia: servir como referencia para comprobar la correcta integración del loader, tokenizer y normalization_stats en despliegues propios.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +51,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el repo pesa 24,8 GB en BF16, por lo que se requiere al menos esa cantidad de memoria para cargar los pesos completos, más overhead del VAE, codificador de texto y activaciones.
-- GPU recomendadas: no documentadas por el autor; por tamaño del modelo base (Wan2.2-TI2V-5B) se sitúa en la gama de GPUs de centro de datos (A100 80 GB, H100) para carga completa en BF16.
-- GPU de consumo: no se confirma que quepa en RTX 4090 (24 GB) en BF16; requeriría cuantización no documentada para este release.
-- Opciones de despliegue: cargador de checkpoints de la implementación upstream de OpenWAM (https://github.com/OpenWAM-Official/OpenWAM); requiere descargar los assets congelados de Wan-AI/Wan2.2-TI2V-5B y configurar ambas rutas Wan en `config.yaml`. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explícita; el repositorio pesa 24,8 GB en BF16, por lo que la inferencia requiere al menos ese orden de magnitud de memoria, más overhead de activaciones y del VAE/codificador de texto.
+- GPU recomendadas: no disponible en la información proporcionada; por tamaño, se requiere una GPU de clase profesional (A100/H100) o varias consumer de gama alta.
+- ¿Cabe en consumer GPU? No disponible con certeza; 24,8 GB en BF16 excede la VRAM de la mayoría de GPUs consumer, salvo configuraciones con suficiente memoria o cuantización (no documentada).
+- Opciones de despliegue: cargador de checkpoints de OpenWAM (implementación upstream); no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LangGap-OpenWAM-LDS (este) | OpenWAM-Alpha-Sim-LIBERO / Wan2.2-TI2V-5B | no disponible | no disponible | Apache 2.0 | Hugging Face (RuFlect) |
-| OpenWAM-Alpha-Sim-LIBERO | Wan2.2-TI2V-5B | no disponible | no disponible | no disponible en la información | Hugging Face (OpenWAM) |
-| Wan2.2-TI2V-5B | — | 5B (según nombre) | no disponible | no disponible en la información | Hugging Face (Wan-AI) |
+| LangGap-OpenWAM-LDS | no disponible (base 5B) | no disponible | no disponible | Apache 2.0 | Hugging Face (21 descargas) |
+| OpenWAM-Alpha-Sim-LIBERO (base) | no disponible (base 5B) | no disponible | no disponible | no disponible | Hugging Face |
+| Wan2.2-TI2V-5B (backbone) | 5B (segun nombre) | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+No se dispone de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al entrenarse en el simulador LIBERO, el comportamiento está sesgado al dominio y a las escenas de ese simulador.
-- Riesgo de alucinación: no aplica en el sentido lingüístico, pero el modelo puede generar trayectorias o predicciones visuales no válidas fuera de la distribución de entrenamiento.
-- Limitaciones de contexto e idioma: no se documentan la longitud de contexto ni los idiomas soportados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben respetarse las licencias de los assets congelados de Wan-AI/Wan2.2-TI2V-5B descargados por separado.
-- Este checkpoint usa todas las escenas de supervisión disponibles y no constituye un split con escenas retenidas; no debe presentarse como resultado de generalización a escenas no vistas.
-- Es un artefacto de investigación para benchmark, no una política lista para producción robótica real.
-- Las cabezas LDS deben descartarse en inferencia; usarlas produciría resultados no representativos.
-- Requiere la implementación upstream de OpenWAM y la configuración manual de rutas Wan; no hay integración documentada con frameworks de serving estándar.
+- Modelo de política robótica, no un LLM general: no debe usarse para generación de texto, código o conversación.
+- Entrenado con todas las escenas de supervisión disponibles; no representa un split de escenas retenidas, por lo que su generalización a escenas no vistas no está garantizada por este release.
+- Requiere descargar por separado los assets congelados de Wan-AI/Wan2.2-TI2V-5B y configurar ambas rutas en config.yaml; sin ellos el checkpoint no es utilizable.
+- Depende de la implementación upstream OpenWAM; no hay soporte documentado para runtimes de inferencia estándar.
+- Los cabezales LDS se descartan en inferencia: el modelo final no expone la señal auxiliar.
+- Sesgos conocidos, riesgo de alucinación en el sentido lingüístico y limitaciones idiomáticas: no disponibles.
+- Licencia Apache 2.0 permite uso comercial, pero deben respetarse las licencias de los assets de Wan2.2 y de la base LIBERO.
+- Verificar integridad con SHA256SUMS y model-release.json antes de desplegar en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/RuFlect/LangGap-OpenWAM-LDS
+- Modelo en Hugging Face: https://huggingface.co/RuFlect/LangGap-OpenWAM-LDS
 - Modelo base: https://huggingface.co/OpenWAM/OpenWAM-Alpha-Sim-LIBERO
-- Assets congelados Wan2.2-TI2V-5B: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B
+- Assets congelados (Wan2.2-TI2V-5B): https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B
 - Implementación upstream OpenWAM: https://github.com/OpenWAM-Official/OpenWAM
 - Código LDS: https://github.com/RuFlect-Intelligence/Linear-Decodability-Supervision
+- Paper: https://arxiv.org/abs/2611.27401

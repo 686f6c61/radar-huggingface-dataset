@@ -2,110 +2,99 @@
 
 ## Resumen
 
-MolmoAct2 SO101 Left Arm es un checkpoint de politica robotica vision-lenguaje-accion (VLA) derivado de allenai/MolmoAct2-SO100_101 mediante ajuste fino completo (full finetune). Lo publica el usuario twanghcmut y cubre 11 tareas de manipulacion con un unico brazo robotico SO101 (lado izquierdo, 5 articulaciones mas pinza) a partir de instrucciones en lenguaje natural. El checkpoint integra en un solo modelo los 11 conjuntos de datos de la coleccion SO101_LeftArmOnly_Task, que suman 551 episodios y 253.745 fotogramas.
+MolmoAct2 SO101 Left Arm Multitask es un modelo de visión-lenguaje-acción (VLA) para robótica, desarrollado por el usuario twanghcmut sobre el modelo base allenai/MolmoAct2-SO100_101 de AllenAI. Se trata de un ajuste fino completo (full finetune) del modelo base sobre 11 tareas de manipulación con un brazo robótico SO101, unificadas en un único conjunto multitarea. El modelo resuelve el problema de controlar un brazo robótico de 5 articulaciones más pinza a partir de instrucciones en lenguaje natural e imágenes de cámara, generando trayectorias de articulaciones absolutas.
 
-Se trata de un modelo denso de 5.442.196.272 parametros (unos 5,44 mil millones), con un backbone de tipo VLM mas un experto de accion entrenado con flow matching, y un espacio de accion de 6 dimensiones (cinco articulaciones mas pinza) expresado como objetivos articulares absolutos en bloques de 30 pasos. El interes practico esta en que un solo policy cubre 11 comportamientos distintos y la instruccion de texto selecciona cual se ejecuta, lo que evita mantener 11 checkpoints separados sobre el mismo brazo.
+La relevancia de este modelo radica en que un único checkpoint cubre las 11 tareas, seleccionando el comportamiento mediante la instrucción de lenguaje, lo que simplifica el despliegue en comparación con mantener un modelo por tarea. Está implementado como política dentro del ecosistema LeRobot de Hugging Face, lo que facilita su entrenamiento y uso con flujos de trabajo estándar.
 
-Es relevante ahora porque comparte exactamente los mismos datos y presupuesto de muestras (768k) que otros dos checkpoints del mismo autor basados en pi0.5 y GR00T N1.7, lo que permite comparar arquitecturas de politica VLA sobre un mismo banco de tareas de robotica de bajo coste. No es un modelo de generacion de texto: es un modulo de control para manipulacion robotica y no se han publicado resultados de benchmarks completos en la informacion disponible.
+El modelo cuenta con aproximadamente 5.440 millones de parámetros totales (5.05B entrenables), opera a 30 fps con dos cámaras (vista superior y vista de muñeca) y genera chunks de 30 pasos de acción. El repositorio ocupa 12 GB en formato safetensors.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | VLA (vision-language-action): VLM transformer con experto de accion entrenado con flow matching; detalle exacto del backbone no disponible en la model card |
-| Parametros totales | 5.442.196.272 (aproximadamente 5,44 mil millones); 5,05 mil millones entrenables en el ajuste fino |
-| Longitud de contexto | no disponible; ventana de accion de 30 pasos (n_action_steps=30) por chunk |
-| Tipos de cuantizacion | no disponible; pesos en bfloat16, no se documentan variantes GGUF, AWQ ni GPTQ |
-| Idiomas soportados | instrucciones en ingles unicamente, y solo las 11 frases exactas de entrenamiento (no entrenado con parafrasis) |
-| Licencia | no disponible en el repositorio; es un derivado de allenai/MolmoAct2-SO100_101 y se aplican los terminos de ese modelo base |
-| Formato de pesos | safetensors (checkpoint de politica LeRobot), repositorio de 12,0 GB |
+| Arquitectura | VLA (vision-language-action) basada en MolmoAct2, política LeRobot molmoact2 |
+| Parámetros totales | 5.442.196.272 (~5.44B) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (instrucciones en inglés en el entrenamiento) |
+| Licencia | no disponible (derivado de allenai/MolmoAct2-SO100_101; aplican sus términos) |
+| Formato de pesos | safetensors |
+| Dimensión estado/acción | 6 (5 articulaciones + pinza) |
+| Cámaras | observation.images.top (360×640), observation.images.wrist (480×640) |
+| Chunk de acción | 30 pasos (n_action_steps=30) |
+| Frecuencia de control | 30 fps |
+| Tipo de acción | objetivos absolutos de articulación |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de allenai/MolmoAct2-SO100_101 y se ajusta por completo con `train_mode_vlm=fft`, dejando los embeddings congelados: 5,05 mil millones de parametros entrenables. La politica combina un backbone de vision-lenguaje (VLM) con un experto de accion que genera las trayectorias mediante flow matching, con 8 pasos de flujo por muestra y aislamiento de conocimiento (knowledge insulation) desactivado. Las entradas son dos camaras (`observation.images.top` a 360x640 y `observation.images.wrist` a 480x640), el estado articular (6 dimensiones en unidades crudas) y una instruccion de texto; la salida es un chunk de 30 acciones de 6 dimensiones en forma de objetivos articulares absolutos.
+El modelo es un ajuste fino completo del VLM-acción MolmoAct2-SO100_101 de AllenAI, implementado como política `molmoact2` dentro de LeRobot. La arquitectura combina un modelo de visión-lenguaje con un experto de acción que genera chunks de 30 pasos de objetivos absolutos de articulación. El estado y la acción se normalizan mediante cuantiles q01/q99 propios del dataset, almacenados en los ficheros de pre/post-procesado; no se usan joint_signs ni joint_offsets.
 
-El entrenamiento se realizo sobre los 11 datasets de la coleccion SO101_LeftArmOnly_Task fusionados en un unico conjunto multitarea: 551 episodios y 253.745 fotogramas, con 24.000 pasos, batch de 32 y un presupuesto de 768k muestras (3,0 epocas). Se uso AdamW (0.9, 0.95) con weight decay 0, learning rate coseno con 200 pasos de calentamiento, pico de 1e-5 para el VLM y 5e-5 para el experto de accion, decaimiento hasta 1e-6 y recorte de gradiente por grupo de 1.0. La aumentacion se limito a RandomRotation de mas-menos 5 grados y ColorJitter, descartando RandomResizedCrop cuadrado porque los fotogramas son 16:9 y 4:3. Se entreno en bfloat16 con gradient checkpointing y `torch.compile` sobre una sola H100 de 80 GB, con un pico de 55,6 GB y 24,3 horas a 3,6 s por paso. La normalizacion usa los cuantiles q01/q99 propios de este conjunto de datos (estado, accion y pinza); no se emplean `joint_signs` ni `joint_offsets`.
+El entrenamiento se realizó con el trainer upstream de LeRobot (commit b6ec0060 del 10 de septiembre de 2026), con full finetune (train_mode_vlm=fft) y embeddings congelados, sumando 5.05B parámetros entrenables. Se ejecutaron 24.000 pasos con batch size 32 (768k muestras, equivalentes a 3.0 épocas) sobre 551 episodios y 253.745 fotogramas. Se usó AdamW con LR coseno (200 warmup, pico 1e-5 para el VLM y 5e-5 para el experto de acción, decaimiento a 1e-6), flow matching con 8 pasos de flujo por muestra y knowledge insulation desactivado. El mismo presupuesto de datos y muestras se empleó en los modelos hermanos pi05 y gr00t-n1d7 del mismo autor.
 
 ## Capacidades
 
-- Manipulacion robotica multitarea con un unico brazo SO101 izquierdo (5 articulaciones mas pinza) a 30 fps.
-- Seleccion de comportamiento por instruccion de lenguaje: un solo checkpoint cubre las 11 tareas y el texto determina cual se ejecuta.
-- Tareas de pick and place: coger el cubo rojo o azul y depositarlo en la olla de acero, o dejarlo junto a otro cubo.
-- Tareas de apilado: apilar el cubo amarillo sobre el naranja, apilar bloques naranjas y ordenar cubos por altura.
-- Manipulacion con recipientes: sacar cubos de la olla, meter el cubo rojo en un cubo hueco naranja y colocarlo despues en el tablero.
-- Razonamiento visual sencillo guiado: tarea de equilibrio en la que debe elegir el cubo que iguala el numero de cubos rojos y azules en el tablero y colocarlo en la esquina vacia.
-- Control de pinza con cierre de tapa (tarea de la banana con cierre de la olla).
-- Generacion de trayectorias en forma de chunk de 30 acciones absolutas, reutilizables paso a paso mediante `policy.select_action`.
-- No soporta tool calling, function calling, agentes multi-paso ni generacion de texto: es exclusivamente una politica de control motor.
+- Control robótico de un brazo SO101 (izquierdo) de 5 articulaciones más pinza mediante instrucciones en lenguaje natural.
+- Ejecución de 11 tareas de manipulación distintas con un único checkpoint, seleccionadas por la instrucción textual exacta.
+- Percepción visual dual: cámara superior (overhead) y cámara de muñeca (wrist).
+- Generación de chunks de acción de 30 pasos de objetivos absolutos de articulación a 30 fps.
+- Tareas de pick-and-place: recoger cubos (rojo, azul, amarillo, naranja) y colocarlos en una olla de acero.
+- Tareas de apilamiento: apilar cubo amarillo sobre naranja, bloques naranjas, cubos rojos o azules.
+- Tareas de razonamiento espacial simple: equilibrar cubos rojos y azules en una tabla de madera, ordenar cubos azules de menor a mayor.
+- Tareas de manipulación compuesta: introducir un cubo en un cubo hueco naranja y recolocarlo, cerrar la tapa de la olla.
+- No soporta tool calling ni function calling en el sentido de LLM; la interfaz es la política de acción.
+- No se documentan capacidades multilingües; las instrucciones de entrenamiento están en inglés y el modelo no ha sido entrenado con paráfrasis.
 
 ## Casos de uso
 
-- Pick and place industrial de piezas pequenas: el modelo recibe imagenes cenital y de muneca y devuelve objetivos articulares absolutos, por lo que puede integrarse en una celda con brazo SO101 para mover cubos o piezas de una posicion a otra a 30 Hz.
-- Clasificacion y ordenacion por atributos: la tarea 10 ordena cubos azules de menor a mayor altura, lo que sirve como base para lineas de clasificacion donde el criterio venga dado por la instruccion de texto.
-- Apilado y paletizado ligero: las tareas 6 y 7 apilan cubos y bloques, utiles para validar estrategias de apilado estable con un solo brazo antes de escalar a configuraciones multi-brazo.
-- Manipulacion dentro de contenedores: las tareas 0 a 5 requieren insertar y extraer objetos de una olla de acero, un caso representativo de carga y descarga de bandejas o cajas en logistica de piezas.
-- Investigacion en aprendizaje por imitacion: al compartir datos y presupuesto de muestras (768k) con los checkpoints de pi0.5 y GR00T N1.7 del mismo autor, sirve como banco de comparacion reproducible entre arquitecturas VLA.
-- Prototipado de politicas con instrucciones en lenguaje: permite demostrar el control de 11 comportamientos distintos cambiando solo la frase de entrada, sin reentrenar ni recargar pesos.
-- Manipulacion guiada por razonamiento visual elemental: la tarea 8 exige contar cubos rojos y azules en el tablero y elegir el que equilibra la cuenta, util para estudiar hasta donde llega el componente VLM en tareas de decision.
-- Validacion de hardware y calibracion: al usar objetivos articulares absolutos y normalizacion por cuantiles del propio conjunto, el checkpoint sirve para verificar que la cadena de preprocesado de LeRobot (q01/q99, resoluciones de camara y unidades articulares) esta correctamente configurada.
+- Automatización de pick-and-place en laboratorio: el modelo recoge cubos de colores y los deposita en una olla de acero siguiendo la instrucción exacta, adecuado para prototipos de manipulación con el brazo SO101 en entornos controlados.
+- Apilamiento de objetos: permite apilar cubos y bloques (amarillo sobre naranja, bloques naranjas) usando la cámara superior y de muñeca para localizar y alinear las piezas, útil en tareas de ensamblaje simple.
+- Clasificación y ordenación por tamaño: la tarea de ordenar cubos azules de menor a mayor demuestra capacidad de razonamiento visual sobre atributos de los objetos, aplicable a líneas de selección.
+- Manipulación de contenedores: introducir un cubo en un cubo hueco y recolocarlo, o cerrar la tapa de una olla, sirve para validar habilidades de manipulación compuesta en investigación robótica.
+- Razonamiento espacial con restricciones: la tarea de equilibrar el número de cubos rojos y azules en una tabla de madera es útil para estudiar planificación guiada por instrucciones en entornos de benchmark.
+- Base para ajuste fino en nuevas tareas: al ser un full finetune sobre MolmoAct2-SO100_101 integrado en LeRobot, puede servir como punto de partida para entrenar variantes con `lerobot-train --policy.type=molmoact2` en otros conjuntos de datos.
+- Evaluación comparativa de políticas VLA: al compartir datos y presupuesto de muestras con las variantes pi05 y gr00t-n1d7 del mismo autor, permite comparar el rendimiento de distintas arquitecturas en las mismas 11 tareas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks completos en la informacion disponible. La model card incluye una tabla de evaluacion en lazo abierto (MAE a horizonte 16 comparada con pi0.5 y GR00T N1.7, 400 fotogramas por trayectoria), pero el contenido disponible esta truncado y no permite extraer cifras utilizables.
-
-El unico dato cuantitativo completo es la evolucion de la perdida de entrenamiento (flow matching), que si se reproduce:
-
-| Paso | Perdida |
-|---|---|
-| 2.000 | 0,019 |
-| 4.000 | 0,015 |
-| 8.000 | 0,009 |
-| 12.000 | 0,007 |
-| 16.000 | 0,005 |
-| 20.000 | 0,004 |
-| 24.000 | 0,004 |
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en bfloat16 ocupan aproximadamente 10,9 GB (5,44 mil millones de parametros). Con el preprocesado de dos camaras (360x640 y 480x640) y el calculo del chunk de 30 acciones, una estimacion prudente es de 12 a 18 GB en bfloat16.
-- GPU recomendadas para entrenamiento: una H100 de 80 GB fue suficiente para el ajuste fino completo, con un pico medido de 55,6 GB. Un ajuste fino completo similar requeriria al menos una A100 de 80 GB.
-- Cabe en GPU de consumo: si, en tarjetas de 24 GB como RTX 4090 o RTX 3090 en bfloat16 para inferencia. En tarjetas de 16 GB el margen es ajustado y probablemente exija reducir resolucion de imagen o precision.
-- Opciones de despliegue: la via documentada es LeRobot en Python, cargando `MolmoAct2Policy.from_pretrained` junto con `make_pre_post_processors` de `lerobot.policies.factory`. No se documentan soportes para llama.cpp, Ollama, TGI ni vLLM, que no aplican a un checkpoint de politica de accion.
-- Aceleracion: la model card indica que el entrenamiento uso `torch.compile`; no hay datos publicados de latencia ni de throughput de inferencia.
-- Restriccion temporal relevante: el chunk de 30 acciones se ejecuta a 30 fps, es decir, 1 segundo de movimiento por inferencia; para un control fluido conviene que la inferencia completa quede por debajo de ese segundo o bien solapar chunks mediante la cola de acciones.
-- El repositorio ocupa 12,0 GB, por lo que hay que prever ese espacio en disco ademas de la VRAM.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; con 5.44B parámetros en safetensors (12 GB de repositorio), la inferencia en precisión completa requiere aproximadamente 11 GB solo para pesos, más memoria para activaciones y las dos cámaras de entrada.
+- GPU recomendadas: no disponible; por tamaño, una GPU con al menos 16-24 GB de VRAM sería necesaria para precisión completa, y una A100 o H100 para entrenamiento o inferencia con mayor margen.
+- ¿Cabe en GPU de consumo? No confirmado; probablemente en GPUs de 24 GB (RTX 3090/4090) en precisión reducida, pero no hay datos oficiales.
+- Opciones de despliegue: LeRobot (librería `lerobot`, política `MolmoAct2Policy`), con `from_pretrained` y `make_pre_post_processors`. No se documentan vLLM, llama.cpp, Ollama ni TGI para este modelo.
+- Latencia y throughput: no disponibles; el control opera a 30 fps con chunks de 30 pasos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Datos / presupuesto | Entrada | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tareas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| twanghcmut/molmoact2-so101-left-arm-multitask | 5.442.196.272 | 11 tareas, 551 episodios, 253.745 fotogramas, 768k muestras | 2 camaras + estado 6D + texto | derivada de allenai/MolmoAct2-SO100_101 | publico en Hugging Face, 0 descargas |
-| twanghcmut/pi05-so101-left-arm-multitask | no disponible | mismos datos y mismo presupuesto de 768k muestras | no disponible | no disponible | publico en Hugging Face |
-| twanghcmut/gr00t-n1d7-so101-left-arm-multitask | no disponible | mismos datos y mismo presupuesto de 768k muestras | no disponible | no disponible | publico en Hugging Face |
-| allenai/MolmoAct2-SO100_101 | no disponible | mezcla de preentrenamiento SO100/101; calibracion distinta | no disponible | terminos del modelo base | publico en Hugging Face |
+| twanghcmut/molmoact2-so101-left-arm-multitask | ~5.44B | no disponible | 11 tareas SO101 | no disponible (derivado de AllenAI) | Hugging Face, LeRobot |
+| twanghcmut/pi05-so101-left-arm-multitask | no disponible | no disponible | 11 tareas SO101 | no disponible | Hugging Face, LeRobot |
+| twanghcmut/gr00t-n1d7-so101-left-arm-multitask | no disponible | no disponible | 11 tareas SO101 | no disponible | Hugging Face, LeRobot |
+| allenai/MolmoAct2-SO100_101 | ~5.44B (base) | no disponible | pretraining SO100/101 | no disponible | Hugging Face |
 
-La comparacion directa de rendimiento entre los tres checkpoints hermanos no puede hacerse con los datos disponibles: la tabla de evaluacion en lazo abierto esta truncada.
+Los tres modelos del mismo autor comparten datos y presupuesto de muestras (768k), lo que permite una comparación controlada de arquitecturas; no se dispone de métricas de rendimiento publicadas para ninguno de ellos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo no ha sido entrenado con parafrasis. Solo responde a las 11 instrucciones exactas de la model card, incluida la puntuacion final, que ademas es inconsistente entre tareas (algunas acaban en punto y otras no).
-- Los resultados dependen criticamente de la cadena de normalizacion: hay que usar los cuantiles q01/q99 propios de este conjunto de datos, guardados en los ficheros de pre y posprocesado. La calibracion de este conjunto difiere de la mezcla de preentrenamiento SO100/101 del modelo base (por ejemplo, la media de `shoulder_lift` es -25,6), y ese desajuste solo queda absorbido por la normalizacion por cuantiles.
-- No se usan `joint_signs` ni `joint_offsets`, y las transformaciones del port de LeRobot se aplican solo al estado, no a los objetivos de accion de entrenamiento: replicar el setup fuera de LeRobot puede introducir errores sistematicos.
-- Datos de entrenamiento muy reducidos: 50 episodios por tarea (51 en una), lo que favorece el sobreajuste a la escena concreta, a los colores de los cubos y al utillaje especifico (olla de acero, tablero de madera, cubo hueco naranja).
-- El modelo solo controla un brazo SO101 izquierdo con 5 articulaciones mas pinza. No hay soporte para configuraciones bimanuales, otras morfologias ni espacio de accion en velocidad o par.
-- Entrada multimodal fija: dos camaras con resoluciones concretas (360x640 cenital y 480x640 de muneca). Cambiar numero, posicion o resolucion de camaras degrada el comportamiento y no esta soportado por los datos.
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes, y por tanto no tiene sentido hablar de alucinacion textual. Su modo de fallo es el error acumulado de control, la perdida de agarre o la colision, sin ninguna capa de seguridad ni planificacion consciente del entorno.
-- Ausencia de datos de licencia en el repositorio. Al ser un derivado de allenai/MolmoAct2-SO100_101, hay que revisar y respetar los terminos de ese modelo base antes de cualquier uso comercial; la model card remite explicitamente a ellos.
-- No hay benchmarks completos publicados ni datos de latencia, throughput o tasa de exito en el robot real, por lo que no se puede estimar fiabilidad en produccion con la informacion disponible.
-- El repositorio no tiene descargas ni valoraciones, y las fechas de creacion y actualizacion son del 12 de octubre de 2026, con dos minutos de diferencia entre ambas: no hay historial de mantenimiento ni validacion por terceros.
-- Los resultados de la busqueda web realizada no aportan ninguna fuente tecnica relevante sobre este modelo; el material encontrado es contenido no relacionado y no se ha utilizado.
+- El modelo solo responde a las instrucciones exactas de las 11 tareas, incluida la puntuación final; no ha sido entrenado con paráfrasis, por lo que variaciones en el texto pueden degradar el comportamiento.
+- Está especializado en un único robot (SO101 izquierdo) y una configuración de cámaras concreta; no es transferible directamente a otros brazos o montajes sin reentrenamiento.
+- La normalización depende de las estadísticas q01/q99 del dataset de entrenamiento; el despliegue debe usar los ficheros de pre/post-procesado del repositorio.
+- Riesgo de alucinación y errores de manipulación en escenarios fuera de la distribución de entrenamiento (objetos, iluminación o posiciones distintas).
+- Sesgos conocidos: no documentados; al entrenarse con 551 episodios de un único operador y entorno, puede heredar sesgos de esa configuración.
+- Licencia no disponible explícitamente; al ser derivado de allenai/MolmoAct2-SO100_101, aplican los términos del modelo base, que deben verificarse antes de uso comercial.
+- Idiomas: las instrucciones están en inglés; no se documenta soporte multilingüe.
+- El modelo está pensado para investigación y prototipado; no se documentan garantías de seguridad para operación en entornos reales con personas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/twanghcmut/molmoact2-so101-left-arm-multitask
 - Modelo base: https://huggingface.co/allenai/MolmoAct2-SO100_101
-- Checkpoint hermano basado en pi0.5: https://huggingface.co/twanghcmut/pi05-so101-left-arm-multitask
-- Checkpoint hermano basado en GR00T N1.7: https://huggingface.co/twanghcmut/gr00t-n1d7-so101-left-arm-multitask
-- Coleccion de datasets SO101_LeftArmOnly_Task: https://huggingface.co/collections/hungho77/so101-leftarmonly-task
-- Repositorio LeRobot: https://github.com/huggingface/lerobot
-- No se han encontrado papers, blogs, demos ni repositorios adicionales en la busqueda web realizada.
+- Repositorio oficial de MolmoAct2: https://github.com/allenai/molmoact2
+- LeRobot: https://github.com/huggingface/lerobot
+- Colección de datasets SO101 LeftArmOnly Task: https://huggingface.co/collections/hungho77/so101-leftarmonly-task
+- Modelo hermano pi05: https://huggingface.co/twanghcmut/pi05-so101-left-arm-multitask
+- Modelo hermano gr00t-n1d7: https://huggingface.co/twanghcmut/gr00t-n1d7-so101-left-arm-multitask

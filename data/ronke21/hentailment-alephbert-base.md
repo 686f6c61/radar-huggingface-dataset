@@ -2,54 +2,54 @@
 
 ## Resumen
 
-HEntailment-alephbert-base es un modelo de clasificación de texto para inferencia de lenguaje natural (NLI) en hebreo, desarrollado por Ron Keinan (usuario `ronke21`) y publicado en Hugging Face. Se trata de un fine-tuning completo de AlephBERT-base, el modelo BERT base preentrenado en hebreo por el laboratorio ONLP de la Universidad de Tel Aviv, adaptado para resolver la tarea de NLI de tres clases: implicación (entailment), contradicción (contradiction) y neutralidad (neutral).
+HEntailment-alephbert-base es un modelo de clasificación de texto en hebreo para inferencia de lenguaje natural (NLI) de tres clases: implicación (entailment), contradicción y neutral. Lo desarrolla Ron Keinan (usuario ronke21) como parte de un trabajo de investigación con Reut Tsarfaty, presentado en EACL 2027 bajo el título "Lost in Translation, Found in Other Benchmarks: Cross-Task Transfer for Natural Language Inference". El modelo es un fine-tuning completo de onlplab/alephbert-base, un encoder BERT preentrenado específicamente para hebreo.
 
-El modelo se entrena sobre el corpus HEntailment, un conjunto de 15.000 pares equilibrados entre clases que agrega cinco fuentes distintas de datos en hebreo. El checkpoint publicado corresponde a la semilla 42 de un estudio más amplio presentado en el artículo "Lost in Translation, Found in Other Benchmarks: Cross-Task Transfer for Natural Language Inference" (Keinan y Tsarfaty, EACL 2027), que analiza la transferencia cruzada entre tareas de NLI en hebreo.
+El problema que aborda es la evaluación de NLI en hebreo, un idioma con recursos limitados en comparación con el inglés. El modelo se entrena sobre HEntailment, un conjunto que agrega cinco fuentes de datos y equilibra las clases, con 15.000 filas en total. La relevancia actual radica en que proporciona un punto de referencia reproducible para NLI en hebreo y permite analizar cómo se transfieren las capacidades de NLI entre tareas y dominios, incluyendo el rendimiento en conjuntos traducidos automáticamente.
 
-Su relevancia radica en que cubre una laguna importante: la escasez de modelos NLI específicos para hebreo con evaluación rigurosa en múltiples dominios. Con 125,9 millones de parámetros y una licencia Apache 2.0, es un modelo ligero, desplegable en hardware modesto y utilizable como componente en pipelines de verificación factual, filtrado semántico o detección de contradicciones en textos hebreos.
+Arquitectónicamente es un transformer encoder tipo BERT con 125.978.883 parámetros (aproximadamente 126 millones), una cabeza de clasificación de tres etiquetas y una longitud de contexto heredada del modelo base. El repositorio ocupa 0,5 GB y los pesos están en formato safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (BERT base), con cabeza de clasificación de 3 clases |
+| Arquitectura | Transformer encoder tipo BERT (alephbert-base) con cabeza de clasificación de secuencia |
 | Parametros totales | 125.978.883 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada de AlephBERT-base; típicamente 512 tokens, no confirmado en la información proporcionada) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | hebreo (he) |
-| Licencia | Apache 2.0 (se aplica también la licencia del modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada de onlplab/alephbert-base; no especificada en la informacion proporcionada) |
+| Tipos de cuantizacion | No disponible (pesos safetensors en fp32/fp16 según el checkpoint; no se documentan variantes GGUF ni cuantizaciones) |
+| Idiomas soportados | Hebreo (he) |
+| Licencia | Apache 2.0 (aplica también la licencia del modelo base) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `onlplab/alephbert-base`, un BERT base preentrenado específicamente en hebreo, y se somete a un fine-tuning completo con una cabeza de clasificación para tres etiquetas (0 = entailment, 1 = contradiction, 2 = neutral). La entrada es un par de oraciones (premisa, hipótesis) codificado como sentence pair.
+El modelo parte de onlplab/alephbert-base, un encoder BERT entrenado para hebreo, y se somete a un fine-tuning completo con una cabeza de clasificación para tres etiquetas. La entrada es un par (premisa, hipótesis) codificado como par de frases, y la salida es una de tres clases: 0 implicación, 1 contradicción, 2 neutral. No se trata de un modelo generativo ni de un modelo MoE; es un clasificador discriminativo.
 
-El entrenamiento utiliza el dataset `ronke21/HEntailment` con las cinco fuentes agrupadas y equilibradas entre clases (15.000 filas en total). Los hiperparámetros reportados son: learning rate 2e-5, batch size 32, hasta 20 épocas, selección del mejor checkpoint por macro-F1 en el conjunto de desarrollo y semilla 42. No se menciona en la información disponible el uso de RLHF, DPO ni técnicas de decodificación especulativa; es un fine-tuning supervisado estándar de clasificación.
+El entrenamiento se realizó sobre el conjunto HEntailment, que agrega las cinco fuentes y equilibra las clases, con 15.000 filas. Los hiperparámetros documentados son: learning rate 2e-5, batch size 32, hasta 20 épocas, selección del mejor checkpoint por macro-F1 en desarrollo y semilla 42. No se documentan técnicas de RLHF, DPO ni innovaciones arquitectónicas adicionales; el interés técnico está en el protocolo de evaluación y en el análisis de transferencia entre tareas del paper asociado.
 
 ## Capacidades
 
-- Clasificación de pares de oraciones en hebreo en tres categorías: implicación, contradicción y neutralidad.
-- Detección de contradicciones entre afirmaciones, útil para verificación factual.
-- Evaluación de relación semántica entre textos (paráfrasis, resumen frente a fuente, pregunta frente a respuesta).
-- Procesamiento de texto exclusivamente en hebreo.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un clasificador encoder, no un modelo generativo.
-- No dispone de modo thinking, visión ni audio.
-- Capacidad multilingüe limitada al hebreo (el modelo base AlephBERT está entrenado en hebreo).
+- Clasificación de pares de frases en hebreo en tres clases de NLI: implicación, contradicción y neutral.
+- Detección de relación semántica entre premisa e hipótesis, útil para verificación de afirmaciones y consistencia textual.
+- Evaluación de transferencia entre tareas: el paper analiza el rendimiento en conjuntos traducidos y en dominios distintos.
+- No soporta generación de texto, tool calling, function calling ni razonamiento multi-paso.
+- No dispone de modo thinking ni de capacidades de visión o audio.
+- Capacidad multilingüe limitada al hebreo; no se documenta soporte para otros idiomas.
+- No es un modelo de agentes ni de conversación multi-turno.
 
 ## Casos de uso
 
-- Verificación factual en hebreo: dado un par (afirmación, evidencia recuperada), el modelo clasifica si la evidencia implica, contradice o es neutral respecto a la afirmación, integrándose en pipelines RAG para descartar respuestas no respaldadas.
-- Filtrado de alucinaciones en asistentes conversacionales en hebreo: comparar la respuesta generada con el contexto de origen y marcar como contradictorias aquellas que no se sostienen, antes de mostrarlas al usuario.
-- Evaluación de resúmenes automáticos: usar la fuente original como premisa y cada frase del resumen como hipótesis para detectar frases no soportadas o contradictorias (consistencia factual).
-- Deduplicación semántica y detección de paráfrasis: clasificar pares de titulares o frases como implicación para agrupar noticias o entradas duplicadas en hebreo.
-- Moderación de contenido y control de calidad de traducciones: comprobar si una traducción al hebreo mantiene la relación semántica con el original, marcando pares contradictorios como posibles errores.
-- Enrutamiento de consultas en sistemas de atención al cliente: clasificar si la pregunta del usuario está cubierta por una respuesta de la base de conocimiento (entailment) o la contradice, derivando a un humano cuando corresponde.
-- Anotación asistida y curación de datasets NLI en hebreo: pre-etiquetar pares para revisión humana, aprovechando su rendimiento alto en dominios como HeQ (macro-F1 0,911).
+- Verificación de afirmaciones en hebreo: dado un texto fuente (premisa) y una afirmación (hipótesis), el modelo clasifica si la afirmación se sigue del texto, lo contradice o es neutral. Adecuado por su entrenamiento específico en NLI hebreo.
+- Detección de contradicciones en documentación: comparar pares de frases extraídas de contratos, informes o artículos para señalar inconsistencias semánticas.
+- Filtrado de pares de paráfrasis y no paráfrasis: usar la clase de implicación como señal para deduplicar o agrupar contenidos en hebreo.
+- Evaluación de sistemas de resumen: comparar resúmenes generados con el texto original mediante pares (resumen, frase fuente) y medir implicación, en línea con los conjuntos HeSum y HebSummaries del benchmark.
+- Análisis de consistencia en bases de conocimiento: validar si una tripleta o frase derivada se sostiene respecto a una fuente textual en hebreo.
+- Investigación en NLI y evaluación de modelos: servir como referencia reproducible (semilla 42) para comparar configuraciones y estudiar transferencia entre dominios, incluidos conjuntos traducidos.
+- Moderación de contenido basada en relación semántica: clasificar si una respuesta contradice una política o fuente oficial en hebreo.
 
 ## Benchmarks y rendimiento
 
-Resultados de macro-F1 en test reportados en la model card. La columna "este modelo" corresponde al checkpoint con semilla 42; la columna "paper" es la media ± desviación estándar sobre las semillas 42/43/44 de la misma configuración.
+Resultados de macro-F1 en test según la model card. La columna "este modelo" corresponde al checkpoint con semilla 42; la columna "paper" es la media ± desviación estándar sobre las semillas 42/43/44.
 
 | Conjunto de test | Este modelo (semilla 42) | Paper (media ± SD) |
 |---|---:|---:|
@@ -61,41 +61,40 @@ Resultados de macro-F1 en test reportados en la model card. La columna "este mod
 | HebNLI (traducido) | 0,341 | 0,356 ± 0,006 |
 | LCHAIM (traducido) | 0,302 | 0,328 ± 0,015 |
 
-No se han publicado en la información disponible resultados de benchmarks comparativos con otros modelos NLI en hebreo (MMLU, HumanEval, GSM8K u otros no aplican a este tipo de modelo).
+No se han publicado en la información disponible resultados de benchmarks generales como MMLU, HumanEval o GSM8K, que no aplican a este tipo de modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,5 GB (125,9 M de parámetros × 4 bytes); en fp16 alrededor de 0,25 GB. Cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU para cargas moderadas. Cualquier GPU consumer (GTX 1060 6 GB, RTX 3060, RTX 4090) es más que suficiente.
-- Despliegue: compatible con Hugging Face Transformers (`AutoModelForSequenceClassification`), y desplegable con Text Generation Inference no aplica (es encoder); opciones habituales son `transformers` con `pipeline("text-classification")`, ONNX Runtime, TorchScript o servicios de inferencia para encoders (p. ej. TEI de Hugging Face).
-- Latencia y throughput: no disponibles en la información proporcionada. Por su tamaño, se espera un throughput alto en GPU y adecuado en CPU, pero no se aportan cifras medidas.
+- VRAM estimada para inferencia: aproximadamente 0,5 GB en fp32 para los 126 millones de parámetros, más el overhead de activaciones y tokenizador; en la práctica cabe en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; RTX 3060, RTX 4090, A100 o H100 son más que suficientes. También funciona en CPU para volúmenes moderados.
+- Cabe en GPU consumer: sí, en todas las GPU modernas e incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: transformers (AutoModelForSequenceClassification), ONNX Runtime, TorchScript, y servidores de inferencia compatibles con modelos de clasificación. No se documentan pesos GGUF para llama.cpp ni Ollama, al no ser un modelo generativo.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. Por el tamaño del modelo, se espera un throughput alto en GPU y moderado en CPU, pero no se aportan cifras concretas.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de resultados de modelos NLI alternativos en hebreo para una comparación cuantitativa. Se ofrece una comparación estructural con alternativas plausibles de la misma categoría.
-
-| Modelo | Parámetros | Contexto | Idioma | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ronke21/HEntailment-alephbert-base | 125,9 M | no disponible | hebreo | Apache 2.0 | Hugging Face |
-| onlplab/alephbert-base | ~110 M (BERT base) | no disponible | hebreo | no disponible en esta ficha | Hugging Face |
-| mBERT (bert-base-multilingual-cased) | ~178 M | 512 tokens | multilingüe (incluye hebreo) | Apache 2.0 | Hugging Face |
+| HEntailment-alephbert-base | 125,98 M | No disponible | NLI hebreo (3 clases) | Apache 2.0 | Hugging Face |
+| onlplab/alephbert-base | No disponible en la información | No disponible | Encoder base hebreo (preentrenamiento) | No disponible en la información | Hugging Face |
+| Modelos NLI multilingües tipo XLM-R fine-tuned | No disponible en la información | No disponible | NLI multilingüe | Varía según checkpoint | Hugging Face |
 
-La comparación de rendimiento frente a estos modelos no está disponible en la información proporcionada.
+No se dispone de datos de rendimiento de alternativas comparables en la información proporcionada para establecer una comparación cuantitativa directa.
 
 ## Limitaciones y advertencias
 
-- Rendimiento muy bajo en conjuntos traducidos: macro-F1 de 0,341 en HebNLI y 0,302 en LCHAIM, lo que indica poca robustez ante datos traducidos automáticamente o dominios distintos a los de entrenamiento.
-- Caída notable en tareas de resumen (HeSum 0,756; HebSummaries 0,753) frente a dominios como HeQ (0,911).
-- Modelo exclusivamente en hebreo: no debe esperarse un comportamiento correcto con entradas en otros idiomas.
-- Riesgo de sesgos heredados del corpus de preentrenamiento de AlephBERT y de las cinco fuentes de HEntailment; no se documentan análisis de sesgo en la información disponible.
-- Es un clasificador, no un generador: no produce texto ni razona; cualquier uso generativo requiere combinarlo con otro modelo.
-- Licencia Apache 2.0, pero la model card indica que también se aplica la licencia del modelo base; conviene verificar los términos de `onlplab/alephbert-base` antes de uso comercial.
-- Sin métricas de calibración ni umbrales recomendados publicados; en producción conviene calibrar las probabilidades de salida.
-- El checkpoint publicado corresponde a una única semilla (42); la variabilidad entre semillas observada en el paper (hasta ±0,022 en QASem) debe tenerse en cuenta al fijar expectativas.
+- Rendimiento bajo en conjuntos traducidos: macro-F1 de 0,341 en HebNLI y 0,302 en LCHAIM, lo que indica poca robustez ante texto traducido automáticamente.
+- Rendimiento moderado en tareas de resumen (0,756 en HeSum y 0,753 en HebSummaries), inferior al de otras fuentes.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificaciones erróneas en pares ambiguos o con negación compleja.
+- Sesgos: no se documentan análisis de sesgo; al entrenarse sobre un conjunto agregado y equilibrado, puede heredar sesgos de las cinco fuentes originales.
+- Limitación de idioma: solo hebreo; no se ha validado para otros idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se debe respetar también la licencia del modelo base onlplab/alephbert-base, que no se detalla en la información proporcionada.
+- En producción, conviene validar el modelo en el dominio concreto, dado el bajo rendimiento observado en conjuntos traducidos y la variabilidad entre fuentes.
+- No es adecuado para generación de texto, agentes ni tareas multimodales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ronke21/HEntailment-alephbert-base
-- Modelo base AlephBERT: https://huggingface.co/onlplab/alephbert-base
+- Modelo base: https://huggingface.co/onlplab/alephbert-base
 - Dataset HEntailment: https://huggingface.co/datasets/ronke21/HEntailment
-- Artículo de referencia: Keinan, R. y Tsarfaty, R., "Lost in Translation, Found in Other Benchmarks: Cross-Task Transfer for Natural Language Inference", EACL 2027 (sin URL disponible en la información proporcionada).
+- Paper (arXiv): https://arxiv.org/abs/2611.37176

@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "CTC Models (Fast ASR) | facebookresearch/omnilingual-asr | DeepWiki",
-      "url": "https://deepwiki.com/facebookresearch/omnilingual-asr/2.2.2-ctc-models-(fast-asr)",
-      "snippet": "This page documents the CTC (Connectionist Temporal Classification) model family in the omnilingual-asr system. CTC models provide fast, efficient automatic speech recognition suitable for real-time and high-throughput transcription scenarios. These models prioritize inference speed while maintaining competitive accuracy across 1600+ languages."
-    },
-    {
-      "title": "facebook/omniASR-CTC-300M · Hugging Face",
-      "url": "https://huggingface.co/facebook/omniASR-CTC-300M",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "uctnlp (UCT NLP - University of Cape Town Natural Language Processing ...",
-      "url": "https://huggingface.co/uctnlp",
-      "snippet": "Sort: Recently updated uctnlp/omniASR-CTC-300m-v2-Zulu Automatic Speech Recognition •Updated about 16 hours ago• 1"
-    },
-    {
-      "title": "GitHub - facebookresearch/omnilingual-asr: Omnilingual ASR Open-Source ...",
-      "url": "https://github.com/facebookresearch/omnilingual-asr",
-      "snippet": "A new variant of the LLM-ASR model that supports decoding on unlimited audio length (omniASR_LLM_Unlimited_ {300M,1B,3B,7B}_v2). The unlimited audio length models are briefly described in the architecture overview section."
-    },
-    {
-      "title": "Meta_Omnilingual_ASR.ipynb - Colab",
-      "url": "https://colab.research.google.com/github/NeuralFalconYT/omnilingual-asr-colab/blob/main/Meta_Omnilingual_ASR.ipynb",
-      "snippet": "⚡ Run OmniASR Models on Google Colab (Free T4 GPU) You can run the following models safely on a free Google Colab T4 GPU 👇"
-    }
-  ]
+  "sources": []
 }

@@ -2,99 +2,105 @@
 
 ## Resumen
 
-C-Fast-FoundationStereo es la versión optimizada para el acelerador NPU AX650 de Axera del modelo de *stereo matching* zero-shot de NVIDIA, `nvidia/c-fast-foundationstereo`. El modelo original, desarrollado por NVIDIA Research, resuelve el problema de estimar un mapa de disparidad por píxel a partir de un par estéreo binocular rectificado, lo que permite reconstruir profundidad métrica mediante la relación `Z = f_px * baseline / disparity`. Se trata de un modelo compacto de 14,6 millones de parámetros que combina un backbone estudiante EdgeNeXt con módulos de matching CNN/transformer y un pequeño módulo de refinamiento convGRU.
+C-Fast-FoundationStereo es una adaptación para el acelerador NPU AX650 del modelo de correspondencia estéreo zero-shot en tiempo real de NVIDIA, Fast-FoundationStereo. El modelo original resuelve un problema clásico de visión por computador: dado un par estéreo binocular rectificado, predecir un mapa de disparidad por píxel que, combinado con la focal y la línea base de la cámara, permite obtener profundidad métrica mediante `Z = f_px * baseline / disparity`. La relevancia de esta variante es que traslada ese modelo a hardware de borde con NPU, algo poco habitual en modelos de matching denso.
 
-Este repositorio no contiene los pesos originales de PyTorch, sino artefactos listos para desplegar en hardware AX650: un modelo ONNX de referencia en FP32 y tres compilaciones AXModel cuantizadas a U16 en modo NPU3, generadas con la herramienta Pulsar2 8.0. Las resoluciones soportadas son 480×640, 800×800 y 960×960, todas múltiplos de 32 para evitar padding en tiempo de ejecución, con `max_disp=256` y entre 12 y 16 iteraciones de refinamiento GRU.
+El artefacto publicado no es un modelo de lenguaje sino un conjunto de builds compilados con Pulsar2 8.0 para el chip AX650, junto con una referencia ONNX en FP32 y scripts de inferencia autónomos. El modelo subyacente emplea un backbone estudiante EdgeNeXt combinado con módulos de matching CNN/transformer y un pequeño módulo de refinamiento convGRU, sumando 14,6 millones de parámetros. Todas las resoluciones espaciales son múltiplos de 32, de modo que no se requiere padding en tiempo de ejecución.
 
-La relevancia de esta ficha es doble: por un lado, documenta una alternativa de despliegue en el borde (*edge*) para un modelo de visión estéreo de NVIDIA que de otro modo requeriría GPU; por otro, ejemplifica el flujo de conversión ONNX → AXModel con cuantización U16 y fusión de preprocesado (normalización ImageNet y conversión NHWC→NCHW) dentro del propio grafo. El repositorio tiene un tamaño de 0,6 GB y licencia MIT.
+La ficha describe tanto el modelo de visión original como los artefactos compilados para AX650, incluyendo latencias medidas en placa, uso de memoria CMM y contratos de entrada/salida de los formatos ONNX y AXModel.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | EdgeNeXt (backbone estudiante) + matching CNN/transformer + refinamiento convGRU |
-| Parámetros totales | 14,6 M |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión estéreo; entrada de imagen fija) |
-| Tipos de cuantización | FP32 (ONNX de referencia) y U16 (AXModel para AX650) |
-| Idiomas soportados | en (etiqueta del repositorio; el modelo no procesa texto) |
+| Arquitectura | Backbone EdgeNeXt (estudiante) + matching CNN/transformer + refinamiento convGRU |
+| Parametros totales | 14,6 M |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | U16 para AXModel; FP32 para la referencia ONNX |
+| Idiomas soportados | en (etiqueta de la model card; el modelo no procesa texto) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (opset 17 / IR 8, 6432 nodos) y AXModel (NPU3) |
-| Resoluciones de entrada | 480×640, 800×800, 960×960 (múltiplos de 32) |
-| Disparidad máxima (`max_disp`) | 256 píxeles (múltiplo de 16; bins softmax = `max_disp/4` = 64) |
-| Iteraciones de refinamiento | 16 (480×640) y 12 (800×800, 960×960) |
-| Tamaño de los artefactos | ONNX FP32 99 MiB; AXModel U16 de 98, 157 y 208 MiB |
-| Modelo base | nvidia/c-fast-foundationstereo |
+| Formato de pesos | ONNX (opset 17, IR 8) y AXModel (compilado con Pulsar2 8.0) |
+| Resoluciones soportadas | 480x640, 800x800, 960x960 (múltiplos de 32) |
+| Disparidad máxima | 120, 150, 180, 256, 384, 416 según build |
+| Iteraciones de refinamiento | 12 o 16 según build |
+| Tamaño del repo | 1,2 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue el diseño de FoundationStereo en su variante "C-Fast": un backbone estudiante EdgeNeXt extrae características de ambas imágenes del par estéreo, que se combinan mediante módulos de matching con componentes convolucionales y de atención tipo transformer. Sobre la representación de coste resultante se aplica un módulo de refinamiento recurrente basado en convGRU que itera la predicción de disparidad; en los artefactos de este repositorio se emplean 16 iteraciones para 480×640 y 12 para las resoluciones mayores. La salida es un mapa de disparidad denso por píxel en la escala de la imagen de entrada.
+El modelo es un emparejador estéreo denso de tipo end-to-end. El backbone EdgeNeXt extrae características de ambas imágenes; a continuación, un módulo de matching que combina convoluciones y atención tipo transformer construye un volumen de coste, y un módulo de refinamiento basado en convGRU itera sobre el mapa de disparidad para corregir errores locales. El resultado es un mapa de disparidad por píxel a la escala de la imagen de entrada. El diseño está pensado para inferencia en tiempo real, de ahí el uso de un backbone estudiante compacto (14,6 M de parámetros) en lugar de arquitecturas más pesadas.
 
-No se dispone en la información proporcionada de detalles sobre el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF/DPO (no aplicables a un modelo de visión). La innovación técnica destacable de este repositorio no está en el entrenamiento, sino en el pipeline de despliegue: conversión con Pulsar2 8.0 a AXModel en modo NPU3, cuantización U16, y fusión dentro del grafo de la normalización ImageNet y de la conversión de layout NHWC→NCHW, de modo que el modelo en placa acepta directamente uint8 RGB en NHWC. El modelo ONNX de referencia espera float32 en NCHW con normalización ImageNet (`mean = [0.485, 0.456, 0.406]`, `std = [0.229, 0.224, 0.225]`).
+La model card no detalla el volumen de datos de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO (no aplicables en este dominio). El modelo base es `nvidia/c-fast-foundationstereo`, cuyo repositorio oficial es NVlabs/Fast-FoundationStereo. La innovación técnica destacable en esta variante es la compilación a NPU AX650 con Pulsar2 8.0, que fusiona la normalización ImageNet y la conversión NHWC→NCHW en los procesadores de entrada del modelo, permitiendo alimentar directamente uint8 RGB y evitando preprocesado en el host.
 
 ## Capacidades
 
-- Estimación de disparidad densa por píxel a partir de un par estéreo binocular rectificado.
-- Conversión de disparidad a profundidad métrica mediante `Z = f_px * baseline / disparity`.
-- *Stereo matching* zero-shot: el modelo base de NVIDIA está diseñado para generalizar a dominios no vistos sin reentrenamiento.
-- Refinamiento iterativo de la disparidad mediante convGRU (12 o 16 iteraciones según resolución).
-- Procesamiento de imágenes a tres resoluciones fijas: 480×640, 800×800 y 960×960.
-- Inferencia en NPU AX650 con entrada uint8 RGB directa (preprocesado fusionado).
-- Ejecución por lotes sobre datasets de pares estéreo con el script `infer/e2e_infer_axmodel.py`.
-- Comparación automática contra la referencia FP32 con métricas de error absoluto (max, mean, p99) en píxeles de entrada.
-- No soporta tool calling, agentes, razonamiento multi-step ni procesamiento de lenguaje: es exclusivamente un modelo de visión.
+- Predicción de mapas de disparidad por píxel a partir de un par estéreo binocular rectificado.
+- Conversión de disparidad a profundidad métrica mediante la fórmula `Z = f_px * baseline / disparity`.
+- Correspondencia estéreo zero-shot, es decir, sin reentrenamiento específico por escena.
+- Ejecución en NPU AX650 en modo NPU3 (3 núcleos, VNPU desactivado).
+- Inferencia en host mediante ONNX Runtime con la referencia FP32.
+- Scripts autónomos de inferencia que leen el contrato real de entrada desde `session.get_inputs()` y se adaptan a entradas uint8 NHWC o float32 NCHW.
+- Soporte de guardado de resultados en `.npy`, `.png` y `.npz`, además de volcado de tiempos por etapa.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Robótica móvil y navegación autónoma: el modelo genera mapas de disparidad en tiempo real sobre la NPU AX650 de un robot, y la conversión a profundidad métrica con la focal y la baseline calibradas permite construir mapas de obstáculos a bordo sin GPU dedicada.
-- Visión estéreo en cámaras inteligentes: al ejecutarse en un SoC con NPU AX650, se integra en cámaras IP o módulos de percepción con presupuesto térmico y energético reducido, procesando pares rectificados de 480×640 a 16 iteraciones.
-- Inspección industrial 3D: para medición de volumen o detección de defectos en piezas, el modelo proporciona disparidad densa que, con calibración estéreo, se transforma en nubes de puntos; la resolución 960×960 con 12 iteraciones ofrece mayor detalle espacial.
-- Automoción y ADAS de bajo coste: como etapa de profundidad en sistemas de asistencia que ya disponen de un par de cámaras rectificadas, aprovechando la cuantización U16 para reducir el ancho de banda de memoria en el SoC.
-- Drones y UAV: la variante 800×800 equilibra campo de visión y coste computacional para evitación de obstáculos en plataformas con NPU de bajo consumo.
-- Investigación en *stereo matching*: el ONNX FP32 de referencia permite validar resultados y comparar la precisión de las compilaciones U16 frente al modelo sin cuantizar, usando el modo `--ref-npz` del script de inferencia.
-- Procesamiento por lotes de datasets estéreo: el script acepta directorios de imágenes izquierda y derecha emparejadas por ruta relativa, con modo de rendimiento rápido (solo `npu_timing.json`) o `--full-output` para restaurar la disparidad al tamaño original y generar visualizaciones.
+- Robótica móvil de bajo consumo: el modelo se ejecuta en una NPU AX650 integrada en el robot y proporciona mapas de profundidad densos a partir de un par estéreo, permitiendo navegación y evitación de obstáculos sin depender de GPU.
+- Visión estereoscópica en vehículos autónomos y ADAS: con builds de 800x800 y 960x960 y disparidades de hasta 416 píxeles, cubre escenas con objetos cercanos y lejanos; la latencia de 1,6 a 3,3 s en NPU es adecuada para planificación de trayectorias más que para control reactivo.
+- Inspección industrial 3D: reconstrucción de profundidad de piezas en cadena de montaje mediante par estéreo calibrado, usando la referencia ONNX en un servidor con GPU para validación y el build AXModel para el despliegue en línea.
+- Drones y cámaras de profundidad embebidas: el bajo consumo de la NPU AX650 y el tamaño compacto del modelo (14,6 M parámetros, repo de 1,2 GB) permiten integrar estereoscopía en plataformas con presupuesto energético limitado.
+- Investigación en correspondencia estéreo: la referencia ONNX FP32 y los scripts de inferencia facilitan reproducir resultados y comparar con otros métodos de matching denso.
+- Prototipado rápido de pipelines de visión: los scripts `infer/infer_axmodel.py` e `infer/infer_onnx.py` permiten validar un par estéreo en placa y en host con el mismo contrato de datos, agilizando la puesta a punto.
+- Segmentación y detección con profundidad: el mapa de disparidad puede alimentar etapas posteriores de percepción que requieran información 3D por píxel.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye tablas de MMLU, HumanEval, GSM8K ni métricas de *stereo matching* como EPE o D1-all sobre datasets estándar (KITTI, Middlebury, ETH3D). El script de inferencia sí permite medir tiempos por etapa (lectura, preprocesado, NPU, diagnóstico) y error absoluto de disparidad frente a la referencia FP32, pero no se proporcionan valores numéricos de latencia ni de precisión en la documentación disponible.
+La model card no publica métricas de calidad (error de disparidad, precisión, etc.) sobre datasets estándar. Sí incluye latencias y uso de memoria medidos en AX650 en modo NPU3 con `ax_run_model`, warmup 3, 100 repeticiones y paralelismo desactivado:
+
+| Build | Resolución | max_disp | Iters | Latencia mediana NPU | Uso CMM |
+|---|---|---:|---:|---:|---:|
+| `c-fast_..._480x640_maxdisp120_iters16_u16_npu3_ax650.axmodel` | 480x640 | 120 | 16 | 887,065 ms | 424,3 MiB |
+| `c-fast_..._800x800_maxdisp150_iters12_u16_npu3_ax650.axmodel` | 800x800 | 150 | 12 | 1662,377 ms | 719,9 MiB |
+| `c-fast_..._960x960_maxdisp180_iters12_u16_npu3_ax650.axmodel` | 960x960 | 180 | 12 | 2387,193 ms | 1343,1 MiB |
+| `c-fast_..._960x960_maxdisp384_iters12_u16_npu3_ax650.axmodel` | 960x960 | 384 | 12 | 3055,711 ms | 1737,0 MiB |
+| `c_fast_..._960x960_maxdisp416_iters12_u16_npu3_ax650.axmodel` | 960x960 | 416 | 12 | 3319,064 ms | 1855,9 MiB |
+
+No se han publicado resultados de benchmarks de calidad en la información disponible.
 
 ## Requisitos de hardware
 
-- NPU objetivo: Axera AX650 en modo NPU3, requisito para ejecutar los archivos `.axmodel`.
-- Runtime en placa: `axengine` (runtime de AX650), más `opencv-python`, `numpy` y `tqdm` para el script de inferencia.
-- Memoria: los artefactos ocupan entre 98 MiB (480×640) y 208 MiB (960×960), lo que condiciona el espacio de almacenamiento y la memoria del SoC, no la VRAM de una GPU.
-- GPU: no se requiere GPU para la inferencia en placa; el ONNX FP32 de referencia puede ejecutarse en host con cualquier runtime ONNX compatible (opset 17), típicamente en CPU o GPU para validación.
-- No cabe ni está pensado para consumer GPU en su formato AXModel; la ruta de despliegue es exclusivamente la NPU AX650.
-- Opciones de despliegue: `axengine` en placa para AXModel; runtime ONNX estándar en host para el modelo FP32 de referencia. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables).
-- Latencia y throughput: no disponibles en la información proporcionada; el script mide tiempos NPU, CPU y extremo a extremo, pero no se publican cifras.
+- Inferencia en placa AX650 con runtime `axengine` y modo NPU3 (3 núcleos, VNPU desactivado).
+- Uso de memoria CMM entre 424,3 MiB y 1855,9 MiB según resolución y disparidad máxima.
+- Inferencia en host con ONNX Runtime sobre la referencia FP32 de 480x640, sin requisitos de GPU especificados en la model card.
+- No cabe en GPU de consumo como tales builds; el despliegue objetivo es la NPU AX650. La referencia ONNX puede ejecutarse en CPU o GPU convencional, pero no se documentan requisitos de VRAM.
+- Opciones de despliegue: `axengine` en placa, ONNX Runtime en host, scripts `infer/infer_axmodel.py` e `infer/infer_onnx.py`.
+- Latencia mediana en placa entre 887 ms (480x640) y 3319 ms (960x960 con disparidad 416); no se documenta throughput adicional.
+- Dependencias del script de placa: `axengine`, `opencv-python`, `numpy` y `tqdm`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Cuantización | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AXERA-TECH/c-fast-foundationstereo (esta ficha) | 14,6 M | Imagen 480×640, 800×800, 960×960 | FP32 ONNX, U16 AXModel | MIT | Hugging Face, artefactos AX650 |
-| nvidia/c-fast-foundationstereo | 14,6 M | Imagen (resolución configurable) | Pesos originales (formato no especificado aquí) | no disponible en la información | Hugging Face (modelo base) |
-| FoundationStereo (modelo completo de NVIDIA) | no disponible | Imagen estéreo | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Enfoque | Licencia | Despliegue |
+|---|---|---|---|---|
+| C-Fast-FoundationStereo (esta ficha) | 14,6 M | Estéreo denso zero-shot, compilado para NPU AX650 | MIT | AX650, ONNX Runtime |
+| nvidia/c-fast-foundationstereo | 14,6 M | Estéreo denso zero-shot, modelo original | no disponible en la información | GPU/CPU vía framework original |
+| FoundationStereo (familia) | no disponible | Estéreo denso zero-shot de referencia | no disponible en la información | no disponible |
 
-La comparación se limita al modelo base del que deriva este repositorio; no se dispone de datos de otros modelos de *stereo matching* comparables (por ejemplo, RAFT-Stereo o CREStereo) en la información proporcionada, por lo que no se incluyen cifras de rendimiento comparativo.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Requiere un par estéreo **rectificado**; el script de inferencia no realiza rectificación. Un par no rectificado produce disparidades incorrectas.
-- Solo funciona en NPU AX650: los `.axmodel` no son portables a otras GPU, NPU o CPU.
-- Resoluciones de entrada fijas (480×640, 800×800, 960×960); el script redimensiona a ese tamaño, lo que altera la escala de la disparidad respecto a la imagen original.
-- Solo el modelo de 480×640 dispone de ONNX FP32 de referencia en el repositorio; las variantes 800×800 y 960×960 son exclusivamente AXModel, lo que dificulta la validación fina contra el modelo sin cuantizar.
-- `max_disp` está fijado en 256 píxeles; escenas con disparidades mayores (objetos muy cercanos con baseline amplia) quedarán fuera del rango representable.
-- La cuantización U16 introduce error respecto a FP32; la magnitud no se documenta en la información disponible y debe medirse con `--ref-npz`.
-- El modelo no procesa texto ni lenguaje: no tiene capacidades de razonamiento, código, tool calling ni agentes; la etiqueta de idioma `en` del repositorio no implica procesamiento lingüístico.
-- No se documentan sesgos específicos, pero al ser un modelo de visión entrenado con datos no especificados, puede degradarse en dominios visuales alejados de su distribución de entrenamiento (condiciones de iluminación extremas, superficies sin textura, materiales reflectantes).
-- Licencia MIT: permite uso comercial con atribución; debe conservarse el aviso de copyright. Verificar además las condiciones del modelo base de NVIDIA del que deriva.
-- El contrato de entrada autoritativo es el que reporta `session.get_inputs()` en placa; la documentación advierte que builds distintos podrían exponer float32 NCHW en lugar de uint8 NHWC.
+- Requiere un par estéreo rectificado; el modelo no realiza rectificación.
+- Ambas imágenes deben tener el mismo tamaño y coincidir con la resolución fija del build (480x640, 800x800 o 960x960).
+- La disparidad máxima está limitada por el build elegido; escenas con disparidades superiores a `max_disp` no se resolverán correctamente.
+- Las latencias en NPU AX650 son de segundos por par, no aptas para control reactivo de alta frecuencia.
+- El uso de memoria CMM crece con la resolución y la disparidad máxima, hasta 1855,9 MiB en el build de 960x960 con disparidad 416.
+- La model card no documenta sesgos, tasas de alucinación ni evaluación de calidad; no hay datos para valorar robustez en condiciones adversas.
+- El campo de idiomas ("en") es una etiqueta de la model card y no implica procesamiento de lenguaje.
+- Licencia MIT, que permite uso comercial, pero conviene verificar la licencia del modelo base `nvidia/c-fast-foundationstereo` antes de producción.
+- Atención al prefijo de los ficheros: el build de `maxdisp416` usa `c_fast_` con guion bajo, mientras que los otros cuatro usan `c-fast_` con guion.
+- Los scripts de inferencia guardan los resultados con convenciones de nombre distintas entre placa y host.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AXERA-TECH/c-fast-foundationstereo
+- Repositorio Hugging Face: https://huggingface.co/AXERA-TECH/c-fast-foundationstereo
 - Modelo base: https://huggingface.co/nvidia/c-fast-foundationstereo
-- Script de inferencia en placa: `infer/e2e_infer_axmodel.py` (incluido en el repositorio)
-- Paper, blog o demo de FoundationStereo: no disponible en la información proporcionada
-- Documentación de Pulsar2 8.0: no disponible en la información proporcionada
+- Repositorio oficial: https://github.com/NVlabs/Fast-FoundationStereo

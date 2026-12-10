@@ -51,5 +51,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Past three days - Hype - ML/AI News - Replicate",
+      "url": "http://hype.replicate.dev/?filter=past_three_days&sources=GitHub%2CHuggingFace%2CReddit%2CReplicate",
+      "snippet": "... Qwen4-35B-A3B` at **`3. 430. lethalbeats/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-Strata-GGUF 4. > !IMPORTANT] > Starting with [**Strata `v0. 431. batteryphil ..."
+    }
+  ]
 }

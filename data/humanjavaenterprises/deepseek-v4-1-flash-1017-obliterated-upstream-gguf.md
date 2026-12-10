@@ -2,120 +2,106 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-obliterated-upstream-GGUF es una cuantización GGUF del modelo OBLITERATUS/DeepSeek-V4.1-Flash-1017-obliterated, un transformer de tipo Mixture of Experts (MoE) con 748.494.643.824 parámetros totales y la dirección de rechazo (refusal direction) ablacionada. Lo publica HumanjavaEnterprises, que no ha realizado ablación, fine-tuning ni merging propios: se limita a cuantizar los pesos del modelo base con su propia imatrix y un mapa de tipos por tensor GSQ-RCO de ISTA-DASLab. El resultado son 26 ficheros GGUF en formato IQ2_XXS (aproximadamente 2,6 bits por peso) pensados para ejecutarse en una única GPU de 96 GB más RAM de sistema con llama.cpp upstream sin parches.
+DeepSeek-V4.1-Flash-1017-obliterated-upstream-GGUF es una cuantización GGUF del modelo OBLITERATUS/DeepSeek-V4.1-Flash-1017-obliterated, una variante del checkpoint DeepSeek-V4.1-Flash de 748.494.643.824 parametros (arquitectura MoE) a la que se le ha ablacionado la dirección de rechazo (refusal direction). El trabajo de cuantización lo firma HumanjavaEnterprises, que publica tanto este build propio como un repack del cuantizado GSQ-RCO de ISTA-DASLab.
 
-El interés técnico está en la ingeniería de despliegue: el modelo completo no cabe en una GPU, pero todos los expertos enrutados (15.360) pueden residir en RAM del host mientras una caché LRU (`--moe-cache-mib`) mantiene los más usados en VRAM. Con esa configuración el autor reporta 63-74 tok/s de decodificación y 500-580 tok/s de prefill en una tarjeta de 96 GB, y 80-102 tok/s en código si se añade el drafter especulativo DSpark de unsloth. Es relevante para quien quiera evaluar modelos de escala frontera en hardware de una sola máquina, asumiendo que el modelo no tiene ajuste de seguridad.
+El objetivo declarado del autor es permitir ejecutar un modelo de 748B en una única tarjeta de 96 GB más RAM del sistema, usando llama.cpp upstream en su versión de noviembre de 2026 o posterior. Para ello emplea un mapa de tipos por tensor IQ2_XXS mix (GSQ-RCO) y una imatrix calculada por el propio autor sobre los 15.360 expertos del modelo. El resultado son 26 ficheros GGUF que suman 252,1 GB de repositorio, con pesos a unos 2,6 bits por peso.
 
-La model card es explícita sobre los límites de la evidencia: la comprobación de rechazos se hizo con 20 prompts en inglés, temperatura 0 y modo thinking desactivado, con una heurística de palabras clave leída a mano, y el autor advierte que no ha podido medir los pesos BF16 originales porque no caben en su hardware. La licencia es MIT, pero el comportamiento del modelo es el de un modelo sin alineación de seguridad.
+El modelo es relevante por dos motivos: demuestra que es viable servir un MoE de 748B en hardware de una sola GPU con expertos en RAM host y caché LRU en VRAM, y lo hace sobre una variante sin safety tuning, lo que plantea implicaciones éticas y de cumplimiento que el propio autor reconoce. La licencia es MIT, pero el modelo no está filtrado ni moderado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), con ablación de la dirección de rechazo; incluye tabla Engram de 105 GB |
-| Parámetros totales | 748.494.643.824 |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 32.768 tokens en el comando de ejemplo (`-c 32768`); máximo nativo no disponible |
-| Tipos de cuantización | IQ2_XXS (mezcla por tensor con mapa GSQ-RCO de ISTA-DASLab); aproximadamente 2,6 bits por peso |
-| Idiomas soportados | no disponible (la evaluación de rechazos se hizo solo en inglés) |
+| Arquitectura | MoE transformer (DeepSeek-V4.1-Flash), con ablación de dirección de rechazo |
+| Parametros totales | 748.494.643.824 |
+| Parametros activos | no disponible (el autor menciona 15.360 expertos enrutados, sin detallar activos) |
+| Longitud de contexto | 32.768 tokens en el ejemplo de ejecución del autor (`-c 32768`); máximo arquitectónico no disponible |
+| Tipos de cuantizacion | IQ2_XXS mix con mapa de tipos por tensor GSQ-RCO e imatrix propia; ~2,6 bits por peso |
+| Idiomas soportados | no disponible (los evals se hicieron con 20 prompts en inglés) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (26 fragmentos `*-000NN-of-00026.gguf`, con `SHA256SUMS`) |
+| Formato de pesos | GGUF (26 shards, `*-000NN-of-00026.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de 748B parámetros con 15.360 expertos enrutados. Sobre esos pesos, OBLITERATUS aplicó una ablación de la dirección de rechazo, es decir, una intervención sobre las activaciones o pesos para reducir la probabilidad de respuestas de negativa. HumanjavaEnterprises no documenta la composición del dataset de entrenamiento original, el número de tokens, ni si hubo RLHF, DPO u otras fases de alineación; esa información no está disponible en la documentación proporcionada. La model card menciona además una tabla Engram de 105 GB que se lee de forma perezosa desde disco, un componente que no se describe en detalle.
+El modelo base es un transformer MoE de DeepSeek-V4.1-Flash con 748.494.643.824 parametros y 15.360 expertos enrutados, según la model card. Sobre ese checkpoint, OBLITERATUS aplicó una ablación de la dirección de rechazo (refusal direction ablated) en precisión BF16; HumanjavaEnterprises no realizó ablación, fine-tuning ni merging propios, sino que cuantizó esos pesos a GGUF.
 
-La contribución técnica del repositorio es la cuantización: mapa de tipos por tensor GSQ-RCO de ISTA-DASLab e imatrix calculada por el propio autor sobre este modelo, cubriendo los 15.360 expertos. El despliegue usa llama.cpp upstream (`de5122d8` o posterior, y en la práctica `ca8daad1`), con `-ot '_exps=CPU'` para mantener los expertos en RAM, `--moe-cache-mib` para cachear en VRAM los expertos más usados (LRU, PR upstream #29887) y `-lm none` para cargar los pesos en RAM en lugar de mapearlos (126 GiB residentes). Se documenta también decodificación especulativa con el drafter DSpark de unsloth (MIT, 8 GB), con `--spec-type draft-dspark` y `--spec-draft-n-max 2`; el autor señala que redactar 3 tokens fue más lento que 2 y que ngram-mod no aportó nada con la caché activa.
+La innovación técnica de este build es doble. Por un lado, reutiliza el mapa de tipos por tensor GSQ-RCO de ISTA-DASLab, que asigna precisiones distintas a distintos tensores. Por otro, calcula una imatrix propia sobre el modelo completo, cubriendo los 15.360 expertos, lo que mejora la asignación de bits en las capas expertas. El resultado son pesos a ~2,6 bits con una perplejidad en wikitext-2 de 3,638 ± 0,040 frente a 3,507 ± 0,040 del cuantizado de ISTA sobre el modelo base. El autor no detalla el número de tokens de entrenamiento del modelo original ni la composición del dataset, y tampoco si hubo RLHF o DPO; esa información corresponde al checkpoint DeepSeek-V4.1-Flash original y no se incluye en la model card de esta cuantización.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, según la etiqueta `conversational` del repositorio.
-- Razonamiento y matemáticas: GSM8K del 97,2% en la evaluación del autor, con 250 ejemplos.
-- Conocimiento general: MMLU del 83,6% con 500 ejemplos.
-- Generación de código: el autor mide 80-102 tok/s con decodificación especulativa DSpark en tareas de código, lo que indica uso previsto en ese dominio, aunque no se publican resultados de HumanEval ni similares.
-- Modo thinking: existe y se puede desactivar mediante `--chat-template-kwargs '{"enable_thinking":false}'`; el autor indica que sus evaluaciones se hicieron con thinking desactivado y que el modo thinking puede comportarse de forma distinta.
-- Comportamiento menos restrictivo: en la comprobación de 20 prompts, los rechazos bajan de 19 (modelo base en la cuantización de ISTA) a 7.
-- Tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente y multi-step reasoning: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; la única evaluación cualitativa es en inglés.
-- Visión y audio: no disponible.
+- Generación de texto conversacional multi-turno, con plantilla de chat compatible con llama-server y parámetro `enable_thinking` para activar o desactivar el modo de razonamiento.
+- Razonamiento matemático: 97,2% en GSM8K (250 muestras) según los evals del autor.
+- Conocimiento general: 83,6% en MMLU (500 muestras).
+- Generación de código: el autor reporta mejoras de throughput con decodificación especulativa DSpark específicamente en código (80-102 tok/s frente a 63-74 tok/s en prosa), lo que sugiere buen comportamiento en ese dominio, aunque no se aportan benchmarks de HumanEval ni similares.
+- Modo thinking opcional, desactivable mediante `--chat-template-kwargs '{"enable_thinking":false}'`.
+- Compatibilidad con endpoints (tag `endpoints_compatible` en Hugging Face).
+- Capacidades multilingües: no verificadas; los evals se limitaron a 20 prompts en inglés.
+- Tool calling y function calling: no documentado en la model card.
+- Capacidades de agente y multi-step reasoning: no documentadas explícitamente.
 
 ## Casos de uso
 
-- Evaluación de modelos a escala frontera en una sola máquina: permite ejecutar un MoE de 748B en una GPU de 96 GB más unos 130 GB de RAM libre, lo que sirve para estudiar calidad, perplejidad y comportamiento de un modelo grande sin clúster multi-GPU.
-- Investigación sobre ablación y alineación: el par formado por este GGUF y la cuantización GSQ-RCO del modelo base permite comparar tasas de rechazo (7 frente a 19 sobre 20 prompts) y estudiar cuánto del efecto de la ablación sobrevive a una cuantización agresiva a 2,6 bits por peso.
-- Generación de código interactiva: con el drafter DSpark se alcanzan 80-102 tok/s en código con una tasa de aceptación de borradores del 78-84%, adecuado para asistentes de programación en local donde la latencia importa.
-- Procesamiento por lotes de documentos largos: con 32.768 tokens de contexto y un prefill de 500-580 tok/s en caliente, es viable resumir o extraer información de documentos extensos en pipelines offline.
-- Experimentación con cuantizaciones extremas: el repositorio documenta la receta, las herramientas y las evaluaciones en GitHub, de modo que sirve como referencia reproducible para construir cuantizaciones propias de cualquier checkpoint de DeepSeek-V4.1-Flash.
-- Investigación sobre seguridad y filtrado de contenido: al ser un modelo sin ajuste de seguridad, es útil para construir clasificadores, probar sistemas de moderación o estudiar qué tipos de peticiones siguen recibiendo negativas suaves pese a la ablación.
-- Despliegue de bajo coste por token en hardware propio: la combinación de expertos en RAM y caché LRU en VRAM reduce el coste frente a servir el modelo en BF16, a cambio de menor throughput.
+- Despliegue de un MoE de 748B en una sola GPU de 96 GB: el caso de uso central de este build. Con `--moe-cache-mib 80000` y `-ot '_exps=CPU'`, los expertos enrutados viven en RAM host y los más usados se cachean en VRAM mediante una LRU, lo que permite servir el modelo con 63-74 tok/s de decode y 500-580 tok/s de prefill en caliente.
+- Generación de código en producción asistida por especulación: añadiendo el drafter DSpark Q8_0 (8 GB, MIT) se alcanzan 80-102 tok/s en código con una tasa de aceptación de drafts del 78-84%, adecuado para autocompletado o generación de parches en pipelines de CI/CD.
+- Investigación sobre ablación de direcciones de rechazo: el modelo permite estudiar cómo varía el comportamiento de rechazo entre cuantizaciones (7 de 20 prompts con rechazo suave en este build frente a 19 de 20 en el cuantizado del modelo base), un caso práctico para estudiar el efecto de la cuantización sobre las propiedades de seguridad.
+- Evaluación de técnicas de cuantización extrema: con ~2,6 bits por peso y una imatrix calculada sobre 15.360 expertos, sirve como banco de pruebas para medir la degradación de perplejidad (3,638 frente a 3,507) y su impacto en tareas de conocimiento y matemáticas.
+- Experimentación con decodificación especulativa en llama.cpp: el autor documenta la comparativa entre 2 y 3 tokens de draft y el efecto de `ngram-mod`, útil para ajustar configuraciones de inferencia en modelos MoE grandes.
+- Reproducción de builds propios: el repositorio HumanjavaEnterprises/deepseek-v41-upstream incluye receta, herramientas y evals, de modo que el flujo se puede aplicar a cualquier checkpoint de DeepSeek-V4.1-Flash y adaptar el mapa de tipos o la imatrix.
+- Escenarios de investigación que requieran contenido que un modelo estándar rechazaría: el autor advierte que el modelo produce contenido que un modelo stock rechaza; su uso queda bajo responsabilidad del operador y requiere controles de cumplimiento propios.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, comparados con la cuantización GSQ-RCO de ISTA sobre el modelo base:
-
-| Métrica | Esta build | ISTA GSQ-RCO (modelo base) |
+| Metrica | Este build | ISTA GSQ-RCO (modelo base) |
 |---|---|---|
 | Perplejidad wikitext-2 | 3,638 ± 0,040 | 3,507 ± 0,040 |
 | GSM8K (250) | 97,2% | 97,2% |
 | MMLU (500) | 83,6% | 84,4% |
-| Rechazos (20 prompts) | 7 | 19 |
+| Rechazos en spot check (20 prompts) | 7 | 19 |
 
-Rendimiento de inferencia medido el 2026-11-03 en una GPU de 96 GB, sin especulación y con `cache_prompt:false`:
-
-| Configuración | Decodificación | Prefill |
-|---|---|---|
-| Caché MoE de 80.000 MiB, sin especulación | 63-74 tok/s | 500-580 tok/s (en caliente) |
-| Caché MoE de 72.000 MiB + DSpark (código) | 80-102 tok/s | no disponible |
-| Caché MoE de 72.000 MiB + DSpark (prosa) | 68-74 tok/s | no disponible |
-| Reparto por capas antiguo | 21-27 tok/s | no disponible |
-
-El autor advierte que los 8,8 tok/s de la ejecución de evaluación se debieron a un bug de la caché de prompts del harness, no al modelo.
+Rendimiento de inferencia medido el 2026-11-03 en una tarjeta de 96 GB, sin especulación y con `cache_prompt:false`: 63-74 tok/s de decode y 500-580 tok/s de prefill en caliente. Con decodificación especulativa DSpark: 80-102 tok/s en código (+30-45%, 78-84% de drafts aceptados) y 68-74 tok/s en prosa. El autor señala que los 8,8 tok/s de la ejecución de evals se debieron a un bug de prompt-cache del harness, no al modelo.
 
 ## Requisitos de hardware
 
-- VRAM: una GPU de 96 GB para el comando de referencia; con tarjetas menores hay que reducir `--moe-cache-mib` y se obtiene menos rendimiento.
-- RAM del sistema: aproximadamente 130 GB libres; los pesos ocupan 126 GiB residentes con `-lm none`, y la tabla Engram de 105 GB se lee de forma perezosa desde disco.
-- Almacenamiento: el repositorio ocupa 252,1 GB; conviene disco rápido porque la tabla Engram se lee desde disco.
-- GPU recomendadas: tarjetas de 96 GB (por ejemplo, variantes profesionales con esa capacidad); no se documentan resultados en A100 de 80 GB, H100 ni RTX 4090.
-- GPU de consumo: no cabe en una RTX 4090 de 24 GB con esta configuración; el autor no publica una receta para ese caso.
-- Opciones de despliegue: llama.cpp upstream desde el 2026-11-03 (el autor usa `ca8daad1`), con `llama-server`; se requiere una versión que incluya el arreglo de caché de prompts para el issue #30944. No se documenta vLLM, TGI ni Ollama.
-- Decodificación especulativa: drafter DSpark de unsloth en Q8_0 (8 GB, MIT), descargado aparte.
-- Latencia y throughput: ver la tabla de benchmarks; la velocidad sube durante los primeros cientos de tokens mientras se llena la caché MoE.
+- VRAM: una GPU de 96 GB (por ejemplo, RTX Pro 6000 o similar) con `--moe-cache-mib 80000`; con DSpark hay que reducir la caché a 72000 MIB para hacer sitio al drafter de 8 GB.
+- RAM host: ~130 GB libres; el proceso ocupa 126 GiB residentes con `-lm none`. La tabla Engram de 105 GB se lee de forma perezosa desde disco.
+- Almacenamiento: 252,1 GB de repositorio más espacio para el drafter (8 GB) si se usa especulación.
+- GPU consumer: no cabe en tarjetas de 24 GB ni de 48 GB con esta configuración; el autor indica que con una tarjeta más pequeña hay que reducir `--moe-cache-mib` y esperar menos rendimiento.
+- Software: llama.cpp upstream de 2026-11-03 o posterior (el autor usa `ca8daad1`), que incluye el fix de prompt-cache para el issue #30944; también se requiere la PR #29887 para la caché LRU de expertos.
+- Despliegue: `llama-server` con `-ngl 99`, `-fa on`, `-ub 2048`, `-t 16` y `-ot '_exps=CPU'`. No se documentan opciones con vLLM, TGI u Ollama para este build.
+- Latencia y throughput: ver sección de benchmarks; el rendimiento mejora durante los primeros cientos de tokens mientras se llena la caché de expertos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Este modelo (DeepSeek-V4.1-Flash-1017-obliterated, IQ2_XXS) | 748,5B (MoE) | 32.768 en el ejemplo | MIT | GGUF, 26 fragmentos | Sin ajuste de seguridad; 7/20 rechazos; perplejidad 3,638 |
-| OBLITERATUS/DeepSeek-V4.1-Flash-1017-obliterated | 748,5B (MoE) | no disponible | no disponible | BF16 (pesos originales) | Modelo base con ablación; el autor no pudo medirlo por falta de hardware |
-| Cuantización GSQ-RCO de ISTA del modelo base | 748,5B (MoE) | no disponible | no disponible | GGUF | 19/20 rechazos; perplejidad 3,507; GSM8K 97,2%; MMLU 84,4% |
-| unsloth/DeepSeek-V4.1-Flash-1017-GGUF (drafter DSpark) | no disponible | no disponible | MIT | GGUF Q8_0 | Drafter especulativo de 8 GB, no un modelo completo |
+| Modelo | Parametros | Contexto | Perplejidad wikitext-2 | GSM8K | MMLU | Licencia | Formato |
+|---|---|---|---|---|---|---|---|
+| Este build (HJ imatrix IQ2_XXS) | 748B MoE | 32.768 en el ejemplo | 3,638 | 97,2% | 83,6% | MIT | GGUF |
+| ISTA GSQ-RCO (modelo base) | 748B MoE | no disponible | 3,507 | 97,2% | 84,4% | MIT (según repo) | GGUF |
+| OBLITERATUS BF16 | 748B MoE | no disponible | no disponible | no disponible | no disponible | MIT | safetensors (no verificado) |
 
-No se dispone de datos para comparar con alternativas de otros fabricantes del mismo tamaño o tarea.
+No se dispone de datos de benchmarks de otras alternativas de la misma categoría en la información proporcionada; la comparación se limita a las tres variantes del mismo modelo base documentadas por el autor.
 
 ## Limitaciones y advertencias
 
-- El modelo no tiene ajuste de seguridad, filtrado ni moderación; producirá contenido que un modelo estándar rechaza, y el usuario es responsable del uso.
-- La ablación reduce los rechazos, no los elimina: quedan 7 de 20 en la comprobación del autor, y no se sabe qué parte corresponde a la ablación y qué parte a la cuantización a 2,6 bits por peso.
-- La comprobación de rechazos usa 20 prompts en inglés, temperatura 0, thinking desactivado y una heurística de palabras clave leída a mano; no es un benchmark y no cubre otros temas, idiomas, conversaciones largas ni el modo thinking.
-- El autor no ha reproducido las afirmaciones de seguridad o rechazo de OBLITERATUS ni ha medido los pesos BF16 originales.
-- Solo se han medido matemáticas (GSM8K), conocimiento (MMLU) y perplejidad; no hay datos de código, tool calling, agentes ni multilingüismo.
-- La cuantización a 2,6 bits puede degradar capacidades de forma desigual; la perplejidad sube de 3,507 a 3,638 respecto a la cuantización de ISTA.
-- La salida con decodificación especulativa a temperatura 0 no es idéntica bit a bit a la decodificación normal (issue #31472); el autor recomienda desactivarla para evaluar.
-- El despliegue exige hardware poco habitual (96 GB de VRAM más 130 GB de RAM) y una versión concreta de llama.cpp; versiones anteriores pueden fallar por el bug de caché de prompts #30944.
-- La licencia MIT permite uso comercial, pero no exime de las obligaciones legales y de política de contenido aplicables al uso de un modelo sin alineación.
-- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
+- Modelo ablacionado y sin safety tuning: el autor indica explícitamente que produce contenido que un modelo stock rechaza y que la responsabilidad de uso recae en el operador. No hay filtrado ni moderación.
+- Los rechazos se reducen pero no se eliminan: 7 de 20 prompts del spot check siguen obteniendo rechazo suave, frente a 19 de 20 del modelo base.
+- El autor no ha verificado si el cuantizado a ~2,6 bits preserva el mismo grado de ablación que el BF16 original; no puede separar cuánto de los 7 rechazos proviene de la ablación y cuánto de la cuantización.
+- Los evals son limitados: 20 prompts en inglés, temperatura 0, thinking desactivado y una heurística de palabras clave leída a mano. No es un benchmark; otros idiomas, temas, conversaciones largas o el modo thinking pueden comportarse de forma distinta.
+- Solo se midieron matemáticas (GSM8K), conocimiento (MMLU) y perplejidad; no hay datos de código, tool calling, agentes ni multilingüismo.
+- Riesgo de alucinación: no cuantificado en la información disponible.
+- Sesgos: no documentados en la model card.
+- La decodificación especulativa a temperatura 0 no es bit-idéntica a la decodificación normal (issue #31472), por lo que las evaluaciones deben ejecutarse con especulación desactivada.
+- Requiere versiones muy concretas de llama.cpp (2026-11-03 o posterior); versiones anteriores pueden fallar por el bug de prompt-cache #30944 o por no soportar la caché LRU de expertos.
+- La licencia MIT permite uso comercial, pero el operador debe evaluar el cumplimiento normativo al desplegar un modelo sin moderación.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/HumanjavaEnterprises/DeepSeek-V4.1-Flash-1017-obliterated-upstream-GGUF
 - Modelo base: https://huggingface.co/OBLITERATUS/DeepSeek-V4.1-Flash-1017-obliterated
-- Cuantización GSQ-RCO hermana: https://huggingface.co/HumanjavaEnterprises/DeepSeek-V4.1-Flash-1017-GSQ-RCO-upstream-GGUF
-- Repositorio de receta, herramientas y evaluaciones: https://github.com/HumanjavaEnterprises/deepseek-v41-upstream
-- Instrucciones de construcción: https://github.com/HumanjavaEnterprises/deepseek-v41-upstream/blob/main/build/README.md
-- Evaluaciones: https://github.com/HumanjavaEnterprises/deepseek-v41-upstream/blob/main/EVALS.md
-- Drafter especulativo DSpark (unsloth): https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF
-- Issue de llama.cpp sobre caché de prompts: https://github.com/ggml-org/llama.cpp/issues/30944
-- Issue de llama.cpp sobre decodificación especulativa: https://github.com/ggml-org/llama.cpp/issues/31472
-- Paper referenciado en los tags (arXiv:2406.11717): https://arxiv.org/abs/2406.11717
+- Repack GSQ-RCO del mismo autor: https://huggingface.co/HumanjavaEnterprises/DeepSeek-V4.1-Flash-1017-GSQ-RCO-upstream-GGUF
+- Repositorio de receta y herramientas: https://github.com/HumanjavaEnterprises/deepseek-v41-upstream
+- Instrucciones de build: https://github.com/HumanjavaEnterprises/deepseek-v41-upstream/blob/main/build/README.md
+- Evals: https://github.com/HumanjavaEnterprises/deepseek-v41-upstream/blob/main/EVALS.md
+- Drafter DSpark: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF
+- Issue llama.cpp #30944 (prompt-cache): https://github.com/ggml-org/llama.cpp/issues/30944
+- Issue llama.cpp #31472 (especulación a temperatura 0): https://github.com/ggml-org/llama.cpp/issues/31472
+- Paper referenciado en tags (arXiv 2406.11717): https://arxiv.org/abs/2406.11717

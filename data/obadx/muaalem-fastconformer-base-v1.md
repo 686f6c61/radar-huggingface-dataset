@@ -2,108 +2,99 @@
 
 ## Resumen
 
-muaalem-fastconformer-base-v1 es un modelo de reconocimiento automatico del habla (ASR) especializado en la evaluacion de la recitacion del Coran (tajwid), desarrollado por el usuario obadx y publicado en Hugging Face. Se trata de un fine-tuning de una arquitectura FastConformer cache-aware, disenada para inferencia en streaming, lo que permite procesar audio de forma incremental con un estado de cache persistente entre fragmentos. El modelo tiene 110.179.670 parametros y se distribuye en formato safetensors, con soporte adicional para exportacion a TFLite y LiteRT.
+muaalem-fastconformer-base-v1 es un modelo de reconocimiento automático de habla (ASR) especializado en la recitación del Corán, desarrollado por el usuario obadx. Se trata de un ajuste fino de una arquitectura FastConformer con atención cache-aware, diseñada específicamente para inferencia en streaming, es decir, para transcribir audio de forma incremental a medida que se recibe. El modelo tiene 110.179.670 parámetros y se distribuye en formato safetensors junto con una exportación a LiteRT (int8) para ejecución en el navegador.
 
-El modelo no es un ASR generico: su salida no es texto transcrito, sino una prediccion de error fonetico (PER, phoneme error rate) sobre una serie de reglas de recitacion coranica, como ghonna, qalqla, safeer, tafkheem/taqeeq, shidda/rakhawa, istitala, itbaq, tafashie, tikraar y la distincion de hamza, yaa o yim. Esto lo convierte en una herramienta de evaluacion automatica para estudiantes y profesores de tajwid, no en un transcriptor de uso general.
+El modelo resuelve un problema muy concreto: la verificación y transcripción de la recitación coránica con evaluación de las reglas de tajwid. La evaluación reportada incluye métricas de error fonético (PER) para distintas reglas de recitación como ghonna, qalqla, tafkheem/taqeeq, istitala o shidda/rakhawa, lo que lo sitúa como una herramienta de nicho para aplicaciones educativas y de corrección de recitación.
 
-Es relevante ahora porque combina una arquitectura de streaming eficiente con una tarea muy especializada y con metricas de evaluacion publicadas por el autor, lo que permite medir su comportamiento en cada regla de recitacion de forma independiente. La model card esta generada automaticamente por el Trainer y contiene poca documentacion descriptiva, por lo que gran parte de los datos de entrenamiento y del uso previsto no estan disponibles.
+Su relevancia actual radica en la combinación de streaming, cuantización int8 y despliegue on-device mediante LiteRT, lo que permite ejecutar la transcripción íntegramente en el navegador sin enviar audio a un servidor. La licencia es qml-1.0 (Quran Machine Learning License), una licencia personalizada del autor que conviene revisar antes de cualquier uso comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | FastConformer cache-aware (streaming) |
-| Parametros totales | 110.179.670 |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | FastConformer cache-aware (transformer convolucional aumentado, streaming) |
+| Parámetros totales | 110.179.670 |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo incluye safetensors y exportaciones TFLite/LiteRT) |
-| Idiomas soportados | arabe (recitacion coranica); no disponible lista formal |
-| Licencia | qml-1.0 (license: other, con LICENSE propio) |
-| Formato de pesos | safetensors, TFLite, LiteRT |
-| Tamano del repo | 1.0 GB |
-| Descargas | 13 |
-| Likes | 0 |
-| Creado | 2026-09-01 |
-| Actualizado | 2026-12-06 |
+| Tipos de cuantización | int8 (exportación LiteRT); pesos safetensors en precisión original |
+| Idiomas soportados | árabe (recitación coránica); no se detalla lista adicional |
+| Licencia | qml-1.0 (licencia personalizada, ver LICENSE) |
+| Formato de pesos | safetensors, TFLite/LiteRT, TensorBoard |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en FastConformer, una variante de Conformer optimizada para ASR que reduce el coste computacional mediante downsampling de la secuencia de entrada y atencion por bloques. La etiqueta "cache-aware" indica que la atencion mantiene una cache de estados pasados, lo que habilita inferencia en streaming con latencia acotada y sin necesidad de reprocesar todo el audio. El modelo se ha fine-tuneado a partir de un checkpoint base no identificado en la model card (el campo de modelo base aparece vacio).
+El modelo emplea una arquitectura FastConformer con atención cache-aware, una variante de Conformer optimizada para inferencia en streaming: mantiene una caché de estados de atención y convolución que permite procesar audio por fragmentos sin recalcular el contexto completo. Esta elección es coherente con el caso de uso, donde la transcripción debe producirse en tiempo real durante la recitación.
 
-El entrenamiento se realizo con AdamW (betas 0.9 y 0.999, epsilon 1e-08), learning rate 1e-4, scheduler coseno, batch de entrenamiento de 4, batch de evaluacion de 32, semilla 10 y 15 epocas. El conjunto de datos de entrenamiento no esta documentado ("None dataset" en la model card). El modelo declara metricas de PER por regla de tajwid, lo que sugiere una cabeza de clasificacion multitarea sobre representaciones foneticas, aunque la model card no detalla la funcion de perdida ni la composicion del dataset. No se menciona RLHF, DPO ni decodificacion especulativa.
+El ajuste fino se realizó durante 15 épocas con AdamW (betas 0.9/0.999, epsilon 1e-08), learning rate 1e-4, scheduler coseno, batch de entrenamiento 4 y batch de evaluación 32, con semilla 10. La model card no detalla el número de tokens de audio, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; indica únicamente "More information needed" en las secciones de descripción, usos previstos y datos de entrenamiento. La innovación destacable es la exportación a LiteRT int8 para ejecución en navegador, junto con la integración de la librería quran-transcript 0.7.2 en la demo.
 
 ## Capacidades
 
-- Evaluacion de recitacion coranica: predice tasas de error fonetico por regla de tajwid (ghonna, qalqla, safeer, tafkheem/taqeeq, shidda/rakhawa, istitala, itbaq, tafashie, tikraar).
-- Deteccion de errores de pronunciacion: distingue hamza, yaa y yim, y mide la calidad de la articulacion.
-- Inferencia en streaming: la variante cache-aware permite procesar audio en tiempo real por fragmentos.
-- Exportacion a TFLite y LiteRT: orientado a despliegue en dispositivos moviles y entornos embebidos.
-- Procesamiento de audio en arabe: el modelo esta especializado en el arabe de la recitacion coranica.
-- No se documentan capacidades de generacion de texto, codigo, matematicas, vision, tool calling ni razonamiento multi-paso; el modelo es un clasificador/estimador de errores, no un modelo generativo.
+- Reconocimiento automático de habla en streaming para recitación coránica en árabe.
+- Evaluación de reglas de tajwid: ghonna, hams o jahr, istitala, itbaq, qalqla, safeer, shidda o rakhawa, tafashie, tafkheem o taqeeq y tikraar.
+- Detección de silencios (métrica Silence PER).
+- Transcripción fonética a nivel de fonemas (Per Phonemes reportado).
+- Ejecución on-device mediante LiteRT int8, sin envío de audio a servidores.
+- Compatibilidad con la librería transformers y con endpoints de Hugging Face.
+- No se documentan capacidades de tool calling, agentes, visión ni audio más allá del ASR.
 
 ## Casos de uso
 
-- Evaluacion automatica de estudiantes de tajwid: el modelo procesa una grabacion de recitacion y devuelve el PER por regla, permitiendo al profesor identificar que reglas necesitan refuerzo sin escuchar la grabacion completa.
-- Aplicaciones moviles de aprendizaje del Coran: gracias a la exportacion a TFLite/LiteRT y a la arquitectura cache-aware, puede ejecutarse en dispositivos con recursos limitados y dar retroalimentacion en tiempo real mientras el usuario recita.
-- Plataformas de correccion de recitacion en linea: integrado en un servicio de streaming, evalua fragmentos de audio conforme llegan y genera un informe de errores por regla.
-- Investigacion en fonetica arabe: las metricas por regla (ghonna, qalqla, etc.) permiten estudiar patrones de error en corpus de recitacion y comparar escuelas de recitacion.
-- Herramientas de autoevaluacion para memorizadores del Coran (huffaz): el modelo puede senalar errores de pronunciacion que el oido humano no detecta de forma consistente, como la duracion de la ghonna o la intensidad de la qalqla.
-- Control de calidad en la produccion de audiolibros coranicos: verificacion automatica de la pronunciacion antes de publicar una grabacion.
-- Investigacion en ASR especializado: sirve como punto de partida para fine-tuning en otras variedades de arabe o en otras tareas de evaluacion fonetica.
+- Corrección de recitación en tiempo real: el modelo procesa audio en streaming y evalúa reglas de tajwid, permitiendo feedback inmediato al estudiante mientras recita.
+- Aplicaciones educativas offline en el navegador: gracias a la exportación LiteRT int8, la transcripción y evaluación pueden ejecutarse íntegramente en el cliente sin subir audio, lo que preserva la privacidad.
+- Evaluación automática de exámenes de recitación: las métricas PER por regla permiten puntuar automáticamente la precisión de un recitador en cada aspecto del tajwid.
+- Herramientas de memorización del Corán: la transcripción alineada con el texto permite detectar omisiones o errores en la recitación memorizada.
+- Investigación en fonética árabe: el modelo proporciona transcripción a nivel de fonemas y métricas por regla, útil para estudios lingüísticos.
+- Aplicaciones móviles de bajo consumo: la cuantización int8 y el tamaño de 110M parámetros facilitan el despliegue en dispositivos con recursos limitados.
+- Transcripción de archivos de audio de recitación para su indexación y búsqueda posterior.
 
 ## Benchmarks y rendimiento
 
-La model card declara resultados en el conjunto de evaluacion, pero el model-index oficial no contiene entradas (`results: []`). Los datos disponibles son las metricas de validacion del autor:
+Resultados declarados por el autor en el conjunto de evaluación (model-index vacío; datos de la model card):
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
 | Average PER | 0.8430 |
 | Loss | 0.3115 |
 | Per Ghonna | 0.8932 |
-| Per Hams or Jahr | 0.9602 |
+| Per Hams Or Jahr | 0.9602 |
 | Per Istitala | 0.8115 |
 | Per Itbaq | 1.0 |
 | Per Phonemes | 0.0693 |
 | Per Qalqla | 0.9862 |
 | Per Safeer | 0.9972 |
-| Per Shidda or Rakhawa | 0.9966 |
+| Per Shidda Or Rakhawa | 0.9966 |
 | Per Tafashie | 0.6659 |
-| Per Tafkheem or Taqeeq | 0.9323 |
+| Per Tafkheem Or Taqeeq | 0.9323 |
 | Per Tikraar | 0.9607 |
-| Silence PER | 0.0004 |
+| Silence Per | 0.0004 |
 
-No se han publicado resultados comparativos con otros modelos en la informacion disponible. Los valores de PER cercanos a 1.0 en varias reglas indican una tasa de error muy alta en esas categorias, mientras que el PER fonetico global es bajo (0.0693).
+No se han publicado comparaciones con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 110 millones de parametros, en fp32 ocupa aproximadamente 440 MB; en fp16 unos 220 MB; en int8 unos 110 MB. El repo de 1.0 GB incluye los pesos y exportaciones adicionales.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; se puede usar una RTX 3060, RTX 4090, A100 o H100 sin problemas. El modelo es muy ligero.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna e incluso en CPU para inferencia por lotes pequenos.
-- Opciones de despliegue: transformers (libreria declarada), TFLite y LiteRT para movil/embebido. No se documenta soporte explicito para vLLM, llama.cpp, Ollama o TGI, que estan orientados a modelos generativos.
-- Latencia y throughput estimados: no disponibles. La arquitectura cache-aware sugiere latencia baja en streaming, pero no se publican cifras.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 110M parámetros, la inferencia en fp32 requiere aproximadamente 0,45 GB de pesos, y en int8 alrededor de 0,11 GB.
+- GPU recomendadas: no especificadas por el autor; por tamaño, cualquier GPU consumer moderna (RTX 3060 o superior) es suficiente.
+- Cabe en GPU consumer: sí, dado el reducido número de parámetros.
+- Opciones de despliegue: transformers, LiteRT/TFLite (int8, navegador), y potencialmente llama.cpp u Ollama no aplican por ser un modelo de audio; vLLM y TGI no están documentados para esta arquitectura.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Existen modelos ASR para arabe (como variantes de Whisper o Wav2Vec2), pero no se han publicado comparaciones directas con este modelo en la informacion disponible.
-
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| muaalem-fastconformer-base-v1 | 110 M | no disponible | Evaluacion de tajwid | qml-1.0 | Hugging Face |
-| Alternativas ASR para arabe | no disponible | no disponible | Transcripcion | no disponible | no disponible |
+No disponible. La información proporcionada no incluye modelos comparables de ASR coránico con streaming y evaluación de tajwid.
 
 ## Limitaciones y advertencias
 
-- La model card esta generada automaticamente y carece de documentacion sobre el dataset de entrenamiento, el modelo base y el uso previsto.
-- El modelo no es un transcriptor: su salida son metricas de error fonetico por regla de tajwid, no texto.
-- Los valores de PER por regla son muy altos en varias categorias (itbaq 1.0, safeer 0.9972, shidda/rakhawa 0.9966), lo que sugiere que la deteccion de esas reglas es poco fiable.
-- El PER fonetico global (0.0693) es bajo, pero no se especifica como se calcula ni sobre que conjunto de evaluacion.
-- La licencia qml-1.0 es propia ("other") y no se detallan las restricciones de uso comercial; es necesario revisar el archivo LICENSE del repositorio.
-- Solo se documenta soporte para arabe y recitacion coranica; no hay informacion sobre otros idiomas o dominios.
-- Riesgo de alucinacion: al ser un modelo discriminativo, el riesgo se traduce en falsos positivos o negativos en la deteccion de errores de pronunciacion.
-- No se documentan sesgos conocidos, pero el modelo puede estar sesgado hacia las escuelas de recitacion presentes en su dataset de entrenamiento.
-- El numero de descargas (13) y likes (0) indica una adopcion muy baja y poca validacion por parte de la comunidad.
+- La model card está generada automáticamente y contiene secciones sin completar ("More information needed"), lo que limita la reproducibilidad del entrenamiento.
+- El modelo está especializado exclusivamente en recitación coránica en árabe; no se documenta su rendimiento en árabe general ni en otros idiomas.
+- Las métricas de PER por regla presentan valores muy dispares (Itbaq 1.0 frente a Phonemes 0.0693), lo que sugiere un rendimiento desigual según la regla evaluada.
+- Riesgo de alucinación en la transcripción no cuantificado; no se reportan pruebas fuera del dominio coránico.
+- La licencia qml-1.0 es personalizada y restringe potencialmente el uso comercial; es imprescindible revisar el archivo LICENSE antes de desplegar en producción.
+- No se documentan sesgos conocidos ni el proceso de selección del dataset de entrenamiento.
+- El uso en streaming exige gestionar correctamente el estado de caché de la arquitectura cache-aware.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/obadx/muaalem-fastconformer-base-v1
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/obadx/muaalem-fastconformer-base-v1
+- Demo LiteRT en Hugging Face Spaces: https://huggingface.co/spaces/obadx/muaalem-fastconformer-base-v1-demo
+- Aplicación directa del Space: https://obadx-muaalem-fastconformer-base-v1-demo.static.hf.space
+- Demo en GitHub Pages: https://obadx.github.io/quran-muaalem/

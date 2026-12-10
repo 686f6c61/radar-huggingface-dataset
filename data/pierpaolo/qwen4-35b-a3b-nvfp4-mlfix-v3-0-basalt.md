@@ -1,94 +1,90 @@
 # pierpaolo/Qwen4-35B-A3B-NVFP4-mlfix-v3.0-Basalt
 
 ## Resumen
-Qwen4-35B-A3B-NVFP4-mlfix-v3.0-Basalt es un pack de pesos cuantizados en NVFP4 del modelo Qwen4-35B-A3B, publicado por el usuario pierpaolo. Se trata de un artefacto de inferencia empaquetado en formato `.basalt` (34,4 GB) que incorpora el LoRA Multilingual-Fix Global v3.0 de LPFchan, pre-fusionado en el `lm_head` en BF16 y cuantizado una sola vez a int8, evitando la doble cuantización de la cabeza de salida.
 
-El objetivo del pack es corregir las fugas de chino simplificado (Hanzi), la mezcla de escrituras y las apariciones indebidas de palabras en ingles que Qwen4-35B-A3B presenta en mas de 60 idiomas no ingleses. El LoRA original es de rango 37 factorizado sobre `output.weight` y, segun el autor, no introduce latencia adicional ni degrada MMLU, GSM8K o MMLU-Pro.
+Qwen4-35B-A3B-NVFP4-mlfix-v3.0-Basalt es un paquete de pesos cuantizados en formato NVFP4 para el motor de inferencia Basalt, construido a partir del modelo Qwen4-35B-A3B de Alibaba Qwen y de la correccion multilingue Multilingual-Fix LoRA de LPFchan. No se trata de un modelo entrenado desde cero, sino de una distribucion empaquetada por el usuario pierpaolo que fusiona (merge) esa LoRA directamente en el tensor `lm_head.weight` en BF16 y lo cuantiza una sola vez a `head_i8`, evitando la doble cuantizacion de la cabeza de salida. El resto de secciones del paquete (expertos NVFP4, `dense_i8`, `hc_fp8`, tabla de n-gramas, MTP, drafter DFlash 2 embebido, vision y tokenizer) se mantienen identicas byte a byte al paquete base.
 
-Es relevante porque demuestra un flujo de trabajo reproducible de fusion de adaptadores en un artefacto cuantizado propietario, con verificacion criptografica de procedencia y comparaciones emparejadas base vs. parcheado. El modelo subyacente es un MoE de 35B parametros totales con 3B activos y contexto nativo de Qwen4, aunque los detalles exactos de contexto y composicion del dataset no se documentan en la informacion disponible.
+El modelo subyacente es un transformer de tipo mezcla de expertos (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token, y una ventana de contexto que la model card no detalla. La correccion LoRA resuelve un problema concreto y documentado: Qwen4-35B-A3B filtra caracteres chinos simplificados, mezcla sistemas de escritura y produce deslices de palabras en ingles en mas de 60 idiomas no ingleses. La LoRA suprime esas fugas sin latencia adicional y, segun su autora, sin perdida de capacidad en MMLU, GSM8K ni MMLU-Pro.
+
+La relevancia de esta ficha radica en que ejemplifica un flujo de publicacion tipico del ecosistema: modelo base de gran laboratorio, correccion comunitaria via LoRA, y empaquetado cuantizado para un motor de inferencia especifico. La version documentada aqui es la v3.0; la model card describe tambien las versiones posteriores v3.1, v3.1a y v3.2, con correcciones incrementales sobre detectores de escritura.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer (Qwen4-35B-A3B); pack de inferencia Basalt con secciones NVFP4, int8 y fp8 |
-| Parametros totales | 35B (segun denominacion del modelo base) |
-| Parametros activos | 3B (segun denominacion del modelo base) |
+| Arquitectura | Transformer MoE (mezcla de expertos) con MTP y drafter DFlash 2 embebido |
+| Parametros totales | 35B (aproximado, segun denominacion del modelo) |
+| Parametros activos | 3B (aproximado, segun denominacion del modelo) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (expertos), int8 (`dense_i8`, `head_i8`), fp8 (`hc_fp8`) |
+| Tipos de cuantizacion | NVFP4 (expertos), int8 (`head_i8`, `dense_i8`), fp8 (`hc_fp8`); pesos base BF16 para el merge |
 | Idiomas soportados | en, de, fr, it, pl, ru, el, ar, he, ja, ko, zh, th, hi, vi |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.basalt` (pack de un solo archivo para el motor Basalt) |
+| Formato de pesos | `.basalt` (paquete unico para el motor Basalt) |
 
 ## Arquitectura y entrenamiento
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos (MoE) de 35B parametros totales y 3B activos por token. El pack `.basalt` organiza los pesos en 20 secciones: expertos en NVFP4, capas densas y cabeza de salida en int8, proyecciones `hc_fp8`, tabla de n-gramas, MTP (multi-token prediction), drafter DFlash 2 embebido, vision y tokenizer. Esta estructura permite servir el modelo con decodificacion especulativa integrada sin cabezas de draft secundarias.
 
-El proceso de construccion parte del pack base `jesdga/Qwen4-35B-A3B-Basalt` (SHA-256 `82d6bdee…9371`) y del LoRA `LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA` v3.0 (rango 37, `lora_alpha=37`, escala 1.0). El adaptador se fusiona en el `lm_head.weight` BF16 original (`[248320, 2048]`) en float32, se redondea a BF16 y se cuantiza una unica vez a int8 con regla `amax/127`, redondeo bancario y bloques de 2048 filas. El resultado se inserta en la seccion `head_i8` con la misma geometria (509.552.640 B) y se actualiza la seccion `meta` con la procedencia. Las otras 18 secciones quedan byte a byte identicas al pack base. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
+El modelo subyacente, Qwen4-35B-A3B, es un transformer de mezcla de expertos con 35B parametros totales y 3B activos, e incorpora un modulo MTP (multi-token prediction) y un drafter de decodificacion especulativa DFlash 2 embebido en el paquete. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; esa informacion corresponde al modelo original de Qwen y no se reproduce en esta ficha.
+
+La innovacion tecnica de este paquete es el proceso de merge y cuantizacion. La LoRA Multilingual-Fix (Global v3.2, 17,67 MiB, rango factorizado 37) actua exclusivamente sobre `output.weight` / `lm_head.weight` y se fusiona en el tensor BF16 original antes de cuantizar a `head_i8`. El resultado es un paquete en el que 18 de las 20 secciones son identicas al base y solo cambia la cabeza de salida, lo que preserva la coherencia del resto de pesos cuantizados. El paquete base incorpora los pesos MTP actualizados de Qwen (revision del 7 de diciembre de 2026).
 
 ## Capacidades
-- Generacion de texto y razonamiento en 15 idiomas declarados, con correccion de fugas de Hanzi y mezcla de escrituras en lenguas no inglesas.
-- Generacion de codigo (el control de Python de 512 tokens se mantiene identico al pack base).
-- Capacidades multimodales: el pack incluye la seccion de vision del modelo base.
-- Decodificacion especulativa integrada mediante DFlash 2, con aceleracion de 1,23x sobre `--spec 0` (439,14 tok/s frente a 358,42 tok/s).
-- Multi-token prediction (MTP) incluido en el pack.
-- Preservacion de prestamos linguisticos y terminos tecnicos en ingles de forma intencionada.
-- Soporte de tool calling y agentes: no confirmado explicitamente en la informacion disponible.
+
+- Generacion de texto y razonamiento general, heredados de Qwen4-35B-A3B.
+- Generacion de codigo y matematicas (la LoRA reporta ausencia de perdida en GSM8K y MMLU-Pro).
+- Capacidades de vision: el paquete incluye la seccion de vision del modelo base.
+- Decodificacion especulativa mediante el drafter DFlash 2 embebido y el modulo MTP.
+- Soporte multilingue en 15 idiomas declarados, con supresion de fugas de chino simplificado y de mezcla de sistemas de escritura.
+- Correccion especifica de escrituras: detectores para cirilico, griego, arabe, hebreo, tailandes, hangul, kana y chino tradicional.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Modo de razonamiento extendido (thinking): no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
 
 ## Casos de uso
-- Atencion al cliente multilingue: el pack corrige las fugas de Hanzi en idiomas como aleman, frances, arabe o japones, lo que lo hace adecuado para respuestas en el idioma del usuario sin contaminacion de escrituras. La ventana de contexto exacta no esta documentada.
-- Traduccion y localizacion: al preservar terminos tecnicos en ingles y suprimir mezclas de escritura, sirve para generar contenido localizado en los 15 idiomas declarados con menor tasa de errores tipograficos.
-- Asistentes de codigo en produccion: el control de Python identico al pack base y la decodificacion especulativa de 439 tok/s en RTX 5090 permiten integrarlo en pipelines de autocompletado o revision con latencia baja.
-- Despliegue en hardware de consumo: el pack cabe en 34,4 GB y se ha validado en una RTX 5090 de 32 GB con `--kv int8 --ple-io ram`, lo que habilita prototipos y demos locales de un MoE de 35B.
-- Procesamiento de documentos con vision: la seccion de vision incluida permite tareas de extraccion o descripcion de imagenes junto con texto multilingue.
-- Investigacion en cuantizacion y fusion de adaptadores: el repositorio documenta SHA-256 por seccion y verificaciones emparejadas, lo que lo convierte en una referencia reproducible para estudiar el impacto de fusionar LoRA antes o despues de cuantizar.
+
+- Atencion al cliente multilingue: el modelo cubre 15 idiomas con correccion de fugas entre escrituras, lo que reduce respuestas con caracteres chinos o ingleses espurios en conversaciones en aleman, ruso o arabe.
+- Traduccion y localizacion: la LoRA esta disenada especificamente para evitar que terminos en chino simplificado se cuelen en salidas en japones, coreano o chino tradicional, un fallo frecuente en pipelines de localizacion automatizada.
+- Procesamiento de documentos con vision: la seccion de vision del paquete permite extraer texto de imagenes y PDFs escaneados, con salida en el idioma de destino sin contaminacion de escrituras.
+- Generacion de codigo en produccion: al conservar el rendimiento en tareas de codigo y matematicas, puede integrarse en asistentes de programacion que operen en entornos con GPU de datacenter.
+- Despliegue de bajo coste con decodificacion especulativa: el drafter DFlash 2 y el modulo MTP embebidos permiten acelerar la generacion en el motor Basalt sin infraestructura adicional.
+- Investigacion sobre correccion de sesgos de escritura: el paquete sirve como referencia reproducible para estudiar como una LoRA de rango 37 sobre la cabeza de salida altera el comportamiento multilingue sin reentrenar el modelo.
+- Servicio de chat en idiomas de escritura no latina: ruso, griego, hebreo, arabe, hindi, tailandes y vietnamita se benefician directamente de los detectores de escritura incluidos.
 
 ## Benchmarks y rendimiento
-Los datos disponibles son comparaciones emparejadas entre el pack base y el parcheado en el mismo build de Basalt (RTX 5090 32 GB, `--kv int8 --ple-io ram`), no comparables con los numeros de la model card del LoRA en `UD-IQ3_S` / `llama.cpp`.
 
-| Metrica | Base NVFP4 | mlfix-v3.0 | Notas |
-|---|---|---|---|
-| Tok/s ponderado (DFlash 2) | 435,61 | 439,14 | 48 respuestas por pack, 3 pasadas |
-| Rango de tok/s | [399,22..456,41] | [405,00..458,52] | — |
-| Precision del drafter | 47,31% | 48,50% | — |
-| Longitud media de draft | 1,83 | 1,84 | — |
-| Aceleracion vs. `--spec 0` | no disponible | 1,23x (358,42 tok/s) | Pasada en frio: 1,13x |
-| Identidad bit a bit greedy | — | 16/16 prompts | `--effort off`, T=0, max_new=512, 4.132 tokens/pasada |
-| Control ingles (119 tok) | identico | identico | — |
-| Control codigo Python (512 tok) | identico | identico | — |
-
-No se han publicado resultados de MMLU, GSM8K, HumanEval ni MMLU-Pro en la informacion disponible para este pack; el autor del LoRA afirma que no hay perdida de capacidad en esas pruebas, pero no se aportan cifras en esta ficha.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente afirma, citando a la autora de la LoRA, que no hay perdida de capacidad en MMLU, GSM8K ni MMLU-Pro, pero no proporciona cifras concretas.
 
 ## Requisitos de hardware
-- VRAM estimada: el pack ocupa 34,4 GB en disco; para inferencia completa se necesita al menos una GPU de 32 GB con cuantizacion KV int8 y `ple-io ram`, como se valido en RTX 5090.
-- GPU recomendadas: RTX 5090 (32 GB) es la unica configuracion documentada; para mayor margen, A100 80 GB o H100 80 GB permitirian contexto mas largo y lote mayor, aunque no hay datos publicados.
-- GPU de consumo: cabe en RTX 5090 de 32 GB; en RTX 4090 (24 GB) no cabe el pack completo sin offload adicional, no documentado.
-- Opciones de despliegue: exclusivamente el motor Basalt, que sirve packs `.basalt` de un solo archivo. No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que el formato es propietario y el LoRA va pre-fusionado.
-- Latencia y throughput: 439,14 tok/s ponderados con DFlash 2 en RTX 5090; 358,42 tok/s con `--spec 0`.
+
+- VRAM estimada: el paquete `.basalt` ocupa 34.396.851.560 bytes (aproximadamente 34,4 GB), por lo que la inferencia requiere al menos esa cantidad de memoria, mas el espacio de trabajo del motor.
+- GPU recomendadas: H100, A100 80 GB o GPUs de datacenter con al menos 40 GB de VRAM; el formato NVFP4 esta orientado a hardware con soporte de punto flotante de 4 bits.
+- GPU de consumo: no es probable que quepa en tarjetas de consumo de 24 GB (RTX 4090) sin tecnicas de offload adicionales; no disponible confirmacion en la informacion proporcionada.
+- Opciones de despliegue: el paquete esta disenado para el motor Basalt, que sirve archivos `.basalt` unicos y no aplica LoRAs en tiempo de ejecucion. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles. La decodificacion especulativa mediante DFlash 2 y MTP deberia reducir la latencia frente a decodificacion autoregresiva pura, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-NVFP4-mlfix-v3.0-Basalt | 35B totales / 3B activos | no disponible | `.basalt` NVFP4 | Apache 2.0 | Hugging Face |
-| jesdga/Qwen4-35B-A3B-Basalt (pack base) | 35B / 3B | no disponible | `.basalt` NVFP4 | Apache 2.0 | Hugging Face |
-| LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA | adaptador r=37 sobre Qwen4-35B-A3B | no disponible | safetensors PEFT | no disponible | Hugging Face |
-| Qwen/Qwen4-35B-A3B (modelo original) | 35B / 3B | no disponible | safetensors BF16 | no disponible | Hugging Face |
+| Qwen4-35B-A3B-NVFP4-mlfix-v3.0-Basalt | 35B totales / 3B activos | no disponible | Apache 2.0 | `.basalt` | Incluye LoRA multilingue fusionada y cuantizacion NVFP4 |
+| jesdga/Qwen4-35B-A3B-Basalt | 35B totales / 3B activos | no disponible | Apache 2.0 | `.basalt` | Paquete base sin la correccion multilingue |
+| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | Apache 2.0 | safetensors | Modelo original en BF16, sin cuantizar |
 
-La comparativa se limita a la familia Qwen4-35B-A3B porque no se dispone de datos de modelos alternativos de la misma categoria en la informacion proporcionada.
+La comparacion con modelos de otros laboratorios (por ejemplo, alternativas MoE de tamano similar) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- El pack solo funciona con el motor Basalt; no se puede cargar en runtimes estandar como vLLM, llama.cpp u Ollama, lo que limita su portabilidad.
-- El LoRA esta pre-fusionado: no se puede desactivar en tiempo de ejecucion para comparar con el comportamiento original sin usar el pack base.
-- La correccion multilingue se evalua solo de forma cualitativa en la model card; no se aportan cifras de reduccion de fugas por idioma ni evaluaciones independientes.
-- Riesgo de alucinacion inherente al modelo base, no mitigado por el LoRA, que solo actua sobre la cabeza de salida.
-- La licencia Apache 2.0 se declara en el repositorio, pero el modelo base Qwen4-35B-A3B no especifica licencia en la informacion disponible; conviene verificar los terminos del modelo original antes de uso comercial.
-- La validacion se realizo en una unica configuracion de hardware (RTX 5090 32 GB); el rendimiento en otras GPU no esta documentado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion por terceros.
-- No se documentan sesgos conocidos, limitaciones de contexto ni comportamiento en idiomas fuera de los 15 declarados.
+
+- El paquete esta atado al motor Basalt: no se puede cargar en vLLM, llama.cpp, Ollama ni TGI, lo que limita su portabilidad.
+- La correccion multilingue se aplica solo sobre la cabeza de salida; los sesgos internos del modelo base persisten.
+- La model card documenta que las versiones v3.1 y v3.2 corrigen fallos adicionales de la v3.0 (caracteres cirilicos arcaicos, tokens de glifo roto `U+FFFD`, variantes Kangxi del chino tradicional), por lo que la v3.0 aqui descrita es una version superada.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; es inherente al modelo base.
+- La ventana de contexto no se documenta, lo que impide planificar cargas de trabajo con documentos largos.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base Qwen4-35B-A3B y del paquete Basalt original antes de un uso comercial.
+- El tamano del repositorio (137,6 GB) incluye todas las revisiones historicas; la descarga de una sola version ronda los 34,4 GB.
 
 ## Enlaces
-- Repositorio del pack: https://huggingface.co/pierpaolo/Qwen4-35B-A3B-NVFP4-mlfix-v3.0-Basalt
-- Pack base Basalt: https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt
+
+- Repositorio Hugging Face: https://huggingface.co/pierpaolo/Qwen4-35B-A3B-NVFP4-mlfix-v3.0-Basalt
+- Paquete base Basalt: https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt
 - LoRA Multilingual-Fix: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
-- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Writeup y demo del LoRA: https://lost.plus/qwen4-lora?lang=en
+- Modelo original Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Writeup y demo interactiva de la LoRA: https://lost.plus/qwen4-lora?lang=en

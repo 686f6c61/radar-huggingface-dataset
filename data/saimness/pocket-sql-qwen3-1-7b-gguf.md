@@ -2,110 +2,99 @@
 
 ## Resumen
 
-Pocket-SQL es un ajuste fino (fine-tune) del modelo Qwen3-1.7B de Alibaba, especializado en la tarea de text-to-SQL sobre SQLite. Lo desarrolla saimness (Mohdsaimkhan) y su objetivo es convertir preguntas en lenguaje natural en consultas SQL ejecutables, con un enfoque deliberadamente compacto: el entrenamiento se realizo con QLoRA sobre un MacBook Air M2 de 16 GB en 4 horas y 42 minutos. El resultado es un modelo de 1.700 millones de parametros que cabe en hardware de consumo.
+Pocket-SQL es un ajuste fino del modelo Qwen3-1.7B especializado en la traduccion de lenguaje natural a consultas SQL para SQLite. Lo desarrolla el usuario independiente saimness y se distribuye en formato GGUF, pensado para ejecutarse en hardware modesto, incluido un navegador mediante WebGPU. El modelo parte de la base Qwen3-1.7B (1.720.574.976 parametros) y se ha entrenado con QLoRA mediante mlx-lm en un MacBook Air M2 de 16 GB en 4 horas y 42 minutos.
 
-La relevancia del modelo reside en su relacion calidad/tamano: con solo 1,7B de parametros alcanza un 57,9% de execution accuracy en el split de validacion de Spider (1.034 preguntas), frente al 47,0% del Qwen3-1.7B base. Ademas, se evalua mediante ejecucion real de las consultas y comparacion de filas, no mediante coincidencia de cadenas, lo que es una metrica mas honesta para text-to-SQL. El modelo se distribuye en formato GGUF (cuantizacion Q6_K), lo que permite su despliegue con llama.cpp u Ollama.
+El problema que aborda es el text-to-SQL de bajo coste: convertir preguntas en castellano o ingles sobre un esquema de base de datos en una consulta SQL ejecutable. Se evalua por execution accuracy, es decir, ejecutando la consulta generada y comparando las filas devueltas, no por similitud textual. El ajuste se realizo sobre el benchmark Spider (xlangai/spider) mas una base de datos de cricket de la IPL construida a partir de datos ball-by-ball de 19 temporadas.
 
-El ajuste se entreno sobre el dataset Spider (Xlangai) mas una base de datos de cricket IPL de 19 temporadas construida a partir de datos ball-by-ball de Cricsheet. La licencia es Apache 2.0, lo que facilita su uso comercial, aunque los datos de entrenamiento tienen sus propias licencias.
+Es relevante por su perfil de despliegue: un modelo de 1,7B cuantizado a Q6_K ocupa 1,3 GB, cabe en un portatil o incluso en el navegador, y mejora de forma clara a su base (47,0% a 57,9% en Spider dev completo). La licencia Apache 2.0 del modelo base facilita el uso comercial, aunque el modelo solo declara soporte para ingles en su model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (Qwen3) con adaptador LoRA fusionado |
-| Parametros totales | 1,7 mil millones (1.7B) |
+| Parametros totales | 1.720.574.976 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4.096 tokens (n_ctx usado en el ejemplo de llama.cpp) |
-| Tipos de cuantizacion | Q6_K (recomendada, 1,3 GB), Q8_0; base entrenada en 4-bit MLX |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); adaptador original en MLX |
-| Parametros entrenables (LoRA) | 9,96 millones (rank 16, ultimas 16 capas) |
-| Tamano del fichero Q6_K | 1,3 GB |
+| Longitud de contexto | no disponible en la model card; el ejemplo de uso emplea n_ctx=4096 |
+| Tipos de cuantizacion | Q6_K (publicado); Q8_0 probado pero no subido; base entrenada en 4 bits |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (tambien adaptador MLX en el origen del entrenamiento) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-1.7B, un transformer decoder-only con atencion causal estandar. El ajuste se realizo con QLoRA usando mlx-lm sobre la version `mlx-community/Qwen3-1.7B-4bit`. El adaptador LoRA tiene rango 16 y se aplica sobre las ultimas 16 capas (todas las proyecciones de atencion y MLP), con 9,96 millones de parametros entrenables. El schedule fue de 500 actualizaciones con batch 8, learning rate coseno desde 2e-4 y enmascaramiento de los tokens del prompt.
+El modelo es un transformer decoder-only de la familia Qwen3 con 1,7B parametros, ajustado mediante QLoRA sobre `mlx-community/Qwen3-1.7B-4bit`. El adaptador tiene rango 16 y se aplica sobre las ultimas 16 capas (todas las proyecciones de atencion y MLP), con 9,96 millones de parametros entrenables. El entrenamiento consistio en 500 actualizaciones con batch 8, learning rate coseno desde 2e-4 y enmascaramiento de los tokens del prompt.
 
-Los datos de entrenamiento consisten en 3.000 ejemplos de Spider mas 1.000 ejemplos de la base de datos IPL, todos verificados por ejecucion. Un detalle tecnico destacable: el adaptador se fusiono en los pesos de 4 bits dequantizados sobre los que se entreno, no en el modelo base de precision completa. Segun el autor, fusionar en el base full-precision degradaba la accuracy en IPL de 45,6% a 35,4%. La conversion final a GGUF se hizo con llama.cpp. El modelo usa el formato de chat de Qwen3 con el modo thinking desactivado (etiquetas think vacias), y fue entrenado exactamente con ese formato, por lo que otros prompts rinden peor.
+Los datos de entrenamiento suman 4.000 ejemplos verificados por ejecucion: 3.000 de Spider y 1.000 de una base de datos de cricket de la IPL. Un detalle tecnico relevante es el proceso de exportacion: el adaptador se fusiono con los pesos de 4 bits desquantizados contra los que se entreno, no con la base en precision completa. Segun el autor, fusionar con la base completa hacia perder precision en la IPL (de 45,6% a 35,4%). La conversion final a GGUF se hizo con llama.cpp. El prompt de entrenamiento usa el formato chat de Qwen3 con el modo de razonamiento desactivado (etiquetas think vacias).
 
 ## Capacidades
 
 - Generacion de consultas SQLite a partir de preguntas en lenguaje natural y un esquema de base de datos.
-- Comprension de esquemas con claves foraneas expresadas como `->` en una linea por tabla.
-- Razonamiento de schema linking (asociacion de columnas y tablas), aunque con limitaciones (ver seccion de limitaciones).
-- Salida de una unica consulta SQL, sin texto adicional, segun el formato de entrenamiento.
-- Soporte de modo thinking de Qwen3 (desactivado en el entrenamiento, etiquetas think vacias).
-- Capacidad multilingue limitada al ingles (unico idioma declarado).
-- No se declara soporte de tool calling, function calling ni agentes multi-paso.
-- No se declara soporte de vision ni audio.
+- Formato de esquema especifico: una linea por tabla, con claves foraneas escritas como `->`.
+- Salida restringida a una unica consulta SQL, sin explicaciones adicionales.
+- Razonamiento interno desactivado: el modelo fue entrenado con el bloque think vacio, por lo que no emite cadenas de razonamiento.
+- Especializacion en dominios concretos: esquemas de Spider y datos de cricket de la IPL.
+- No se documentan capacidades de tool calling, function calling, agentes, vision ni audio.
+- Capacidad multilingue limitada: solo se declara ingles.
 
 ## Casos de uso
 
-- Consultas ad-hoc sobre bases de datos SQLite: un analista escribe una pregunta en ingles y el modelo genera la consulta SQL que se ejecuta directamente contra la base de datos, gracias a su entrenamiento especifico en el dialecto SQLite.
-- Asistentes de BI embebidos: al ocupar solo 1,3 GB en Q6_K, puede integrarse en herramientas de escritorio o plugins que traduzcan preguntas de negocio a SQL sin depender de la nube.
-- Analisis de datos deportivos (cricket/IPL): el ajuste incluye 1.000 ejemplos de una base IPL de 19 temporadas, por lo que es adecuado para consultas sobre estadisticas de partidos, jugadores y temporadas en ese dominio.
-- Prototipado rapido de pipelines text-to-SQL: sirve como baseline ligero para validar un producto antes de invertir en modelos mayores, con una metrica de execution accuracy ya medida (57,9% en Spider dev).
-- Educacion y formacion en SQL: puede generar consultas de ejemplo a partir de preguntas, util en entornos docentes donde el coste de inferencia debe ser minimo.
-- Despliegue en dispositivos con recursos limitados: al ejecutarse con llama.cpp en CPU o GPU de consumo, permite inferencia local en portatiles sin GPU dedicada para tareas de traduccion a SQL.
-- Automatizacion de informes internos: integrado en scripts que reciben preguntas de usuarios y devuelven resultados de consultas sobre bases SQLite de pequeno y medio tamano.
+- Consultas analiticas sobre bases SQLite internas: el modelo traduce preguntas de negocio a SQL ejecutable contra un esquema dado, adecuado para paneles de datos ligeros donde no se justifica un modelo mayor.
+- Asistente de BI embebido en aplicaciones de escritorio: con 1,3 GB en Q6_K puede integrarse en una app local que consulte una base de datos sin enviar datos a la nube.
+- Demo en navegador con WebGPU: los pesos divididos en tres fragmentos de 512 MB permiten ejecucion cliente-side mediante wllama, util para demos publicas o herramientas sin backend.
+- Generacion de consultas para dominios deportivos: el ajuste con datos de cricket de la IPL permite responder preguntas estadisticas sobre partidos y jugadores con una precision notablemente superior a la base (45,6% frente a 5,1%).
+- Formacion y prototipado: su tamano y coste de entrenamiento (menos de 5 horas en un portatil) lo hacen util como ejemplo reproducible de QLoRA para text-to-SQL.
+- Automatizacion de informes: generar SQL de solo lectura para extraer metricas de forma programatica, siempre con ejecucion en modo read-only y timeout.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (execution accuracy, comparando filas tras ejecutar el SQL):
+Resultados declarados por el autor (execution accuracy, comparando filas devueltas):
 
-| Benchmark | Qwen3-1.7B base | Pocket-SQL (MLX, 4-bit + adaptador) | Qwen2.5-Coder-7B |
+| Evaluacion | Qwen3-1.7B base | Pocket-SQL | Qwen2.5-Coder-7B |
 |---|---|---|---|
-| Spider dev, 1.034 preguntas | 47,0% | 57,9% | no disponible |
-| Spider dev, mismas 200 preguntas | 42,0% | 55,0% | 73,0% |
-| IPL test, 79 preguntas escritas a mano | 5,1% | 45,6% | 31,6% |
-
-Resultados de la version GGUF re-evaluados con el codigo de la demo:
-
-| Cuantizacion | IPL (79 preguntas) | Spider (200 preguntas) |
-|---|---|---|
-| Q6_K | 45,6% | 53,0% |
-| Q8_0 | 46,8% | 53,5% |
-
-Nota: los resultados de la model card estan marcados como no verificados (`verified: false`) y proceden del propio autor.
+| Spider dev, 1.034 preguntas (adaptador MLX) | 47,0% | 57,9% | no disponible |
+| Spider dev, mismas 200 preguntas (adaptador MLX) | 42,0% | 55,0% | 73,0% |
+| IPL test, 79 preguntas escritas a mano (adaptador MLX) | 5,1% | 45,6% | 31,6% |
+| Spider dev, 200 preguntas (GGUF Q6_K) | no disponible | 53,0% | no disponible |
+| IPL test (GGUF Q6_K) | no disponible | 45,6% | no disponible |
+| Spider dev, 200 preguntas (GGUF Q8_0, no subido) | no disponible | 53,5% | no disponible |
+| IPL test (GGUF Q8_0, no subido) | no disponible | 46,8% | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,3 GB para Q6_K y algo mas para Q8_0; en la practica cabe en cualquier GPU con 4 GB o mas.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. En GPU, cualquier RTX 3060/4060 o superior es mas que suficiente. A100/H100 no son necesarios.
-- Cabe en GPU de consumo: si, en todas las GPU modernas con 4 GB o mas de VRAM; tambien en Apple Silicon (se entreno en un M2 de 16 GB).
-- Opciones de despliegue: llama.cpp (ejemplo oficial con `llama_cpp.Llama`), Ollama, y cualquier runtime compatible con GGUF. El adaptador original requiere mlx-lm.
-- Latencia y throughput: no disponible (no se publican datos de latencia ni tokens por segundo).
-- Parametros de inferencia del ejemplo oficial: `n_ctx=4096`, `max_tokens=320`, `temperature=0.0`, stop en `<|im_end|>`.
+- VRAM estimada: aproximadamente 1,3 GB para el fichero Q6_K, mas el espacio de contexto y cache KV (con n_ctx=4096 el consumo total ronda 2 GB).
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM; tambien funciona en CPU. Entrenado y evaluado originalmente en un MacBook Air M2 de 16 GB.
+- Cabe en GPU consumer: si, en practicamente cualquier tarjeta moderna; tambien en navegador via WebGPU con los fragmentos de 512 MB.
+- Opciones de despliegue: llama.cpp (ejemplo oficial con `llama_cpp.Llama.from_pretrained`), wllama para navegador, y cualquier runtime compatible con GGUF. No se documenta soporte especifico de vLLM o TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Spider dev (200 preguntas) | Licencia | Formato |
+| Modelo | Parametros | Contexto | Spider dev | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Pocket-SQL (Qwen3-1.7B + LoRA) | 1,7B | 4.096 | 55,0% (MLX) / 53,0% (Q6_K) | Apache 2.0 | GGUF, MLX |
-| Qwen3-1.7B base | 1,7B | no disponible | 42,0% | Apache 2.0 | safetensors, GGUF |
-| Qwen2.5-Coder-7B | 7B | no disponible | 73,0% | no disponible | safetensors, GGUF |
+| Pocket-SQL (Qwen3-1.7B + LoRA) | 1,7B | no disponible (ejemplo a 4096) | 57,9% (1.034 preguntas) | Apache 2.0 | GGUF en Hugging Face |
+| Qwen3-1.7B base | 1,7B | no disponible | 47,0% (1.034 preguntas) | Apache 2.0 | Hugging Face |
+| Qwen2.5-Coder-7B | 7B | no disponible | 73,0% (200 preguntas) | no disponible en la informacion | Hugging Face |
 
-El modelo ofrece una mejora clara sobre su base con un coste de recursos minimo. Frente a Qwen2.5-Coder-7B, que es mas preciso en Spider, Pocket-SQL gana en el dominio IPL (45,6% frente a 31,6%) y en requisitos de hardware (1,3 GB frente a varios GB). La eleccion depende del dominio y del presupuesto de computo.
+La comparacion con Qwen2.5-Coder-7B no es directa: se mide sobre 200 preguntas y no sobre el conjunto completo, y el modelo es cuatro veces mayor. Pocket-SQL ofrece un equilibrio distinto: menor precision absoluta pero con un coste de inferencia y despliegue muy inferior.
 
 ## Limitaciones y advertencias
 
-- Tipos de pregunta nuevos: en tipos de pregunta distintos a los del entrenamiento acierta aproximadamente 1 de cada 5 (IPL "new types": 20,5%).
-- Schema linking: cerca de 1 de cada 5 respuestas de Spider fallan al ejecutarse, casi siempre porque nombran una columna de la tabla equivocada.
-- Formato de prompt estricto: fue entrenado con un formato concreto (chat Qwen3, thinking desactivado, esquema con `->`); otros prompts rinden peor.
-- Idioma: solo ingles; no se declara soporte de otros idiomas.
-- Contexto limitado: 4.096 tokens en el ejemplo oficial, lo que restringe esquemas de base de datos grandes.
-- Ejecucion segura: el autor recomienda ejecutar siempre el SQL generado en modo solo lectura y con timeout, ya que el modelo puede generar consultas peligrosas o invalidas.
-- Resultados no verificados: los benchmarks proceden del autor y estan marcados como `verified: false`.
-- Licencias de datos: Spider es CC BY-SA 4.0 y los datos IPL de Cricsheet usan Open Data Commons Attribution License 1.0; conviene revisar su compatibilidad con el uso comercial previsto.
-- Sin soporte declarado de tool calling ni agentes multi-paso.
+- Tipos de pregunta nuevos: en categorias distintas a las del entrenamiento acierta aproximadamente 1 de cada 5 (20,5% en tipos nuevos de IPL).
+- Schema linking: cerca de 1 de cada 5 respuestas en Spider falla al ejecutarse, casi siempre por referirse a una columna de la tabla equivocada.
+- Seguridad en ejecucion: debe ejecutarse el SQL generado en modo read-only y con timeout; el modelo puede producir consultas destructivas o costosas.
+- Formato de prompt rigido: fue entrenado con un formato exacto (chat Qwen3, etiquetas think vacias, esquema con `->`); otros prompts obtienen peores resultados.
+- Idioma: solo se declara ingles; no hay evidencia de rendimiento en castellano.
+- Sesgos: no documentados en la informacion disponible.
+- Riesgo de alucinacion: alto en esquemas no vistos, especialmente en nombres de columnas y tablas.
+- Licencia: Apache 2.0 para el modelo; los datos de Spider (CC BY-SA 4.0) y de Cricsheet (ODC Attribution 1.0) imponen sus propias condiciones de atribucion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/saimness/pocket-sql-qwen3-1.7b-GGUF
-- Demo Space: https://huggingface.co/spaces/saimness/pocket-sql
+- Demo en Spaces: https://huggingface.co/spaces/saimness/pocket-sql
 - Codigo, pipeline de datos y predicciones: https://github.com/Mohdsaimkhan/pocket-sql
-- Modelo base Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B
-- Base 4-bit MLX usada en entrenamiento: https://huggingface.co/mlx-community/Qwen3-1.7B-4bit
-- Dataset Spider: https://yale-lily.github.io/spider
-- Datos IPL (Cricsheet): https://cricsheet.org
+- Benchmark Spider: https://yale-lily.github.io/spider
+- Datos de cricket (Cricsheet): https://cricsheet.org
+- wllama (ejecucion en navegador): https://github.com/ngxson/wllama
+- Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B

@@ -2,100 +2,97 @@
 
 ## Resumen
 
-El modelo Snowball-67B-A2B-CruxEval-Plain-SFT-Step399 es un checkpoint experimental de la familia Snowball, desarrollado por el equipo open-athena dentro del proyecto Marin. Consiste en un ajuste fino supervisado (SFT) sobre el modelo base open-athena/Snowball-67B-A2B-10T-Mixed-RLVR-Sync-Step92, que actua como "estudiante B" en un experimento de destilacion de un unico experto. El objetivo es medir en que grado un modelo grande puede adquirir una tarea concreta a partir de las demostraciones de un unico experto.
+Snowball-67B-A2B-CruxEval-Plain-SFT-Step399 es un checkpoint de ajuste fino supervisado (SFT) publicado por el proyecto open-athena dentro del ecosistema Marin. Se trata del brazo "plain SFT" de un experimento de destilación con un único experto: el modelo base (el estudiante B, Snowball-67B-A2B-10T-Mixed-RLVR-Sync-Step92) se ajusta sobre la primera muestra generada por el experto E para cada uno de los 1.600 prompts de CruxEval, sin filtrar por corrección. El resultado es un modelo de 67.078.882.816 parámetros totales con arquitectura MoE dispersa (denominada grug_moe en el ecosistema Marin).
 
-El modelo cuenta con 67.078.882.816 parametros totales y sigue una arquitectura de mezcla de expertos (MoE), identificada por la etiqueta grug_moe. La nomenclatura A2B del nombre sugiere un numero reducido de parametros activos por token, si bien este dato no queda confirmado en la informacion disponible. El entrenamiento consistio en 4 epochs sobre la primera muestra del experto E para cada uno de los 1.600 prompts de CruxEval, tanto correctas como incorrectas.
+El interés del checkpoint es metodológico: forma parte de un estudio controlado sobre destilación de un solo experto y su transferencia a tareas de razonamiento y código, con evaluación congelada mediante Evalchemy y vLLM. El checkpoint seleccionado corresponde al paso 399 de entrenamiento, tras 4 épocas (400 actualizaciones de batch 16) sobre 32 H100, con un coste declarado de 61,6 H100-hora.
 
-Su relevancia es fundamentalmente de investigacion: sirve como artefacto reproducible para estudiar destilacion de un solo experto y aporta resultados medibles en CruxEval (73,9 / 72,0), GSM8K (94,0) y MATH500 (92,6). Se distribuye con licencia Apache 2.0 en formato safetensors y no registra descargas ni interacciones en el momento de la consulta.
+La relevancia práctica es acotada: es un artefacto de investigación con 18 descargas y sin pipeline declarado, pensado para reproducir y auditar el experimento más que para despliegue en producción. La licencia Apache 2.0 facilita su reutilización, pero la información pública sobre idiomas, cuantizaciones y formato más allá de safetensors es escasa.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE), etiqueta grug_moe |
-| Parametros totales | 67.078.882.816 (67,08B) |
-| Parametros activos | Aproximadamente 2B segun la nomenclatura A2B del nombre; no confirmado en la informacion disponible |
-| Longitud de contexto | No disponible de forma explicita; la evaluacion se realizo con 32.768 tokens de contexto y un limite de generacion de 30.720 tokens |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Arquitectura | MoE dispersa (tag grug_moe, ecosistema Marin); transformer con mezcla de expertos |
+| Parametros totales | 67.078.882.816 |
+| Parametros activos | no disponible (la nomenclatura A2B sugiere del orden de 2B activos, sin confirmacion en la model card) |
+| Longitud de contexto | 32.768 tokens en evaluacion; contexto nativo de entrenamiento no disponible |
+| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors sin cuantizar) |
+| Idiomas soportados | no disponible (heredados del tokenizer y chat template del modelo base B) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (multiples shards), config.json, generation_config.json, ficheros de tokenizer y chat_template.jinja |
+| Formato de pesos | safetensors (shards), con config.json, generation_config.json, tokenizer y chat_template.jinja |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una mezcla de expertos bajo la etiqueta grug_moe, con router y sesgo de router entrenables en el modelo base, aunque en esta receta el sesgo del router permanece congelado. El modelo base es un Snowball de 67B con 10T de tokens y una etapa previa de RLVR (Mixed-RLVR-Sync, step 92), del que este checkpoint hereda sin cambios el tokenizer y la plantilla de chat (chat_template.jinja).
+El modelo es un ajuste fino del estudiante B (Snowball-67B-A2B-10T-Mixed-RLVR-Sync-Step92, commit fdc3c3c5), un MoE de 67B parámetros totales. La receta de SFT es explícita: AdamW con LR 1e-6, betas 0.9/0.999, weight decay 0, grad clip 1.0, bias del router congelado, 4 épocas (400 actualizaciones de batch 16), entrenado con Levanter sobre 32 H100 (61,6 H100-hora). El tokenizer y la plantilla de chat son los del modelo B, sin modificar.
 
-El ajuste fino se ejecuto con el framework Levanter sobre 32 GPU H100, con un coste total de 61,6 horas-GPU H100. La receta emplea AdamW con learning rate 1e-6, betas 0,9/0,999, weight decay 0, gradient clipping de 1,0, 4 epochs (400 actualizaciones de batch 16) y el sesgo del router congelado. Los datos de entrenamiento son de destilacion: la primera muestra generada por el experto E para cada uno de los 1.600 prompts de CruxEval, incluyendo tanto las respuestas correctas como las incorrectas, sin filtrado por acierto.
+Los datos de entrenamiento son la primera muestra del experto E para cada uno de los 1.600 prompts de CruxEval, incluyendo las respuestas incorrectas (de ahí "plain", frente a variantes filtradas por corrección). No se documenta el volumen total de tokens ni la composición del dataset más allá de esta descripción. No se menciona RLHF ni DPO en esta etapa; el modelo base ya incorpora una fase previa de RLVR ("Mixed-RLVR") según su nombre. La innovación destacable es el diseño experimental de destilación de un único experto con evaluación congelada y comparaciones pareadas documentadas.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general en el marco del modelo base Snowball de 67B.
-- Razonamiento y ejecucion de codigo Python, evaluado especificamente en CruxEval.
-- Razonamiento matematico de nivel competitivo: GSM8K y MATH500 por encima del 92 por ciento.
-- Modo "thinking" activable; las evaluaciones se realizaron con el modo de razonamiento activado.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades especiales de vision o audio: no disponibles.
+- Generación de texto y razonamiento de propósito general, heredados del modelo base.
+- Razonamiento matemático: puntuaciones de 94,0 en GSM8K y 92,6 en MATH500 con el evaluador congelado.
+- Generación y razonamiento sobre código: CruxEval con media de dos pasadas de 73,9 / 72,0.
+- Modo "thinking" activado durante la evaluación (etiquetas think en la plantilla de chat).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible; los idiomas dependen del tokenizer del modelo base.
+- Capacidades especiales (visión, audio): no disponible; no se documentan.
 
 ## Casos de uso
 
-- Investigacion en destilacion de un unico experto: el checkpoint permite reproducir el brazo "plain SFT" del experimento de destilacion single-expert y compararlo con otras variantes (por ejemplo, con filtrado por correccion), aislando el efecto de entrenar sobre muestras correctas e incorrectas.
-- Evaluacion reproducible de CruxEval: al fijarse el evaluador (Evalchemy, commit ae362881), el contexto de 32.768 tokens y el limite de generacion de 30.720 tokens, el modelo sirve como referencia estable para medir razonamiento sobre ejecucion de codigo Python.
-- Generacion asistida de codigo Python: su rendimiento en CruxEval y MATH500 lo hace utilizable para tareas controladas de sintesis y razonamiento de codigo dentro de pipelines internos, siempre con validacion humana.
-- Razonamiento matematico: con 94,0 en GSM8K y 92,6 en MATH500, resulta adecuado para prototipos de resolucion de problemas matematicos paso a paso en entornos de investigacion.
-- Punto de partida para RLVR u otras etapas de alineamiento: al derivar de un modelo base ya sometido a RLVR, este checkpoint puede reutilizarse como inicializacion para nuevos ciclos de refinamiento.
-- Analisis de olvido catastrofico: al ser un SFT muy estrecho (1.600 prompts, una unica tarea), permite estudiar empiricamente la perdida de capacidades generales tras un ajuste especializado.
-- Validacion de despliegue de arquitecturas MoE personalizadas: sirve para probar el soporte de grug_moe en runtimes como vLLM en configuraciones multi-GPU H100.
+- Investigación en destilación de modelos: reproducir el experimento de un solo experto con los mismos datos (1.600 prompts de CruxEval) y comparar con las variantes filtradas por corrección del mismo proyecto.
+- Evaluación de metodologías de SFT: usar el checkpoint como referencia controlada para medir el efecto de incluir muestras incorrectas en el conjunto de entrenamiento.
+- Razonamiento matemático en pipelines de verificación: con 94,0 en GSM8K y 92,6 en MATH500, es adecuado para generar soluciones paso a paso que luego se validan con un verificador simbólico.
+- Generación de código en tareas de completado y reparación: los resultados de CruxEval (73,9 / 72,0) lo hacen útil para experimentos de síntesis de código y evaluación de salidas, no tanto para producción crítica.
+- Estudio de la dinámica de checkpoints: al ser un paso concreto (399) de una serie, sirve para analizar cómo evoluciona el rendimiento a lo largo del entrenamiento.
+- Base para ajustes posteriores: al estar en safetensors y con licencia Apache 2.0, puede servir como punto de partida para SFT o DPO específicos de dominio en entornos de investigación.
+- Auditoría de artefactos de entrenamiento: el modelo incluye procedencia verificada por sha256 y un informe de experimento con contabilidad de GPU-hora, útil para trabajos de reproducibilidad.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, obtenidos con el evaluador congelado Evalchemy (commit ae362881), vLLM sobre 8x H100, contexto de 32.768 tokens, limite de generacion de 30.720 tokens, modo thinking activado y muestreo sin semilla a temperatura 1,0.
+Evaluador congelado: Evalchemy (commit ae362881), vLLM sobre H100x8, contexto de 32.768 tokens, límite de generación de 30.720 tokens, thinking activado, muestreo sin semilla a temperatura 1.0.
 
 | Benchmark | Resultado |
 |---|---|
-| CruxEval | 73,9 / 72,0 (media de dos pasadas) |
+| CruxEval (media de dos pasadas) | 73,9 / 72,0 |
 | GSM8K | 94,0 |
 | MATH500 | 92,6 |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible.
+No se han publicado en la información disponible resultados comparativos con otros modelos en estos mismos benchmarks, ni desgloses por categoría.
 
 ## Requisitos de hardware
 
-- Pesos en precision de 16 bits: aproximadamente 134 GB, coherente con el tamano del repositorio (134,2 GB). Requiere como minimo 2 GPU de 80 GB y se recomienda 4 para dejar margen a la cache KV y a la activacion del MoE.
-- Pesos en 8 bits (estimacion derivada del numero de parametros): aproximadamente 67 GB, desplegables en una unica GPU de 80 GB (H100 o A100 80 GB).
-- Pesos en 4 bits (estimacion derivada del numero de parametros): aproximadamente 34 GB, por encima de los 24 GB de una RTX 4090. No cabe en una GPU de consumo de 24 GB sin offloading a CPU o sin cuantizaciones mas agresivas.
-- GPU recomendadas: H100 80 GB y A100 80 GB para precision completa en 16 bits; A100 40 GB o configuraciones multi-GPU para cuantizaciones de 8 y 4 bits.
-- Despliegue: vLLM fue el runtime utilizado en la evaluacion oficial (H100x8). El soporte en llama.cpp, Ollama o TGI depende de que estos incluyan la arquitectura grug_moe, algo no confirmado en la informacion disponible.
-- Entrenamiento: la receta se ejecuto en 32 H100 con un coste de 61,6 horas-GPU H100.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial. Con 67.078.882.816 parámetros en safetensors, en BF16 el peso ronda los 134 GB, por lo que requiere al menos 2 GPU de 80 GB o una configuración multi-GPU equivalente; con cuantización a 8 bits bajaría a unos 67 GB y a 4 bits a unos 34 GB, aunque no se publican ficheros GGUF ni cuantizaciones oficiales.
+- GPU recomendadas: H100 (la evaluación se hizo con H100x8) y A100 de 80 GB en configuraciones multi-GPU. No se documenta soporte verificado en RTX 4090.
+- ¿Cabe en GPU de consumo? No en su formato actual de safetensors BF16; requeriría cuantización propia no publicada.
+- Opciones de despliegue: vLLM es la vía validada por el autor para evaluación. llama.cpp, Ollama y TGI no están documentados para este checkpoint y requerirían conversión a GGUF.
+- Latencia y throughput: no disponibles; el autor solo reporta el coste de entrenamiento (61,6 H100-hora), no métricas de inferencia.
 
 ## Comparativa con modelos similares
 
-No se han publicado en la informacion disponible datos de rendimiento de modelos comparables de la misma categoria. El unico punto de referencia directo es el propio modelo base.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros totales | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Snowball-67B-A2B-CruxEval-Plain-SFT-Step399 | 67,08B | No disponible (evaluado a 32.768 tokens) | Apache 2.0 | Hugging Face |
-| Snowball-67B-A2B-10T-Mixed-RLVR-Sync-Step92 (base) | No disponible | No disponible | No disponible | Hugging Face |
-| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible |
+| Snowball-67B-A2B-CruxEval-Plain-SFT-Step399 | 67,1B | 32.768 en evaluacion | Apache 2.0 | Hugging Face, 18 descargas |
+| Snowball-67B-A2B-10T-Mixed-RLVR-Sync-Step92 (base) | 67,1B (mismo estudiante B) | no disponible | Apache 2.0 (segun el modelo derivado) | Hugging Face |
+| Variantes filtradas por correccion del mismo experimento | 67,1B | 32.768 en evaluacion | Apache 2.0 | Referenciadas en el informe del issue 9920 |
+
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que no es posible una comparación cuantitativa de rendimiento. Tampoco se identifican alternativas externas de la misma categoría con datos verificables.
 
 ## Limitaciones y advertencias
 
-- Ajuste extremadamente estrecho: el SFT se realizo sobre solo 1.600 prompts de una unica tarea (CruxEval), lo que eleva el riesgo de sobreajuste y de olvido catastrofico de capacidades generales del modelo base.
-- Datos sin filtrar por correccion: las demostraciones del experto E incluyen respuestas incorrectas, por lo que el modelo puede haber interiorizado patrones erroneos.
-- Ausencia de etapa de alineamiento en esta receta: no se documenta RLHF ni DPO especifico para este checkpoint; la alineamiento previo proviene unicamente del modelo base.
-- Riesgo de alucinacion: al ser un modelo de generacion libre sin salvaguardas especificas documentadas, puede producir contenido plausible pero incorrecto, especialmente en dominios fuera de CruxEval.
-- Idiomas: no se especifica la cobertura linguistica; la tarea de entrenamiento es de codigo, lo que apunta a un sesgo hacia el ingles y el Python.
-- Arquitectura personalizada: la familia grug_moe puede no estar soportada por los runtimes de inferencia mas comunes, lo que limita su despliegue directo en produccion.
-- Licencia: Apache 2.0 permite uso comercial sin restricciones adicionales documentadas, pero no se ofrecen garantias sobre el modelo.
-- Madurez: es un artefacto experimental con 0 descargas y 0 interacciones, sin senales de adopcion ni mantenimiento por parte de la comunidad.
+- Es un artefacto de investigación con muy baja adopción (18 descargas, 0 likes); no hay evidencia de uso en producción ni de robustez fuera de los benchmarks evaluados.
+- El entrenamiento incluye respuestas incorrectas del experto E sin filtrar, lo que puede reforzar errores de razonamiento y aumentar el riesgo de alucinación en dominios fuera de CruxEval, GSM8K y MATH500.
+- Sesgos conocidos: no documentados en la model card; al no declararse idiomas soportados, el comportamiento multilingüe es incierto.
+- La longitud de contexto validada es de 32.768 tokens solo en evaluación; no se especifica el contexto nativo de entrenamiento ni garantías más allá de ese límite.
+- No se publican cuantizaciones oficiales (GGUF, AWQ, GPTQ); desplegarlo en hardware limitado exige convertir y validar los pesos por cuenta propia.
+- El checkpoint corresponde al paso 399 de una serie; no se documenta si es el mejor de la serie ni qué criterio de selección se aplicó más allá de la denominación "selected checkpoint".
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías y la model card incluye una cláusula de uso ético y responsable que conviene revisar antes de integrarlo.
+- El origen S3 fue eliminado el 2026-10-17; la reproducibilidad depende de los pesos en Hugging Face y de la verificación por sha256 frente al commit 3e34be3f.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/open-athena/Snowball-67B-A2B-CruxEval-Plain-SFT-Step399
-- Modelo base: https://huggingface.co/open-athena/Snowball-67B-A2B-10T-Mixed-RLVR-Sync-Step92
-- Commit del modelo base: https://huggingface.co/open-athena/Snowball-67B-A2B-10T-Mixed-RLVR-Sync-Step92/tree/fdc3c3c5fff489d3fb04dcbc2387c179b1bf3fab
-- Evaluador Evalchemy (commit): https://github.com/marin-community/evalchemy/commit/ae362881cf53f869a6ad52c8a59fa17343c0b5f8
-- Informe del experimento: https://github.com/marin-community/marin/issues/9920#issuecomment-6076348127
-- Issue del proyecto Marin: https://github.com/marin-community/marin/issues/9920
+- Modelo base: https://huggingface.co/open-athena/Snowball-67B-A2B-10T-Mixed-RLVR-Sync-Step92/tree/fdc3c3c5fff489d3fb04dcbc2387c179b1bf3fab
+- Informe del experimento (issue de Marin): https://github.com/marin-community/marin/issues/9920
+- Comentario con el informe detallado: https://github.com/marin-community/marin/issues/9920#issuecomment-6076348127
+- Evaluador Evalchemy (commit congelado): https://github.com/marin-community/evalchemy/commit/ae362881cf53f869a6ad52c8a59fa17343c0b5f8

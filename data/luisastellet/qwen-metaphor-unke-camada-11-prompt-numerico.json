@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "luisastellet/qwen-metaphor-unke-camada-11 · Hugging Face",
-      "url": "https://huggingface.co/luisastellet/qwen-metaphor-unke-camada-11",
-      "snippet": "luisastellet / qwen-metaphor-unke-camada-11 Like 0 Text Generation Transformers Safetensors qwen3 conversational text-generation-inference arxiv:1910.09700 Model card FilesFiles and versions xet Community Deploy Copy to bucket new Use this model"
-    },
-    {
-      "title": "luisastellet/qwen-metaphor-unke-camada-11-zero-um · Hugging Face",
-      "url": "https://huggingface.co/luisastellet/qwen-metaphor-unke-camada-11-zero-um",
-      "snippet": "Instructions to use luisastellet/qwen-metaphor-unke-camada-11-zero-um with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "Qwen Metaphor Unke Camada 11 Zero Um - AI Model Insights & Benchmarks",
-      "url": "https://free2aitools.com/model/luisastellet/qwen-metaphor-unke-camada-11-zero-um",
-      "snippet": "Registry entry for model Qwen Metaphor Unke Camada 11 Zero Um; source metadata pending."
-    },
-    {
-      "title": "qwen-metaphor-unke-camada-11-zero-um - FriendliAI",
-      "url": "https://friendli.ai/models/luisastellet/qwen-metaphor-unke-camada-11-zero-um",
-      "snippet": "Deploy qwen-metaphor-unke-camada-11-zero-um with low-latency inference on FriendliAI. Get scalable API serving, high throughput, and production-grade reliability for AI agents."
-    },
-    {
-      "title": "qwen-metaphor-unke-camada-11 API & Inference Endpoint - FriendliAI",
-      "url": "https://friendli.ai/models/luisastellet/qwen-metaphor-unke-camada-11",
-      "snippet": "Deploy qwen-metaphor-unke-camada-11 with low-latency inference on FriendliAI. Get scalable API serving, high throughput, and production-grade reliability for AI agents."
-    }
-  ]
+  "sources": []
 }

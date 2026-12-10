@@ -2,86 +2,87 @@
 
 ## Resumen
 
-willay-r1-GGUF es la versión cuantizada en formato GGUF del modelo willay-r1, publicado por SZLHOLDINGS. Se trata de un modelo conversacional de tamaño reducido, con 494.032.768 parámetros totales según los pesos en safetensors del modelo base, lo que lo sitúa en la franja de los modelos pequeños (aproximadamente 0,5 mil millones de parámetros). El repositorio contiene únicamente la cuantización Q4_K_M, generada el 2 de diciembre de 2026 en una campaña de aceleración sobre GPUs A6000.
+willay-r1-GGUF es un artefacto de cuantizacion en formato GGUF del modelo SZLHOLDINGS/willay-r1, publicado por el propio autor (SZLHOLDINGS) bajo licencia Apache 2.0. Se trata de una conversion a Q4_K_M de 4 bits orientada a ejecucion en llama.cpp y en cualquier runtime compatible con GGUF (LM Studio, Ollama, text-generation-webui, mlc-llm). El repositorio ocupa 0,4 GB y el modelo cuenta con 494.032.768 parametros segun los datos de safetensors.
 
-La relevancia de esta ficha es limitada por la escasez de información publicada: la model card del autor es deliberadamente minimalista y no incluye detalles sobre arquitectura, datos de entrenamiento, idiomas ni capacidades. El propio autor indica "facts only; no capability claims", es decir, que no formula afirmaciones sobre las capacidades del modelo. Cualquier evaluación de su comportamiento debe hacerse empíricamente.
+El modelo pertenece a la categoria de generacion de texto conversacional y esta etiquetado dentro del ecosistema interno "szl-estate" del autor. La model card es deliberadamente escueta en cuanto a capacidades: no declara arquitectura, idiomas, datos de entrenamiento ni resultados de evaluacion, y el propio autor indica que no se ha publicado ningun "receipt" de evaluacion por cuantizacion. Se trata, por tanto, de un artefacto de distribucion mas que de una ficha tecnica completa.
 
-Por el tamaño y el formato, el modelo está pensado para inferencia local en hardware de consumo mediante llama.cpp u Ollama, no para despliegues de alta concurrencia. La licencia Apache 2.0 permite uso comercial y modificación sin restricciones adicionales.
+Su relevancia actual es limitada pero concreta: permite ejecutar un modelo de ~494 M de parametros en hardware de consumo con un footprint de aproximadamente 0,3-0,4 GB en disco, lo que lo hace util para prototipado local, pruebas de pipelines GGUF y despliegues de baja latencia en entornos con recursos restringidos. Quien necesite garantias de calidad debera evaluar el artefacto contra el adaptador de origen antes de usarlo en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | 494.032.768 |
-| Parametros activos | no aplica (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (unica publicada en este repo) |
+| Parametros totales | 494.032.768 (segun safetensors del modelo de origen) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (el ejemplo de quickstart usa `-c 8192`, pero no se confirma como contexto nativo) |
+| Tipos de cuantizacion | Q4_K_M (4 bits, K-quant medium); el autor menciona fp16 como referencia del modelo de origen |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo); safetensors en el modelo base |
+| Formato de pesos | GGUF (unico artefacto publicado en este repo) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo base willay-r1 en la documentación disponible. El recuento de parámetros (494 millones) sugiere un transformer de pequeña escala, pero no se confirma ni la familia arquitectónica, ni el número de capas, ni la dimensión de los estados ocultos, ni si emplea mecanismos de atención lineal o decodificación especulativa.
+No se dispone de informacion sobre la arquitectura del modelo de origen (transformer, MoE, SSM o hibrida). La model card no describe capas, atencion, normalizacion ni ningun detalle estructural. Tampoco se documenta el proceso de entrenamiento: no hay datos sobre numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO, SFT) ni innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
-Tampoco hay datos sobre el corpus de entrenamiento: se desconoce el número de tokens, la composición del dataset, la existencia de fases de ajuste supervisado, RLHF o DPO, y el proceso de alineación. La única información técnica verificable es el proceso de cuantización: Q4_K_M generado el 2 de diciembre de 2026 sobre GPUs A6000 en el marco de una "estate acceleration campaign 1". La cuantización Q4_K_M es una de las variantes de 4 bits de la familia K-quants de llama.cpp, que mantiene determinadas capas y tensores en precisiones superiores para preservar calidad.
+Lo unico verificable es el proceso de cuantizacion: el artefacto se genero como Q4_K_M durante la "estate acceleration campaign 1" sobre un cluster "Massed A6000" el 2026-12-02, a partir del adaptador de origen SZLHOLDINGS/willay-r1. El autor indica que Q4_K_M sacrifica un margen pequeno de precision a cambio de una reduccion de tamano de aproximadamente 4x frente a fp16. No se publican detalles sobre el calibrado de la cuantizacion ni sobre la preservacion de capas sensibles.
 
 ## Capacidades
 
-- Generación de texto conversacional: el tag `conversational` del repositorio indica que el modelo está orientado a diálogo, aunque no se detallan formatos de prompt ni plantillas de chat.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` sugiere que puede servirse a través de infraestructura de inferencia estándar, pero no se especifica qué API.
-- Razonamiento multi-paso: no confirmado por el autor; el sufijo "r1" del nombre podría sugerir un enfoque de razonamiento, pero no hay evidencia publicada que lo respalde.
-- Tool calling / function calling: no disponible.
-- Capacidades de agente: no disponible.
-- Multilingüismo: no disponible; no se declaran idiomas en la model card.
-- Visión, audio o modo thinking: no disponible.
+- Generacion de texto conversacional: el pipeline declarado es text-generation y la etiqueta "conversational" sugiere uso en dialogos multi-turno, aunque no se detallan capacidades concretas.
+- Compatibilidad con runtimes GGUF: funciona en llama.cpp, LM Studio, Ollama, text-generation-webui y mlc-llm.
+- Servidor compatible con OpenAI: el quickstart con `llama-server` expone un endpoint `/v1` que permite integrarlo con clientes OpenAI-compatibles.
+- Tool calling / function calling: no disponible (no se menciona en la model card).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (no se declaran idiomas).
+- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Razonamiento, codigo y matematicas: no se declaran capacidades especificas; el tamano del modelo (~494 M parametros) sugiere un alcance limitado en tareas complejas.
 
 ## Casos de uso
 
-- Prototipado local de asistentes conversacionales: con 494 millones de parámetros y cuantización Q4_K_M, el modelo puede ejecutarse en un portátil o en una GPU de consumo para validar flujos de diálogo antes de migrar a un modelo mayor.
-- Experimentación educativa con llama.cpp: sirve para demostrar el pipeline completo de carga de un GGUF, tokenización y generación en entornos con recursos limitados.
-- Inferencia en dispositivos con poca VRAM: al ocupar del orden de 0,3 GB en Q4_K_M (según el tamaño del repo de 0,4 GB), cabe en GPUs integradas o en CPU con memoria RAM modesta.
-- Pruebas de integración de endpoints compatibles: útil para verificar conectividad con servidores de inferencia que acepten GGUF antes de desplegar modelos de producción.
-- Generación de texto de bajo coste en tareas acotadas: resúmenes cortos o respuestas plantilla donde la latencia y el coste energético importan más que la calidad máxima.
-- Base para fine-tuning ligero: al ser un modelo pequeño con licencia Apache 2.0, puede ajustarse en un único GPU para dominios específicos, aunque requeriría reconvertir a GGUF tras el ajuste.
+- Prototipado local de pipelines GGUF: sirve para validar integraciones con llama.cpp, LM Studio u Ollama antes de escalar a modelos mayores, gracias a su tamano reducido (0,4 GB) y a su licencia permisiva.
+- Servidor de inferencia ligero compatible con OpenAI: usando `llama-server -m willay-r1-GGUF-Q4_K_M.gguf -c 8192`, se puede levantar un endpoint `/v1` en una maquina modesta para pruebas de integracion de clientes que esperan la API de OpenAI.
+- Aplicaciones de baja latencia en CPU: con ~494 M parametros cuantizados a 4 bits, el modelo puede ejecutarse en CPU con latencias interactivas, adecuado para demos o entornos sin GPU.
+- Generacion de texto conversacional basica: para asistentes simples o respuestas de formato corto donde no se requiera razonamiento profundo ni conocimiento factual fiable.
+- Evaluacion comparativa de cuantizaciones: util como caso de estudio para medir la degradacion de Q4_K_M frente a fp16 en tareas concretas, tal como sugiere el propio autor ("benchmark the quantized artifact against the source adapter on your own gates").
+- Despliegue en dispositivos de borde: su tamano permite incluirlo en imagenes de contenedor pequenas o en entornos con almacenamiento y RAM limitados, siempre que se acepten sus limitaciones de calidad.
+- Pruebas de regresion en CI: se puede integrar en pipelines de test para verificar que los cambios en el codigo de inferencia no rompen la carga del GGUF ni la API compatible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no existe un "receipt" de evaluacion por cuantizacion para este artefacto y recomienda evaluarlo contra el adaptador de origen antes de emitir cualquier afirmacion de calidad de despliegue.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,3-0,5 GB con Q4_K_M, considerando pesos y overhead de contexto; el repo completo pesa 0,4 GB.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM libre; A6000, A100 o H100 son sobredimensionadas para este modelo y solo tendrían sentido en despliegues con muchas instancias concurrentes.
-- GPU de consumo: cabe holgadamente en GTX 1650, RTX 3050, RTX 4060 y superiores; también en GPUs integradas con memoria compartida.
-- CPU: viable en inferencia solo-CPU con llama.cpp, dado el reducido número de parámetros.
-- Opciones de despliegue: llama.cpp, Ollama (tras importar el GGUF), servidores compatibles con el tag `endpoints_compatible`; vLLM y TGI no soportan GGUF de forma nativa sin conversión.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: aproximadamente 0,3-0,5 GB en Q4_K_M (el repo pesa 0,4 GB); en fp16 el modelo de origen rondaria 1 GB.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM libre; no se requiere hardware de gama alta. Funciona en GTX 1050, RTX 3050, RTX 4090, A100 o H100 sin problema, aunque el hardware de gama alta estara infrautilizado.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna e incluso en iGPU con memoria compartida suficiente.
+- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`), LM Studio, Ollama, text-generation-webui, mlc-llm y cualquier runtime compatible con GGUF. El endpoint `/v1` de `llama-server` permite integracion con clientes OpenAI.
+- Latencia y throughput estimados: no disponibles. Dado el tamano, se espera una latencia baja en CPU y muy baja en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| willay-r1-GGUF | 494 M | no disponible | Apache 2.0 | GGUF Q4_K_M | Hugging Face |
-| Qwen2.5-0.5B-Instruct | 494 M | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face, Ollama |
-| SmolLM2-360M-Instruct | 362 M | 8.192 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face |
-| TinyLlama-1.1B-Chat | 1,1 B | 2.048 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face |
+No se dispone de informacion suficiente para establecer una comparativa fiable: la model card no declara arquitectura, contexto, rendimiento ni idiomas, y no se identifican en la informacion proporcionada modelos directamente comparables de la misma familia o categoria. Se indica "no disponible".
 
-La comparación es aproximada: los tres modelos alternativos tienen documentación pública extensa sobre arquitectura, datos y benchmarks, mientras que willay-r1 carece de ella. En parámetros, willay-r1 coincide con Qwen2.5-0.5B, pero no hay datos que permitan comparar rendimiento real.
+| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento |
+|---|---|---|---|---|---|
+| willay-r1-GGUF | 494 M | no disponible | Apache 2.0 | GGUF Q4_K_M | no disponible |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no se conocen arquitectura, datos de entrenamiento ni proceso de alineación, lo que impide evaluar sesgos o robustez.
-- Riesgo de alucinación no cuantificado: al no haber benchmarks ni evals publicadas, no puede estimarse la tasa de errores factuales.
-- Idiomas no declarados: se desconoce si el modelo funciona correctamente en castellano o en otros idiomas distintos del inglés.
-- Contexto desconocido: sin longitud de contexto publicada, no debe asumirse soporte para conversaciones largas ni documentos extensos.
-- Sin garantías de calidad conversacional: el autor declara explícitamente "no capability claims", por lo que no respalda ningún uso en producción.
-- Licencia Apache 2.0: permite uso comercial, modificación y redistribución, pero no exime de responsabilidad sobre el comportamiento del modelo.
-- Fecha de creación futura en los metadatos (diciembre de 2026): conviene verificar la procedencia y autenticidad del repositorio antes de integrarlo en pipelines.
-- Un único tipo de cuantización: solo se ofrece Q4_K_M, sin alternativas de mayor o menor precisión para ajustar el equilibrio calidad/recursos.
+- Ausencia de evaluacion: no hay benchmarks ni "receipt" de calidad para el artefacto cuantizado; el autor recomienda evaluarlo contra el adaptador de origen antes de usarlo en produccion.
+- Perdida de precision por cuantizacion: Q4_K_M introduce un margen de error frente a fp16; para casos sensibles a la precision, el autor sugiere usar el adaptador de origen.
+- Sesgos conocidos: no disponibles; no se documenta el dataset de entrenamiento ni procesos de alineacion.
+- Riesgo de alucinacion: no cuantificado, pero esperable en un modelo de ~494 M parametros sin datos de evaluacion publicados.
+- Limitaciones de contexto e idioma: no se declaran idiomas soportados ni longitud de contexto nativa; el valor de 8192 del quickstart es solo un ejemplo de configuracion, no una garantia.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no se declaran restricciones adicionales.
+- Madurez del artefacto: el repositorio tiene pocas descargas (602) y cero "likes", y la model card ha sido ampliada en varias pasadas sin anadir informacion tecnica sustantiva; conviene tratarlo como un artefacto experimental.
+- Trazabilidad limitada: la documentacion remite a un ledger de "receipts" interno del autor (SZLHOLDINGS/wave-logs) que no se ha verificado en esta ficha.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/SZLHOLDINGS/willay-r1-GGUF
-- Modelo base: https://huggingface.co/SZLHOLDINGS/willay-r1
+- Hugging Face (artefacto GGUF): https://huggingface.co/SZLHOLDINGS/willay-r1-GGUF
+- Modelo de origen: https://huggingface.co/SZLHOLDINGS/willay-r1
+- Ledger de receipts (wave-logs): https://huggingface.co/datasets/SZLHOLDINGS/wave-logs
+- Home de receipts del estate: https://huggingface.co/SZLHOLDINGS/salad-flagship54-v1/tree/main/receipts

@@ -2,97 +2,102 @@
 
 ## Resumen
 
-`kraken-bern-schlussredaktion-v1` es un modelo de reconocimiento de texto manuscrito (HTR, *handwritten text recognition*) desarrollado por el grupo de Humanidades Digitales de la Universidad de Berna (`dh-unibe`). No es un modelo de lenguaje: es un modelo de visión entrenado con el motor [kraken](https://github.com/mittagessen/kraken) para transcribir imágenes de páginas manuscritas a texto, orientado específicamente a documentos históricos. Se distribuye como pesos CoreML (`.mlmodel`) y se integra en el pipeline de segmentación y OCR de kraken.
+kraken-bern-schlussredaktion-v1 es un modelo de reconocimiento de texto manuscrito (HTR, por sus siglas en inglés) desarrollado por DH Bern (Universidad de Berna) y entrenado con la librería kraken. Su tarea es transcribir automáticamente imágenes de páginas manuscritas históricas a texto digitalizado. El modelo se ha ajustado (fine-tuning) sobre el corpus de la Disputa de Berna de 1528, concretamente sobre el proyecto `A_V_1447_Schlussredaktion_train`, que comprende 118 páginas y 3.457 líneas transcritas.
 
-El modelo es un *fine-tune* de `kraken-bern-hertwig-v2` sobre el corpus `dh-unibe/image-text_bern-disputation-1528`, en concreto sobre el proyecto `A_V_1447_Schlussredaktion_train` (118 páginas, 3.457 líneas transcritas). Su función es actuar como cuarto lector dentro del pipeline `ruemlang`, un conjunto de modelos especializados que cubren distintas manos y fases de corrección de un mismo fondo documental (la *Disputation* de Berna de 1528).
+El modelo parte de un linaje de ajustes sucesivos: `kraken-bern-hertwig-v2` (no publicado), que a su vez deriva de `kraken-cursive_inzigkofen` y de CATMuS Medieval. No es un modelo de lenguaje generativo ni un transformer de gran escala, sino una red convolucional recurrente (CRNN) con capas convolucionales, max-pooling y capas LSTM bidireccionales, según la especificación de arquitectura declarada en la model card. Su relevancia radica en que ofrece un lector adicional especializado para pipelines de transcripción histórica, con métricas declaradas sobre su propio conjunto de validación.
 
-Es relevante por su carácter acotado y verificable: la model card documenta hiperparámetros completos, procedencia del *checkpoint*, partición de validación con semilla fija y hasta el consumo energético del entrenamiento (58 Wh). Resulta útil como ejemplo de modelo HTR de nicho, reproducible y con métricas honestas sobre su propio dominio, más que como herramienta de propósito general.
+El repositorio tiene un tamaño de 0,0 GB, 23 descargas y ningún "like" en el momento de la consulta. La licencia del repositorio es MIT, aunque los pesos derivan de modelos de terceros bajo CC BY 4.0, lo que impone obligaciones de atribución.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Red convolucional profunda (CNN) con capas Cr/Mp, bloques Lbx y capa final Cr; especificación kraken `[256,64,0,1 Cr4,2,8,4,2 Cr4,2,32,1,1 Mp4,2,4,2 Cr3,3,64,1,1 Mp1,2,1,2 S1(1x0)1,3 Lbx256 Do0.5 Lbx256 Do0.5 Lbx256 Do0.5 Cr255,1,85,1,1]` |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo línea a línea; la longitud la fija la segmentación de página) |
-| Tipos de cuantizacion | no disponible (pesos CoreML en formato `.mlmodel`) |
-| Idiomas soportados | no disponible (entrenado sobre texto manuscrito alemán de 1528; no declarado formalmente) |
-| Licencia | MIT |
+| Arquitectura | CRNN (convolucional + LSTM bidireccional) según especificación kraken `[256,64,0,1 Cr4,2,8,4,2 Cr4,2,32,1,1 Mp4,2,4,2 Cr3,3,64,1,1 Mp1,2,1,2 S1(1x0)1,3 Lbx256 Do0.5 Lbx256 Do0.5 Lbx256 Do0.5 Cr255,1,85,1,1]` |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de imagen a texto, no de contexto textual) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | MIT (repositorio); pesos derivados bajo CC BY 4.0 |
 | Formato de pesos | CoreML (`.mlmodel`) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de una red convolucional apilada en la tradición de los modelos kraken: extractor de características con capas convolucionales (`Cr`) y de *pooling* (`Mp`), seguido de tres bloques `Lbx256` con *dropout* de 0,5 y una capa convolucional final de 85 clases de salida (el alfabeto de caracteres). El entrenamiento se realizó con `batch_size: 16`, optimizador con *schedule* coseno, `lrate: 0.0005`, hasta 150 épocas con parada temprana (`min_epochs: 15`, `lag: 10`), aumento de datos activado, normalización Unicode NFD y normalización de espacios en blanco. Se usó `resize: union` y `seed: 42`.
+La arquitectura sigue el esquema de kraken para HTR: una pila de capas convolucionales con activaciones, max-pooling y una secuencia de capas LSTM bidireccionales (`Lbx256`) con dropout de 0,5 entre ellas, finalizando con una capa convolucional de salida de 85 clases. La especificación incluye normalización NFD y normalización de espacios en blanco. El entrenamiento se realizó con batch de 16, scheduler coseno, tasa de aprendizaje 0,0005, hasta 150 épocas con parada temprana (mínimo 15 épocas, paciencia 10), aumento de datos activado y semilla 42, sobre GPU `cuda:0`.
 
-El conjunto de entrenamiento procede de `dh-unibe/image-text_bern-disputation-1528`, proyecto `A_V_1447_Schlussredaktion_train`: 118 páginas y 3.457 líneas transcritas. La evaluación se hizo sobre una partición a nivel de página con semilla fija (`partition=0.9`, `seed=42`), de modo que ninguna página aporta líneas a ambos lados. El modelo parte de `kraken-bern-hertwig-v2` y corresponde al mejor *checkpoint* de validación, no a la última época. No se documenta uso de RLHF ni DPO (no aplica a un modelo HTR).
+Los datos de entrenamiento provienen del dataset `dh-unibe/image-text_bern-disputation-1528`, proyecto `A_V_1447_Schlussredaktion_train`: 118 páginas y 3.457 líneas transcritas. La evaluación se hizo sobre una partición sembrada a nivel de página (`partition=0.9`, `seed=42`), de modo que ninguna página contribuye con líneas a ambos lados. El modelo publicado son los pesos del mejor checkpoint de validación, no la última época. El consumo energético declarado es de 0,058 kWh (58 Wh) en las tarjetas gráficas, con 1 g de CO2e en base market-based y 7 g en base location-based.
 
 ## Capacidades
 
-- Transcripción de texto manuscrito a texto plano a partir de imágenes de páginas históricas.
-- Reconocimiento de líneas individuales tras la segmentación automática de página (`segment -bl ocr`).
-- Especialización en una mano y una fase concretas del corpus (corrección final, *Schlussredaktion*, del proyecto A V 1447).
-- Integración como lector adicional en un pipeline multi-modelo (`ruemlang`), pensado para combinar lectores especializados.
-- Funcionamiento sobre documentos del siglo XVI con normalización Unicode NFD.
-- No soporta *tool calling*, agentes, razonamiento multi-paso, visión general, audio ni diálogo: es exclusivamente image-to-text.
+- Reconocimiento de texto manuscrito histórico (HTR) sobre imágenes de páginas.
+- Segmentación de líneas y decodificación OCR integradas en el comando `kraken -i page.jpg page.txt segment -bl ocr -m <modelo>`.
+- Salida de texto plano por página.
+- Especialización en escritura cursiva de documentos del siglo XVI (Disputa de Berna, 1528).
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidades multilingües: no disponibles; el modelo está entrenado sobre un corpus concreto y no declara cobertura idiomática.
+- No dispone de modo "thinking", visión general, audio ni otras capacidades fuera del HTR.
 
 ## Casos de uso
 
-- Digitalización de fondos manuscritos históricos: transcribir páginas del fondo de la Disputación de Berna (1528) para su publicación en edición digital, aprovechando que el modelo está ajustado a esa mano y fase concretas.
-- Corpus lingüísticos diacrónicos: generar transcripciones del alemán del siglo XVI para estudios de historia de la lengua, con la ventaja de la normalización NFD que facilita el análisis computacional.
-- Pipeline de lectura combinada: usar el modelo como cuarto lector dentro de `ruemlang` y contrastar sus salidas con las de otros modelos del mismo fondo para detectar discrepancias y priorizar revisión humana.
-- Investigación en HTR: servir de referencia reproducible (hiperparámetros, semilla y partición documentados) para comparar estrategias de *fine-tuning* sobre un modelo base kraken.
-- Prototipado de flujos de transcripción asistida: integrar kraken con este modelo para generar borradores de transcripción que después se corrigen manualmente, reduciendo el coste de tecleado.
-- Docencia y formación en humanidades digitales: ejemplo completo y ligero (58 Wh de entrenamiento) para enseñar el ciclo segmentación–reconocimiento–evaluación con CER/WER.
+- Digitalización de actas de disputas teológicas del siglo XVI: el modelo transcribe páginas manuscritas del corpus de Berna 1528, adecuado por su ajuste específico sobre ese fondo y su tasa de error declarada sobre páginas no vistas del mismo conjunto de escribanos.
+- Pipeline de humanidades digitales con múltiples lectores: la model card lo describe como "cuarto lector" del pipeline `ruemlang`, de modo que se puede combinar su salida con la de otros modelos HTR para votación o corrección por consenso.
+- Investigación sobre escritura cursiva alemana de época moderna temprana: sirve como punto de partida para fine-tuning sobre nuevos escribanos o fondos documentales relacionados.
+- Transcripción asistida de corpus documentales: integrado en flujos kraken, permite generar transcripciones preliminares que después revisa un paleógrafo, reduciendo el trabajo manual sobre las 3.457 líneas de referencia.
+- Evaluación comparativa de modelos HTR: al publicar CER y WER sobre una partición sembrada y documentar la procedencia, permite reproducir la evaluación y comparar con otros lectores del mismo corpus.
+- Docencia y formación en HTR: el repositorio incluye el `metadata.json` verbatim del entrenador, lo que facilita usar el modelo como ejemplo reproducible de un ajuste kraken completo con hiperparámetros y partición documentados.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre la partición de validación del propio corpus (`A_V_1447_Schlussredaktion_train`, *seeded split*). No son comparables con benchmarks públicos.
+Resultados declarados por el autor sobre la partición de validación del dataset `dh-unibe/image-text_bern-disputation-1528`, configuración `A_V_1447_Schlussredaktion_train` (seeded split):
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
 | CER (Character Error Rate) | 16,67 % (0,166654) |
 | WER (Word Error Rate) | 41,98 % (0,4198) |
+| Muestras evaluadas | no disponible |
 | Caracteres evaluados | 13.213 |
 | Errores de carácter | 2.202 |
-| Muestras evaluadas | no disponible |
 
-El autor advierte explícitamente de que la partición de validación es una partición con semilla de los proyectos de entrenamiento: mide páginas no vistas pero de manos conocidas, y cabe esperar un error mayor con un escritor nuevo.
+El autor advierte que la partición de validación es una partición sembrada de los proyectos de entrenamiento: mide el modelo sobre páginas no vistas pero con escribanos ya presentes en el entrenamiento, y no es una puntuación sobre un benchmark compartido ni transferible a otro corpus. Se espera una tasa de error mayor con un escribano nuevo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Es una CNN de tamaño moderado (tres bloques Lbx256); el entrenamiento se ejecutó en una única GPU (`device: cuda:0`) con *batch* de 16, lo que sugiere requisitos de memoria bajos para inferencia.
-- GPU recomendadas: no disponible. Cualquier GPU con CUDA es suficiente para entrenamiento e inferencia según la configuración documentada; no se especifica el modelo de tarjeta.
-- GPU de consumo: previsiblemente sí cabe en tarjetas de consumo, pero el dato no está confirmado en la información disponible.
-- Despliegue: kraken (`pip install kraken`), con descarga de pesos vía `huggingface_hub`. Los pesos son CoreML; no se documenta exportación a GGUF, vLLM, TGI ni Ollama.
+- VRAM estimada para inferencia: no disponible; el modelo es una CRNN de tamaño moderado y el repositorio ocupa 0,0 GB.
+- GPU recomendadas: no disponibles; el entrenamiento se realizó en `cuda:0` sin especificar el modelo de GPU.
+- ¿Cabe en GPU de consumo? No disponible; por el tamaño del repositorio y la arquitectura CRNN es plausible, pero no se confirma en la información proporcionada.
+- Opciones de despliegue: kraken (comando `kraken`), con descarga de pesos vía `huggingface_hub`. El formato de pesos es CoreML (`.mlmodel`), lo que condiciona el entorno de ejecución.
 - Latencia y throughput: no disponibles.
-- Consumo energético del entrenamiento: 0,058 kWh (58 Wh); 1 g CO2e con factor de mercado y 7 g con factor de ubicación (mix suizo, 115 g/kWh), excluyendo PUE y resto del sistema.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Corpus | CER | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Contexto | CER declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `kraken-bern-schlussredaktion-v1` | HTR (kraken, CoreML) | Bern Disputation 1528, A V 1447 | 16,67 % (validación propia) | MIT | Hugging Face |
-| `kraken-bern-hertwig-v2` | HTR (kraken) | Bern Disputation 1528, mano Hertwig | no disponible | no disponible | pesos locales del autor, no publicados en el repo |
-| Otros lectores del pipeline `ruemlang` | HTR (kraken) | mismo fondo documental | no disponible | no disponible | no disponible |
+| kraken-bern-schlussredaktion-v1 | CRNN kraken | no aplica | 16,67 % (validación propia) | MIT (repo) + CC BY 4.0 (linaje) | Público en Hugging Face |
+| kraken-bern-hertwig-v2 | CRNN kraken | no aplica | no disponible | no disponible | No publicado |
+| kraken-cursive_inzigkofen | CRNN kraken | no aplica | no disponible | CC BY 4.0 | Público (Zenodo) |
+| CATMuS Medieval | no disponible | no aplica | no disponible | CC BY 4.0 | Público (Zenodo) |
 
-No se dispone de datos públicos de benchmarks ni de especificaciones de modelos comparables de terceros en la información proporcionada; la comparación con alternativas externas queda como no disponible.
+No se dispone de métricas comparables de los modelos del linaje en la información proporcionada; la comparación se limita a procedencia, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: entrenado sobre una única mano y una fase concreta (corrección final de A V 1447); el rendimiento caerá con otros escribanos, épocas o lenguas.
-- El CER del 16,67 % y el WER del 41,98 % proceden de una partición de validación interna con semilla, no de un benchmark compartido, y no son transferibles a otro corpus.
-- Riesgo de error alto a nivel de palabra (WER cercano al 42 %): requiere revisión humana antes de cualquier uso editorial.
-- No es un modelo de lenguaje: no genera texto libre, no responde a instrucciones y no admite *prompts*.
-- Idiomas soportados no declarados formalmente; el material es alemán manuscrito del siglo XVI.
-- Licencia MIT permite uso comercial, pero la calidad y la procedencia de los datos de entrenamiento deben verificarse por separado para usos sensibles.
-- Pesos en formato CoreML: la portabilidad a otros entornos distintos de kraken no está documentada.
-- Sin datos sobre sesgos, calibración o comportamiento fuera de distribución más allá de la advertencia del autor sobre escritores nuevos.
+- El CER del 16,67 % y el WER del 41,98 % se miden sobre la partición de validación del propio corpus de entrenamiento, con escribanos ya vistos; no son transferibles a otros fondos ni a nuevos escribanos.
+- El WER es elevado (41,98 %), lo que implica una tasa alta de palabras incorrectas; el texto generado requiere revisión humana en producción.
+- El modelo está especializado en un único fondo documental (Disputa de Berna, 1528, proyecto A_V_1447); su rendimiento fuera de ese contexto no está caracterizado.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no disponible; en HTR el riesgo equivalente es la sustitución o invención de caracteres, que las métricas CER/WER reflejan parcialmente.
+- Restricciones de licencia: el repositorio es MIT, pero los pesos derivan de `kraken-cursive_inzigkofen` y CATMuS Medieval bajo CC BY 4.0; la atribución (título, creadores, DOI) es obligatoria al usar o redistribuir los pesos.
+- La model card incluye una corrección del 19.11.2026: una frase sobre la procedencia de los datos se había copiado del modelo base; los datos reales de entrenamiento son A V 1447 (Schlussredaktion), no A V 1443 (Hertwig).
+- El formato de pesos es CoreML, lo que puede limitar la portabilidad a entornos no Apple o requerir conversión.
+- El cálculo de energía y carbono es un suelo: excluye overhead del centro de datos, CPU, memoria, almacenamiento, red y fabricación del hardware.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dh-unibe/kraken-bern-schlussredaktion-v1
-- Dataset de entrenamiento: https://huggingface.co/datasets/dh-unibe/image-text_bern-disputation-1528
-- Repositorio de entrenamiento: https://github.com/thodel/training-atr-models
-- Motor kraken: https://github.com/mittagessen/kraken
-- Fuente sobre energía renovable de la Universidad de Berna: https://klima.unibe.ch/betrieb/energie/index_ger.html
+- Dataset: https://huggingface.co/datasets/dh-unibe/image-text_bern-disputation-1528
+- Código de entrenamiento: https://github.com/thodel/training-atr-models
+- Modelo base del linaje (Cursive HTR Inzigkofen): https://doi.org/10.5281/zenodo.18207767
+- CATMuS Medieval: https://doi.org/10.5281/zenodo.15030337
+- Fuente de energía renovable de la Universidad de Berna: https://klima.unibe.ch/betrieb/energie/index_ger.html
+- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/

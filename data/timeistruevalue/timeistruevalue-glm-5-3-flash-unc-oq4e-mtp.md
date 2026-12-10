@@ -2,103 +2,109 @@
 
 ## Resumen
 
-Este repositorio contiene una cuantización de 4 bits del modelo GLM-5.3-Flash Uncensored, publicada por el usuario timeistruevalue y orientada específicamente a Apple Silicon mediante la herramienta oMLX. Se trata de una variante derivada de la release FP8 de dealignai, que a su vez parte del modelo original zai-org/GLM-5.3-Flash. El trabajo de este repositorio es exclusivamente de re-cuantización: no entrena ni modifica los pesos más allá del proceso de cuantización.
+timeistruevalue-glm-5.3-flash-UNC-oq4e-mtp es una cuantizacion de 4 bits del modelo GLM-5.3-Flash Uncensored, publicada por el usuario timeistruevalue y optimizada especificamente para Apple Silicon mediante la herramienta oMLX. Parte de la version FP8 sin censura de dealignai, que a su vez deriva del GLM-5.3-Flash original de zai-org. No se trata de un modelo nuevo, sino de un artefacto de pesos reempaquetado para inferencia local en Mac con silicio de Apple.
 
-El modelo subyacente es un transformer de tipo mixture-of-experts (MoE) con arquitectura `glm5_next`, aproximadamente 320 mil millones de parámetros totales y unos 18 mil millones activos por token, con una ventana de contexto de hasta 1 millón de tokens. Incluye una torre de visión y una capa de predicción multi-token (MTP) que actúa como cabecera de borrador para decodificación especulativa. La variante "uncensored" procede de dealignai y aplica una modificación a nivel de pesos que elimina parte de los filtros de rechazo del modelo original.
+El modelo subyacente es un transformer de tipo mezcla de expertos (MoE) de arquitectura `glm5_next`, con aproximadamente 321.000 millones de parametros totales y unos 18.000 millones activos por token. Incorpora una torre de vision y una ventana de contexto de hasta 1.048.576 tokens, ademas de una cabeza de prediccion multi-token (MTP) que acelera la decodificacion especulativa. La cuantizacion ocupa 186,4 GB en 35 shards safetensors, con 4,64 bits efectivos por peso.
 
-La relevancia de esta build concreta reside en que corrige un defecto de calibración de la cabecera MTP presente en cuantizaciones anteriores de la misma familia, que se publicaron con 15 tensores de la cabecera MTP sin entradas de calibración. Esta versión, generada con oMLX 0.8.4 y calibración estricta, incluye las 671 entradas de imatrix sin tensores ausentes, lo que se traduce en una mejor tasa de aceptación del borrador especulativo durante la decodificación.
+Su relevancia actual reside en dos factores. Primero, demuestra que es posible ejecutar un MoE de mas de 300.000 millones de parametros en hardware de consumo profesional (un Mac Studio M3 Ultra de 512 GB) con velocidades de decodificacion de 50-54 tokens por segundo en peticion unica. Segundo, corrige un fallo conocido de oMLX que dejaba sin calibrar la cabeza MTP en builds anteriores, lo que degradaba la aceptacion de borradores especulativos. El resultado es un artefacto muy especializado, con licencia MIT, pero de nicho: solo util en el ecosistema MLX de Apple.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | glm5_next, transformer MoE con torre de visión y capa MTP |
+| Arquitectura | Transformer MoE `glm5_next` con torre de vision y capa MTP |
 | Parametros totales | 321.323.031.390 (~320B) |
 | Parametros activos | ~18B por token |
-| Longitud de contexto | 1.048.576 tokens (1M) |
-| Tipos de cuantizacion | oQ4 (4 bits efectivos, 4.64 bpw), grupo de 64, dtype bfloat16 |
-| Idiomas soportados | no disponible (el set de calibración es `oqe_code_multilingual`, pero no se declara lista de idiomas) |
+| Longitud de contexto | 1.048.576 tokens |
+| Tipos de cuantizacion | oQ4e (4,64 bits efectivos por peso, group size 64, bfloat16) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (35 shards), librería mlx |
+| Formato de pesos | safetensors (35 shards, formato MLX) |
+| Tamano del repositorio | 193,2 GB |
+| Libreria de inferencia | MLX / oMLX 0.8.4 |
+| Modalidad | image-text-to-text (vision conservada) |
+| Modelo base | dealignai/GLM-5.3-Flash-UNCENSORED-FP8 (revision d5822b0) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de mezcla de expertos con la arquitectura denominada `glm5_next`. Cuenta con unos 320B de parámetros totales de los que aproximadamente 18B se activan por token, lo que sitúa el coste de cómputo por token en el orden de un modelo denso de 18B. Incorpora una torre de visión que se ha conservado en esta cuantización (el flag `text_only` está desactivado) y una única capa de predicción multi-token (MTP) almacenada como capa 45, también preservada. La ventana de contexto alcanza 1.048.576 tokens.
+La arquitectura es un transformer de mezcla de expertos denominado `glm5_next`, con aproximadamente 320.000 millones de parametros totales y 18.000 millones activos por token, lo que reduce el coste computacional por token frente a un modelo denso del mismo tamano. Incluye una torre de vision que se ha conservado en esta cuantizacion (no se aplico el modo `text_only`), de modo que el modelo sigue aceptando entradas de imagen y texto. Tambien mantiene una unica capa de prediccion multi-token (MTP), almacenada como capa 45 en el checkpoint original, que actua como cabeza de borrador para decodificacion especulativa.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo original; la model card de este repositorio no los detalla. La innovación técnica destacable es la cabecera MTP para decodificación especulativa (denominada "Lightning MTP" en oMLX), que según el autor aporta entre un 23% y un 47% de mejora en la decodificación de una sola petición frente a la especulación desactivada. La cuantización se realizó con oMLX 0.8.4 aplicando oQe con calibración estricta (`imatrix_strict`), un conjunto de calibración de 128 muestras por 512 tokens y refinamiento por mínimos cuadrados más refinamiento de código.
+El proceso de cuantizacion es el aspecto tecnico mas relevante de este artefacto. Se realizo con oMLX 0.8.4 sobre un Mac Studio M3 Ultra de 512 GB, con nivel oQ4, group size 64 y dtype bfloat16, usando calibracion por matriz de importancia (`oQe`) con el conjunto `oqe_code_multilingual` (128 muestras de 512 tokens, procesadas capa a capa). Se activo `imatrix_strict`, de forma que el build falla si algun tensor queda sin calibrar. El informe resultante registra 671 entradas de imatrix, cero tensores ausentes y cero desajustados, incluyendo los 15 tensores de la cabeza MTP que en builds previos quedaban sin calibracion por un fallo de oMLX (issue #4173). Ademas, la cabeza MTP se reentreno para el modo de borrador encadenado de oMLX, alcanzando 1,67 borradores aceptados por paso de verificacion frente a 1,18 del original. No se dispone de informacion sobre el dataset de entrenamiento del modelo base ni sobre si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto de hasta 1M tokens.
-- Procesamiento de imagen y texto (`image-text-to-text`): la torre de visión se mantiene en esta build.
-- Razonamiento y generación de código, con un conjunto de calibración orientado a código multilingüe.
-- Decodificación especulativa mediante cabecera MTP calibrada, con profundidad adaptativa configurable.
-- Capacidades multilingües: no se detalla la lista de idiomas soportados.
-- Comportamiento "uncensored": los pesos han sido modificados para reducir los rechazos del modelo original.
-- Soporte de tool calling y function calling: no confirmado en la información disponible.
+- Generacion de texto y razonamiento de proposito general, heredados del GLM-5.3-Flash original.
+- Comprension de imagenes junto con texto (pipeline image-text-to-text), con la torre de vision intacta.
+- Generacion de codigo, con un conjunto de calibracion especificamente orientado a codigo multilingue.
+- Ventana de contexto de 1.048.576 tokens, adecuada para documentos extensos y conversaciones de muchos turnos.
+- Decodificacion especulativa acelerada mediante la cabeza MTP retrenada, integrada en el motor oMLX.
+- Salida sin censura a nivel de pesos (version "uncensored" de dealignai), lo que elimina parte de los filtros de rechazo del modelo original.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Idiomas soportados: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistencia de código en local sobre Apple Silicon: el modelo puede integrarse en un flujo de trabajo de edición y revisión de código ejecutándose íntegramente en un Mac Studio con memoria unificada suficiente, sin depender de la nube.
-- Análisis de documentos largos con imágenes: gracias a la ventana de 1M tokens y a la torre de visión conservada, es adecuado para procesar informes extensos con figuras o capturas en una sola pasada.
-- Revisión y generación de JSON estructurado: el autor reporta unos 50 tok/s en prompts de estilo revisión/JSON, lo que permite usarlo en pipelines de validación de datos o extracción de campos.
-- Procesamiento por lotes en local: con 4 peticiones concurrentes el autor mide unos 80,7 tok/s agregados, útil para tareas de clasificación o resumen en lote sobre hardware propio.
-- Investigación sobre alineación y comportamiento de modelos: al ser una variante uncensored, sirve para estudiar diferencias de comportamiento respecto al modelo original en entornos controlados.
-- Prototipado de asistentes conversacionales con contexto muy largo: la ventana de 1M tokens permite mantener historiales de conversación extensos sin truncar.
-- Experimentación con decodificación especulativa: la cabecera MTP calibrada permite medir el impacto de la profundidad adaptativa en la velocidad de decodificación.
+- Inferencia local en Mac de gama alta: el caso de uso principal es ejecutar un MoE de 320.000 millones de parametros en un Mac Studio M3 Ultra de 512 GB, sin GPU dedicada ni servidores remotos, gracias al formato MLX y a los 186,4 GB del checkpoint cuantizado.
+- Asistencia sobre repositorios de codigo extensos: con un millon de tokens de contexto, el modelo puede cargar arboles de proyecto completos, historiales de commits y documentacion en una sola ventana, lo que resulta util para revision de codigo y refactorizaciones guiadas.
+- Analisis de documentos con imagenes: al conservar la torre de vision, puede procesar capturas de pantalla, diagramas o PDFs escaneados junto con instrucciones textuales, por ejemplo para extraer informacion de informes tecnicos.
+- Generacion de codigo asistida en local con privacidad: al ejecutarse integramente en el equipo del desarrollador, evita enviar codigo propietario a APIs externas, lo que encaja en entornos con requisitos estrictos de confidencialidad.
+- Experimentacion con decodificacion especulativa: la cabeza MTP calibrada y retrenada convierte este build en una referencia para medir el impacto del borrador multi-token en oMLX (23-47% de mejora en decodificacion de peticion unica segun el autor).
+- Investigacion sobre alineacion y censura: la variante sin censura permite estudiar el comportamiento del modelo sin los filtros del original, util para trabajos academicos sobre sesgos y rechazo de peticiones, siempre con las cautelas legales correspondientes.
+- Prototipado de asistentes conversacionales de contexto largo: con 50-54 tokens por segundo en peticion unica y 80 tokens por segundo agregados con cuatro peticiones concurrentes, es viable para demos interactivas y pruebas de concepto en local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor sí reporta mediciones de velocidad de decodificación en un Mac Studio M3 Ultra de 512 GB con oMLX 0.8.4:
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor unicamente reporta mediciones de velocidad y de calidad interna:
 
-| Carga de trabajo | tok/s |
-|---|---:|
-| Prompt de revisión/JSON, greedy | 50,8 |
-| Prompt de revisión/JSON, temperatura 1.0 | 50,0 |
-| Prompt de código, greedy | 52,5 |
-| Prompt de código, temperatura 1.0 | 54,4 |
-| 4 peticiones concurrentes, total | 80,7 |
-| Carga del modelo (disco caliente) | 17-35 s |
+| Metrica | Resultado |
+|---|---|
+| Decodificacion, prompt tipo revision/JSON, greedy | 50,8 tok/s |
+| Decodificacion, prompt tipo revision/JSON, temperatura 1.0 | 50,0 tok/s |
+| Decodificacion, prompt de codigo, greedy | 52,5 tok/s |
+| Decodificacion, prompt de codigo, temperatura 1.0 | 54,4 tok/s |
+| Cuatro peticiones concurrentes, total | 80 tok/s |
+| Borradores MTP aceptados por paso de verificacion | 1,67 (frente a 1,18 del original) |
+| Entradas de imatrix calibradas | 671 (0 ausentes) |
 
-El autor indica además que esta build decodifica entre un 2% y un 10% más lento que la build anterior (por situar las 405 proyecciones de atención a 8 bits), pero obtiene una calidad ligeramente superior en su suite de 950 preguntas.
+Las mediciones se realizaron en un Mac Studio M3 Ultra de 512 GB con oMLX 0.8.4, MTP activado y profundidad maxima 3, con un maximo de 400 tokens de salida y promedio de dos rondas.
 
 ## Requisitos de hardware
 
-- Espacio en disco: 186,4 GB para los 35 shards en safetensors.
-- Memoria: el autor construyó y probó la build en un Mac Studio M3 Ultra con 512 GB de memoria unificada. El proceso de cuantización incluía un guardián que cancelaba si la RAM libre más inactiva bajaba de 56 GiB, lo que da una idea del margen necesario.
-- No cabe en GPUs de consumo convencionales: con 320B de parámetros totales, incluso a 4,64 bits por peso, requiere del orden de 186 GB de memoria, muy por encima de los 24 GB de una RTX 4090 o los 80 GB de una A100/H100.
-- Despliegue: la librería es mlx, por lo que el destino natural es Apple Silicon con oMLX. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI en esta build.
-- Ajustes recomendados por el autor: MTP activado, `mtp_adaptive_max_depth` en 3, caché KV nativa (TurboQuant KV no es compatible con este modelo) y `max_context_window` en 1048576.
-- Latencia y throughput: ver tabla de benchmarks; en una sola petición se sitúa en torno a 50-54 tok/s.
+- VRAM o memoria unificada estimada: 186,4 GB para los pesos cuantizados, mas overhead de cache KV y del runtime; el autor uso un Mac Studio con 512 GB de memoria unificada y un guard de memoria que cancelaba el build si la RAM libre mas inactiva bajaba de 56 GiB.
+- GPU recomendadas: exclusivamente Apple Silicon mediante MLX; el autor valido el modelo en un Mac Studio M3 Ultra de 512 GB. No hay soporte documentado para CUDA.
+- Cabe en GPU de consumo: no en el sentido habitual; no cabe en ninguna GPU consumer NVIDIA. En el ecosistema Apple requiere configuraciones de memoria unificada muy altas (previsiblemente 256 GB o mas, aunque el autor solo documento 512 GB).
+- Opciones de despliegue: oMLX 0.8.4 o superior (con MLX 0.32.5, mlx-lm 0.32.3.dev8 y mlx-vlm 0.8.1). No se menciona compatibilidad con llama.cpp, Ollama, vLLM ni TGI.
+- Configuracion recomendada: MTP activado con `mtp_adaptive_max_depth` en 3, cache KV nativa (TurboQuant KV no es compatible con la cache latente/indexer compuesta de este modelo) y `max_context_window` en 1048576.
+- Latencia y throughput: 50-54 tok/s en peticion unica y 80 tok/s agregados con cuatro peticiones concurrentes, segun las mediciones del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Este modelo (GLM-5.3-Flash UNC oQ4e MTP) | ~320B totales, ~18B activos | 1M | MIT | MLX, Apple Silicon |
-| dealignai/GLM-5.3-Flash-UNCENSORED-FP8 (modelo base) | ~320B totales, ~18B activos | 1M | MIT | FP8, 328,4 GB |
-| zai-org/GLM-5.3-Flash (original) | ~320B totales, ~18B activos | 1M | no disponible | safetensors |
-| pxleng/GLM-5.3-Flash-UNCENSORED-oQ4e-mtp (build previa) | ~320B totales, ~18B activos | 1M | MIT | MLX, cabecera MTP sin calibrar |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes más allá de la suite interna del autor, que no publica cifras absolutas de calidad.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| timeistruevalue-glm-5.3-flash-UNC-oq4e-mtp | ~320B totales, ~18B activos | 1.048.576 | MLX safetensors oQ4e | MIT | MTP calibrada y retrenada; solo Apple Silicon |
+| pxleng/GLM-5.3-Flash-UNCENSORED-oQ4e-mtp | ~320B totales, ~18B activos | 1.048.576 | MLX safetensors oQ4e | no disponible | Build previo con cabeza MTP sin calibrar (15 tensores ausentes) y 81 proyecciones de atencion a 5-6 bits |
+| dealignai/GLM-5.3-Flash-UNCENSORED-FP8 | ~320B totales, ~18B activos | 1.048.576 | safetensors FP8 | no disponible | Modelo base sin cuantizar; 328,4 GB, requiere hardware de mayor capacidad |
+| zai-org/GLM-5.3-Flash | ~320B totales, ~18B activos | 1.048.576 | safetensors | no disponible | Modelo original con censura y alineacion de zai-org |
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored" (abliterated): los pesos han sido modificados para reducir los rechazos, lo que implica un mayor riesgo de generar contenido inapropiado, ofensivo o dañino. No es recomendable para aplicaciones de cara al público sin capas de moderación adicionales.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad; como todo modelo generativo de gran tamaño, puede producir información falsa con aparente seguridad.
-- Idiomas: la model card no declara la lista de idiomas soportados, por lo que el rendimiento multilingüe no está verificado.
-- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo ni sobre la legalidad del contenido que pueda generar la variante sin censura.
-- Dependencia de hardware: la build está empaquetada para mlx y probada únicamente en Apple Silicon; no hay evidencia de funcionamiento en otras plataformas.
-- La corrección de la cabecera MTP y la mejora de calidad se basan en pruebas internas del autor (suite de 950 preguntas y A/B de velocidad) que no se publican en detalle.
-- La compatibilidad con tool calling y agentes no está documentada en esta build.
-- El contexto de 1M tokens es teórico; el rendimiento real en ventanas muy largas no se ha medido en la información disponible.
+- Naturaleza derivada: este repositorio solo recuantiza pesos; no aporta entrenamiento propio. Cualquier limitacion del modelo base (sesgos, alucinaciones, calidad de razonamiento) se hereda integramente.
+- Version sin censura: la variante "uncensored" de dealignai elimina parte de los filtros de rechazo, lo que aumenta el riesgo de generar contenido inapropiado, ofensivo o legalmente problematico. No es apta para aplicaciones orientadas al publico sin capas de moderacion adicionales.
+- Riesgo de alucinacion: no hay datos publicados sobre tasas de alucinacion; al ser un modelo de gran tamano sin benchmarks verificables en esta ficha, conviene evaluarlo en el dominio concreto antes de usarlo en produccion.
+- Restriccion de plataforma: depende de MLX y oMLX; no funciona en CUDA ni en CPU convencional, lo que limita su despliegue a equipos Apple Silicon con memoria unificada muy alta.
+- Requisitos de memoria extremos: 186,4 GB de pesos mas cache KV hacen inviable su ejecucion en la mayoria de equipos, incluso dentro del ecosistema Apple.
+- Idiomas no documentados: la model card no especifica que lenguas soporta el modelo base, por lo que el rendimiento en castellano u otras lenguas no esta verificado.
+- Compatibilidad de cache: TurboQuant KV no funciona con este modelo y oMLX cae a la cache nativa, de modo que las optimizaciones de memoria de esa funcion no estan disponibles.
+- Licencia MIT: permite uso comercial, pero el usuario asume la responsabilidad legal sobre el contenido generado por una variante sin censura y sobre el cumplimiento de las licencias del modelo base original.
+- Fecha y mantenimiento: el artefacto se publico en noviembre de 2026 y se actualizo en diciembre de 2026; su soporte depende de un unico autor y de la evolucion de oMLX.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/timeistruevalue/timeistruevalue-glm-5.3-flash-UNC-oq4e-mtp
-- Modelo base (FP8, uncensored): https://huggingface.co/dealignai/GLM-5.3-Flash-UNCENSORED-FP8
-- Modelo original: https://huggingface.co/zai-org/GLM-5.3-Flash
-- Build previa de la comunidad: https://huggingface.co/pxleng/GLM-5.3-Flash-UNCENSORED-oQ4e-mtp
-- Herramienta oMLX: https://github.com/jundot/omlx
-- Issue de oMLX sobre la calibración MTP: https://github.com/jundot/omlx/issues/4173
-- DFlash2 (alternativa de decodificación especulativa): https://huggingface.co/incoai/GLM-5.3-Flash-DFlash2
+- Modelo base sin censura en FP8: https://huggingface.co/dealignai/GLM-5.3-Flash-UNCENSORED-FP8
+- Modelo original de zai-org: https://huggingface.co/zai-org/GLM-5.3-Flash
+- Build previo de la comunidad: https://huggingface.co/pxleng/GLM-5.3-Flash-UNCENSORED-oQ4e-mtp
+- Repositorio oMLX: https://github.com/jundot/omlx
+- Issue de oMLX sobre la calibracion de la cabeza MTP: https://github.com/jundot/omlx/issues/4173
+- DFlash2 para GLM-5.3-Flash: https://huggingface.co/incoai/GLM-5.3-Flash-DFlash2

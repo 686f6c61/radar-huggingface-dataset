@@ -2,114 +2,115 @@
 
 ## Resumen
 
-Darwin-27B-RSI es un modelo de lenguaje de 27B parámetros desarrollado por FINAL-Bench, derivado de Darwin-27B-Opus mediante un proceso de mejora recursiva autoinducida (Recursive Self-Improvement, RSI). La propuesta central es que el modelo mejora sus propios pesos aprendiendo exclusivamente de soluciones que él mismo genera, sin trazas de razonamiento ni respuestas escritas por humanos; la corrección se verifica de forma automática mediante acuerdo entre muestras propias y ejecución de código. Esto lo distingue del RSI a nivel de harness, que optimiza prompts y herramientas alrededor de un modelo fijo.
+Darwin-27B-RSI es un modelo de lenguaje de tipo transformer denso de 27.000 millones de parámetros, desarrollado por FINAL-Bench como evolución del modelo Darwin-27B-Opus. Su particularidad es el método de entrenamiento: se trata de un ejercicio de mejora recursiva (Recursive Self-Improvement, RSI) a nivel de modelo, en el que los pesos del propio modelo se refinan aprendiendo exclusivamente de soluciones generadas por él mismo, sin trazas de razonamiento ni respuestas escritas por humanos. La verificación de corrección se realiza de forma automática mediante el consenso entre muestras propias y la ejecución de código.
 
-El modelo se construye sobre la familia Qwen3.5, con arquitectura transformer densa de 26.895.998.464 parámetros y modo thinking. Su relevancia actual radica en que demuestra empíricamente el bucle de auto-mejora sobre un modelo de tamano medio: reporta una ganancia de +5,24 puntos en GPQA Diamond (muestra única) y +3,79 puntos con majority@16, con significación estadística en pruebas pareadas, y un control de contaminación que declara cero solapamiento entre problemas de entrenamiento y conjuntos de evaluación.
+El modelo parte de la familia Qwen3.5-27B y está orientado a razonamiento científico de nivel postgrado, con modo de pensamiento (thinking) explícito y capacidades de cadena de razonamiento. Según la model card, mejora a su predecesor en GPQA Diamond en 5,24 puntos porcentuales con una sola muestra y 3,79 con votación mayoritaria, con significación estadística en pruebas emparejadas. Está publicado bajo licencia Apache 2.0 y pesos safetensors en BF16.
 
-El modelo se publica bajo licencia Apache 2.0, con pesos en safetensors y compatibilidad con transformers, lo que facilita su despliegue en infraestructura estándar. Los idiomas declarados son inglés, coreano y multilingüe. El procedimiento de entrenamiento no se ha liberado.
+Su relevancia radica en demostrar que un bucle de auto-mejora puede producir ganancias medibles en un modelo de 27B sin etiquetas humanas, algo que hasta ahora se había explorado principalmente a nivel de harness (prompts, herramientas y flujos alrededor de un modelo fijo). El procedimiento de entrenamiento no se ha publicado.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen3.5, `qwen3_5_text`) con modo thinking |
-| Parametros totales | 26.895.998.464 (≈27B) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
-| Idiomas soportados | inglés, coreano, multilingüe |
+| Arquitectura | Transformer denso (familia Qwen3.5-27B, tipo qwen3_5_text) |
+| Parámetros totales | 26.895.998.464 (aproximadamente 26,9B) |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (pesos publicados en BF16; el autor distribuye una versión GGUF de otro modelo de la familia, no de este) |
+| Idiomas soportados | Inglés, coreano, multilingüe |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | Safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer denso de la familia Qwen3.5, con 26,9B parámetros y soporte de modo thinking (cadena de razonamiento explícita). El modelo parte de Darwin-27B-Opus y se somete a un ciclo de Recursive Self-Improvement a nivel de modelo: el propio modelo resuelve problemas, juzga sus salidas y aprende de las soluciones que produce. La señal de corrección es automática, basada en el acuerdo entre muestras generadas por el propio modelo y en la ejecución de código, sin anotación humana.
+La arquitectura es un transformer denso de 27B parámetros, heredado de Darwin-27B-Opus, que a su vez se basa en la familia Qwen3.5-27B. El modelo opera en BF16 y soporta modo de pensamiento con cadenas de razonamiento explícitas. No se han publicado detalles sobre número de capas, dimensión oculta, cabezas de atención ni longitud de contexto en la información disponible.
 
-Según la model card, no se utilizaron soluciones ni trazas de razonamiento escritas por humanos (0 elementos), y los problemas de entrenamiento no comparten ningún ítem con los conjuntos de evaluación reportados. El procedimiento de entrenamiento no se ha publicado, por lo que no se dispone de datos sobre volumen de tokens, composición del dataset ni uso de RLHF o DPO. Cada modelo mejorado sirve como punto de partida del siguiente ciclo.
+El entrenamiento constituye el elemento diferencial: un proceso de mejora recursiva en el que el modelo genera sus propias soluciones, las evalúa automáticamente mediante acuerdo entre muestras y ejecución de código, y aprende de las que resultan correctas. La model card declara explícitamente cero soluciones o trazas de razonamiento escritas por humanos, y una comprobación de contaminación en la que los problemas de entrenamiento no comparten elementos con los conjuntos de evaluación reportados. No se especifica el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. El procedimiento de entrenamiento no se ha liberado.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de nivel graduado en ciencia (GPQA Diamond, SuperGPQA).
-- Modo thinking con cadenas de razonamiento explícitas (chain-of-thought).
-- Razonamiento matemático (GSM8K) y lógico (BBH, CLadder).
-- Razonamiento sobre código y ejecución (CRUXEval).
-- Conocimiento general avanzado (MMLU-Pro).
-- Capacidades multilingües: inglés, coreano y cobertura multilingüe declarada.
-- Uso como motor de razonamiento dentro de sistemas de decisión tipada (Darwin-27B-JEV, Decision Index).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente; el modo thinking y el uso como motor de decisión sugieren razonamiento multi-paso, pero no se documenta soporte de agentes.
+- Generación de texto conversacional en inglés, coreano y otros idiomas.
+- Razonamiento científico de nivel postgrado, con resultados destacados en GPQA Diamond y SuperGPQA.
+- Modo de pensamiento con cadenas de razonamiento explícitas (etiquetas think).
+- Razonamiento matemático, con mejora reportada en GSM8K cuando actúa como motor de Darwin-27B-JEV.
+- Razonamiento de opción múltiple de alta dificultad, con mejora en MMLU-Pro en el contexto del Decision Index.
+- Auto-evaluación y verificación de corrección mediante consenso entre muestras y ejecución de código (capacidad empleada durante el entrenamiento).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explícita, aunque el modo thinking y la verificación por ejecución de código son compatibles con flujos agénticos.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Razonamiento científico de nivel graduado: el modelo puede responder preguntas de física, química y biología avanzadas con modo thinking, adecuado por su mejora medida en GPQA Diamond (78,09 en muestra única) y SuperGPQA.
-- Motor de razonamiento en pipelines de decisión: integrado como componente de Darwin-27B-JEV, eleva la habilidad en decisiones difíciles (GPQA 0,31 → 0,71; MMLU-Pro 0,60 → 0,82), por lo que sirve para sistemas que requieren decisiones tipadas y verificables.
-- Resolución de problemas matemáticos: con GSM8K en 0,97 dentro del Decision Index, es adecuado para tutoría automática, verificación de ejercicios y generación de soluciones paso a paso.
-- Análisis y razonamiento sobre código: CRUXEval en 0,87 permite usarlo para evaluar fragmentos de código, predecir salidas de funciones y asistir en revisión de parches.
-- Razonamiento lógico y contrafactual: BBH (0,83) y CLadder (0,70) lo hacen útil para tareas de inferencia formal, preguntas causales y validación de argumentos en documentación técnica.
-- Evaluación y anotación asistida de alta calidad: al no depender de etiquetas humanas y verificar por acuerdo entre muestras, puede emplearse para generar y autovalidar conjuntos de datos de razonamiento en dominios científicos.
-- Asistencia conversacional técnica multilingüe: con soporte de inglés, coreano y multilingüe, encaja en atención técnica y documentación para equipos con esos idiomas.
+- Razonamiento científico asistido: el modelo puede resolver preguntas de nivel doctorado en física, química y biología, ámbito donde su mejora en GPQA Diamond (78,09 con una muestra) lo sitúa por encima de su predecesor. Adecuado para revisión de hipótesis y explicación de conceptos avanzados.
+- Tutoría técnica especializada: con modo thinking y soporte multilingüe (inglés y coreano), puede desglosar problemas complejos paso a paso para estudiantes de posgrado.
+- Motor de razonamiento dentro de sistemas compuestos: tal como demuestra su papel en Darwin-27B-JEV, puede integrarse como componente de razonamiento en pipelines que combinan varios modelos o módulos de decisión.
+- Evaluación y verificación automática de respuestas: su capacidad de generar múltiples muestras y contrastarlas permite construir bucles de auto-consistencia para filtrar respuestas de baja confianza en producción.
+- Investigación en auto-mejora de modelos: sirve como referencia reproducible para estudiar RSI a nivel de pesos, comparando su comportamiento con el del modelo padre bajo protocolos idénticos.
+- Generación de datos sintéticos de razonamiento: al producir cadenas de pensamiento verificables, puede emplearse para crear datasets de entrenamiento en dominios científicos, con la cautela de revisar la corrección.
+- Despliegue en entornos con requisitos de licencia permisiva: al ser Apache 2.0, puede incorporarse en productos comerciales sin las restricciones de licencias copyleft o de uso limitado.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card, medidos con protocolo idéntico para ambos modelos (muestra única, mismos ajustes de muestreo y presupuesto de tokens):
+Resultados reportados en la model card, medidos bajo el mismo protocolo para ambos modelos:
 
-| Benchmark | Darwin-27B-Opus | Darwin-27B-RSI | Δ |
+| Benchmark | Darwin-27B-Opus | Darwin-27B-RSI | Delta |
 |---|---|---|---|
 | GPQA Diamond (1 muestra) | 72,85 | 78,09 | +5,24 |
-| GPQA Diamond (majority@16) | 79,80 | 83,59 | +3,79 |
-| SuperGPQA (1 muestra) | no disponible | no disponible | +4,03 |
+| GPQA Diamond (mayoría@16) | 79,80 | 83,59 | +3,79 |
+| SuperGPQA (1 muestra) | No disponible | No disponible | +4,03 |
 
-Decision Index (puntuación corregida por azar: 0 = aleatorio, 1 = perfecto), con Darwin-27B-RSI como motor de razonamiento de Darwin-27B-JEV:
+Como motor de razonamiento de Darwin-27B-JEV en el Decision Index:
 
-| Benchmark (skill) | Antes | Con Darwin-27B-RSI |
+| Habilidad | Antes | Después |
 |---|---|---|
-| GPQA Diamond ★ | 0,31 | 0,71 |
+| GPQA Diamond | 0,31 | 0,71 |
 | GSM8K | 0,61 | 0,97 |
-| CRUXEval | 0,61 | 0,87 |
-| MMLU-Pro ★ | 0,60 | 0,82 |
-| BBH ★ | 0,68 | 0,83 |
-| CLadder | 0,49 | 0,70 |
+| MMLU-Pro | 0,60 | 0,82 |
 
-★ = benchmark gold (ponderado 1,2× en el board). Darwin-27B-JEV obtiene ≈61,1 bajo las reglas del board v0.2.1 (recálculo propio del autor). No se han publicado resultados de MMLU, HumanEval ni otros benchmarks fuera de los indicados.
+El Decision Index de Darwin-27B-JEV se sitúa en aproximadamente 61,1. No se han publicado resultados de benchmarks adicionales (MMLU estándar, HumanEval, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 26,9B parámetros en BF16 se requieren aproximadamente 54 GB solo para pesos, más memoria para KV cache y activaciones; en FP8/INT8 bajaría a unos 27 GB y en cuantizaciones de 4 bits a unos 14-15 GB (estimaciones a partir del número de parámetros; no publicadas por el autor).
-- GPU recomendadas: A100 80 GB o H100 80 GB para BF16 sin cuantizar; A100 40 GB o L40S 48 GB con cuantización de 8 bits.
-- GPU de consumo: en 4 bits podría caber en una RTX 4090 (24 GB) o RTX 3090 (24 GB), con contexto limitado; no hay datos publicados de ejecución en estas GPU.
-- Opciones de despliegue: transformers (librería declarada) y endpoints compatibles; vLLM, llama.cpp, Ollama o TGI no se mencionan en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16: aproximadamente 54 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica se requieren 60-70 GB.
+- Cuantización a 8 bits: alrededor de 27 GB de pesos, viable en una GPU de 40 GB o en dos de 24 GB.
+- Cuantización a 4 bits: alrededor de 14-16 GB de pesos, viable en GPUs de consumo como RTX 4090 (24 GB) o RTX 3090.
+- GPU recomendadas: A100 80 GB o H100 para BF16 sin cuantizar; A100 40 GB o dos RTX 4090 para 8 bits; RTX 4090, RTX 3090 o RTX 4080 para 4 bits.
+- Cabe en GPU de consumo: sí, en cuantizaciones de 4 bits y con contexto moderado.
+- Opciones de despliegue: transformers (formato nativo), vLLM y TGI para serving de alto rendimiento; llama.cpp u Ollama si se generan pesos GGUF (no publicados por el autor para este modelo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | GPQA Diamond | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Darwin-27B-RSI | 26,9B denso | no disponible | Apache 2.0 | Hugging Face (303 descargas, 50 likes) | GPQA Diamond 78,09 (1 muestra) |
-| Darwin-27B-Opus | ≈27B denso | no disponible | Apache 2.0 | Hugging Face | Modelo padre; GPQA Diamond 72,85 (1 muestra) |
-| Darwin-31B-Opus | ≈31B | no disponible | no disponible | Hugging Face | Variante mayor de la familia Darwin |
-| Darwin-9B-Opus | ≈9B | no disponible | no disponible | Hugging Face | Variante menor de la familia Darwin |
+| Darwin-27B-RSI | 26,9B denso | No disponible | 78,09 (1 muestra) | Apache 2.0 | Hugging Face |
+| Darwin-27B-Opus (padre) | 27B denso | No disponible | 72,85 (1 muestra) | Apache 2.0 | Hugging Face |
+| Qwen3.5-27B (base de la familia) | 27B denso | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks de los modelos comparables distintos del padre, por lo que la comparación de rendimiento se limita a la tabla de la sección anterior.
+No se dispone de datos de benchmarks de modelos externos comparables en la información proporcionada, por lo que no se incluyen cifras de terceros.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información proporcionada; al entrenarse solo con sus propias soluciones, puede heredar y amplificar sesgos presentes en el modelo padre.
-- Riesgo de alucinación: no cuantificado; el modo thinking no garantiza corrección factual y la verificación automática durante el entrenamiento se basa en acuerdo entre muestras, que puede reforzar errores consistentes.
-- Limitaciones de contexto: la longitud de contexto no está publicada, lo que impide planificar cargas de trabajo con documentos largos.
-- Idiomas: cobertura declarada de inglés, coreano y multilingüe, sin datos de rendimiento por idioma; el castellano no está listado explícitamente.
-- Licencia: Apache 2.0 permite uso comercial, pero el procedimiento de entrenamiento no se ha liberado, lo que limita la reproducibilidad y la auditoría del bucle RSI.
-- Caveat de producción: los resultados se reportan con protocolo propio del autor (muestra única y majority@16); las cifras del Decision Index son un recálculo del propio autor bajo reglas del board v0.2.1 y no una evaluación independiente.
-- Contaminación: el autor declara cero solapamiento entre entrenamiento y evaluación, pero no hay verificación externa publicada.
+- El procedimiento de entrenamiento no se ha publicado, lo que dificulta la reproducibilidad del bucle de mejora recursiva.
+- La evaluación se limita principalmente a razonamiento científico (GPQA Diamond, SuperGPQA) y a métricas del Decision Index; no hay datos publicados sobre código, matemáticas puras o tareas agénticas.
+- Riesgo de alucinación inherente a los modelos generativos, potencialmente amplificado por el entrenamiento sobre soluciones propias sin supervisión humana directa.
+- Sesgos conocidos: no documentados en la información disponible; al derivar de Qwen3.5, puede heredar sesgos de su corpus base.
+- Idiomas: la model card declara inglés, coreano y multilingüe, pero no se especifica el nivel de rendimiento por idioma; el castellano no está confirmado como idioma soportado de forma robusta.
+- Longitud de contexto no documentada, lo que impide garantizar su idoneidad para tareas de contexto largo.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en dominios distintos de los evaluados.
+- El modelo no incluye pesos GGUF oficiales en el repositorio, lo que obliga a cuantizar por cuenta propia para despliegues en hardware limitado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/FINAL-Bench/Darwin-27B-RSI
 - Modelo padre Darwin-27B-Opus: https://huggingface.co/FINAL-Bench/Darwin-27B-Opus
+- Organización FINAL-Bench: https://huggingface.co/FINAL-Bench
+- Colección de la familia Darwin: https://huggingface.co/collections/FINAL-Bench/darwin-family
+- Darwin-27B-JEV Decision Index (Space): https://huggingface.co/spaces/multimodalart/jev-decision-index
+- Dataset del Decision Index: https://huggingface.co/datasets/FINAL-Bench/Darwin-27B-JEV-decision-index
 - Darwin-31B-Opus: https://huggingface.co/FINAL-Bench/Darwin-31B-Opus
 - Darwin-9B-Opus: https://huggingface.co/FINAL-Bench/Darwin-9B-Opus
-- Colección de la familia Darwin: https://huggingface.co/collections/FINAL-Bench/darwin-family
-- Organización FINAL-Bench: https://huggingface.co/FINAL-Bench
-- Decision Index (Space): https://huggingface.co/spaces/multimodalart/jev-decision-index
-- Dataset del run completo (121K decisiones): https://huggingface.co/datasets/FINAL-Bench/Darwin-27B-JEV-decision-index
+- Darwin-35B-ZTC-ColdWeight: https://huggingface.co/FINAL-Bench/Darwin-35B-ZTC-ColdWeight
+- Versión GGUF de Darwin-35B-ZTC-ColdWeight: https://huggingface.co/FINAL-Bench/POCKET-Darwin-35B-ZTC-ColdWeight-GGUF
+- RRSI de Google Research (referencia sobre RSI a nivel de harness): https://github.com/google-research/rrsi
 - Sitio del autor: https://vidraft.net
-- RRSI de Google Research (RSI a nivel de harness): https://github.com/google-research/rrsi

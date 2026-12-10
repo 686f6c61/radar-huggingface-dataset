@@ -2,103 +2,100 @@
 
 ## Resumen
 
-Qwen3.5-2B-GRPO-Data es un ajuste fino por aprendizaje por refuerzo del modelo base Qwen/Qwen3.5-2B, publicado por el desarrollador sergiopaniego. Se trata de un "experto RL" especializado en tareas de analisis de datos, entrenado con GRPO (Group Relative Policy Optimization) durante 120 pasos sobre el conjunto SmolDataEnvs dentro del entorno `data_analysis_env` de OpenEnv, con acceso a dos herramientas: `run_python` y `submit_answer`. La recompensa es binaria: 1 si la respuesta enviada con `submit_answer` es correcta, 0 en caso contrario.
+Qwen3.5-2B-GRPO-Data es un ajuste fino por refuerzo del modelo Qwen/Qwen3.5-2B, desarrollado por sergiopaniego y publicado en Hugging Face bajo licencia Apache 2.0. El modelo ha sido entrenado con GRPO (Group Relative Policy Optimization) durante 120 pasos sobre tareas de análisis de datos del dataset SmolDataEnvs, dentro del entorno `data_analysis_env` de OpenEnv, utilizando las herramientas `run_python` y `submit_answer`. Se trata, por tanto, de un "experto RL" especializado en resolución de tareas de análisis de datos mediante uso de herramientas.
 
-El modelo forma parte de una metodologia mas amplia documentada en el ejemplo `mopd_environments` de TRL, en la que se entrena un experto RL por cada entorno de OpenEnv y posteriormente se fusionan varios expertos en un unico agente mediante MOPD (Multi-Objective Policy Distillation, segun la nomenclatura del ejemplo). Este checkpoint concreto es el experto de datos, no el agente fusionado.
+El modelo forma parte de una metodología más amplia de entrenamiento recogida en el ejemplo `mopd_environments` de TRL, que entrena un experto RL por cada entorno de OpenEnv y luego los fusiona en un único agente mediante MOPD (Multi-Objective Policy Distillation). Este repositorio contiene únicamente el experto de datos, no el agente fusionado.
 
-Con 2.213.241.664 parametros (aproximadamente 2,2 mil millones) y un repositorio de 4,4 GB en formato safetensors, es un modelo pequeno orientado a inferencia economica. Aunque la pipeline declarada en Hugging Face es `image-text-to-text` (heredada de la familia Qwen3.5), el propio autor indica que las tareas son exclusivamente de texto y que debe servirse como modelo de lenguaje. La licencia es Apache 2.0.
+Con 2.213.241.664 parámetros totales y un tamaño de repositorio de 4,4 GB, es un modelo compacto orientado a despliegue eficiente. Aunque la pipeline declarada es `image-text-to-text`, el propio autor indica que las tareas son exclusivamente de texto y recomienda servirlo como modelo de lenguaje con la opción `--language-model-only` de vLLM. Su relevancia radica en demostrar cómo el RL con entornos verificables mejora capacidades concretas (análisis de datos y código) en modelos pequeños.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5, segun tag `qwen3_5`); detalles internos no disponibles |
+| Arquitectura | Transformer (Qwen3.5), ajuste fino con GRPO |
 | Parametros totales | 2.213.241.664 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-2B, un transformer de aproximadamente 2,2 mil millones de parametros. Sobre esa base se aplica un ajuste por aprendizaje por refuerzo con GRPO durante 120 pasos. El entrenamiento se realiza en el entorno `data_analysis_env` de OpenEnv sobre el dataset SmolDataEnvs, con un bucle de agente que permite al modelo invocar `run_python` (ejecucion de codigo Python para manipular datos) y `submit_answer` (entrega de la respuesta final). La funcion de recompensa es binaria y verifica la correccion de la respuesta enviada.
+El modelo parte de Qwen/Qwen3.5-2B, un transformer de aproximadamente 2.200 millones de parámetros. Sobre esa base se aplica un ajuste fino con GRPO durante 120 pasos, usando el ejemplo `mopd_environments` de TRL. El entrenamiento se realiza en el entorno `data_analysis_env` de OpenEnv sobre tareas de análisis de datos del dataset SmolDataEnvs. El modelo dispone de dos herramientas: `run_python`, para ejecutar código, y `submit_answer`, para entregar la respuesta final. La función de recompensa es binaria: 1 si la respuesta enviada mediante `submit_answer` es correcta y 0 en caso contrario.
 
-Una innovacion relevante del enfoque es el uso de entornos verificables como senal de recompensa (RLVR, reinforcement learning with verifiable rewards) en lugar de preferencias humanas, lo que reduce el coste de anotacion y permite validacion automatica. El entrenamiento se ejecuta con el ejemplo `mopd_environments` de TRL, disenado para entrenar un experto por entorno y fusionarlos despues con MOPD. El autor especifica que el modelo se entreno con el modo de razonamiento desactivado (`enable_thinking=False`), es decir, con las etiquetas think deshabilitadas. No se documentan el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo etapas adicionales de SFT o DPO.
+Un detalle técnico relevante es que el entrenamiento se realizó con el modo de razonamiento desactivado (`enable_thinking=False`). El autor indica que los prompts, las herramientas y el límite de turnos empleados durante el entrenamiento están disponibles en los scripts del ejemplo. El comando de entrenamiento publicado usa `hf jobs uv run` con sabor `a100-large` y un tiempo límite de 6 horas.
 
 ## Capacidades
 
-- Razonamiento agentico multi-paso en tareas de analisis de datos: el modelo planifica, ejecuta codigo y entrega una respuesta final dentro de un bucle de herramientas.
-- Tool calling / function calling con las herramientas `run_python` y `submit_answer`, tal y como se entreno.
-- Ejecucion de codigo Python como parte del razonamiento (generacion de scripts para procesar datos y calcular resultados).
-- Generacion de codigo general: mejora en MBPP respecto al modelo base (0,496 frente a 0,408), aunque el entrenamiento se centro en datos.
-- Capacidad multimodal potencial heredada de la familia Qwen3.5 (pipeline `image-text-to-text`), aunque no se valida ni se documenta en esta ficha; el autor recomienda servir el modelo como lenguaje puro.
-- Capacidades multilingues: no documentadas.
-- Modo thinking: desactivado durante el entrenamiento; no se documenta soporte de razonamiento explicito.
+- Análisis de datos mediante ejecución de código Python a través de la herramienta `run_python`.
+- Entrega estructurada de respuestas mediante la herramienta `submit_answer`.
+- Uso de herramientas (tool calling) en un bucle agéntico de múltiples pasos, con límite de turnos.
+- Generación de código Python, con mejora medida en el benchmark MBPP.
+- Razonamiento multi-paso orientado a resolución de tareas verificables.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo de razonamiento (thinking): el modelo fue entrenado con thinking desactivado.
 
 ## Casos de uso
 
-- Analisis de datos tabulares automatizado: el modelo puede recibir un dataset y una pregunta analitica, generar codigo Python con `run_python`, ejecutarlo y devolver la respuesta con `submit_answer`. Es su tarea de entrenamiento directa y donde muestra la mayor mejora frente al base (0,241 frente a 0,204 en recompensa media).
-- Agente de calculo y verificacion: integrado en un pipeline que expone una herramienta de ejecucion de codigo, el modelo resuelve problemas cuantitativos verificables (agregaciones, filtrados, estadisticos) sin necesidad de que el orquestador implemente la logica.
-- Componente de un sistema MOPD multi-experto: este checkpoint esta pensado para actuar como "teacher" o experto de datos en la fusion descrita en el ejemplo `mopd_environments`, combinado con otros expertos (por ejemplo, de codigo) para producir un agente generalista.
-- Generacion de codigo en produccion ligera: con 2,2 mil millones de parametros y licencia Apache 2.0, puede desplegarse en pipelines de CI/CD o herramientas internas donde el coste por token y la latencia importan; su mejora en MBPP (0,496) lo hace util para tareas de codigo de dificultad media.
-- Prototipado de pipelines de RL con entornos verificables: sirve como referencia reproducible para equipos que quieran replicar el flujo GRPO + OpenEnv + TRL sin partir de cero.
-- Evaluacion de tecnicas de RL para agentes: util como linea base para comparar variantes de recompensa, numero de pasos o fusion de expertos en experimentos academicos.
-- Asistente de analisis en notebooks y entornos interactivos: dado su tamano, puede ejecutarse en una unica GPU consumer para tareas de exploracion de datos asistida.
+- Análisis de datos automatizado: el modelo puede recibir una tarea de análisis sobre un conjunto de datos, escribir y ejecutar código Python con `run_python` para calcular la respuesta y entregarla con `submit_answer`. Es adecuado porque fue entrenado específicamente con esta recompensa binaria.
+- Automatización de cálculos verificables en pipelines de datos: se puede integrar como paso de resolución de preguntas analíticas donde la corrección se valida automáticamente, aprovechando su entrenamiento con recompensa objetiva.
+- Generación y ejecución de scripts de Python en entornos controlados: útil para tareas de scripting donde el modelo puede iterar sobre el resultado de la ejecución del código antes de responder.
+- Componente de un agente mayor por destilación (MOPD): este experto puede emplearse como profesor o como módulo especializado dentro de la metodología de fusión de expertos descrita en el ejemplo de TRL.
+- Evaluación de metodologías de RL: sirve como referencia reproducible para estudiar el efecto de GRPO sobre tareas de análisis de datos en modelos de ~2B.
+- Prototipado en hardware modesto: por su tamaño compacto, permite experimentar con flujos agénticos de tool use sin grandes inversiones en infraestructura.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor. Recompensa media por dominio con intervalo de confianza bootstrap del 95 % sobre tareas. Se evalua en las 61 tareas de SmolDataEnvs `eval_verified` (16 ejecuciones cada una, proporcion de respuestas correctas) y en los 257 problemas del test `sanitized` de MBPP (2 ejecuciones cada uno, proporcion de tests ocultos superados). Ninguno de los dos conjuntos se usa en entrenamiento.
+Resultados publicados por el autor, evaluados con `evaluate.py` sobre 61 tareas de SmolDataEnvs `eval_verified` (16 ejecuciones cada una, proporción de respuestas correctas) y 257 problemas de MBPP `sanitized` test (2 ejecuciones cada uno, proporción de tests ocultos superados). Ninguno de los dos conjuntos se usó para entrenamiento.
 
 | Modelo | Data analysis | MBPP |
 |---|---|---|
-| Qwen3.5-2B (base) | 0,204 [0,137; 0,278] | 0,408 [0,364; 0,455] |
-| **Data expert (este modelo)** | **0,241 [0,168; 0,320]** | **0,496 [0,446; 0,545]** |
-| Coding expert | 0,211 [0,148; 0,278] | 0,594 [0,543; 0,647] |
-| MOPD, ambos expertos como teachers | 0,227 [0,154; 0,303] | 0,599 [0,550; 0,649] |
-| MOPD, Qwen3.5-9B como teacher | 0,334 [0,238; 0,433] | 0,688 [0,641; 0,735] |
+| Qwen3.5-2B | 0.191 [0.130, 0.256] | 0.387 [0.342, 0.432] |
+| Data expert (este modelo) | 0.247 [0.173, 0.322] | 0.512 [0.464, 0.560] |
+| Coding expert | 0.201 [0.136, 0.273] | 0.548 [0.498, 0.600] |
+| GRPO en ambos entornos | 0.241 [0.169, 0.315] | 0.576 [0.527, 0.622] |
+| MOPD, ambos expertos como profesores | 0.253 [0.178, 0.333] | 0.575 [0.524, 0.624] |
+| MOPD, Qwen3.5-9B como profesor | 0.323 [0.227, 0.421] | 0.687 [0.641, 0.732] |
 
-La mejora frente al base es modesta en datos (+0,037) pero consistente, y sorprendentemente tambien mejora en MBPP (+0,088) pese a no entrenarse especificamente en codigo. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Los intervalos son intervalos bootstrap del 95 %. El experto de datos mejora la base en ambas tareas (de 0.191 a 0.247 en análisis de datos y de 0.387 a 0.512 en MBPP), aunque queda por debajo del experto de código en MBPP y del agente fusionado con profesor de 9B en ambas métricas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en FP16/BF16, aproximadamente 4,4 GB solo para pesos, mas overhead de KV cache y activaciones; en la practica, entre 6 y 8 GB para contextos moderados. En cuantizacion de 8 bits, alrededor de 2,5-3 GB; en 4 bits, alrededor de 1,5-2 GB (estimaciones, no publicadas por el autor).
-- GPU recomendadas: cabe holgadamente en GPUs consumer como RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080 y RTX 4090. Para despliegue en servidor, A100, H100 o L40S ofrecen margen para mayor paralelismo y throughput.
-- Cabe en GPU consumer: si, en la mayoria de modelos con 8 GB o mas en FP16, y en GPUs de 4-6 GB con cuantizacion.
-- Opciones de despliegue: el autor documenta `vllm serve sergiopaniego/Qwen3.5-2B-GRPO-Data --language-model-only`. Tambien es compatible con TGI y, al estar en safetensors, con llama.cpp/Ollama tras conversion a GGUF (no se publican GGUF oficiales).
-- Latencia y throughput estimados: no disponibles. Por tamano, se espera un throughput alto en una sola GPU (del orden de miles de tokens por segundo en A100 con vLLM en batch), pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 2.213 millones de parámetros, en fp16 serían aproximadamente 4,4 GB de pesos, sin contar caché KV ni overhead.
+- GPU recomendadas: el entrenamiento se ejecutó en `a100-large`; para inferencia, una GPU con suficiente VRAM para el modelo en el formato elegido.
+- Cabe en GPU de consumo: no confirmado en la información disponible, aunque el tamaño de parámetros es compatible con GPUs de consumo modernas en precisión reducida.
+- Opciones de despliegue: el autor recomienda vLLM con `vllm serve sergiopaniego/Qwen3.5-2B-GRPO-Data --language-model-only`. Otras opciones (llama.cpp, Ollama, TGI) no están documentadas en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Data analysis (SmolDataEnvs) | MBPP | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Qwen3.5-2B-GRPO-Data (este) | 2,21 B | no disponible | 0,241 | 0,496 | Apache 2.0 | Hugging Face |
-| Qwen3.5-2B (base) | 2,21 B | no disponible | 0,204 | 0,408 | Apache 2.0 | Hugging Face |
-| Coding expert (mismo autor) | 2,21 B (presumiblemente) | no disponible | 0,211 | 0,594 | Apache 2.0 | Hugging Face (referenciado en la model card) |
-| MOPD con Qwen3.5-9B como teacher | no disponible | no disponible | 0,334 | 0,688 | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Data analysis | MBPP | Licencia |
+|---|---|---|---|---|---|
+| Data expert (este modelo) | 2.213 M | no disponible | 0.247 | 0.512 | apache-2.0 |
+| Coding expert | no disponible | no disponible | 0.201 | 0.548 | no disponible |
+| GRPO en ambos entornos | no disponible | no disponible | 0.241 | 0.576 | no disponible |
+| MOPD con Qwen3.5-9B como profesor | no disponible | no disponible | 0.323 | 0.687 | no disponible |
 
-La comparativa mas directa es contra el modelo base, del que mejora en ambas metricas, y contra el experto de codigo del mismo proyecto, que gana en MBPP pero pierde en datos. El modelo fusionado con Qwen3.5-9B como teacher supera a ambos, lo que sugiere que este checkpoint de 2,2 B es un componente de un sistema mayor mas que un modelo final.
+Las alternativas comparadas son variantes del mismo experimento de TRL, no modelos externos independientes. No se dispone de datos de contexto ni de licencia para esas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento muy corto (120 pasos de GRPO): las mejoras son modestas y los intervalos de confianza se solapan parcialmente con el modelo base en la tarea de datos (0,168-0,320 frente a 0,137-0,278), por lo que la significancia estadistica es limitada.
-- Especializacion estrecha: solo se entrena en tareas de analisis de datos con las herramientas `run_python` y `submit_answer`; fuera de ese contrato de herramientas su comportamiento puede degradarse.
-- Modo thinking desactivado: no se entreno con razonamiento explicito, por lo que no debe esperarse un rendimiento tipo "thinking" en problemas complejos.
-- Riesgo de alucinacion: como todo modelo de lenguaje, puede generar codigo o respuestas plausibles pero incorrectas; la recompensa binaria durante el entrenamiento no elimina este riesgo en produccion.
-- Idiomas no documentados: no se especifica que idiomas cubre; el uso en castellano no esta validado.
-- Capacidad multimodal no validada: aunque la pipeline es `image-text-to-text`, el autor indica que las tareas son solo de texto y recomienda servir el modelo como lenguaje puro.
-- Sin cuantizaciones oficiales publicadas (GGUF, AWQ, GPTQ): habria que generarlas.
-- Descargas muy bajas (6 en el momento de la consulta) y sin likes: ecosistema de validacion practicamente nulo, lo que reduce la confianza en su robustez fuera de los benchmarks del autor.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base Qwen3.5-2B y de los datos de entrenamiento (SmolDataEnvs) para confirmar compatibilidad.
-- No hay informacion sobre sesgos, datos de preentrenamiento ni evaluaciones de seguridad.
+- Especialización estrecha: el modelo está entrenado únicamente para tareas de análisis de datos con las herramientas `run_python` y `submit_answer`; su rendimiento fuera de ese dominio no está garantizado.
+- Entrenado con thinking desactivado (`enable_thinking=False`); no se debe esperar un modo de razonamiento extendido.
+- La recompensa es binaria y depende de la corrección de la respuesta, lo que puede favorecer respuestas orientadas a acertar más que a explicar.
+- Riesgo de alucinación no cuantificado en la información disponible.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Idiomas soportados: no disponibles; no se documenta cobertura multilingüe.
+- Aunque la pipeline declarada es `image-text-to-text`, el autor indica que las tareas son solo de texto y recomienda servirlo como modelo de lenguaje; el uso multimodal no está validado.
+- Licencia Apache 2.0, que permite uso comercial, pero sin garantías del autor sobre idoneidad para producción.
+- Los prompts, herramientas y límite de turnos deben replicarse desde los scripts del ejemplo para obtener el comportamiento esperado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sergiopaniego/Qwen3.5-2B-GRPO-Data
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Dataset de entrenamiento: https://huggingface.co/datasets/FineEnvs/SmolDataEnvs
+- Dataset SmolDataEnvs: https://huggingface.co/datasets/FineEnvs/SmolDataEnvs
 - Ejemplo TRL `mopd_environments`: https://github.com/huggingface/trl/tree/main/examples/mopd_environments
-- Script de evaluacion: https://github.com/huggingface/trl/tree/main/examples/mopd_environments/evaluate.py
-- Script de entrenamiento: https://github.com/huggingface/trl/tree/main/examples/mopd_environments/train_expert.py
-- Repositorio TRL: https://github.com/huggingface/trl
+- Script de evaluación: https://github.com/huggingface/trl/tree/main/examples/mopd_environments/evaluate.py

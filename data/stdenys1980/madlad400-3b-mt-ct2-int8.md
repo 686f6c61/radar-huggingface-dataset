@@ -2,49 +2,49 @@
 
 ## Resumen
 
-El repositorio StDenys1980/madlad400-3b-mt-ct2-int8 es una conversión del modelo de traducción automática MADLAD-400-3B-MT de Google, publicada por el usuario StDenys1980. Se trata de una redistribución en formato CTranslate2 con cuantización INT8, pensada para inferencia eficiente en CPU y GPU de gama media. El modelo original MADLAD-400-3B-MT es un transformer encoder-decoder de 3.000 millones de parámetros entrenado por Google Research para traducción multilingüe a gran escala, cubriendo más de 400 idiomas.
+MADLAD-400 3B MT en formato CTranslate2 int8 es una conversion del modelo de traduccion automatica `google/madlad400-3b-mt` publicada por el usuario StDenys1980. No se trata de un modelo nuevo ni de un fine-tuning: los pesos son los originales de Google, convertidos con `ct2-transformers-converter` y cuantizados a int8 para su uso con la libreria CTranslate2, lo que reduce el peso del repositorio a unos 3,0 GB y permite inferencia eficiente en CPU.
 
-La relevancia de esta ficha radica en que el repositorio no aporta información técnica propia: la model card se limita a declarar la licencia Apache 2.0, sin README descriptivo, sin métricas, sin instrucciones de uso ni lista de idiomas. Todos los datos técnicos que se recogen a continuación provienen del modelo original de Google, no de esta conversión concreta, y deben tratarse como referencia indirecta. El repositorio tiene cero descargas y cero likes en el momento de la consulta, lo que sugiere que es una publicación personal sin validación comunitaria.
+El modelo base, MADLAD-400 3B MT, es un transformer encoder-decoder de aproximadamente 3.000 millones de parametros entrenado por Google para traduccion multilingue masiva (mas de 400 idiomas). Esta version empaquetada resuelve el problema de desplegar ese modelo en entornos sin GPU o con recursos limitados, a cambio de una pequena perdida de precision por la cuantizacion.
 
-La conversión a CTranslate2 INT8 es relevante para desarrolladores que necesiten desplegar traducción multilingüe en entornos con recursos limitados, ya que reduce el peso del modelo y acelera la inferencia respecto a los pesos originales en PyTorch. No obstante, al no existir documentación del autor ni verificación de la calidad de la cuantización, su uso en producción requiere validación propia.
+Es relevante para desarrolladores que necesitan traduccion multilingue local y de codigo abierto con licencia Apache-2.0, sin depender de APIs comerciales. Al ser una conversion no oficial, conviene validar la calidad de las traducciones antes de usarla en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (T5-like), segun el modelo original MADLAD-400-3B-MT |
-| Parametros totales | 3.000 millones (modelo original) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | INT8 (CTranslate2) |
-| Idiomas soportados | no disponible en la informacion proporcionada (el modelo original cubre mas de 400 idiomas) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | CTranslate2 (modelo convertido); el original en safetensors |
+| Arquitectura | Transformer encoder-decoder (modelo base MADLAD-400 3B MT) |
+| Parametros totales | aproximadamente 3.000 millones (modelo base) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | int8 (CTranslate2) |
+| Idiomas soportados | mas de 400 en el modelo base; lista concreta no disponible en esta ficha |
+| Licencia | Apache-2.0 |
+| Formato de pesos | CTranslate2 (directorio de modelo convertido, incluye `sentencepiece.model`) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible sobre este repositorio no incluye detalles de arquitectura ni de entrenamiento. El modelo base, MADLAD-400-3B-MT de Google Research, es un transformer encoder-decoder de 3.000 millones de parámetros, derivado de la familia MADLAD-400, entrenada sobre un corpus multilingüe masivo (aproximadamente 6 billones de tokens según la publicación original de Google) que cubre más de 400 idiomas. El modelo de traducción se obtiene mediante ajuste fino supervisado sobre pares de traducción, no mediante RLHF.
+El modelo base es un transformer encoder-decoder de traduccion, no un modelo generativo de proposito general. La conversion documentada se limita a transformar los pesos originales al formato CTranslate2 con cuantizacion int8 usando `ct2-transformers-converter --quantization int8` (CTranslate2 4.9.2, transformers 5.26.0). No hay fine-tuning ni entrenamiento adicional; el tokenizer SentencePiece original (`spiece.model`) se incluye renombrado como `sentencepiece.model`.
 
-La conversión aquí publicada aplica cuantización INT8 mediante CTranslate2, una herramienta de inferencia optimizada que soporta decodificación con caché y ejecución en CPU con instrucciones vectoriales. No se dispone de información sobre el proceso de conversión, la calibración de la cuantización ni las posibles pérdidas de calidad introducidas.
+La innovacion practica de esta publicacion es el empaquetado: pesos int8 listos para CTranslate2, lo que habilita inferencia en CPU con menor huella de memoria. La traduccion se realiza prefijando el texto con la etiqueta del idioma destino (por ejemplo `<2uk>` para ucraniano) y traduciendo una frase cada vez, con `beam_size` y `max_decoding_length` configurables.
 
 ## Capacidades
 
-- Traducción automática multilingüe entre más de 400 idiomas, según las capacidades del modelo original.
-- Traducción bidireccional (cualquier par de idiomas soportados).
-- Inferencia eficiente en CPU gracias a la cuantización INT8 y al runtime CTranslate2.
-- No se ha documentado soporte de tool calling, function calling ni razonamiento multi-paso.
-- No se ha documentado capacidad de visión, audio ni modo de razonamiento extendido.
-- Las capacidades multilingües concretas de esta conversión no están verificadas por el autor.
+- Traduccion automatica multilingue entre cientos de idiomas mediante etiquetas de idioma destino.
+- Inferencia en CPU gracias a la cuantizacion int8 y al backend CTranslate2.
+- Traduccion por lotes (`translate_batch`) con busqueda por haz configurable.
+- Uso de tokenizer SentencePiece incluido en el repositorio.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento.
+- No se documenta soporte de generacion de texto libre mas alla de la tarea de traduccion.
 
 ## Casos de uso
 
-- Traducción de documentación técnica: desplegar el modelo en un servidor sin GPU para traducir manuales y guías entre idiomas europeos, aprovechando el runtime CTranslate2 en CPU.
-- Localización de interfaces de usuario: integrar el modelo en un pipeline de CI/CD que traduzca ficheros de recursos (JSON, YAML) a decenas de idiomas antes de cada release.
-- Traducción de contenido editorial en lotes: procesar grandes volúmenes de artículos con un script Python que use CTranslate2, priorizando throughput sobre latencia interactiva.
-- Servicio de traducción on-premise: desplegar el modelo en infraestructura propia para organizaciones con requisitos de soberanía de datos, sin depender de APIs externas.
-- Traducción de bajo recurso: cubrir idiomas minoritarios que las APIs comerciales no soportan bien, dado el amplio alcance idiomático del modelo original.
-- Prototipado rápido de aplicaciones multilingües: usar el modelo cuantizado en un portátil para validar ideas antes de invertir en infraestructura GPU.
-- Preprocesamiento de corpus: traducir datasets de investigación a un idioma común antes de tareas de análisis o entrenamiento posteriores.
+- Traduccion de documentacion tecnica: procesar por lotes ficheros Markdown o HTML con el backend CTranslate2 en CPU, prefijando cada segmento con la etiqueta del idioma destino.
+- Localizacion de interfaces de aplicacion: traducir cadenas de recursos de forma offline en el propio servidor, sin enviar texto a APIs externas.
+- Traduccion de contenido web en pipelines ETL: integrar el modelo en un flujo que extraiga texto, lo traduzca por frases y almacene el resultado, aprovechando la licencia Apache-2.0.
+- Procesamiento de correspondencia multilingue: traducir correos o tickets en varios idiomas en un servicio interno con CPU dedicada.
+- Traduccion de subtitulos o transcripciones: traducir segmentos cortos uno a uno, controlando `max_decoding_length` para ajustar la longitud.
+- Despliegue en entornos con GPU limitada o inexistente: usar CTranslate2 en CPU en contenedores pequenos, con un repositorio de 3,0 GB.
+- Prototipado de sistemas de traduccion: servir como linea base local antes de evaluar modelos comerciales.
 
 ## Benchmarks y rendimiento
 
@@ -52,38 +52,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo original de 3.000 millones de parámetros en FP16 requiere aproximadamente 6 GB; la versión INT8 en CTranslate2 reduce el peso a unos 3 GB, aunque el consumo real depende del beam size y la longitud de secuencia.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para INT8 (GTX 1650, RTX 3050 en adelante); A100 o H100 no son necesarias para este tamaño.
-- Cabe en GPU de consumo: sí, en la mayoría de tarjetas con 6 GB o más; también puede ejecutarse íntegramente en CPU.
-- Opciones de despliegue: CTranslate2 (runtime nativo del formato), con wrappers como ctranslate2 en Python; no es compatible directamente con vLLM, llama.cpp ni Ollama, que esperan otros formatos.
-- Latencia y throughput: no disponibles; dependen del hardware, el beam size y la longitud de las secuencias. La cuantización INT8 en CPU suele ofrecer una aceleración significativa frente a FP32, pero no se han publicado cifras para esta conversión.
+- VRAM/RAM estimada: al estar cuantizado a int8, el peso de los pesos ronda los 3,0 GB; se recomienda al menos 4-6 GB de RAM libre para inferencia en CPU.
+- GPU recomendadas: no documentadas; el ejemplo oficial usa `device="cpu"`. CTranslate2 puede usar GPU CUDA si esta disponible, pero no se especifican modelos concretos.
+- Cabe en GPU de consumo: probablemente si, dado el tamano de 3B en int8, aunque no se aportan datos de VRAM ni pruebas.
+- Opciones de despliegue: CTranslate2 (libreria Python `ctranslate2`) con tokenizer SentencePiece; compatible con el ecosistema OpenNMT.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| StDenys1980/madlad400-3b-mt-ct2-int8 | 3.000 M | no disponible | no disponible (original: 400+) | Apache 2.0 | CTranslate2 INT8 |
-| MADLAD-400-3B-MT (Google, original) | 3.000 M | no disponible | 400+ | Apache 2.0 | safetensors |
-| NLLB-200-3.3B (Meta) | 3.300 M | 512 tokens | 200 | CC-BY-NC 4.0 | safetensors |
-| M2M-100-1.2B (Meta) | 1.200 M | 1024 tokens | 100 | MIT | safetensors |
-
-La ventaja de esta conversión frente al original es el menor peso y la inferencia en CPU; su desventaja es la falta de documentación y validación. Frente a NLLB-200, MADLAD cubre más idiomas y tiene licencia permisiva para uso comercial, mientras que NLLB restringe el uso comercial.
+| StDenys1980/madlad400-3b-mt-ct2-int8 | aproximadamente 3B | no disponible | Apache-2.0 | CTranslate2 int8 | Conversion no oficial, orientada a CPU |
+| google/madlad400-3b-mt | aproximadamente 3B | no disponible | Apache-2.0 | safetensors (transformers) | Modelo original de Google |
+| google/madlad400-7b-mt | aproximadamente 7B | no disponible | Apache-2.0 | safetensors (transformers) | Version mayor del mismo familia, mayor coste |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta el proceso de conversión ni la calibración de la cuantización INT8; la pérdida de calidad respecto al original es desconocida.
-- No hay lista de idiomas verificada para esta conversión; debe asumirse la del modelo original, sin garantía.
-- Riesgo de alucinación y de traducciones incorrectas en idiomas de bajos recursos, inherente al modelo base.
-- Sesgos potenciales heredados del corpus de entrenamiento original (dominio de ciertos idiomas y registros).
-- Cero descargas y cero likes: sin validación comunitaria ni informes de uso.
-- Aunque la licencia es Apache 2.0, conviene verificar que la conversión respeta los términos del modelo original de Google.
-- No apta para tareas distintas de traducción; no soporta instrucciones, agentes ni razonamiento.
-- Fecha de creación del repositorio posterior a la consulta (2026-12-06), dato que conviene contrastar.
+- Conversion no oficial: no procede de Google y no cuenta con validacion del autor original.
+- El autor advierte de repeticiones de frases y de texto anadido no presente en el origen en pruebas cortas con avisos meteorologicos; debe revisarse la salida, especialmente en contenido de seguridad.
+- La cuantizacion int8 puede degradar la calidad respecto a los pesos originales en fp32/fp16.
+- Traduccion frase a frase: no se documenta manejo de contexto largo ni de documentos completos.
+- Lista concreta de idiomas soportados no disponible en esta ficha.
+- No se documentan sesgos especificos; al heredar el modelo base, pueden persistir los sesgos de sus datos de entrenamiento.
+- Riesgo de alucinacion y de omision en textos ambiguos o muy tecnicos.
+- Licencia Apache-2.0 permite uso comercial, pero conviene conservar el aviso de licencia y verificar los terminos del modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/StDenys1980/madlad400-3b-mt-ct2-int8
-- Modelo original MADLAD-400-3B-MT (Google): https://huggingface.co/google/madlad400-3b-mt
-- Paper MADLAD-400 (Google Research): https://arxiv.org/abs/2309.04662
-- Repositorio CTranslate2: https://github.com/OpenNMT/CTranslate2
-- Familia MADLAD-400 en Hugging Face: https://huggingface.co/google/madlad400-3b-mt
+- Hugging Face: https://huggingface.co/StDenys1980/madlad400-3b-mt-ct2-int8
+- Modelo base: https://huggingface.co/google/madlad400-3b-mt
+- CTranslate2: https://github.com/OpenNMT/CTranslate2

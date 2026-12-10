@@ -2,97 +2,97 @@
 
 ## Resumen
 
-`qwen2.5-coder-1.5b-lora-contrast-v2` es un adaptador LoRA de investigación desarrollado por el usuario 20Manas sobre el modelo base Qwen/Qwen2.5-Coder-1.5B-Instruct. Su propósito es la generación de consultas SQL a partir de lenguaje natural (text-to-SQL) restringida a un esquema de monitorización de infraestructura concreto, compuesto por las tablas `Servers`, `Health_Checks`, `Incidents` y `Resource_Metrics`. No se trata de un modelo generalista de SQL sobre almacenes de datos arbitrarios, sino de una sonda de dominio con métricas acotadas y honestas.
+`qwen2.5-coder-1.5b-lora-contrast-v2` es un adaptador LoRA desarrollado por el usuario 20Manas sobre el modelo base Qwen/Qwen2.5-Coder-1.5B-Instruct, orientado especificamente a la generacion de consultas SQL a partir de lenguaje natural (text-to-SQL) en el dominio del monitorizacion de infraestructura. No se trata de un modelo completo, sino de un adaptador PEFT que debe cargarse junto al modelo base para funcionar.
 
-El adaptador emplea LoRA con rango 8, alpha 16 y módulos objetivo `q_proj`, `k_proj`, `v_proj` y `o_proj`. El modelo base Qwen2.5-Coder-1.5B-Instruct es un transformer decoder-only de 1.500 millones de parámetros, orientado a código, con una ventana de contexto de 32.768 tokens (dato del modelo base, no especificado en la model card del adaptador). El adaptador en sí no añade parámetros al modelo base más allá de los de la capa LoRA, y se distribuye en formato safetensors compatible con la librería PEFT.
+El modelo resuelve un problema acotado: permitir que equipos de operaciones y SRE consulten bases de datos de monitorizacion (tablas `Servers`, `Health_Checks`, `Incidents` y `Resource_Metrics`) mediante preguntas en lenguaje natural, sin escribir SQL manualmente. El autor es explicito al senalar que no es un modelo generalista de SQL para esquemas arbitrarios, sino un especialista de dominio disenado para integrarse en un pipeline mas amplio que incluye recuperacion hibrida de esquema, reglas deterministas post-generacion, few-shot (k=3) y validacion de intencion.
 
-La relevancia de esta ficha radica en su enfoque metodológico: el autor documenta explícitamente que el adaptador por sí solo no alcanza resultados perfectos y que las métricas de ejecución (execution accuracy) de 1.0 solo se obtienen al combinarlo con reglas deterministas post-generación, recuperación híbrida, few-shot (k=3), valores de muestra y comprobaciones de intención. Es, por tanto, un ejemplo de adaptación de dominio con atribución rigurosa de mejoras, útil para investigadores que evalúan técnicas de text-to-SQL en entornos con recursos limitados.
+El adaptador tiene un interes limitado fuera de su dominio: apenas 39 descargas y 1 like en el momento de la consulta, y el propio autor advierte que las metricas de ejecucion cercanas a 1.0 solo se alcanzan combinando el adaptador con el sistema de reglas del repositorio companero. Es relevante como ejemplo metodologico de evaluacion honesta y de diseno de sistemas text-to-SQL medibles en dominios concretos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer decoder-only (Qwen2.5-Coder-1.5B-Instruct) |
-| Parametros totales | 1.500 millones (modelo base); adaptador LoRA con r=8, alpha=16 |
+| Arquitectura | LoRA sobre transformer decoder (Qwen2.5-Coder-1.5B-Instruct) |
+| Parametros totales | 1.5B (modelo base); adaptador LoRA con r=8 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no especificada en la model card del adaptador; el modelo base Qwen2.5-Coder-1.5B-Instruct soporta 32.768 tokens |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el modelo base admite cuantización GGUF/AWQ según el ecosistema Qwen) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (modelo base y adaptador; mantener atribución al redistribuir) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye mediante PEFT con LoRA de rango 8 y alpha 16 aplicado a las proyecciones de atención `q_proj`, `k_proj`, `v_proj` y `o_proj` del modelo base Qwen2.5-Coder-1.5B-Instruct. No se especifica en la model card el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. El nombre "contrast-v2" sugiere una segunda iteración con ejemplos contrastivos, pero este extremo no se documenta explícitamente.
+El adaptador emplea LoRA con rango `r=8`, `alpha=16` y modulos objetivo `q_proj`, `k_proj`, `v_proj` y `o_proj` sobre el modelo Qwen2.5-Coder-1.5B-Instruct. La model card no detalla el volumen de datos de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO; esa informacion no esta disponible. El nombre "contrast" sugiere un entrenamiento con ejemplos contrastivos o pares de consultas correctas e incorrectas, pero el autor no lo explicita.
 
-La innovación técnica destacable no reside en la arquitectura del adaptador, sino en el pipeline de servicio que lo acompaña: el autor indica que el adaptador se sirve junto con reglas deterministas post-generación, recuperación híbrida, few-shot con k=3, valores de muestra del esquema e inspecciones de intención. La model card atribuye explícitamente a las reglas la corrección de patrones de fallo conocidos: fechas, proyecciones de `Resolved`, listas y conteos, anti-joins con cero incidentes abiertos y consultas de top CPU/disco por host único. El autor advierte que no debe citarse la puntuación del adaptador sin la ruta de reglas deterministas.
+La innovacion principal no reside en la arquitectura del adaptador, sino en el diseno del sistema que lo rodea: un pipeline de recuperacion hibrida de esquema, inyeccion de valores de muestra, few-shot con k=3, comprobaciones de intencion y reglas deterministas post-generacion que corrigen patrones de fallo conocidos (fechas, proyecciones sobre `Resolved`, consultas de listado/conteo, anti-joins con cero incidentes abiertos y seleccion del host con mayor CPU o disco). El autor insiste en que el adaptador por si solo no alcanza las metricas de ejecucion reportadas.
 
 ## Capacidades
 
-- Generación de consultas SQL a partir de preguntas en lenguaje natural sobre un esquema de monitorización de infraestructura predefinido (`Servers`, `Health_Checks`, `Incidents`, `Resource_Metrics`).
-- Razonamiento de dominio limitado a operaciones típicas de observabilidad: conteos, listados, filtros por fecha, anti-joins y agregaciones por host.
-- Soporte de tool calling / function calling: no documentado en la model card del adaptador; heredado potencialmente del modelo base, pero no verificado.
-- Soporte de agentes y razonamiento multi-paso: no documentado; el pipeline descrito es de un solo paso con reglas externas.
-- Capacidades multilingües: no disponibles; la model card no especifica idiomas.
-- Capacidades especiales: no se documentan modos de pensamiento, visión ni audio. El adaptador está orientado exclusivamente a text-to-SQL de dominio.
+- Generacion de SQL a partir de lenguaje natural sobre un esquema de monitorizacion concreto (cuatro tablas).
+- Traduccion de preguntas operativas tipo "que servidores de produccion fallaron los health checks este mes" a consultas ejecutables.
+- Integracion con un pipeline de validacion que rechaza operaciones de escritura y garantiza ejecucion de solo lectura.
+- Generacion de explicaciones breves fundamentadas en las filas devueltas.
+- Soporte de few-shot prompting (k=3) dentro del pipeline companero.
+- Capacidad de transferencia limitada a esquemas fuera de dominio (Spider), con rendimiento bajo.
+- No dispone de capacidades de vision, audio ni tool calling documentadas.
 
 ## Casos de uso
 
-- Monitorización de infraestructura en entornos de demo: el adaptador traduce preguntas como "¿qué servidores tienen incidentes abiertos?" a SQL sobre el esquema de cuatro tablas, adecuado para prototipos de paneles operativos.
-- Investigación en text-to-SQL de dominio: sirve como sonda reproducible para medir la contribución de LoRA frente a reglas deterministas, con métricas de exact match y execution accuracy documentadas.
-- Despliegue en CPU: al partir de un modelo de 1.500 millones de parámetros, puede ejecutarse en entornos sin GPU, lo que facilita experimentos de bajo coste y demos locales.
-- Generación de consultas de auditoría read-only: el pipeline companion valida y rechaza escrituras, por lo que puede integrarse en herramientas de consulta segura sobre bases de datos de monitorización.
-- Educación y formación: útil para ilustrar las limitaciones de los adaptadores LoRA pequeños en dominios acotados y la necesidad de post-procesado determinista.
-- Evaluación comparativa de pipelines: permite aislar el efecto de few-shot, recuperación híbrida y reglas v2 sobre un mismo adaptador, gracias a las métricas desglosadas que publica el autor.
-- Pruebas de transferencia cross-schema: el autor reporta resultados en un subconjunto de Spider (120 preguntas) como sanity check, útil para investigar la generalización de adaptadores de dominio.
+- Monitorizacion de salud de servidores: un SRE pregunta "que hosts de produccion fallaron health checks esta semana" y el sistema genera una consulta SQL de solo lectura sobre `Health_Checks` filtrando por entorno y fecha, devolviendo filas y una explicacion breve.
+- Gestion de incidentes: un ingeniero de guardia consulta "que hosts tienen incidentes abiertos" y el pipeline produce una anti-join contra `Incidents` donde el estado sea abierto, evitando escribir SQL manualmente durante una alerta.
+- Analisis de metricas de recursos: preguntas como "cual es el host con mayor uso de CPU" se traducen en una consulta de agregacion sobre `Resource_Metrics` con ordenacion descendente y limite, adecuada porque el adaptador fue ajustado especificamente para este patron.
+- Paneles operativos conversacionales: integracion del adaptador en una UI de demo que muestra filas y, en ocasiones, graficos, pensada para equipos que ya disponen de datos de salud en una base de datos pero no quieren escribir consultas recurrentes.
+- Investigacion y docencia sobre text-to-SQL medible: el repositorio companero incluye evaluacion, validacion y un conjunto de pruebas bloqueado, lo que lo convierte en un ejemplo reproducible para estudiar el efecto de reglas deterministas frente al ajuste fino.
+- Entornos con recursos limitados: al ser un adaptador sobre un modelo de 1.5B, puede ejecutarse en configuraciones CPU-friendly segun el autor, lo que permite desplegar prototipos de analitica conversacional sin GPU dedicada.
+- Pruebas de seguridad en ejecucion de consultas: el pipeline valida y rechaza escrituras, por lo que sirve para demostrar patrones de ejecucion de solo lectura en asistentes de datos.
 
 ## Benchmarks y rendimiento
 
-| Conjunto | Exact match | Execution accuracy | Notas |
+| Conjunto | Exact match | Execution | Notas |
 |---|---|---|---|
-| 4 tests originales | 0,75 | 1,0 | desarrollo |
-| 18 held-out (dev) | 0,56 | 1,0 | las reglas contribuyen; ajustado contra este conjunto |
-| Multi-DB bloqueado + few-shot + reglas v2 | 0,625 | 1,0 | afirmación honesta de dominio |
-| Mismo conjunto bloqueado, few-shot, pre-reglas v2 | 0,54 | 0,917 | atribución del efecto de las reglas |
-| Ops bloqueado (`infrastructure_ops_v2`) + regla top-disk | 0,5 | 1,0 | sonda pequeña en dominio (n=8) |
-| Subconjunto Spider 120 | ~0,05–0,14 | ~0,58–0,60 | sanity check de transferencia |
+| Test original (4 preguntas) | 0.75 | 1.0 | desarrollo |
+| 18 retenidas (dev) | 0.56 | 1.0 | las reglas contribuyen; ajustado contra ellas |
+| Multi-DB bloqueado + few-shot + reglas v2 | 0.625 | 1.0 | afirmacion honesta de dominio |
+| Mismo bloqueado, few-shot, pre-reglas v2 | 0.54 | 0.917 | atribucion del efecto de las reglas |
+| Ops bloqueado (`infrastructure_ops_v2`) + regla top-disk | 0.5 | 1.0 | sonda pequena en dominio (n=8) |
+| Subconjunto Spider de 120 preguntas | ~0.05–0.14 | ~0.58–0.60 | prueba de transferencia |
 
-El autor advierte explícitamente: "No afirmar que LoRA solo alcanza 1.0". El fine-tuning ayuda, pero las reglas cierran las formas de fallo conocidas. No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible.
+El autor advierte explicitamente de que no debe citarse el 1.0 en ejecucion como logro del adaptador aislado: las reglas deterministas cierran patrones de fallo conocidos y son responsables de parte de la mejora (0.917 frente a 1.0 en el conjunto bloqueado).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 1.500 millones de parámetros en FP16 requiere aproximadamente 3 GB de VRAM; en cuantización de 8 bits, alrededor de 1,5–2 GB; en 4 bits, alrededor de 1 GB. El adaptador LoRA añade una sobrecarga mínima (r=8 sobre cuatro proyecciones).
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM (RTX 3050, RTX 4060, GTX 1660 Super) es suficiente para FP16; para mayor throughput, RTX 4090, A100 o H100.
-- Cabe en GPU consumer: sí, en la práctica totalidad de GPUs consumer modernas, e incluso en CPU.
-- Opciones de despliegue: transformers + PEFT (ejemplo documentado en la model card), llama.cpp/Ollama si se fusiona el adaptador con el modelo base y se convierte a GGUF, vLLM o TGI si se fusionan los pesos LoRA en el modelo base.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. El autor menciona "CPU-friendly setups" como objetivo de investigación, pero no publica cifras.
+- VRAM estimada: no disponible de forma explicita; al tratarse de un adaptador sobre un modelo de 1.5B, la huella es la del modelo base mas el adaptador (muy reducido, r=8).
+- GPU recomendadas: no especificadas por el autor; el modelo base de 1.5B es compatible con GPUs de consumo, aunque no se aportan mediciones.
+- Cabe en GPU de consumo: previsiblemente si, dado el tamano del modelo base, aunque no hay confirmacion ni cifras en la informacion disponible.
+- Opciones de despliegue: carga mediante `peft` + `transformers` (ejemplo incluido en la model card); el repositorio companero permite configurar `ADAPTER_PATH` y `LOAD_MODEL=true`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| qwen2.5-coder-1.5b-lora-contrast-v2 | 1,5 B (base) + LoRA r=8 | 32.768 (base) | Apache-2.0 | Text-to-SQL de dominio (monitorización) |
-| Qwen2.5-Coder-1.5B-Instruct | 1,5 B | 32.768 | Apache-2.0 | Código generalista, sin adaptación de dominio |
-| Qwen2.5-Coder-7B-Instruct | 7 B | 32.768 | Apache-2.0 | Código generalista, mayor capacidad |
-| Adaptadores text-to-SQL públicos (p. ej. sobre CodeLlama o StarCoder) | variable | variable | variable | Text-to-SQL generalista o de dominio |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| qwen2.5-coder-1.5b-lora-contrast-v2 (este) | 1.5B (base) + LoRA r=8 | no disponible | Text-to-SQL de dominio (monitorizacion) | Apache 2.0 | Hugging Face, 39 descargas |
+| Qwen2.5-Coder-1.5B-Instruct | 1.5B | no disponible en esta ficha | Generacion de codigo general | Apache 2.0 | Hugging Face (modelo base) |
+| Alternativas genericas text-to-SQL | no disponible | no disponible | SQL sobre esquemas arbitrarios | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparables directamente en la información proporcionada. La comparativa se limita a parámetros, contexto, licencia y enfoque.
+No se dispone de datos de benchmarks comparativos con otros adaptadores text-to-SQL en la informacion proporcionada. La comparacion mas directa es con su propio modelo base, sobre el que anade especializacion de dominio a costa de perder generalidad.
 
 ## Limitaciones y advertencias
 
-- El adaptador no es un modelo generalista de SQL: está diseñado para el esquema concreto `Servers`, `Health_Checks`, `Incidents` y `Resource_Metrics`. No debe usarse sobre almacenes de datos arbitrarios ni esquemas desconocidos.
-- Las métricas de execution accuracy de 1.0 solo se alcanzan con el pipeline completo (reglas deterministas, recuperación híbrida, few-shot, valores de muestra e inspecciones de intención). Citar la puntuación del adaptador sin la ruta de reglas es incorrecto según el propio autor.
-- El rendimiento en Spider (subconjunto de 120 preguntas) es bajo: exact match de ~0,05–0,14 y execution accuracy de ~0,58–0,60, lo que evidencia una transferencia limitada a otros esquemas.
-- Riesgo de alucinación: no se documenta explícitamente, pero al ser un modelo pequeño de dominio, la generación de SQL inválido o semánticamente incorrecto es plausible fuera del esquema previsto.
-- Sesgos conocidos: no documentados en la model card.
-- Limitaciones de idioma: no se especifican los idiomas soportados; la model card está en inglés y no se confirma soporte multilingüe.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero debe mantenerse la atribución al modelo base (Alibaba Cloud / Qwen) y al adaptador al redistribuir.
-- El repositorio companion con el pipeline completo (recuperación, reglas, validación, ejecución read-only) puede permanecer privado en GitHub, lo que limita la reproducibilidad completa.
-- El adaptador tiene 0 descargas y 0 likes en el momento de la ficha, lo que indica ausencia de validación comunitaria independiente.
+- No es un modelo generalista: el autor lo declara explicitamente inadecuado para almacenes de datos arbitrarios o esquemas desconocidos.
+- Las metricas de ejecucion de 1.0 solo son validas combinando el adaptador con las reglas deterministas del pipeline; citar el adaptador aislado con esas cifras es enganoso.
+- Rendimiento bajo en transferencia fuera de dominio: exact match de ~0.05–0.14 en el subconjunto Spider, lo que evidencia escasa generalizacion.
+- Riesgo de alucinacion en la generacion de SQL y en las explicaciones; el autor mitiga esto limitando las explicaciones a las filas devueltas, pero no elimina el riesgo.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Idiomas soportados: no disponibles; la model card esta redactada en ingles y el dominio de entrenamiento parece anglofono.
+- Restricciones de licencia: Apache 2.0, pero al ser un derivado debe mantenerse la atribucion a Alibaba Cloud / Qwen al redistribuirlo.
+- El pipeline de ejecucion es de solo lectura y rechaza escrituras, lo que limita su uso a consultas y no a operaciones de modificacion.
+- El conjunto de evaluacion en dominio es pequeno (n=8 en la sonda de ops), por lo que las cifras tienen alta varianza.
+- El repositorio tiene un tamano de 0.0 GB reportado y muy poca traccion (39 descargas, 1 like), lo que sugiere escasa validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/20Manas/qwen2.5-coder-1.5b-lora-contrast-v2
+- Hugging Face: https://huggingface.co/20Manas/qwen2.5-coder-1.5b-lora-contrast-v2
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
-- Repositorio companion del pipeline: no disponible públicamente (el autor indica que GitHub puede permanecer privado)
-- Paper, blog o demo: no disponibles en la información proporcionada
+- Repositorio del pipeline: https://github.com/manas-08/domain-analytics-copilot

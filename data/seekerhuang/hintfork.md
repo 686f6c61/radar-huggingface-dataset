@@ -2,97 +2,102 @@
 
 ## Resumen
 
-HintFork es un conjunto de dos adaptadores LoRA para el modelo vision-lenguaje Qwen2.5-VL-7B-Instruct, desarrollados por el usuario seekerhuang. El objetivo es mejorar el razonamiento matemático y visual del modelo base en tareas de geometría y matematicas de nivel preuniversitario, mediante una técnica de entrenamiento que convierte las pistas de un profesor en hipótesis verificables. Se publica como adaptadores (no como modelo completo) que deben aplicarse sobre una revisión fija del modelo base.
+HintFork es un conjunto de dos adaptadores LoRA publicados por el investigador seekerhuang (Tengjun Huang) sobre el modelo base Qwen2.5-VL-7B-Instruct. Su objetivo es mejorar el razonamiento multimodal, en concreto el razonamiento visual-matematico, mediante una metodologia de entrenamiento que convierte las pistas de un profesor en hipotesis verificables en lugar de imitar directamente sus respuestas. El trabajo se asocia al articulo "Every Hint Is a Hypothesis: Teaching Reasoning Without Imitation" (arXiv:2612.09090).
 
-La propuesta metodológica es el núcleo del proyecto: en lugar de imitar directamente las respuestas del profesor, el estudiante genera un prefijo de razonamiento y el profesor propone un siguiente paso breve condicionado a premisas visuales adicionales. El estudiante muestrea continuaciones que empiezan por ese paso y continuaciones alternativas, y la diferencia de recompensa indica si el paso ayudó. En inferencia, el estudiante razona solo a partir de la imagen y la pregunta, sin acceso al profesor.
+El modelo no es un modelo completo, sino un adaptador (relacion `adapter` respecto al base) de 40,7 millones de parametros por adaptador, con rango LoRA 16 y alpha 32, aplicado sobre las proyecciones de atencion y MLP del modelo de lenguaje y sobre el fusionador de vision. Se distribuyen dos variantes: `geo`, entrenada sobre Geometry3K, y `mmk`, entrenada sobre MMK12.
 
-Cada adaptador contiene 40,7 millones de parámetros (rango LoRA 16, alpha 32) aplicados sobre las proyecciones de atención y MLP del modelo de lenguaje y sobre el fusionador visual. El proyecto es relevante para investigadores interesados en destilación de razonamiento multimodal y en el ajuste eficiente de modelos vision-lenguaje de 7B con recursos limitados.
+Es relevante ahora porque propone una alternativa al aprendizaje por imitacion (SFT clasico) en el ajuste de modelos de razonamiento, apoyandose en aprendizaje por refuerzo con recompensas derivadas de la diferencia entre continuaciones con y sin pista. En inferencia, el estudiante razona solo a partir de la imagen y la pregunta, sin necesidad de la pista del profesor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA sobre transformer vision-lenguaje Qwen2.5-VL-7B-Instruct |
-| Parametros totales | 40,7 M por adaptador (sobre el modelo base de 7B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen2.5-VL-7B-Instruct) |
-| Tipos de cuantizacion | No disponible (pesos publicados en PyTorch, no GGUF) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
+| Arquitectura | LoRA sobre transformer multimodal Qwen2.5-VL-7B-Instruct (vision-language model) |
+| Parametros totales | 7B en el modelo base; 40,7M por adaptador LoRA |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada del base Qwen2.5-VL-7B-Instruct) |
+| Tipos de cuantizacion | no disponible (pesos del adaptador en PyTorch, sin cuantizaciones publicadas) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
 | Formato de pesos | PyTorch (`adapters.pt`) |
+| Rango LoRA / alpha | 16 / 32 |
+| Tamano del repositorio | 0,3 GB |
+| Modelo base (revision fijada) | Qwen/Qwen2.5-VL-7B-Instruct (rev. cc594898137f460bfe9f0759e9844b3ce807cfb5) |
 
 ## Arquitectura y entrenamiento
 
-HintFork no es un modelo independiente sino un par de adaptadores LoRA de rango 16 y alpha 32, con 40,7 M de parámetros cada uno, inyectados en las proyecciones de atención y MLP del modelo de lenguaje de Qwen2.5-VL-7B-Instruct y en el fusionador visual (vision merger). El cargador de HintFork aplica los pesos PyTorch sobre una revisión fija del modelo base (commit cc594898137f460bfe9f0759e9844b3ce807cfb5).
+HintFork se apoya en el modelo base Qwen2.5-VL-7B-Instruct, un transformer multimodal de 7B parametros con capacidad de vision-lenguaje. Sobre el se aplican adaptadores LoRA de rango 16 y alpha 32 en las proyecciones de atencion y MLP del modelo de lenguaje y en el fusionador de vision (vision merger). Cada adaptador tiene 40,7M parametros entrenables y se aplica sobre una revision fijada del modelo base.
 
-El entrenamiento sigue un esquema de destilación con recompensa diferencial: en un prefijo generado por el estudiante, un profesor con premisas visuales adicionales propone un siguiente paso corto; el estudiante muestrea respuestas que comienzan por ese paso y respuestas procedentes de otras continuaciones, y la diferencia de recompensa entre ambos grupos indica si el paso fue útil. Los dos adaptadores se entrenan por separado sobre Geometry3K (`geo`) y MMK12 (`mmk`). La model card menciona refuerzo por aprendizaje (reinforcement-learning) entre las etiquetas, aunque no se detallan hiperparámetros de RL, número de tokens de entrenamiento ni composición exacta del dataset más allá de los dos conjuntos citados.
+La innovacion metodologica es el esquema de entrenamiento descrito en la model card: en un prefijo escrito por el estudiante, un profesor con premisas visuales adicionales propone un siguiente paso breve; el estudiante muestrea respuestas que comienzan con ese paso y respuestas procedentes de otras continuaciones, y la diferencia de recompensa indica si el paso ayudo. Se trata por tanto de un esquema de aprendizaje por refuerzo que convierte la pista del profesor en una hipotesis comprobable, en lugar de imitar sus respuestas. Los dos adaptadores se entrenan por separado, uno sobre Geometry3K y otro sobre MMK12. No se detallan en la informacion disponible el numero de tokens de entrenamiento ni la composicion completa del dataset.
 
 ## Capacidades
 
-- Razonamiento matemático multimodal sobre imágenes: resuelve problemas de geometría y matemáticas preuniversitarias a partir de una imagen y una pregunta.
-- Generación de solución paso a paso más respuesta final, con formato de razonamiento explícito.
-- Razonamiento visual: interpretación de diagramas, figuras geométricas y anotaciones en imagen.
-- Dos especializaciones separadas: `geo` (Geometry3K) y `mmk` (MMK12), seleccionables en carga.
-- Inferencia sin profesor: en producción el estudiante razona solo con imagen y pregunta.
-- Capacidades heredadas del modelo base Qwen2.5-VL-7B-Instruct (conversación imagen-texto, seguimiento de instrucciones), sujetas a la revisión fijada.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y multi-step reasoning: no documentado específicamente.
-- Capacidades multilingües: no disponibles.
+- Razonamiento visual-matematico: resolucion de problemas de geometria y matematicas a partir de imagenes.
+- Generacion de solucion y respuesta final a partir de imagen y pregunta (pipeline image-text-to-text).
+- Razonamiento multimodal: interpretacion conjunta de imagen y texto.
+- Razonamiento matematico con pasos intermedios.
+- Inferencia sin pista del profesor: el estudiante razona solo con imagen y pregunta.
+- Evaluacion en benchmarks de razonamiento visual y matematico (MathVerse, MathVista, MathVision, WeMath, HallusionBench).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y multi-step reasoning: no disponible explicitamente.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (thinking mode, audio): no disponible.
 
 ## Casos de uso
 
-- Resolución automática de problemas de geometría: el adaptador `geo` recibe la figura y el enunciado y devuelve solución y respuesta final, adecuado para bancos de ejercicios de Geometry3K.
-- Tutoría matemática con imágenes: un sistema educativo puede enviar la foto de un problema de nivel preuniversitario al adaptador `mmk` y obtener un razonamiento paso a paso para mostrar al alumno.
-- Evaluación y corrección de exámenes visuales: procesar lotes de problemas con figuras y comparar la respuesta final generada con la solución de referencia mediante el `score` del pipeline.
-- Investigación en destilación de razonamiento: replicar el esquema profesor-estudiante con recompensa diferencial sobre otros dominios o datasets, usando el código publicado como base.
-- Benchmarking de razonamiento multimodal: usar los adaptadores como línea base especializada en matemáticas visuales frente a MathVerse, MathVista, MathVision, WeMath y HallusionBench.
-- Ajuste eficiente con recursos limitados: servir el modelo base de 7B con un adaptador de 40,7 M permite cambiar de especialidad (geo/mmk) sin recargar el modelo completo.
-- Prototipado de asistentes STEM sobre imagen: integrar el pipeline de inferencia en una aplicación que reciba capturas de pizarras o apuntes y genere explicaciones.
+- Tutoria de geometria asistida por imagen: el adaptador `geo` recibe un enunciado y su figura y produce una solucion paso a paso con respuesta final, adecuado para plataformas educativas que necesitan resolver problemas de Geometry3K.
+- Evaluacion automatica de razonamiento matematico visual: usando el pipeline `infer` y `score` del repositorio, se pueden generar respuestas y puntuarlas sobre conjuntos de validacion para medir calidad de soluciones.
+- Investigacion en aprendizaje por refuerzo para MLLM: el esquema de hipotesis del profesor sirve como referencia reproducible para experimentar con recompensas basadas en diferencias de continuacion.
+- Clasificacion y resolucion de problemas matematicos de nivel escolar (MMK12): el adaptador `mmk` aborda problemas de matematicas de secundaria con soporte de imagen.
+- Benchmarking de robustez fuera de distribucion: el pipeline `--split ood` permite evaluar el modelo en MathVerse, MathVista, MathVision, WeMath y HallusionBench para medir generalizacion.
+- Prototipado de asistentes multimodales sobre Qwen2.5-VL: al ser un adaptador ligero (40,7M parametros), se puede cargar sobre el base fijado para experimentar con bajo coste de almacenamiento.
+- Analisis de figuras y diagramas con razonamiento textual: util en herramientas que requieren interpretar diagramas y justificar una respuesta numerica.
 
 ## Benchmarks y rendimiento
 
-| Adaptador | Dataset de entrenamiento | Precisión ID (%) | Media OOD (%) |
+| Adaptador | Dataset de entrenamiento | Precision ID (%) | Media OOD (%) |
 |---|---|---:|---:|
 | `geo` | Geometry3K | 50,08 | 57,90 |
-| `mmk` | MMK12 | 68,44 | 58,89 |
+| `mmk` | MMK12 | 68,69 | 58,89 |
 
-La precisión ID se mide sobre el split reservado del dataset correspondiente. La media OOD pondera por igual MathVerse, MathVista, MathVision, WeMath y HallusionBench. No se han publicado en la información disponible resultados desglosados por benchmark ni comparaciones numéricas con otros modelos.
+La precision ID se mide sobre la particion reservada del dataset correspondiente. La media OOD pondera por igual MathVerse, MathVista, MathVision, WeMath y HallusionBench. No se han publicado en la informacion disponible resultados comparativos con otros modelos en estos benchmarks.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el modelo base es de 7B, por lo que en precisión completa (bf16/fp16) requiere del orden de 14-16 GB solo para pesos, más memoria para activaciones y el procesador visual.
-- GPU recomendadas: el ejemplo de uso ejecuta la inferencia en una sola GPU con CUDA; se requiere Linux, Python 3.11 y CUDA (rueda `cu128` de PyTorch 2.11.0).
-- ¿Cabe en GPU de consumo? No confirmado en la información; por tamaño del modelo base (7B) es plausible en GPUs de 24 GB en cuantización, pero el pipeline publicado usa pesos PyTorch sin cuantización documentada.
-- Opciones de despliegue: el proyecto proporciona su propio CLI (`python -m hintfork infer` / `score`), con descarga de modelo, adaptador y datos mediante `hf auth login`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- El modelo base Qwen2.5-VL-7B-Instruct requiere una GPU con memoria suficiente para 7B parametros; el adaptador anade solo 40,7M parametros, por lo que el coste de memoria adicional es minimo.
+- VRAM estimada: no disponible de forma explicita; depende de la precision y del backend de inferencia del modelo base.
+- El ejemplo oficial se ejecuta en Linux con Python 3.11, CUDA y `torch==2.11.0` con `torchvision==0.26.0` (indice cu128), en una sola GPU (`--gpus 0`).
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Despliegue: el repositorio oficial proporciona el cargador `hintfork` con comandos `download`, `infer` y `score`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia |
-|---|---|---|---|---|
-| HintFork (`geo`/`mmk`) | 40,7 M de adaptador sobre base 7B | No disponible | LoRA de razonamiento matemático visual sobre Qwen2.5-VL-7B | Apache 2.0 |
-| Qwen2.5-VL-7B-Instruct (base) | 7B | No disponible en la información | Vision-lenguaje generalista | Apache 2.0 (según modelo base) |
-| Otros adaptadores LoRA para razonamiento multimodal | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| HintFork (adaptador) | 7B base + 40,7M LoRA | no disponible | LoRA RL sobre Qwen2.5-VL-7B | apache-2.0 | Hugging Face + GitHub |
+| Qwen2.5-VL-7B-Instruct (base) | 7B | no disponible | VLM generalista | apache-2.0 | Hugging Face |
+| Alternativas de razonamiento visual-matematico | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone en la información proporcionada de resultados comparativos numéricos frente a alternativas de la misma categoría, por lo que la comparación cuantitativa se indica como no disponible.
+No se dispone en la informacion proporcionada de resultados de benchmarks comparables con otros modelos de la misma categoria, por lo que la comparativa cuantitativa no esta disponible.
 
 ## Limitaciones y advertencias
 
-- Es un adaptador, no un modelo autónomo: requiere descargar y aplicar los pesos sobre una revisión concreta del modelo base Qwen2.5-VL-7B-Instruct; usar otra revisión puede invalidar los resultados.
-- Rendimiento limitado: precisión ID de 50,08 % en Geometry3K y 68,44 % en MMK12, lo que implica una tasa de error considerable en uso real.
-- La evaluación OOD es una media agregada sobre cinco benchmarks; no se publican desgloses, por lo que no se puede conocer el comportamiento en cada tarea concreta.
-- Riesgo de alucinación inherente a los modelos generativos, especialmente en pasos intermedios de razonamiento matemático y en la lectura de diagramas.
-- Idiomas soportados no documentados; no se garantiza un comportamiento correcto fuera del inglés de los datasets de entrenamiento.
-- Sesgos: no se documentan análisis de sesgo; al entrenarse sobre Geometry3K y MMK12, puede heredar los sesgos de distribución de esos conjuntos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base y de los datasets de entrenamiento por separado.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de validación muy limitado, sin comunidad que reporte problemas.
-- El pipeline de referencia exige Linux, Python 3.11 y CUDA, y el acceso a código, pesos y datos requiere autenticación con Hugging Face.
+- Es un adaptador, no un modelo autonomo: requiere descargar y aplicar los pesos sobre una revision concreta del modelo base Qwen2.5-VL-7B-Instruct.
+- El entrenamiento se limita a dos datasets especificos (Geometry3K y MMK12); el rendimiento fuera de esos dominios puede degradarse, como refleja la diferencia entre precision ID y OOD.
+- Precision ID moderada en el adaptador `geo` (50,08 %), lo que limita su uso en produccion sin verificacion humana.
+- No se documentan sesgos conocidos ni tasas de alucinacion en la informacion disponible.
+- Idiomas soportados no especificados; no hay garantia de comportamiento multilingue.
+- Restricciones de licencia: apache-2.0 en el adaptador, pero el uso queda sujeto tambien a la licencia del modelo base.
+- El ejemplo oficial requiere Linux, Python 3.11 y CUDA, y acceso autenticado (`hf auth login`) a codigo, pesos y datos de evaluacion.
+- No se documentan integraciones con backends de inferencia de alto rendimiento ni datos de latencia/throughput.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/seekerhuang/hintfork
-- Código: https://github.com/seekerhuang/HintFork
-- Dataset de evaluación ID: https://huggingface.co/datasets/seekerhuang/hintfork-dataset
+- Codigo en GitHub: https://github.com/seekerhuang/HintFork
+- Dataset de evaluacion ID: https://huggingface.co/datasets/seekerhuang/hintfork-dataset
+- Articulo: https://arxiv.org/abs/2612.09090
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct
-- Revisión fijada del modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct/tree/cc594898137f460bfe9f0759e9844b3ce807cfb5
-- Instrucciones OOD: https://github.com/seekerhuang/HintFork#ood-inference-and-scoring
+- Revision fijada del base: https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct/tree/cc594898137f460bfe9f0759e9844b3ce807cfb5
+- Configuracion OOD: https://github.com/seekerhuang/HintFork#ood-inference-and-scoring

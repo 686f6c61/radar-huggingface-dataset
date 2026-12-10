@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Kushtrim/cohere-transcribe-2.0-nano-albanian",
+  "slug": "kushtrim-cohere-transcribe-2-0-nano-albanian",
+  "author": "Kushtrim",
+  "url": "https://huggingface.co/Kushtrim/cohere-transcribe-2.0-nano-albanian",
+  "created_at": "2026-12-10T00:42:39.000Z",
+  "updated_at": "2026-12-10T01:20:01.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "sq"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "cohere_asr_v2",
+    "automatic-speech-recognition",
+    "speech-recognition",
+    "albanian",
+    "fine-tuned",
+    "sq",
+    "base_model:CohereLabs/cohere-transcribe-2.0-nano",
+    "base_model:finetune:CohereLabs/cohere-transcribe-2.0-nano",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 455985527,
+  "parameters_human": "456.0M",
+  "storage_bytes": 1824056988,
+  "storage_human": "1.8 GB",
+  "context_length": null,
+  "base_model": "CohereLabs/cohere-transcribe-2.0-nano",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

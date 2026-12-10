@@ -2,83 +2,85 @@
 
 ## Resumen
 
-Whisper large-v3 turbo Persian Core ML es una conversión del modelo de reconocimiento automático del habla `givia/whisper-large-v3-turbo-persian` al formato Core ML de WhisperKit, empaquetada para su ejecución en dispositivos iOS. El trabajo lo publica el usuario Hrt-freeman y no introduce reentrenamiento: se limita a transformar los pesos originales al layout que espera WhisperKit y a comprimirlos mediante palettización de precisión mixta. El resultado es un paquete de aproximadamente 680 MB que cabe y se ejecuta en un iPhone.
+Whisper large-v3 turbo Persian Core ML es una conversión del modelo de reconocimiento automático del habla (ASR) `givia/whisper-large-v3-turbo-persian` al formato Core ML de Apple, empaquetada para su uso con la librería WhisperKit. El objetivo es permitir la transcripción de audio en persa (farsi) directamente en un iPhone, sin depender de servidores externos ni de conexión a internet. La conversión la firma el usuario Hrt-freeman, mientras que el entrenamiento del modelo original en persa corresponde al autor de `givia/whisper-large-v3-turbo-persian`.
 
-El modelo base es un fine-tuning de Whisper large-v3 turbo sobre persa (farsi), una variante optimizada del conocido sistema de reconocimiento de voz de OpenAI. La conversión conserva la licencia CC-BY-4.0 del original y mantiene el tokenizador y la configuración del modelo de partida. Es relevante para desarrolladores que necesiten transcripción de audio en persa dentro de aplicaciones nativas de Apple sin depender de servicios en la nube.
+El modelo parte de la arquitectura Whisper large-v3 turbo de OpenAI, un transformer encoder-decoder especializado en ASR, y hereda su ventana de contexto de audio de 30 segundos por segmento, con capacidad de procesar audio más largo mediante fragmentación. La conversión no reentrena pesos: únicamente transforma el grafo y aplica compresión por cuantización de paleta (palettization) de precisión mixta, con aproximadamente 6,0 bits en el encoder de audio y 6,6 bits en el decoder de texto, reduciendo el tamaño a unos 680 MB frente a los 1,5 GB de la variante fp16.
 
-La ficha se basa únicamente en la información de la model card y en los metadatos del repositorio. No hay benchmarks publicados ni datos de entrenamiento propios, ya que el autor no reentrenó el modelo.
+Su relevancia es práctica: cubre un nicho concreto (ASR en persa sobre hardware Apple) y ofrece dos variantes de peso para sortear problemas de carga en la GPU de algunos iPhone. No obstante, es un artefacto de despliegue, no un modelo nuevo, y su validación pública es mínima (40 descargas, sin benchmarks formales).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer encoder-decoder (Whisper large-v3 turbo), convertido a Core ML |
-| Parametros totales | no disponible |
+| Parametros totales | no disponible (el modelo base Whisper large-v3 turbo ronda los 809 M, dato no confirmado en la informacion proporcionada) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de Whisper, no especificada en la model card) |
-| Tipos de cuantizacion | Palettización de precisión mixta: encoder de audio ~6,0 bits, decoder de texto ~6,6 bits |
+| Longitud de contexto | 30 segundos de audio por ventana (heredado de Whisper); audio largo por fragmentacion |
+| Tipos de cuantizacion | Palettization de precision mixta: ~6,0 bits (audio encoder) y ~6,6 bits (text decoder); variante fp16 sin comprimir |
 | Idiomas soportados | Persa (fa) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | Core ML (.mlmodelc: MelSpectrogram, AudioEncoder, TextDecoder) + tokenizer.json y tokenizer_config.json |
+| Formato de pesos | Core ML (`MelSpectrogram.mlmodelc`, `AudioEncoder.mlmodelc`, `TextDecoder.mlmodelc`) + `tokenizer.json` y `tokenizer_config.json` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Whisper large-v3 turbo, un transformer encoder-decoder para reconocimiento automático del habla. El modelo original fue afinado sobre persa por el autor de `givia/whisper-large-v3-turbo-persian`; la presente conversión no modifica los pesos ni realiza entrenamiento adicional, tal como indica explícitamente la model card.
+La arquitectura subyacente es la de Whisper large-v3 turbo: un transformer encoder-decoder con un encoder que procesa espectrogramas mel y un decoder autorregresivo que genera tokens de texto. El modelo original fue afinado para persa por el autor de `givia/whisper-large-v3-turbo-persian`; esta conversión no modifica los pesos ni realiza entrenamiento adicional, sino que reescribe el grafo en el formato Core ML de WhisperKit mediante las herramientas `whisperkittools` de Argmax y aplica compresión por palettization.
 
-La innovación técnica aquí es el proceso de conversión: se emplearon las herramientas `whisperkittools` de Argmax para adaptar el modelo al layout Core ML de WhisperKit y se aplicó compresión por palettización de precisión mixta (aproximadamente 6,0 bits en el encoder de audio y 6,6 bits en el decoder de texto). El paquete resultante ocupa unos 680 MB e incluye los tres submodelos necesarios (MelSpectrogram, AudioEncoder y TextDecoder) más el tokenizador del modelo original. No se dispone de información sobre el número de tokens de entrenamiento ni sobre el dataset empleado en el fine-tuning original.
+La innovación técnica aquí es de despliegue, no de modelado: la compresión de precisión mixta reduce el peso a ~680 MB manteniendo el encoder a ~6,0 bits y el decoder a ~6,6 bits, lo que hace viable la inferencia en un iPhone. El repositorio incluye además una variante `fp16/` sin comprimir (~1,5 GB) pensada para dispositivos donde la versión palettizada no carga o lo hace con lentitud. No se documentan datos de entrenamiento, número de tokens ni procesos de RLHF/DPO en la información disponible.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en persa (farsi) a partir de audio.
-- Transcripción de voz a texto orientada a aplicaciones iOS mediante WhisperKit.
-- Ejecución local en dispositivo, sin necesidad de conexión a un servicio externo.
-- Uso del tokenizador y la configuración del modelo base para el postprocesado del texto.
-- No se documentan capacidades de traducción, diarización, tool calling ni razonamiento multi-paso.
+- Reconocimiento automático del habla (ASR) en persa/farsi, con salida de texto transcrito.
+- Ejecución local en iPhone mediante WhisperKit, sin necesidad de servidor.
+- Procesamiento de audio por ventanas de 30 segundos, con posibilidad de transcribir grabaciones más largas mediante fragmentación.
+- Dos variantes de peso (6 bits y fp16) para adaptarse a distintas capacidades y problemas de carga en la GPU del dispositivo.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio de entrada más allá de ASR ni modo thinking.
+- Capacidad multilingüe limitada al persa según la model card.
 
 ## Casos de uso
 
-- Transcripción de notas de voz en persa dentro de una app iOS: el paquete Core ML se integra con WhisperKit y procesa el audio localmente, sin enviar datos a la nube.
-- Subtitulado de vídeos en persa en un flujo de edición móvil: el modelo convierte la pista de audio en texto que después se sincroniza como subtítulos.
-- Dictado por voz en aplicaciones de productividad para usuarios persófonos: la inferencia en el dispositivo reduce la latencia y preserva la privacidad del contenido dictado.
-- Asistentes de voz offline en entornos con conectividad limitada: al ejecutarse en el iPhone no depende de red, lo que resulta útil en movilidad o zonas sin cobertura.
-- Accesibilidad para personas con discapacidad auditiva: transcripción en tiempo casi real de conversaciones en persa en el propio dispositivo.
-- Archivado y búsqueda de audio en persa: transcripción por lotes de grabaciones para indexarlas y permitir búsquedas por texto.
+- Transcripción de notas de voz en persa en el propio iPhone: el modelo convierte grabaciones de hasta 30 segundos por segmento en texto sin enviar audio a la nube, lo que resulta adecuado para entornos con requisitos de privacidad.
+- Subtitulado de vídeos o pódcasts en persa: se fragmenta el audio en ventanas de 30 segundos y se transcribe cada una, generando subtítulos en local.
+- Aplicaciones de accesibilidad para hablantes de persa: dictado por voz integrado en apps iOS que necesiten entrada de texto sin conexión.
+- Asistentes de voz offline: transcripción de comandos o consultas en persa dentro de una app, usando el modelo como primer paso del pipeline de comprensión.
+- Documentación clínica o de campo: transcripción de entrevistas o notas dictadas en persa en dispositivos móviles, con los datos permaneciendo en el terminal.
+- Prototipado rápido en iOS: desarrolladores que quieran validar una experiencia de ASR en persa con WhisperKit sin montar infraestructura de inferencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona únicamente una comprobación cualitativa sobre tres grabaciones limpias en persa, en las que el modelo reprodujo el texto de referencia casi palabra por palabra (con una confusión entre «رو» y «را» en una frase), y aclara que no constituye un benchmark.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona únicamente una comprobación cualitativa sobre tres grabaciones limpias en persa, en las que el texto reproducido coincidió casi palabra por palabra con la referencia (con una confusión de «رو» por «را» en una frase), y advierte explícitamente que no se trata de un benchmark.
 
 ## Requisitos de hardware
 
-- Diseñado para ejecutarse en iPhone mediante WhisperKit; el tamaño del paquete es de aproximadamente 680 MB.
-- La model card indica que en algunos iPhones la opción `cpuAndGPU` carga mucho más rápido que el Neural Engine.
-- No se especifican requisitos de VRAM ni GPU de escritorio, ya que el formato es Core ML para Apple.
-- No se documentan opciones de despliegue en vLLM, llama.cpp, Ollama o TGI; el único runtime previsto es WhisperKit.
-- No se dispone de datos de latencia ni throughput medidos.
+- VRAM: no aplica; el modelo está pensado para inferencia en iPhone (memoria unificada). El tamaño en disco es de ~680 MB (6 bits) o ~1,5 GB (fp16).
+- GPU recomendadas: hardware Apple con GPU/Neural Engine compatible con Core ML; la model card indica que en algunos iPhone la GPU (`cpuAndGPU`) carga mucho más rápido que el Neural Engine.
+- ¿Cabe en consumer GPU? El objetivo es móvil; no se documenta despliegue en GPU de escritorio.
+- Opciones de despliegue: WhisperKit (librería `whisperkit`), con los ficheros `.mlmodelc` y los tokenizers del modelo original. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Idioma | Tamano | Licencia | Ejecucion en dispositivo |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Hrt-freeman/whisper-large-v3-turbo-persian-coreml | Core ML (WhisperKit) | Persa | ~680 MB | CC-BY-4.0 | Si (iOS) |
-| givia/whisper-large-v3-turbo-persian | Pesos originales (formato no indicado) | Persa | no disponible | CC-BY-4.0 | No especificado |
-| Whisper large-v3 turbo (OpenAI) | Pesos originales | Multilingue | no disponible | no disponible en esta ficha | No especificado |
+| Este modelo (Whisper large-v3 turbo Persian Core ML) | no disponible | 30 s por ventana | fa | CC-BY-4.0 | Core ML |
+| givia/whisper-large-v3-turbo-persian (base) | no disponible | 30 s por ventana | fa | CC-BY-4.0 | safetensors (presumible, no confirmado) |
+| Whisper large-v3 turbo original (OpenAI) | no disponible en la informacion | 30 s por ventana | multilingue | licencia OpenAI (no confirmada aqui) | varios |
 
-La comparación se limita al modelo base y a la variante original de OpenAI, ya que no se dispone de datos de rendimiento ni de otros modelos comparables en la información proporcionada.
+No se dispone de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta persa (fa); no está pensado para otros idiomas.
-- La validación es anecdótica (tres grabaciones), por lo que no hay garantías cuantitativas de calidad.
-- Riesgo de errores de transcripción y de confusiones entre palabras homófonas o similares, como la observada entre «رو» y «را».
-- La compresión por palettización puede degradar ligeramente la precisión respecto al modelo original; no se han publicado mediciones de esa pérdida.
-- La licencia CC-BY-4.0 permite uso comercial, pero exige atribución al autor original y a la conversión.
-- El formato Core ML limita su uso a ecosistema Apple; no es portable a otros runtimes sin reconversión.
-- No se documentan sesgos específicos del modelo persa ni datos sobre su comportamiento en audio ruidoso o con acentos diversos.
+- Es una conversión de despliegue, no un modelo nuevo: hereda los sesgos y errores del modelo base persa.
+- Riesgo de alucinación y de transcripciones incorrectas, especialmente en audio con ruido, acentos o solapamientos; la única validación reportada son tres grabaciones limpias.
+- La variante de 6 bits puede cargar muy lentamente o no cargar en la GPU de algunos iPhone; se recomienda probar `fp16/` en esos casos.
+- El soporte lingüístico se limita al persa; no se garantiza calidad en otros idiomas.
+- Licencia CC-BY-4.0: permite uso comercial con atribución; deben respetarse las condiciones de la licencia y la atribución al autor del modelo original.
+- Sin benchmarks públicos ni métricas de latencia/throughput; conviene validar en el dispositivo objetivo antes de producción.
+- El repositorio tiene muy poca tracción (40 descargas, 0 likes), lo que reduce la evidencia de uso en producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Hrt-freeman/whisper-large-v3-turbo-persian-coreml
+- Modelo en Hugging Face: https://huggingface.co/Hrt-freeman/whisper-large-v3-turbo-persian-coreml
+- Variante fp16: https://huggingface.co/Hrt-freeman/whisper-large-v3-turbo-persian-coreml/tree/main/fp16
 - Modelo base: https://huggingface.co/givia/whisper-large-v3-turbo-persian
 - WhisperKit (Argmax): https://github.com/argmaxinc/WhisperKit
-- Herramientas de conversión whisperkittools: https://github.com/argmaxinc/whisperkittools
+- whisperkittools (Argmax): https://github.com/argmaxinc/whisperkittools

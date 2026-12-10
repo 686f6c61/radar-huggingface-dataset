@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/llama3-Mirage-Walker-8b-v0.2-slerp-GGUF",
+  "slug": "mradermacher-llama3-mirage-walker-8b-v0-2-slerp-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/llama3-Mirage-Walker-8b-v0.2-slerp-GGUF",
+  "created_at": "2024-12-29T07:27:47.000Z",
+  "updated_at": "2026-12-09T23:53:29.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mergekit",
+    "merge",
+    "en",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 19,
+  "trending_score": 0,
+  "parameters": 8030261248,
+  "parameters_human": "8.03B",
+  "storage_bytes": 71820230784,
+  "storage_human": "71.8 GB",
+  "context_length": 8192,
+  "base_model": "taozi555/llama3-Mirage-Walker-8b-v0.2-slerp",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

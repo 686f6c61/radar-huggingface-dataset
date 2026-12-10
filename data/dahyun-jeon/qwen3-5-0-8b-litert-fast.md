@@ -2,116 +2,111 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-LiteRT-fast es una reexportación y cuantización del modelo Qwen/Qwen3.5-0.8B preparada por el usuario dahyun-jeon para el runtime LiteRT-LM de Google, con el objetivo de ejecutarse en CPU de teléfonos móviles. No se ha reentrenado ni ajustado ningún peso: se trata de una conversión de un modelo base de 0,8 mil millones de parámetros a formato `.litertlm` en int8 dinámico, manteniendo en fp32 las proyecciones de puerta y las convoluciones.
+Qwen3.5-0.8B-LiteRT-fast es una reexportación del modelo Qwen/Qwen3.5-0.8B (solo el decodificador de texto) realizada por el usuario dahyun-jeon para el runtime LiteRT-LM de Google AI Edge, orientada a inferencia en dispositivos móviles. No se trata de un modelo nuevo ni de un ajuste fino: los pesos no han sido entrenados de nuevo, sino convertidos y cuantizados a partir del checkpoint original de Qwen, con licencia Apache-2.0. El objetivo declarado es reducir el coste de construcción del motor en teléfonos que recrean la instancia de inferencia con frecuencia, pasando de 28,3 s a 2,2 s en un Galaxy S24 Ultra.
 
-La variante está optimizada para dispositivos que reconstruyen el motor de inferencia con frecuencia. Frente a la versión de referencia de litert-community, reduce las firmas de prefill de once (1…1024 tokens) a dos (prefill_32 + decode), lo que rebaja el tiempo de construcción del motor de 28,3 s a 2,2 s en un Galaxy S24 Ultra con LiteRT-LM 0.18.0. También recorta el caché KV de 4096 a 2048 tokens.
+El repositorio incluye dos artefactos: una build int8 para CPU de cualquier dispositivo (787,6 MB) con contexto KV de 2.048 tokens y una única firma de prefill de 32 tokens, y una build híbrida para el SoC Snapdragon 8 Gen 3 (SM8650) que compila el prefill en la NPU Hexagon v75 y deja el decode en CPU (1,29 GB, porque duplica los pesos). Esta segunda variante es la que aporta la mayor parte de la innovación técnica, con un parche numérico específico para la NPU.
 
-La contrapartida es que renuncia al backend GPU (su kernel de prefill emplea tensores de rango 5) y queda restringida a CPU, además de requerir un token de padding específico (248044) en la plantilla de chat. Es relevante para desarrolladores que necesitan desplegar generación de texto sobre un modelo de menos de 800 MB en hardware móvil de gama alta, aceptando las limitaciones de contexto y de precisión de la cuantización int8.
+El modelo base Qwen3.5-0.8B pertenece a la familia Qwen3.5 de Alibaba, con arquitectura híbrida que combina atención y capas GatedDeltaNet (atención lineal recurrente). La ficha se centra en la build LiteRT-LM, ya que es el objeto del repositorio; los datos del modelo base no incluidos en la model card se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder de texto (text decoder only) segun la model card; arquitectura interna del base Qwen3.5-0.8B no disponible. El uso de estado recurrente y de convoluciones en fp32 sugiere componentes de tipo recurrente o hibrido, sin confirmar |
-| Parametros totales | 0,8 mil millones (0,8B) |
-| Parametros activos | No aplica; no se indica que sea un modelo MoE |
-| Longitud de contexto | Cache KV de 2048 tokens; longitud de contexto nativa del modelo base no disponible |
-| Tipos de cuantizacion | int8 dinamico en los pesos principales; fp32 en proyecciones de puerta (gate projections) y convoluciones |
-| Idiomas soportados | no disponible (las pruebas de correctitud incluyen prompts en ingles y coreano) |
-| Licencia | apache-2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM), archivo `Qwen3.5-0.8B_int8_c2048_v2.litertlm` de 787.570.176 bytes |
+| Arquitectura | Transformer híbrido con capas GatedDeltaNet (atención lineal con regla delta chunked) y atención; solo decodificador de texto |
+| Parametros totales | 0,8B (heredados del modelo base Qwen3.5-0.8B) |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | 2.048 tokens de KV cache en esta build (la build de litert-community usa 4.096) |
+| Tipos de cuantizacion | int8 dinámica en pesos principales; proyecciones de gate y convoluciones en fp32; export fp32 de referencia |
+| Idiomas soportados | no disponible (la model card menciona pruebas en inglés y coreano) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.litertlm` (LiteRT-LM); dos ficheros: `Qwen3.5-0.8B_int8_c2048_v2.litertlm` y `Qwen3.5-0.8B_hybrid_npu_p32.litertlm` |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el artefacto como una reexportación del decodificador de texto de Qwen/Qwen3.5-0.8B para LiteRT-LM, sin aportar detalles sobre el número de capas, cabezas de atención o composición del dataset original. La conversión se ha realizado con litert-torch 0.9.4 mediante la función estándar `export_hf`. Se expone un único archivo `.litertlm` con dos firmas: `prefill_32` y `decode`. La cuantización es int8 dinámica, con proyecciones de puerta y convoluciones conservadas en fp32.
+El modelo base Qwen3.5-0.8B emplea una arquitectura híbrida en la que conviven capas de atención y capas GatedDeltaNet, un mecanismo de atención lineal con regla delta por chunks que reduce el coste computacional del contexto largo. Esta build no modifica los pesos: el autor realizó una conversión con litert-torch 0.9.4 mediante la función estándar `export_hf`, sustituyendo el conversor anterior y el kernel personalizado de rango ≤4 que usaba la build de litert-community. La consecuencia directa es que el grafo resultante solo funciona en CPU, porque el kernel de prefill emplea tensores de rango 5.
 
-No se ha realizado ningún ajuste fino sobre el modelo base (la propia model card indica "no weights were fine-tuned"), por lo que no hay información sobre RLHF o DPO en esta ficha. La innovación técnica destacada es la reducción del coste de carga del motor: LiteRT paga un coste de `IrAllocator::EmplaceBack` que crece de forma cuadrática con el número de operaciones por firma, y al pasar de once firmas de prefill a una sola de 32 tokens ese coste se paga una única vez. Se documenta además un problema conocido de LiteRT-LM (issue #3165) por el que el estado recurrente se conserva entre conversaciones cuando se comparte un mismo motor, de ahí la recomendación de usar un `Engine` por conversación.
+Los cambios respecto a la build comunitaria son fundamentalmente de empaquetado: una única firma `prefill_32` más `decode` (frente a once firmas de prefill de 1 a 1.024 tokens), KV cache reducida a 2.048, y la inclusión obligatoria de `pad_token` con id 248044, ya que el grafo enmascara las filas de padding por ese identificador. La reducción del número de firmas ataca el coste cuadrático en operaciones por firma de `IrAllocator::EmplaceBack` en LiteRT, que se pagaba once veces. No consta información sobre el dataset de entrenamiento, número de tokens, RLHF o DPO del modelo base en la información proporcionada.
+
+La variante NPU híbrida compila `prefill_32` de forma ahead-of-time para el Hexagon v75 HTP con el plugin Qualcomm de LiteRT (QAIRT 2.50, pesos int8) y deja `decode` como grafo int8 de CPU. Incluye una corrección numérica relevante: la función `Exp` de HTP devuelve −131.008 en lugar de ~0 para entradas por debajo de −88, y la regla delta de GatedDeltaNet alcanza −115 dentro de un chunk, por lo que los exponentes de las puertas se recortan a −80 en tiempo de exportación.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en el backend CPU de LiteRT-LM.
-- Ejecucion on-device en telefonos moviles de gama alta sin aceleracion GPU.
-- Conversacion multi-turno con una ventana efectiva de 2048 tokens de cache KV (se midio una prueba de recall a dos turnos con 10 aciertos sobre 12).
-- Soporte de los idiomas probados por el autor: ingles y coreano (idiomas oficialmente soportados no disponibles).
-- Plantilla de chat ChatML simplificada, con bloque `<think>` vacio en cada turno del asistente, lo que implica modo de razonamiento desactivado.
-- Tokenizacion con `pad_token` 248044, requerido por el grafo para enmascarar filas rellenadas.
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni razonamiento multi-paso.
+- Generación de texto conversacional multi-turno, con plantilla ChatML simplificada y bloque think vacío en cada turno del asistente (modo pensamiento desactivado).
+- Razonamiento y respuesta en inglés y coreano según las pruebas del autor; otros idiomas no documentados.
+- Ejecución en CPU de cualquier dispositivo mediante el backend CPU de LiteRT-LM.
+- Aceleración de prefill en NPU Hexagon v75 en Snapdragon 8 Gen 3, con decode en CPU.
+- Gestión de padding mediante `pad_token` 248044 y tokens de parada 248044 y 248046.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni otras modalidades en la información disponible.
 
 ## Casos de uso
 
-- Asistentes conversacionales embebidos en aplicaciones moviles: el modelo se carga en el propio telefono (backend CPU, 787 MB int8) y evita enviar texto del usuario a un servidor, con una latencia de primer token de 0,55 s y 27,8 tok/s de decodificacion en un SM8650.
-- Autocompletado y redaccion de texto corto en apps de notas o mensajeria: la ventana de 2048 tokens basta para contexto de varios parrafos y el arranque de 2,2 s (con cache de pesos caliente) permite instanciarlo bajo demanda.
-- Respuestas frecuentes en ingles y coreano sobre un prompt de sistema fijo: el autor verifico un conjunto de respuesta conocida con 5 aciertos sobre 7 en un escenario de app real.
-- Procesamiento local de datos sensibles (salud, finanzas personales, diario): al no requerir GPU ni conexion, el contenido no sale del dispositivo, lo que encaja con requisitos de privacidad.
-- Prototipado e integracion de LiteRT-LM en pipelines de aplicaciones Android: sirve como referencia de como exportar un modelo Qwen3.5 a `.litertlm` con litert-torch 0.9.4 y `export_hf`.
-- Investigacion sobre cuantizacion int8 on-device: el artefacto incluye mediciones de correctitud (91,3 % de coincidencia top-1 frente a fp32, KL media 0,0235) utiles para comparar estrategias de cuantizacion en movil.
-- Sistemas de moderacion o clasificacion de texto ligera en el borde (edge), donde el coste de un modelo de 0,8B es asumible en CPU y la calidad absoluta no es critica.
+- Asistentes conversacionales en aplicaciones móviles: el modelo cabe en 787,6 MB y arranca en 2,2 s con caché de pesos caliente, lo que permite crear una instancia de motor por conversación sin penalizar la experiencia de usuario.
+- Chat local sin conexión en Android: la build int8 para CPU funciona en cualquier dispositivo y evita enviar datos a servidores externos, adecuada para aplicaciones de privacidad estricta.
+- Respuesta rápida en primer token en gama alta: con 0,55 s hasta el primer token en un Galaxy S24 Ultra para un prompt de 124 tokens, es viable en interfaces de chat que muestran respuesta en streaming.
+- Procesamiento de prompts de hasta 1.024 tokens en NPU: la variante híbrida reduce el tiempo de primer token de 4,19 s a 2,53 s con prompts largos, útil para resúmenes o extracción de información sobre documentos cortos en el dispositivo.
+- Traducción y asistencia bilingüe inglés-coreano: el autor valida recuperación en dos turnos (10 de 12) con prompts en ambos idiomas, lo que respalda aplicaciones de atención al usuario en esos mercados.
+- Prototipado de pipelines LiteRT-LM: sirve como referencia para evaluar el coste de construcción de motor, la cuantización int8 y la integración de la NPU Qualcomm antes de escalar a modelos mayores de la familia Qwen3.5.
+- Inferencia en entornos con CPU limitada: la firma única de prefill de 32 tokens reduce el coste de carga del grafo, adecuada para dispositivos que recrean el motor con frecuencia o para pruebas automatizadas en CI.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks clasicos (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor solo proporciona mediciones on-device y de correctitud frente al checkpoint original.
-
-Mediciones en Galaxy S24 Ultra (SM8650), LiteRT-LM 0.18.0, CPU:
+Mediciones del autor en Galaxy S24 Ultra (SM8650), LiteRT-LM 0.18.0, backend CPU, comparando con la build de litert-community:
 
 | Metrica | litert-community | Esta build |
 |---|---|---|
-| Construccion del motor (cache de pesos caliente) | 28,3 s | 2,2 s |
-| Nueva conversacion (build + prompt de 124 tokens + respuesta) | 22,6-26,2 s | 2,1-2,3 s |
-| Tiempo hasta el primer token (124 tokens) | 0,90 s | 0,55 s |
+| Construccion de motor (cache de pesos caliente) | 28,3 s | 2,2 s |
+| Conversacion nueva (build + prompt 124 tokens + respuesta) | 22,6–26,2 s | 2,1–2,3 s |
+| Tiempo hasta primer token (124 tokens) | 0,90 s | 0,55 s |
 | Prefill | 143 tok/s | 243 tok/s |
-| Decodificacion | 25,9 tok/s | 27,8 tok/s |
+| Decode | 25,9 tok/s | 27,8 tok/s |
 
-Correctitud de la conversion:
+Variante NPU híbrida frente a la build CPU, mismo dispositivo, prompt de 1.024 tokens, caché de pesos caliente:
 
-| Prueba | Resultado |
-|---|---|
-| fp32 vs checkpoint PyTorch (teacher-forced) | 152/152 top-1, KL 0,0000 |
-| int8 sobre 980 posiciones (16 prompts, un tercio en coreano) | 895/980 top-1 (91,3 %), KL media 0,0235 |
-| Padding (una llamada de 32 tokens vs dos con relleno) | Diferencia maxima 7,6e-6 con pad_token 248044; 4,03 con pad 0 |
-| Set de respuesta conocida en telefono | 5/7 |
-| Recall a dos turnos | 10/12 |
+| Metrica | CPU | NPU hibrida |
+|---|---|---|
+| Primer token | 4,19 s | 2,53 s |
+| Construccion de motor | 827 ms | 825 ms |
+| Decode | 34,4 tok/s | 34,8 tok/s |
+
+Corrección frente al checkpoint PyTorch: export fp32 con 152/152 top-1 y KL 0,0000 en modo teacher-forced; int8 sobre 980 posiciones (16 prompts, un tercio en coreano) con 895/980 top-1 (91,3 %) y KL medio 0,0235, idéntico a la build comunitaria. En el teléfono, conjunto de respuestas conocidas 5/7 y recuperación en dos turnos 10/12. La NPU mantiene ~86 ms por chunk de 32 tokens, mientras la CPU varía entre 83 y 147 ms según temperatura, de ahí que la ganancia vaya de pequeña en frío a ~40 % en caliente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica, el artefacto esta disenado para CPU. El backend GPU no esta soportado.
-- GPU recomendadas: ninguna; el kernel de prefill usa tensores de rango 5 y queda restringido a CPU.
-- Encaje en GPU de consumo: no aplica en esta build (el modelo base, en otro formato, si cabria en GPUs de consumo, pero esta conversion no esta pensada para ello).
-- CPU de referencia medida: Qualcomm Snapdragon 8 Gen 3 (SM8650) de un Galaxy S24 Ultra.
-- Memoria de almacenamiento: archivo unico de 787.570.176 bytes (aproximadamente 787 MB), mas el espacio de trabajo del motor y el cache KV de 2048 tokens.
-- Opciones de despliegue: LiteRT-LM, con comando `litert_lm_main --backend=cpu --model_path=Qwen3.5-0.8B_int8_c2048_v2.litertlm --input_prompt="Hello"`.
-- Latencia y throughput medidos: 2,2 s de construccion del motor con cache caliente, 2,1-2,3 s para conversacion nueva, 0,55 s hasta el primer token, 243 tok/s de prefill y 27,8 tok/s de decodificacion.
-- Restriccion operativa: usar un `Engine` por conversacion para evitar la fuga de estado recurrente descrita en LiteRT-LM #3165.
-- No se documentan requisitos para vLLM, llama.cpp, Ollama o TGI, formatos que este artefacto no utiliza.
+- VRAM/RAM: la build CPU ocupa 787,6 MB en disco; la híbrida NPU 1,29 GB porque mantiene los pesos dos veces (contexto HTP y CPU).
+- GPU: no soportada en esta build; el kernel de prefill usa tensores de rango 5 y el autor indica explícitamente CPU only.
+- NPU: exclusivamente Snapdragon 8 Gen 3 (SM8650) con Hexagon v75 para el fichero híbrido; requiere QAIRT 2.50, librerías QNN y `libLiteRtDispatch_Qualcomm.so` en el directorio de dispatch.
+- Cabe en dispositivos móviles de gama alta y en cualquier CPU de escritorio o servidor para pruebas.
+- Despliegue: LiteRT-LM (CLI `litert_lm_main` con `--backend=cpu` o `--backend=npu`); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput medidos en Galaxy S24 Ultra según las tablas anteriores; en otros dispositivos no disponible.
+- Advertencia de runtime: LiteRT-LM 0.18.0 requiere dos parches para la ruta NPU genérica (opciones Qualcomm en compilación y ejecución, y thread count más caché de pesos XNNPACK en la ruta NPU); con la versión de serie debe usarse el fichero CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / cache KV | Prefill | Decodificacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| dahyun-jeon/Qwen3.5-0.8B-LiteRT-fast (esta build) | 0,8B | cache KV 2048 | 243 tok/s | 27,8 tok/s | apache-2.0 | Hugging Face, formato `.litertlm` |
-| litert-community/Qwen3.5-0.8B | 0,8B | cache KV 4096 | 143 tok/s | 25,9 tok/s | apache-2.0 (base) | Hugging Face, formato `.litertlm`, GPU soportada |
-| Qwen/Qwen3.5-0.8B (base) | 0,8B | longitud de contexto no disponible | no disponible | no disponible | apache-2.0 | Hugging Face, pesos PyTorch/safetensors (formato exacto no disponible) |
-
-La diferencia principal frente a la build de litert-community es el numero de firmas de prefill (una de 32 tokens frente a once de 1 a 1024), lo que multiplica por aproximadamente 13 la velocidad de construccion del motor, a cambio de reducir el cache KV a la mitad y de perder el backend GPU. El modelo base Qwen/Qwen3.5-0.8B ofrece los pesos originales sin cuantizar, pero no esta empaquetado para ejecucion on-device directa.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Qwen3.5-0.8B-LiteRT-fast (esta build) | 0,8B | 2.048 | litertlm | Apache-2.0 | Prefill 32 único, CPU only, variante NPU SM8650 |
+| litert-community/Qwen3.5-0.8B (`Qwen3.5-0.8B_int8.litertlm`) | 0,8B | 4.096 | litertlm | Apache-2.0 | Once firmas de prefill, soporte GPU, build de motor 28,3 s |
+| Qwen/Qwen3.5-0.8B (original) | 0,8B | no disponible | safetensors | Apache-2.0 | Checkpoint PyTorch de referencia, sin conversión LiteRT |
+| Otros modelos on-device de ~1B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- El backend GPU no esta soportado: el kernel de prefill utiliza tensores de rango 5, por lo que la inferencia queda limitada a CPU.
-- Es obligatorio conservar el `pad_token` 248044 en la plantilla de chat; eliminarlo provoca divergencias de estado de hasta 4,03 frente a 7,6e-6 con el token correcto.
-- La ventana de cache KV se reduce a 2048 tokens, la mitad que la build de litert-community, lo que limita conversaciones largas o documentos extensos.
-- La cuantizacion int8 degrada la coincidencia top-1 al 91,3 % frente al checkpoint fp32 (895/980 posiciones), con una KL media de 0,0235; no es un modelo apto para tareas que exijan exactitud estricta.
-- El modo de razonamiento esta desactivado: la plantilla inserta un bloque `<think>` vacio en cada turno del asistente.
-- La model card reporta un bug de LiteRT-LM (#3165) que conserva estado recurrente entre conversaciones si se comparte un unico motor; en produccion hay que instanciar un `Engine` por conversacion.
-- Riesgo de alucinacion inherente a un modelo de 0,8B no ajustado; no se documentan evaluaciones de veracidad.
-- Idiomas oficialmente soportados no disponibles; las pruebas solo cubren ingles y coreano, sin datos sobre castellano.
-- No se documentan sesgos especificos, comportamiento de rechazo ni politicas de seguridad del autor de la conversion.
-- Licencia apache-2.0 permite uso comercial, pero se trata de un derivado convertido y cuantizado del modelo base de Qwen; conviene revisar los terminos del modelo original (tambien apache-2.0 segun la model card).
-- No se ofrece soporte ni versionado del artefacto: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, y se creo y actualizo el mismo dia (2026-10-16).
+- Contexto efectivo limitado a 2.048 tokens de KV cache, la mitad que la build comunitaria; prompts más largos requieren truncado o ventana deslizante.
+- Sin soporte de GPU en esta build; el grafo de prefill de rango 5 impide su uso en backend GPU.
+- La variante NPU solo funciona en Snapdragon 8 Gen 3; en cualquier otro SoC debe usarse el fichero CPU.
+- El `pad_token` 248044 es obligatorio: eliminarlo degrada la corrección del padding (diferencia máxima 7,6e-6 con el token frente a 4,03 sin él).
+- Una instancia de motor por conversación: LiteRT-LM #3165 arrastra estado recurrente entre conversaciones si se comparte el motor.
+- Riesgo de alucinación inherente a un modelo de 0,8B; los resultados en el dispositivo (5/7 y 10/12) muestran fallos en preguntas de respuesta conocida y en recuperación multi-turno.
+- Idiomas no declarados oficialmente; las pruebas se limitan a inglés y coreano, sin datos sobre castellano.
+- Licencia Apache-2.0 permisiva para uso comercial, pero el autor no ofrece garantías sobre los pesos derivados ni sobre el comportamiento del runtime LiteRT-LM.
+- La ruta NPU con LiteRT-LM 0.18.0 de serie falla con `Failed to find Qualcomm options in LiteRtOptions`; requiere parches no incluidos en el repositorio.
+- No se documentan capacidades de tool calling, agentes, visión ni audio, por lo que no debe asumirse su disponibilidad en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dahyun-jeon/Qwen3.5-0.8B-LiteRT-fast
+- Repositorio Hugging Face: https://huggingface.co/dahyun-jeon/Qwen3.5-0.8B-LiteRT-fast
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Runtime LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
-- Build de referencia de la comunidad (litert-community/Qwen3.5-0.8B): no se proporciona URL en la informacion disponible
-- Issue LiteRT-LM #3165 (estado recurrente compartido entre conversaciones): no se proporciona URL directa en la informacion disponible
-- Paper, blog o demo adicionales: no disponibles
+- LiteRT-LM (Google AI Edge): https://github.com/google-ai-edge/LiteRT-LM
+- Build comunitaria de referencia: `litert-community/Qwen3.5-0.8B` (fichero `Qwen3.5-0.8B_int8.litertlm`)
+- Issue LiteRT-LM #3165 (estado recurrente compartido entre conversaciones): referencia citada en la model card, sin URL directa en la información disponible
+- Paper, blog o demo adicionales: no disponibles en la información proporcionada

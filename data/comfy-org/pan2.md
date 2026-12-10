@@ -2,48 +2,57 @@
 
 ## Resumen
 
-PAN2 es un modelo de generación de texto a imagen (text-to-image) desarrollado por IFM, distribuido en este repositorio por Comfy-Org como un paquete de archivos único ("diffusion-single-file") listo para su uso en ComfyUI. Se trata de un reempaquetado de los pesos originales del modelo `IFM/PAN2`, con conversiones a `bf16` y `int8` con rotación de convoluciones (`convrot`), pensado para facilitar el despliegue en el nodo de difusión de ComfyUI sin necesidad de manipular los archivos originales.
+PAN2 es un modelo de difusion texto-a-video desarrollado por IFM y redistribuido por Comfy-Org como ficheros de un solo archivo ("single-file") listos para cargar en ComfyUI. El repositorio `Comfy-Org/PAN2` no contiene el modelo original, sino un reempaquetado de los pesos de `IFM/PAN2` y `IFM/FastPAN2` en formatos bf16 e int8, junto con el text encoder y el VAE necesarios para su ejecucion en el nodo de difusion de ComfyUI. Resuelve el problema de integracion: en lugar de descargar y convertir manualmente los pesos originales, el usuario coloca tres safetensors en las carpetas `diffusion_models`, `text_encoders` y `vae` y obtiene un pipeline texto-a-video funcional.
 
-El repositorio incluye el modelo de difusión en dos variantes de precisión, un text encoder basado en Qwen (etiquetado como `qwen3.5_9b_int8_convrot`) y el VAE de Wan 2.2 (`wan2.2_vae.safetensors`). Esta combinación sugiere una arquitectura de difusión que emplea un encoder de texto de gran tamaño (9B) y un VAE heredado del ecosistema Wan, aunque la model card no detalla la arquitectura interna del UNet/DiT ni el número de parámetros del componente de difusión.
+El modelo se publica bajo licencia Apache 2.0 y el repositorio ocupa 152 GB, lo que refleja la presencia de varias variantes de pesos (bf16 e int8) y del text encoder Qwen 3.5 de 9B. La informacion disponible no detalla la arquitectura interna, el numero de parametros ni la longitud de contexto, por lo que esos datos se marcan como no disponibles en esta ficha. La relevancia actual del modelo radica en su integracion directa en el ecosistema ComfyUI, que es hoy uno de los entornos de referencia para experimentar con generacion de video por difusion.
 
-La relevancia de este repositorio es fundamentalmente práctica: ofrece una vía directa para ejecutar PAN2 en ComfyUI con pesos ya convertidos a `safetensors` y cuantizaciones listas para usar, con licencia Apache 2.0. No obstante, la información pública disponible es muy limitada: no se documentan datos de entrenamiento, benchmarks, idiomas soportados ni detalles arquitectónicos más allá de los nombres de los archivos.
+Es importante subrayar que esta ficha describe el reempaquetado de Comfy-Org, no la model card original de IFM, que no se ha proporcionado. Cualquier dato tecnico ausente debe consultarse en el repositorio original `IFM/PAN2`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión para texto a imagen (detalles internos no disponibles); text encoder Qwen 9B y VAE de Wan 2.2 |
-| Parametros totales | no disponible (el text encoder se etiqueta como 9B; el componente de difusión no se especifica) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | modelo de difusion texto-a-video (detalle interno no disponible) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16 e int8 (con rotación de convoluciones, `convrot`) |
+| Tipos de cuantizacion | bf16 e int8 (variante int8 con "convrot") |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (single-file para ComfyUI) |
+| Tamano del repositorio | 152,0 GB |
+| Modelo base | IFM/PAN2 (finetune: IFM/FastPAN2) |
+| Text encoder | Qwen 3.5 9B (bf16 e int8) |
+| VAE | wan2.2_vae |
+| Pipeline | text-to-video |
+| Descargas | 61.298 |
+| Likes | 54 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del componente de difusión de PAN2. Por los archivos distribuidos se deduce que el pipeline combina un modelo de difusión (en `bf16` o `int8`) con un text encoder Qwen de 9B parámetros (cuantizado a `int8` con rotación de convoluciones) y el VAE de Wan 2.2. El uso de un text encoder de 9B es notablemente grande para un modelo de texto a imagen y sugiere que la calidad del condicionamiento textual es un eje central del diseño, aunque no se documenta cómo se integra en el proceso de difusión.
+La informacion proporcionada no incluye detalles sobre la arquitectura interna de PAN2: no se especifica si se trata de un transformer de difusion puro, un modelo hibrido o una variante con atencion lineal, ni se documenta el numero de parametros, la composicion del dataset de entrenamiento, el numero de tokens vistos ni si se aplicaron tecnicas de RLHF o DPO. Lo unico deducible del reempaquetado es que el pipeline combina un text encoder Qwen 3.5 de 9B para la codificacion de prompts, un VAE heredado de Wan 2.2 (`wan2.2_vae`) para la codificacion y decodificacion de video, y el modelo de difusion propiamente dicho, disponible en variantes bf16 e int8.
 
-Tampoco se han publicado datos sobre el corpus de entrenamiento (número de tokens, composición, resolución de las imágenes, uso de RLHF/DPO o técnicas de alineación). La única innovación técnica explícita en la información disponible es la conversión a `int8` con rotación de convoluciones (`convrot`), una técnica de cuantización que busca preservar la calidad numérica al reducir la precisión de los pesos, orientada a disminuir los requisitos de memoria en inferencia.
+La existencia de una variante "FastPAN2" en el repositorio original sugiere la publicacion de una version optimizada para inferencia rapida, presumiblemente mediante destilacion de pasos o decodificacion acelerada, aunque no se confirma en la informacion disponible. La cuantizacion int8 con "convrot" indica una conversion de pesos orientada a reducir huella de VRAM manteniendo las convoluciones en un formato rotado compatible con el cargador de ComfyUI. No se dispone de informacion sobre el proceso de entrenamiento ni sobre innovaciones tecnicas especificas del modelo.
 
 ## Capacidades
 
-- Generación de imágenes a partir de descripciones textuales (pipeline `text-to-image`).
-- Condicionamiento textual mediante un text encoder Qwen de 9B parámetros, lo que en principio permite prompts largos y matizados (sin datos públicos que lo confirmen).
-- Dos niveles de precisión disponibles: `bf16` para máxima calidad y `int8` para menor huella de memoria.
-- Integración nativa con ComfyUI mediante archivos single-file.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio ni modo "thinking"; se trata de un modelo generativo de imágenes, no de un LLM conversacional.
-- Capacidades multilingües: no disponibles (no se especifican idiomas soportados).
+- Generacion de video a partir de prompts de texto mediante difusion, con el pipeline `text-to-video` declarado en el repositorio.
+- Dos variantes de inferencia: `pan2_bf16` para maxima calidad y `pan2_int8_convrot` para menor consumo de VRAM.
+- Variante adicional `fastpan2_int8_convrot` orientada a generacion acelerada.
+- Codificacion de prompts mediante el text encoder Qwen 3.5 9B, lo que habilita instrucciones en lenguaje natural relativamente complejas.
+- Integracion nativa con ComfyUI como nodo de difusion single-file.
+- No se documenta soporte de tool calling, function calling, agentes, vision de entrada, audio ni modo de razonamiento explicito.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Generación de ilustraciones para prototipado rápido en ComfyUI: el paquete single-file permite cargar el modelo y el text encoder directamente en las carpetas de ComfyUI y empezar a generar imágenes sin conversiones adicionales.
-- Producción de arte conceptual en estudios pequeños: la variante `int8` reduce la VRAM necesaria, lo que facilita su uso en estaciones de trabajo con GPUs de gama alta consumer.
-- Creación de assets para videojuegos o publicaciones: el uso de un text encoder de 9B sugiere buen seguimiento de prompts detallados, útil para generar variaciones coherentes de un mismo concepto.
-- Automatización de pipelines de generación por lotes: al ser un modelo de difusión estándar en formato `safetensors`, puede orquestarse desde scripts que alimenten ComfyUI con colas de prompts.
-- Investigación en cuantización: las variantes `bf16` e `int8 convrot` permiten comparar calidad y consumo de memoria entre precisiones en un mismo modelo.
-- Experimentación con el ecosistema Wan: al reutilizar el VAE de Wan 2.2, sirve para estudiar la interoperabilidad entre componentes de distintos modelos de difusión.
+- Prototipado rapido de video generativo en ComfyUI: el usuario descarga los tres safetensors, los coloca en las carpetas indicadas y obtiene un grafo texto-a-video funcional sin conversion manual de pesos, lo que acelera la experimentacion.
+- Generacion de clips para previsualizacion de guiones: equipos de produccion pueden convertir descripciones textuales de escenas en borradores de video para validar encuadres y ritmo antes del rodaje.
+- Creacion de contenido para redes sociales: la variante `fastpan2_int8_convrot` permite iterar rapidamente sobre prompts y producir clips cortos en hardware de gama alta consumer.
+- Generacion de material de apoyo en docencia y divulgacion: ilustrar conceptos abstractos con clips generados a partir de descripciones textuales, ajustando el prompt hasta obtener el resultado deseado.
+- Investigacion en difusion de video: al estar bajo Apache 2.0 y en formato safetensors, el modelo sirve como base para fine-tuning, ablaciones o comparativas de tecnicas de muestreo.
+- Automatizacion de pipelines creativos: integracion del nodo de difusion en flujos de ComfyUI que combinan generacion de imagen, upscaling y composicion para producir secuencias completas.
+- Demos y pruebas de concepto de producto: validar la viabilidad de una funcionalidad de video generativo en una aplicacion antes de invertir en infraestructura dedicada.
 
 ## Benchmarks y rendimiento
 
@@ -51,28 +60,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. El repositorio ocupa 124,5 GB en total, lo que incluye ambas variantes del modelo de difusión, el text encoder y el VAE; la variante `int8` reduce la huella frente a `bf16`, pero no se especifican cifras exactas por componente.
-- GPU recomendadas: no disponibles. Por el tamaño del text encoder (9B) y el uso de un VAE de Wan 2.2, es razonable esperar requisitos elevados, pero no hay datos oficiales que lo confirmen.
-- ¿Cabe en GPU consumer? No disponible; la existencia de una variante `int8` apunta a que se busca facilitar el despliegue en hardware más modesto, pero no se confirma.
-- Opciones de despliegue: ComfyUI (soporte nativo mediante los archivos single-file). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a LLMs, no aplicables directamente a este modelo de difusión).
+- VRAM estimada: no disponible de forma oficial. El repositorio ocupa 152 GB, pero ese tamano incluye todas las variantes (bf16 e int8) y el text encoder Qwen 3.5 9B, no la huella de inferencia de una sola configuracion.
+- La variante `pan2_int8_convrot` reduce el peso del modelo de difusion respecto a `pan2_bf16`, lo que la hace preferible en GPUs con VRAM limitada.
+- El text encoder Qwen 3.5 9B en bf16 requiere por si solo del orden de 18 GB de VRAM, por lo que en GPUs consumer de 24 GB conviene usar la variante int8 del encoder o descargarlo en CPU.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por el tamano del text encoder y del modelo de difusion, se requiere previsiblemente una GPU de gama alta (serie RTX 4090 o superior, A100/H100 para produccion), aunque esta estimacion no esta confirmada por el autor.
+- Opciones de despliegue: ComfyUI es el entorno soportado oficialmente por este reempaquetado. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que ademas no aplican a modelos de difusion de video.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones suficientes de PAN2 como para establecer una comparación rigurosa con otros modelos de texto a imagen (por ejemplo, de las familias SDXL, FLUX o Wan). Se indica únicamente que reutiliza el VAE de Wan 2.2 y un text encoder Qwen de 9B, pero sin cifras de parámetros del componente de difusión, benchmarks o requisitos de hardware no es posible una comparativa fundamentada.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| PAN2 (Comfy-Org/PAN2) | difusion texto-a-video | no disponible | no disponible | Apache 2.0 | Hugging Face, ComfyUI |
+| IFM/PAN2 (original) | difusion texto-a-video | no disponible | no disponible | no disponible en esta ficha | Hugging Face |
+| Wan 2.2 (referencia por VAE) | difusion texto-a-video | no disponible | no disponible | no disponible en esta ficha | Hugging Face |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada. La unica relacion documentada es que PAN2 reutiliza el VAE de Wan 2.2, lo que sugiere compatibilidad de espacio latente pero no implica equivalencia de calidad ni de arquitectura.
 
 ## Limitaciones y advertencias
 
-- Información pública muy escasa: no se documentan arquitectura interna, datos de entrenamiento, benchmarks ni idiomas soportados, lo que dificulta evaluar su calidad antes de desplegarlo.
-- Riesgo de sesgos: al no publicarse la composición del dataset de entrenamiento, no es posible evaluar sesgos demográficos, culturales o de estilo en las imágenes generadas.
-- Riesgo de alucinación visual: como todo modelo generativo de imágenes, puede producir elementos incoherentes, texto ilegible o anatomías incorrectas; no hay documentación sobre su robustez en estos aspectos.
-- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo original `IFM/PAN2` y de los componentes reutilizados (text encoder Qwen y VAE de Wan 2.2), que podrían tener términos propios.
-- Dependencia del ecosistema ComfyUI: el paquete está estructurado para ComfyUI; su uso fuera de ese entorno requeriría adaptar los archivos y el pipeline.
-- Tamaño del repositorio (124,5 GB): requiere espacio en disco considerable y una gestión cuidadosa de las variantes `bf16` e `int8`.
-- Fecha de creación del repositorio (2026-11-15) y ausencia de descargas o likes: no hay señal de adopción comunitaria que permita validar su funcionamiento en producción.
+- El repositorio es un reempaquetado para ComfyUI, no la publicacion original; para detalles de entrenamiento, sesgos y evaluacion debe consultarse `IFM/PAN2`.
+- No se documentan sesgos conocidos, pero todo modelo de difusion entrenado con datos web puede reproducir estereotipos presentes en sus datos de entrenamiento.
+- Riesgo de alucinacion visual: la difusion de video puede generar movimiento incoherente, deformaciones anatomicas y artefactos temporales, especialmente en clips largos o prompts ambiguos.
+- No se especifican los idiomas soportados por el text encoder en el contexto de este modelo; el rendimiento con prompts en castellano no esta verificado.
+- La licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar las licencias del text encoder Qwen 3.5 y del VAE Wan 2.2, que pueden tener terminos propios.
+- El tamano del repositorio (152 GB) exige espacio en disco considerable y una descarga planificada; conviene descargar solo la variante de pesos necesaria.
+- No hay garantias de soporte a largo plazo por parte de Comfy-Org sobre este reempaquetado; la actualizacion del modelo depende del repositorio original de IFM.
+- Para produccion, la ausencia de benchmarks publicados en esta ficha impide estimar calidad objetiva frente a alternativas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Comfy-Org/PAN2
+- Repositorio del reempaquetado: https://huggingface.co/Comfy-Org/PAN2
 - Modelo original: https://huggingface.co/IFM/PAN2
-- ComfyUI: https://github.com/comfyanonymous/ComfyUI
+- Variante rapida original: https://huggingface.co/IFM/FastPAN2
+- ComfyUI (GitHub): https://github.com/Comfy-Org/ComfyUI

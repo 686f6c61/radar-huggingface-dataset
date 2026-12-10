@@ -2,93 +2,87 @@
 
 ## Resumen
 
-Eddienxl/legal-llama-3.2-3b-id-sft es un checkpoint publicado en Hugging Face por el usuario Eddienxl. Por la nomenclatura del repositorio puede inferirse que se trata de un ajuste supervisado (SFT) sobre un modelo base de la familia Llama 3.2 de 3.000 millones de parametros, orientado a un dominio juridico y, por el sufijo "id", probablemente a la lengua indonesia. Ninguna de estas inferencias esta confirmada en la informacion disponible: la model card publicada es la plantilla autogenerada por Hugging Face y todos sus campos aparecen como "[More Information Needed]".
+legal-llama-3.2-3b-id-sft es un ajuste fino (SFT, supervised fine-tuning) del modelo Llama 3.2 3B Instruct, publicado por el usuario Eddienxl en Hugging Face. El nombre sugiere una especializacion en dominio legal y en indonesio ("id"), aunque la model card no documenta ni el dataset de entrenamiento ni los objetivos concretos del ajuste. Se distribuye bajo licencia Apache 2.0 y en formato safetensors compatible con transformers.
 
-El repositorio tiene un tamano total de 0,2 GB, lo que resulta incompatible con el peso completo de un modelo de 3.000 millones de parametros (unos 6 GB en fp16 y alrededor de 1,8-2 GB en cuantizacion de 4 bits). Ese tamano sugiere que el artefacto publicado podria ser un adaptador LoRA en lugar de un modelo fusionado, aunque no se ha podido verificar consultando la lista de ficheros del repositorio.
+El modelo parte de la version cuantizada en 4 bits de Unsloth (unsloth/Llama-3.2-3B-Instruct-unsloth-bnb-4bit), sobre la que se aplico un entrenamiento supervisado utilizando las herramientas de Unsloth y TRL. Cuenta con 3.212.749.824 parametros (aproximadamente 3,2 mil millones), lo que lo situa en la gama de modelos pequenos aptos para inferencia en GPU de consumo.
 
-La relevancia de esta ficha es fundamentalmente de advertencia: el modelo acumula cero descargas y cero "likes" en el momento de la consulta, no declara licencia ni idiomas soportados, y su model card no aporta informacion sobre datos de entrenamiento, hiperparametros, evaluacion ni limitaciones. Cualquier uso en produccion deberia ir precedido de una auditoria propia del checkpoint y de la trazabilidad de su licencia.
+Su relevancia practica es limitada: se trata de un experimento con 21 descargas y ningun "like" en el momento de la consulta, sin benchmarks publicados ni documentacion tecnica detallada. Resulta util como ejemplo de pipeline de fine-tuning ligero con Unsloth, pero no como modelo de produccion sin una evaluacion previa por parte del usuario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la nomenclatura del repositorio sugiere transformer denso de la familia Llama 3.2; no confirmado) |
-| Parametros totales | no disponible (el nombre indica 3b, es decir, 3.000 millones; no confirmado) |
-| Parametros activos | no aplica (no hay indicios de arquitectura MoE) |
-| Longitud de contexto | no disponible (si se confirma la base Llama 3.2 3B, seria de 128.000 tokens; no verificado) |
-| Tipos de cuantizacion | no disponible (no se publican ficheros GGUF ni cuantizaciones declaradas; el repositorio solo contiene pesos en safetensors, tamano total del repo 0,2 GB) |
-| Idiomas soportados | no disponible (el sufijo "id" del nombre sugiere indonesio; no confirmado) |
-| Licencia | no disponible |
+| Arquitectura | Transformer decoder-only (familia Llama 3.2) |
+| Parametros totales | 3.212.749.824 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Llama 3.2 3B soporta 128k tokens, pero el autor no lo confirma para este ajuste) |
+| Tipos de cuantizacion | el autor no especifica; el modelo base de partida esta cuantizado en 4 bits (bnb-4bit); los pesos publicados son safetensors |
+| Idiomas soportados | ingles (segun la model card); el sufijo "id" del nombre sugiere indonesio, pero no se documenta |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion en la model card sobre la arquitectura del modelo, el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion adicionales como RLHF o DPO. La unica etiqueta tecnica relevante es "unsloth" en los tags del repositorio, lo que indica que el ajuste se realizo con la libreria Unsloth, habitualmente empleada para fine-tuning eficiente en memoria mediante LoRA o QLoRA. Esto refuerza la hipotesis de que el checkpoint publicado sea un adaptador y no un modelo fusionado, coherente con el tamano de 0,2 GB del repositorio.
+La arquitectura corresponde a Llama 3.2 3B, un transformer decoder-only con atencion por grupos (GQA) y tokenizador BPE de la familia Llama 3. El ajuste se realizo mediante SFT sobre la version Instruct del modelo, partiendo de los pesos cuantizados en 4 bits de Unsloth. El autor indica que el entrenamiento fue "2x mas rapido" gracias a Unsloth y a la libreria TRL de Hugging Face, lo que apunta a un pipeline de LoRA o QLoRA con Unsloth, aunque no se detalla si los adaptadores se fusionaron con los pesos base ni que hiperparametros se emplearon.
 
-El tag "arxiv:1910.09700" corresponde a la referencia de Lacoste et al. (2019) sobre estimacion de emisiones, citada en la plantilla generica de Hugging Face. No es una referencia al paper del modelo ni aporta informacion sobre su entrenamiento. El tag "endpoints_compatible" indica unicamente que el repositorio cumple los requisitos de formato para su despliegue en Inference Endpoints.
+No se especifica el numero de tokens de entrenamiento, la composicion del dataset, si hubo etapas de RLHF o DPO, ni ninguna innovacion tecnica adicional. La model card es practicamente la plantilla por defecto de Unsloth, sin secciones de datos, evaluacion o limitaciones.
 
 ## Capacidades
 
-- No se declara ninguna capacidad especifica en la model card.
-- Presumiblemente generacion de texto y ajuste al dominio juridico, si el nombre del repositorio refleja su proposito real (no confirmado).
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible mas alla del posible foco en indonesio sugerido por el nombre.
-- Modo de razonamiento explicito (thinking), vision o audio: no disponible; no hay indicios de modalidades adicionales.
+- Generacion de texto conversacional, heredada del modelo base Llama 3.2 3B Instruct.
+- Razonamiento basico y respuesta a instrucciones en ingles.
+- Generacion de codigo y matematicas a nivel de modelo pequeno (no evaluado en este ajuste).
+- Soporte de tool calling y function calling: no documentado por el autor; el modelo base Llama 3.2 Instruct lo soporta, pero no hay confirmacion de que el ajuste lo preserve.
+- Capacidades de agente y razonamiento multi-paso: no documentadas.
+- Capacidades multilingues: la model card solo declara ingles; el posible soporte de indonesio no esta verificado.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles; Llama 3.2 3B es solo texto.
 
 ## Casos de uso
 
-- Prototipado de asistentes juridicos en indonesio: el modelo podria emplearse como base experimental para responder consultas legales, siempre que se valide antes la calidad real del ajuste con un conjunto de evaluacion propio.
-- Clasificacion y etiquetado de documentos legales: extraccion de clausulas, deteccion de tipos contractuales o categorizacion de expedientes en un pipeline de procesamiento documental.
-- Resumen de contratos y sentencias: generacion de resumenes de documentos largos si se confirma una ventana de contexto amplia, algo que no esta verificado en la informacion disponible.
-- Investigacion academica sobre fine-tuning con Unsloth: el checkpoint sirve como ejemplo reproducible de un ajuste SFT eficiente en memoria sobre una base de 3.000 millones de parametros.
-- Despliegue en entornos con recursos limitados: un modelo de 3.000 millones de parametros cuantizado cabe en GPUs de consumo, lo que permitiria servir la tarea en local sin infraestructura dedicada.
-- Generacion de borradores para revision humana: redaccion asistida de textos juridicos internos con supervision obligatoria de un profesional cualificado.
-- Punto de partida para un ajuste posterior: al ser presumiblemente un adaptador LoRA, puede reutilizarse como base para tecnicas como DPO o ajustes especificos de un despacho o jurisdiccion concreta.
-
-En todos los casos, la ausencia de evaluacion publicada obliga a un proceso de validacion propio antes de cualquier uso real.
+- Prototipado de asistentes legales en ingles: el nombre del modelo sugiere un ajuste orientado a dominio legal; puede emplearse para generar borradores de respuestas o resumenes de documentos, siempre con revision humana.
+- Experimentacion academica con fine-tuning ligero: sirve como referencia de como ajustar Llama 3.2 3B con Unsloth y TRL en una sola GPU.
+- Generacion de texto en entornos con recursos limitados: sus 3,2 mil millones de parametros permiten ejecucion en GPU de consumo, util para demos y pruebas internas.
+- Base para un segundo ajuste: al estar en safetensors y licencia Apache 2.0, puede reutilizarse como punto de partida para especializaciones adicionales.
+- Evaluacion comparativa de pipelines SFT: util para medir el impacto de un ajuste pequeno frente al modelo base en tareas concretas.
+- Chatbot de dominio acotado en ingles: con contexto corto y preguntas frecuentes, puede desplegarse en prototipos de atencion al cliente, aunque sin garantias de calidad documentadas.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-La model card incluye la seccion de evaluacion con todos los campos marcados como "[More Information Needed]", y el repositorio no aporta ninguna tabla de resultados. No se dispone de datos de MMLU, HumanEval, GSM8K ni de ninguna otra metrica, ni propios ni comparativos.
-
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible como dato publicado. Como referencia orientativa, un modelo denso de 3.000 millones de parametros requiere aproximadamente 6 GB en fp16, entre 2 y 3 GB en cuantizacion de 4 bits y alrededor de 1,5 GB en cuantizacion de 4 bits con decodificacion de bajo consumo, a lo que habria que sumar el coste de la cache KV si se usa contexto largo.
-- GPU recomendadas: no disponibles. Si se confirma el tamano de 3.000 millones de parametros, seria viable en RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB, RTX 4090 y cualquier GPU profesional de datacenter (A10, L4, A100, H100).
-- Viabilidad en GPU de consumo: probable en tarjetas con 6 GB o mas de VRAM si se cuantiza, aunque no verificado.
-- Opciones de despliegue: al publicarse en safetensors y con la etiqueta "transformers", el despliegue natural seria mediante la libreria transformers, Text Generation Inference o vLLM. Para llama.cpp u Ollama seria necesario convertir los pesos a GGUF, tarea que el autor no ha realizado. Si el artefacto es un adaptador LoRA, habria que fusionarlo con el modelo base antes de servirlo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 6,5 GB en fp16 (3,2B parametros x 2 bytes) mas overhead de activaciones y cache KV; en cuantizacion 4 bits, en torno a 2-3 GB.
+- GPU recomendadas: A100, H100 o L40S para despliegue con concurrencia; RTX 4090, RTX 3090 o RTX 4060 Ti 16 GB para inferencia en fp16.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en cuantizacion 4/8 bits; en fp16 requiere al menos 8-10 GB.
+- Opciones de despliegue: transformers, text-generation-inference (TGI), vLLM; llama.cpp y Ollama requeririan conversion a GGUF, no incluida en el repositorio.
+- Latencia y throughput: no disponibles; no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Datos de rendimiento |
-|---|---|---|---|---|---|
-| Eddienxl/legal-llama-3.2-3b-id-sft | no disponible (nombre sugiere 3.000 millones) | no disponible | no disponible | Hugging Face, 0 descargas, 0 likes | no disponible |
-| Llama 3.2 3B Instruct (Meta) | 3.000 millones | 128.000 tokens | Llama 3.2 Community License | Ampliamente disponible | Publicados por Meta |
-| Modelos legales de 3B en indonesio | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| legal-llama-3.2-3b-id-sft | 3,2B | no disponible | Apache 2.0 | Hugging Face (21 descargas) |
+| Llama 3.2 3B Instruct | 3,2B | 128k tokens | Llama 3.2 Community License | Hugging Face, ampliamente adoptado |
+| Qwen2.5 3B Instruct | 3,1B | 32k tokens (128k en variantes) | Apache 2.0 | Hugging Face |
+| Gemma 2 2B Instruct | 2,6B | 8k tokens | Gemma Terms of Use | Hugging Face |
 
-No se dispone de informacion suficiente para establecer una comparativa cuantitativa fiable. La unica comparacion posible es estructural, con el modelo base presumiblemente subyacente, y no hay datos de rendimiento de este checkpoint que permitan contrastarlo con alternativas de la misma categoria.
+El ajuste de Eddienxl no aporta datos de rendimiento que permitan compararlo con estas alternativas; su principal diferencia es la especializacion (no documentada) y su condicion de experimento comunitario.
 
 ## Limitaciones y advertencias
 
-- Model card vacia: es la plantilla autogenerada y no contiene informacion sobre datos, entrenamiento, evaluacion ni uso previsto. Cualquier afirmacion sobre el comportamiento del modelo es especulativa.
-- Licencia indeterminada: no se declara licencia. Si el modelo deriva de Llama 3.2, se heredarian las restricciones de la Llama Community License, pero esto no puede confirmarse con la informacion disponible. No debe asumirse permiso de uso comercial.
-- Trazabilidad insuficiente: el tamano del repositorio (0,2 GB) no corresponde a los pesos completos de un modelo de 3.000 millones de parametros, lo que impide saber si el artefacto es un adaptador, un modelo fusionado o un conjunto parcial de ficheros.
-- Riesgo de alucinacion: elevado en cualquier escenario juridico, especialmente sin evaluacion publicada ni alineacion documentada. La generacion de citas legales, referencias normativas o jurisprudencia es un caso de fallo tipico en modelos de este tipo.
-- Sesgos: no evaluados ni documentados. Un ajuste sobre datos juridicos de una unica jurisdiccion puede incorporar sesgos normativos, culturales y linguisticos no declarados.
-- Limitaciones de idioma: el alcance multilingue es desconocido. Si el entrenamiento se limita al indonesio, el rendimiento en castellano o en otras lenguas podria degradarse severamente.
-- Ausencia de adopcion: cero descargas y cero interacciones registradas, lo que implica que el modelo no ha sido validado por terceros y carece de retroalimentacion externa.
-- Cobertura de contexto: si el ajuste se hizo sobre secuencias cortas, la ventana nominal del modelo base podria no ser explotable en la practica, un fallo habitual en adaptadores LoRA.
-- Uso profesional: bajo ningun concepto deberia emplearse como sustituto de asesoramiento juridico sin revision por parte de un profesional habilitado.
+- Ausencia total de documentacion sobre el dataset de entrenamiento: no se puede evaluar el sesgo, la calidad ni la cobertura del ajuste.
+- Riesgo de alucinacion elevado, especialmente en dominio legal, donde las respuestas erroneas pueden tener consecuencias graves.
+- El modelo base de partida esta cuantizado en 4 bits, lo que puede degradar la calidad respecto al modelo original en fp16.
+- Idioma declarado: solo ingles; el posible soporte de indonesio no esta verificado y podria ser deficiente.
+- Longitud de contexto no confirmada para este ajuste.
+- Sin benchmarks ni evaluaciones publicadas: no apto para produccion sin validacion propia.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Llama 3.2 tiene su propia licencia comunitaria; conviene revisar la compatibilidad antes de desplegar.
+- Actividad minima en el repositorio (21 descargas, 0 likes): no hay senales de mantenimiento ni soporte por parte del autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Eddienxl/legal-llama-3.2-3b-id-sft
-- Referencia citada en los tags (Lacoste et al., 2019, sobre estimacion de emisiones): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto de machine learning: https://mlco2.github.io/impact#compute
-- Repositorio de Unsloth (libreria indicada en los tags): https://github.com/unslothai/unsloth
-
-No se han encontrado enlaces adicionales relevantes sobre este modelo. Los resultados de busqueda web disponibles no contienen informacion tecnica relacionada con el repositorio y han sido descartados por no ser pertinentes.
+- Modelo base: https://huggingface.co/unsloth/Llama-3.2-3B-Instruct-unsloth-bnb-4bit
+- Unsloth (repositorio): https://github.com/unslothai/unsloth
+- TRL de Hugging Face: https://github.com/huggingface/trl

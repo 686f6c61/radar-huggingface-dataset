@@ -5,7 +5,7 @@
   "author": "FreedomAISVR",
   "url": "https://huggingface.co/FreedomAISVR/Qwen4-35B-A3B-MTP-NVFP4-GGUF",
   "created_at": "2026-12-04T20:08:34.000Z",
-  "updated_at": "2026-12-08T14:33:41.000Z",
+  "updated_at": "2026-12-09T17:33:27.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -35,7 +35,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 4004,
+  "downloads_30d": 5147,
   "trending_score": 0,
   "parameters": 56376691111,
   "parameters_human": "56.38B",

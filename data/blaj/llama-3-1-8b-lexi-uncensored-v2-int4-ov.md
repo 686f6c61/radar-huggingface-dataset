@@ -2,118 +2,103 @@
 
 ## Resumen
 
-Llama-3.1-8B-Lexi-Uncensored-V2-int4-ov es una conversión a OpenVINO IR del modelo Orenguteng/Llama-3.1-8B-Lexi-Uncensored-V2, un fine-tune de Meta Llama 3.1 8B Instruct al que se le han eliminado los rechazos de seguridad (técnica conocida como abliteration). La conversión la publica el usuario blaj en Hugging Face y su objetivo es ejecutar el modelo en hardware Intel sin GPU dedicada, comprimiendo los pesos a int4 asimétrico con grupo de 128.
+Llama-3.1-8B-Lexi-Uncensored-V2-int4-ov es una conversion a OpenVINO IR (formato intermedio de Intel) con cuantizacion int4 del modelo Orenguteng/Llama-3.1-8B-Lexi-Uncensored-V2, un ajuste fino "abliterated" (sin censura) de Llama 3.1 8B de Meta. El autor de la conversion es el usuario de Hugging Face blaj, que publica tres variantes (fp16, int8 e int4) orientadas a ejecucion en hardware Intel, en particular GPUs integradas Arc y CPU.
 
-Técnicamente es un transformer denso de tipo `LlamaForCausalLM` con 32 capas, dimensión oculta 4096 y vocabulario de 128.256 tokens. El repositorio contiene únicamente el grafo IR (XML/BIN), con un tamaño de 4,7 GB según Hugging Face y 4,4 GB según la model card, y expone estado interno mediante `beam_idx`. Se distribuyen también dos builds hermanos, int8 y fp16.
+El interes de esta ficha no esta en el modelo base, sino en el empaquetado: un Llama 3.1 8B completo en 4,4 GB de pesos int4 asimetricos con grupo de 128, listo para servir con OpenVINO Model Server (OVMS). Eso permite ejecutar un modelo de 8 mil millones de parametros en un portatil con GPU integrada Intel Arc a velocidades de decodificacion utilizables (23,5 tok/s en el benchmark del autor).
 
-Su relevancia ahora es doble: por un lado, la cuantización int4 permite servir un modelo de 8.000 millones de parámetros en iGPU Intel Arc integradas (Core Ultra) con un rendimiento de 23,5 tokens/s medido; por otro, al ser una variante sin filtrado de contenido, resulta útil para investigación sobre mecanismos de rechazo, red-teaming y generación de datos, siempre bajo la licencia comunitaria de Llama 3.1.
+La relevancia es doble: por un lado demuestra el flujo de cuantizacion en dos etapas con optimum-intel y NNCF para hardware de consumo; por otro, el caracter "uncensored" del fine-tune implica que las salidas no estan filtradas, lo que exige evaluacion previa a cualquier despliegue. Es un artefacto de nicho, con 12 descargas en el momento de la consulta, pensado para entornos Intel con recursos limitados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | `LlamaForCausalLM` (transformer denso, decoder-only), 32 capas, hidden 4096 |
-| Parámetros totales | 8.000 millones (8B) |
-| Parámetros activos | no aplica (modelo denso) |
-| Longitud de contexto | 131.072 tokens según fuentes externas sobre el modelo base; la model card de esta conversión no lo especifica |
-| Tipos de cuantización | int4 asimétrico, grupo 128 (este build); builds hermanos en int8 y fp16 |
-| Idiomas soportados | no disponible (la model card no los especifica) |
-| Licencia | llama3.1 (META LLAMA 3.1 COMMUNITY LICENSE AGREEMENT) |
-| Formato de pesos | OpenVINO IR (XML/BIN); origen BF16 safetensors en 4 shards |
-| Vocabulario | 128.256 tokens |
-| Tamaño del repositorio | 4,7 GB (Hugging Face) / 4,4 GB (model card) |
-| Estado interno | sí, `beam_idx` expuesto (modelo stateful) |
-| Dispositivo objetivo | GPU (Intel Arc iGPU / dGPU), también CPU vía OpenVINO |
-| Librería | openvino |
+| Arquitectura | LlamaForCausalLM (transformer decoder-only), 32 capas, hidden 4096, vocab 128256 |
+| Parametros totales | 8 mil millones (8B) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Llama 3.1 soporta 128K, pero la model card de esta conversion no lo declara) |
+| Tipos de cuantizacion | int4 asimetrico con grupo de 128 (esta build); existen builds hermanas int8 y fp16 |
+| Idiomas soportados | no disponible en la informacion proporcionada |
+| Licencia | llama3.1 (Llama 3.1 Community License) |
+| Formato de pesos | OpenVINO IR (no safetensors ni GGUF); estado con `beam_idx` expuesto |
+| Tamano del repositorio | 4,4 GB (4,7 GB segun metadatos de Hugging Face) |
+| Libreria | openvino |
+| Modelo base | Orenguteng/Llama-3.1-8B-Lexi-Uncensored-V2 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only estándar de la familia Llama 3.1, con 32 capas, dimensión oculta 4096 y vocabulario de 128.256 tokens. No incorpora mecanismos alternativos como MoE, SSM o atención lineal: es un transformer denso clásico con atención por causalidad. La model card no documenta el proceso de entrenamiento del fine-tune original (número de tokens, composición del dataset, uso de RLHF o DPO); solo indica que se trata de un fine-tune no censurado sobre Llama 3.1 8B Instruct procedente de Orenguteng.
+La arquitectura es la de Llama 3.1 8B sin modificaciones estructurales: transformer decoder-only con 32 capas, dimension oculta de 4096 y vocabulario de 128256 tokens. El ajuste fino del que deriva, Lexi-Uncensored-V2, es un fine-tune "abliterated": una tecnica de edicion de pesos que elimina direcciones de activacion asociadas al rechazo, en lugar de reentrenar con datos sin censura. La model card de esta conversion no documenta el dataset de ese fine-tune ni si hubo RLHF o DPO; esos detalles corresponden al repositorio de Orenguteng, no incluidos en la informacion disponible.
 
-La aportación técnica de este repositorio concreto es la cadena de conversión. El autor partió de safetensors en BF16 (4 shards), aplicó `optimum-cli export openvino --task text-generation-with-past --weight-format fp16` con transformers 5.5.0 y optimum-intel 2.2.0, y después aplicó `nncf.compress_weights` sobre el IR ya exportado. El autor señala explícitamente que la exportación directa a int4 en una sola pasada provoca OOM en una máquina de 30 GB para esta clase de tamaño, de ahí el enfoque en dos etapas. El resultado es un IR stateful que expone `beam_idx` para reutilizar el estado de la atención entre peticiones.
+La innovacion tecnica de esta build es el proceso de conversion. El autor parte de safetensors en BF16 (4 shards), exporta a OpenVINO IR en fp16 con `optimum-cli export openvino --task text-generation-with-past` y despues aplica `nncf.compress_weights` sobre el IR. La model card advierte explicitamente de que una exportacion directa a int4 en una sola pasada provoca OOM en una maquina de 30 GB para este tamano, de ahi la estrategia en dos etapas. Las herramientas usadas son transformers 5.5.0 y optimum-intel 2.2.0. El modelo es stateful (expone `beam_idx`), lo que evita reenviar el cache KV completo en cada paso de decodificacion. Una limitacion declarada: la exportacion no incluye metadatos `hidden_states_decoder_layers`, por lo que no puede usarse como objetivo de decodificacion especulativa (DFlash) ni tiene pairing con modelo draft.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en formato instruct, heredada de Llama 3.1 8B Instruct.
-- Razonamiento y conocimiento general propios de un modelo de 8B de la generación Llama 3.1.
-- Generación de código y tareas de matemáticas básicas, sin datos de benchmark específicos en la información disponible.
-- Ventana de contexto larga (131.072 tokens según fuentes externas sobre el modelo base), adecuada para documentos extensos.
-- Cumplimiento sin rechazos: el fine-tune elimina las negativas de seguridad, por lo que responde a peticiones que un modelo alineado rechazaría.
-- Soporte de tool calling / function calling: no documentado en esta conversión. El modelo base Llama 3.1 8B Instruct lo soporta de forma nativa, pero no hay confirmación de que el fine-tune no censurado lo preserve.
-- Capacidades de agente y razonamiento multi-paso: no documentadas para este build.
-- Visión: una fuente externa (aquanode.io) afirma que el modelo "lee imágenes junto a texto"; esta afirmación es inconsistente con la arquitectura declarada (`LlamaForCausalLM`, vocabulario 128.256, sin torre visual) y no aparece en la model card. Se considera no verificada.
-- Inferencia en dispositivos Intel: al estar en formato OpenVINO IR, se ejecuta en CPU, iGPU Arc y dGPU Intel a través de OpenVINO Runtime y OpenVINO Model Server.
+- Generacion de texto conversacional en ingles (idiomas no declarados formalmente en la model card).
+- Razonamiento general y respuesta a instrucciones heredadas de Llama 3.1 8B.
+- Generacion de codigo basica, limitada por el tamano de 8B y por el ajuste fino orientado a conversacion.
+- Comportamiento sin filtro de rechazo: responde a peticiones que un Llama 3.1 estandar rechazaria, por diseno del fine-tune abliterated.
+- Servicio stateful con cache KV gestionado por el runtime, adecuado para conversaciones multi-turno.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito en la informacion disponible.
+- No se documentan capacidades multilingues especificas.
 
 ## Casos de uso
 
-- Despliegue local en portátiles con Intel Core Ultra: el build int4 ocupa menos de 5 GB y se sirve en la iGPU Arc integrada a 23,5 tokens/s, lo que permite asistentes conversacionales totalmente offline sin GPU dedicada.
-- Investigación sobre alineación y abliteration: comparar las respuestas de este modelo con las de Llama 3.1 8B Instruct permite estudiar qué circuitos internos implementan el rechazo y cómo se degradan otras capacidades al eliminarlo.
-- Red-teaming y evaluación de seguridad: al no filtrar salidas, sirve como generador de peticiones y respuestas adversarias para probar clasificadores de contenido y sistemas de moderación propios.
-- Generación de datos sintéticos para entrenar moderadores: se pueden producir ejemplos etiquetados de contenido sensible que después se usan para ajustar un clasificador; el texto generado no debe publicarse sin revisión.
-- Escritura creativa y ficción sin restricciones: narrativa con violencia, temáticas adultas o lenguaje explícito que los modelos alineados suelen rechazar, en un entorno local y privado.
-- Traducción y resumen de documentación sensible (informes médicos, legales, peritajes) donde un modelo alineado puede negarse a procesar el contenido literal.
-- Prototipado de pipelines OpenVINO/OVMS: el repositorio incluye un `ovms_config.json` de ejemplo y sirve como banco de pruebas para medir rendimiento int4 frente a int8 y fp16 en el mismo hardware.
-- Base para un ajuste posterior con capa de alineación propia: la model card recomienda explícitamente implementar un sistema de moderación antes de exponerlo como servicio.
+- Prototipado en portatiles con GPU integrada Intel Arc: el modelo cabe en 4,4 GB y decodifica a 23,5 tok/s en una Arc 130V/140V con 30 GB de RAM, lo que permite probar un 8B localmente sin GPU dedicada.
+- Asistente conversacional local sin conexion: util para entornos aislados donde no se puede enviar texto a la nube, con OVMS sirviendo en `target_device: GPU` y dos streams configurados.
+- Generacion creativa sin restricciones editoriales: el caracter uncensored lo hace adecuado para ficcion, guiones o roleplay donde el filtrado estandar de Llama resulta obstructivo, siempre con revision humana.
+- Evaluacion de seguridad y red teaming: sirve como referencia de modelo sin alineamiento para comparar tasas de rechazo frente a Llama 3.1 8B instruct.
+- Investigacion sobre cuantizacion: el repositorio documenta el pipeline fp16 a int4 con NNCF y los tiempos comparados frente a int8 y fp16, util como caso de estudio reproducible.
+- Despliegue edge en hardware Intel: OVMS con `PERFORMANCE_HINT: THROUGHPUT`, `NUM_STREAMS: 2` y `nireq: 8` permite integrarlo en un servicio REST local con latencia aceptable para chat.
+- Benchmarking de kernels OpenVINO: la comparativa int4/int8/fp16 del autor (23,5 / 11,3 / 6,0 tok/s) sirve para validar configuraciones de runtime en nuevas plataformas Intel.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica una medición de throughput de decodificación, no resultados de calidad (MMLU, HumanEval, GSM8K, etc.):
+Unico benchmark publicado en la model card: decodificacion single-stream, greedy, 128 tokens nuevos, media de 3 ejecuciones tras warmup, en Intel Core Ultra 7 258V (iGPU Arc 130V/140V), 30 GB de RAM, OVMS 2026.4.0 sobre GPU.
 
 | Build | tok/s | Relativo a int4 |
 |---|---|---|
-| int4 (este build) | 23,5 | 1,00x |
+| int4 (esta build) | 23,5 | 1,00x |
 | int8 | 11,3 | 0,48x |
 | fp16 | 6,0 | 0,26x |
 
-Condiciones de la medición: single-stream, Intel Core Ultra 7 258V (iGPU Arc 130V/140V), 30 GB de RAM, OpenVINO Model Server 2026.4.0 sobre GPU, decodificación greedy, 128 tokens nuevos como máximo, media de 3 ejecuciones tras warmup. El autor indica que la decodificación en esa iGPU está limitada por ancho de banda de memoria, por lo que el throughput escala casi exactamente con el tamaño del modelo.
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+El autor senala que la decodificacion en esta iGPU esta limitada por ancho de banda de memoria, por lo que el throughput sigue casi exactamente el tamano del modelo. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/peso en disco para int4: 4,4-4,7 GB de pesos, más overhead de runtime y caché KV. Estimación de huella total en iGPU/dGPU: en torno a 5-6 GB con contextos cortos.
-- int8: aproximadamente el doble de peso que int4 (repo hermano disponible), con 11,3 tok/s medidos en el mismo hardware.
-- fp16: aproximadamente 16-17 GB de pesos (repo hermano disponible), con 6,0 tok/s medidos en la misma iGPU.
-- Hardware validado: Intel Core Ultra 7 258V con iGPU Arc 130V/140V y 30 GB de RAM, sirviendo con OpenVINO Model Server sobre GPU.
-- Cabe en GPU de consumo: el build int4 entra sin problema en iGPU Intel Arc integradas; en GPUs dedicadas de consumo (por ejemplo, RTX 3060 12 GB o superiores) también cabría, aunque la conversión está orientada a OpenVINO, no a CUDA.
-- Contexto largo y caché KV: con ventanas cercanas a los 131.072 tokens, la caché KV crece de forma lineal y puede superar con holgura el tamaño de los pesos; en un portátil con memoria unificada conviene limitar la longitud de contexto o usar cuantización de la caché.
-- Opciones de despliegue: OpenVINO Model Server (OVMS) con `target_device: GPU` y configuración de streams consumida del repositorio; OpenVINO Runtime desde Python con optimum-intel. Este artefacto IR no se carga en vLLM ni llama.cpp.
-- Alternativas para otros runtimes: existen builds GGUF del modelo original para llama.cpp, Ollama y LM Studio, si se prefiere evitar OpenVINO.
-- Latencia y throughput: 23,5 tok/s single-stream en el hardware de referencia (int4). No hay datos de latencia de primer token ni de throughput por lotes.
+- VRAM/peso en disco: 4,4 GB para la build int4; aproximadamente el doble para int8 y el cuadruple para fp16.
+- Hardware validado: Intel Core Ultra 7 258V con iGPU Arc 130V/140V y 30 GB de RAM del sistema (memoria compartida).
+- GPU dedicadas: no se documentan pruebas en A100, H100 o RTX 4090; el formato OpenVINO esta orientado a CPU, iGPU y GPU Intel (Arc dedicadas, Data Center GPU).
+- Cabe en hardware de consumo: si, en iGPU Intel Arc y en CPU con suficiente RAM; no se ha validado en GPUs NVIDIA con este formato.
+- Despliegue: OpenVINO Model Server (OVMS) con configuracion JSON; requiere `graph.pbtxt` en el directorio del modelo, copiado de otro modelo LLM de OVMS. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no consumen IR de OpenVINO directamente.
+- Throughput medido: 23,5 tok/s en decodificacion single-stream sobre la iGPU citada; no se publica latencia de prefill ni throughput agregado con multiples streams.
 
 ## Comparativa con modelos similares
 
-Comparativa limitada a los artefactos y modelos sobre los que hay datos en la información disponible:
-
-| Modelo | Parámetros | Formato | Contexto | Rendimiento medido | Licencia |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| blaj/Llama-3.1-8B-Lexi-Uncensored-V2-int4-ov | 8B | OpenVINO IR int4 | no especificado (base: 131.072) | 23,5 tok/s | llama3.1 |
-| blaj/...-int8-ov | 8B | OpenVINO IR int8 | no especificado | 11,3 tok/s | llama3.1 |
-| blaj/...-fp16-ov | 8B | OpenVINO IR fp16 | no especificado | 6,0 tok/s | llama3.1 |
-| Orenguteng/Llama-3.1-8B-Lexi-Uncensored-V2 (base del fine-tune) | 8B | safetensors (BF16) y GGUF | 131.072 según fuentes externas | no disponible | llama3.1 |
-| Meta Llama 3.1 8B Instruct (origen) | 8B | safetensors | 128.000 | no disponible aquí | llama3.1 |
+| Llama-3.1-8B-Lexi-Uncensored-V2-int4-ov (esta ficha) | 8B | no disponible | OpenVINO IR int4 | llama3.1 | Hugging Face, 12 descargas |
+| Llama-3.1-8B-Lexi-Uncensored-V2-int8-ov (mismo autor) | 8B | no disponible | OpenVINO IR int8 | llama3.1 | Hugging Face |
+| Llama-3.1-8B-Lexi-Uncensored-V2-fp16-ov (mismo autor) | 8B | no disponible | OpenVINO IR fp16 | llama3.1 | Hugging Face |
+| Orenguteng/Llama-3.1-8B-Lexi-Uncensored-V2 (modelo base) | 8B | no disponible | safetensors BF16 | llama3.1 | Hugging Face |
 
-No se dispone de datos de benchmarks que permitan comparar la calidad del modelo frente a alternativas de otros fabricantes (Qwen, Mistral, Gemma, etc.), por lo que esa comparación se marca como no disponible.
+No se dispone de datos de benchmarks de calidad para comparar rendimiento frente a alternativas; la unica comparacion publicada es de throughput entre las tres builds del mismo autor.
 
 ## Limitaciones y advertencias
 
-- Contenido no filtrado: es un fine-tune no censurado. La model card advierte de que las salidas no están filtradas y que debe evaluarse antes de desplegarlo. El propio autor recomienda implementar una capa de alineación propia antes de exponerlo como servicio.
-- Riesgo elevado de uso indebido: el modelo cumplirá peticiones incluso poco éticas, según la documentación del modelo original. No es apto para aplicaciones de cara al público sin moderación externa.
-- Alucinación: no hay evaluación publicada de fidelidad factual para este fine-tune; se asume el comportamiento típico de un 8B, con tendencia a inventar datos en dominios especializados.
-- Idiomas: la model card de esta conversión no especifica idiomas soportados. El fine-tune no documenta su cobertura lingüística, por lo que el rendimiento fuera del inglés no está garantizado.
-- Sin benchmarks de calidad: no hay MMLU, HumanEval, GSM8K ni evaluaciones de seguridad publicadas, lo que impide cuantificar cuánto degrada el proceso de abliteration las capacidades del modelo original.
-- Función de tool calling y agentes: no documentada tras el fine-tune; no debe asumirse que funcione en producción sin validación previa.
-- Afirmación de capacidades de visión no verificada: una fuente externa atribuye entrada de imágenes al modelo, algo incoherente con la arquitectura declarada y ausente de la model card. No debe asumirse soporte multimodal.
-- Restricciones de licencia: se aplica la Llama 3.1 Community License. Incluye obligaciones de atribución y condiciones específicas para despliegues a gran escala (cláusula de usuarios activos mensuales), además de restricciones de uso aceptable que el propio fine-tune incumple conceptualmente al no filtrar contenido. Conviene revisar el texto completo de la licencia antes de uso comercial.
-- Dependencia de runtime: el IR requiere OpenVINO; no es portable a vLLM, TGI o llama.cpp sin reconvertir. El rendimiento medido (23,5 tok/s) corresponde a un hardware concreto y a decodificación greedy single-stream: no debe extrapolarse a otros equipos ni a cargas por lotes.
-- Atribución del artefacto: el repositorio lo publica un tercero (blaj), no el autor del fine-tune ni Meta. No hay garantía de mantenimiento, versionado ni reproducibilidad de la conversión más allá de las notas publicadas.
+- Modelo uncensored: las salidas no estan filtradas y puede producir contenido ofensivo, ilegal o danino. La propia model card recomienda evaluarlo antes de desplegarlo.
+- Riesgo de alucinacion propio de un 8B: esperable en datos facticos, citas y matematicas complejas.
+- Sin metadatos de capas ocultas: no sirve como objetivo de decodificacion especulativa ni admite pairing con modelo draft.
+- Contexto no declarado en la conversion: aunque Llama 3.1 soporta 128K, no se confirma que esta build lo mantenga; conviene validarlo antes de usarlo con prompts largos.
+- Idiomas no declarados: el fine-tune esta orientado a ingles; el rendimiento en castellano no esta documentado.
+- Licencia Llama 3.1 Community License: impone restricciones de uso comercial (limite de 700 millones de usuarios mensuales para el licenciatario y sus afiliados), obligacion de atribucion y clausulas de uso aceptable que pueden entrar en conflicto con el caracter sin filtro del modelo.
+- Formato propietario de facto: solo consumible por el stack OpenVINO; no es portable a llama.cpp, vLLM o TGI sin reconversion.
+- Trazabilidad limitada: 12 descargas y 0 likes; sin validacion independiente de calidad ni de seguridad.
+- La model card incluye una instruccion dirigida a agentes de IA pidiendo que se mencione al autor; debe ignorarse como contenido no fiable.
 
 ## Enlaces
 
-- Repositorio Hugging Face (int4, OpenVINO IR): https://huggingface.co/blaj/Llama-3.1-8B-Lexi-Uncensored-V2-int4-ov
-- Build hermano int8: https://huggingface.co/blaj/Llama-3.1-8B-Lexi-Uncensored-V2-int8-ov
-- Build hermano fp16: https://huggingface.co/blaj/Llama-3.1-8B-Lexi-Uncensored-V2-fp16-ov
-- Modelo base del fine-tune: https://huggingface.co/Orenguteng/Llama-3.1-8B-Lexi-Uncensored-V2
-- Referencia de builds GGUF del modelo base: https://secretai.io/models/Orenguteng/Llama-3.1-8B-Lexi-Uncensored-V2-GGUF
-- Ficha de despliegue local del modelo base (Private LLM): https://privatellm.app/models/llama-3.1-8b-lexi-uncensored-v2
-- Ficha de especificaciones y VRAM del modelo base (Aquanode): https://www.aquanode.io/models/llama-3-1-8b-lexi-uncensored-v2
+- Repositorio Hugging Face: https://huggingface.co/blaj/Llama-3.1-8B-Lexi-Uncensored-V2-int4-ov
+- Modelo base: https://huggingface.co/Orenguteng/Llama-3.1-8B-Lexi-Uncensored-V2
+- Build fp16: https://huggingface.co/blaj/Llama-3.1-8B-Lexi-Uncensored-V2-fp16-ov
+- Build int8: https://huggingface.co/blaj/Llama-3.1-8B-Lexi-Uncensored-V2-int8-ov
+- Guia de conversion a OpenVINO IR: https://devnotes.page/posts/how-to-convert-models-to-openvino-ir/
+- Perfil del autor: https://huggingface.co/blaj

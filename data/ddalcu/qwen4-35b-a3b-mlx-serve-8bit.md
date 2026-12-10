@@ -2,104 +2,106 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de lenguaje multimodal desarrollado por el equipo Qwen (Alibaba), publicado originalmente en BF16 bajo licencia Apache 2.0. Esta ficha concreta, `ddalcu/Qwen4-35B-A3B-MLX-Serve-8bit`, es una cuantización afín de 8 bits empaquetada por el usuario ddalcu para su runtime `mlx-serve`, orientada a ejecución local en Macs con chip Apple Silicon. El modelo combina una arquitectura MoE (mezcla de expertos) con atención dispersa y una tabla de embeddings de n-gramas, lo que le permite mantener un contexto de hasta 1 millón de tokens con un coste de atención casi plano.
+Qwen4-35B-A3B es un modelo de lenguaje multimodal desarrollado por el equipo Qwen (Alibaba), publicado originalmente en BF16 bajo licencia Apache 2.0. Esta ficha describe la cuantización de 8 bits realizada por ddalcu para mlx-serve, una librería de inferencia optimizada para Apple Silicon. El modelo combina una arquitectura MoE (mixture of experts) con 35B parámetros totales y 3B activos por token, junto con un contexto de 1 millón de tokens y entrada de imagen y vídeo.
 
-El modelo declara 35B de parámetros con 3B activos por token, aunque el recuento real de tensores en safetensors asciende a 55.964.571.376 parámetros (incluyendo la torre de visión y la tabla de n-gramas). Resuelve tareas de generación de texto, razonamiento, código y comprensión de imagen y vídeo en un único checkpoint, con modo de pensamiento activado por defecto y soporte de tool calling en formato XML de Qwen.
+La relevancia de esta versión concreta radica en que es el pack cuantizado de mayor precisión disponible para Mac: cada peso se almacena en 8 bits afín (grupo 64), con routers y torre de visión en bf16, y requiere unos 42,2 GB de memoria libre para cargarse, lo que lo hace viable en un Mac de 64 GB. Incluye además la cabeza MTP (multi-token prediction) del checkpoint original, también en 8 bits, que permite decodificación especulativa.
 
-Su relevancia actual radica en que es el pack de mayor precisión cuantizada disponible de Qwen4-35B-A3B (8 bits afín, grupo 64) y en que incluye la cabeza MTP (multi-token prediction) del checkpoint original para decodificación especulativa, lo que según las mediciones del autor eleva el throughput de decodificación entre un 44% y un 68% en función del tipo de contenido.
+Arquitectónicamente, Qwen4 no es un transformer convencional: incorpora hyper-connections con residual de 4 flujos, una tabla de embeddings de n-gramas ("Engram") indexada por bigramas y trigramas hasheados, y Qwen Sparse Attention (QSA), que a partir de 2.048 tokens hace que cada capa de atención lea solo los bloques seleccionados por un indexador, manteniendo el coste de atención casi plano respecto al contexto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con Gated DeltaNet, atención dispersa (QSA), hyper-connections y embedding de n-gramas (Engram) |
-| Parametros totales | 35B nominales; 55.964.571.376 reales en safetensors (incluye torre de visión y tabla de n-gramas) |
-| Parametros activos | 3B por token (256 expertos, 8 activos) |
-| Longitud de contexto | 1.000.000 tokens (1M) |
-| Tipos de cuantizacion | 8 bits afín, grupo 64; routers y torre de visión en bf16; cabeza MTP en 8 bits |
+| Arquitectura | Transformer MoE con Gated DeltaNet, hyper-connections, n-gram embedding (Engram) y Qwen Sparse Attention (QSA); 40 capas, 256 expertos, 8 activos |
+| Parametros totales | 55.964.571.376 (según safetensors); 35B nominales |
+| Parametros activos | 3B por token |
+| Longitud de contexto | 1.000.000 tokens (contexto efectivo dimensionado por mlx-serve según memoria disponible) |
+| Tipos de cuantizacion | 8 bits afín, grupo 64 (routers y torre de visión en bf16); packs alternativos de 3, 4 y 6 bits en mlx-community |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), con `model-mtp.safetensors` separado para la cabeza MTP |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX); incluye `model-mtp.safetensors` con la cabeza MTP en 8 bits |
 
 ## Arquitectura y entrenamiento
 
-El tronco del modelo es un transformer MoE de 40 capas con 256 expertos y 8 activos por token, construido sobre Gated DeltaNet. Sobre esa base, Qwen4 introduce tres innovaciones destacables: hyper-connections (el residual tiene 4 flujos y cada bloque lee una mezcla aprendida de ellos y escribe mediante compuertas por flujo), un embedding de n-gramas llamado Engram (una segunda tabla indexada por bigramas y trigramas hasheados de los ids de token, inyectada antes de la capa 1, que funciona como lookup sin coste de cómputo) y Qwen Sparse Attention (QSA), que a partir de 2.048 tokens hace que cada capa de atención lea solo los bloques que un pequeño indexador selecciona para cada consulta, manteniendo la caché KV completa.
+El tronco de Qwen4-35B-A3B se compone de 40 capas con Gated DeltaNet y una capa MoE de 256 expertos con 8 activos por token. Sobre ese tronco, el modelo introduce tres innovaciones destacables. Primero, hyper-connections: el residual es de 4 flujos de ancho completo y cada bloque lee una mezcla aprendida de los flujos y escribe de vuelta mediante compuertas por flujo. Segundo, el n-gram embedding o Engram: una segunda tabla de embeddings indexada por bigramas y trigramas hasheados de los ids de token, inyectada antes de la capa 1; es una búsqueda pura, sin cómputo, y en este pack ocupa 20 GB que mlx-serve mapea en memoria y lee en CPU. Tercero, Qwen Sparse Attention (QSA): a partir de 2.048 tokens cada capa de atención lee solo los bloques que un indexador pequeño selecciona para cada query, de modo que el coste de atención se mantiene casi plano al crecer el contexto, aunque la caché KV se conserva íntegra.
 
-La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. El pack se ha convertido desde la release BF16 con el soporte Qwen4 de mlx-lm (PR #2141) sobre MLX 0.32.5, usando `mlx_lm.convert` con 8 bits y grupo 64. Los nombres, dtypes y formas de los tensores coinciden con el pack de visión de 6 bits de mlx-community salvo en el ancho de bits.
+No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. La conversión a MLX se realizó desde la release BF16 con el soporte Qwen4 de mlx-lm (PR #2141, MLX 0.32.5) mediante `mlx_lm.convert` con `--q-bits 8 --q-group-size 64`; los nombres, dtypes y formas de los tensores coinciden con el pack de 6 bits de mlx-community salvo el ancho de bits. El modelo soporta modo thinking por defecto y decodificación especulativa mediante la cabeza MTP de una capa incluida en el checkpoint, actualizada por Qwen el 2026-12-07 (commit `e45bb952`).
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de pensamiento activado por defecto (se desactiva con `"enable_thinking": false` o `"reasoning_effort": "none"`).
-- Generación de código y tareas de ingeniería de software, validada por el autor con el agente de codificación pi en la construcción de una web three.js.
-- Comprensión de imagen y vídeo a través de una torre de visión estilo Qwen3-VL en bf16.
-- Tool calling y function calling en formato XML de Qwen, con parseo y validación de esquema por parte de mlx-serve.
-- Razonamiento multi-paso y uso como agente, con decodificación especulativa opcional mediante la cabeza MTP.
-- Procesamiento de contexto largo gracias a la ventana de 1M tokens y a la atención dispersa QSA.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de texto y razonamiento con modo thinking activado por defecto (se desactiva con `"enable_thinking": false` o `"reasoning_effort": "none"`).
+- Generación de código, incluyendo pipelines agénticos de varios pasos (el autor mide la construcción de una web three.js con el agente pi).
+- Matemáticas y reescritura de texto, con mejora medible al usar la cabeza MTP en decodificación especulativa.
+- Entrada de imagen y vídeo a través de una torre de visión estilo Qwen3-VL en bf16.
+- Tool calling / function calling en formato XML de Qwen, con parseo y validación de esquema por parte de mlx-serve.
+- Razonamiento multi-paso y uso como agente, con decodificación en lote de peticiones de texto y caché de prefijo para turnos de seguimiento.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Decodificación especulativa opcional con la cabeza MTP (`--mtp` o `"enable_mtp": false` por petición).
 
 ## Casos de uso
 
-- Asistencia de código en local: el modelo puede generar y revisar código en un Mac de 64 GB sin conexión, con decodificación de 118 a 127 tok/s y picos de 202 a 233 tok/s con `--mtp` en respuestas de código, lo que lo hace viable para agentes de codificación interactivos.
-- Análisis de repositorios completos: con 1M de tokens de contexto y atención dispersa, puede ingerir bases de código extensas o documentación técnica completa y responder preguntas transversales sin trocear el material.
-- Procesamiento de documentos con imagen: al aceptar entrada image-text-to-text, sirve para extraer información de capturas, diagramas, PDFs escaneados o vídeos de formación y resumirlos en texto estructurado.
-- Agentes autónomos con herramientas: el soporte de tool calling en XML y el razonamiento multi-paso permiten construir pipelines donde el modelo consulta APIs, ejecuta comandos y encadena acciones con validación de esquema.
-- Atención al cliente con contexto largo: la ventana de 1M tokens y la caché de prefijo permiten mantener historiales de conversación muy extensos y reutilizar el prefijo entre turnos sin recalentar.
-- Generación de documentación técnica y prose: con 175 tok/s en prosa usando MTP, es adecuado para redactar guías, changelogs o documentación a partir de especificaciones y código.
-- Prototipado multimodal en investigación: la combinación de visión, vídeo, contexto largo y licencia Apache 2.0 facilita experimentos académicos sin restricciones de uso comercial.
+- Asistencia de código en local sobre Mac: el modelo puede ejecutar tareas agénticas de programación (el autor construye una web three.js con el agente pi) con decodificación de 118 a 127 tok/s y prefill de 2.994 tok/s en un M5 Ultra, lo que permite iterar sin depender de la nube.
+- Análisis de documentos largos: con 1M de tokens de contexto y QSA que mantiene plano el coste de atención, es adecuado para resumir o consultar repositorios completos, expedientes o libros técnicos en una sola pasada.
+- Procesamiento de imagen y vídeo: la torre de visión estilo Qwen3-VL permite describir, clasificar o extraer información de capturas, fotos y clips dentro de flujos conversacionales.
+- Agentes con tool calling: el formato XML de Qwen y la validación de esquema de mlx-serve facilitan integrar el modelo en orquestadores que invocan APIs, bases de datos o herramientas internas.
+- Atención al cliente o asistentes multi-turno: la caché de prefijo evita re-procesar turnos anteriores y la decodificación en lote permite atender varias conversaciones simultáneas en un solo Mac.
+- Prototipado e investigación en Apple Silicon: al ser el pack de mayor precisión para 64 GB, sirve para evaluar el comportamiento del modelo base antes de pasar a cuantizaciones de 4 o 6 bits en producción.
+- Generación de código en pipelines de CI/CD: con `--mtp` la decodificación de respuestas de código alcanza 202 a 233 tok/s (68% de borradores aceptados), lo que hace viable la generación automática de parches o tests en un runner Mac.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor sí reporta mediciones de serving en un M5 Ultra con mlx-serve compilado desde la rama Qwen4:
+No se han publicado resultados de benchmarks en la información disponible. El autor sí reporta mediciones de serving en un M5 Ultra con mlx-serve:
 
 | Metrica | Valor |
 |---|---|
 | Decodificación (2k a 8k tokens de contexto) | 118 a 127 tok/s |
 | Prefill en primer turno de 2k tokens | 2.994 tok/s |
-| Memoria GPU tras la carga | 34,8 GB |
-| Pico de memoria GPU a 8k tokens | 36,0 GB (antes de la cabeza MTP, que añade 0,9 GB) |
-| Decodificación con `--mtp`, código (400 tokens greedy) | 202 a 233 tok/s frente a 136 a 141 sin MTP (68% de borradores aceptados) |
-| Decodificación con `--mtp`, prosa | 175 tok/s frente a 130 sin MTP (44% de borradores aceptados) |
+| Memoria GPU tras carga | 34,8 GB |
+| Pico a 8k tokens de contexto | 36,0 GB (antes de la cabeza MTP, que añade 0,9 GB) |
+| Decodificación con `--mtp`, código, 400 tokens greedy | 202 a 233 tok/s (frente a 136 a 141 sin MTP; 68% de borradores aceptados) |
+| Decodificación con `--mtp`, prosa | 175 tok/s (frente a 130 sin MTP; 44% aceptados) |
+| Tokens por ronda de verificación con MTP actualizado | 2,29 (frente a 1,95 con la cabeza anterior) |
 
 ## Requisitos de hardware
 
-- Memoria libre necesaria para cargar: 42,2 GB según el pre-flight de mlx-serve (pesos, warmup y caché KV base); descarga de 57 GB.
-- Mac mínimo recomendado: 64 GB de memoria unificada (el working set de GPU es aproximadamente el 75% de la RAM).
+- Memoria libre para cargar: 42,2 GB según el pre-flight de mlx-serve (pesos, warmup y caché KV base); descarga de 57 GB.
+- Mac mínimo: 64 GB de RAM unificada (el working set de GPU es aproximadamente el 75% de la RAM).
+- Alternativas por memoria: pack de 4 bits en 32 GB, oQ4e-mtp en 36 GB, 6 bits en 48 GB, oQ6e-mtp en 48 GB y BF16 original en 128 GB.
 - Caché KV: unos 3,6 GB por cada 64k tokens de contexto; `--kv-quant 8` la reduce a la mitad.
-- La tabla de n-gramas (20 GB en este pack) se mapea en memoria y se lee desde CPU; si no cabe en la caché de páginas, se transmite desde el SSD y el prefill de prompts largos en frío se ralentiza unas 3 veces.
-- GPU dedicadas (A100, H100, RTX 4090): no aplica, el pack es exclusivamente MLX para Apple Silicon. Para CUDA habría que usar los pesos BF16 originales o cuantizaciones GGUF/AWQ no incluidas en esta información.
-- Despliegue: `mlx-serve --model ddalcu/Qwen4-35B-A3B-MLX-Serve-8bit --serve`, con `--mtp` para decodificación especulativa; el soporte de Qwen4 llega en la release de mlx-serve posterior a 26.12.1. También carga en mlx-lm (que ignora la cabeza MTP).
-- Concurrencia: las peticiones de texto se decodifican en lote y la caché de prefijo evita reprefijar turnos de seguimiento.
+- La tabla Engram de 20 GB se mapea en memoria y se lee en CPU; si no cabe en la caché de páginas, se transmite desde el SSD y el prefill de prompts largos en frío se vuelve unas 3 veces más lento.
+- Despliegue: mlx-serve (soporte Qwen4 en la release posterior a 26.12.1); el layout coincide con los packs de mlx-community y carga también en mlx-lm, que ignora la cabeza MTP.
+- GPU dedicadas (A100, H100, RTX 4090): no disponible; este pack está orientado exclusivamente a Apple Silicon.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Memoria para cargar | Licencia |
+| Modelo | Parametros | Contexto | Memoria para cargar | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B MLX-Serve 8-bit (este pack) | 35B (3B activos) | 1M | 8 bits afín, grupo 64 | 42,2 GB | Apache 2.0 |
-| Qwen4-35B-A3B MLX 6-bit (mlx-community) | 35B (3B activos) | 1M | 6 bits | 32,0 GB | Apache 2.0 |
-| Qwen4-35B-A3B MLX oQ6e-mtp (mlx-community) | 35B (3B activos) | 1M | 6 bits optimizada con MTP | 33,5 GB | Apache 2.0 |
-| Qwen4-35B-A3B MLX 4-bit (mlx-community) | 35B (3B activos) | 1M | 4 bits | 22,8 GB | Apache 2.0 |
-| Qwen4-35B-A3B BF16 (release original) | 35B (3B activos) | 1M | bf16 | 74,9 GB | Apache 2.0 |
+| Qwen4-35B-A3B MLX-Serve 8-bit (este) | 35B totales, 3B activos | 1M | 42,2 GB | apache-2.0 | Hugging Face, mlx-serve |
+| mlx-community Qwen4-35B-A3B 6-bit | 35B totales, 3B activos | 1M | 32,0 GB | apache-2.0 | Hugging Face, mlx-lm |
+| mlx-community Qwen4-35B-A3B oQ6e-mtp | 35B totales, 3B activos | 1M | 33,5 GB | apache-2.0 | Hugging Face, mlx-lm |
+| mlx-community Qwen4-35B-A3B 4-bit | 35B totales, 3B activos | 1M | 22,8 GB | apache-2.0 | Hugging Face, mlx-lm |
+| Qwen4-35B-A3B BF16 (original) | 35B totales, 3B activos | 1M | 74,9 GB | apache-2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento cualitativo frente a modelos de otras familias con parámetros similares.
+No se dispone de datos de benchmarks comparativos entre estos packs en la información proporcionada; la diferencia principal es la precisión de los pesos y el requisito de memoria, no el tronco del modelo.
 
 ## Limitaciones y advertencias
 
-- Exclusivo de Apple Silicon: el formato MLX no se ejecuta en GPU NVIDIA ni en CPU x86 sin conversión previa.
-- Requiere un Mac de 64 GB como mínimo; en equipos de 32 o 48 GB hay que recurrir a los packs de 4 o 6 bits.
-- La tabla de n-gramas de 20 GB puede degradar el prefill en frío si no cabe en la caché de páginas del sistema.
-- Sesgos conocidos: no disponibles en la información proporcionada; al ser un modelo base de Qwen, es previsible que herede sesgos de sus datos de entrenamiento, no documentados aquí.
-- Riesgo de alucinación: no cuantificado en la información disponible; el modo de pensamiento activado por defecto puede aumentar la latencia y el consumo de tokens si no se ajusta `reasoning_effort`.
-- Idiomas soportados no documentados; no se puede garantizar calidad fuera de los idiomas principales del modelo base.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar el LICENSE del repositorio y las condiciones del modelo base.
-- El soporte de Qwen4 en mlx-serve solo está disponible en releases posteriores a 26.12.1; versiones anteriores no cargarán el modelo.
-- La cabeza MTP añade 0,9 GB de memoria y su beneficio depende del contenido: 68% de aceptación en código frente a 44% en prosa.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Riesgo de alucinación: no cuantificado en la información proporcionada; como todo modelo generativo, requiere verificación en dominios factuales.
+- Idiomas soportados: no disponible; la model card no detalla cobertura lingüística.
+- La tabla Engram de 20 GB puede degradar el prefill en frío (unas 3 veces más lento) si no cabe en la caché de páginas del sistema.
+- El contexto efectivo lo dimensiona mlx-serve según la memoria libre; no siempre se alcanza el 1M nominal y la caché KV consume unos 3,6 GB por 64k tokens.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar el `LICENSE` del modelo base por si Qwen añade términos adicionales.
+- El soporte de Qwen4 en mlx-serve llega en una release posterior a 26.12.1; versiones anteriores no cargarán el modelo.
+- El modo thinking está activado por defecto y aumenta el consumo de tokens; en producción puede requerir desactivarlo explícitamente.
+- La cabeza MTP se actualizó el 2026-12-08; mezclar versiones antiguas y nuevas del archivo `model-mtp.safetensors` puede alterar la tasa de aceptación de la decodificación especulativa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ddalcu/Qwen4-35B-A3B-MLX-Serve-8bit
+- Modelo en Hugging Face: https://huggingface.co/ddalcu/Qwen4-35B-A3B-MLX-Serve-8bit
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Web de MLXServe: https://mlxserve.com
-- Código fuente de mlx-serve: https://github.com/ddalcu/mlx-serve
+- Sitio de MLXServe: https://mlxserve.com
+- Repositorio de mlx-serve: https://github.com/ddalcu/mlx-serve
 - Pack de 4 bits de mlx-community: https://huggingface.co/mlx-community/Qwen4-35B-A3B-4bit
 - Pack oQ4e-mtp de mlx-community: https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ4e-mtp
 - Pack de 6 bits de mlx-community: https://huggingface.co/mlx-community/Qwen4-35B-A3B-6bit

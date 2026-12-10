@@ -2,100 +2,98 @@
 
 ## Resumen
 
-SLM-JA-G2P v11 es un adaptador LoRA para el modelo japonés sarashina2.2-1b-instruct-v0.1 (1.000 millones de parámetros, licencia MIT) desarrollado por Takafumi Fujii (t2-fujii). Su función es la conversión de grafemas a fonemas (G2P) en japonés: recibe una frase en texto y devuelve su pronunciación en katakana, incluyendo la lectura fonética de partículas (は→ワ, へ→エ, を→オ) y de números y símbolos. Resuelve un problema clásico del procesado de voz: la estimación de lectura (yomi) de kanji y heterónimos, donde los diccionarios estáticos fallan por ambigüedad contextual.
+SLM-JA-G2P v11 es un adaptador LoRA sobre el modelo japonés Sarashina2.2-1B-Instruct-v0.1, desarrollado por Takafumi Fujii (t2-fujii), que convierte un modelo de lenguaje de 1.000 millones de parámetros en un estimador de lectura (yomi) y conversor grafema-fonema (G2P) para japonés. Dada una frase en japonés, el modelo devuelve su pronunciación en katakana, incluyendo la forma fonética de las partículas (は se pronuncia ワ, へ se pronuncia エ, を se pronuncia オ) y la lectura de números y símbolos.
 
-El modelo combina el adaptador con una configuración de inferencia determinista (segmentación por frases, decodificación restringida al alfabeto katakana mediante un `LogitsProcessor` y búsqueda por haces con anchura 4). Según la model card, esta combinación supera a pyopenjtalk, el estándar de facto basado en diccionario, en los siete ítems de evaluación del artículo asociado, con significación estadística en cuatro de ellos, y sin consultar ningún diccionario en tiempo de inferencia.
+El interés principal reside en que, combinado con una configuración de inferencia determinista (segmentación por frases, decodificación restringida al alfabeto katakana y búsqueda por haces de anchura 4), supera al estándar de facto en G2P japonés basado en diccionario (pyopenjtalk) en los siete elementos de evaluación del artículo asociado, con mejoras estadísticamente significativas en cuatro de ellos, y sin consultar ningún diccionario en tiempo de inferencia.
 
-Es relevante ahora porque demuestra que un modelo de lenguaje pequeño (1B) puede sustituir a un sistema de reglas y diccionario en una tarea lingüística acotada, con datos de entrenamiento anotados por humanos y sin datos generados por LLM. El repositorio ocupa aproximadamente 0,1 GB y se distribuye únicamente como adaptador PEFT en safetensors.
+El adaptador es ligero (repositorio de 0,1 GB, LoRA con r=16 sobre todas las capas lineales), se distribuye con licencia MIT y está pensado para integrarse en pipelines de texto-a-voz (TTS), síntesis de voz y anotación fonética de corpus japoneses. Su entrenamiento se apoya exclusivamente en datos anotados por humanos y generación basada en reglas, sin datos sintéticos generados por LLM.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base sarashina2.2-1b-instruct-v0.1) con adaptador LoRA r=16 sobre todas las capas lineales |
-| Parámetros totales | Aproximadamente 1.000 millones (modelo base); el adaptador LoRA añade un conjunto reducido de parámetros no especificado en la información disponible |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (heredada del modelo base) |
-| Tipos de cuantización | No disponible en la información proporcionada; el ejemplo de uso emplea bfloat16 |
+| Arquitectura | Transformer decoder-only (modelo base Sarashina2.2-1B-Instruct); adaptador LoRA r=16 sobre todas las capas lineales |
+| Parametros totales | 1B en el modelo base (el adaptador LoRA añade un conjunto reducido de pesos; el tamaño del repositorio es de 0,1 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el adaptador se publica en safetensors; la cuantización depende del modelo base) |
 | Idiomas soportados | Japonés (ja) |
-| Licencia | MIT (adaptador y modelo base) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el modelo base en safetensors |
+| Licencia | MIT (modelo base Sarashina2.2 también MIT) |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre sarashina2.2-1b-instruct-v0.1, un transformer decoder-only de 1B parámetros ajustado para instrucciones. El LoRA tiene rango 16 y se aplica a todas las capas lineales, con 3 épocas de entrenamiento sobre aproximadamente 2,43 millones de filas. El resultado se fusiona con el modelo base mediante `merge_and_unload()` para la inferencia.
+El adaptador se aplica sobre Sarashina2.2-1B-Instruct-v0.1, un transformer decoder-only de 1.000 millones de parámetros entrenado para instrucciones en japonés. El ajuste fino emplea LoRA con rango 16 sobre todas las capas lineales, durante 3 épocas y sobre aproximadamente 2,43 millones de filas de entrenamiento. La innovación no está en la arquitectura sino en el pipeline de datos y en la decodificación: en inferencia se segmenta el texto por frases, se aplica una máscara de logits que restringe la salida al alfabeto katakana (más el token EOS) y se usa búsqueda por haces de anchura 4 con `do_sample=False`.
 
-La composición del corpus de entrenamiento es un punto técnico destacable: solo recursos anotados por humanos y generación basada en reglas, sin datos generados por LLM. Incluye frases de Wikipedia validadas de forma doble por dos sistemas de diccionario independientes, frases con dígitos, ruby de Aozora Bunko con lema atestiguado, el split de entrenamiento de KWDLC, ROHAN4600, palabras de lectura única de SudachiDict, frases con numerales y alfabeto generadas por reglas, y jsut-label. El corpus no se redistribuye por restricciones de las fuentes, pero es reproducible de forma determinista (fuentes fijadas y semillas fijas) con el cuaderno de construcción del repositorio de GitHub, que además audita mediante SHA-1 que ninguna frase de evaluación se filtra al entrenamiento.
-
-La innovación principal no está en el modelo sino en el protocolo de decodificación: segmentación de la entrada por signos de puntuación, máscara de logits que restringe la salida al rango katakana (ァ-ヶ, ー, 、) más el token EOS, y búsqueda por haces con anchura 4, `length_penalty=0.0` y `early_stopping=True`. La model card advierte que las cifras del artículo requieren exactamente esta configuración; con decodificación voraz (`num_beams=1`) el sistema es más rápido y sigue igualando o superando al diccionario en seis de los siete ítems.
+El corpus de entrenamiento combina exclusivamente recursos anotados por humanos y generación basada en reglas, sin datos generados por LLM: frases de Wikipedia validadas por dos sistemas de diccionario independientes, frases con dígitos, ruby de Aozora Bunko (con lema atestiguado), el split de entrenamiento de KWDLC, ROHAN4600, palabras de lectura única de SudachiDict, frases de numerales y alfabeto generadas por reglas y jsut-label. El corpus no se redistribuye por restricciones de las fuentes, pero es reproducible de forma determinista (fuentes fijadas y semillas fijas) mediante un cuaderno en el repositorio de GitHub, que además audita por SHA-1 que ninguna frase de evaluación se filtra al entrenamiento.
 
 ## Capacidades
 
-- Estimación de lectura (yomi) de texto japonés: convierte una frase a katakana con la pronunciación correcta según contexto.
-- Resolución de heterónimos: desambigua kanji con múltiples lecturas posibles (por ejemplo, nombres propios y compuestos) usando contexto, no diccionario.
-- Lectura fonética de partículas: aplica las formas pronunciadas は→ワ, へ→エ, を→オ.
-- Lectura de números y símbolos: convierte dígitos y signos a katakana (por ejemplo, años y fechas) mediante las reglas aprendidas del corpus.
-- Salida restringida al alfabeto katakana: la máscara de logits garantiza que la salida sea siempre katakana válido, sin caracteres fuera de rango.
-- Generación de texto conversacional e instrucciones: capacidad heredada del modelo base instruct, aunque el adaptador está especializado en G2P.
-- No soporta tool calling, agentes, visión, audio ni modo de razonamiento extendido de forma nativa según la información disponible.
-- Capacidad multilingüe: únicamente japonés; el adaptador está entrenado y evaluado solo en ja.
+- Estimación de lectura (yomi) de texto japonés: convierte una frase en su pronunciación en katakana.
+- Conversión grafema-fonema (G2P) para pipelines de texto-a-voz.
+- Resolución de homógrafos y lecturas heterónimas (el conjunto de heterónimos mejora del 59,2 % al 69,1 % frente a pyopenjtalk).
+- Pronunciación correcta de partículas en forma fonética (は→ワ, へ→エ, を→オ).
+- Lectura de números, dígitos y símbolos en katakana.
+- Decodificación restringida por gramática (máscara de kana) para garantizar salidas válidas.
+- Generación de texto conversacional heredada del modelo base (pipeline text-generation), aunque el adaptador está especializado en G2P.
+- No se documentan capacidades de tool calling, agentes, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Síntesis de voz (TTS) en japonés: el modelo actúa como front-end de G2P antes del sintetizador acústico, generando la secuencia de katakana que alimenta al modelo de voz. Es adecuado porque supera a pyopenjtalk en CER sobre el corpus jvs (0,924 % frente a 0,933 %) y en KWDLC-test (0,934 % frente a 1,236 %).
-- Lectura de nombres propios y topónimos: en asistentes de dictado o navegación, la desambiguación contextual de heterónimos (69,1 % frente a 59,2 % de acierto en el conjunto de heterónimos) reduce errores que un diccionario estático no puede resolver.
-- Normalización de texto para pipelines de voz en producción: integrado como paso previo a un TTS, con decodificación voraz para minimizar latencia y mantener calidad competitiva en seis de siete métricas.
-- Lectura de textos con cifras y fechas: artículos de noticias o documentos financieros con años, cantidades y símbolos se convierten a katakana pronunciable, cubierto por las frases con dígitos y las generadas por reglas del corpus.
-- Accesibilidad y lectura asistida: generación de furigana fonético o guías de pronunciación para aprendices de japonés y sistemas de lectura de pantalla.
-- Evaluación y auditoría de sistemas G2P: el repositorio de GitHub incluye datos de evaluación y el cuaderno de construcción reproducible, lo que permite replicar la comparación contra pyopenjtalk y auditar la ausencia de fugas entre entrenamiento y test.
-- Procesado por lotes de corpus: al ocupar aproximadamente 0,1 GB el adaptador y ejecutarse sobre un base de 1B, es viable procesar grandes volúmenes de frases en una sola GPU consumer con bfloat16.
+- Síntesis de voz (TTS) en japonés: el modelo genera la lectura en katakana que alimenta el front-end fonético de un sintetizador, sustituyendo o complementando a pyopenjtalk sin depender de un diccionario en tiempo de inferencia.
+- Anotación fonética de corpus: procesamiento por lotes de textos japoneses para producir transcripciones en katakana con lectura de partículas y números, útil en investigación lingüística y en la construcción de datasets de voz.
+- Lectura asistida y accesibilidad: generación de furigana o lectura fonética para lectores con dificultades, o para convertir texto en pronunciación legible por sistemas de lectura en voz alta.
+- Preprocesado de pipelines ASR/TTS: normalización de texto y resolución de homógrafos antes de la síntesis, con la máscara de kana garantizando salidas siempre válidas.
+- Localización y doblaje: obtención de la pronunciación correcta de nombres propios, cifras y fechas para guiones de doblaje o subtitulado fonético.
+- Evaluación comparativa de G2P: uso como referencia en benchmarks de conversión grafema-fonema japonesa, dado que el repositorio incluye código y datos de evaluación reproducibles.
+- Sistemas de diccionario o lectura aumentada: integración en aplicaciones de aprendizaje de japonés que necesitan mostrar la lectura de frases completas con partículas en forma hablada.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card frente a pyopenjtalk (G2P estándar basado en diccionario):
+Resultados publicados en la model card frente a pyopenjtalk (el sistema propuesto requiere segmentación por frases, máscara de kana y beam 4):
 
-| Ítem de evaluación | pyopenjtalk | SLM-JA-G2P v11 | Significación |
+| Elemento de evaluacion | pyopenjtalk | Este sistema | Significacion |
 |---|---|---|---|
-| jvs CER global ↓ | 0,933 % | 0,924 % | No indicada |
-| Joyo ↑ | 96,54 % | 96,96 % | p=2,5e-3 |
-| Joyo Parakeet ed. ↑ | 97,01 % | 97,68 % | p=2,8e-7 |
-| KWDLC-test CER ↓ | 1,236 % | 0,934 % | p=1,8e-6 |
-| Conjunto de heterónimos ↑ | 59,2 % | 69,1 % | p=3,1e-5 |
+| jvs CER global (↓) | 0,933 % | 0,924 % | No indicada |
+| Joyo (↑) | 96,54 % | 96,96 % | p=2,5e-3 |
+| Joyo ed. Parakeet (↑) | 97,01 % | 97,68 % | p=2,8e-7 |
+| KWDLC-test CER (↓) | 1,236 % | 0,934 % | p=1,8e-6 |
+| Conjunto de heteronimos (↑) | 59,2 % | 69,1 % | p=3,1e-5 |
 
-La model card indica que el sistema supera al diccionario en los siete ítems de evaluación del artículo, con victorias estadísticamente significativas en cuatro. Los ítems sexto y séptimo no se detallan en la información proporcionada. No se han publicado en la información disponible resultados de benchmarks generales (MMLU, HumanEval, GSM8K) para este adaptador.
+La model card indica que la decodificación greedy (`num_beams=1`) es más rápida y sigue igualando o superando al diccionario en seis de los siete elementos. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: un modelo de 1B en bfloat16 requiere aproximadamente 2 GB de pesos; con caché KV y overhead de runtime, entre 3 y 5 GB en función de la longitud de secuencia. El adaptador LoRA añade un consumo marginal y puede fusionarse con el base.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM; RTX 3060, RTX 4060, RTX 4070, RTX 4090, A100 y H100 son válidas. Para lotes grandes, A100 o H100.
-- Cabe en GPU consumer: sí, en tarjetas con 6 GB o más; también es viable en CPU para volúmenes moderados, aunque con mayor latencia.
-- Opciones de despliegue: transformers con peft (flujo oficial del ejemplo), vLLM o TGI tras fusionar el adaptador con `merge_and_unload()`, y llama.cpp u Ollama si se convierte el modelo fusionado a GGUF (no documentado en la información disponible).
-- Latencia y throughput: no disponibles en la información proporcionada. La búsqueda por haces con anchura 4 multiplica el coste frente a la decodificación voraz; la model card recomienda `num_beams=1` cuando prima la velocidad.
+- VRAM estimada: el modelo base de 1B en bfloat16 ocupa aproximadamente 2 GB de VRAM; en float32, unos 4 GB. El adaptador LoRA añade una cantidad marginal (repositorio de 0,1 GB).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para bfloat16; una RTX 3060, RTX 4060 o superior es suficiente. Para lotes grandes o mayor throughput, A100 o H100 no son necesarias pero aceleran el procesamiento por lotes.
+- Cabe en GPU de consumo: sí, en la mayoría de GPU consumer modernas (RTX 3060 12 GB, RTX 4060, RTX 4090, etc.).
+- Opciones de despliegue: transformers + peft (configuración de referencia de la model card), con `merge_and_unload()` para fusionar el adaptador. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la información disponible; al ser un adaptador PEFT sobre un modelo de 1B, es viable servirlo con transformers o TGI tras fusionar los pesos.
+- Latencia y throughput: no disponibles. La model card señala que la decodificación greedy es más rápida que beam 4, pero no aporta cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| SLM-JA-G2P v11 | LoRA sobre SLM 1B | ~1B (base) | No disponible | G2P japonés neuronal con decodificación restringida | MIT | Hugging Face (adaptador) |
-| pyopenjtalk | Sistema basado en diccionario y reglas | No aplica | No aplica | G2P japonés determinista | Licencia de Open JTalk (verificar) | Open source, ampliamente desplegado |
-| sarashina2.2-1b-instruct-v0.1 | Transformer decoder-only instruct | ~1B | No disponible | Modelo general japonés | MIT | Hugging Face |
+| Modelo | Parametros | Enfoque | Contexto | Rendimiento G2P | Licencia |
+|---|---|---|---|---|---|
+| SLM-JA-G2P v11 (este) | 1B (base) + LoRA | SLM con decodificación determinista | No disponible | Supera a pyopenjtalk en 7/7 elementos; 4 con significación | MIT |
+| pyopenjtalk | Basado en diccionario | G2P por diccionario | No aplica | Referencia estándar; peor en heterónimos (59,2 %) | BSD (Open JTalk) |
+| Sarashina2.2-1B-Instruct | 1B | LLM japonés generalista | No disponible | No especializado en G2P | MIT |
 
-La comparación con otros modelos neuronales de G2P en japonés no está disponible en la información proporcionada. Frente a pyopenjtalk, la diferencia clave es que el modelo neuronal no consulta diccionario y resuelve ambigüedades por contexto, mientras que el sistema de diccionario es más ligero en cómputo y determinista por construcción.
+No se dispone de datos de otros adaptadores G2P basados en modelos de lenguaje en la información proporcionada para ampliar la comparativa.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: el adaptador está entrenado exclusivamente para G2P en japonés; su uso como modelo conversacional general degrada las capacidades del base.
-- Dependencia de la configuración de decodificación: las cifras del artículo requieren segmentación por frases, máscara de katakana y búsqueda por haces de anchura 4. Otras configuraciones pueden dar resultados distintos.
-- Sesgos: al entrenarse con Wikipedia, Aozora Bunko, KWDLC y otros corpus escritos, puede reflejar la distribución de esos dominios y fallar en registros coloquiales, dialectos o transcripciones fonéticas no estándar.
-- Riesgo de alucinación: al ser un modelo generativo, puede producir lecturas plausibles pero incorrectas en kanji raros, nombres extranjeros o neologismos; la máscara de katakana evita caracteres inválidos, no errores de lectura.
-- Limitación de idioma: solo japonés; no hay soporte multilingüe.
-- Restricciones de licencia: adaptador y base son MIT, lo que permite uso comercial; sin embargo, el corpus de entrenamiento no se redistribuye por restricciones de las fuentes originales, por lo que la reproducibilidad depende de reconstruirlo con el cuaderno del repositorio.
-- Madurez: repositorio con 10 descargas y 0 likes en el momento de la consulta, creado en octubre de 2026; ecosistema de validación externa limitado.
-- Contexto: la longitud de contexto no se detalla en la información disponible; entradas muy largas deben segmentarse, como hace el propio ejemplo de uso.
+- Especialización estrecha: el adaptador está entrenado únicamente para G2P/lectura en japonés; su uso como modelo conversacional general no está validado y probablemente degrade las capacidades del modelo base.
+- Dependencia de la configuración de inferencia: los resultados del artículo requieren segmentación por frases, máscara de kana y beam 4; otras configuraciones pueden dar resultados distintos.
+- Solo japonés: no soporta otros idiomas.
+- Riesgo de error en heterónimos y nombres propios: aunque mejora a pyopenjtalk, la precisión en el conjunto de heterónimos es del 69,1 %, por lo que sigue habiendo un 30,9 % de errores en ese subconjunto.
+- Riesgo de alucinación: como modelo generativo, puede producir lecturas plausibles pero incorrectas en palabras poco frecuentes o neologismos; la máscara de kana evita salidas no válidas, pero no errores de lectura.
+- Corpus de entrenamiento no redistribuido: la reproducibilidad depende del cuaderno del repositorio de GitHub y de las fuentes originales, algunas con restricciones de uso.
+- Licencia: el adaptador y el modelo base son MIT, lo que permite uso comercial; deben revisarse las licencias de los datos de entrenamiento originales si se redistribuye el corpus.
+- Sin datos publicados de latencia, throughput ni contexto máximo; conviene validar el rendimiento en producción antes de desplegar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/t2-fujii/slm-ja-g2p-v11-lora
 - Modelo base: https://huggingface.co/sbintuitions/sarashina2.2-1b-instruct-v0.1
-- Código y datos de evaluación: https://github.com/tmfi-analytics/slm-ja-g2p
-- Artículo: arXiv link pendiente de publicación (ID TBA) según la model card; no disponible en la información proporcionada.
+- Repositorio de código y datos de evaluación: https://github.com/tmfi-analytics/slm-ja-g2p
+- Artículo (arXiv, ID pendiente de asignación): no disponible

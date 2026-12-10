@@ -2,90 +2,105 @@
 
 ## Resumen
 
-`delavalom/embeddinggemma-2-coreml` es una conversión no oficial a Core ML del modelo de embeddings multimodal `google/embeddinggemma-2` de Google DeepMind, publicada por el usuario delavalom en Hugging Face. El modelo original genera embeddings de texto e imágenes en un espacio compartido de 768 dimensiones, y esta conversión lo adapta para ejecutarse de forma eficiente en el Apple Neural Engine de dispositivos iOS y macOS, resolviendo el problema de desplegar embeddings multimodales de alta calidad en apps nativas de Apple sin depender de servidores.
+EmbeddingGemma 2 para Core ML es una conversión no oficial del modelo de embeddings `google/embeddinggemma-2` de Google DeepMind, empaquetada como modelos multifunción de Core ML capaces de ejecutarse sobre la Apple Neural Engine. El modelo original proyecta texto e imágenes a un mismo espacio vectorial compartido de 768 dimensiones, lo que permite búsqueda cruzada entre modalidades (por ejemplo, encontrar fotos escribiendo palabras). Esta conversión, realizada por el usuario delavalom, mantiene únicamente las modalidades de texto e imagen; audio y vídeo no están convertidos.
 
-La relevancia de esta ficha radica en que permite búsqueda semántica, clasificación y clustering multimodal completamente en el dispositivo, con cuantización int8/int4 que reduce el tamaño a unos 343-353 MB descargables. La conversión incluye un paquete Swift de apoyo con tokenizador, preprocesado de imágenes e índice vectorial en disco, lo que facilita la integración en aplicaciones de búsqueda local y RAG on-device. Se trata de una conversión verificada contra el modelo PyTorch original, aunque los vectores resultantes son cercanos pero no idénticos.
+El interés práctico del repositorio reside en que traslada un modelo de embeddings de alto rendimiento al entorno on-device de Apple, con un tamaño de descarga de entre 343 MB y 353 MB según el presupuesto de tokens de imagen, y con tiempos de inferencia de decenas de milisegundos por imagen en hardware móvil. La conversión se distribuye en dos variantes (`b70/` y `b280/`) que difieren en el número de tokens de imagen procesados, y cada una contiene las cuatro funciones de texto más las cinco funciones de imagen de su presupuesto.
+
+La relevancia actual es doble: por un lado, permite construir aplicaciones de búsqueda semántica y recuperación multimodal completamente locales en iOS 18+ y macOS 15+, sin llamadas a servidores; por otro, demuestra un pipeline de compresión agresiva (int8 por canal en convoluciones, int4 por bloque en la tabla de embeddings) que conserva aproximadamente el 96 % de coincidencia en el top-10 respecto al modelo original a tamaño completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de embeddings multimodal (texto e imagen) con espacio compartido de 768 dimensiones; detalles de la arquitectura base no disponibles en la información proporcionada |
+| Arquitectura | Transformer de embeddings multimodales (texto e imagen) convertido a Core ML; modelo base `google/embeddinggemma-2` |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | Hasta 128 tokens en la conversión Core ML (funciones de 16, 32, 64 y 128 tokens); el modelo upstream permite hasta 8K tokens |
-| Tipos de cuantizacion | int8 por canal (pesos convolucionales), int4 por bloque de 32 (tabla de embeddings), FP16 para tablas y normalizaciones; variante `int8_table4` |
+| Parametros activos | no disponible |
+| Longitud de contexto | Texto: 16, 32, 64 o 128 tokens según función (`embed_text_16/_32/_64/_128`). Imagen: 60-70 tokens (presupuesto 70) o 256-280 tokens (presupuesto 280) |
+| Tipos de cuantizacion | Variante `int8_table4`: pesos de convolución int8 por canal, tabla de embeddings int4 por bloque de 32, tablas y normalizaciones en FP16 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (con Gemma Prohibited Use Policy del modelo upstream aplicable) |
-| Formato de pesos | Core ML `.mlpackage`, distribuido como archivo Apple Archive LZFSE (`.aar`); tokenizer en `tokenizer.json` sin modificar |
+| Licencia | Apache 2.0 (pesos derivados de `google/embeddinggemma-2`, con paso de la Gemma Prohibited Use Policy) |
+| Formato de pesos | Core ML `.mlpackage` empaquetado en archivos `.aar` (Apple Archive con LZFSE); tokenizer en JSON |
+| Dimension de embedding | 768 (float32, L2-normalizado) |
+| Modalidades | Texto e imagen (audio y vídeo no convertidos) |
+| Compatibilidad | iOS 18+ y macOS 15+; ejecución en `.cpuAndNeuralEngine` |
+| Tamano de descarga | 343,2 MB (presupuesto 70) / 352,9 MB (presupuesto 280); descomprimido 435,0 / 454,9 MB |
+| Repositorio | 1,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `google/embeddinggemma-2` es un modelo de embeddings multimodal que proyecta texto e imágenes a un mismo espacio vectorial de 768 dimensiones, lo que permite búsqueda cruzada texto-imagen y texto-texto con una única métrica de similitud. Esta conversión re-implementa los pesos originales en PyTorch, los convierte a Core ML, los casta a FP16 y los comprime con int8 por canal en convoluciones e int4 por bloque (tamaño 32) en la tabla de embeddings, manteniendo tablas y normalizaciones en FP16.
+El modelo subyacente es `google/embeddinggemma-2`, un modelo de embeddings de Google DeepMind que comparte un único espacio vectorial de 768 dimensiones para texto e imagen. La conversión reimplementa los pesos originales en PyTorch, los convierte a Core ML, los castea a FP16 y los comprime mediante cuantización int8 por canal en las convoluciones y una tabla de embeddings int4 por bloques de 32 elementos. Cada etapa del proceso fue verificada contra el modelo PyTorch original, según indica el autor.
 
-El paquete Core ML se divide en dos variantes según el presupuesto de tokens de imagen: `b70` (60-70 tokens de imagen) y `b280` (256-280 tokens de imagen), cada una con cinco funciones de imagen según relación de aspecto (tall, portrait, square, landscape, wide) y cuatro funciones de texto compartidas. Cada función tiene formas fijas y devuelve un embedding float32 de `[1, 768]` L2-normalizado. No hay información disponible sobre el proceso de entrenamiento del modelo base (tokens de entrenamiento, composición del dataset, RLHF/DPO), que debe consultarse en la model card de Google.
+El paquete Core ML se organiza en funciones de formas fijas: cuatro funciones de texto con longitudes de 16, 32, 64 y 128 tokens, y cinco funciones de imagen por presupuesto (orientaciones tall, portrait, square, landscape y wide). La variante `b70` procesa entre 60 y 70 tokens de imagen, mientras que `b280` procesa entre 256 y 280. Ambas variantes se obtuvieron dividiendo un único paquete de 14 funciones, y cada función produce exactamente los mismos bytes de salida que el paquete original. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de embeddings de texto con longitudes fijas de 16, 32, 64 y 128 tokens mediante funciones separadas con formas estáticas
-- Generación de embeddings de imagen en cinco relaciones de aspecto distintas, con dos presupuestos de calidad (70 y 280 tokens de imagen)
-- Embeddings multimodales en un espacio compartido de 768 dimensiones: similitud texto-texto, imagen-imagen y texto-imagen
-- Truncamiento Matryoshka: los vectores de 768 dimensiones pueden reducirse a 512, 256 o 128 dimensiones re-normalizando (el paquete Swift usa 256 por defecto)
-- Ejecución optimizada en Apple Neural Engine (compilado para `.cpuAndNeuralEngine`), además de CPU
-- Preprocesado de imágenes documentado: redimensionado directo al bucket (sin recorte ni padding), sRGB de 8 bits, remuestreo bicúbico antialiased y escala 1/255 sin normalización de media/desviación
-- Plantillas de prompt del modelo upstream: `task: search result | query: ` para consultas, `title: none | text: ` para documentos, además de variantes para clasificación y clustering
-- Paquete Swift con descarga, verificación SHA-256, tokenizador, preprocesado e índice vectorial en disco
+- Generación de embeddings de texto con ventanas fijas de 16, 32, 64 o 128 tokens, con salida float32 de 768 dimensiones L2-normalizada.
+- Generación de embeddings de imagen en cinco relaciones de aspecto, con dos presupuestos de tokens (70 y 280).
+- Espacio vectorial compartido entre texto e imagen, lo que habilita búsqueda cruzada entre modalidades.
+- Similitud semántica de frases (sentence-similarity) y recuperación de información.
+- Soporte de embeddings Matryoshka, según las etiquetas del repositorio, lo que permite truncar la dimensión del vector.
+- Ejecución on-device en Apple Neural Engine, CPU y GPU mediante Core ML.
+- Integración con un paquete Swift que incluye descarga, verificación, tokenizer, preprocesado de imagen e índice vectorial en disco.
+- No soporta tool calling, agentes, audio ni vídeo.
 
 ## Casos de uso
 
-- Búsqueda semántica local en apps iOS y macOS: el modelo genera embeddings en el dispositivo y el índice vectorial en disco del paquete Swift permite buscar en documentos o notas sin conexión ni servidor
-- Búsqueda multimodal texto-imagen: al compartir espacio de 768 dimensiones, una consulta en texto puede recuperar imágenes relevantes de la biblioteca del usuario, útil para gestores de fotos privados
-- Clasificación on-device: usando el prompt `task: classification | query: `, se pueden clasificar textos o imágenes por similitud con ejemplos etiquetados, sin enviar datos a la nube
-- Clustering de contenido: agrupación de notas, capturas o documentos por similitud semántica usando la plantilla `task: clustering | query: `
-- Deduplicación y detección de contenido similar: comparación de embeddings de imágenes con presupuesto de 280 tokens para mayor precisión en apps de galería
-- RAG en el dispositivo: embeddings de documentos locales combinados con un LLM local para recuperación aumentada sin exponer datos privados, aprovechando el tamaño reducido (343-353 MB)
-- Apps con restricciones de tamaño: el presupuesto de 70 tokens (343,2 MB) cabe en el límite de descarga bajo demanda de 360 MB de App Store, ideal para features opcionales
+- Búsqueda de fotos por descripción textual en el carrete del iPhone: el usuario escribe una frase y la app calcula el embedding de texto con `embed_text_64` y lo compara contra los embeddings de imagen precalculados con `embed_image_70_*`, todo localmente con latencia de decenas de milisegundos por imagen.
+- Indexación semántica de documentos en macOS: una aplicación de notas puede generar embeddings de fragmentos de hasta 128 tokens y almacenarlos en el índice vectorial en disco que proporciona el paquete Swift, permitiendo búsqueda por significado sin conexión.
+- Clasificación y agrupación de imágenes en galerías: los embeddings de imagen permiten clustering por similitud visual y etiquetado automático de colecciones fotográficas en el dispositivo.
+- Filtrado de contenido y moderación local: comparar embeddings de texto entrante contra un conjunto de referencia de contenido no deseado, manteniendo los datos del usuario en el dispositivo.
+- Recomendación de contenido dentro de apps: calcular similitud entre el historial de lectura o visualización del usuario y nuevos elementos mediante embeddings de texto, sin enviar datos a servidores.
+- Deduplicación de imágenes y detección de near-duplicates: comparar embeddings de imagen con el presupuesto `b280` para mayor fidelidad en la recuperación de imágenes casi idénticas.
+- Asistentes de accesibilidad: describir o buscar imágenes mediante consultas de texto para usuarios con discapacidad visual, aprovechando la inferencia local y la ausencia de dependencia de red.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una sección de precisión contra el modelo original ("Accuracy against the original model") cuyos valores numéricos no están incluidos en la información proporcionada; se indica que los vectores son "cercanos pero no idénticos" a los del modelo PyTorch original y que las cifras de precisión se miden a 768 dimensiones.
+| Metrica | Valor | Contexto |
+|---|---|---|
+| Coincidencia top-10 con el modelo completo | 96 % | Sobre 200 textos y 200 imágenes |
+| Tiempo de lectura por foto | 64 ms | Mediana de 1.000 fotos reales en iPhone 13 Pro Max |
+| Tamano de descarga (presupuesto 70) | 343,2 MB | Archivo `.aar` comprimido |
+| Tamano de descarga (presupuesto 280) | 352,9 MB | Archivo `.aar` comprimido |
+| Umbral de compuerta s4 | 360 MB | Para la variante de mayor presupuesto |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, MTEB) en la información disponible.
 
 ## Requisitos de hardware
 
-- Requisito de sistema: iOS 18 o superior, o macOS 15 o superior (el modelo usa operadores `ios18` de Core ML)
-- Dispositivos objetivo: Apple Neural Engine (compilado para `.cpuAndNeuralEngine`); también ejecutable en CPU
-- Espacio en disco: 343,2 MB (budget 70) o 352,9 MB (budget 280) descargados; 435,0 / 454,9 MB descomprimidos; el paquete Core ML solo ocupa 402,8 / 422,8 MB
-- No requiere GPU dedicada ni VRAM: está diseñado para hardware Apple integrado (iPhone, iPad y Mac con Neural Engine)
-- Despliegue: integración nativa mediante el paquete Swift [`EmbeddingGemma`](https://github.com/Delavalom/embeddinggemma-coreml), que gestiona descarga, verificación, tokenización, preprocesado e índice vectorial; no aplica vLLM, llama.cpp, Ollama ni TGI al ser un formato Core ML
-- Latencia y throughput estimados: no disponible
+- Ejecución en Apple Neural Engine mediante Core ML; también compatible con CPU y GPU a través del framework, aunque el paquete está construido para `.cpuAndNeuralEngine`.
+- Dispositivos compatibles: iPhone y iPad con iOS 18 o superior, y Mac con macOS 15 o superior.
+- VRAM estimada: no disponible; el modelo está pensado para memoria unificada de dispositivos Apple, con un paquete descomprimido de 402,8 MB (presupuesto 70) o 422,8 MB (presupuesto 280).
+- Cabe en cualquier dispositivo Apple que soporte iOS 18 o macOS 15, incluidos modelos de gama media; no requiere GPU dedicada.
+- Despliegue mediante el paquete Swift `EmbeddingGemma` (descarga, verificación, tokenizer, preprocesado e índice vectorial) o directamente con Core ML.
+- Latencia medida: 64 ms por imagen en iPhone 13 Pro Max. Throughput de texto no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Modalidades | Dimensiones | Cuantizacion | Plataforma objetivo | Licencia |
+| Modelo | Parametros | Contexto | Modalidades | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| delavalom/embeddinggemma-2-coreml | Texto e imagen | 768 (Matryoshka a 512/256/128) | int8/int4 (FP16 en tablas y norms) | iOS 18+ / macOS 15+ (Neural Engine) | Apache 2.0 |
-| google/embeddinggemma-2 (original) | Texto e imagen | 768 (Matryoshka) | FP (safetensors, sin cuantizar) | Servidores / PyTorch | Apache 2.0 (Gemma Prohibited Use Policy) |
-| Alternativas Core ML de embeddings multimodal | no disponible | no disponible | no disponible | no disponible | no disponible |
+| EmbeddingGemma 2 Core ML (este repo) | no disponible | 128 tokens texto; 70/280 tokens imagen | Texto e imagen | Apache 2.0 | Core ML, on-device Apple |
+| google/embeddinggemma-2 (original) | no disponible | no disponible | Texto e imagen | Apache 2.0 | PyTorch, servidor o GPU |
+| Otros modelos de embeddings on-device para Apple | no disponible | no disponible | no disponible | no disponible | Core ML |
 
-No se conocen otras conversiones Core ML directamente comparables de modelos de embeddings multimodal con espacio compartido texto-imagen en la información disponible; la comparación más relevante es con el modelo base original, del que esta conversión difiere en formato, cuantización y plataforma de ejecución.
+No se dispone de información suficiente para comparar rendimiento numérico con alternativas concretas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Se trata de una conversión no oficial: no está creada ni respaldada por Google; los vectores generados son cercanos pero no idénticos a los del modelo original, lo que puede afectar a índices construidos con el modelo upstream
-- La longitud de texto está limitada a 128 tokens en esta conversión (el upstream permite 8K), lo que restringe documentos largos; entradas más largas se truncan conservando `<bos>` y `<eos>`
-- Audio y video no están convertidos: solo texto e imágenes
-- Solo se puede usar un presupuesto de imagen por dispositivo (70 o 280 tokens), lo que obliga a elegir entre tamaño y precisión en tiempo de empaquetado
-- Las imágenes se redimensionan directamente al tamaño del bucket sin recorte ni padding, lo que puede distorsionar imágenes con relaciones de aspecto extremas
-- Aunque la licencia es Apache 2.0, la Gemma Prohibited Use Policy del modelo upstream se transmite y aplica a esta conversión; hay que revisarla antes de desplegar en producción
-- La model card upstream indica que los desarrolladores son responsables de salvaguardas a nivel de aplicación (filtrado de recuperación, pruebas de equidad) según su caso de uso
-- Sesgos, riesgo de alucinación y rendimiento por idioma: no disponible en la información proporcionada; consultar la model card de Google
-- Modelo con muy poca tracción comunitaria (11 descargas y 2 likes en el momento de la ficha), por lo que el soporte y la detección de errores dependen prácticamente del autor
+- Conversión no oficial: no está hecha ni respaldada por Google; Gemma es una marca de Google LLC.
+- Los vectores generados son cercanos a los del modelo original pero no idénticos, debido a la cuantización y al casteo a FP16.
+- Solo texto e imagen; audio y vídeo no están soportados.
+- Longitudes de contexto fijas y cortas (16 a 128 tokens para texto), lo que limita el tamaño de los fragmentos indexables.
+- Sujeto a la Gemma Prohibited Use Policy del modelo original, que se hereda en esta conversión.
+- El autor recomienda salvaguardas a nivel de aplicación (filtrado de recuperación, pruebas de equidad) según el caso de uso.
+- Riesgo de sesgos y alucinaciones heredado del modelo base; no disponible información específica sobre sesgos conocidos.
+- Idiomas soportados no declarados en la información disponible.
+- Requiere iOS 18+ o macOS 15+, lo que excluye versiones anteriores del sistema operativo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/delavalom/embeddinggemma-2-coreml
+- Repositorio Hugging Face: https://huggingface.co/delavalom/embeddinggemma-2-coreml
 - Modelo base: https://huggingface.co/google/embeddinggemma-2
-- Paquete Swift (GitHub): https://github.com/Delavalom/embeddinggemma-coreml
-- Gemma 4 license (Google): https://ai.google.dev/gemma/docs/gemma_4_license
-- Gemma Prohibited Use Policy: https://ai.google.dev/gemma/prohibited_use_policy
-- Model card de Google (usos previstos y limitaciones): https://huggingface.co/google/embeddinggemma-2
+- Paquete Swift y código de conversión: https://github.com/Delavalom/embeddinggemma-coreml
+- Fuentes de las métricas: https://github.com/Delavalom/embeddinggemma-coreml/blob/main/brand/NUMBERS.md
+- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Política de uso prohibido de Gemma: https://ai.google.dev/gemma/prohibited_use_policy

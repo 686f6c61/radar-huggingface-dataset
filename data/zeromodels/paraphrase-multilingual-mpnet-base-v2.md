@@ -2,114 +2,102 @@
 
 ## Resumen
 
-zeromodels/paraphrase-multilingual-mpnet-base-v2 es una conversión a Keras 3 del checkpoint sentence-transformers/paraphrase-multilingual-mpnet-base-v2, publicada por el proyecto ZeroModels. No se trata de un modelo nuevo ni de un reentrenamiento: es una reimplementación de los pesos en formato Keras 3 que preserva exactamente la receta de embedding del original (backbone XLM-R, pooling de media, vectores de 768 dimensiones sin normalización L2 y similitud coseno como función de scoring).
+`zeromodels/paraphrase-multilingual-mpnet-base-v2` es una conversión a Keras 3 del checkpoint `sentence-transformers/paraphrase-multilingual-mpnet-base-v2`, publicada por el proyecto ZeroModels. No se trata de un modelo nuevo ni de un reentrenamiento: es una reimplementación de los pesos originales en formato Keras (`model.weights.h5`) para permitir la ejecución de sentence embeddings dentro del ecosistema Keras 3, con backend Torch verificado. El modelo codifica texto en vectores densos de 768 dimensiones usando un backbone XLM-RoBERTa con pooling de media.
 
-El problema que resuelve es de infraestructura más que de modelado: permite ejecutar un encoder de similitud semántica multilingüe dentro del ecosistema Keras 3 (con backend Torch, TensorFlow o JAX) sin depender de PyTorch ni de la librería sentence-transformers. Para equipos que ya tienen pipelines en Keras o que necesitan exportar a otros runtimes, esto simplifica la integración. La contrapartida es que la paridad numérica solo se ha verificado sobre el backend Torch.
+La relevancia de esta ficha radica en que el checkpoint subyacente es uno de los modelos de similitud semántica multilingüe más utilizados en recuperación de información y búsqueda semántica, y esta conversión facilita su integración en stacks basados en Keras sin depender de PyTorch directamente. La conversión mantiene la receta de embeddings del original: pooling de media, sin proyección densa, sin normalización L2 y puntuación por similitud coseno, con una longitud máxima de entrada de 128 tokens.
 
-El modelo original es un encoder multilingüe basado en XLM-R que genera embeddings de frase utilizables para búsqueda semántica, agrupamiento y detección de paráfrasis en más de 50 idiomas. Su ventana de entrada está limitada a 128 tokens, lo que lo sitúa en el segmento de similitud de frases cortas y párrafos breves, no de documentos largos. La licencia es Apache 2.0 y el repositorio contiene únicamente pesos Keras (model.weights.h5), tokenizador y configuración, con un tamao total de 1,1 GB.
+El repositorio tiene un tamaño de 1,1 GB, 20 descargas y ninguna interacción social en el momento de la consulta. La licencia declarada es Apache 2.0, heredada del checkpoint fuente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder XLM-RoBERTa (backbone `xlm-roberta`) |
-| Parametros totales | no disponible (el backbone es un XLM-R de tamano base; la ficha no declara el recuento exacto) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | 128 tokens (truncado preservado del checkpoint original) |
-| Tipos de cuantizacion | no disponible (el repositorio solo distribuye pesos Keras en precision original) |
-| Idiomas soportados | multilingue; la lista concreta de idiomas no esta detallada en la informacion proporcionada |
+| Arquitectura | Transformer encoder XLM-RoBERTa (backbone de sentence-transformers) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 128 tokens (longitud máxima de entrada) |
+| Tipos de cuantizacion | no disponible (pesos en `model.weights.h5`, sin variantes GGUF/ONNX publicadas) |
+| Idiomas soportados | multilingüe (heredado del checkpoint fuente; lista concreta no disponible) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | HDF5 de Keras 3 (`model.weights.h5`), acompanado de `tokenizer.json` y `zm_config.json` |
+| Formato de pesos | Keras HDF5 (`model.weights.h5`), `zm_config.json`, `tokenizer.json` |
 | Dimension de embedding | 768 |
 | Pooling | media (mean) |
-| Proyeccion densa | ninguna |
-| Normalizacion L2 | no (opcional mediante `normalize=True` en `model.encode`) |
+| Normalizacion L2 | no |
 | Funcion de scoring | similitud coseno |
-| Tamano del repositorio | 1,1 GB |
-| Pipeline declarado | sentence-similarity |
-| Revision del checkpoint original | `4328cf26390c98c5e3c738b4460a05b95f4911f5` |
+| Proyeccion densa | ninguna |
+| Backend verificado | Keras 3 con backend Torch |
+| Revision fuente fijada | `4328cf26390c98c5e3c738b4460a05b95f4911f5` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un encoder transformer XLM-RoBERTa, el mismo backbone del checkpoint original. Sobre la salida del encoder se aplica un pooling de media sobre las representaciones de los tokens, sin capa densa de proyección posterior: el vector resultante es directamente el embedding de 768 dimensiones. No hay normalización L2 en la receta original, de modo que la comparación entre vectores debe hacerse con similitud coseno, que es invariante a la magnitud.
+La arquitectura es un encoder transformer XLM-RoBERTa que produce representaciones contextuales de tokens; sobre estas se aplica pooling de media para obtener un único vector de 768 dimensiones por texto. No hay capa densa de proyección ni normalización L2 en la salida, por lo que la similitud entre embeddings debe calcularse con producto escalar normalizado (coseno), tal como expone el método `model.similarity()`. La longitud máxima de entrada está fijada en 128 tokens, coherente con el checkpoint fuente.
 
-Esta publicación no introduce ningún entrenamiento nuevo. Según la propia model card, la conversión "preserva la receta de embedding del modelo fuente; no introduce una nueva ejecución de entrenamiento". Por tanto, no hay datos sobre número de tokens de entrenamiento, composición del dataset ni etapas de RLHF o DPO en la información proporcionada; esos detalles corresponden al checkpoint original de sentence-transformers y no se reproducen aquí. El proyecto ZeroModels publica 13 variantes convertidas, cada una con su encoder y su receta (MPNet, RoBERTa, BERT, DistilBERT, ALBERT, XLM-R) y con pooling y normalización distintos según el caso.
-
-La innovación técnica relevante es la verificación de paridad numérica frente a Sentence Transformers en la revisión fijada del modelo fuente: diferencia absoluta máxima de embedding de 8,9407e-08, coseno mínimo de 1,00000000 y diferencia absoluta máxima de puntuación de similitud de 1,19209e-07. Esa verificación se realizó sobre el backend Torch; la model card indica explícitamente que no se reclama paridad completa en TensorFlow o JAX.
+Esta publicación no introduce un entrenamiento nuevo: es una conversión de pesos. El autor declara que la conversión preserva la receta de embeddings del modelo original y que la verificación se realizó contra Sentence Transformers en la revisión fijada, con una diferencia absoluta máxima de embeddings de `8.9407e-08`, un coseno mínimo de `1.00000000` y una diferencia absoluta máxima en las puntuaciones de similitud de `1.19209e-07`. La paridad se comprobó en el backend Torch de Keras 3; el autor no reclama paridad completa en TensorFlow ni en JAX. Los detalles de datos de entrenamiento, número de tokens, composición del corpus y si hubo RLHF o DPO corresponden al checkpoint original y no se detallan en la información disponible.
 
 ## Capacidades
 
-- Generación de embeddings de frase de 768 dimensiones para textos cortos, con pooling de media sobre el encoder XLM-R.
-- Similitud semántica y detección de paráfrasis mediante similitud coseno entre vectores.
-- Cálculo de similitud multilingüe, lo que permite comparar frases en idiomas distintos dentro del mismo espacio vectorial.
-- Recuperación semántica (retrieval) por similitud coseno sobre colecciones indexadas de embeddings.
-- Agrupamiento (clustering) y deduplicación semántica de frases o registros cortos.
-- Normalización opcional de vectores mediante `normalize=True` en `model.encode`, con la advertencia de que altera la receta original y puede modificar las puntuaciones de recuperación.
-- No dispone de generación de texto, razonamiento, código, matemáticas, visión ni audio: es exclusivamente un encoder de representaciones.
-- No dispone de soporte de tool calling, function calling ni comportamiento de agente.
-- No dispone de modo de razonamiento explícito (thinking mode) ni de decodificación especulativa.
+- Generación de embeddings de frases y párrafos en un espacio vectorial de 768 dimensiones.
+- Similitud semántica entre textos mediante coseno, adecuada para detección de paráfrasis y duplicados.
+- Recuperación semántica densa (dense retrieval) en pipelines de búsqueda.
+- Clustering y agrupamiento de documentos por proximidad vectorial.
+- Clasificación de texto por similitud con prototipos o ejemplos etiquetados.
+- Soporte multilingüe heredado del backbone XLM-RoBERTa, lo que permite comparar textos en distintos idiomas en un espacio compartido.
+- No soporta tool calling, function calling, agentes multi-paso ni modo de razonamiento: es un encoder de embeddings, no un modelo generativo.
+- No soporta visión ni audio.
+- Opción de normalización L2 a petición mediante `normalize=True` en `model.encode(...)`, con la advertencia de que altera la receta original y puede modificar las puntuaciones de recuperación.
 
 ## Casos de uso
 
-- Búsqueda semántica multilingüe en catálogos: indexar títulos y descripciones cortas de productos y recuperar los más similares a una consulta, incluso cuando consulta y documento están en idiomas distintos, gracias al espacio vectorial compartido del backbone XLM-R.
-- Deduplicación de registros en bases de datos: calcular embeddings de campos cortos (nombres, direcciones normalizadas, titulares) y agrupar por umbral de similitud coseno para eliminar entradas repetidas con redacción distinta.
-- Detección de paráfrasis y plagio a nivel de frase: comparar pares de oraciones y puntuar su similitud, un uso directamente alineado con la tarea para la que se entrenó el checkpoint original.
-- Enrutado de tickets de soporte: clasificar consultas de usuario hacia el equipo o la categoría correcta comparando el embedding del ticket con embeddings de prototipos por categoría, con coste de inferencia bajo.
-- Filtrado previo en pipelines RAG: descartar pasajes irrelevantes antes de enviarlos a un modelo generativo, reduciendo el consumo de contexto del LLM. Requiere trocear los documentos en fragmentos de 128 tokens o menos.
-- Moderación y clustering de contenido en foros multilingües: agrupar mensajes por temática o detectar mensajes casi idénticos para su revisión.
-- Evaluación automática de traducciones o resúmenes: usar la similitud coseno entre el texto generado y una referencia como métrica auxiliar, con la cautela de que no sustituye a métricas específicas de la tarea.
+- Búsqueda semántica en documentación técnica: indexar fragmentos de manuales y recuperar los más próximos a una consulta en lenguaje natural usando embeddings de 768 dimensiones y similitud coseno, con la ventaja de funcionar en varios idiomas sobre el mismo índice.
+- Detección de duplicados y near-duplicates en corpus multilingües: comparar pares de textos con coseno y fijar un umbral para marcar candidatos a revisión, aprovechando que el modelo no normaliza y permite ajustar el umbral con precisión.
+- Deduplicación de tickets de soporte: agrupar incidencias por similitud semántica para asignarlas a colas o bases de conocimiento existentes, reduciendo el trabajo manual de triaje.
+- Clustering de reseñas o encuestas: generar embeddings de cada respuesta y aplicar k-means o HDBSCAN para descubrir temas recurrentes sin etiquetas previas.
+- Filtrado previo en pipelines RAG: usar el modelo como retriever ligero de primera etapa sobre fragmentos de hasta 128 tokens, antes de un reranker más costoso, para reducir el número de candidatos.
+- Moderación y clasificación por similitud: comparar mensajes entrantes con un conjunto de ejemplos de referencia de cada categoría y asignar la etiqueta de mayor similitud coseno, útil en entornos con recursos limitados.
+- Alineación de catálogos multilingües: emparejar descripciones de productos en distintos idiomas calculando la matriz de similitud entre embeddings y resolviendo con asignación óptima.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas de paridad numérica frente al checkpoint original, que se recogen a continuación y no constituyen una evaluación de calidad de la tarea.
-
-| Metrica de verificacion | Valor |
-|---|---|
-| Diferencia absoluta maxima de embedding | 8,9407e-08 |
-| Coseno minimo de embedding | 1,00000000 |
-| Diferencia absoluta maxima de puntuacion de similitud | 1,19209e-07 |
-| Backend de verificacion | Torch (paridad en TensorFlow/JAX no reclamada) |
+No se han publicado resultados de benchmarks en la información disponible. La única métrica de verificación reportada es la paridad numérica con el checkpoint fuente: diferencia absoluta máxima de embeddings de `8.9407e-08`, coseno mínimo de `1.00000000` y diferencia absoluta máxima de similitud de `1.19209e-07`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 1,1 GB, lo que corresponde a los pesos en precision completa (probablemente fp32) junto con tokenizador y configuración. Como orden de magnitud, en fp32 la huella de pesos ronda 1,1 GB; en fp16 unos 0,55 GB y en int8 unos 0,28 GB, aunque estas conversiones no se distribuyen en el repositorio y deben realizarse por cuenta del usuario.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente para lotes pequenos. Una RTX 3060, RTX 4060 o superior es más que adecuada; no se requiere A100 ni H100 para este tamano de modelo.
-- Cabe en GPU de consumo: sí, con holgura, en prácticamente cualquier GPU dedicada de los últimos anos e incluso en iGPU con suficiente memoria compartida.
-- Ejecución en CPU: viable para cargas de trabajo por lotes o de baja concurrencia, dado el tamano del encoder.
-- Opciones de despliegue: el camino documentado es ZeroModels sobre Keras 3 con `KERAS_BACKEND` configurado antes de importar Keras (probado con Torch). También puede cargarse el checkpoint original con sentence-transformers indicando `hf:sentence-transformers/paraphrase-multilingual-mpnet-base-v2`. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo ni se distribuye en GGUF.
+- VRAM estimada para inferencia: el repositorio ocupa 1,1 GB en disco; en FP32 los pesos del encoder caben holgadamente en GPUs de 8 GB o menos. No se dispone de cifras oficiales de VRAM pico.
+- GPU recomendadas: cualquier GPU con al menos 8 GB para lotes pequeños; A100 o H100 no son necesarias para este tamaño, pero permiten lotes grandes y mayor throughput.
+- Cabe en GPU de consumo: sí, en tarjetas tipo RTX 3060, RTX 4060, RTX 4090 y similares con 8 GB o más.
+- Despliegue: la vía documentada es Keras 3 con backend Torch mediante `ZMSentenceTransformer.from_weights(repo)` y `ZMSentenceTransformerTokenizer.from_weights(repo)`. Para el checkpoint original sin conversión puede usarse `ZMSentenceTransformer.from_weights("hf:sentence-transformers/paraphrase-multilingual-mpnet-base-v2")`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI para este repositorio.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Dimension de embedding | Contexto maximo | Normalizacion | Licencia | Formato de pesos |
+| Modelo | Backbone | Dimension | Contexto | Normalizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| zeromodels/paraphrase-multilingual-mpnet-base-v2 | Conversion Keras 3 de XLM-R | 768 | 128 tokens | no (opcional) | Apache 2.0 | HDF5 de Keras |
-| sentence-transformers/paraphrase-multilingual-mpnet-base-v2 | Modelo original (PyTorch) | 768 | 128 tokens | no | Apache 2.0 | safetensors / pytorch |
-| zeromodels/paraphrase-multilingual-MiniLM-L12-v2 | Conversion Keras 3 de BERT | no disponible en la informacion proporcionada | no disponible | no | Apache 2.0 | HDF5 de Keras |
-| zeromodels/all-MiniLM-L6-v2 | Conversion Keras 3 de BERT, solo ingles | no disponible en la informacion proporcionada | no disponible | si | Apache 2.0 | HDF5 de Keras |
+| zeromodels/paraphrase-multilingual-mpnet-base-v2 | XLM-RoBERTa | 768 | 128 tokens | no | Apache 2.0 | Hugging Face (Keras 3) |
+| sentence-transformers/paraphrase-multilingual-mpnet-base-v2 | XLM-RoBERTa | 768 | 128 tokens | no | Apache 2.0 | Hugging Face (PyTorch) |
+| zeromodels/all-mpnet-base-v2 | MPNet | 768 | no disponible | sí | no disponible | Hugging Face (Keras 3) |
+| zeromodels/paraphrase-multilingual-MiniLM-L12-v2 | BERT | no disponible | no disponible | sí | no disponible | Hugging Face (Keras 3) |
 
-El diferencial de esta ficha frente a las alternativas ZeroModels no es la calidad del modelo, sino la combinacion de backbone multilingue (XLM-R) con una receta sin normalizacion. Frente al checkpoint original, la diferencia es el runtime: Keras 3 en lugar de PyTorch y sentence-transformers. Para comparaciones con alternativas multilingues de otros proveedores, no se dispone de datos de rendimiento en la información proporcionada que permitan una comparación rigurosa.
+La comparación con los otros modelos de la misma familia ZeroModels se basa en la tabla de variantes publicada en la model card; los datos de rendimiento comparativo entre ellos no están disponibles.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información proporcionada. Al derivar de un corpus web multilingue (herencia de XLM-R), es esperable el sesgo típico de ese tipo de datos, pero no hay evaluación publicada en esta ficha.
-- Riesgo de alucinación: no aplica en el sentido generativo, ya que el modelo no produce texto. El riesgo equivalente es la asignación de similitud alta a pares de frases no relacionados, especialmente en dominios muy especializados.
-- Limitación de contexto severa: el truncado a 128 tokens implica que cualquier texto más largo se recorta. Para documentos extensos hay que trocear en fragmentos, lo que degrada la coherencia semántica global.
-- Limitación de idioma: aunque el modelo es multilingue, la lista concreta de idiomas soportados no está detallada en la información disponible, y el rendimiento puede ser desigual entre idiomas de altos recursos y de bajos recursos.
-- Sin normalización L2: si se comparan estos embeddings con vectores normalizados de otro sistema mediante producto escalar, los resultados serán incorrectos. Hay que usar similitud coseno o normalizar explícitamente ambos lados.
-- Cambio de receta: activar `normalize=True` modifica la receta original y puede alterar las puntuaciones de recuperación; la model card lo advierte de forma explícita.
-- Paridad no garantizada fuera de Torch: la verificación numérica se hizo únicamente sobre el backend Torch. En TensorFlow o JAX puede haber diferencias no cuantificadas.
-- Licencia: Apache 2.0, permisiva para uso comercial, siempre que se conserve la atribución correspondiente. Conviene verificar la licencia del checkpoint original en su propia ficha antes de un despliegue en producción.
-- Metadatos del repositorio: cero descargas y cero likes en el momento de la consulta, lo que indica que la conversión no ha sido validada de forma independiente por la comunidad.
-- Cobertura de la búsqueda web: los resultados devueltos por la búsqueda no guardan relación con el modelo (contenido no técnico y no relacionado). No se han podido localizar articulos, papers ni discusiones independientes sobre esta conversión.
+- Es una conversión de pesos, no un modelo reentrenado: cualquier sesgo o limitación del checkpoint original se hereda sin cambios.
+- La ventana de 128 tokens trunca textos largos; para documentos extensos hay que fragmentar antes de codificar.
+- Los embeddings no están normalizados; usar producto escalar directo en lugar de coseno produce puntuaciones no comparables con la receta original.
+- La paridad numérica solo se verificó en el backend Torch de Keras 3; no se reclama paridad en TensorFlow ni en JAX.
+- El tokenizador debe cargarse del mismo repositorio que el modelo para respetar la truncación a 128 tokens.
+- Riesgo de alucinación no aplica en el sentido generativo, pero la similitud coseno puede producir falsos positivos en textos cortos o con vocabulario muy genérico.
+- Licencia Apache 2.0 heredada del checkpoint fuente, según declara el autor; conviene verificar los términos del proyecto ZeroModels para el código de carga.
+- El repositorio presenta muy baja adopción (20 descargas, 0 likes) y fue creado en octubre de 2026, por lo que la validación comunitaria es limitada.
+- No se publican variantes cuantizadas ni formatos alternativos (GGUF, ONNX), lo que limita el despliegue fuera de Keras 3.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/zeromodels/paraphrase-multilingual-mpnet-base-v2
+- Repositorio en Hugging Face: https://huggingface.co/zeromodels/paraphrase-multilingual-mpnet-base-v2
 - Checkpoint original: https://huggingface.co/sentence-transformers/paraphrase-multilingual-mpnet-base-v2
-- Revision fijada del checkpoint original: https://huggingface.co/sentence-transformers/paraphrase-multilingual-mpnet-base-v2/tree/4328cf26390c98c5e3c738b4460a05b95f4911f5
-- Repositorio ZeroModels: https://github.com/IMvision12/ZeroModels
-- Documentacion de Sentence Transformers en ZeroModels: https://imvision12.github.io/ZeroModels/sentence_transformer/
+- Revisión fuente fijada: https://huggingface.co/sentence-transformers/paraphrase-multilingual-mpnet-base-v2/tree/4328cf26390c98c5e3c738b4460a05b95f4911f5
+- Repositorio GitHub de ZeroModels: https://github.com/IMvision12/ZeroModels
+- Documentación de Sentence Transformers en ZeroModels: https://imvision12.github.io/ZeroModels/sentence_transformer/
 - Variante all-mpnet-base-v2: https://huggingface.co/zeromodels/all-mpnet-base-v2
 - Variante multi-qa-mpnet-base-dot-v1: https://huggingface.co/zeromodels/multi-qa-mpnet-base-dot-v1
 - Variante all-distilroberta-v1: https://huggingface.co/zeromodels/all-distilroberta-v1
@@ -122,4 +110,3 @@ El diferencial de esta ficha frente a las alternativas ZeroModels no es la calid
 - Variante paraphrase-MiniLM-L3-v2: https://huggingface.co/zeromodels/paraphrase-MiniLM-L3-v2
 - Variante distiluse-base-multilingual-cased-v1: https://huggingface.co/zeromodels/distiluse-base-multilingual-cased-v1
 - Variante distiluse-base-multilingual-cased-v2: https://huggingface.co/zeromodels/distiluse-base-multilingual-cased-v2
-- Equipo Sentence Transformers: https://huggingface.co/sentence-transformers

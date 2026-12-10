@@ -5,7 +5,7 @@
   "author": "MoonMath-ai",
   "url": "https://huggingface.co/MoonMath-ai/GLM-5.3-Uncensored-FP8",
   "created_at": "2026-10-26T14:25:56.000Z",
-  "updated_at": "2026-10-27T23:32:58.000Z",
+  "updated_at": "2026-12-09T09:03:01.000Z",
   "license": "glm-5.3",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -31,8 +31,8 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 20,
-  "downloads_30d": 1564,
+  "likes": 22,
+  "downloads_30d": 1499,
   "trending_score": 12,
   "parameters": 753329940480,
   "parameters_human": "753.33B",
@@ -77,31 +77,5 @@
       "value": 73.3
     }
   ],
-  "sources": [
-    {
-      "title": "MoonMath-ai/GLM-5.3-Uncensored-FP8 - Hugging Face",
-      "url": "https://huggingface.co/MoonMath-ai/GLM-5.3-Uncensored-FP8",
-      "snippet": "MoonMath Dolly2 is our first in-house abliterated model, built by abliterating GLM-5.3 weights (zai-org/GLM-5.3). The published model family is described in our ..."
-    },
-    {
-      "title": "Dolly 2 Security FP8 Weights Released | MoonMath.ai posted on the ...",
-      "url": "https://www.linkedin.com/posts/moonmath-ai_moonmath-aiglm-53-uncensored-fp8-hugging-activity-7520529953055019009-XvNj",
-      "snippet": "vor 4 Tagen ... We've published the FP8 weights for Dolly 2 Security, our uncensored version of GLM-5.3 for cybersecurity research."
-    },
-    {
-      "title": "Models - Hugging Face",
-      "url": "https://huggingface.co/models?other=glm_moe_dsa",
-      "snippet": "Models · dealignai/GLM-5.3-CYBERSECURITY-FP8 · zai-org/GLM-5.3 · audnai/penclaw-GLM-5.3-abliterated · dealignai/GLM-5.3-UNCENSORED-FP8 · MoonMath-ai/GLM-5.3- ..."
-    },
-    {
-      "title": "Zro: Fast inference. Zero retention. - Product Hunt",
-      "url": "https://www.producthunt.com/products/zro",
-      "snippet": "npm install -g @moonmath-ai/zro zro login zro launch claude --model dolly2-security ... MoonMath-ai/GLM-5.3-Uncensored-FP8 Soon we will release NVFP4 version as ..."
-    },
-    {
-      "title": "Quantized Models for zai-org/GLM-5.3 - Hugging Face",
-      "url": "https://huggingface.co/models?other=base_model:quantized:zai-org/GLM-5.3",
-      "snippet": "Models · MoonMath-ai/GLM-5.3-Uncensored-FP8 · unsloth/GLM-5.3-GGUF · huihui-ai/Huihui-GLM-5.3-abliterated-GGUF · dealignai/GLM-5.3-ABLITERATED-NVFP4 · Tech2wild/GLM- ..."
-    }
-  ]
+  "sources": []
 }

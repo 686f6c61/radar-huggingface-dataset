@@ -5,7 +5,7 @@
   "author": "JackHsieh",
   "url": "https://huggingface.co/JackHsieh/Thoughtless.Qwen3-8B-Base.40M-iid.statML-arxiv.best",
   "created_at": "2026-11-10T12:01:57.000Z",
-  "updated_at": "2026-11-10T12:05:21.000Z",
+  "updated_at": "2026-12-03T09:10:28.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 30,
+  "downloads_30d": 44,
   "trending_score": 0,
   "parameters": 8190735360,
   "parameters_human": "8.19B",
@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "JackHsieh/standard-CPT.Qwen3-8B-Base.40M.statML-arxiv.best",
+  "renamed_at": "2026-12-10T04:00:48.216Z",
   "benchmarks": [],
   "sources": []
 }

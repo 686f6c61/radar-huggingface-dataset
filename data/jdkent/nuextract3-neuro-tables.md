@@ -2,99 +2,110 @@
 
 ## Resumen
 
-`jdkent/nuextract3-neuro-tables` es un ajuste fino del modelo multimodal `numind/NuExtract3` (4.539 millones de parametros) especializado en la extraccion de coordenadas cerebrales a partir de tablas de resultados en articulos de neuroimagen. Desarrollado por el usuario `jdkent` en el ecosistema neurostuff, el modelo resuelve un problema muy concreto: identificar cada coordenada impresa en una tabla, decidir a que analisis estadistico pertenece y reportar el espacio de coordenadas junto con las etiquetas de cada estadistico. Es relevante porque automatiza una fase del pipeline de ingesta de `ns-pond`, sustituyendo la lectura manual de tablas en meta-analisis de neuroimagen.
+table-peak-plucker (NuExtract3) es un ajuste fino del modelo numind/NuExtract3, desarrollado por el autor jdkent y mantenido bajo la organizacion neurostuff, orientado a la extraccion de coordenadas cerebrales desde tablas de resultados en articulos de neuroimagen. El modelo no solo localiza cada coordenada numerica impresa, sino que decide a que analisis estadistico pertenece cada una, informa del espacio de coordenadas y etiqueta cada estadistico. Resuelve un problema muy especifico del pipeline de neuroimagen: la conversion manual de tablas de picos en datos estructurados listos para metaanalisis (por ejemplo, en el ecosistema Neurosynth/NiMARE).
 
-El modelo hereda la arquitectura de NuExtract3, que combina capas transformer con capas Mamba (hibrida), y se distribuye como pesos fusionados (no como adaptador LoRA). El autor advierte de que el ajuste tambien actualiza tensores que un adaptador LoRA no cubriria (`A_log`, `dt_bias`, convoluciones y normalizaciones de las capas Mamba), por lo que cargar solo el adaptador produciria resultados silenciosamente incorrectos.
+Tecnicamente es un modelo multimodal image-text-to-text de la familia Qwen3.5, con 4.539.265.536 parametros totales y pesos en safetensors, distribuido bajo licencia Apache 2.0. Su relevancia actual radica en que forma parte de la etapa `analyses` del flujo de ingestion ns-pond, donde se sirve con vLLM y se somete a reintentos con salida estructurada cuando la respuesta entra en bucle o no se puede parsear.
 
-La version actual (v23) se entrena sobre el dataset privado `neurostuff/table-peak-plucker-nuextract3` y se sirve con vLLM bajo el nombre versionado `nu-v23`. El repositorio tiene 27,3 GB y 68 descargas en el momento de la consulta.
+La version v24, la mas reciente, se centra en la agrupacion: decidir que coordenadas impresas forman un mismo analisis, corrigiendo errores de etiquetado de la v23 y anadiendo ejemplos generados que ensenan decisiones de agrupacion (filas "Cluster N", bloques de columnas, columnas de etiquetas frente a columnas de lobulo o hemisferio).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida transformer + Mamba (heredada de NuExtract3) |
+| Arquitectura | Transformer multimodal (image-text-to-text), familia Qwen3.5, con capas Mamba (tensores `A_log`, `dt_bias`, convoluciones y normas) |
 | Parametros totales | 4.539.265.536 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors sin cuantizar) |
+| Longitud de contexto | no disponible (el entrenamiento usa `--max-tokens 24000`; la fila mas larga observada tiene 15.876 tokens) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (pesos fusionados, no adaptador LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `numind/NuExtract3` (revision `c99dc8f5641b866aa0192b6ea78f84bf9f3535f1`), un modelo image-text-to-text con arquitectura hibrida que combina atencion transformer con capas de estado (Mamba). El ajuste fino se realizo con LoRA mas el entrenamiento directo de los tensores Mamba (2 epocas, learning rate 1e-4, batch global de aproximadamente 33) sobre 3 GPU A100. Los pesos publicados son fusionados (merged weights), no adaptadores.
+El modelo parte de numind/NuExtract3 (revision `c99dc8f5641b866aa0192b6ea78f84bf9f3535f1`), un modelo multimodal de la familia Qwen3.5 que combina atencion con capas de tipo Mamba. Los pesos publicados son pesos fusionados: el ajuste LoRA tambien actualiza 177 tensores sobre los que LoRA no actua (`A_log`, `dt_bias`, convoluciones y normas de las capas Mamba), por lo que cargar solo el adaptador produciria resultados silenciosamente incorrectos.
 
-La version v23 se entrena sobre `neuro-tables` v23 (commit `56f8fd2`), que parte de los datos de v22 con dos cambios: (1) toda fila de tres numeros impresa se conserva como punto, independientemente de su rol (semillas, centros de ROI, picos de otros estudios, indices de voxel, objetivos de estimulacion), delegando la asignacion de roles a un paso posterior; de 4.006 tablas reales releidas, 935 cambiaron, con 2.811 coordenadas anadidas y 360 lecturas erroneas eliminadas; (2) los centros de semilla reciben un analisis propio denominado `Seed: <nombre>`, aunque solo 65 filas imprimen centro. Los pesos corresponden al paso 1.800 de 1.997, elegido sobre la mitad de tuning de neurometabench antes de puntuar la mitad de test. Cada release incluye un `provenance.json` que fija el commit exacto del dataset.
+El entrenamiento se realizo sobre el dataset privado `neurostuff/table-peak-plucker-nuextract3`, con commits concretos registrados en `provenance.json` por release. La v24 se entreno sobre el commit `4c18e9132f24363b9df33b58f6c3c6ef24153bd1` con 6.612 ejemplos que ensenan decisiones de agrupacion (unas 4.000 son "gemelos" generados: la misma tabla cambiando solo el banner o la columna decisiva). Se auditaron las etiquetas de la v23 que ensenaban errores de agrupacion: 148 ejemplos se reagruparon y 3 se descartaron. El entrenamiento uso 3 A100 con la misma receta que la v23, salvo `--max-tokens 24000`. Los pesos publicados corresponden al paso 1.800 de 2.398, elegido sobre la mitad de tuning de neurometabench antes de puntuar la mitad de test.
 
 ## Capacidades
 
-- Extraccion de coordenadas cerebrales impresas en tablas de resultados de neuroimagen.
-- Asignacion de cada coordenada a su analisis estadistico correspondiente (agrupacion).
-- Deteccion del espacio de coordenadas (MNI, Talairach, etc.) y etiquetado de cada estadistico.
-- Comprension de tablas con estructura variable, incluyendo filas de tres numeros con distintos roles.
-- Procesamiento image-text-to-text, lo que permite tratar tablas como imagen ademas de texto.
-- Salida estructurada compatible con gramaticas JSON (usada en el reintento con `structured_outputs` de vLLM).
-- Capacidad conversacional multi-turno (tag `conversational`).
-- No se documentan capacidades de tool calling, agentes ni audio en la informacion disponible.
+- Extraccion de coordenadas cerebrales impresas en tablas de resultados de articulos de neuroimagen.
+- Agrupacion de coordenadas por analisis estadistico (filas "Cluster N", bloques de columnas, columnas de etiquetas).
+- Deteccion e informe del espacio de coordenadas (por ejemplo, MNI u otros).
+- Etiquetado de cada estadistico asociado a las coordenadas.
+- Procesamiento de entradas image-text-to-text (tablas como imagen mas texto).
+- Salida estructurada compatible con `structured_outputs` de vLLM (plantilla como gramatica).
+- Manejo de tablas largas: hasta 15.876 tokens en la fila mas larga del conjunto de entrenamiento.
+- Integracion en pipelines de ingestion mediante la etapa `analyses` de ns-pond.
 
 ## Casos de uso
 
-- Ingesta automatizada en pipelines de meta-analisis de neuroimagen: el modelo actua como etapa `analyses` de `ns-pond`, procesando una peticion por tabla mediante `coordinate_parsing.py` y devolviendo coordenadas agrupadas por analisis.
-- Extraccion de picos de activacion en revisiones sistematicas: permite poblar bases de datos como BrainMap o Neurosynth a partir de tablas de articulos, reduciendo la lectura manual.
-- Normalizacion de espacios de coordenadas: al reportar el espacio (MNI/Talairach), facilita la conversion y armonizacion posterior entre estudios.
-- Control de calidad de tablas publicadas: la deteccion de lecturas erroneas (areas de Brodmann leidas como x, columnas desplazadas, copias en segundo espacio) sirve para auditar tablas antes de su publicacion.
-- Extraccion de centros de semilla en estudios de conectividad: aunque la regla `Seed:` no se aplico correctamente en v23, el modelo separa tablas de semilla por semilla, util para estudios de conectividad funcional.
-- Procesamiento por lotes con vLLM: el modelo se sirve bajo nombre versionado (`nu-v23`) y admite reintentos con decodificacion restringida por gramatica y `repetition_penalty` 1.1, adecuado para ejecuciones de gran volumen.
-- Integracion en herramientas de curacion de datos neurocientificos: el formato de salida estructurado permite encadenar el modelo con validadores y pasos de asignacion de roles.
+- Metaanalisis de neuroimagen: extraer automaticamente las coordenadas de picos de cientos de articulos y convertirlas en tablas estructuradas para NiMARE o Neurosynth, sustituyendo la transcripcion manual.
+- Construccion de bases de datos de coordenadas: alimentar un repositorio (por ejemplo, NeuroStore) con picos etiquetados por analisis, espacio y estadistico, manteniendo la trazabilidad al paper original.
+- Verificacion de tablas en revision sistematica: comprobar que las coordenadas reportadas en un manuscrito coinciden con las de las tablas de resultados citadas.
+- Pipeline de ingestion ns-pond: usar el modelo en la etapa `analyses` con una peticion por tabla, servido con vLLM bajo un nombre versionado (`nu-v24`) y con reintento bajo gramatica y `repetition_penalty` 1.1 cuando la respuesta entra en bucle.
+- Extraccion de coordenadas de estimulacion o ROI: al tratar cada fila de tres numeros como un punto, permite recuperar centros de ROI, objetivos de estimulacion o indices de voxel para un paso posterior de asignacion de roles.
+- Curacion de datasets de entrenamiento: generar anotaciones iniciales de tablas que luego se auditan manualmente, como se hizo con las etiquetas de la v23.
+- Analisis de tablas con estructura compleja: tablas con bloques de columnas encabezados por grupos o sesiones, o con columnas de contraste que inician un nuevo analisis en cada valor.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre la mitad de test de neurometabench (204 articulos, 451 tablas), bajo el prompt de produccion, decodificacion greedy y tolerancia de 2 mm:
+Resultados held-out, cada modelo con el prompt de produccion, decodificacion greedy y tolerancia de 2 mm:
 
-| Modelo | Recall | Agrupacion | Bucles | Tablas de semilla nuevas (exactas) | Tablas de anatomia nuevas (exactas) |
+| Modelo | neurometabench test (204 papers, 451 tablas): recall | grouping | loops | tablas fresh seed: exact | tablas fresh anatomy: exact |
 |---|---|---|---|---|---|
-| v21 | 73,0% | 93,6% | 0 | 24,0% | 100% |
-| v22 | 73,7% | 94,5% | 0 | 87,3% | 100% |
 | v23 | 74,0% | 94,8% | 1 | 86,7% | 100% |
-| v23 con reintento restringido | 74,5% | 94,8% | 0 | no disponible | no disponible |
+| v24 | 73,8% | 96,1% | 1 | 88,0% | 100% |
+| v23 con reintento restringido | 74,5% | 94,8% | 0 | | |
+| v24 con reintento restringido | 73,8% | 96,1% | 0 | | |
 
-En coordenadas extraidas manualmente, v23 empata con v22 (diferencias dentro del ruido). En la mitad de tuning, v23 alcanzo 65,3% de recall frente al 63,4% de v22. El unico bucle detectado se recupera con decodificacion restringida por gramatica y `repetition_penalty` 1.1 (a 1.05 tambien funciona; a 1.2 se pierden puntos).
+En las 179 papers de test sin tabla en los datos de entrenamiento de ninguno de los dos modelos, la v24 obtiene 75,6% de recall y 95,9% de agrupacion, frente al 75,2% y 94,4% de la v23.
+
+Evaluacion adicional sobre 200 tablas de produccion elegidas por errores de agrupacion (40 por forma de tabla, respuesta juzgada a ciegas):
+
+| Forma de tabla | v23 agrupa bien | v24 agrupa bien |
+|---|---|---|
+| Filas "Cluster N" | 34 | 37 |
+| Columna de etiquetas | 33 | 36 |
+| Bloques de columnas encabezados por grupos | 28 | 31 |
+| Bloques bajo sub-encabezados identicos | 28 | 29 |
+| Columnas o bloques izquierda/derecha | 28 | 34 |
+| Total | 151 | 167 |
+
+El recall en esas tablas es similar: 94,8% para la v24 y 94,7% para la v23; la v24 corrige 19 y rompe 3.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 4.539 millones de parametros, en FP16 requiere aproximadamente 9 GB de pesos mas overhead de activaciones y cache KV; en cuantizacion de 8 bits, alrededor de 5 GB; en 4 bits, alrededor de 3 GB (estimaciones teoricas, no publicadas por el autor).
-- GPU recomendadas: el autor entreno sobre 3 A100; para inferencia en produccion se usa vLLM, por lo que se recomiendan A100, H100 o L40S.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) en FP16 o cuantizado; en GPUs de 8-12 GB requeriria cuantizacion agresiva.
-- Opciones de despliegue: vLLM (usado en produccion por ns-pond, con `structured_outputs` para gramaticas); compatible con transformers (`AutoModelForCausalLM.from_pretrained`); no se documenta soporte de llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible con precision; con 4.539 millones de parametros, en FP16 rondaria los 9 GB solo de pesos, mas el coste de cache KV y del procesamiento de imagenes.
+- GPU recomendadas: el autor entreno con 3 A100; para servicio en produccion se usa vLLM, lo que sugiere GPUs de datacenter (A100, H100) o equivalentes.
+- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) en cuantizaciones de 8 bits o menores, aunque no hay datos publicados al respecto.
+- Opciones de despliegue: vLLM (usado en produccion por ns-pond, con `structured_outputs` y `repetition_penalty`); otros motores no documentados.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| table-peak-plucker-nuextract3 (v23) | 4.539 M | no disponible | Extraccion de coordenadas en tablas de neuroimagen | apache-2.0 | Hugging Face |
+| table-peak-plucker (NuExtract3) v24 | 4.539 millones | no disponible | Extraccion de coordenadas en tablas de neuroimagen | Apache 2.0 | Hugging Face (neurostuff) |
+| numind/NuExtract3 (base) | no disponible | no disponible | Extraccion de informacion estructurada multimodal | no disponible | Hugging Face |
 | paragraph-peak-picker-nuextract3 | no disponible | no disponible | Extraccion de coordenadas en texto narrativo | no disponible | Hugging Face (neurostuff) |
-| numind/NuExtract3 (base) | no disponible | no disponible | Extraccion estructurada generica | no disponible | Hugging Face |
-
-El modelo hermano `neurostuff/paragraph-peak-picker-nuextract3` cubre el caso de coordenadas escritas en frases, complementario a este, que se centra en tablas. No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La regla de centros de semilla no funciono: en ninguna de las 28 tablas nuevas de semilla que imprimen centro, v23 emite un analisis `Seed:`; los centros se incluyen entre los picos conectados de la semilla, por lo que deben tratarse como posiblemente contaminantes.
-- Riesgo de bucles: se detecto un caso en el que el modelo repite puntos hasta el limite de tokens; requiere reintento con gramatica y penalizacion de repeticion.
-- Los pesos son fusionados y actualizan tensores Mamba que un adaptador LoRA no cubriria; cargar solo el adaptador produce resultados incorrectos sin aviso.
-- Los pesos corresponden al paso 1.800 de 1.997, no al final del entrenamiento; los pesos finales pueden comportarse peor en tablas held-out.
-- En coordenadas extraidas manualmente, la mejora respecto a v22 esta dentro del ruido estadistico.
-- No se documentan sesgos, cobertura idiomatica ni rendimiento fuera del dominio de neuroimagen; el modelo esta especializado y no debe usarse como extractor generico.
-- Licencia apache-2.0 permite uso comercial, pero el dataset de entrenamiento es privado y no se detalla su composicion completa.
-- El modelo depende de un prompt de produccion concreto y de vLLM para el reintento estructurado; otros entornos pueden degradar el rendimiento.
+- La v24 pierde 0,7 puntos de recall frente a la v23 con reintento en la mitad de test; la mayor parte de la perdida se concentra en tablas cuyos bloques comparten un sub-encabezado ("t x y z") mientras la fila superior nombra un contraste distinto para cada bloque.
+- En un paper de tuning (24814646) entra en bucle incluso con reintento y pierde 108 coordenadas.
+- Pierde algunos signos menos impresos solo como relleno.
+- Ambos modelos desplazan las filas cortas una columna.
+- La v24 confunde en ocasiones clusters de componentes EEG, coloca un punto en el bloque equivocado o interpreta una tabla de distancias como coordenadas.
+- Los pesos son fusionados: cargar solo un adaptador LoRA produciria resultados incorrectos por los 177 tensores de las capas Mamba.
+- El dataset de entrenamiento es privado; solo se publica el commit exacto en `provenance.json`.
+- No hay informacion publicada sobre sesgos, idiomas soportados ni cuantizaciones disponibles.
+- El modelo esta especializado en un dominio muy estrecho (tablas de neuroimagen); su uso fuera de ese ambito no esta validado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jdkent/nuextract3-neuro-tables
-- Repositorio redirigido: https://huggingface.co/neurostuff/table-peak-plucker-nuextract3
+- Modelo en Hugging Face: https://huggingface.co/jdkent/nuextract3-neuro-tables (redirige a neurostuff/table-peak-plucker-nuextract3)
 - Modelo base: https://huggingface.co/numind/NuExtract3
-- Modelo hermano (texto narrativo): https://huggingface.co/neurostuff/paragraph-peak-picker-nuextract3
-- Dataset de entrenamiento: https://huggingface.co/datasets/neurostuff/table-peak-plucker-nuextract3/tree/v23
-- Pipeline ns-pond: https://github.com/neurostuff/ns-pond-ingestion-workflow
+- Modelo hermano para coordenadas en texto: https://huggingface.co/neurostuff/paragraph-peak-picker-nuextract3
+- Dataset de entrenamiento: https://huggingface.co/datasets/neurostuff/table-peak-plucker-nuextract3
+- Repositorio ns-pond: https://github.com/neurostuff/ns-pond-ingestion-workflow

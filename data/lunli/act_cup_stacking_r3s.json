@@ -5,7 +5,7 @@
   "author": "LunLi",
   "url": "https://huggingface.co/LunLi/act_cup_stacking_r3s",
   "created_at": "2026-12-08T20:54:56.000Z",
-  "updated_at": "2026-12-08T20:55:14.000Z",
+  "updated_at": "2026-12-09T08:49:31.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "robotics",
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 13,
   "trending_score": 0,
   "parameters": 51673736,
   "parameters_human": "51.7M",

@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Mountain Bike News, Photos, Videos & Events | Pinkbike",
-      "url": "https://www.pinkbike.com/",
-      "snippet": "Pinkbike is the homepage of mountain biking. Stay updated with the latest news, reviews, videos, buyer's guides and racing results. …"
-    },
-    {
-      "title": "YouTube TV Help",
-      "url": "https://support.google.com/youtubetv/?hl=en",
-      "snippet": "Official YouTube TV Help Center where you can find tips and tutorials on using YouTube TV and other answers to frequently asked …"
-    },
-    {
-      "title": "Google Account Help",
-      "url": "https://support.google.com/accounts/?hl=en",
-      "snippet": "Official Google Account Help Center where you can find tips and tutorials on using Google Account and other answers to frequently …"
-    },
-    {
-      "title": "Pinkbike's Grim Donut Game",
-      "url": "https://www.pinkbike.com/sandbox/grimdonutgame/",
-      "snippet": "Check out PinkBike.com for the latest in cycling and mountain biking news, freeride videos, photos, events and more. Submit your …"
-    },
-    {
-      "title": "YouTube Help",
-      "url": "https://support.google.com/youtube/?hl=en",
-      "snippet": "Official YouTube Help Center where you can find tips and tutorials on using YouTube and other answers to frequently asked questions."
-    }
-  ]
+  "sources": []
 }

@@ -2,106 +2,105 @@
 
 ## Resumen
 
-Dewey classifier LFM2.5-Encoder-350M es un modelo de clasificación de texto en francés desarrollado por Geraldine (usuario independiente) que asigna descripciones de tesis doctorales a una de 98 clases de la clasificación decimal Dewey. Se construye mediante ajuste fino completo del encoder bidireccional LiquidAI/LFM2.5-Encoder-350M, al que se añade un pooling de media y una cabeza lineal de 98 salidas. El modelo resuelve un problema concreto de biblioteconomía y catalogación: la clasificación temática automática de tesis francesas a partir de disciplina, título y resumen.
+Dewey classifier LFM2.5 Encoder 350M es un modelo de clasificación de texto en francés desarrollado por el usuario Geraldine, orientado a la asignación automática de códigos Dewey a tesis doctorales. Concretamente, dado un texto plano con la disciplina, el título y el resumen de una tesis, devuelve una puntuación independiente para cada una de las 98 clases Dewey del esquema TEF utilizado por theses.fr. Se trata de un fine-tuning completo del encoder bidireccional LiquidAI/LFM2.5-Encoder-350M, con una cabeza lineal de 98 salidas sobre el vector de mean-pooling.
 
-La arquitectura combina el cuerpo `Lfm2BidirectionalModel` de LiquidAI con una cabeza de clasificación de una sola etiqueta (softmax de 98 vías) sobre secuencias truncadas a 384 tokens. Con 354.584.418 parámetros totales, el modelo parte del encoder de 350M de LiquidAI y se entrena sobre 411.987 ejemplos de entrenamiento derivados del conjunto público de tesis defendidas en Francia desde 1985 (data.gouv.fr, espejo en Zenodo).
+El modelo resuelve un problema de clasificación multietiqueta: cada tesis puede llevar un código Dewey primario (oai.0) y hasta siete secundarios (oai.1 a oai.7), de modo que se entrena con pérdida BCE sobre logits sigmoideos, no con softmax. Está pensado para su integración en pipelines de catalogación y enriquecimiento de registros bibliográficos, y su relevancia actual radica en que ofrece una alternativa ligera (354 millones de parámetros) y desplegable en hardware modesto frente a soluciones basadas en LLM generativos para una tarea acotada y bien definida.
 
-Es relevante ahora porque demuestra un caso de uso práctico de clasificación multilingüe de cola larga con métricas honestas: accuracy de 0,7947 y top-5 de 0,9792 en test, con un macro-F1 de 0,4831 que refleja la dificultad real de las 98 clases desbalanceadas. El autor documenta explícitamente el problema de fuga de datos sintéticos en una versión anterior del dataset, lo que convierte esta ficha en un ejemplo de evaluación rigurosa.
+La información disponible se limita a la model card y a los metadatos de Hugging Face; no se han publicado detalles adicionales sobre sesgos, composición lingüística fina del corpus ni resultados frente a otros clasificadores Dewey.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Lfm2BidirectionalModel (encoder bidireccional tipo transformer) + mean-pool + Linear(1024, 98) |
-| Parámetros totales | 354.584.418 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | 384 tokens (truncación de entrenamiento y uso) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | francés (tarea); base multilingüe con fallback a abstracts en inglés |
+| Arquitectura | Transformer bidireccional (Lfm2BidirectionalModel) + mean-pooling + cabeza lineal |
+| Parametros totales | 354.584.418 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 384 tokens (longitud de entrenamiento y truncado) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, presumiblemente fp32/bf16) |
+| Idiomas soportados | francés (entrenado sobre tesis francesas; acepta títulos en otros idiomas como fallback) |
 | Licencia | other (ver limitaciones) |
-| Formato de pesos | safetensors, con código custom (`trust_remote_code=True`) |
+| Formato de pesos | safetensors |
 | Pipeline | text-classification |
-| Etiquetas | 98 clases Dewey (códigos como "610", "340") |
-| Tamaño del repo | 2,8 GB |
+| Numero de clases | 98 códigos Dewey (TEF) |
+| Tipo de clasificacion | multietiqueta (sigmoide/BCE) |
+| Tamano del repo | 4,3 GB |
 | Modelo base | LiquidAI/LFM2.5-Encoder-350M |
-| Dataset de entrenamiento | Geraldine/dewey-thesis-training-data |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del encoder bidireccional LFM2.5-Encoder-350M de LiquidAI, un transformer de 350M parámetros. Sobre este cuerpo se aplica un mean-pool sobre los tokens no-pad y una capa lineal de 1024 a 98 salidas. El ajuste fino es end-to-end (encoder completo, pooling y cabeza), con `Lfm2BidirectionalForSequenceClassification` como clase de cabecera registrada en `auto_map` y código personalizado en `modeling_lfm2_bidirectional.py`.
+El modelo parte del encoder bidireccional LFM2.5-Encoder-350M de LiquidAI y se fine-tunea de extremo a extremo: cuerpo del encoder, mean-pooling sobre los tokens no de padding y una capa lineal de 1024 a 98 dimensiones. La entrada es una concatenación plana con separador ". " en el orden disciplina, título y resumen; se omite el resumen si no existe y se usa el token [NO_DISCIPLINE] cuando falta la disciplina. El truncado se fija en 384 tokens, igual que en entrenamiento.
 
-El entrenamiento usa el dataset Geraldine/dewey-thesis-training-data, con 411.987 ejemplos de entrenamiento (356.652 originales más 55.335 sintéticos solo de train), 44.581 de validación y 44.581 de test, estratificado 80/10/10 por etiqueta con semilla 42. La fuente es el conjunto público de tesis defendidas en Francia desde 1985 (data.gouv.fr, espejo Zenodo). La receta sigue la guía de LiquidAI: learning rate 3e-5, warmup ratio 0,1, weight decay 0,1 sin decaimiento en sesgos ni normas, decaimiento lineal, autocast bf16 con pesos maestros fp32, batch 32, max length 384, AdamW, grad clip 1,0, máximo 6 épocas con early stopping (paciencia 3) sobre macro-F1 de validación, deteniéndose tras 4 épocas con el mejor checkpoint en la época 1. La pérdida es cross-entropy ponderada por clase con pesos inversos a la raíz cuadrada de las frecuencias (mínimo 0,19, máximo 2,73). Se usó una sola semilla, sin barrido de semillas.
+El entrenamiento utiliza el dataset Geraldine/dewey-thesis-training-data v3, con 411.987 ejemplos de entrenamiento (356.652 originales y 55.335 sintéticos solo de entrenamiento), 44.581 de validación y 44.581 de test, estratificados 80/10/10 por etiqueta con semilla 42. La fuente es el conjunto "Thèses soutenues en France depuis 1985" de data.gouv.fr. La pérdida es entropía cruzada binaria multietiqueta sobre logits sigmoideos, con peso 1.0 para el código primario y 0.5 para los secundarios. La receta sigue las indicaciones de LiquidAI: learning rate 3e-5, warmup ratio 0.1, weight decay 0.1 (sin decay en sesgos y normas), decaimiento lineal, autocast bf16 con pesos maestros fp32, batch 32, AdamW, grad clip 1.0 y hasta 4 épocas con early stopping (paciencia 3) sobre macro-F1 de validación; se ejecutaron las 4 épocas completas. Es una ejecución de una sola semilla, sin barrido de semillas.
+
+Como alternativa, el repositorio del dataset incluye embeddings de 1024 dimensiones en float16 de las 501.149 filas, centroides por clase y un índice FAISS plano exacto para búsqueda por similitud coseno, lo que permite un clasificador k-NN sobre el propio espacio de embeddings del modelo.
 
 ## Capacidades
 
-- Clasificación de texto en francés sobre 98 clases Dewey a partir de un formato de entrada fijo (Discipline, Titre, Resume).
-- Salida de puntuaciones softmax para las 98 clases, permitiendo top-k o umbralización para listas cortas.
-- Manejo de entradas sin resumen (solo título y disciplina) y de disciplina ausente mediante el token `[NO_DISCIPLINE]`.
-- Fallback a títulos o abstracts en inglés cuando no hay texto francés.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un clasificador puro.
-- No tiene modo thinking, visión ni audio.
-- Capacidad multilingüe limitada a la del encoder base; la tarea está definida en francés.
+- Clasificación multietiqueta de textos de tesis en 98 clases Dewey, devolviendo una probabilidad sigmoidea independiente por clase (las puntuaciones no suman 1).
+- Clasificación de etiqueta única mediante argmax sobre las 98 puntuaciones.
+- Salida ordenada mediante top-k o umbral sobre las probabilidades, útil para recuperar códigos secundarios.
+- Procesamiento de entradas con disciplina, título y resumen concatenados; tolera ausencia de disciplina mediante token especial y ausencia de resumen.
+- Capacidad multilingüe limitada al fallback de títulos en inglés u otros idiomas, tal como aparece en los datos de entrenamiento.
+- No soporta tool calling, function calling, razonamiento multi-paso ni modo thinking: es un encoder de clasificación, no un modelo generativo.
+- No dispone de capacidades de visión, audio ni generación de texto.
 
 ## Casos de uso
 
-- Catalogación automática de tesis en bibliotecas universitarias: dado el título, la disciplina y el resumen de una tesis, el modelo devuelve las 5 clases Dewey más probables para que el bibliotecario valide la asignación, reduciendo el tiempo de catalogación manual.
-- Enriquecimiento de repositorios institucionales: procesar lotes de tesis ya digitalizadas para asignar códigos Dewey de forma masiva y consistente, usando top-5 con umbral de confianza para derivar a revisión humana las casos ambiguos.
-- Sistemas de recomendación académica: clasificar tesis por área Dewey para sugerir lecturas relacionadas o emparejar doctorandos con líneas de investigación afines dentro de un repositorio.
-- Analítica de producción científica: agregar tesis por clase Dewey para construir informes de evolución temática por disciplina y año en una institución o país.
-- Preclasificación en pipelines de ingestión documental: integrar el modelo como primer paso de un flujo ETL que asigna metadatos Dewey antes de indexar en un catálogo o buscador.
-- Asistencia a investigadores en la búsqueda bibliográfica: permitir filtrar tesis por categoría Dewey inferida cuando los metadatos originales no incluyen clasificación temática.
-- Moderación y deduplicación temática: agrupar tesis por clase Dewey para detectar solapamientos o duplicados en convocatorias y programas de doctorado.
+- Catalogación automática de tesis doctorales: dado el registro de una tesis (disciplina, título y resumen), el modelo asigna el código Dewey primario mediante argmax y los secundarios mediante umbral o top-k, reduciendo el trabajo manual en bibliotecas universitarias y repositorios institucionales.
+- Enriquecimiento de registros en theses.fr o repositorios OAI-PMH: integrado como paso de un pipeline de ingesta, clasifica cada tesis entrante y propone códigos TEF antes de la revisión humana.
+- Control de calidad de metadatos existentes: comparar la predicción del modelo con el código Dewey ya asignado permite detectar registros mal clasificados o con códigos obsoletos para su revisión.
+- Búsqueda facetada y navegación por disciplina: las 98 puntuaciones permiten construir índices de facetas Dewey y ordenar resultados por relevancia temática sin depender de palabras clave.
+- Triaje y priorización en flujos de revisión: usar la confianza del argmax para enrutar automáticamente los casos claros y derivar a revisión humana solo los de baja confianza, optimizando el esfuerzo del personal catalogador.
+- Clasificación por similitud como alternativa o complemento: emplear los embeddings de 1024 dimensiones y el índice FAISS incluido para un k-NN (k=10) sobre el mismo espacio, útil cuando se quiere una segunda opinión o un método sin cabeza supervisada.
+- Análisis bibliométrico y estudios sobre producción doctoral: clasificar grandes volúmenes de tesis por disciplina Dewey para agregar estadísticas por área y periodo, con la ventaja de que el modelo cabe en una GPU de consumo.
 
 ## Benchmarks y rendimiento
 
-Evaluación en conjunto de test reservado, sin aumento de datos:
+Resultados publicados en la model card sobre el conjunto de test reservado (comparación argmax frente al código primario):
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Accuracy | 0,7947 |
-| Macro-F1 | 0,4831 |
-| Weighted-F1 | 0,7921 |
-| Top-5 accuracy | 0,9792 |
-| Mejor macro-F1 de validación (checkpoint usado) | 0,4698 |
+| Accuracy (argmax vs código primario) | 0,8152 |
+| Macro-F1 | 0,4887 |
+| Weighted-F1 | 0,8107 |
+| Top-5 accuracy | 0,9806 |
+| Mejor macro-F1 de validación (checkpoint usado) | 0,4831 |
 
-El autor advierte que el macro-F1 es la señal honesta dada la distribución de cola larga en 98 clases, mientras que la accuracy está inflada por las clases dominantes (medicina 610, ingeniería 620, física 530). El top-5 de 0,9792 indica que la clase correcta casi siempre aparece en la lista corta aunque el argmax falle. Se menciona que un modelo anterior de 230M reportó macro-F1 de test de 0,8375 sobre una versión del dataset con aumentos sintéticos filtrados en validación y test; sobre el dataset reconstruido sin fuga, el macro-F1 honesto es de aproximadamente 0,48, y ambas cifras no son comparables.
+Nota de la model card: con una planificación de 1 época y la misma receta, el macro-F1 de test alcanzó 0,5131, lo que indica que el macro-F1 alcanza su máximo pronto en este setup y las planificaciones más largas tienden al sobreajuste. El macro-F1 es la señal honesta dada la distribución de cola larga de las 98 clases; la accuracy está inflada por las clases dominantes. No se han publicado comparaciones con otros clasificadores Dewey en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 354,6M parámetros; en fp32 requiere aproximadamente 1,4 GB de pesos, en fp16/bf16 unos 0,7 GB, más overhead de activaciones para batch pequeño.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para inferencia en fp16 con batch pequeño; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son válidas.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna con 4 GB o más.
-- Opciones de despliegue: transformers con `trust_remote_code=True` (requerido por el código custom); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: con 354 millones de parámetros, en fp32 los pesos ocupan aproximadamente 1,4 GB; en bf16/fp16, unos 0,7 GB. Sumando activaciones y overhead, la inferencia cabe holgadamente en GPUs con 4-8 GB de VRAM.
+- GPU recomendadas: cualquier GPU moderna con al menos 8 GB, como RTX 3060, RTX 4060, RTX 4090, A100 o H100. Para lotes grandes, A100/H100 ofrecen mayor throughput.
+- Cabe en GPU de consumo: sí, en la mayoría de tarjetas con 6-8 GB o más; incluso es viable en CPU para volúmenes moderados.
+- Opciones de despliegue: transformers con AutoModelForSequenceClassification y trust_remote_code (requerido por el código personalizado del encoder LFM2.5); también es posible exportar a ONNX o usar un servidor de inferencia compatible con modelos de clasificación. No se documenta soporte específico para vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Macro-F1 test | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Dewey classifier LFM2.5-Encoder-350M (este) | 354,6M | 384 tokens | Clasificación Dewey 98 clases (francés) | 0,4831 | other | Hugging Face |
-| Dewey classifier 230M (versión anterior citada) | ~230M | no disponible | Clasificación Dewey (francés) | 0,8375 (con fuga de datos, no comparable) | no disponible | no disponible |
-| LiquidAI/LFM2.5-Encoder-350M (base) | ~350M | no disponible | Encoder general | no aplica (no clasificador) | no disponible | Hugging Face |
+No se dispone de comparaciones publicadas con otros clasificadores Dewey ni con modelos de clasificación de tesis en la información proporcionada. Como referencia estructural, el modelo se basa en LiquidAI/LFM2.5-Encoder-350M (mismo tamaño, encoder bidireccional, licencia del modelo base), pero no se han encontrado datos de rendimiento de alternativas comparables para esta tarea concreta.
 
-No se dispone de información sobre otros clasificadores Dewey comparables en la documentación proporcionada.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Geraldine/dewey-classifier-lfm2-5-encoder-350m | 354,6 M | 384 tokens | Clasificación Dewey multietiqueta (98 clases) | other | Hugging Face |
+| LiquidAI/LFM2.5-Encoder-350M | no disponible | no disponible | Encoder base | no disponible | Hugging Face |
+| Alternativas de clasificación Dewey | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Cola larga: el macro-F1 de 0,4831 refleja clases raras con pocos ejemplos limpios; las clases dominantes rinden mucho mejor.
-- Tarea exclusivamente en francés sobre una base multilingüe; se conservaron filas con solo abstract en inglés como fallback.
-- La truncación a 384 tokens corta resúmenes muy largos.
-- Se conservan filas sin resumen (solo título y disciplina), por lo que las entradas reales pueden parecerse a ese caso.
-- Salida softmax de una sola etiqueta; para semántica multi-etiqueta calibrada se requiere umbralización sobre validación o recabezar con sigmoide y BCE.
-- Entrenamiento con una sola semilla, sin barrido, lo que limita la estimación de varianza.
-- Licencia "other": no se especifican en la información disponible los términos exactos para uso comercial; es necesario consultar el repositorio antes de usarlo en producción.
-- Requiere `trust_remote_code=True` por el código custom, lo que implica revisar `modeling_lfm2_bidirectional.py` antes de ejecutarlo.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificaciones erróneas en clases poco representadas.
-- El formato de entrada es estricto (prefijos exactos con espacio tras los dos puntos, `Resume` sin acento); desviarse de él degrada el rendimiento.
+- Sesgos conocidos: no documentados en la información disponible; el entrenamiento se basa en tesis francesas desde 1985, lo que puede reflejar sesgos históricos en la asignación de disciplinas y en la representación de áreas de conocimiento.
+- Riesgo de alucinación: al ser un clasificador, no genera texto, pero puede producir asignaciones erróneas con alta confianza, especialmente en clases poco representadas (macro-F1 de 0,4887 indica dificultad en la cola larga).
+- Limitaciones de contexto e idioma: la ventana es de 384 tokens y el modelo está entrenado principalmente en francés; aunque acepta títulos en otros idiomas como fallback, su rendimiento fuera del francés no está evaluado.
+- Restricciones de licencia: la licencia es "other" y no se detallan sus términos en la información disponible; es imprescindible revisar las condiciones del modelo base LiquidAI/LFM2.5-Encoder-350M y del autor antes de cualquier uso comercial.
+- Caveats para producción: ejecución de una sola semilla sin barrido; el macro-F1 es sensible a la planificación de entrenamiento (1 época dio 0,5131 frente a 0,4887 con 4 épocas); las puntuaciones sigmoideas no están calibradas como probabilidades multietiqueta, por lo que conviene ajustar umbrales sobre un conjunto de validación; requiere trust_remote_code por el código personalizado del encoder.
+- El formato de entrada debe construirse exactamente como en entrenamiento (concatenación con ". ", orden disciplina-título-resumen, truncado a 384 tokens); cualquier desviación puede degradar el rendimiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Geraldine/dewey-classifier-lfm2-5-encoder-350m
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-Encoder-350M
 - Dataset de entrenamiento: https://huggingface.co/datasets/Geraldine/dewey-thesis-training-data
-- Mapa de etiquetas: https://huggingface.co/datasets/Geraldine/dewey-thesis-training-data/resolve/main/labels.json
-- Logs de entrenamiento: https://huggingface.co/spaces/Geraldine/lfm25-encoder-350m-dewey-trackio
-- Espejo del dataset fuente en Zenodo: https://huggingface.co/datasets/Zenodo-ML/Doctoral-Theses-France-1985-2025-19453191
+- Especificación de clases TEF: https://theses.fr/schemas/tef/recommandation/oai_sets.html
+- Registro de entrenamiento (Trackio): https://huggingface.co/spaces/Geraldine/lfm25-encoder-350m-dewey-trackio
+- Dataset espejo en Zenodo: https://huggingface.co/datasets/Zenodo-ML/Doctoral-Theses-France-1985-2025-19453191
+- Guía de fine-tuning de LiquidAI: https://huggingface.co/LiquidAI/LFM2.5-Encoder-350M

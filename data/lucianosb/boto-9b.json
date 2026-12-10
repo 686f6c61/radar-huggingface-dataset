@@ -1,0 +1,112 @@
+{
+  "schema": 2,
+  "id": "lucianosb/boto-9B",
+  "slug": "lucianosb-boto-9b",
+  "author": "lucianosb",
+  "url": "https://huggingface.co/lucianosb/boto-9B",
+  "created_at": "2024-07-09T19:41:16.000Z",
+  "updated_at": "2026-12-09T21:25:50.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "pt"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gemma2",
+    "text-generation",
+    "text-generation-inference",
+    "unsloth",
+    "trl",
+    "sft",
+    "conversational",
+    "pt",
+    "dataset:lucianosb/cetacean-ptbr",
+    "base_model:unsloth/gemma-2-9b-bnb-4bit",
+    "base_model:finetune:unsloth/gemma-2-9b-bnb-4bit",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 4,
+  "downloads_30d": 23,
+  "trending_score": 0,
+  "parameters": 9241705984,
+  "parameters_human": "9.24B",
+  "storage_bytes": 18573938180,
+  "storage_human": "18.6 GB",
+  "context_length": null,
+  "base_model": "unsloth/gemma-2-9b-bnb-4bit",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text Generation",
+      "dataset": "ENEM Challenge (No Images)",
+      "metric": "accuracy",
+      "value": 75.02
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "BLUEX (No Images)",
+      "metric": "accuracy",
+      "value": 63.28
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "OAB Exams",
+      "metric": "accuracy",
+      "value": 54.4
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "Assin2 RTE",
+      "metric": "f1-macro",
+      "value": 89.38
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "Assin2 STS",
+      "metric": "pearson",
+      "value": 76.59
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "FaQuAD NLI",
+      "metric": "f1-macro",
+      "value": 56.86
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "HateBR Binary",
+      "metric": "f1-macro",
+      "value": 77.88
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "PT Hate Speech Binary",
+      "metric": "f1-macro",
+      "value": 61.51
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "tweetSentBR",
+      "metric": "f1-macro",
+      "value": 61.11
+    }
+  ],
+  "sources": []
+}

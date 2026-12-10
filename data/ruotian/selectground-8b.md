@@ -2,84 +2,92 @@
 
 ## Resumen
 
-SelectGround-8B es un adaptador LoRA para grounding de interfaces gráficas (GUI grounding) desarrollado por Ruotian Luo. Se apoya en el modelo base Qwen/Qwen3-VL-8B-Instruct y añade una cabeza de selección auxiliar. Su función es mapear una captura de pantalla y una instrucción en lenguaje natural a un punto de clic concreto, lo que lo hace relevante para tareas de automatización de interfaces y agentes de computer use. El adaptador pesa 0,3 GB y se distribuye bajo licencia Apache 2.0.
+SelectGround-8B (publicado por el autor como ConClick-8B) es un adaptador LoRA para Qwen/Qwen3-VL-8B-Instruct orientado a GUI grounding, es decir, a localizar elementos de interfaz (botones, campos, iconos) a partir de una instruccion en lenguaje natural y una captura de pantalla. Lo desarrolla el usuario de Hugging Face ruotian en el marco del trabajo "ConClick: Element-wise Contrastive Learning Improves GUI Grounding", y el repositorio incluye no solo el adaptador LoRA sino tambien una cabeza de seleccion y el estado del visual merger.
 
-El modelo se entrena con el dataset propio ClickContrast, que utiliza pares objetivo-distractor con supervisión de coordenadas y una pérdida auxiliar basada en atención. Además, incorpora el método Latent Competitor Revisit (LCR), que reutiliza el selector aprendido para revisitar regiones competidoras y comparar coordenadas decodificadas de forma independiente, mejorando la precisión en benchmarks como ScreenSpot-Pro, MMBench-GUI L2 y OSWorld-G.
+El modelo parte de un transformer multimodal de 8.000 millones de parametros (Qwen3-VL-8B-Instruct) y anade un entrenamiento contrastivo a nivel de elemento: se construyen ejemplos objetivo-distorsion con supervision de coordenadas y se optimiza con perdidas de ranking listwise y de margen por pares. El resultado es un modelo que no solo predice un punto, sino que puntua candidatos, lo que permite un modo de inferencia adicional llamado ReClick que refina la prediccion y mejora los resultados de forma notable.
 
-Al ser un adaptador PEFT, no es un modelo autónomo: requiere cargar el backbone Qwen3-VL-8B-Instruct en una revisión específica (0c351dd01ed87e9c1b53cbc748cba10e6187ff3b) y usar el visual encoder y merger congelados. Esto lo convierte en una opción ligera y eficiente para integrar capacidades de clic guiado en sistemas existentes.
+Es relevante ahora porque el grounding preciso en pantallas de alta resolucion es el cuello de botella de los agentes de computer use: un error de unos pocos pixeles invalida la accion. ConClick reporta 66,03 en ScreenSpot-Pro en modo directo y 72,36 con ReClick, cifras competitivas para un modelo de 8B, con licencia Apache 2.0 y un repositorio de solo 0,4 GB al ser un adaptador sobre el modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre Qwen3-VL-8B-Instruct (transformer multimodal) |
-| Parametros totales | no disponible (adaptador LoRA; modelo base de 8B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (depende del modelo base) |
-| Tipos de cuantizacion | no disponible (adaptador PEFT en safetensors) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal (base Qwen3-VL-8B-Instruct) con adaptador LoRA, cabeza de seleccion y estado de visual merger |
+| Parametros totales | 8B en el modelo base; el adaptador LoRA ocupa 0,4 GB en el repositorio |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen3-VL-8B-Instruct; no especificada en la informacion) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del base) |
+| Idiomas soportados | no disponible (no declarados en la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-SelectGround-8B es un adaptador LoRA que se monta sobre Qwen/Qwen3-VL-8B-Instruct, un modelo multimodal de 8B parámetros. El adaptador añade una cabeza de selección auxiliar que, junto con la salida del modelo base, produce coordenadas de clic. El entrenamiento se realiza con el dataset ClickContrast, que contiene pares de capturas de pantalla con objetivos y distractores, usando supervisión de coordenadas y una pérdida auxiliar de selección basada en atención. El método LCR (Latent Competitor Revisit) reutiliza el selector aprendido para revisitar regiones competidoras y comparar coordenadas decodificadas de forma independiente, lo que mejora la robustez.
+El modelo es un adaptador PEFT sobre Qwen3-VL-8B-Instruct, un transformer multimodal que procesa imagen y texto. Sobre esa base se anaden tres componentes: el adaptador LoRA, una cabeza de seleccion que puntua candidatos y un estado de visual merger que ajusta la fusion de tokens visuales. La innovacion central es el entrenamiento ConClick: en lugar de entrenar solo con el punto correcto, se generan pares objetivo-distorsion con supervision de coordenadas y se aplican perdidas de ranking listwise y de margen por pares, de modo que el modelo aprende a discriminar entre el elemento correcto y alternativas plausibles de la misma pantalla.
 
-El proceso de entrenamiento parte del backbone fijado con semilla 20260625 y consta de 110 actualizaciones iniciales seguidas de 10 actualizaciones de refinamiento. El visual encoder y el merger del modelo base permanecen congelados. La inferencia usa generación greedy con un máximo de 32 tokens y preserva la relación de aspecto de la imagen bajo un presupuesto de 8.847.360 píxeles. La salida incluye un punto en píxeles originales y un punto normalizado en coordenadas 0-1000.
+El dataset utilizado es ruotian/ConClick-Data. La model card no detalla el numero de tokens, la composicion exacta del dataset ni si hubo etapas de RLHF o DPO; esa informacion no esta disponible. El flujo de inferencia y entrenamiento se distribuye a traves del repositorio de GitHub del proyecto, que es necesario para instalar dependencias y ejecutar el modelo.
 
 ## Capacidades
 
-- Grounding de interfaces graficas: dado un screenshot y una instruccion en lenguaje natural, produce un punto de clic en la imagen.
-- Soporte del metodo LCR para mejorar la precision en la seleccion de objetivos, comparando multiples regiones candidatas.
-- Procesamiento multimodal: combina entrada de imagen y texto gracias al backbone Qwen3-VL-8B-Instruct.
-- Salida en coordenadas absolutas (pixeles originales) y normalizadas (0-1000), facilitando la integracion en sistemas de automatizacion.
-- Generacion greedy con presupuesto de tokens limitado (32), lo que reduce la latencia en inferencia.
-- No se documentan capacidades adicionales como tool calling, razonamiento multi-paso o soporte de agentes mas alla de la tarea de clic.
+- GUI grounding: localizacion de elementos de interfaz a partir de instrucciones en lenguaje natural y capturas de pantalla.
+- Puntuacion de candidatos: la cabeza de seleccion permite rankear multiples elementos propuestos en lugar de emitir un unico punto.
+- Modo ReClick: refinamiento iterativo de la prediccion que mejora las metricas de grounding.
+- Comprension de imagen y texto (image-text-to-text) heredada de Qwen3-VL-8B-Instruct.
+- Computer use: pensado para pipelines de agentes que deben pulsar, escribir o arrastrar sobre interfaces reales.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Tool calling y razonamiento multi-paso: no documentados especificamente para este adaptador.
 
 ## Casos de uso
 
-- Automatizacion de pruebas de interfaz de usuario: el modelo puede recibir capturas de pantalla de una aplicacion y una instruccion como "haz clic en el boton Guardar", generando el punto exacto para ejecutar la accion en un framework de testing como Selenium o Playwright.
-- Agentes de computer use: integrado en un sistema agente, SelectGround-8B permite que un modelo de lenguaje controle el cursor sobre el escritorio, ejecutando tareas como abrir archivos, navegar por menus o rellenar formularios.
-- Asistencia a personas con discapacidad visual: combinado con un lector de pantalla, el modelo puede identificar elementos de interfaz a partir de instrucciones habladas y generar clics, facilitando la navegacion en aplicaciones de escritorio.
-- Automatizacion de tareas repetitivas en aplicaciones de negocio: por ejemplo, en un ERP, el modelo puede localizar y hacer clic en campos especificos de un formulario a partir de una descripcion textual, reduciendo el trabajo manual.
-- Testing de accesibilidad: el modelo puede verificar que los elementos interactivos de una interfaz sean localizables y clicables, generando puntos de clic para validar la usabilidad.
-- Robotica de procesos (RPA): en pipelines de RPA, SelectGround-8B puede sustituir a selectores basados en coordenadas fijas o en propiedades de los elementos, ofreciendo una localizacion mas robusta ante cambios en la interfaz.
+- Agentes de automatizacion de escritorio: el modelo recibe una instruccion como "pulsa el boton de exportar" y devuelve coordenadas sobre la captura; su entrenamiento contrastivo reduce los clics erroneos en interfaces densas.
+- Testing de interfaces automatizado: integrado en suites de QA visual, permite localizar elementos por descripcion semantica sin depender de selectores DOM fragiles.
+- RPA sobre aplicaciones legacy: en entornos sin API accesible, el grounding por vision permite operar sobre pantallas de aplicaciones de escritorio o Citrix.
+- Asistentes de accesibilidad: traducir ordenes en lenguaje natural a acciones concretas sobre la pantalla para usuarios con dificultades motoras.
+- Grounding en pantallas de alta resolucion: ScreenSpot-Pro evalua precisamente este escenario, donde los elementos son pequenos y el modelo mantiene 66-72 puntos.
+- Refinamiento en dos fases en produccion: usar el modo directo para baja latencia y activar ReClick solo en acciones criticas, ganando unos 6 puntos en ScreenSpot-Pro a cambio de una segunda pasada.
+- Investigacion en aprendizaje contrastivo multimodal: el codigo y los datos permiten reproducir y extender el metodo ConClick a otros dominios de grounding.
 
 ## Benchmarks y rendimiento
 
-La model card reporta los siguientes resultados en tres benchmarks de GUI grounding, comparando la inferencia directa con la variante LCR:
-
 | Inferencia | ScreenSpot-Pro | MMBench-GUI L2 | OSWorld-G |
 |---|---:|---:|---:|
-| Directa | 66,034 | 86,283 | 70,196 |
-| Con LCR | 73,182 | 88,008 | 71,961 |
+| Direct | 66,03 | 86,28 | 70,20 |
+| + ReClick | 72,36 | 87,28 | 71,76 |
 
-Los resultados usan los 1.581 ejemplos de ScreenSpot-Pro, los 3.594 de MMBench-GUI L2 y los 510 ejemplos con objetivo de OSWorld-G. Los pesos de comparacion de LCR estan fijados por benchmark y documentados en el repositorio de codigo. No se proporcionan comparaciones con otros modelos en la informacion disponible.
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni comparaciones numericas con otros modelos de grounding.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa 0,3 GB, pero el modelo base Qwen3-VL-8B-Instruct requiere una GPU con al menos 16 GB de VRAM en precision FP16, o unos 8 GB si se cuantiza a 4 bits.
-- GPU recomendadas: NVIDIA RTX 4090 (24 GB), A100 (40/80 GB) o H100 (80 GB) para inferencia comoda sin cuantizacion.
-- Es posible ejecutarlo en GPUs de consumo como RTX 3080/3090 con cuantizacion del backbone, aunque no se documentan configuraciones especificas.
-- Opciones de despliegue: al ser un adaptador PEFT, se puede cargar con la libreria transformers de Hugging Face, o mediante servidores de inferencia como vLLM o TGI si soportan adaptadores LoRA. Tambien se puede usar con llama.cpp si se convierte el modelo combinado a GGUF.
-- La latencia estimada no esta disponible en la informacion proporcionada; la generacion greedy con maximo 32 tokens sugiere una inferencia rapida en hardware moderno.
+- El adaptador pesa 0,4 GB, pero la inferencia requiere cargar Qwen3-VL-8B-Instruct completo: en FP16 son aproximadamente 16 GB de pesos, mas memoria para el procesador visual y el KV cache.
+- VRAM estimada: alrededor de 20-24 GB en FP16 para imagen de resolucion alta y contexto moderado; en cuantizacion de 8 bits, unos 10-12 GB; en 4 bits, unos 6-8 GB (estimaciones, no publicadas por el autor).
+- GPU recomendadas: A100 40/80 GB o H100 para evaluacion a gran escala y lotes grandes; RTX 4090 (24 GB) para FP16 en inferencia individual; RTX 3090/4080 para cuantizacion de 8 bits.
+- Cabe en GPU de consumo: si, con cuantizacion, en tarjetas de 12-24 GB.
+- Despliegue: el autor indica usar el repositorio de ConClick para dependencias e inferencia; al ser un adaptador PEFT, es compatible con stacks que soporten LoRA sobre el base (transformers + PEFT, vLLM con adaptadores). No se documenta soporte especifico de llama.cpp u Ollama, y el estado del visual merger puede requerir el codigo del proyecto.
+- Latencia y throughput: no disponibles. El modo ReClick implica al menos una pasada adicional, por lo que su coste es mayor que el modo directo.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. No obstante, en el ambito de GUI grounding existen alternativas como UGround, SeeClick o CogAgent, pero no se han encontrado datos de rendimiento de estos modelos en los benchmarks citados para poder establecer una comparacion rigurosa. Se recomienda consultar el repositorio de codigo para posibles referencias adicionales.
+| Modelo | Parametros | Enfoque | ScreenSpot-Pro | Licencia |
+|---|---|---|---|---|
+| SelectGround-8B (ConClick) | 8B (LoRA) | Grounding contrastivo + ReClick | 66,03 / 72,36 (ReClick) | Apache 2.0 |
+| Qwen3-VL-8B-Instruct | 8B | VLM generalista, sin ajuste de grounding | no disponible | no disponible en la informacion |
+| Alternativas de grounding GUI de 7-8B | 7-8B | Ajuste supervisado de coordenadas | no disponible | no disponible |
+
+No se dispone de datos numericos de modelos comparables en la informacion proporcionada; la comparativa cuantitativa queda pendiente de verificar contra los papers correspondientes.
 
 ## Limitaciones y advertencias
 
-- Es un adaptador, no un modelo completo: requiere cargar el backbone Qwen3-VL-8B-Instruct en la revision exacta indicada, lo que limita su portabilidad a otros entornos.
-- La tarea se limita a generar un unico punto de clic; no soporta otras acciones como arrastrar, escribir texto o gestos multi-touch.
-- El entrenamiento se basa en el dataset ClickContrast, que puede contener sesgos en los tipos de interfaces representadas (por ejemplo, predominio de aplicaciones de escritorio sobre moviles).
-- No se documentan limitaciones de idioma, pero al depender del modelo base, su rendimiento en idiomas distintos del ingles puede verse afectado.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-VL-8B-Instruct tiene su propia licencia (Apache 2.0 tambien, segun la informacion disponible), por lo que se deben revisar los terminos de ambos.
-- No se han publicado evaluaciones de sesgos, alucinaciones o robustez ante imagenes adversariales en la informacion disponible.
+- Dependencia del codigo del repositorio ConClick: el adaptador no es autosuficiente, ya que incluye cabeza de seleccion y estado de visual merger que requieren el pipeline del proyecto.
+- El modo ReClick mejora la precision pero anade latencia; no es adecuado para bucles de agente con requisitos estrictos de tiempo real.
+- No se documentan sesgos conocidos, idiomas soportados ni evaluaciones fuera de los benchmarks de GUI; el rendimiento en dominios no visuales no esta caracterizado.
+- Riesgo de alucinacion de coordenadas en pantallas fuera de distribucion (temas oscuros, interfaces muy densas, resoluciones extremas) no cuantificado.
+- Solo 20 descargas y 0 likes en el momento de la consulta: ecosistema pequeño, poca validacion externa.
+- Aunque la licencia del adaptador es Apache 2.0, el uso comercial depende tambien de la licencia del modelo base Qwen3-VL-8B-Instruct, que debe verificarse por separado.
+- Fechas de creacion y actualizacion del repositorio (2026) no permiten confirmar el estado de mantenimiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ruotian/SelectGround-8B
-- Repositorio de codigo: https://github.com/zhangruotian/SelectGround
-- Dataset ClickContrast: https://huggingface.co/datasets/ruotian/ClickContrast
-- Pagina del modelo en FriendliAI: https://friendli.ai/models/ruotian/SelectGround-8B
+- Repositorio ConClick: https://github.com/zhangruotian/ConClick
+- Dataset ConClick-Data: https://huggingface.co/datasets/ruotian/ConClick-Data
+- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct

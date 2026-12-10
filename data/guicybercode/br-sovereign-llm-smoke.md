@@ -2,77 +2,83 @@
 
 ## Resumen
 
-El modelo `guicybercode/br-sovereign-llm-smoke` es un artefacto de ingeniería creado por Guilherme Monteiro (FIAP) para validar el pipeline local de entrenamiento desde cero, interrupción y reanudación en proceso, integridad, exportación y carga de un checkpoint Llama. No es un modelo de lenguaje funcional: se trata de un checkpoint diminuto de 149.696 parámetros, inicializado aleatoriamente y entrenado durante solo seis pasos de optimizador en CPU sobre ocho documentos sintéticos en portugués de Brasil.
+El modelo `br-sovereign-llm-smoke`, publicado por el usuario `guicybercode` (Guilherme Monteiro, FIAP), es un checkpoint de tipo Llama de tan solo 149.696 parametros, entrenado durante seis pasos de optimizador sobre CPU. No es un modelo de lenguaje utilizable: es un artefacto de ingenieria disenado como fixture de pruebas para validar el pipeline de entrenamiento, interrupcion, reanudacion, exportacion y carga del proyecto BR Sovereign LLM. La model card lo declara explicitamente como "engineering artifact only" y desaconseja su uso para generacion, evaluacion o cualquier tarea downstream.
 
-Su relevancia es estrictamente técnica: sirve como prueba de humo (smoke test) para verificar que las rutas de guardado, reanudación y verificación de integridad funcionan correctamente en un entorno de desarrollo local. El propio autor indica explícitamente que no debe usarse para generación de texto, evaluación, tareas posteriores ni conclusiones científicas. La arquitectura es un transformer Llama en miniatura con 2 capas de decoder, tamaño oculto de 64 y contexto de 64 tokens, con pesos en float32 y formato safetensors.
+Su relevancia no reside en capacidades linguisticas, sino en la reproducibilidad del proceso: el autor documenta que la perdida final de una ejecucion ininterrumpida y la de una ejecucion interrumpida tras el paso 3 y reanudada coinciden exactamente (`6.114025115966797`), con hashes SHA-256 identicos del estado final. Esto convierte al checkpoint en evidencia verificable de que el mecanismo de checkpoint-recovery in-process funciona, aunque el propio autor aclara que no demuestra recuperacion ante reinicio de proceso, nodo o planificador.
+
+El modelo emplea una arquitectura transformer decoder-only estilo Llama con 2 capas, hidden size 64, 4 cabezas de atencion y 2 cabezas key/value (GQA), contexto de 64 tokens y un vocabulario observado de 447 entradas. Los pesos se distribuyen en safetensors bajo licencia Apache-2.0, con el idioma portugues de Brasil como unico idioma declarado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Llama (transformer decoder-only) en miniatura |
+| Arquitectura | Transformer decoder-only estilo Llama (2 capas, GQA con 4 cabezas de atencion y 2 key/value) |
 | Parametros totales | 149.696 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 64 tokens |
-| Tipos de cuantizacion | no disponible (pesos en float32, sin cuantizacion publicada) |
-| Idiomas soportados | Portugues de Brasil (pt) |
+| Tipos de cuantizacion | no disponible (pesos publicados en float32) |
+| Idiomas soportados | portugues de Brasil (pt) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (float32), con configuracion y tokenizer incluidos |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Llama estándar pero reducida a una escala mínima: 2 capas de decoder, tamaño oculto de 64, 4 cabezas de atención y 2 cabezas clave/valor. El vocabulario observado es de 447 tokens, lo que refleja un tokenizador construido sobre el corpus sintético de ocho documentos. El entrenamiento se realizó en CPU con PyTorch 2.13.0, Transformers 5.15.1 y Tokenizers 0.22.2 bajo Python 3.13.12, durante seis pasos de optimizador con una interrupción simulada después del paso 3 para validar la reanudación exacta del estado.
+La arquitectura es un transformer decoder-only con 2 capas, hidden size 64, 4 cabezas de atencion y 2 cabezas key/value, lo que implica atencion con query grouping (GQA). El vocabulario observado es de 447 tokens y la longitud de contexto es de 64 tokens. La inicializacion usa semilla 1701 y el tipo numerico es float32 en todo el checkpoint.
 
-La innovación técnica no está en el modelo en sí, sino en el proceso: se verificó que la reanudación tras interrupción reproduce exactamente el mismo estado que la ejecución ininterrumpida, con hashes SHA-256 idénticos del estado final, y que los gradientes son finitos y no nulos. No se aplicaron técnicas como RLHF, DPO ni decodificación especulativa. El conjunto de datos de entrenamiento es un fixture público de ocho documentos sintéticos en portugués de Brasil, disponible en el dataset `guicybercode/br-sovereign-llm-corpus`.
+El entrenamiento consistio en seis pasos de optimizador sobre CPU, con una interrupcion simulada tras el paso 3, empleando ocho documentos sinteticos originales en portugues de Brasil del dataset `guicybercode/br-sovereign-llm-corpus`. El entorno registrado es PyTorch 2.13.0, Transformers 5.15.1, Tokenizers 0.22.2 y Python 3.13.12. No se aplicaron tecnicas de RLHF, DPO ni decodificacion especulativa; la innovacion tecnica documentada es la validacion de recuperacion exacta de estado: perdida inicial `6.131303787231445`, perdida final ininterrumpida y reanudada identicas (`6.114025115966797`), gradientes finitos y no nulos, pesos modificados, RNG de Python y PyTorch restaurados, y hash SHA-256 del estado final coincidente (`c68fc0da...6b4055`) en ambos recorridos.
 
 ## Capacidades
 
-- Generación de texto: no funcional. El modelo está inicializado aleatoriamente y entrenado solo seis pasos; su salida no tiene significado semántico.
-- Razonamiento, código, matemáticas, visión: ninguna. No se ha entrenado para ninguna de estas tareas.
-- Tool calling / function calling: no soportado.
-- Soporte de agentes y multi-step reasoning: no soportado.
-- Capacidades multilingües: solo portugués de Brasil, y de forma no funcional.
-- Capacidades especiales: ninguna. El único propósito es validar rutas de checkpoint y recuperación.
+- Generacion de texto: tecnicamente puede ejecutar `generate`, pero el modelo esta inicializado aleatoriamente y entrenado solo seis pasos; su salida no es utilizable.
+- Razonamiento, codigo y matematicas: no disponible; no se realizo ninguna evaluacion ni entrenamiento orientado a estas tareas.
+- Tool calling / function calling: no soportado ni documentado.
+- Agentes y razonamiento multi-paso: no soportado.
+- Capacidades multilingues: limitadas al portugues de Brasil declarado, con vocabulario observado de 447 tokens.
+- Capacidades especiales: ninguna; no hay modo thinking, vision ni audio.
+- Inferencia alojada: deshabilitada en la model card (`inference: false`).
 
 ## Casos de uso
 
-- Validación de pipeline de entrenamiento local: el modelo sirve para verificar que el flujo de entrenamiento desde cero, interrupción en proceso, reanudación, exportación y carga funciona correctamente en un entorno de desarrollo sin necesidad de recursos de cómputo elevados.
-- Prueba de integridad de artefactos: permite comprobar que los ficheros safetensors, configuración, tokenizador y manifiestos se generan y cargan sin errores, con hashes verificables.
-- Depuración de infraestructura MLOps: útil para probar integraciones con herramientas como text-generation-inference o entornos de CI/CD antes de lanzar entrenamientos reales.
-- Verificación de reanudación de estado: sirve como banco de pruebas para validar que la restauración del estado de optimizador y del generador de números aleatorios reproduce exactamente la trayectoria de pérdida ininterrumpida.
-- Formación interna en flujos de entrenamiento: permite a desarrolladores noveles practicar con un modelo mínimo sin necesidad de GPUs ni grandes conjuntos de datos.
-- Prueba de compatibilidad de librerías: útil para validar versiones de PyTorch, Transformers y Tokenizers en un entorno nuevo antes de comprometer recursos en un entrenamiento serio.
+- Validacion de pipelines de entrenamiento desde cero: sirve como fixture para comprobar que un pipeline completo (tokenizacion, forward, backward, guardado y carga) se ejecuta sin errores antes de escalar a modelos mayores.
+- Pruebas de checkpoint-recovery in-process: permite verificar que una interrupcion tras el paso 3 y su reanudacion producen un estado final con hash identico al de una ejecucion ininterrumpida.
+- Test de integridad de artefactos: los hashes SHA-256 publicados (estado, manifiesto de checkpoint, informe de smoke test y tokenizer) permiten validar descargas y transformaciones de artefactos en CI.
+- Pruebas de compatibilidad de versiones: util para comprobar que una combinacion concreta de PyTorch, Transformers y Tokenizers carga correctamente un checkpoint Llama en safetensors.
+- Integracion continua de herramientas de serializacion: validar exportadores, conversores de formato y empaquetadores sin consumir recursos de GPU.
+- Docencia y formacion interna: ejemplo minimo y reproducible de un ciclo de entrenamiento completo con metricas y hashes auditables.
+- Validacion de rutas de carga en `AutoModelForCausalLM` y `AutoTokenizer`: comprobar que el codigo de carga funciona antes de apuntar a checkpoints reales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El modelo no tiene capacidad de generación de texto significativa, por lo que cualquier evaluación de calidad lingüística carecería de sentido. Los únicos datos numéricos publicados son las pérdidas del entrenamiento de validación: pérdida inicial de 6,1313, pérdida final ininterrumpida de 6,1140 y pérdida final reanudada de 6,1140, con recuperación exacta verificada mediante hashes SHA-256.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que los valores de perdida son evidencia de validacion de ruta, no un resultado de calidad del modelo, y que no existe evaluacion de contaminacion, memorizacion ni seguridad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: prácticamente nula. Con 149.696 parámetros en float32, el modelo ocupa aproximadamente 0,6 MB en memoria, por lo que cabe en cualquier CPU o GPU moderna.
-- GPU recomendadas: ninguna necesaria. El entrenamiento se ejecutó en CPU y la inferencia, aunque no recomendada, podría ejecutarse en cualquier hardware.
-- Compatibilidad con GPU de consumo: sí, cualquier GPU con al menos 1 GB de VRAM sería más que suficiente, aunque no es necesario.
-- Opciones de despliegue: el modelo se carga con `AutoModelForCausalLM` y `AutoTokenizer` de Transformers. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI. La inferencia alojada está deshabilitada en la model card.
-- Latencia y throughput: no disponibles. El modelo no está diseñado para servir peticiones.
+- VRAM estimada para inferencia: inferior a 1 GB en float32 (149.696 parametros, aproximadamente 0,6 MB de pesos); cabe en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: ninguna en particular; el checkpoint se entreno y valido en CPU. Cualquier GPU con soporte CUDA, desde una GTX 1050 en adelante, es sobradamente suficiente.
+- Cabe en GPU consumer: si, en todas; tambien en entornos sin GPU.
+- Opciones de despliegue: `transformers` con `AutoModelForCausalLM`; el resto de opciones (vLLM, llama.cpp, Ollama, TGI) no estan documentadas para este checkpoint y su utilidad seria nula dado el tamano y la ausencia de entrenamiento real.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-No disponible. No existen modelos comparables en la misma categoría, dado que este checkpoint es un artefacto de prueba de humo sin utilidad práctica como modelo de lenguaje. Compararlo con modelos reales de cualquier tamaño sería engañoso. Los únicos puntos de referencia son los propios datos de recuperación publicados por el autor.
+No disponible. No existen modelos comparables en la misma categoria, ya que este checkpoint es un fixture de pruebas de 149.696 parametros sin entrenamiento funcional, no un modelo de lenguaje destinado a inferencia.
 
 ## Limitaciones y advertencias
 
-- El modelo no es apto para generación de texto ni para ninguna tarea de procesamiento de lenguaje natural. Su salida no es significativa.
-- No se ha realizado ninguna evaluación de seguridad, alucinación, extracción o memorización formal. Con solo ocho documentos de entrenamiento, la reproducción de frases del corpus de entrenamiento debe asumirse posible.
-- No se ha evaluado la contaminación con benchmarks, ya que el corpus de entrenamiento es un fixture público de ocho documentos sintéticos.
-- La licencia Apache-2.0 se aplica a estos pesos de prueba, pero el autor advierte que no preselecciona la licencia para futuros pesos científicos entrenados sobre otro corpus.
-- El modelo no establece recuperación a través de reinicios de proceso, nodo o planificador; solo valida la interrupción y reanudación dentro del mismo proceso.
-- El estado del optimizador y el estado de recuperación interno `.pt` no se publican, lo que limita la reproducibilidad completa del entrenamiento.
-- El tamaño del repositorio es de 0,0 GB, lo que confirma que no hay pesos sustanciales ni documentación adicional más allá de la model card.
+- No es un modelo de lenguaje utilizable: inicializacion aleatoria y solo seis pasos de optimizador; el autor prohibe su uso para generacion, evaluacion, tareas downstream o conclusiones cientificas.
+- Riesgo de memorizacion: con ocho documentos cortos de entrenamiento, debe asumirse posible la reproduccion de frases del fixture.
+- Sin evaluacion de seguridad: no se ejecuto ninguna, por lo que no hay garantias sobre sesgos o contenido danino.
+- Sin evaluacion de contaminacion: no hay resultados de benchmark-contamination para esta ejecucion de ingenieria.
+- Alcance de la recuperacion: solo valida interrupcion y reanudacion in-process; no demuestra recuperacion ante reinicio de proceso, nodo o planificador.
+- Contexto muy limitado: 64 tokens, insuficiente para cualquier caso de uso real.
+- Vocabulario minimo: 447 tokens observados, lo que limita cualquier generacion coherente.
+- Licencia: Apache-2.0 permite uso comercial del artefacto, pero el propio autor advierte que esta eleccion no preselecciona licencia para futuros pesos cientificos entrenados con otro corpus.
+- Estado del optimizador no publicado: el estado interno `.pt` de recuperacion no esta incluido en el repositorio, por lo que no se puede reproducir el entrenamiento desde el checkpoint publicado.
+- Inferencia alojada deshabilitada: no hay endpoint disponible en Hugging Face.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/guicybercode/br-sovereign-llm-smoke
-- Perfil del autor en Hugging Face: https://huggingface.co/guicybercode
 - Dataset de entrenamiento: https://huggingface.co/datasets/guicybercode/br-sovereign-llm-corpus
-- Canal de YouTube del autor: https://www.youtube.com/@guicybercode
 - ORCID del autor: https://orcid.org/0009-0008-5294-224X
+- Paper, blog, repositorio o demo adicionales: no disponible en la informacion proporcionada.

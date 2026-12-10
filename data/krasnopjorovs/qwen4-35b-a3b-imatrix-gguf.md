@@ -2,92 +2,95 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo multimodal de tipo image-text-to-text desarrollado por el equipo Qwen (Alibaba). Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones de parametros activos por token, disenado para tareas de razonamiento, generacion de codigo, matematicas y comprension de imagenes con una ventana de contexto nativa de 1.048.576 tokens.
+Qwen4-35B-A3B-Imatrix-GGUF es un conjunto de cuantizaciones GGUF del modelo Qwen/Qwen4-35B-A3B, publicadas por el usuario Krasnopjorovs. No se trata de un modelo entrenado desde cero, sino de una redistribucion optimizada para inferencia local con llama.cpp: el autor aplica calibracion con matriz de importancia (imatrix) sobre un corpus publico multilingue, de codigo y matematicas para reducir la perdida de calidad en cada nivel de cuantizacion. El resultado son ficheros que van desde Q8_0 (practicamente sin perdida, 55,87 GiB) hasta IQ4_XS, pensados para distintos presupuestos de memoria.
 
-La ficha que nos ocupa no documenta el modelo original, sino una familia de cuantizaciones GGUF publicadas por el usuario Krasnopjorovs bajo licencia Apache 2.0. Estas builds emplean calibracion con matriz de importancia (imatrix) sobre un corpus multilingue, de codigo y matematicas, y estan pensadas para su uso con llama.cpp. La relevancia practica radica en que permiten ejecutar un MoE multimodal de 35B en hardware modesto, ya que solo se activan ~3B parametros por token y las versiones Q4 rondan los 33 GiB.
+El modelo base es un transformer multimodal de tipo image-text-to-text con 56.376.690.560 parametros totales (segun safetensors), de los cuales alrededor de 35B corresponden a la denominacion comercial. La nomenclatura A3B sugiere una arquitectura con mezcla de expertos (MoE) de aproximadamente 3B parametros activos por token, aunque este dato no se confirma de forma explicita en la informacion disponible. El contexto nativo es de 1.048.576 tokens, una cifra que lo situa en la liga de los modelos de contexto ultralargo.
 
-El repositorio incluye ademas el proyector multimodal (`mmproj-Qwen4-35B-A3B-BF16.gguf`) y cabezas MTP (multi-token prediction) para decodificacion especulativa integradas en cada cuantizacion. La arquitectura interna se identifica como `qwen4exp` en llama.cpp y requiere builds recientes (PR #33626).
+La relevancia de esta publicacion es practica: hace accesible un modelo de gran tamano en hardware de consumo y en servidores sin GPU de gama alta, con soporte verificado de razonamiento con etiquetas think, tool calling, vision mediante fichero mmproj y decodificacion especulativa MTP. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text), identificador `qwen4exp` en llama.cpp |
-| Parametros totales | 35B (aproximado; incluye tabla de embeddings n-gram de ~20B) |
-| Parametros activos | ~3B (MoE, segun el sufijo A3B) |
+| Arquitectura | Transformer multimodal (image-text-to-text); arquitectura llama.cpp `qwen4exp`; presumiblemente MoE segun nomenclatura A3B (no confirmado explicitamente) |
+| Parametros totales | 56.376.690.560 |
+| Parametros activos | no disponible (la nomenclatura A3B sugiere ~3B activos, sin confirmacion en la informacion) |
 | Longitud de contexto | 1.048.576 tokens nativos |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q6_K_L, Q5_K_M, Q5_K_L, Q5_K_S, Q4_K_M, Q4_K_L, Q4_K_S, IQ4_NL, IQ4_XS, Q4_K_M_MTP8 |
-| Idiomas soportados | No disponible (corpus de calibracion multilingue; lista de idiomas no publicada) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q6_K_L, Q5_K_M, Q5_K_L, Q5_K_S, Q4_K_M, Q4_K_L, Q4_K_S, Q4_K_M_MTP8, IQ4_NL, IQ4_XS |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); proyector multimodal en BF16 GGUF |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con capas Mixture of Experts: 35B parametros totales con ~3B activos por token, lo que reduce el coste computacional por token frente a un denso equivalente. Incorpora un codificador visual para entrada de imagenes (pipeline image-text-to-text) y una tabla de embeddings n-gram de aproximadamente 20B parametros adicionales a los embeddings de tokens convencionales. Dispone de cabezas MTP (multi-token prediction) que permiten decodificacion especulativa nativa, con aceptacion de borrador medida en 0,44 sobre Q4_K_M. El contexto nativo alcanza 1.048.576 tokens.
+La informacion disponible describe el modelo base como un transformer multimodal de tipo image-text-to-text con arquitectura identificada en llama.cpp como `qwen4exp`. El dato mas relevante desde el punto de vista arquitectonico es la existencia de una tabla de embeddings n-gram de aproximadamente 20B parametros, adicional a los embeddings de tokens convencionales. Esta tabla, con filas de 128 dimensiones, no admite cuantizacion K-quant y en las cuantizaciones base se almacena en IQ4_NL, Q5_0, Q5_1 o Q8_0; las variantes con sufijo `_L` la mantienen en Q8_0, lo que anade unos 7,5 GiB al fichero (Q4_K_L ocupa 41,1 GiB frente a 33,6 GiB de Q4_K_M).
 
-Las cuantizaciones de este repositorio se generaron con llama.cpp `version: 1.1.1-dev (build 13001, commit fb8774a79)` usando calibracion imatrix sobre `reapmix` (community calibration mix), aproximadamente 1,1M tokens en 2154 chunks de 512. No se dispone de informacion sobre el dataset de preentrenamiento del modelo base, el volumen de tokens, ni si hubo etapas de RLHF o DPO. El prompt template incluye un sistema de control de esfuerzo de razonamiento (`reasoning_effort` con valores `xhigh`, `high`, `low`, `off`) y etiquetas think para el bloque de razonamiento.
+El modelo incorpora una cabeza MTP (multi-token prediction) incluida en todas las cuantizaciones, que habilita decodificacion especulativa mediante `--spec-type draft-mtp`. Tambien dispone de un modo de razonamiento configurable mediante `reasoning_effort` con valores `xhigh`, `high` (por defecto), `low` y `off`, equivalente este ultimo a `enable_thinking: false`. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en el modelo base.
+
+La cuantizacion se realizo con llama.cpp version 1.1.1-dev (build 13001, commit fb8774a79) aplicando calibracion imatrix sobre un corpus multilingue, de codigo y matematicas.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso con modo de pensamiento configurable (`reasoning_effort`: xhigh, high, low, off).
-- Comprension de imagenes (image-text-to-text) mediante el proyector `mmproj-Qwen4-35B-A3B-BF16.gguf`, que se pasa con `--mmproj`.
-- Tool calling / function calling verificado: `finish_reason: tool_calls`, argumentos JSON validos y continuacion correcta tras recibir el resultado de la herramienta.
-- Razonamiento matematico y generacion de codigo (corpus de calibracion incluye codigo y matematicas; capacidades no cuantificadas en la informacion disponible).
-- Capacidades multilingues (calibracion multilingue; idiomas concretos no disponibles).
-- Decodificacion especulativa mediante cabezas MTP integradas (`--spec-type draft-mtp --spec-draft-n-max 3`).
-- Separacion limpia del razonamiento en el campo `reasoning_content`, nunca en `content`.
-- Contexto ultralargo de 1.048.576 tokens para documentos extensos o conversaciones multi-turno.
+- Generacion de texto conversacional multi-turno con formato de plantilla ChatML (`<|im_start|>` / `<|im_end|>`).
+- Razonamiento explicito con etiquetas think, aislado en el campo `reasoning_content` y nunca mezclado con `content`.
+- Control de esfuerzo de razonamiento mediante `reasoning_effort` (xhigh, high, low, off).
+- Tool calling / function calling: devuelve `finish_reason: tool_calls` con argumentos JSON validos y resuelve correctamente el turno siguiente con el resultado de la herramienta.
+- Vision: procesamiento de imagenes mediante el fichero `mmproj-Qwen4-35B-A3B-BF16.gguf`, compatible con cualquier cuantizacion del repositorio.
+- Decodificacion especulativa MTP integrada en todos los ficheros.
+- Capacidades multilingues: la calibracion imatrix se realizo sobre corpus multilingue, pero no se detallan los idiomas soportados.
+- Capacidades de codigo y matematicas: inferidas de la composicion del corpus de calibracion, sin benchmarks publicados en la informacion disponible.
 
 ## Casos de uso
 
-- Analisis de documentos extensos: con 1.048.576 tokens de contexto, el modelo puede ingerir libros tecnicos, expedientes o bases de codigo completas en una sola pasada sin trocear, manteniendo coherencia entre secciones.
-- Asistente de codigo en local: las builds Q4_K_M (33,6 GiB) permiten ejecutar un modelo de 35B en una estacion de trabajo con 48 GB de RAM o una GPU de 48 GB, ofreciendo generacion y explicacion de codigo sin depender de la nube.
-- Automatizacion con tool calling: integrado en llama-server con `--jinja`, el modelo emite llamadas a funciones con JSON valido, lo que permite orquestar APIs, consultas a bases de datos o pipelines de CI/CD.
-- Procesamiento de imagenes y texto combinados: con el proyector mmproj, admite capturas de pantalla, diagramas o documentos escaneados junto a instrucciones textuales, util para digitalizacion y extraccion de informacion.
-- Razonamiento con control de coste: el parametro `reasoning_effort` permite bajar a `low` u `off` en tareas simples (clasificacion, extraccion) y subir a `high` o `xhigh` en problemas complejos, ajustando latencia y consumo.
-- Despliegue en CPU o hardware de gama media: las builds IQ4_XS (28,84 GiB) e IQ4_NL (29,85 GiB) hacen viable la inferencia en servidores sin GPU o con GPU consumer de 24-32 GB, con throughput medido de 10,6-11,8 tok/s en CPU-only.
-- Investigacion y evaluacion de MoE multimodal: al ser Apache 2.0 y estar en GGUF, sirve para experimentar con decodificacion especulativa MTP y comparar cuantizaciones sin licencias restrictivas.
+- Asistente de codigo en local: con Q4_K_M (33,6 GiB) o IQ4_XS se puede desplegar un modelo de 56B en una estacion de trabajo con 48 GB de RAM o una GPU de 48 GB, integrandolo en editores o pipelines de CI/CD mediante el servidor de llama.cpp con `--jinja` para tool calling.
+- Analisis de documentos largos: el contexto de 1.048.576 tokens permite procesar libros completos, expedientes o bases de codigo enteras en una sola pasada, algo inviable en modelos con ventanas de 32K o 128K.
+- Atencion al cliente automatizada: la conversacion multi-turno con contexto extendido permite mantener historiales largos sin truncado, y el modo `reasoning_effort: low` reduce latencia en respuestas simples.
+- Agentes con herramientas: el soporte verificado de tool calling con JSON valido y continuacion tras el resultado permite construir agentes que consulten APIs, bases de datos o sistemas de ficheros en varios pasos.
+- Procesamiento de imagenes con texto: con el fichero mmproj se pueden digitalizar facturas, extraer datos de capturas o describir diagramas tecnicos en un flujo unico de image-text-to-text.
+- Inferencia en CPU sin GPU: las pruebas del autor con Q4_K_M en CPU pura alcanzan 10,6 tok/s sin MTP y 11,8 tok/s con MTP, suficiente para tareas asincronas o por lotes en servidores sin acelerador.
+- Despliegue en ARM: la cuantizacion IQ4_NL incluye repacking en linea para CPU ARM, util en servidores Ampere o Apple Silicon.
+- Investigacion sobre cuantizacion: las variantes `_L` y `MTP8` permiten estudiar el impacto de mantener embeddings y cabeza MTP en precision alta frente a las cuantizaciones base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El unico dato de rendimiento medido es la decodificacion especulativa MTP en CPU-only (Q4_K_M, thinking off, 256 tokens, media de 3 ejecuciones):
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El unico dato de rendimiento medido es el de decodificacion especulativa MTP sobre Q4_K_M en CPU, con modo thinking desactivado, 256 tokens generados y media de 3 ejecuciones:
 
-| Configuracion | Aceptacion de borrador | tok/s |
+| Configuracion | Aceptacion del draft | tok/s |
 |---|---|---|
 | Sin MTP | — | 10,6 |
 | MTP | 0,44 | 11,8 |
-| MTP con cabeza Q8_0 (`Q4_K_M_MTP8`) | 0,42 | 11,3 |
+| MTP con cabeza Q8_0 (Q4_K_M_MTP8) | 0,42 | 11,3 |
 
-La ganancia de MTP es de aproximadamente +12 %; la cabeza Q8_0 no aporta mejora fuera del ruido entre ejecuciones.
+La ganancia de MTP es de aproximadamente un 12 %; la cabeza MTP en Q8_0 no aporta mejora significativa (diferencia dentro del ruido entre ejecuciones).
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada segun cuantizacion: Q8_0 55,87 GiB; Q6_K 47,79 GiB; Q5_K_M 38,20 GiB; Q4_K_M 33,60 GiB; IQ4_XS 28,84 GiB; IQ4_NL 29,85 GiB. Las variantes `_L` anaden unos 7,5 GiB por mantener embeddings en Q8_0 (Q4_K_L 41,10 GiB).
-- GPU recomendadas: A100 80 GB o H100 para Q8_0/Q6_K; A100 40 GB, L40S o RTX 6000 Ada para Q5/Q4; RTX 4090 (24 GB) no aloja el modelo completo, requiere offload parcial a RAM.
-- Cabe en GPU consumer: solo parcialmente. IQ4_XS (28,84 GiB) e IQ4_NL (29,85 GiB) superan los 24 GB de una RTX 4090, por lo que necesitan offload a RAM del sistema o GPUs de 32 GB (por ejemplo, RTX 5090 si dispone de esa VRAM).
-- Opciones de despliegue: llama.cpp con build reciente (PR #33626) y `llama-server --jinja`; el proyector multimodal se carga con `--mmproj`. No se mencionan otras herramientas (vLLM, TGI, Ollama) en la informacion disponible.
-- Latencia y throughput: 10,6 tok/s sin MTP y 11,8 tok/s con MTP en CPU-only, Q4_K_M, thinking off, 256 tokens. No hay datos de throughput en GPU.
-- Muestreo recomendado: temp 1.0, top_p 0.95, top_k 20.
+- VRAM/RAM estimada segun cuantizacion: Q8_0 55,87 GiB; Q6_K 47,79 GiB; Q6_K_L 48,01 GiB; Q5_K_M 38,20 GiB; Q5_K_L 44,45 GiB; Q5_K_S 37,45 GiB; Q4_K_M 33,60 GiB; Q4_K_L 41,10 GiB; Q4_K_S 32,31 GiB; Q4_K_M_MTP8 33,93 GiB; IQ4_NL 29,85 GiB; IQ4_XS ligeramente inferior a IQ4_NL.
+- GPU recomendadas: para Q8_0 y Q6_K, GPU de 80 GB (A100, H100) o reparto en varias GPU; para Q4_K_M e IQ4_XS, GPU de 48 GB (A6000, L40S, RTX 6000 Ada) o configuraciones multi-GPU.
+- GPU de consumo: Q4_K_M (33,6 GiB) no cabe en una RTX 4090 de 24 GB; requiere offload parcial a RAM o configuraciones con dos GPU. Las cuantizaciones IQ4 requieren al menos 30 GiB, por lo que tampoco entran en 24 GB sin offload.
+- Despliegue: llama.cpp con build reciente (la arquitectura `qwen4exp` se incorporo en el PR #33626); el servidor debe lanzarse con `--jinja` y, para vision, con `--mmproj`. Para decodificacion especulativa, `--spec-type draft-mtp --spec-draft-n-max 3`.
+- Latencia y throughput: 10,6 tok/s sin MTP y 11,8 tok/s con MTP en CPU pura con Q4_K_M. No hay datos de throughput en GPU en la informacion disponible.
+- Muestreo recomendado por el autor: temperatura 1.0, top_p 0.95, top_k 20.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones de modelos comparables de la misma categoria (MoE multimodal de ~35B con contexto de 1M tokens). La comparacion cuantitativa con alternativas como Qwen2.5-VL, Llama 3.2 Vision o Mixtral no puede realizarse sin inventar cifras.
+No disponible. La informacion proporcionada no incluye datos de benchmarks ni especificaciones de modelos alternativos que permitan una comparacion rigurosa. Como referencia estructural, el propio modelo base Qwen/Qwen4-35B-A3B en formato safetensors seria la alternativa de maxima fidelidad, a costa de un tamano mayor y de requerir frameworks distintos de llama.cpp.
 
 ## Limitaciones y advertencias
 
-- Requiere una build muy reciente de llama.cpp (arquitectura `qwen4exp`, PR #33626); versiones antiguas rechazan cargar los ficheros.
-- El template de chat en texto plano no impide que los tokens de control dentro del texto del usuario se interpreten como tokens especiales: riesgo de inyeccion de prompt con entradas no confiables.
-- Riesgo de alucinacion no cuantificado; no hay benchmarks publicados que permitan estimar la fiabilidad en tareas factuales.
-- Idiomas soportados no documentados; el rendimiento fuera de los idiomas de calibracion es incierto.
-- Las cuantizaciones Q4 e inferiores introducen perdida de calidad respecto al modelo original; las variantes `_L` mitigan parte de esa perdida a costa de ~7,5 GiB adicionales.
-- La tabla de embeddings n-gram de ~20B parametros no admite K-quants (filas de 128 de ancho); en las builds base queda en IQ4_NL, Q5_0, Q5_1 o Q8_0, lo que condiciona el tamano final.
-- El repositorio no registra descargas ni likes y fue creado en diciembre de 2026; no hay validacion independiente de la calidad de las cuantizaciones mas alla de las pruebas del autor.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base es de terceros (Qwen) y conviene verificar sus terminos adicionales.
+- Requiere una build reciente de llama.cpp: las versiones anteriores al PR #33626 rechazan cargar estos ficheros.
+- La plantilla de chat en texto plano no impide que los tokens de control dentro del texto de los mensajes se interpreten como tokens especiales; el propio autor advierte de este riesgo con entradas no confiables (riesgo de inyeccion de prompt).
+- El modo de razonamiento anade latencia; para cargas sensibles a la latencia conviene usar `reasoning_effort: low` o `off`.
+- Las cuantizaciones IQ4 y Q4_K_S introducen perdida de calidad respecto a Q4_K_M y superiores; no se han publicado evaluaciones cuantitativas de esa perdida.
+- La tabla de embeddings n-gram de ~20B parametros no admite K-quants y se almacena en precisiones mixtas, lo que complica estimar el impacto real de cada cuantizacion.
+- No se detallan los idiomas soportados ni los sesgos conocidos del modelo base.
+- Riesgo de alucinacion inherente a los modelos generativos; no hay evaluaciones de fiabilidad publicadas en la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial, pero se heredan las condiciones del modelo base Qwen/Qwen4-35B-A3B, que no se detallan mas alla de la misma licencia.
+- El repositorio ocupa 507,1 GB en total; la descarga de una sola cuantizacion requiere entre 30 y 56 GiB, y los ficheros Q8_0 y Q6_K estan divididos en dos partes que deben descargarse completas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Krasnopjorovs/Qwen4-35B-A3B-Imatrix-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - llama.cpp: https://github.com/ggerganov/llama.cpp
-- PR de la arquitectura `qwen4exp`: https://github.com/ggml-org/llama.cpp/pull/33626
-- Dataset de calibracion imatrix: https://huggingface.co/datasets/eaddario/imatrix-calibration
+- PR de soporte de la arquitectura qwen4exp: https://github.com/ggml-org/llama.cpp/pull/33626

@@ -57,16 +57,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "masterofaudio2077/sana-manga-coloring · Hugging Face",
-      "url": "https://huggingface.co/masterofaudio2077/sana-manga-coloring",
-      "snippet": "Colors black-and-white manga pages. You can let the model choose the colors, or steer the scene like an artist with five simple choices. It is built on Sana and was trained on about 60 GB of manga pages across genres ..."
-    },
-    {
-      "title": "masterofaudio2077/sana-manga-coloring at main - Hugging Face",
-      "url": "https://huggingface.co/masterofaudio2077/sana-manga-coloring/tree/main",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    }
-  ]
+  "sources": []
 }

@@ -2,138 +2,119 @@
 
 ## Resumen
 
-Darwin-180B-RSI-R3 es un modelo de lenguaje multimodal (texto e imagen) de tipo Mixture-of-Experts (MoE) con 180 mil millones de parámetros totales, desarrollado por FINAL-Bench (asociado al proyecto VIDRAFT). Se presenta como un modelo de razonamiento con modo «thinking», ventana de contexto de hasta 262 000 tokens y capacidades de salida estructurada orientadas a extracción de documentos. Su rasgo diferencial es que se ha construido mediante un proceso de «recursive self-improvement» (RSI) a nivel de modelo: según la model card, hereda las capas de expertos de Qwen3.8-Flash-Next y reconstruye únicamente las capas de atención y de experto compartido mediante auto-mejora recursiva.
+Darwin-180B-RSI-R3 es un modelo de lenguaje y visión de tipo mixtura de expertos (MoE) con 180.000 millones de parámetros totales, desarrollado por FINAL-Bench (asociado al proyecto VIDRAFT). Se construye sobre la arquitectura Qwen3.8-Flash-Next: hereda sus capas de expertos y reconstruye las capas de atención y de expertos compartidos mediante un proceso de auto-mejora recursiva (recursive self-improvement, RSI). El resultado es un modelo multimodal image-text-to-text con ventana de contexto de 262.144 tokens y modo de razonamiento (thinking).
 
-El modelo es relevante por tres motivos concretos: ocupa el primer puesto del ranking ExtractBench con 90,29 (por delante de su modelo padre, Qwen3.8-Flash-Next, con 89,88) y el tercero en EvasionBench con 77,83; y, según la model card, en el benchmark privado SuperCLUE de noviembre de 2026 alcanza 73,68 en razonamiento matemático y científico, lo que lo sitúa como el primer modelo de pesos abiertos de esa tabla y el segundo global, solo por detrás de GPT-6.1-Sol (76,32).
+El modelo resulta relevante por tres motivos concretos. Primero, lidera el leaderboard ExtractBench con 90,29 puntos, por delante de su propio modelo padre (89,88), y ocupa el tercer puesto en EvasionBench con 77,83. Segundo, según la model card, en el test privado de SuperCLUE de noviembre de 2026 alcanzó 73,68 en razonamiento matemático y científico, primer puesto entre modelos de pesos abiertos y segundo global por detrás de GPT-6.1-Sol (76,32). Tercero, la línea Darwin-180B-RSI acumula diez primeros puestos oficiales en Hugging Face, nueve de la versión R1 y el de ExtractBench de R3.
 
-La arquitectura combina atención híbrida (atención lineal más atención clásica), 512 expertos en configuración MoE dispersa y un pipeline `image-text-to-text`. Está publicado con licencia `qwen-community-1.0`, con pesos en safetensors y un repositorio de 360 GB. La información disponible no detalla el número de parámetros activos por token ni el volumen exacto de tokens de entrenamiento.
+La familia incluye una cuantización GGUF de 4 bits (111 GB) publicada como POCKET-Darwin-180B-GGUF, que según el autor puede ejecutarse en CPU a 18-21 tok/s y conserva MMLU-Pro idéntico al BF16 (87,65 %).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE dispersa con atención híbrida (lineal + atención clásica), 512 expertos |
-| Parámetros totales | 179 999 981 459 (~180 B) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 262 144 tokens (262K) |
-| Tipos de cuantización | BF16 (pesos originales); GGUF de 4 bits (variante POCKET-Darwin-180B-GGUF, 111 GB) |
-| Idiomas soportados | en, ko, zh, ja, multilingüe |
-| Licencia | qwen-community-1.0 (`license: other`) |
-| Formato de pesos | safetensors (repo de 360 GB); GGUF en variante separada |
-| Pipeline | image-text-to-text |
-| Librería | transformers |
-| Despliegue | vLLM, endpoint compatible con OpenAI; GGUF para CPU/llama.cpp |
+| Arquitectura | Transformer MoE disperso (512 expertos) con atención híbrida (atención lineal + atención completa) |
+| Parametros totales | 179.999.981.459 |
+| Parametros activos | no disponible |
+| Longitud de contexto | 262.144 tokens (262K) |
+| Tipos de cuantizacion | BF16 y GGUF de 4 bits (111 GB, vía POCKET-Darwin-180B-GGUF) |
+| Idiomas soportados | en, ko, zh, ja, multilingual |
+| Licencia | qwen-community-1.0 (license: other) |
+| Formato de pesos | safetensors (transformers); GGUF en el repo POCKET |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de tipo Mixture-of-Experts con 512 expertos y atención híbrida, que combina mecanismos de atención lineal con atención clásica para sostener contextos largos (262K tokens). Según la model card, la construcción siguió un proceso de «model-level recursive self-improvement»: las capas de expertos se heredan de Qwen3.8-Flash-Next y solo se reconstruyen las capas de atención y el experto compartido. No se especifica en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
+El modelo es un transformer de mixtura de expertos dispersa con 512 expertos y atención híbrida que combina capas de atención lineal con capas de atención completa, lo que permite sostener una ventana de contexto de 262K tokens. La construcción es poco convencional: las capas de expertos se heredan de Qwen3.8-Flash-Next y solo se reconstruyen las capas de atención y los expertos compartidos, todo ello mediante un proceso de auto-mejora recursiva a nivel de modelo (model-level RSI) que da nombre a la línea Darwin. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO.
 
-La model card menciona además dos capacidades técnicas distintivas: el modo «thinking» (razonamiento explícito antes de responder) y el mecanismo ZTC («zero-token-confidence»), que aparece como etiqueta pero cuya descripción técnica no se detalla en el material proporcionado. También se documenta soporte de salida estructurada y evaluación específica en tareas de extracción de documentos (ExtractBench) y de evasión (EvasionBench). No hay información disponible sobre decodificación especulativa ni sobre detalles del tokenizador.
+Entre las innovaciones declaradas destacan el modo de razonamiento (thinking), la salida estructurada para extracción de documentos y el mecanismo ZTC (zero-token-confidence), una señal de confianza asociada a la generación. El modelo se distribuye con soporte para vLLM y una API compatible con OpenAI. La información disponible no permite verificar el detalle del pipeline de auto-mejora ni cuantificar cuántas iteraciones RSI se aplicaron.
 
 ## Capacidades
 
-- Generación de texto y razonamiento explícito en modo «thinking».
-- Razonamiento matemático y científico de alto rendimiento (73,68 en SuperCLUE de noviembre de 2026 según la model card).
-- Comprensión de imágenes junto con texto (pipeline `image-text-to-text`, evaluado en MMMU-Pro).
-- Extracción estructurada de documentos: primer puesto en ExtractBench con 90,29.
-- Salida estructurada (structured output) para pipelines de extracción y formateo.
-- Capacidades multilingües en inglés, coreano, chino y japonés, con etiqueta «multilingual».
-- Soporte de tool calling / function calling: no confirmado explícitamente en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado explícitamente en la información disponible.
-- Compatibilidad con endpoints de tipo OpenAI y despliegue en vLLM.
+- Generación de texto y razonamiento multi-paso con modo thinking.
+- Razonamiento matemático y científico de alto nivel (resultados reportados en AIME 2026, HMMT Feb 2026 y GPQA Diamond).
+- Comprensión de imagen y texto (pipeline image-text-to-text), incluyendo documentos y capturas.
+- Extracción estructurada de documentos: primer puesto en ExtractBench (90,29).
+- Salida estructurada (structured output) para pipelines de extracción y parsing.
+- Capacidad de evasión/robustez evaluada en EvasionBench (77,83, tercer puesto).
+- Multilingüe con foco en coreano, inglés, chino y japonés.
+- Compatibilidad con vLLM y endpoints compatibles con OpenAI.
+- Señal de confianza ZTC (zero-token-confidence) asociada a la generación.
 
 ## Casos de uso
 
-- Extracción de datos de documentos: el modelo lidera ExtractBench (90,29), por lo que es adecuado para convertir facturas, contratos o formularios en JSON estructurado con alta fidelidad, aprovechando su salida estructurada.
-- Análisis de documentos largos con imágenes: con 262K tokens de contexto y entrada multimodal, puede procesar informes extensos con tablas y figuras en una sola pasada sin trocear el contenido.
-- Razonamiento matemático y científico asistido: útil en entornos de investigación para resolver problemas de nivel competitivo (AIME 2026, HMMT, GPQA Diamond según los distintivos de la model card) y explicar el razonamiento paso a paso.
-- Asistencia legal y revisión de contratos: los resultados reportados en LEXam y LEXam-hard sugieren utilidad para preguntas de dominio jurídico y análisis de cláusulas, siempre con revisión humana.
-- Atención al cliente multilingüe: soporta inglés, coreano, chino y japonés, lo que permite desplegar un asistente multi-turno con contexto largo para mercados de Asia Oriental.
-- Despliegue en hardware limitado: la variante GGUF de 4 bits (111 GB) permite ejecución en CPU a 18–21 tok/s en un mini PC de 128 GB o en un DGX Spark, según la model card, lo que habilita prototipos locales sin clúster de GPU.
-- Evaluación de robustez y seguridad: su tercer puesto en EvasionBench (77,83) lo hace candidato para probar la resistencia de sistemas frente a intentos de evasión en entornos controlados.
+- Extracción de datos de documentos: el modelo lidera ExtractBench (90,29), por lo que es adecuado para convertir facturas, contratos e informes en JSON estructurado con salida estructurada nativa.
+- Atención al cliente multilingüe: con 262K tokens de contexto puede mantener conversaciones multi-turno largas con historial extenso en inglés, coreano, chino y japonés.
+- Análisis de documentos extensos con imágenes: al ser image-text-to-text, permite procesar PDF escaneados, tablas e infografías junto con su texto en una sola ventana.
+- Razonamiento matemático y científico asistido: útil en entornos de investigación para resolver problemas de nivel competición (AIME, HMMT) y preguntas de posgrado (GPQA Diamond).
+- Automatización de pipelines de evaluación y QA: su compatibilidad con vLLM y API OpenAI permite integrarlo en CI/CD para validar extracciones y respuestas estructuradas.
+- Despliegue en hardware modesto: la versión GGUF de 4 bits (111 GB) permite ejecutar el modelo en CPU a 18-21 tok/s, en un mini PC de 128 GB o en un DGX Spark, para prototipos y entornos sin GPU de datacenter.
+- Procesamiento de documentos legales y técnicos en coreano e inglés, aprovechando el contexto largo y la comprensión de imagen.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card (no verificados de forma independiente). Los distintivos de la model card atribuyen varios primeros puestos a la versión R1 de la línea, no necesariamente a R3; se indica la versión cuando el material lo especifica.
-
-| Benchmark | Resultado | Posición reportada | Versión |
+| Benchmark | Darwin-180B-RSI-R3 | Referencia / padre | Fuente |
 |---|---|---|---|
-| ExtractBench | 90,29 | #1 | R3 |
-| EvasionBench | 77,83 | #3 | R3 |
-| SuperCLUE (matemáticas y ciencia, nov. 2026) | 73,68 | #1 en pesos abiertos, #2 global | R3 |
-| SuperCLUE (índice de inteligencia global) | 43,08 | #9 de 19, #5 en pesos abiertos | R3 |
-| MMLU-Pro | 87,65 % | — | R3 (GGUF 4 bits, idéntico a BF16) |
-| MMLU-Pro | 88,12 % | #1 | R1 |
-| GPQA Diamond | 94,44 % | #1 | R1 |
-| MMMU-Pro | 79,48 % | #1 | R1 |
-| AIME 2026 | 100 % | #1 | R1 |
-| HMMT Feb 2026 | 100 % | #1 | R1 |
-| LEXam | 68,94 % | #1 | R1 |
-| LEXam-hard | 45,72 | #1 | R1 |
-| IFStruct | 98,95 % | #1 | R1 |
-| MDPBench | 83,65 | #1 | R1 |
+| ExtractBench | 90,29 (#1) | Qwen3.8-Flash-Next: 89,88 | Model card (R3) |
+| EvasionBench | 77,83 (#3) | no disponible | Model card (R3) |
+| SuperCLUE nov 2026, matemáticas y ciencia | 73,68 (#1 open-weight, #2 global) | GPT-6.1-Sol: 76,32; Gemini-4-Argon: 71,05; Qwen3.8-Flash: 57,89 | SuperCLUE (R3) |
+| SuperCLUE nov 2026, índice global | 43,08 (9.º de 19) | Qwen3.8-Flash: 39,81 (15.º) | SuperCLUE (R3) |
+| GPQA Diamond | 94,44 % (#1) | no disponible | Model card (R1) |
+| MMLU-Pro | 88,12 % (#1) | no disponible | Model card (R1) |
+| MMMU-Pro | 79,48 % (#1) | no disponible | Model card (R1) |
+| AIME 2026 | 100 % (#1) | no disponible | Model card (R1) |
+| HMMT Feb 2026 | 100 % (#1) | no disponible | Model card (R1) |
+| LEXam | 68,94 % (#1) | no disponible | Model card (R1) |
+| MMLU-Pro (GGUF 4 bits) | 87,65 % | idéntico a BF16 según el autor | Model card (R3) |
 
-Comparativa SuperCLUE de noviembre de 2026 (razonamiento matemático y científico):
-
-| Modelo | Desarrollador | Pesos abiertos | Puntuación |
-|---|---|---|---|
-| GPT-6.1-Sol | OpenAI | No | 76,32 |
-| Darwin-180B-RSI-R3 | VIDRAFT | Sí | 73,68 |
-| Gemini-4-Argon | Google | No | 71,05 |
-| DeepSeek-V4.1-Flash | DeepSeek | Sí | 71,05 |
-| Grok-4.7 | xAI | No | 68,42 |
-| Qwen3.8-Max-0902 | Alibaba | No | 68,42 |
-| GLM-5.3 | Zhipu AI | Sí | 65,79 |
-| Kimi-K3.1-Pro | Moonshot | Sí | 63,16 |
-| Qwen3.8-Flash (padre) | Alibaba | Sí | 57,89 |
+Nota: los resultados de GPQA, MMLU-Pro, MMMU-Pro, AIME, HMMT y LEXam corresponden a la versión R1 de la línea, no a R3. No se han publicado en la información disponible resultados de HumanEval ni GSM8K.
 
 ## Requisitos de hardware
 
-- Pesos completos en BF16: repositorio de 360 GB; la inferencia requiere un clúster multi-GPU (varias A100/H100 de 80 GB) o particionado por capas.
-- Cuantización de 4 bits (GGUF): 111 GB según la model card; ejecutable en CPU a 18–21 tok/s en un mini PC de 128 GB de RAM, un DGX Spark o un portátil con 8 GB de GPU y 32 GB de RAM (con descarga de capas a RAM/CPU).
-- GPU recomendadas: no se especifican en la información disponible; por tamaño, el despliegue BF16 requiere GPUs de centro de datos (A100/H100). Para consumer GPU, la vía práctica es la variante GGUF.
-- Despliegue: vLLM y endpoints compatibles con OpenAI para el modelo completo; GGUF/llama.cpp para la variante POCKET.
-- Latencia y throughput: solo se documenta el rendimiento CPU de la variante GGUF (18–21 tok/s). No hay datos de throughput en GPU.
+- VRAM estimada en BF16: aproximadamente 360 GB de pesos (tamaño del repo), por lo que requiere múltiples GPU de 80 GB (por ejemplo, 5× H100 o A100 80 GB) o nodos con memoria unificada.
+- Cuantización GGUF de 4 bits: 111 GB, ejecutable en CPU a 18-21 tok/s según el autor; cabe en un mini PC de 128 GB de RAM o en un DGX Spark.
+- El autor indica que la versión GGUF puede correr en un portátil con GPU de 8 GB y 32 GB de RAM (con descarga de capas a CPU).
+- GPU recomendadas para BF16: H100, A100 80 GB, o clústeres multi-GPU; no cabe en una RTX 4090 (24 GB) en BF16.
+- Opciones de despliegue: vLLM, transformers, llama.cpp/Ollama para el GGUF; API compatible con OpenAI.
+- Latencia y throughput: no disponibles para BF16; para GGUF 4 bits en CPU, 18-21 tok/s según el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Pesos abiertos | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Darwin-180B-RSI-R3 | ~180 B (MoE, 512 expertos) | 262K | qwen-community-1.0 | Sí | Multimodal; #1 ExtractBench (90,29); 73,68 en SuperCLUE |
-| Qwen3.8-Flash-Next (padre) | no disponible | no disponible | no disponible | Sí | 57,89 en SuperCLUE; 89,88 en ExtractBench |
-| DeepSeek-V4.1-Flash | no disponible | no disponible | no disponible | Sí | 71,05 en SuperCLUE |
-| GLM-5.3 | no disponible | no disponible | no disponible | Sí | 65,79 en SuperCLUE |
-| Kimi-K3.1-Pro | no disponible | no disponible | no disponible | Sí | 63,16 en SuperCLUE |
+| Darwin-180B-RSI-R3 | 180B (MoE, 512 expertos) | 262K | qwen-community-1.0 | Pesos abiertos en HF | #1 ExtractBench (90,29); 73,68 en SuperCLUE matemáticas/ciencia |
+| Qwen3.8-Flash-Next (padre) | no disponible | no disponible | no disponible | Pesos abiertos | 89,88 en ExtractBench; 57,89 en SuperCLUE matemáticas/ciencia |
+| DeepSeek-V4.1-Flash | no disponible | no disponible | pesos abiertos | Pesos abiertos | 71,05 en SuperCLUE matemáticas/ciencia |
+| GLM-5.3 | no disponible | no disponible | pesos abiertos | Pesos abiertos | 65,79 en SuperCLUE matemáticas/ciencia |
+| Kimi-K3.1-Pro | no disponible | no disponible | pesos abiertos | Pesos abiertos | 63,16 en SuperCLUE matemáticas/ciencia |
 
-Los datos de parámetros, contexto y licencia de los modelos comparables no se detallan en la información proporcionada.
+Los datos de parámetros, contexto y licencia de los modelos comparables no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se han publicado detalles sobre sesgos conocidos, composición del dataset ni procesos de alineación; no es posible evaluar sesgos sistemáticos con la información disponible.
-- Riesgo de alucinación inherente a los modelos generativos; los resultados en razonamiento matemático y científico no eximen de verificación en dominios de alta exigencia.
-- La ventana de 262K tokens no garantiza calidad uniforme en todo el rango; no hay datos publicados sobre degradación con la longitud.
-- Cobertura idiomática declarada limitada a inglés, coreano, chino y japonés; el español no figura entre los idiomas soportados.
-- Licencia `qwen-community-1.0` (marcada como `other`): es necesario revisar el archivo LICENSE antes de cualquier uso comercial; no se detallan en la información disponible las restricciones concretas.
-- Los benchmarks proceden de la model card del autor y de SuperCLUE; no se han verificado de forma independiente. Varios primeros puestos corresponden a la versión R1, no a R3.
-- El repositorio de 360 GB impone requisitos de almacenamiento y ancho de banda considerables; la variante GGUF de 4 bits reduce el peso a 111 GB pero sigue exigiendo mucha RAM.
-- El funcionamiento del mecanismo ZTC y del proceso de auto-mejora recursiva no está documentado técnicamente en el material disponible, lo que dificulta auditar su comportamiento.
+- Sesgos conocidos: no se documentan en la información disponible.
+- Riesgo de alucinación: no cuantificado; como modelo de razonamiento y extracción, conviene validar las salidas estructuradas antes de usarlas en producción.
+- Los benchmarks de GPQA, MMLU-Pro, MMMU-Pro, AIME, HMMT y LEXam corresponden a R1, no a R3; no deben atribuirse directamente a esta versión.
+- El rendimiento en SuperCLUE procede de un test privado de noviembre de 2026 y de capturas del propio autor; no es una evaluación independiente reproducible.
+- La licencia qwen-community-1.0 (license: other) puede imponer restricciones al uso comercial; es necesario revisar el archivo LICENSE antes de desplegar.
+- El contexto de 262K tokens puede degradar la calidad en usos que exijan recuperación precisa en posiciones muy lejanas; no hay datos publicados al respecto.
+- El soporte multilingüe declarado se centra en inglés, coreano, chino y japonés; el rendimiento en castellano no está documentado.
+- El proceso de auto-mejora recursiva (RSI) no está descrito con suficiente detalle para auditar su reproducibilidad.
+- El despliegue en BF16 exige hardware de varios cientos de GB de memoria; la opción práctica para equipos pequeños es el GGUF de 4 bits, con la pérdida de calidad que ello implica (aunque el autor reporta MMLU-Pro idéntico).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/FINAL-Bench/Darwin-180B-RSI-R3
-- Variante GGUF: https://huggingface.co/FINAL-Bench/POCKET-Darwin-180B-GGUF
-- Modelo predecesor (R1): https://huggingface.co/FINAL-Bench/Darwin-180B-RSI
-- Sitio del desarrollador: https://vidraft.net
-- SuperCLUE: https://www.superclueai.com/homepage
-- ExtractBench: https://huggingface.co/datasets/llamaindex/ExtractBench
-- EvasionBench: https://huggingface.co/datasets/FutureMa/EvasionBench
-- GPQA: https://huggingface.co/datasets/Idavidrein/gpqa
-- MMLU-Pro: https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro
-- MMMU-Pro: https://huggingface.co/datasets/MMMU/MMMU_Pro
-- AIME 2026: https://huggingface.co/datasets/MathArena/aime_2026
-- HMMT Feb 2026: https://huggingface.co/datasets/MathArena/hmmt_feb_2026
-- LEXam: https://huggingface.co/datasets/LEXam-Benchmark/LEXam
-- LEXam-hard: https://huggingface.co/datasets/joelniklaus/LEXam-hard
-- IFStruct: https://huggingface.co/datasets/LiquidAI/ifstruct-v1.0
-- MDPBench: https://huggingface.co/datasets/Delores-Lin/MDPBench
-- Papers citados en las etiquetas: arXiv:2605.14386, arXiv:2609.20269
+- Versión R1: https://huggingface.co/FINAL-Bench/Darwin-180B-RSI
+- GGUF 4 bits: https://huggingface.co/FINAL-Bench/POCKET-Darwin-180B-GGUF
+- Modelo relacionado: https://huggingface.co/FINAL-Bench/Darwin-35B-ZTC-ColdWeight
+- GGUF del modelo relacionado: https://huggingface.co/FINAL-Bench/POCKET-Darwin-35B-ZTC-ColdWeight-GGUF
+- Web del desarrollador: https://vidraft.net
+- Leaderboard SuperCLUE: https://www.superclueai.com/homepage
+- Dataset ExtractBench: https://huggingface.co/datasets/llamaindex/ExtractBench
+- Dataset EvasionBench: https://huggingface.co/datasets/FutureMa/EvasionBench
+- Dataset GPQA: https://huggingface.co/datasets/Idavidrein/gpqa
+- Dataset MMLU-Pro: https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro
+- Dataset MMMU-Pro: https://huggingface.co/datasets/MMMU/MMMU_Pro
+- Dataset AIME 2026: https://huggingface.co/datasets/MathArena/aime_2026
+- Dataset HMMT Feb 2026: https://huggingface.co/datasets/MathArena/hmmt_feb_2026
+- Dataset LEXam: https://huggingface.co/datasets/LEXam-Benchmark/LEXam
+- Papers citados en los tags: arxiv:2605.14386, arxiv:2609.20269

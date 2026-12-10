@@ -2,113 +2,98 @@
 
 ## Resumen
 
-El modelo `Iwas-6127/act-model-mypick-color-20260926_235331` es una política robótica de aprendizaje por imitación entrenada con el método ACT (Action Chunking with Transformers), publicado en el paper arXiv:2304.13705 y referenciado en la propia model card. Lo desarrolla el usuario Iwas-6127 y se distribuye a través de Hugging Face dentro del ecosistema LeRobot, la librería de Hugging Face para robótica del mundo real. No es un modelo de lenguaje: su única función es generar comandos de acción continua para un brazo robótico a partir de observaciones visuales y de estado.
+ACT (Action Chunking with Transformers) es un metodo de aprendizaje por imitacion para control robotico que predice fragmentos cortos de acciones (action chunks) en lugar de pasos individuales. Este repositorio concreto, publicado por el usuario Iwas-6127, contiene una politica ACT entrenada con LeRobot sobre un robot de tipo `so_follower` (variante de bajo coste del ecosistema SO-100/SO-101) equipado con dos camaras: `overview` y `handcamera`. El modelo aprende una tarea de recogida de objetos coloreados a partir de 30 episodios de teleoperacion (6750 fotogramas a 15 FPS).
 
-El modelo resuelve una tarea concreta de manipulación: dado el estado articular de un robot `so_follower` (6 dimensiones) y dos flujos de imagen RGB de 480x640 (`overview` y `handcamera`), produce un vector de acción de 6 dimensiones. ACT predice secuencias cortas de acciones (chunks) en lugar de un único paso, lo que reduce el error de compounding típico del behavior cloning y permite ejecutar movimientos más suaves y consistentes.
+El modelo tiene 51,7 millones de parametros y se distribuye en formato safetensors dentro de un repositorio de 0,4 GB. No es un modelo de lenguaje: consume estado articular de 6 dimensiones e imagenes RGB de 480x640, y produce un vector de accion de 6 dimensiones. Su relevancia es practica para quien quiera reproducir o adaptar un pipeline de imitacion end-to-end con LeRobot en robotica de sobremesa.
 
-Su relevancia es acotada pero clara: es un ejemplo reproducible de política entrenada con 30 episodios teleoperados (6750 fotogramas a 15 FPS) y 51.668.614 parámetros, con licencia Apache-2.0, lo que lo convierte en un punto de partida razonable para fine-tuning, comparación de métodos de imitación o experimentación con robots de bajo coste tipo SO-100. La model card no incluye resultados de evaluación en robot real ni la descripción textual de la tarea.
+La ficha refleja un artefacto experimental de un autor individual, sin evaluacion publicada ni datos de rendimiento en robot real. Cualquier uso en produccion debe acompanarse de una validacion propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ACT (Action Chunking with Transformers) sobre transformer con encoder de observaciones y decoder de acciones; aprendizaje por imitación con chunking de acciones |
-| Parametros totales | 51.668.614 (recuento real de safetensors) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje); `n_obs_steps` y tamano de chunk no disponibles |
-| Tipos de cuantizacion | no disponible; el repositorio contiene pesos en safetensors de 0,2 GB |
-| Idiomas soportados | no aplica / no disponible (no genera texto) |
+| Arquitectura | ACT (Action Chunking with Transformers), transformer con encoder visual y decodificador de acciones |
+| Parametros totales | 51.668.614 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; ventana de observacion definida por la configuracion de ACT en LeRobot) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en precision original; LeRobot no documenta cuantizaciones para este artefacto) |
+| Idiomas soportados | no disponible (no procesa lenguaje natural como entrada principal; el campo `task` esta vacio) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria lerobot) |
-| Tipo de robot | `so_follower` |
-| Camaras | `overview`, `handcamera` (RGB 3x480x640 cada una) |
-| Entradas | `observation.state` (6,), `observation.images.overview` (3,480,640), `observation.images.handcamera` (3,480,640) |
-| Salidas | `action` (6,) |
-| Dataset de entrenamiento | Iwas-6127/my_pick_test_color_20260926_221126 (30 episodios, 6750 fotogramas, 15 FPS) |
-| Pasos de entrenamiento | 20.000 |
-| Tamano del repositorio | 0,2 GB |
+| Formato de pesos | safetensors (repositorio LeRobot) |
 
 ## Arquitectura y entrenamiento
 
-ACT es un metodo de aprendizaje por imitacion que aprende de datos de teleoperacion y predice chunks de acciones en lugar de pasos individuales. La implementacion de LeRobot usa un transformer que codifica las observaciones (estado articular y las dos imagenes de camara) y un decoder que genera la secuencia de acciones; durante el entrenamiento se emplea un esquema tipo CVAE para modelar la variabilidad de las demostraciones, y en inferencia se aplica ensamblado temporal de los chunks para suavizar la trayectoria. El modelo resultante tiene 51.668.614 parametros, lo que lo situa en el rango de las decenas de millones, muy por debajo de un VLA.
+ACT combina un backbone visual (resnet preentrenado en ImageNet, segun el paper original) que procesa las dos camaras, un encoder de estado que proyecta el vector de 6 dimensiones y un transformer encoder-decoder que genera un chunk de acciones futuras. La prediccion por chunks reduce el error de compounding y suaviza el control, a costa de una latencia de reaccion mayor ante cambios bruscos del entorno. El modelo incluye el mecanismo de CVAE del paper original para modelar la variabilidad de las demostraciones humanas.
 
-El entrenamiento se realizo con LeRobot 0.6.2 sobre un dataset propio de 30 episodios y 6750 fotogramas a 15 FPS, con 20.000 pasos, batch size 8, optimizador AdamW, learning rate 1e-5 y semilla 1000. No se documenta el numero exacto de tokens ni la composicion del dataset mas alla del nombre (`my_pick_test_color`), que sugiere una tarea de recogida selectiva por color. No hay indicios de RLHF, DPO ni ajuste por preferencias: es behavior cloning puro sobre demostraciones humanas. La model card deja el campo `Task(s)` vacio, por lo que la descripcion semantica de la tarea no esta formalmente declarada.
+El entrenamiento se realizo con LeRobot 0.6.2 durante 20000 pasos, batch de 8, optimizador AdamW con learning rate 1e-5 y semilla 1000. El dataset contiene 30 episodios y 6750 fotogramas a 15 FPS, capturados con el robot `so_follower` y las camaras `overview` y `handcamera`. No se documenta aumentacion de datos, numero de tokens (no aplica), ni fases de RLHF o DPO; es aprendizaje supervisado por imitacion puro sobre teleoperacion. El campo de tarea del dataset esta vacio, lo que impide condicionar el modelo por instruccion textual.
 
 ## Capacidades
 
-- Generacion de acciones de manipulacion continua de 6 dimensiones para un brazo `so_follower` a partir de estado y vision.
-- Percepcion visual con dos camaras simultaneas a 480x640 (`overview` y `handcamera`), lo que permite combinar contexto global de la escena con detalle de la pinza.
-- Prediccion por chunks de acciones (action chunking), orientada a movimientos mas estables que una politica paso a paso.
-- Ejecucion de politicas de imitacion entrenadas a 15 FPS sobre datos teleoperados.
-- Integracion con el flujo de LeRobot: `lerobot-rollout` para inferencia y `lerobot-train` para reentrenamiento o fine-tuning.
+- Generacion de comandos de accion de 6 dimensiones (tipicamente posicion articular o delta de efector final) a partir de estado e imagenes.
+- Percepcion visual con dos camaras simultaneas a 480x640, incluida una camara en la mano del robot.
+- Aprendizaje por imitacion de tareas de manipulacion tipo pick-and-place sobre objetos coloreados.
+- Prediccion de chunks de acciones para control suave y estable.
 - No soporta tool calling ni function calling.
-- No soporta agentes, razonamiento multi-paso simbolico ni planificacion de alto nivel.
-- No tiene capacidades multilingues ni de generacion de texto: no procesa ni produce lenguaje.
-- No dispone de modo "thinking", audio, vision generativa ni salidas multimodales mas alla de las acciones.
+- No soporta razonamiento multi-paso ni planificacion simbolica.
+- No tiene capacidades multilingues ni procesamiento de lenguaje natural.
+- No dispone de modo thinking, vision generativa, audio ni otras capacidades multimodales mas alla de la percepcion visual para control.
 
 ## Casos de uso
 
-- Recogida selectiva por color en laboratorio o aula: el nombre del dataset apunta a una tarea de pick guiada por color; el modelo puede integrarse en una celda donde un operador cambia la posicion de las piezas para validar si la politica generaliza.
-- Pick-and-place de piezas pequenas con robot de bajo coste: gracias a la camara `handcamera`, la politica puede controlar la aproximacion de la pinza en objetos de reducido tamano, un escenario habitual en montaje ligero.
-- Banco de pruebas para comparar metodos de imitacion: al ser una politica ACT publicada con configuracion de entrenamiento completa (20.000 pasos, lr 1e-5, batch 8), sirve como linea base reproducible frente a Diffusion Policy u otras alternativas sobre el mismo dataset.
-- Recoleccion de datos y teleoperacion asistida: puede desplegarse en modo `--strategy.type=base` con `lerobot-rollout` para generar ejecuciones continuas y estudiar donde falla la politica antes de ampliar el dataset.
-- Automatizacion de tareas repetitivas de alimentacion de maquina: si la tarea consiste en coger una pieza y colocarla en una posicion fija, la politica puede sustituir a un operador en ciclos cortos, siempre tras validar la tasa de exito en el entorno real.
-- Docencia e investigacion en robotica: al ejecutarse sobre hardware SO-100 y con pesos de ~0,2 GB, es viable en laboratorios docentes para explicar el pipeline completo de imitacion (grabacion, entrenamiento, rollout).
-- Fine-tuning para tareas derivadas: el mismo pipeline (`lerobot-train --policy.type=act`) permite reentrenar con un dataset propio ampliado, por ejemplo anadiendo variaciones de iluminacion o nuevas posiciones de objeto.
-- Validacion de robustez ante cambios de dominio: util para medir degradacion al mover la camara, cambiar el fondo o modificar la iluminacion, dado que no hay resultados de evaluacion publicados.
+- Recogida de objetos coloreados en laboratorio: el modelo esta entrenado especificamente para esta tarea sobre el robot `so_follower`; sirve como base para experimentos de pick-and-place con objetos de color similar a los del dataset.
+- Reproduccion de un pipeline de imitacion con LeRobot: util para validar la instalacion, el flujo de `lerobot-rollout` y la integracion de camaras antes de entrenar politicas propias.
+- Punto de partida para fine-tuning: al ser un checkpoint ACT pequeno (51,7 M de parametros), se puede reentrenar con un dataset propio de 30-50 episodios en una GPU de consumo.
+- Docencia y divulgacion en robotica: ejemplo completo y ligero de aprendizaje por imitacion visual con dos camaras y estado articular.
+- Pruebas de robustez ante iluminacion y posiciones: permite medir como degrada una politica ACT entrenada con pocos episodios cuando cambian las condiciones del entorno.
+- Benchmark interno de latencia y throughput: sirve para medir el coste de inferencia de ACT en el hardware disponible antes de escalar a tareas mas complejas.
+- Base para comparativas entre variantes de ACT (con y sin camara en la mano, distintos numeros de episodios) en un mismo robot.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye la seccion de evaluacion con el texto "No evaluation results have been provided for this policy yet", por lo que no existen tasas de exito en robot real, ni comparaciones con otras politicas sobre la misma tarea.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se han proporcionado resultados de evaluacion en robot real para esta politica.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: a partir del recuento real de 51.668.614 parametros, los pesos ocupan aproximadamente 207 MB en fp32 y 103 MB en fp16/bf16; el coste dominante es la codificacion de dos imagenes de 480x640.
-- GPU recomendadas: cualquier GPU con CUDA y al menos 4 GB de VRAM es suficiente por peso del modelo; para control en tiempo real se recomienda una GPU de gama media o superior (RTX 3060, RTX 4060, RTX 4090) o una placa embebida tipo Jetson Orin.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo moderna (incluidas GTX 1650/RTX 3050 y superiores), dado el tamano del modelo.
-- Ejecucion en CPU: tecnicamente posible por el tamano del modelo, aunque no se dispone de datos de latencia publicados y no se recomienda para control en tiempo real.
-- Opciones de despliegue: LeRobot (`lerobot-rollout` para inferencia y `lerobot-train` para entrenamiento) sobre PyTorch. vLLM, llama.cpp, Ollama y TGI no aplican, ya que no es un modelo de lenguaje.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
-- Requisitos adicionales: robot `so_follower` con puerto serie configurado, dos camaras OpenCV accesibles y nombres de camara que coincidan exactamente con las claves de observacion (`overview`, `handcamera`); los comandos de la model card usan camaras a 640x480 y 30 FPS de captura.
+- VRAM estimada para inferencia: inferior a 1 GB en precision FP32 para 51,7 M de parametros; en la practica, el cuello de botella es el procesamiento de dos flujos de imagen a 480x640, no los pesos.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM es suficiente; RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema. Una GPU integrada moderna puede ser suficiente para inferencia a baja frecuencia.
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU dedicada de los ultimos ocho anos, e incluso en CPU para inferencia a baja frecuencia.
+- Opciones de despliegue: LeRobot (`lerobot-rollout` con `--policy.path`), con soporte de PyTorch y CUDA; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles. El control se ejecuta a la frecuencia del bucle de rollout, pero no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Metodo | Parametros | Licencia | Contexto de observacion | Disponibilidad |
+| Modelo | Parametros | Tipo | Contexto / entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| act-model-mypick-color-20260926_235331 (este modelo) | ACT / imitation learning | 51.668.614 | apache-2.0 | 6 dims de estado + 2 imagenes 480x640 | Hugging Face, libreria lerobot |
-| Iwas-6127/act-model-mypick-20260921_125324 | ACT | no disponible | no disponible | no disponible | Hugging Face |
-| Iwas-6127/act-model-20260920_180937 | ACT | no disponible | no disponible | no disponible | Hugging Face |
-| Diffusion Policy (alternativa metodologica de imitation learning) | Difusion de trayectorias de accion | no disponible | no disponible | no disponible | no disponible en la informacion proporcionada |
-| Politicas VLA tipo OpenVLA / pi0 | Vision-language-action | no disponible | no disponible | no disponible | no disponible en la informacion proporcionada |
+| ACT (este repositorio) | 51,7 M | Imitacion, transformer con chunks | Estado 6D + 2 imagenes 480x640 | apache-2.0 | Hugging Face (LeRobot) |
+| Diffusion Policy | no disponible en esta busqueda | Imitacion, difusion | Estado + imagenes | variable segun implementacion | Implementado en LeRobot |
+| VQ-BeT | no disponible en esta busqueda | Imitacion, cuantizacion vectorial | Estado + imagenes | variable segun implementacion | Implementado en LeRobot |
+| SmolVLA | no disponible en esta busqueda | Vision-language-action | Estado + imagenes + instruccion | variable segun checkpoint | Hugging Face (LeRobot) |
 
-No se dispone de datos de rendimiento comparados entre estas opciones en la informacion proporcionada; la comparacion es, por tanto, estructural (metodo, licencia y disponibilidad) y no de resultados.
+La comparacion cuantitativa de rendimiento entre estas politicas no esta disponible en la informacion proporcionada. ACT destaca por su simplicidad y bajo coste computacional; Diffusion Policy suele requerir mas pasos de inferencia, y SmolVLA anade condicionamiento por lenguaje a costa de un mayor tamano.
 
 ## Limitaciones y advertencias
 
-- Dataset muy reducido: 30 episodios y 6750 fotogramas implican poca diversidad de escenas, posiciones e iluminacion, con alto riesgo de sobreajuste al entorno de captura.
-- Ausencia total de evaluacion: la model card no reporta tasa de exito ni condiciones de prueba, por lo que no hay evidencia publica de que la politica funcione fuera del setup original.
-- Descripcion de tarea vacia: el campo `Task(s)` esta en blanco y el prompt de rollout usa `--task=""`; la semantica de la tarea solo se deduce del nombre del dataset.
-- Acoplamiento al hardware: la politica depende del robot `so_follower`, de la calibracion concreta y de las dos camaras con esos nombres exactos; cambiar de brazo, de montaje o de camaras invalida las observaciones esperadas.
-- Sensibilidad al dominio visual: cambios de fondo, de iluminacion o de posicion de camara pueden degradar el comportamiento, al no haberse documentado aumento de datos ni evaluacion de robustez.
-- Sin capacidades de lenguaje ni razonamiento: no acepta instrucciones en lenguaje natural distintas del prompt de tarea, no hace tool calling ni planificacion jerarquica.
-- Riesgo de fallo silencioso: al ser behavior cloning, un estado fuera de distribucion produce acciones sin senal de incertidumbre; se recomienda supervision humana y limites de seguridad en el robot.
-- Licencia: Apache-2.0 permite uso comercial y modificacion, pero la licencia del dataset de entrenamiento no se declara en la informacion disponible; conviene verificar sus terminos antes de un uso productivo.
-- Sin garantias ni soporte del autor mas alla de la model card; el modelo tiene 0 descargas y 0 likes en el momento de la consulta.
+- Entrenado con solo 30 episodios y 6750 fotogramas: alta probabilidad de sobreajuste al entorno, posiciones e iluminacion del dataset original.
+- Sin resultados de evaluacion publicados: no hay evidencia cuantitativa de tasa de exito en robot real.
+- El campo de tarea del dataset esta vacio, por lo que el modelo no esta condicionado por instruccion y solo ejecuta la tarea aprendida.
+- Especifico para el robot `so_follower` y las camaras `overview` y `handcamera`; usarlo con otra configuracion requiere recalibracion y probablemente reentrenamiento.
+- Sensible a cambios de color, iluminacion y posicion de los objetos, dado el caracter de la tarea ("mypick-color").
+- Riesgo de alucinacion en el sentido de acciones plausibles pero incorrectas cuando la escena difiere de la distribucion de entrenamiento; no hay mecanismo de verificacion interno.
+- Licencia apache-2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; la responsabilidad de validacion recae en el usuario.
+- No apto para entornos de seguridad critica sin capas externas de monitorizacion y parada de emergencia.
+- Sin documentacion de sesgos mas alla de los derivados de la distribucion de demostraciones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Iwas-6127/act-model-mypick-color-20260926_235331
 - Dataset de entrenamiento: https://huggingface.co/datasets/Iwas-6127/my_pick_test_color_20260926_221126
 - Visualizador del dataset: https://huggingface.co/spaces/lerobot/visualize_dataset?path=Iwas-6127/my_pick_test_color_20260926_221126
-- Paper de ACT: https://huggingface.co/papers/2304.13705
-- Paper de ACT en arXiv: https://arxiv.org/abs/2304.13705
+- Paper de ACT: https://huggingface.co/papers/2304.13705 (arXiv:2304.13705)
 - Repositorio LeRobot: https://github.com/huggingface/lerobot
 - Guia de ACT en LeRobot: https://huggingface.co/docs/lerobot/main/en/act
 - Documentacion de LeRobot: https://huggingface.co/docs/lerobot/index
-- Guia de instalacion de LeRobot: https://huggingface.co/docs/lerobot/main/en/installation
+- Guia de instalacion: https://huggingface.co/docs/lerobot/main/en/installation
 - Guia de hardware: https://huggingface.co/docs/lerobot/main/en/hardware_guide
-- Flujo de imitacion (grabar datos y entrenar): https://huggingface.co/docs/lerobot/en/il_robots
-- Referencia rapida de comandos: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
-- Documentacion de inferencia / rollout: https://huggingface.co/docs/lerobot/main/en/inference
-- Otro modelo ACT del mismo autor: https://huggingface.co/Iwas-6127/act-model-mypick-20260921_125324
-- Otro modelo ACT del mismo autor: https://huggingface.co/Iwas-6127/act-model-20260920_180937
+- Grabacion de datos y entrenamiento: https://huggingface.co/docs/lerobot/en/il_robots
+- Referencia de comandos CLI: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
+- Documentacion de inferencia (rollout): https://huggingface.co/docs/lerobot/main/en/inference

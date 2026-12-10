@@ -2,98 +2,98 @@
 
 ## Resumen
 
-Dory1.0-4B-Polish-GGUF es la versión cuantizada en formato GGUF de Dory1.0-4B-Polish, una adaptación al polaco del modelo NVIDIA Nemotron-Labs Dory1.0-4B. El autor de la cuantización es shefowl, que no tiene relación con NVIDIA. El modelo base resuelve generación de texto conversacional y está orientado a un uso bilingüe polaco-inglés, con 3.975.229.440 parámetros totales (aproximadamente 4B).
+Dory1.0-4B-Polish-GGUF es la distribucion en formato GGUF del modelo Dory1.0-4B-Polish, una adaptacion al polaco del modelo NVIDIA Nemotron-Labs Dory1.0-4B. El modelo base ha sido ajustado para tareas conversacionales y de generacion de texto en polaco e ingles, y esta publicado por el usuario shefowl, sin afiliacion oficial con NVIDIA. Con 3.975.229.440 parametros (aproximadamente 4B), se posiciona como una opcion compacta para despliegue local en hardware de consumo.
 
-La relevancia de esta ficha está en que el formato GGUF permite ejecutar el modelo en hardware de consumo mediante llama.cpp, pero con una salvedad importante: la rama principal (mainline) de llama.cpp todavía no soporta la arquitectura Dory, y existe un PR abierto (#30306) para añadirla. Por tanto, estos ficheros solo funcionan con el fork de llama.cpp que NVIDIA emplea en su propia model card (brianchmielNV/llama.cpp, commit 98a74c97ea09ac72f6ceda1559808fc0a2f447ce). Herramientas como Ollama o LM Studio no cargarán estos pesos hasta que el soporte llegue a mainline.
+La relevancia de esta publicacion radica en que ofrece cuantizaciones optimizadas con importance matrix calculada sobre texto polaco, lo que permite ejecutar el modelo en tarjetas graficas de 4-6 GB o incluso en CPU y telefonos, manteniendo una calidad razonable en polaco. Incluye cuatro niveles de cuantizacion (Q8_0, Q6_K, Q5_K_M y Q4_K_M) con metricas de divergencia KL y acuerdo de token superior frente a la conversion BF16.
 
-El repositorio incluye cuatro cuantizaciones (Q8_0, Q6_K, Q5_K_M y Q4_K_M) más una importance matrix calculada sobre texto polaco. El modelo está pensado para decodificación greedy y con el modo de razonamiento desactivado, ya que así fue ajustado y evaluado según la model card.
+Un caveat importante: el modelo requiere una bifurcacion (fork) especifica de llama.cpp mantenida por NVIDIA, ya que la version principal de llama.cpp aun no soporta la arquitectura Dory (PR #30306 abierto). Herramientas como Ollama o LM Studio no podran cargarlo hasta que el soporte se integre en la rama principal.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (familia Dory de NVIDIA Nemotron-Labs; detalles en la card del modelo base) |
-| Parámetros totales | 3.975.229.440 (aproximadamente 4B) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la información proporcionada; los ejemplos de uso emplean `-c 4096` y las evaluaciones de cuantización usan contexto 2048 |
-| Tipos de cuantización | Q8_0, Q6_K, Q5_K_M, Q4_K_M (más imatrix-pl.gguf) |
-| Idiomas soportados | pl (polaco), en (inglés) |
+| Arquitectura | Dory (adaptacion de NVIDIA Nemotron-Labs Dory1.0-4B); detalles de capas no disponibles |
+| Parametros totales | 3.975.229.440 (aproximadamente 4B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 4096 tokens (valor usado en los ejemplos de la model card; maximo nativo no disponible) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (con importance matrix en polaco) |
+| Idiomas soportados | pl (polaco), en (ingles) |
 | Licencia | OpenMDW-1.1 |
-| Formato de pesos | GGUF (base en BF16, según la comparación KLD de la card) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo más allá de identificarlo como parte de la familia Dory de NVIDIA Nemotron-Labs y de mencionar un mecanismo de "loops" (bucles) almacenado en el fichero GGUF. La model card indica que el modelo almacena dos bucles y que se puede modificar con `--override-kv "dory.num_loops=int:1"` en un rango de 1 a 4; el ajuste con el que fue entrenado y evaluado es de 2 bucles. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada.
+La model card no detalla la arquitectura interna del modelo base mas alla de identificarlo como una adaptacion polaca de NVIDIA Nemotron-Labs Dory1.0-4B. El modelo incorpora un mecanismo denominado "loops" (bucles), con dos bucles almacenados por defecto en el archivo GGUF y un rango configurable de 1 a 4 mediante el parametro `dory.num_loops`. El modelo fue ajustado y evaluado con 2 bucles y con el modo de razonamiento desactivado, por lo que se recomienda su uso en esa configuracion.
 
-En cuanto al proceso de cuantización, la importance matrix se calculó sobre texto polaco y las métricas KLD y de coincidencia del token superior se midieron frente a la conversión BF16 sobre texto polaco e inglés reservado (held-out), con contexto 2048. El modelo fue ajustado y evaluado con el razonamiento desactivado y decodificación greedy, lo que constituye una indicación relevante sobre cómo debe desplegarse.
+El proceso de cuantizacion utilizo una importance matrix calculada exclusivamente sobre texto polaco, lo que explica que las metricas de calidad sean mejores en polaco que en ingles a igual tamano de cuantizacion. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional en polaco e inglés.
-- Modo de razonamiento configurable (la card recomienda desactivarlo, `--reasoning off`, por ser el ajuste de entrenamiento y evaluación).
-- Control del número de bucles internos (1 a 4) mediante override de clave-valor en llama.cpp.
-- Soporte de plantilla de chat con `--jinja`.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- No se documentan en la información disponible capacidades de tool calling, function calling, agentes, visión, audio ni matemáticas avanzadas.
+- Generacion de texto conversacional en polaco e ingles.
+- Razonamiento multi-turno (modelo etiquetado como conversacional).
+- Capacidad de "thinking" o razonamiento extendido, aunque la model card recomienda desactivarlo (`--reasoning off`) porque el modelo fue ajustado y evaluado sin el.
+- Configuracion de bucles internos ajustable (1-4) para modificar el comportamiento de inferencia.
+- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni codigo especializado.
+- Soporte multilingue limitado a polaco e ingles.
 
 ## Casos de uso
 
-- Asistente conversacional en polaco: el modelo está adaptado específicamente al polaco y puede gestionar diálogos multi-turno mediante `llama-server` con plantilla Jinja, lo que lo hace adecuado para prototipos de atención al cliente en ese idioma.
-- Despliegue en hardware de consumo: la cuantización Q4_K_M ocupa 2,4 GB, por lo que puede ejecutarse en GPU de gama media o incluso en CPU con el fork de llama.cpp, facilitando pruebas locales sin infraestructura dedicada.
-- Evaluación de cuantizaciones para investigación: el repositorio incluye métricas KLD y de coincidencia del token superior por cuantización, útil para estudiar el impacto de la cuantización en un idioma de recursos medios como el polaco.
-- Traducción y generación bilingüe polaco-inglés: al soportar ambos idiomas, puede emplearse en tareas de parafraseo o generación asistida entre ambos.
-- Experimentación con arquitecturas no estándar: dado que requiere un fork específico de llama.cpp, sirve para investigar el comportamiento de la familia Dory y del mecanismo de bucles en entornos controlados.
-- Generación de texto con decodificación determinista: al estar ajustado para greedy decoding (`--temp 0`), encaja en escenarios donde se requiere reproducibilidad, como pruebas automatizadas de pipelines de generación.
+- Asistente conversacional en polaco para atencion al cliente: el modelo puede gestionar dialogos multi-turno con un contexto de 4096 tokens, adecuado para conversaciones de soporte de longitud media en empresas que operan en Polonia.
+- Generacion de texto en polaco en dispositivos de gama baja: con la cuantizacion Q4_K_M (2,4 GB) puede ejecutarse en telefonos y CPUs, lo que permite integrar generacion de texto en aplicaciones moviles sin conexion.
+- Traduccion asistida polaco-ingles: al estar entrenado en ambos idiomas y mantener buena calidad en Q8_0 (KLD 0.002 en polaco, 0.001 en ingles), sirve para tareas de traduccion o parafraseo bilingue.
+- Prototipado rapido de aplicaciones NLP en polaco: desarrolladores que necesiten un modelo local para pruebas de concepto pueden desplegarlo con llama.cpp en una GPU de 4-6 GB usando Q5_K_M o Q6_K.
+- Procesamiento por lotes de documentos en polaco: con Q8_0 (4,2 GB) y contexto de 4096 tokens se pueden resumir o clasificar documentos de longitud moderada en un servidor con GPU modesta.
+- Investigacion sobre cuantizacion: las metricas KLD y acuerdo de token superior publicadas por nivel de cuantizacion permiten estudiar el impacto de la importance matrix en polaco frente a ingles, util para trabajos academicos sobre compresion de modelos.
+- Despliegue en entornos con requisitos de licencia abierta: la licencia OpenMDW-1.1 permite uso comercial bajo sus terminos, lo que facilita su integracion en productos.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona métricas de fidelidad de cuantización (KLD y coincidencia del token superior) frente a la conversión BF16, con contexto 2048:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card unicamente proporciona metricas de calidad de cuantizacion frente a la conversion BF16 (contexto 2048):
 
-| Fichero | Tamaño | KLD pl | Mismo token superior pl | KLD en |
+| Archivo | Tamano | KLD pl | Mismo token superior pl | KLD en |
 |---|---:|---:|---:|---:|
 | Dory1.0-4B-Polish-Q8_0.gguf | 4,2 GB | 0,002 | 97,6% | 0,001 |
 | Dory1.0-4B-Polish-Q6_K.gguf | 3,3 GB | 0,014 | 93,6% | 0,008 |
 | Dory1.0-4B-Polish-Q5_K_M.gguf | 2,8 GB | 0,017 | 92,9% | 0,010 |
 | Dory1.0-4B-Polish-Q4_K_M.gguf | 2,4 GB | 0,036 | 89,7% | 0,022 |
 
-La card señala que el polaco pierde más que el inglés en todos los tamaños y que Q4_K_M eleva la perplejidad en polaco un 1,9%. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Segun la model card, Q4_K_M incrementa la perplejidad en polaco un 1,9%. El polaco pierde mas calidad que el ingles en todos los tamanos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,4 GB (Q4_K_M), 2,8 GB (Q5_K_M), 3,3 GB (Q6_K) y 4,2 GB (Q8_0), más overhead del contexto y del runtime.
-- GPU recomendadas: no se especifican en la información; el ejemplo de compilación usa CUDA (`-DGGML_CUDA=ON`) y también se documenta compilación para AMD con `-DGGML_HIP=ON -DGPU_TARGETS=gfx1100` y para CPU.
-- Cabe en GPU de consumo: sí, todas las cuantizaciones caben en GPUs consumer con al menos 4-6 GB de VRAM, incluidas RTX 3060 y superiores.
-- Opciones de despliegue: exclusivamente el fork brianchmielNV/llama.cpp en el commit 98a74c97ea09ac72f6ceda1559808fc0a2f447ce (llama-server, llama-cli). Ollama, LM Studio y otras herramientas basadas en mainline no cargarán los ficheros hasta que se integre el PR #30306.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 2,4 GB (Q4_K_M), 2,8 GB (Q5_K_M), 3,3 GB (Q6_K) y 4,2 GB (Q8_0), mas overhead de contexto y KV cache.
+- GPU recomendadas: tarjetas de 4 GB o mas para Q5_K_M y Q6_K; 6 GB o mas para Q8_0; el modelo cabe en GPUs de consumo como RTX 3050, RTX 4060, RTX 3060 de 12 GB, RTX 4090, y en A100/H100 para despliegues de mayor escala.
+- Cabe en GPU de consumo: si, desde 4 GB para Q5_K_M; Q4_K_M tambien puede ejecutarse en CPU y telefonos.
+- Opciones de despliegue: exclusivamente la bifurcacion `brianchmielNV/llama.cpp` en el commit `98a74c97ea09ac72f6ceda1559808fc0a2f447ce` (con soporte CUDA, HIP para AMD o CPU). La rama principal de llama.cpp, Ollama y LM Studio no cargan estos archivos hasta que se integre el PR #30306.
+- Latencia y throughput: no disponibles. La model card recomienda decodificacion greedy (`--temp 0`), `--flash-attn off` y `--reasoning off`.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de tareas para comparar con alternativas. Como referencia estructural, se puede contrastar con el modelo base del que deriva:
+No se dispone de datos de benchmarks del modelo que permitan una comparacion cuantitativa fiable con alternativas de la misma categoria. A continuacion se comparan caracteristicas estructurales con modelos de tamano similar orientados a texto:
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
-|---|---:|---|---|---|---|
-| Dory1.0-4B-Polish-GGUF | ~4B | no disponible | pl, en | OpenMDW-1.1 | GGUF |
-| Dory1.0-4B-Polish (base) | ~4B | no disponible | pl, en | OpenMDW-1.1 | BF16 (según card) |
-| NVIDIA Nemotron-Labs Dory1.0-4B (origen) | ~4B | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Formato GGUF | Soporte llama.cpp principal |
+|---|---|---|---|---|---|
+| Dory1.0-4B-Polish | aproximadamente 4B | 4096 (uso recomendado) | OpenMDW-1.1 | Si | No (requiere fork) |
+| Alternativas de aproximadamente 4B en polaco | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se identifican en la información proporcionada otros modelos comparables de la misma categoría con datos verificables.
+No se han identificado en la informacion proporcionada modelos comparables con datos verificables de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Soporte limitado: requiere un fork específico de llama.cpp; mainline, Ollama y LM Studio no cargan estos pesos todavía (PR #30306 abierto).
-- El modelo es una adaptación no oficial y no está afiliado a NVIDIA.
-- El polaco sufre mayor degradación que el inglés al cuantizar; en Q4_K_M la perplejidad en polaco sube un 1,9%.
-- Ajustado y evaluado con razonamiento desactivado y decodificación greedy; usarlo con otras configuraciones puede degradar la calidad.
-- Riesgo de alucinación: no se documenta en la información disponible, pero es inherente a los modelos generativos de este tamaño.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Limitaciones de contexto e idioma: solo se declaran pl y en; la longitud de contexto no está confirmada.
-- Licencia OpenMDW-1.1: conviene revisar sus términos para uso comercial antes de desplegar en producción.
-- Sin descargas ni likes en el momento de la consulta, lo que limita la validación comunitaria del artefacto.
+- El modelo no es oficial de NVIDIA; es una adaptacion no afiliada publicada por shefowl.
+- Requiere una bifurcacion especifica de llama.cpp; no funciona en la rama principal ni en Ollama o LM Studio hasta que se integre el soporte (PR #30306 abierto).
+- El polaco pierde mas calidad que el ingles en todas las cuantizaciones; en Q4_K_M la perplejidad en polaco sube un 1,9%.
+- El modelo fue ajustado y evaluado con el razonamiento desactivado y 2 bucles; usarlo con otros valores puede degradar la calidad.
+- Idiomas limitados a polaco e ingles; no se documenta soporte para castellano ni otros idiomas.
+- Riesgo de alucinacion inherente a modelos de 4B; no se publican evaluaciones de fidelidad factual.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad.
+- La licencia OpenMDW-1.1 permite uso comercial bajo sus terminos, pero es responsabilidad del usuario revisar las condiciones completas en el enlace oficial.
+- No se dispone de informacion sobre el dataset de entrenamiento, lo que limita la evaluacion de riesgos de contaminacion o sesgo.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/shefowl/Dory1.0-4B-Polish-GGUF
+- Modelo GGUF en Hugging Face: https://huggingface.co/shefowl/Dory1.0-4B-Polish-GGUF
 - Modelo base: https://huggingface.co/shefowl/Dory1.0-4B-Polish
+- Bifurcacion de llama.cpp requerida: https://github.com/brianchmielNV/llama.cpp
+- PR de soporte en llama.cpp principal: https://github.com/ggml-org/llama.cpp/pull/30306
 - Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
-- Fork de llama.cpp usado: https://github.com/brianchmielNV/llama.cpp (commit 98a74c97ea09ac72f6ceda1559808fc0a2f447ce)
-- PR de soporte en mainline: https://github.com/ggml-org/llama.cpp/pull/30306

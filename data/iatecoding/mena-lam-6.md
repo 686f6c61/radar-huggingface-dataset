@@ -2,101 +2,100 @@
 
 ## Resumen
 
-Mena-LAM-6 es un potencial interatómico aprendido por máquina (machine-learned interatomic potential, MLIP) desarrollado por Francesco Viola dentro del proyecto independiente Mena-Lab. A diferencia de un modelo de lenguaje, su función es predecir energías y fuerzas de sistemas atómicos —cristales, superficies, catalizadores y moléculas— para su uso en simulaciones de dinámica molecular y relajaciones estructurales con precisión cercana a la de métodos de química cuántica, pero a un coste computacional mucho menor. Es el modelo de materiales por defecto de Mena-Lab y se distribuye como pesos PyTorch de 34,0 MB (`mena-lam6-v1.pt`).
+Mena-LAM-6 es un potencial interatómico de aprendizaje automático (machine-learning interatomic potential, MLIP) desarrollado por Francesco Viola dentro del proyecto independiente Mena-Lab. No es un modelo de lenguaje: es una red neuronal equivariante O(3) que predice energías y fuerzas atómicas para simulaciones de dinámica molecular, relajaciones de estructura y cálculos atomísticos en materiales cristalinos, superficies, catalizadores, cristales moleculares y moléculas aisladas. Con solo 8,48 millones de parámetros y 34 MB de pesos, está diseñado para sustituir cálculos DFT en bucles de simulación donde el coste computacional es el cuello de botella.
 
-El modelo incorpora además "cabezas" de interpretación física integradas: estimación del gap HOMO-LUMO, carácter de electrones desapareados, repulsión por solapamiento de Pauli, energía de intercambio de espín y cargas parciales. Esta combinación de predicción energética con descriptores físicos interpretables es poco habitual en los MLIP publicados y constituye su principal singularidad.
+El modelo destaca por su eficiencia: entrena desde cero en 48,5 horas de GPU y alcanza hasta 555.000 átomos por segundo en una RTX PRO 6000 (98.600 átomos/s en un Apple M3 Max), ejecutándose en FP32 estricto IEEE. Es el modelo por defecto para materiales periódicos y superficies de Mena-Lab v0.2.0, y cubre múltiples niveles de teoría (PBE, PBE+U, r²SCAN, RPBE, ωB97M-V) mediante un esquema multi-LoT que permite seleccionar la funcionalidad de referencia en tiempo de inferencia.
 
-Es relevante ahora porque el ecosistema de potenciales universales (MACE, CHGNet, M3GNet, Orb, SevenNet) está madurando rápidamente y Mena-LAM-6 se posiciona como una alternativa de licencia permisiva (CC BY 4.0) entrenada sobre los principales conjuntos de datos atomísticos abiertos. No obstante, el repositorio no incluye paper asociado, la información técnica publicada es escasa y el modelo no registra descargas ni validación externa en el momento de redactar esta ficha.
+Su relevancia actual radica en la combinación de tamaño mínimo, velocidad alta y cobertura multi-LoT, lo que lo hace viable en hardware de consumo (incluido Apple Silicon) para tareas de cribado masivo de materiales, como demuestra la relajación por lotes de 256.963 cristales del WBM en menos de 5 minutos en una sola GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de potencial interatómico aprendido por máquina; no se especifica la familia arquitectónica) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no se describe como MoE) |
-| Longitud de contexto | no aplica (modelo atomístico, no procesa secuencias de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de química y ciencia de materiales) |
-| Licencia | CC BY 4.0 para los pesos; Apache-2.0 para el código de Mena-Lab |
-| Formato de pesos | PyTorch (`.pt`, fichero `mena-lam6-v1.pt`, 34,0 MB) |
+| Arquitectura | Red neuronal equivariante O(3), arquitectura Minimal Edge Node Centric (MENA-LAM), multi-LoT |
+| Parametros totales | 8,48 M (34,0 MB) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo atomístico; el "contexto" es el entorno atómico local definido por el cutoff) |
+| Tipos de cuantizacion | no disponible; el modelo se ejecuta en FP32 estricto IEEE |
+| Idiomas soportados | no aplica (modelo de química computacional; no procesa lenguaje) |
+| Licencia | pesos CC BY 4.0; código Apache-2.0 |
+| Formato de pesos | PyTorch (`mena-lam6-v1.pt`) + `config.json` |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna del modelo: no se indica si se trata de un grafo de mensajes (message-passing neural network), un equivariante tipo E(3), un transformer sobre grafos atómicos ni una combinación híbrida. Tampoco se publican el número de parámetros, el número de capas, el radio de corte de interacción ni el esquema de entrenamiento (función de pérdida, ponderación de energías frente a fuerzas, número de épocas). Lo único verificable es que los pesos se distribuyen en formato PyTorch y que el modelo se carga mediante el paquete `mena-lab` desde Python.
+Mena-LAM-6 implementa la arquitectura MENA-LAM (Minimal Edge Node Centric Architecture for Fast, Compact, Multi-LoT Atomistic Models), una red equivariante O(3) que descompone la energía total en componentes físicas interpretables: red de enlace (bonding network), Coulomb, polarización, dispersión D3, repulsión por solapamiento de nubes de Pauli e intercambio de espín. Esta descomposición es accesible mediante `mena sp ... --explain` y la aplicación web local. El modelo opera con un esquema multi-LoT que permite elegir el nivel de teoría en inferencia (`mp_pbe`, `mp_pbeU`, `omat_pbe`, `omat_pbeU`, `matpes_pbe`, `matpes_r2scan`, `oc20_rpbe`, `omc25_pbe`, `omol_wb97mv`, `spice_wb97md3`).
 
-El entrenamiento se realizó sobre una composición amplia de conjuntos de datos atomísticos abiertos: OMol25, MPtrj, sAlex, OMat24, MatPES, OC20, OC25, MAD-1.6, OMC25 y SPICE 2. Esta mezcla cubre moléculas, materiales inorgánicos, superficies de catálisis y datos de alta precisión, lo que explica la pretensión del autor de un modelo único para cristales, superficies, catálisis y moléculas. La innovación técnica destacable no es arquitectónica sino funcional: las cabezas de interpretación física (gap HOMO-LUMO, electrones desapareados, repulsión de Pauli, intercambio de espín y cargas parciales) se predicen junto con la energía y las fuerzas, algo que la mayoría de MLIP no ofrece de forma nativa.
+El entrenamiento se realizó desde cero en una única GPU durante 48,5 horas. Los datos de entrenamiento provienen de OMol25, SPICE 2, OMat24, MPtrj, sAlex, OMC25, OC20 y MatPES (PBE y r²SCAN). No se detalla en la información disponible el número exacto de tokens o configuraciones atómicas, la composición porcentual del dataset ni si se aplicaron fases de RLHF/DPO (no aplicables a este tipo de modelo). La innovación técnica principal es la reducción drástica de parámetros (8,48 M frente a modelos equivariantes típicos de decenas o cientos de millones) manteniendo precisión competitiva, junto con la ejecución en FP32 estricto IEEE que garantiza reproducibilidad numérica en dinámica molecular.
 
 ## Capacidades
 
-- Predicción de energías y fuerzas atómicas para cristales, superficies, catalizadores y moléculas.
-- Relajación estructural de geometrías (por ejemplo, a partir de ficheros CIF) mediante el comando `mena relax`.
-- Simulaciones de dinámica molecular con potencial interatómico aprendido.
-- Estimación del gap HOMO-LUMO como descriptor electrónico.
-- Predicción de carácter de electrones desapareados y de energía de intercambio de espín.
-- Modelado de repulsión por solapamiento de Pauli.
-- Asignación de cargas parciales atómicas.
-- Integración como calculadora ASE (`atoms.calc = calculator("lam6-v1")`).
-- Interfaz web y de línea de comandos a través de Mena-Lab.
-- No soporta tool calling, agentes, generación de texto ni capacidades multilingües: no es un modelo de lenguaje.
+- Predicción de energías y fuerzas atómicas para cristales, superficies, catalizadores, cristales moleculares y moléculas.
+- Relajación de geometría y celda unidad (`mena relax structure.cif --lot ...`) con soporte de PBE, PBE+U, r²SCAN y RPBE.
+- Simulaciones de dinámica molecular NVT (validado en DynaMat MD con 17 cristales × 80.000 pasos).
+- Descomposición interpretable de energía: red de enlace, Coulomb, polarización, dispersión D3, repulsión Pauli y intercambio de espín.
+- Predicción de gap HOMO-LUMO (tendencia fiable) y localización de radicales por electrones desapareados (cualitativo).
+- Cargas parciales y mapas de solapamiento Pauli por átomo (cualitativo).
+- Soporte de espín (`--spin 2`) para sistemas radicalarios.
+- Integración con ASE mediante `calculator("lam6-v1", lot="auto")`.
+- Interfaz de línea de comandos y aplicación web local (`mena webapp`).
+- Ejecución en Apple Silicon MPS, NVIDIA CUDA y CPU.
 
 ## Casos de uso
 
-- Cribado de materiales para baterías: el modelo puede relajar estructuras candidatas de cátodos y electrolitos y estimar energías relativas, sustituyendo cálculos DFT costosos en la fase de filtrado previo.
-- Catálisis heterogénea: al estar entrenado sobre OC20 y OC25, permite calcular energías de adsorción sobre superficies metálicas y comparar sitios activos en estudios de reacción.
-- Dinámica molecular de alta temperatura: con fuerzas predichas a 0,40 kcal/mol/Å en validación de OMol25, es viable para explorar estabilidad térmica y transiciones de fase en cristales.
-- Análisis de propiedades electrónicas aproximadas: las cabezas de gap HOMO-LUMO y electrones desapareados permiten filtrar candidatos con carácter magnético o semiconductor sin lanzar DFT completo.
-- Estudio de moléculas y complejos: el entrenamiento sobre SPICE 2 y OMol25 lo hace adecuado para conformaciones moleculares y cálculos de energía de interacción.
-- Docencia e investigación exploratoria: al ser ligero (34 MB) y de licencia CC BY 4.0, es apto para prototipos en entornos con recursos limitados y para reproducir experimentos docentes de simulación atomística.
-- Integración en pipelines de descubrimiento de materiales: mediante la API de calculadora ASE, puede encadenarse con herramientas de optimización y generación de estructuras.
+- Cribado masivo de materiales: relajación por lotes de grandes bases de datos cristalinas (por ejemplo, los 256.963 cristales del WBM en 4 min 38 s en una RTX PRO 6000) para filtrar candidatos antes de DFT de alta fidelidad.
+- Catálisis heterogénea: cálculo de energías de adsorción y relajación de superficies con el nivel de teoría `oc20_rpbe`, adecuado para estudiar reactividad en catalizadores metálicos y óxidos.
+- Dinámica molecular de estabilidad térmica: simulación NVT de cristales a temperatura finita (validado en DynaMat MD) para evaluar estabilidad estructural y transiciones de fase.
+- Estudio de cristales moleculares: predicción de energías de red y fuerzas con los niveles `omc25_pbe` y `omol_wb97mv`, útil en farmacéutica y ciencia de materiales orgánicos.
+- Química de radicales y estados de espín: uso de `--spin` y descomposición de intercambio de espín para localizar electrones desapareados y analizar mecanismos radicalarios.
+- Análisis interpretable de interacciones: la descomposición en Coulomb, Pauli, D3 y polarización permite atribuir contribuciones físicas a la estabilidad de una estructura, útil en docencia e investigación.
+- Prototipado en portátil: con 98.600 átomos/s en un Apple M3 Max, permite iterar en simulaciones de tamaño medio sin acceso a clúster.
+- Integración en pipelines de alto rendimiento: la API de ASE y la CLI permiten incorporar el modelo a flujos automatizados de generación y evaluación de estructuras.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Metrica | Resultado |
-|---|---|---|
-| Matbench Discovery | CPS | 0,874 |
-| Matbench Discovery | F1 | 0,904 |
-| Matbench Discovery | κ<sub>SRME</sub> | 0,182 |
-| OMol25 (validacion) | Error de energia | 2,00 kcal/mol |
-| OMol25 (validacion) | Error de fuerzas | 0,40 kcal/mol/Å |
-
-No se han publicado en la información disponible resultados comparativos adicionales (por ejemplo, MAE de energía por átomo en MPtrj, latencia o throughput) ni la metodología exacta de evaluación. Los valores proceden exclusivamente de la model card del autor y no han sido verificados de forma independiente.
+| Benchmark | Resultado |
+|---|---|
+| Matbench Discovery (post-#418, PR #420) | CPS 0,897; F1 0,909; κ_SRME 0,182 (0/103 imag); RMSD AUC 0,789 |
+| DynaMat MD (Matbench Discovery) | 43,6 min (17 cristales × 80k pasos NVT); 0,46 GB VRAM; #1 más rápido; CMDS 0,777 |
+| WBM-257k relajación por lotes (GPU FIRE) | 4 min 38 s para 256.963 cristales en 1× RTX PRO 6000 |
+| Throughput (32k Si, FP32 estricto) | 555.000 átomos/s (RTX PRO 6000, 0,35 GB VRAM); 98.600 átomos/s (Apple M3 Max) |
+| Moléculas (OMol25 val) | Energía 2,00 kcal/mol; fuerzas 0,40 kcal/mol/Å |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; los pesos ocupan 34,0 MB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer con 4 GB o más, y probablemente también en CPU para sistemas de pocos cientos de átomos.
-- GPU recomendadas: no se especifican en la documentación. Por el tamaño del modelo, una RTX 3060, RTX 4090, A100 o H100 son sobredimensionadas para el modelo en sí; el cuello de botella será el tamaño del sistema atómico y el número de pasos de dinámica molecular.
-- Cabe en GPU consumer: sí, con margen amplio; el factor limitante es la memoria necesaria para las vecindades atómicas del sistema simulado, no los pesos.
-- Opciones de despliegue: paquete `mena-lab` (pip desde GitHub), interfaz web `mena webapp`, CLI `mena relax`, y uso como calculadora ASE. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles. No se publican tiempos por paso de dinámica molecular ni escalado con el número de átomos.
+- VRAM estimada: 0,35 GB para 32.000 átomos de Si en RTX PRO 6000; 0,46 GB en DynaMat MD. El modelo en sí ocupa 34 MB.
+- GPU recomendadas: RTX PRO 6000 (referencia de rendimiento máximo), cualquier GPU NVIDIA con CUDA; también funciona en Apple Silicon (MPS) y CPU.
+- Cabe holgadamente en GPU de consumo: el peso del modelo (34 MB) y el consumo de VRAM medido (<0,5 GB) lo permiten en tarjetas con 4 GB o más; el límite práctico es el tamaño del sistema atómico simulado, no el modelo.
+- Opciones de despliegue: paquete Mena-Lab (`pip install` desde GitHub), CLI `mena`, aplicación web local `mena webapp`, API de ASE. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: 555.000 átomos/s en RTX PRO 6000; 98.600 átomos/s en Apple M3 Max; 4 min 38 s para 256.963 cristales en relajación por lotes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / alcance | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Mena-LAM-6 | MLIP universal | no disponible | Cristales, superficies, catálisis y moléculas | CC BY 4.0 (pesos), Apache-2.0 (código) | Hugging Face + GitHub |
-| MACE-MP-0 | MLIP universal | no disponible en esta ficha | Materiales inorgánicos | MIT (según su repositorio) | Abierto |
-| CHGNet | MLIP universal | no disponible en esta ficha | Materiales inorgánicos | MIT (según su repositorio) | Abierto |
-| Orb / Orb-v2 | MLIP universal | no disponible en esta ficha | Materiales y moléculas | Abierto (verificar licencia) | Abierto |
+| Modelo | Parámetros | Enfoque | Licencia | Notas |
+|---|---|---|---|---|
+| Mena-LAM-6 | 8,48 M | Equivariante O(3), multi-LoT | CC BY 4.0 (pesos) | 555k átomos/s; CPS 0,897 en Matbench Discovery |
+| Mena-LAM-s | no disponible | Molecular (OMol25/PLF547, IR/Raman, conformeros) | no disponible | Modelo hermano del mismo autor, orientado a moléculas |
+| Otros MLIP equivariantes (MACE, SevenNet, etc.) | no disponible en la información proporcionada | no disponible | no disponible | No se aportan datos comparativos en la información disponible |
 
-No se dispone de datos de benchmarks comparables entre Mena-LAM-6 y estas alternativas en la información proporcionada; la comparación se limita a categoría, licencia y disponibilidad. Cualquier afirmación de superioridad o inferioridad requeriría una evaluación independiente sobre los mismos conjuntos de test.
+No se dispone en la información proporcionada de una comparativa numérica con alternativas de la misma categoría (MACE, CHGNet, M3GNet, SevenNet). Los datos de Matbench Discovery (CPS 0,897) permiten contextualizar el modelo frente a la literatura, pero no se incluyen aquí cifras de los competidores porque no están en la fuente.
 
 ## Limitaciones y advertencias
 
-- Ausencia de paper: el autor indica que hasta la publicación de un artículo companion debe citarse el repositorio de Mena-Lab; no hay revisión por pares de la metodología ni de los benchmarks.
-- Validación externa nula: el repositorio registra 0 descargas y 0 likes, y los resultados de Matbench Discovery y OMol25 proceden únicamente de la model card.
-- Arquitectura no documentada: no se especifican parámetros, radio de corte, esquema de entrenamiento ni estrategia de balanceo de los diez conjuntos de datos, lo que dificulta evaluar su robustez fuera de distribución.
-- Riesgo de extrapolación: como todo MLIP, puede fallar en composiciones, estados de oxidación o condiciones de presión y temperatura poco representadas en los datos de entrenamiento (OMol25, MPtrj, sAlex, OMat24, MatPES, OC20, OC25, MAD-1.6, OMC25, SPICE 2).
-- Cabezas físicas aproximadas: el gap HOMO-LUMO, las cargas parciales y la energía de intercambio de espín son estimaciones aprendidas, no resultados de DFT; no deben usarse como sustituto de cálculos electrónicos rigurosos.
-- Licencia CC BY 4.0: permite uso comercial y modificaciones, pero exige atribución a Francesco Viola y a los conjuntos de datos originales citados en la model card.
-- Mantenimiento incierto: proyecto personal desarrollado con recursos propios y en tiempo libre; no hay garantía de soporte, actualizaciones ni corrección de errores.
-- Idiomas y texto: no aplica; no debe confundirse con un modelo de lenguaje pese a compartir infraestructura de distribución en Hugging Face.
+- Modelo de química computacional: no procesa lenguaje, no tiene capacidades conversacionales ni de generación de texto.
+- Precisión molecular limitada: errores de 2,00 kcal/mol en energía y 0,40 kcal/mol/Å en fuerzas en OMol25 val; para moléculas se recomienda el modelo hermano Mena-LAM-s, con menores errores en OMol25/PLF547.
+- Predicciones cualitativas: gap HOMO-LUMO es solo tendencia fiable; localización de radicales, repulsión Pauli y cargas parciales son cualitativas, no cuantitativas.
+- Cobertura multi-LoT dependiente de los datos: el rendimiento fuera de los niveles de teoría y dominios cubiertos (OMol25, SPICE 2, OMat24, MPtrj, sAlex, OMC25, OC20, MatPES) no está garantizado.
+- Licencia CC BY 4.0 en pesos: permite uso comercial con atribución; el código es Apache-2.0. Es necesario citar el preprint y Mena-Lab.
+- Proyecto individual: desarrollado por un único autor con recursos personales; no hay garantía de soporte a largo plazo ni de mantenimiento continuo.
+- Sin datos publicados sobre sesgos (no aplica en el sentido de sesgos sociales) ni sobre robustez frente a configuraciones atómicas extremas (altas presiones, temperaturas fuera del régimen de entrenamiento).
+- El repositorio de Hugging Face tiene 0,0 GB reportados y 23 descargas, lo que sugiere un modelo reciente y poco validado por la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/iatecoding/Mena-LAM-6
+- Modelo hermano Mena-LAM-s: https://huggingface.co/iatecoding/Mena-LAM-s
 - Repositorio Mena-Lab: https://github.com/iatecoding/mena-lab
+- Preprint Mena-LAM (ChemRxiv): https://chemrxiv.org/doi/full/10.26434/chemrxiv.15013103/v1
+- Predicciones Matbench Discovery: https://huggingface.co/datasets/iatecoding/mena-lam-6-matbench-discovery
+- PR de Matbench Discovery #420: https://github.com/janosh/matbench-discovery/pull/420
 - Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-- Matbench Discovery: no disponible en la información proporcionada
-- OMol25: no disponible en la información proporcionada
-- Paper asociado: no disponible (pendiente de publicación según el autor)

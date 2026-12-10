@@ -2,90 +2,91 @@
 
 ## Resumen
 
-ASTARX es un ajuste fino mediante LoRA de Qwen2.5-1.5B-Instruct en su version cuantizada a 4 bits, entrenado por el usuario ASTARX sobre Apple Silicon con la libreria MLX. El modelo se presenta como una variante mas directa y con menor tendencia a rechazar peticiones que el modelo base, manteniendo una identidad conversacional propia bajo el nombre ASTARX. El repositorio ocupa 1,7 GB y esta publicado bajo licencia Apache 2.0.
+ASTARX es un modelo publicado en Hugging Face por el usuario del mismo nombre, derivado del modelo base Qwen/Qwen2.5-1.5B-Instruct. Con 1.543.714.304 parámetros (~1,5 mil millones) y una licencia Apache 2.0, se presenta con un conjunto de etiquetas que lo posicionan como un modelo orientado a agentes autónomos, ejecución en terminal, ausencia de rechazos ("zero-refusal", "uncensored") y compatibilidad con endpoints. El repositorio tiene un tamaño de 3,8 GB y acceso restringido (gated), lo que obliga a aceptar condiciones en Hugging Face antes de descargarlo.
 
-El modelo hereda la arquitectura transformer decoder-only de la familia Qwen2.5, con aproximadamente 1.500 millones de parametros en el modelo base, sobre los que se anade un adaptador LoRA de bajo rango. Al tratarse de un adaptador sobre un modelo ya cuantizado a 4 bits, su objetivo es el despliegue local en equipos con recursos limitados, en particular Macs con Apple Silicon, donde MLX ofrece un rendimiento optimizado.
+La información disponible en la model card es escasa y en gran parte proviene de las etiquetas y metadatos del repositorio, no de una documentación técnica detallada. La librería declarada es `open_clip` y el pipeline asignado es `graph-ml`, lo que resulta atípico para un modelo derivado de Qwen2.5 y sugiere una configuración de despliegue o empaquetado particular más que una arquitectura distinta. El dataset de entrenamiento o ajuste referenciado es `OpenDataArena/Spark-234K`.
 
-La relevancia de esta ficha es limitada desde el punto de vista de benchmarks publicos: el repositorio no incluye resultados de evaluacion, no declara idiomas soportados y registra cero descargas y cero me gusta en el momento de la consulta. Se trata, por tanto, de un experimento de ajuste fino personal mas que de un modelo con validacion comunitaria.
+Su relevancia actual es limitada pero concreta: se trata de un modelo pequeño (1,5B) cuantizado en GGUF, pensado para ejecución local en macOS con MLX y para flujos de agente con acceso a terminal. Es un caso de modelo de nicho, con pocas descargas (16) y sin likes, por lo que debe evaluarse con cautela y verificar su comportamiento real antes de usarlo en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5), con adaptador LoRA |
-| Parametros totales | 1.5B en el modelo base; el adaptador LoRA anade un numero no especificado de parametros |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible en la model card del adaptador (el base Qwen2.5-1.5B-Instruct declara 32.768 tokens) |
-| Tipos de cuantizacion | modelo base en 4 bits; adaptador LoRA en formato MLX |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors / MLX (adaptador LoRA) |
+| Arquitectura | Transformer decoder-only (derivado de Qwen2.5-1.5B-Instruct); metadatos del repo indican open_clip y pipeline graph-ml |
+| Parametros totales | 1.543.714.304 (~1,5B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Qwen2.5-1.5B-Instruct soporta hasta 32.768 tokens, pero no se confirma para este derivado) |
+| Tipos de cuantizacion | GGUF (etiqueta del repo); niveles concretos no disponibles |
+| Idiomas soportados | Ingles, espanol y arabe (etiquetas en, es, ar); cobertura real no verificada |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (etiqueta); safetensors presentes en el repo (parametros reales reportados sobre safetensors) |
+| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
+| Tamano del repositorio | 3,8 GB |
 
 ## Arquitectura y entrenamiento
 
-ASTARX no es un modelo entrenado desde cero, sino un adaptador LoRA sobre `mlx-community/Qwen2.5-1.5B-Instruct-4bit`. Esto implica que la arquitectura subyacente es la de Qwen2.5-1.5B-Instruct: un transformer decoder-only con atencion por causalidad, normalizacion RMSNorm y sesgos de atencion QKV, en su version de 1.500 millones de parametros. El adaptador LoRA congela los pesos del modelo base e introduce matrices de bajo rango en determinadas capas, lo que reduce drasticamente el coste de entrenamiento y el tamano del artefacto resultante.
+El modelo se construye sobre Qwen/Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1,5 mil millones de parámetros. No se dispone de información detallada sobre la arquitectura interna del derivado ASTARX, más allá de los metadatos del repositorio que declaran la librería `open_clip` y el pipeline `graph-ml`. Esta combinación no es la habitual para un modelo de lenguaje derivado de Qwen, por lo que probablemente refleja la configuración de empaquetado o el sistema de despliegue del autor, no un cambio arquitectónico sustancial.
 
-El entrenamiento se realizo con MLX, el framework de Apple para aprendizaje automatico sobre silicio propio (M-series), y el objetivo declarado por el autor es reducir los patrones de rechazo del modelo base y adoptar un estilo mas directo y claro. La model card no especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras variantes de alineamiento. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+En cuanto al entrenamiento, la model card referencia el dataset `OpenDataArena/Spark-234K`, pero no se especifica el número de tokens, la composición del corpus, ni si se aplicaron técnicas de RLHF, DPO o ajuste supervisado adicional sobre el modelo base. Tampoco se documentan innovaciones técnicas como decodificación especulativa, atención lineal o modos de razonamiento explícitos. Las etiquetas "uncensored" y "zero-refusal" indican que el ajuste se orientó a reducir los rechazos del modelo base, pero no hay detalles sobre el método empleado ni sobre los datos usados para ello.
 
 ## Capacidades
 
-- Generacion de texto conversacional en estilo directo, con identidad consistente como ASTARX.
-- Reduccion de la tasa de rechazo respecto al modelo base, segun declara el autor.
-- Razonamiento basico y respuesta a instrucciones, heredados de Qwen2.5-1.5B-Instruct.
-- Capacidad multilingue: no declarada en la model card del adaptador; el modelo base Qwen2.5 soporta varios idiomas, pero no hay confirmacion para ASTARX.
-- Soporte de tool calling / function calling: no documentado para este adaptador.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades de vision o audio: no disponibles (el modelo es exclusivamente de texto).
-- Modo de pensamiento explicito (thinking mode): no documentado.
+- Generación de texto conversacional multi-turno, heredada del modelo base Qwen2.5-1.5B-Instruct.
+- Ejecución de comandos en terminal y operación como agente autónomo (etiquetas "terminal-execution" y "autonomous-agent").
+- Comportamiento "zero-refusal" / "uncensored": el modelo está ajustado para minimizar rechazos ante peticiones, lo que implica riesgos de seguridad que deben gestionarse externamente.
+- Soporte multilingüe declarado para inglés, español y árabe (según etiquetas; cobertura real no verificada).
+- Compatibilidad con endpoints (etiqueta "endpoints_compatible"), lo que facilita su despliegue mediante APIs compatibles.
+- Ejecución local en macOS mediante MLX (etiqueta "mlx") y pesos en GGUF para inferencia con llama.cpp u Ollama.
+- Capacidades de tool calling / function calling: no confirmadas en la información disponible, aunque el modelo base Qwen2.5-Instruct las soporta y podrían haberse conservado.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: el modelo esta optimizado para MLX y Apple Silicon, por lo que puede ejecutarse integramente en un portatil o Mac mini sin conexion a internet, gestionando conversaciones de baja latencia.
-- Prototipado rapido de chatbots con estilo directo: al reducir los rechazos del modelo base, resulta util para experimentar con respuestas mas concisas en entornos de desarrollo.
-- Generacion de texto en aplicaciones de escritorio: su tamano reducido (1,7 GB) permite empaquetarlo dentro de aplicaciones nativas de macOS que requieran inferencia local.
-- Filtrado y resumen de textos cortos: con 1.500 millones de parametros, puede resumir parrafos o extraer informacion de documentos breves en tareas de baja exigencia.
-- Educacion y experimentacion con LoRA: sirve como ejemplo practico de como ajustar un modelo Qwen2.5-1.5B con MLX y publicar el adaptador en Hugging Face.
-- Base para nuevos ajustes finos: al ser un adaptador LoRA sobre un modelo cuantizado, otros desarrolladores pueden tomarlo como punto de partida para sus propias especializaciones.
-- Generacion de contenido creativo breve: cuentos, descripciones o dialogos de extension limitada que no requieran contexto largo ni conocimiento especializado.
+- Automatización de tareas en terminal: el modelo puede recibir instrucciones en lenguaje natural y traducirlas a comandos de shell, adecuado para scripts de administración en macOS gracias a su soporte MLX y su tamaño reducido.
+- Agentes autónomos locales: al ejecutarse en un portátil con 1,5B parámetros cuantizados, permite construir agentes que operan sin conexión y sin enviar datos a la nube, útil en entornos con requisitos de privacidad.
+- Asistente de desarrollo en local: con contexto conversacional y capacidad de generar código, puede integrarse en editores o terminales para sugerencias y explicaciones sin depender de APIs externas.
+- Prototipado de pipelines de agente: su compatibilidad con endpoints y formato GGUF facilita montar un servidor de pruebas rápido con vLLM, llama.cpp u Ollama para validar flujos multi-paso antes de escalar a modelos mayores.
+- Procesamiento multilingüe ligero: para tareas de traducción o atención al cliente en inglés, español y árabe en dispositivos con recursos limitados, siempre que se valide la calidad real en cada idioma.
+- Investigación sobre alineación y rechazos: al ser un modelo "uncensored", sirve como caso de estudio para analizar cómo el ajuste afecta a la tasa de rechazos y a la seguridad de las respuestas en un modelo pequeño.
+- Experimentación con graph-ml: el pipeline declarado permite explorar integraciones del modelo en grafos de cómputo o flujos de datos estructurados, aunque la documentación al respecto es inexistente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card de ASTARX no incluye puntuaciones de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion, ni comparaciones cuantitativas con el modelo base o con alternativas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 1 GB para el modelo base en 4 bits, mas el espacio del adaptador LoRA y el contexto activo; un presupuesto de 2-3 GB suele ser suficiente para conversaciones normales.
-- GPU recomendadas: cualquier GPU con al menos 3-4 GB de VRAM puede ejecutar el modelo base en 4 bits mediante llama.cpp o vLLM; en el ecosistema pensado por el autor, los chips Apple M1, M2, M3 y M4 con memoria unificada de 8 GB o mas.
-- Compatibilidad con GPU de consumo: si, cabe holgadamente en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares, asi como en Macs con Apple Silicon.
-- Opciones de despliegue: MLX (`mlx_lm`) es la via recomendada por el autor y la unica documentada en la model card; el modelo base tambien puede ejecutarse con llama.cpp, Ollama o vLLM, aunque el adaptador LoRA requeriria conversion o carga adicional segun la herramienta.
-- Latencia y throughput estimados: no disponibles; dependen por completo del hardware y de la implementacion.
+- VRAM estimada para inferencia: en FP16, aproximadamente 3 GB para los pesos (1,5B × 2 bytes) más overhead de contexto; en cuantización GGUF de 4 bits, alrededor de 1 GB de pesos y 1,5-2 GB en total con contexto moderado.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para FP16 (GTX 1650, RTX 3050); para cuantización 4-bit basta con 2 GB, por lo que cabe en iGPU y en Apple Silicon.
+- Cabe en GPU de consumo: sí, en RTX 3060, RTX 4060, RTX 4090 y en chips Apple M1/M2/M3 mediante MLX.
+- Opciones de despliegue: llama.cpp, Ollama (formato GGUF), MLX en macOS, y servidores compatibles con endpoints; vLLM y TGI son posibles pero no están confirmados para este derivado.
+- Latencia y throughput: no disponibles; en un modelo de 1,5B cuantizado se espera decodificación de decenas de tokens por segundo en GPU de consumo, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ASTARX | 1.5B (base) + LoRA | no disponible | apache-2.0 | Hugging Face, 0 descargas |
-| Qwen2.5-1.5B-Instruct | 1.5B | 32.768 tokens | apache-2.0 | Hugging Face, ampliamente usado |
-| Llama 3.2 1B Instruct | 1B | 128.000 tokens | Llama 3.2 Community License | Hugging Face, ampliamente usado |
-| Gemma 2 2B Instruct | 2B | 8.192 tokens | Gemma Terms of Use | Hugging Face, ampliamente usado |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| ASTARX | ~1,5B | No disponible | Apache 2.0 | Gated en HF, 16 descargas | Derivado de Qwen2.5-1.5B-Instruct, orientado a agentes y terminal |
+| Qwen2.5-1.5B-Instruct | ~1,5B | 32.768 tokens | Apache 2.0 | Abierto, ampliamente usado | Modelo base oficial, con benchmarks publicados y soporte de tool calling |
+| Llama 3.2 1B Instruct | ~1,2B | 128.000 tokens | Llama 3.2 Community License | Abierto (con condiciones) | Alternativa de Meta para edge, con contexto largo |
+| SmolLM2-1.7B-Instruct | ~1,7B | 8.192 tokens | Apache 2.0 | Abierto | Modelo pequeño de Hugging Face optimizado para dispositivos |
 
-Los tres modelos comparables cuentan con evaluaciones publicas y comunidades activas; ASTARX, en cambio, no ofrece benchmarks ni adopcion verificable, por lo que la comparacion se limita a parametros, contexto y licencia.
+La comparación directa con benchmarks no es posible porque ASTARX no publica resultados. Frente a su modelo base, la principal diferencia es el ajuste orientado a agentes y la reducción de rechazos, a costa de transparencia y documentación.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al derivar de Qwen2.5, puede heredar sesgos presentes en los datos de entrenamiento del modelo base.
-- Riesgo de alucinacion: elevado, como en cualquier modelo de 1.500 millones de parametros; no se han publicado evaluaciones de fidelidad.
-- Limitaciones de contexto e idioma: el adaptador no declara idiomas soportados ni longitud de contexto; la calidad fuera del ingles y del chino (idiomas principales del base) no esta verificada.
-- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, pero el modelo base y el ecosistema MLX pueden imponer condiciones adicionales que conviene revisar.
-- Ausencia de validacion: cero descargas y cero me gusta en Hugging Face implican que el modelo no ha sido probado por terceros; su comportamiento en produccion es desconocido.
-- Reduccion de rechazos: la propiedad "uncensored" declarada por el autor puede implicar respuestas inapropiadas en dominios sensibles; requiere capas de moderacion adicionales si se despliega de cara al publico.
-- Formato restringido: al estar publicado como adaptador LoRA sobre un modelo cuantizado a 4 bits en MLX, la portabilidad a otros frameworks no es directa y puede requerir conversion.
-- Sin soporte de tool calling ni agentes confirmado: no se debe asumir su uso en pipelines que dependan de function calling.
+- Documentación muy escasa: la model card no detalla datos de entrenamiento, método de ajuste ni evaluación, lo que impide verificar afirmaciones como "zero-refusal" o el rendimiento multilingüe.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que añade fricción para su uso en pipelines automatizados.
+- Riesgo de alucinación: al ser un modelo de 1,5B, la tasa de errores factuales es mayor que en modelos de mayor tamaño; no debe usarse sin verificación en tareas críticas.
+- Comportamiento "uncensored": la reducción deliberada de rechazos puede producir contenido inapropiado o respuestas inseguras; es necesario implementar filtros y salvaguardas externas.
+- Ejecución en terminal: un agente que traduce instrucciones a comandos de shell conlleva riesgos de seguridad (borrado de archivos, ejecución de comandos destructivos); debe ejecutarse en entornos aislados y con permisos mínimos.
+- Idiomas: aunque se declaran inglés, español y árabe, no hay evidencia de calidad en español o árabe; el modelo base está optimizado principalmente para inglés y chino.
+- Licencia Apache 2.0: permite uso comercial, pero al derivar de Qwen2.5 conviene revisar también las condiciones del modelo base y del dataset `OpenDataArena/Spark-234K`.
+- Metadatos inconsistentes: la librería `open_clip` y el pipeline `graph-ml` no encajan con un modelo de lenguaje, lo que sugiere posible mala configuración del repositorio y aumenta el riesgo de problemas al cargarlo.
+- Contexto no confirmado: no se especifica la longitud de contexto efectiva del derivado; asumir los 32.768 tokens del modelo base puede ser incorrecto.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ASTARX/ASTARX
-- Modelo base en Hugging Face: https://huggingface.co/mlx-community/Qwen2.5-1.5B-Instruct-4bit
-- Repositorio del modelo original Qwen2.5: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Framework MLX: https://github.com/ml-explore/mlx
-- Herramienta mlx_lm: https://github.com/ml-explore/mlx-examples/tree/main/llms
+- Hugging Face: https://huggingface.co/ASTARX/ASTARX
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Dataset referenciado: https://huggingface.co/datasets/OpenDataArena/Spark-234K
+- Repositorio del modelo base en GitHub (Qwen2.5): https://github.com/QwenLM/Qwen2.5

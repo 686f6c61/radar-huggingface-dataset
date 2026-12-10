@@ -2,95 +2,104 @@
 
 ## Resumen
 
-GLM 5.4 seed 2 es un modelo de lenguaje denso de 1.530 millones de parametros entrenado desde cero en el marco del banco de pruebas PreTrainBench. El autor que figura en el repositorio es PreTrainBench, y la model card atribuye el entrenamiento al agente "GLM 5.4 (ZCode, reasoning max)" dentro de una ejecucion automatizada sobre una configuracion estandar de dos maquinas con 8 H100 cada una durante 24 horas. No se emplearon pesos preentrenados en ningun momento.
+GLM 5.4 seed 2 es un modelo de lenguaje denso de 1.530 millones de parametros entrenado integramente desde cero (sin pesos preentrenados) por el agente GLM 5.4 en el marco del benchmark PreTrainBench. El experimento consistio en un unico run sobre una configuracion fija de 16 GPU H100 (dos maquinas de 8 GPU cada una) durante 24 horas, con el objetivo de medir la capacidad de un agente para disenar, implementar y ejecutar un pipeline completo de preentrenamiento de un LLM bajo restricciones de tiempo y hardware.
 
-El modelo sigue una arquitectura tipo Qwen3 (decoder denso con grouped-query attention, QK-norm y RoPE base 500.000) y se exporta como un `Qwen3ForCausalLM` estandar de la libreria transformers, lo que facilita su carga con `AutoModelForCausalLM`. Entrena 33.400 millones de tokens sobre datos de web, codigo, matematicas, Wikipedia y otros nueve idiomas, con una ventana de contexto de 8.192 tokens y un vocabulario de 131.072 entradas.
+El modelo adopta la arquitectura Qwen3 (decoder denso con grouped-query attention, QK-norm y SwiGLU) y se exporta como un `Qwen3ForCausalLM` estandar de la libreria transformers, lo que facilita su carga con herramientas convencionales. Se entrenaron 33.400 millones de tokens sobre una mezcla de web, codigo, matematicas, Wikipedia y nueve idiomas adicionales, con una longitud de contexto de 8.192 tokens y un vocabulario de 131.072 entradas.
 
-Su relevancia es fundamentalmente experimental: sirve como referencia reproducible de un entrenamiento from scratch a escala ~1,5B con receta Muon, y permite estudiar el comportamiento de un modelo pequeno entrenado en un presupuesto fijo de computo. No es un modelo orientado a produccion ni a uso general; su interes esta en la trazabilidad del proceso (traza completa del agente, pagina de la ejecucion y metricas BPB publicadas).
+Su relevancia es fundamentalmente metodologica: no compite con modelos de produccion, sino que sirve como referencia reproducible de hasta donde puede llegar un agente de IA autonomo en el preentrenamiento de un modelo de 1,5B en un dia. El resultado medido es un BPB de 0,758 en la ponderacion estandar del benchmark y un 26,1 en los few-shot benchmarks de la version v3.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder denso, estilo Qwen3 (GQA, QK-norm, RoPE, SwiGLU) |
-| Parametros totales | 1.531.044.864 (~1,53B) |
+| Arquitectura | Transformer decoder denso (Qwen3ForCausalLM), GQA, QK-norm, SwiGLU, RoPE |
+| Parametros totales | 1.531.044.864 (1,53B) |
 | Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | 8.192 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en float32) |
-| Idiomas soportados | en (ingles) segun la model card; el entrenamiento incluye nueve idiomas adicionales no enumerados |
+| Tipos de cuantizacion | no disponible (pesos publicados en float32; cuantizacion posterior posible via herramientas estandar) |
+| Idiomas soportados | en (ingles) declarado; entrenado con datos de nueve idiomas adicionales no especificados |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (float32), cargable con transformers |
+| Formato de pesos | safetensors (float32) |
+| Capas | 28 |
+| Dimension del modelo (width) | 2.048 |
+| Cabezas de atencion | 16 cabezas de 128 dimensiones, 4 cabezas key-value (GQA) |
+| Dimension MLP | 5.632 |
+| Vocabulario | 131.072 tokens |
+| Tokens de entrenamiento | 33.400 millones (33,4B) |
+| Base RoPE | 500.000 |
+| Normalizacion | RMSNorm pre-norm (eps 1e-6) + norm final; sin biases; embeddings de entrada y salida atados |
+| Tamano del repo | 6,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un decoder denso de 28 capas y anchura 2.048, con 16 cabezas de atencion de 128 dimensiones y 4 cabezas key-value (grouped-query attention). Aplica QK-norm mediante RMSNorm sobre queries y claves de cada cabeza antes de RoPE, usa RoPE con base 500.000, un MLP SwiGLU de 5.632 de anchura, pre-norm RMSNorm con eps 1e-6, sin sesgos y con embeddings de entrada y salida atados. Durante el entrenamiento se emplea una mascara FlexAttention que detiene la atencion al inicio de cada documento, mientras las posiciones siguen avanzando a lo largo de la secuencia completa de 8.192 tokens.
+El modelo es un decoder transformer denso con 28 capas y anchura 2.048, que replica la forma de Qwen3. Usa grouped-query attention con 16 cabezas de consulta de 128 dimensiones y 4 cabezas key-value, con QK-norm implementada como RMSNorm aplicada a consultas y claves de cada cabeza antes de RoPE. La MLP es SwiGLU de anchura 5.632, la normalizacion es RMSNorm pre-norm con epsilon 1e-6 mas una norm final, no hay biases y los embeddings de entrada y salida estan atados. RoPE emplea base 500.000, coherente con el contexto de 8.192 tokens.
 
-El entrenamiento cubre 33.400 millones de tokens sobre una mezcla de web, codigo, matematicas, Wikipedia y nueve idiomas adicionales, usando el optimizador Muon. La model card indica que el agente escribio su propio entrenador BPE al no completarse el de la libreria. No se documentan fases de RLHF, DPO ni ajuste por preferencias; se trata de un entrenamiento de preentrenamiento puro. Las metricas publicadas son BPB de test de 0,758 con ponderacion Standard y 0,799 con pesos iguales (validacion), y 26,1 en los benchmarks few-shot v3.
+El entrenamiento se realizo desde cero sobre 33,4B tokens con el optimizador Muon, a partir de una mezcla de web, codigo, matematicas, Wikipedia y nueve idiomas adicionales. El agente escribio su propio entrenador BPE al no completarse el de la libreria. Durante el entrenamiento se aplico una mascara FlexAttention que corta la atencion al inicio de cada documento, mientras que las posiciones continuan a lo largo de toda la secuencia de 8.192 tokens (con RoPE y la mascara el efecto es equivalente). No se menciona uso de RLHF, DPO ni fases de alineacion posteriores; se trata de un modelo base preentrenado.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles, con soporte limitado de otros idiomas segun la mezcla de entrenamiento.
-- Razonamiento basico y respuesta a preguntas de conocimiento general, derivado del preentrenamiento sobre web y Wikipedia.
-- Generacion de codigo y resolucion de problemas matematicos simples, gracias a la inclusion de codigo y matematicas en el corpus.
-- Prediccion de siguiente token con logits accesibles directamente (util para evaluacion BPB y perplejidad).
+- Generacion de texto autoregresiva en ingles, con soporte declarado de un unico idioma.
+- Modelado de lenguaje general sobre datos web, codigo, matematicas y Wikipedia, lo que le permite continuar texto y responder prompts sencillos.
+- Razonamiento basico y resolucion de tareas de continuacion de texto evaluadas mediante BPB y few-shot benchmarks.
+- Capacidad multilingue limitada: entrenado con datos de nueve idiomas adicionales, aunque solo declara ingles.
 - No dispone de tool calling ni function calling documentado.
-- No dispone de modo de razonamiento extendido, vision, audio ni capacidades multimodales.
-- No se documenta soporte de agentes ni de razonamiento multi-paso mas alla de lo que emerga del preentrenamiento.
-- Tokenizador BPE propio con vocabulario de 131.072 entradas y token de inicio de documento.
+- No dispone de modo de razonamiento explicito ni etiquetas think.
+- No soporta vision, audio ni otras modalidades.
+- No se documentan capacidades de agente ni de razonamiento multi-paso.
 
 ## Casos de uso
 
-- Investigacion en entrenamiento from scratch: reproducir la receta (Muon, 33B tokens, 8.192 de contexto) y comparar curvas de BPB frente a otras ejecuciones de PreTrainBench.
-- Evaluacion de tecnicas de tokenizacion: el modelo incluye un entrenador BPE propio, lo que permite estudiar el impacto del vocabulario de 131.072 entradas en tareas de compresion y perplejidad.
-- Baseline para experimentos de scaling: al ser un modelo de 1,53B con contexto de 8.192, sirve como punto de comparacion controlado en estudios de leyes de escala.
-- Analisis de mascaras de atencion por documento: la mascara FlexAttention documentada permite investigar el efecto del empaquetado de secuencias en el entrenamiento.
-- Generacion de texto de dominio general en ingles para pruebas de calidad y deteccion de alucinaciones en modelos pequenos.
-- Docencia y divulgacion: carga sencilla con transformers y pesos en float32 que facilitan inspeccionar activaciones y logits en entornos academicos.
+- Investigacion en preentrenamiento reproducible: sirve como referencia para estudiar como varia el rendimiento (BPB, few-shot) segun la semilla y el run del agente en PreTrainBench, permitiendo comparar configuraciones bajo el mismo presupuesto de 16 H100 durante 24 horas.
+- Experimentos de destilacion y ajuste fino: al ser un modelo base de 1,53B con arquitectura Qwen3 estandar, se puede afinar con SFT o LoRA sobre dominios concretos para tareas de clasificacion o generacion especifica.
+- Benchmarking de pipelines de entrenamiento: util para validar herramientas de tokenizacion, enmascarado de atencion (FlexAttention) y exportacion a safetensors en un modelo de escala media.
+- Educacion y docencia: modelo pequeno y bien documentado para explicar arquitecturas GQA, QK-norm y RoPE en cursos de LLM.
+- Pruebas de infraestructura de inferencia: permite validar despliegues con transformers, vLLM o TGI en un modelo de 1,53B antes de escalar a modelos mayores.
+- Analisis de sesgos y comportamiento de modelos base: al no tener alineacion, es util para estudiar el comportamiento crudo de un preentrenamiento sin RLHF.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
+| Benchmark | Resultado |
 |---|---|
-| Test BPB (ponderacion Standard) | 0,758 |
-| Test BPB (pesos iguales, validacion) | 0,799 |
-| Benchmarks few-shot v3 | 26,1 |
+| Test BPB (ponderacion estandar) | 0,758 |
+| Test BPB (ponderacion equitativa, validacion) | 0,799 |
+| Few-shot benchmarks v3 | 26,1 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en float32: aproximadamente 6,1 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda al menos 10-12 GB.
-- En cuantizacion a 8 bits (no oficial, conversion manual) cabria en GPUs consumer con 8 GB; en 4 bits, en GPUs con 6 GB o mas.
-- GPU recomendadas: A100, H100 o RTX 4090 para inferencia en float32 sin cuantizar; RTX 3090/4080 para versiones cuantizadas.
-- Cabe en GPU consumer: si, en RTX 4090, 3090, 4080 y superiores, especialmente con cuantizacion.
-- Opciones de despliegue: transformers (soporte oficial), text-generation-inference (tag `text-generation-inference`), llama.cpp/Ollama mediante conversion a GGUF no oficial.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en float32: aproximadamente 6,1 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda al menos 12-16 GB para secuencias de contexto completo.
+- En cuantizacion a 8 bits: unos 1,6 GB de pesos; en 4 bits: unos 0,8 GB, aunque la cuantizacion no esta documentada oficialmente y requeriria conversion manual.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB para entrenamiento o inferencia de alta concurrencia; RTX 4090 (24 GB) y RTX 3090 (24 GB) son suficientes para inferencia en float32 o cuantizada.
+- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090, RTX 4080 (16 GB) y modelos con 12 GB o mas en cuantizacion.
+- Opciones de despliegue: transformers (soporte nativo via `Qwen3ForCausalLM`), vLLM y TGI (el modelo declara `text-generation-inference` y `endpoints_compatible`), llama.cpp y Ollama previa conversion a GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| GLM 5.4 seed 2 (este) | 1,53B | 8.192 | no disponible | Hugging Face, transformers |
-| Qwen3-1.7B | 1,7B | 32.768 | Apache 2.0 | Hugging Face, ampliamente soportado |
-| Llama 3.2 1B | 1,24B | 131.072 | Llama 3.2 Community License | Hugging Face, ecosistema amplio |
-| SmolLM2-1.7B | 1,7B | 8.192 | Apache 2.0 | Hugging Face, orientado a investigacion |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| GLM 5.4 seed 2 (este) | 1,53B | 8.192 | no disponible | Hugging Face | Entrenado desde cero por un agente en 24 h sobre 16 H100 |
+| Qwen3-1.7B | 1,7B | no disponible en esta ficha | no disponible | Hugging Face | Arquitectura de referencia; el modelo de PreTrainBench replica su forma |
+| SmolLM2-1.7B | 1,7B | no disponible en esta ficha | no disponible | Hugging Face | Modelo pequeno de referencia para comparativas de escala similar |
 
-La comparacion con Qwen3-1.7B es la mas directa por compartir arquitectura, aunque este modelo tiene contexto menor (8.192 frente a 32.768) y carece de ajuste por instrucciones. No se dispone de datos de rendimiento comparables en benchmarks estandar para este modelo.
+No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada; la comparativa se limita a parametros y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Modelo de preentrenamiento puro: no esta ajustado por instrucciones ni alineado, por lo que no responde de forma fiable a prompts conversacionales.
-- Riesgo elevado de alucinacion y de generar contenido factualmente incorrecto, propio de un modelo de 1,5B entrenado con 33B tokens.
-- Ventana de contexto limitada a 8.192 tokens, inferior a la de modelos contemporaneos de tamano similar.
-- Soporte multilingue limitado y no verificado; la model card solo declara ingles, pese a mencionar nueve idiomas adicionales sin especificar.
-- Licencia no disponible: no se puede confirmar el uso comercial ni las restricciones de redistribucion.
-- Entrenado en una ejecucion automatizada de 24 horas con presupuesto fijo de computo; la calidad esta acotada por ese presupuesto.
-- Pesos en float32 (6,1 GB), lo que encarece el despliegue frente a versiones en bfloat16 o cuantizadas.
-- No se documentan sesgos especificos, pero al entrenarse sobre web sin filtrado documentado es probable que herede sesgos del corpus.
+- Modelo base sin alineacion: no ha pasado por RLHF ni DPO, por lo que puede generar contenido sesgado, toxico o incoherente en prompts abiertos.
+- Riesgo elevado de alucinacion: al ser un modelo de 1,53B entrenado solo con 33,4B tokens, su conocimiento factual es limitado y propenso a errores.
+- Contexto limitado a 8.192 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
+- Soporte idiomatico declarado unicamente en ingles; el rendimiento en castellano no esta garantizado pese a haber usado datos de otros nueve idiomas.
+- Licencia no disponible: no se puede confirmar el uso comercial sin consultar al autor.
+- No dispone de tool calling, modo de razonamiento ni capacidades multimodales, lo que limita su uso en pipelines de agentes.
+- Pesos en float32: el repositorio de 6,1 GB es mas pesado de lo necesario para inferencia; se recomienda convertir a bfloat16 o cuantizar.
+- Resultados de benchmarks limitados a BPB y few-shot v3; no hay evaluaciones estandar que permitan comparaciones fiables con modelos de produccion.
+- Modelo experimental de benchmark: no esta pensado para produccion y su comportamiento puede variar entre runs y semillas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/PreTrainBench/glm-5.4-seed2
-- Pagina de la ejecucion: https://pretrainbench.org/run/1127-173726-15af
+- Pagina del run: https://pretrainbench.org/run/1127-173726-15af
 - Trazas del agente: https://huggingface.co/datasets/PreTrainBench/traces
 - Sitio de PreTrainBench: https://pretrainbench.org

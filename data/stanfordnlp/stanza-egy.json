@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "stanfordnlp/stanza-egy",
+  "slug": "stanfordnlp-stanza-egy",
+  "author": "stanfordnlp",
+  "url": "https://huggingface.co/stanfordnlp/stanza-egy",
+  "created_at": "2026-09-29T19:34:19.000Z",
+  "updated_at": "2026-12-10T00:33:03.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "stanza",
+  "languages": [
+    "egy"
+  ],
+  "tags": [
+    "stanza",
+    "token-classification",
+    "egy",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 12,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 250170391,
+  "storage_human": "250 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

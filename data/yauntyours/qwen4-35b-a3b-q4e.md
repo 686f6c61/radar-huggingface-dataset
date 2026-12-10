@@ -2,96 +2,99 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Q4E es un checkpoint cuantizado del modelo Qwen4-35B-A3B, desarrollado por el equipo Qwen de Alibaba Cloud, y empaquetado por el usuario independiente Yauntyours para el motor de inferencia q4eng, escrito en C++/CUDA. Se trata de una cuantización nativa del motor, derivada de la release oficial en FP8, pensada para ejecutarse en entornos con 16 GB de VRAM y 32 GB de RAM, lo que permite desplegar un modelo MoE de gran tamano en hardware de consumo. El checkpoint no es cargable con `transformers`: requiere el motor q4eng para su ejecución.
+Qwen4-35B-A3B-Q4E es una cuantizacion del checkpoint oficial Qwen4-35B-A3B-FP8, desarrollada por el usuario Yauntyours y empaquetada en el formato propietario Q4E para el motor de inferencia C++/CUDA q4eng. No se trata de un modelo nuevo, sino de una distribucion de pesos optimizada para ejecutar el modelo base de Qwen (Alibaba Cloud) en hardware de consumo, concretamente en entornos con 16 GB de VRAM y 32 GB de RAM. El checkpoint resultante ocupa aproximadamente 38 GB en disco y combina pesos lineales en INT8, expertos enrutados en INT4, una tabla PLE n-gram en FP8 y componentes de vision y embeddings en BF16.
 
-La arquitectura subyacente es un transformer híbrido con mezcla de expertos (MoE) de 40 capas, organizadas en 10 bloques de 3 capas Gated DeltaNet más 1 capa de atención completa, con 4 vías de hyper-connections, inyección de n-gramas PLE en la capa 1 y una torre de visión de 27 capas. El modelo soporta entrada imagen-texto, lo que lo sitúa en la categoría de modelos multimodales con capacidad de razonamiento sobre imágenes.
+El modelo base es un transformer hibrido con arquitectura MoE y capas de atencion lineal Gated DeltaNet intercaladas con atencion completa, 40 capas en total, hidden size 2048 y 256 expertos enrutados mas uno compartido con activacion top-8. Incorpora una torre de vision de 27 capas, lo que habilita el pipeline image-text-to-text, y una inyeccion de n-gramas PLE en la capa 1. Los idiomas declarados son ingles y chino.
 
-La relevancia de este checkpoint reside en su estrategia de cuantización mixta: pesos lineales en INT8 por fila con bloques simétricos de 256 elementos (W8A16 en decodificación, W8A8 INT8 en prefill), expertos enrutados en INT4 empaquetados por pares de filas (256 expertos más 1 compartido, top-8), tabla PLE de n-gramas en FP8 paginada bajo demanda (20,48 GB) y embeddings, normas, convoluciones y visión en BF16 residentes en VRAM. El resultado es un paquete de aproximadamente 38 GB que cabe en una GPU de consumo de 16 GB gracias al streaming LRU de expertos.
+Su relevancia practica radica en que permite ejecutar un modelo multimodal de 35B parametros totales (3B activos) en una GPU consumer de 16 GB mediante streaming LRU de expertos, a costa de depender de un motor de inferencia especifico que no es compatible con transformers ni con las pilas habituales de despliegue. Es, por tanto, una pieza de infraestructura para experimentacion local mas que un artefacto listo para produccion estandar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE: 40 capas = 10 × (3 × Gated DeltaNet + 1 × full attention), hidden 2048, 4-way hyper-connections, PLE n-gram injection en capa 1, torre de visión de 27 capas |
-| Parametros totales | 35B (según nombre del modelo base) |
-| Parametros activos | A3B (aproximadamente 3B activos, MoE top-8 de 256 expertos + 1 compartido) |
+| Arquitectura | Transformer hibrido MoE con capas Gated DeltaNet (atencion lineal) y atencion completa; 40 capas = 10 x (3 x Gated DeltaNet + 1 x full attention); hidden 2048; 4-way hyper-connections; torre de vision de 27 capas |
+| Parametros totales | 35B (segun denominacion del modelo base) |
+| Parametros activos | 3B (top-8 de 256 expertos enrutados + 1 compartido) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 per-row (lineales, bloques simétricos de 256 elementos), INT4 row-pair packed (expertos enrutados), FP8 (tabla PLE n-gram), BF16 (embeddings, normas, conv, visión) |
+| Tipos de cuantizacion | INT8 per-row (256-element symmetric blocks) en lineales; INT4 row-pair packed en expertos enrutados; FP8 en tabla PLE n-gram; BF16 en embeddings, norms, conv y vision; soporte opcional NVFP4 en el motor (no incluido en este repo) |
 | Idiomas soportados | en, zh |
 | Licencia | apache-2.0 |
-| Formato de pesos | binario propietario Q4E (`core.bin`, `experts.bin`, `ngram.bin`, `meta.json`); no compatible con safetensors ni GGUF |
+| Formato de pesos | Binario propietario Q4E (core.bin, experts.bin, ngram.bin, meta.json); no cargable por transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura híbrida que combina capas Gated DeltaNet (un tipo de atención lineal con estado recurrente) con capas de atención completa en una proporción de 3:1, organizadas en 10 bloques de 4 capas. La dimensión oculta es 2048 y se aplican 4 vías de hyper-connections. La inyección de n-gramas PLE (probablemente "Positional Lexical Embedding" o similar) en la capa 1 constituye una innovación destacable, con una tabla de 20,48 GB en FP8 que se pagina bajo demanda. El modelo incorpora además una torre de visión de 27 capas para entrada imagen-texto.
+El modelo base Qwen4-35B-A3B emplea una arquitectura hibrida que alterna bloques de atencion lineal Gated DeltaNet con bloques de atencion completa en una proporcion 3:1, organizados en 10 grupos de 4 capas. El hidden size es de 2048 y se aplican 4-way hyper-connections. La capa MoE contiene 256 expertos enrutados mas uno compartido, con enrutamiento top-8, lo que explica que solo 3B parametros esten activos por token pese a los 35B totales. La inyeccion de n-gramas PLE se realiza en la capa 1 mediante una tabla de 20,48 GB en FP8. La torre de vision de 27 capas habilita la entrada de imagenes.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada. El checkpoint Q4E es una cuantización del release oficial FP8, no un reentrenamiento: los pesos se transforman a precisiones mixtas según el componente. La cuantización de expertos en INT4 con empaquetado por pares de filas y stride fijo de 1.576.960 bytes permite el streaming LRU desde RAM/almacenamiento, lo que habilita la ejecución en GPUs con VRAM limitada.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron etapas de RLHF o DPO en el modelo base dentro de la informacion proporcionada. La cuantizacion Q4E, por su parte, se genero a partir de los shards FP8 oficiales (no desde el cache INT4, para evitar doble recuantizacion con perdida). El motor q4eng implementa un subconjunto de la arquitectura y documenta sus limitaciones actuales en el repositorio. Como innovacion destacable, el motor soporta un segundo origen de expertos en NVFP4 (E2M1 con escala de bloque UE4M3 cada 16 elementos K y escala global FP32 por proyeccion) que en Blackwell se ejecuta sobre tensor cores FP4 nativos mediante `mma.sync` con block-scale, requiriendo codegen `sm_120a`; sin ese target se produce fallback a dequantizacion mas GEMM en BF16.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multietapa, con arquitectura MoE que activa aproximadamente 3B parámetros por token.
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`), gracias a la torre de visión de 27 capas.
-- Soporte de tool calling y function calling, con reutilización de prefijo KV para cargas de trabajo multiturno, según la model card.
-- Capacidades multilingües limitadas a inglés y chino.
-- Razonamiento agéntico y multiturno, favorecido por la reutilización de prefijo KV.
-- Generación de código y matemáticas: no confirmado explícitamente en la información disponible, aunque es esperable en un modelo de esta familia; se indica como no verificado.
-- Modo thinking: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento en ingles y chino.
+- Procesamiento de imagen y texto combinados (pipeline image-text-to-text) gracias a la torre de vision de 27 capas.
+- Soporte de tool calling y flujos multi-turno, con reutilizacion de prefijo KV para cargas de trabajo de llamadas a herramientas.
+- Razonamiento multi-paso orientado a agentes, segun el enfasis del autor en cargas de tool-calling.
+- Capacidades de codigo y matematicas heredadas del modelo base (no cuantificadas de forma explicita en la informacion disponible).
+- Ejecucion en hardware consumer mediante streaming LRU de expertos desde RAM/almacenamiento.
+- Modo de cuantizacion alternativa NVFP4 en el motor (no incluida en este repositorio).
 
 ## Casos de uso
 
-- Asistencia multimodal en local: el modelo puede procesar imágenes y texto en una GPU de consumo de 16 GB, adecuado para prototipado de aplicaciones de visión-lenguaje sin depender de la nube.
-- Agentes con tool calling en producción: la reutilización de prefijo KV para cargas multiturno y la API compatible con OpenAI del motor q4eng facilitan integrar el modelo en pipelines de agentes que invocan funciones externas.
-- Despliegue en estaciones de trabajo con VRAM limitada: con 16 GB de VRAM y 32 GB de RAM, el streaming LRU de expertos permite servir el modelo en equipos que no podrían alojar los 35B parámetros completos.
-- Procesamiento de documentos con imágenes: la torre de visión permite extraer información de capturas, formularios o diagramas combinados con texto en inglés o chino.
-- Experimentación e investigación en cuantización: el formato Q4E con precisiones mixtas (INT8, INT4, FP8, BF16) sirve como banco de pruebas para estudiar el impacto de cada esquema en calidad y latencia.
-- Servicio de chat multilingüe inglés-chino: para aplicaciones dirigidas a esos dos mercados, con contexto multiturno y reutilización de prefijo.
-- Inferencia de baja latencia en RTX 5060 Ti: con decodificación de aproximadamente 29,8 tok/s y prefill de 750 tok/s en prompts de 2.793 tokens, es viable para asistentes interactivos en tiempo real.
+- Despliegue local de un modelo multimodal en una GPU de 16 GB: el checkpoint Q4E con streaming de expertos permite ejecutar Qwen4-35B-A3B en tarjetas como la RTX 5060 Ti, algo inviable con los pesos FP8 o BF16 originales.
+- Experimentacion con arquitecturas hibridas MoE + atencion lineal: util para investigadores que quieran medir el comportamiento de Gated DeltaNet y el enrutamiento top-8 en tareas reales sin acceso a clusters.
+- Agentes con tool calling en multi-turno: la reutilizacion de prefijo KV del motor reduce el coste de prefill en conversaciones largas con llamadas a funciones, adecuado para prototipos de asistentes automatizados.
+- Procesamiento de documentos con imagenes en ingles o chino: la torre de vision permite tareas de image-text-to-text como extraccion de informacion de capturas o formularios.
+- Evaluacion comparativa de cuantizaciones: el motor incluye un harness BPB teacher-forced (`q4eval`) que permite comparar INT4 frente a NVFP4 sobre un corpus propio, util para decidir el compromiso calidad/velocidad.
+- Servidor compatible con API OpenAI en local: `q4serve` expone una API compatible que facilita integrar el modelo en herramientas existentes sin reescribir clientes.
+- Pruebas de rendimiento en hardware Blackwell: quienes dispongan de GPUs sm_120a pueden generar el blob NVFP4 y medir el impacto de los tensor cores FP4 en la velocidad de decodificacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas de rendimiento del motor en una RTX 5060 Ti de 16 GB con caché de expertos de 8 GB:
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Metrica | Valor | Hardware |
-|---|---|---|
-| Decodificacion | ~29,8 tok/s | RTX 5060 Ti 16 GB, cache de expertos 8 GB |
-| Prefill | ~750 tok/s (prompt de 2.793 tokens) | RTX 5060 Ti 16 GB, cache de expertos 8 GB |
-| Reutilizacion de prefijo KV | Si, para cargas multiturno con tool calling | — |
+El autor unicamente reporta metricas de rendimiento del motor medidas en una RTX 5060 Ti de 16 GB con 8 GB de cache de expertos:
+
+| Metrica | Valor |
+|---|---|
+| Decodificacion | ~29,8 tok/s |
+| Prefill | ~750 tok/s (prompt de 2.793 tokens) |
+| Reutilizacion de prefijo KV | Si, para multi-turno con tool calling |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 16 GB objetivo según la model card; los tensores no expertos (INT8 lineales, BF16 embeddings/normas/conv/visión) residen en VRAM, mientras que los expertos INT4 y la tabla PLE FP8 se paginan bajo demanda.
-- RAM: 32 GB objetivo; la tabla PLE de n-gramas ocupa 20,48 GB y los expertos 16,15 GB, por lo que se requiere almacenamiento y RAM suficientes para el streaming.
-- GPU recomendadas: RTX 5060 Ti 16 GB (medida reportada); se espera compatibilidad con otras GPU de 16 GB o más, aunque no se confirma en la información disponible.
-- Cabe en GPU de consumo: sí, al menos en RTX 5060 Ti 16 GB con caché de expertos de 8 GB.
-- Opciones de despliegue: exclusivamente el motor q4eng (servidor `q4serve` con API compatible con OpenAI); no es cargable con `transformers`, vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: decodificación ~29,8 tok/s y prefill ~750 tok/s en el hardware medido; no se dispone de datos para otras GPU.
+- VRAM objetivo: 16 GB (configuracion de referencia del motor) con 32 GB de RAM para el streaming de expertos y la tabla n-gram paginada.
+- GPU de referencia medida: RTX 5060 Ti 16 GB con 8 GB de cache de expertos.
+- Cabe en GPUs consumer de 16 GB; el tamaño total del checkpoint (~38 GB) exige almacenamiento local rapido y suficiente RAM para el page-in de expertos y n-gramas.
+- GPUs profesionales (A100, H100) no estan documentadas en la informacion disponible; el motor esta orientado a CUDA y en Blackwell aprovecha `sm_120a` para NVFP4.
+- Opciones de despliegue: exclusivamente el motor q4eng (`q4serve`, `q4chat`, `q4eval`), compilado con CMake. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ~29,8 tok/s de decodificacion y ~750 tok/s de prefill en la configuracion medida; el rendimiento escala con la cache de expertos y el ancho de banda de memoria.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / motor | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Q4E (este) | 35B totales, ~3B activos | no disponible | apache-2.0 | Q4E, solo q4eng | Hugging Face, 0 descargas |
-| Qwen4-35B-A3B (base) | 35B totales, ~3B activos | no disponible | apache-2.0 | safetensors, transformers | Hugging Face oficial |
-| Qwen4-35B-A3B-FP8 | 35B totales, ~3B activos | no disponible | apache-2.0 | FP8, safetensors | Hugging Face oficial |
+| Qwen4-35B-A3B-Q4E (este) | 35B totales / 3B activos | no disponible | Q4E propietario | apache-2.0 | Solo q4eng |
+| Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | safetensors | apache-2.0 | transformers, vLLM, TGI |
+| Qwen4-35B-A3B-FP8 (oficial) | 35B totales / 3B activos | no disponible | safetensors FP8 | apache-2.0 | transformers, vLLM, TGI |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada. La comparativa se limita a las variantes del propio modelo base.
+La comparativa con otras familias de modelos no esta disponible en la informacion proporcionada. Frente al checkpoint base y al FP8 oficial, la diferencia clave de esta variante es el menor requisito de VRAM a cambio de perder portabilidad de ecosistema y de depender de un motor con un subconjunto de la arquitectura implementado.
 
 ## Limitaciones y advertencias
 
-- No es cargable con `transformers`: requiere el motor q4eng y su compilación con CMake; esto limita la portabilidad y excluye ecosistemas como vLLM, llama.cpp u Ollama.
-- Idiomas limitados a inglés y chino: no se declara soporte para castellano ni otros idiomas.
-- Longitud de contexto no disponible: no se puede planificar el uso en tareas de contexto largo sin verificar la configuración upstream.
-- Riesgo de alucinación: inherente a los modelos generativos; no se reportan evaluaciones de fidelidad en la información disponible.
-- Sesgos conocidos: no se documentan en la model card; se desconoce la composición del dataset de entrenamiento.
-- Licencia Apache 2.0 permite uso comercial, pero el checkpoint se distribuye "AS IS" sin garantías; además, el uso de marcas "Qwen" y "Qwen4" está restringido a describir origen y compatibilidad.
-- Dependencia de caché de expertos: el rendimiento depende del tamano de la caché LRU (8 GB en la medición reportada); cachés menores degradarán el throughput.
-- Repositorio con 0 descargas y 0 likes: sin validación comunitaria; conviene verificar los checksums SHA256 antes de su uso en producción.
-- La cuantización INT4 de expertos y FP8 de la tabla PLE puede degradar la calidad respecto al modelo base; no se han publicado evaluaciones comparativas.
+- No es cargable por transformers ni por las pilas de inferencia convencionales; requiere compilar y usar q4eng.
+- El motor implementa solo un subconjunto de la arquitectura del modelo base y documenta limitaciones actuales en su repositorio; conviene revisarlas antes de confiar en el comportamiento completo.
+- La cuantizacion INT8/INT4/FP8 introduce perdida de calidad respecto al FP8 oficial; el autor recomienda generar NVFP4 desde los shards FP8 y no desde el cache INT4 para evitar doble recuantizacion.
+- Solo soporta ingles y chino; no hay soporte declarado de castellano.
+- La longitud de contexto no esta documentada en la informacion disponible.
+- Riesgo de alucinacion inherente al modelo base, no evaluado en esta cuantizacion.
+- Sesgos conocidos del modelo base no documentados en la informacion proporcionada.
+- Licencia Apache 2.0 permite uso comercial, pero la distribucion se ofrece "AS IS" sin garantias; los nombres Qwen y Qwen4 son marcas de sus propietarios y se usan solo de forma descriptiva.
+- El blob NVFP4 no esta incluido en el repositorio; quien lo quiera debe generarlo por su cuenta.
+- El rendimiento medido corresponde a una unica GPU (RTX 5060 Ti); no hay datos de escalado a otros hardwares.
 
 ## Enlaces
 
-- Checkpoint Q4E: https://huggingface.co/Yauntyours/Qwen4-35B-A3B-Q4E
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Release FP8: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- Motor q4eng: https://github.com/yauntyour/q4eng
+- Repositorio Hugging Face: https://huggingface.co/Yauntyours/Qwen4-35B-A3B-Q4E
 - Checksums: https://huggingface.co/Yauntyours/Qwen4-35B-A3B-Q4E/blob/main/SHA256SUMS
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Checkpoint FP8 oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Motor de inferencia q4eng: https://github.com/yauntyour/q4eng

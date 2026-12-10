@@ -2,73 +2,92 @@
 
 ## Resumen
 
-Este modelo, con identificador `Lanni-ni/hard_2gram_2_4_256_babylm_100m_seed44`, es un modelo de lenguaje pequeño de 14.970.624 parámetros publicado en Hugging Face por el usuario Lanni-ni. Su nombre sugiere una arquitectura experimental relacionada con la tarea BabyLM y construcciones basadas en n-gramas, pero la model card no incluye documentación técnica que lo confirme. Los metadatos indican que es un modelo de generación de texto, con código personalizado (`custom_code`) y soporte de atención con ventana deslizante (`sliding_window`). A día de hoy no tiene descargas ni likes, y la ficha del modelo está vacía, por lo que se desconocen la práctica totalidad de sus especificaciones.
+El modelo `Lanni-ni/hard_2gram_2_4_256_babylm_100m_seed44` es un transformer de tipo decoder publicado en Hugging Face por el usuario Lanni-ni. Con 14.970.624 parámetros reales (según los pesos en safetensors), se trata de un modelo de escala muy reducida, orientado a experimentación en generación de texto y, por el nombre del identificador, presumiblemente vinculado a experimentos con el corpus BabyLM (entrenamiento lingüísticamente plausible con cantidades limitadas de datos) y a una configuración de n-gramas "hard 2gram" con parámetros 2/4/256 y semilla 44.
 
-La relevancia del modelo es limitada sin documentación: puede ser un experimento de investigación o un artefacto de pruebas. El tamaño del repositorio (0,1 GB) y el número de parámetros lo sitúan en la categoría de modelos tiny para su uso en entornos de investigación con recursos mínimos. No se dispone de información sobre el proceso de entrenamiento ni sobre el rendimiento para evaluar su utilidad real.
+La model card es la plantilla automática de Hugging Face y no aporta información sustantiva: no documenta autoría real, datos de entrenamiento, licencia, idiomas ni evaluación. Por tanto, la práctica totalidad de los detalles técnicos más allá del recuento de parámetros y el tamaño del repositorio (0,1 GB) debe considerarse no disponible. El modelo no está pensado para uso en producción, sino como artefacto de investigación reproducible.
 
-## Especificaciones técnicas
+Su relevancia actual es limitada y acotada al ámbito de la investigación en eficiencia de datos y currículos de entrenamiento. No compite con modelos generativos de propósito general y no dispone de métricas publicadas que permitan situarlo frente a alternativas. Cualquier evaluación de su calidad requiere ejecutarlo directamente.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformers con `sliding_window` (según metadatos); detalles no disponibles |
-| Parámetros totales | 14.970.624 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
-
-El modelo usa `custom_code` según los tags, lo que implica que la arquitectura no está disponible en la librería Transformers estándar y requiere cargar el código personalizado del repositorio.
+| Arquitectura | Transformer (decoder, `transformer` según tags); detalles internos no disponibles |
+| Parametros totales | 14.970.624 |
+| Parametros activos | No aplica (no es MoE según la información disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantización a FP16/INT8/GGUF no documentada) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | Safetensors (`model.safetensors`); compatible con `transformers` |
+| Tamaño del repositorio | 0,1 GB |
+| Código personalizado | Sí (`custom_code` en los tags) |
+| Descargas | 18 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-Los metadatos y el nombre del modelo permiten deducir que se trata de un modelo `transformers` con `sliding_window`, es decir, una variante de atención por ventana deslizante. El identificador `hard_2gram` sugiere un enfoque basado en n-gramas de orden 2, posiblemente con un mecanismo de compuerta hard o de discretización, y `babylm` apunta a la participación en el benchmark BabyLM, cuyo objetivo es entrenar modelos de lenguaje competitivos con presupuestos limitados de datos. Sin embargo, no hay información adicional en la model card: se desconocen el número de tokens de entrenamiento, la composición del dataset, la función de pérdida, el uso de RLHF, DPO, la inicialización o los hiperparámetros. No existe documentación técnica sobre innovaciones.
+Los tags del repositorio indican `transformers`, `safetensors`, `transformer` y `custom_code`, lo que implica que la carga del modelo requiere código propio incluido en el repositorio (probablemente mediante `trust_remote_code=True`). El recuento de parámetros (14,97 M) es coherente con un transformer pequeño de pocas capas y dimensión reducida, típico de los experimentos de BabyLM, pero no se dispone de la configuración exacta (número de capas, dimensión oculta, cabezas de atención, tamaño de vocabulario ni posición de embeddings).
+
+No hay información sobre el volumen de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas. El identificador sugiere un experimento con restricciones de n-gramas ("hard 2gram") y una semilla concreta (44) para reproducibilidad, pero esto es una inferencia a partir del nombre, no un dato documentado. La model card no incluye hiperparámetros, régimen de precisión ni infraestructura de cómputo.
 
 ## Capacidades
 
-No se ha publicado información sobre las capacidades del modelo. A continuación se indican las únicas observaciones que se pueden deducir de los metadatos:
-- Generación de texto: el pipeline es `text-generation`, por lo que el modelo está diseñado para completar o generar texto, sin especificaciones sobre calidad.
-- Atención con ventana deslizante: soporta una arquitectura de contexto local limitado, aunque la longitud de la ventana no está documentada.
-- Código personalizado: no se puede cargar con la API estándar de Transformers sin el módulo `custom_code`.
-
-No se dispone de información verificable sobre tool calling, agentes, razonamiento, visión, audio o soporte multilingüe.
+- Generación de texto autoregresiva, según el pipeline declarado (`text-generation`).
+- Entrenamiento y ejecución a escala de investigación: útil para estudiar curvas de aprendizaje con datos limitados.
+- Reproducibilidad experimental: el sufijo `seed44` sugiere una ejecución con semilla fija, adecuada para replicar resultados.
+- Carga mediante `transformers` con código personalizado del repositorio.
+- Tool calling / function calling: no disponible.
+- Capacidades de agente o razonamiento multi-paso: no disponibles.
+- Multilingüismo: no disponible.
+- Modo thinking, visión o audio: no disponibles.
 
 ## Casos de uso
 
-Debido a la ausencia de documentación y benchmarks, no es posible recomendar aplicaciones concretas de producción. Los únicos usos plausibles son:
-- Investigación educativa sobre modelos de lenguaje pequeños: puede emplearse como ejemplo de modelo tiny con safetensors y código personalizado para estudiar el despliegue en Transformers.
-- Experimentos con ventana deslizante: sirve como caso de estudio para arquitecturas de atención local, pero sin datos de rendimiento no se puede validar su interés.
-- Reproducción de semillas aleatorias: el sufijo `seed44` sugiere que pertenece a una serie de experimentos con distintas semillas; podría utilizarse para comparar inicializaciones en un pipeline de investigación.
-- No es adecuado para aplicaciones de usuario final sin una evaluación previa y sin conocer la licencia.
+- Reproducción de experimentos BabyLM: el modelo sirve como checkpoint de referencia para comparar currículos de entrenamiento con presupuestos de datos reducidos, gracias a su semilla fija y tamaño manejable.
+- Estudio de sesgos inductivos en n-gramas: el identificador "hard 2gram" apunta a experimentos sobre cómo las restricciones de n-gramas afectan al aprendizaje; el modelo permite analizar las distribuciones generadas.
+- Pruebas unitarias de pipelines de `transformers`: con 15 M de parámetros y 0,1 GB, es un candidato ligero para validar código de carga, tokenización y generación en CI.
+- Docencia e investigación en PLN de bajo recursos: permite entrenar y evaluar variantes en una sola GPU consumer en minutos, sin infraestructura costosa.
+- Análisis de atención e interpretabilidad: el reducido número de parámetros facilita inspeccionar activaciones y patrones de atención capa por capa.
+- Prototipado de interfaces de generación de texto: útil para probar integraciones de API o demos antes de migrar a modelos mayores, aunque la calidad del texto será limitada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: dado el tamaño del modelo (14,97 millones de parámetros), en precisión FP32 se requiere aproximadamente 60 MB de VRAM. Con cuantizaciones, el espacio sería menor, pero no hay pesos cuantizados disponibles.
-- GPU recomendadas: cualquier GPU con más de 1 GB de VRAM es suficiente; una RTX 2060, un Mac con Apple Silicon o incluso una CPU son capaces de ejecutar el modelo.
-- Si cabe en consumer GPU: sí, en cualquier GPU de consumo moderna.
-- Opciones de despliegue: vLLM y TGI no son viables sin conocer la arquitectura y el código personalizado. llama.cpp no puede usarse sin un archivo GGUF. Ollama requiere un modelo compatible. Es necesario inspeccionar el repositorio para ver si incluye scripts de Transformers que funcionen con `custom_code`.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 (≈60 MB de pesos) y aún menor en FP16 (≈30 MB); el cuello de botella es el contexto, no los pesos.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; también funciona en CPU.
+- Cabe holgadamente en GPU consumer: GTX 1650, RTX 3060, RTX 4090, e incluso en iGPU y Raspberry Pi para pruebas.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` (requerido por `custom_code`); llama.cpp/Ollama/vLLM/TGI solo si se generan pesos compatibles, lo cual no está documentado.
+- Latencia y throughput: no disponibles; por el tamaño, se espera una latencia muy baja en GPU y aceptable en CPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de información suficiente sobre el modelo para compararlo con alternativas de la misma categoría. El único dato objetivo es el número de parámetros (14,97 millones), pero la arquitectura no está documentada, por lo que cualquier comparación sería especulativa.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Lanni-ni/hard_2gram_2_4_256_babylm_100m_seed44 | 14,97 M | No disponible | No disponible | Hugging Face (18 descargas) |
+| Modelos BabyLM de referencia (p. ej. checkpoints oficiales del desafío) | ~10-100 M | Variable | Variable según checkpoint | Hugging Face |
+| GPT-2 small | 124 M | 1024 tokens | MIT | Hugging Face / OpenAI |
+| TinyLlama-1.1B | 1,1 B | 2048 tokens | Apache 2.0 | Hugging Face |
+
+La comparación con GPT-2 small y TinyLlama es solo orientativa por escala: el modelo aquí descrito es entre 8 y 70 veces menor y no dispone de datos de rendimiento que permitan una comparación de calidad. No se dispone de alternativas directamente equivalentes identificadas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card está vacía y no contiene información sobre sesgos, riesgos o limitaciones. Es obligatorio tratar cualquier resultado como no verificado.
-- La licencia no está especificada, por lo que no se puede garantizar el uso comercial ni la distribución de los pesos.
-- El código personalizado (`custom_code`) puede suponer un riesgo de seguridad: ejecutar código arbitrario del Hub requiere revisión previa.
-- El modelo tiene un número muy bajo de parámetros (15M), lo que limita previsiblemente su calidad para tareas complejas.
-- El tag `sliding_window` limita el acceso a contextos largos, pero se desconoce el tamaño de la ventana.
-- No hay información sobre idiomas: el modelo podría estar entrenado solo en inglés, pero no se puede confirmar.
-- Existe el riesgo de uso indebido si se despliega sin evaluar su robustez.
+- Model card automática sin información de sesgos, datos ni evaluación; no hay garantías sobre el contenido generado.
+- Riesgo elevado de alucinación y texto incoherente por el tamaño reducido y la posible naturaleza experimental del entrenamiento.
+- Licencia no disponible: no se puede asumir uso comercial; contactar con el autor antes de cualquier despliegue.
+- Idiomas y dominio de entrenamiento desconocidos; el rendimiento fuera del corpus BabyLM es impredecible.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio; revisar el código antes de cargarlo en entornos de producción.
+- Longitud de contexto no documentada; no apto para tareas que requieran ventanas largas.
+- Sin métricas publicadas: no debe citarse como referencia de rendimiento en comparativas.
+- Repositorio con 18 descargas y 0 likes: ecosistema mínimo, sin mantenimiento ni soporte comunitario documentado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Lanni-ni/hard_2gram_2_4_256_babylm_100m_seed44
-- No se han encontrado enlaces adicionales relevantes en la búsqueda web; los resultados obtenidos no estaban relacionados con el modelo.
+- Modelo en Hugging Face: https://huggingface.co/Lanni-ni/hard_2gram_2_4_256_babylm_100m_seed44
+- Paper citado en los tags (Lacoste et al., 2019, impacto ambiental): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto ambiental ML: https://mlco2.github.io/impact
+- BabyLM Challenge (contexto probable del identificador): https://babylm.github.io/

@@ -50,11 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Models - Hugging Face",
-      "url": "https://huggingface.co/models?sort=modified&search=lora",
-      "snippet": "Models · mikekeror/qwen2.5-7b-advocate-dpo-lora · kottakur/causalops-ft-qwen-lora · unclebane/Banned-Loras · alxxtexxr/XLM-R-Base-squad-en-15K-s42-LegameX-LoRA- ..."
-    }
-  ]
+  "sources": []
 }

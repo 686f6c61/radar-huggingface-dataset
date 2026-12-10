@@ -2,95 +2,91 @@
 
 ## Resumen
 
-DoZero-Embed-PT-7.5M-GGUF es la versión en formato GGUF del modelo de embeddings DoZero-Embed-PT-7.5M, desarrollado por el usuario tardellirs. Se trata de un modelo de embeddings de texto en portugués entrenado desde cero (de ahí el nombre "DoZero", que en portugués significa "desde cero"), diseñado específicamente para tareas de similitud semántica y recuperación de información en dicho idioma. Su reducido tamaño, en torno a 10,6 millones de parámetros, lo sitúa en la categoría de modelos ultraligeros, pensados para entornos con recursos limitados o para despliegues de alto rendimiento donde la latencia y el coste computacional son críticos.
+DoZero-Embed-PT-7.5M-GGUF es la version en formato GGUF de DoZero-Embed-PT-7.5M, un modelo de embeddings en portugues entrenado desde cero por el autor tardellirs. El modelo resuelve la tarea de representar textos en vectores densos para similitud semantica (pipeline sentence-similarity), con un enfoque en eficiencia: es un encoder extremadamente pequeno, con 10.600.192 parametros totales, pensado para entornos con recursos limitados y para despliegue con llama.cpp.
 
-Esta variante GGUF está empaquetada para su uso con llama.cpp, lo que permite su ejecución en CPU y en hardware modesto sin necesidad de GPU. El modelo produce embeddings de un solo vector mediante mean pooling sobre las representaciones del tokenizador, y según el autor alcanza una puntuación de 48,7 en MTEB-BR como vector único. Es importante señalar que la arquitectura "dozero" no está integrada en la versión oficial de llama.cpp, por lo que requiere una compilación parcheada del motor, lo que limita su uso directo en herramientas como Ollama o LM Studio.
+La relevancia de esta publicacion es doble. Por un lado, ofrece una via de inferencia en C++ puro mediante llama.cpp, sin dependencia de PyTorch, con licencia Apache-2.0 y un tamano de repositorio de 0.1 GB. Por otro, documenta una arquitectura propia (`dozero`) que aun no esta integrada en el llama.cpp upstream, lo que obliga a compilar un parche especifico y descarta el uso directo en Ollama o LM Studio.
 
-El modelo se publica bajo licencia Apache-2.0, lo que facilita su adopción tanto en proyectos comerciales como de investigación. Su relevancia actual radica en la escasez de modelos de embeddings ligeros y especializados en portugués, un idioma con menor cobertura en el ecosistema de modelos abiertos en comparación con el inglés.
+El modelo esta especializado exclusivamente en portugues (idioma `pt`) y expone la vista de vector unico mediante mean pooling. Para busqueda de maxima calidad, el autor recomienda la vista multi-vector (MaxSim), que no esta incluida en estos ficheros GGUF. El modelo base es tardellirs/DoZero-Embed-PT-7.5M y cuenta con un paper asociado, arXiv:2612.13444.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | dozero (arquitectura propia no integrada en llama.cpp upstream) |
+| Arquitectura | dozero (encoder propio, no integrado en llama.cpp upstream) |
 | Parametros totales | 10.600.192 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8192 tokens (según ejemplo de uso con `-c 8192`) |
-| Tipos de cuantizacion | F16, Q8_0 |
-| Idiomas soportados | Portugués (pt) |
+| Longitud de contexto | no disponible en la informacion proporcionada; los ejemplos de uso invocan `-c 8192` |
+| Tipos de cuantizacion | F16 y Q8_0 |
+| Idiomas soportados | portugues (pt) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (F16: 21.6 MB; Q8_0: 11.7 MB) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo más allá de su nombre, "dozero", que corresponde a un diseño propio del autor y que no forma parte de la implementación oficial de llama.cpp. El modelo está entrenado desde cero, es decir, sin partir de un modelo preexistente, lo que implica un proceso de entrenamiento específico para portugués. No se especifican en la información proporcionada el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
+La informacion disponible no detalla la composicion interna de la arquitectura `dozero` mas alla de que se trata de un encoder propio del autor, entrenado desde cero sobre corpus en portugues y que requiere un parche especifico para llama.cpp. El modelo produce embeddings de vector unico mediante mean pooling, y existe una vista multi-vector basada en MaxSim que no se distribuye en estos ficheros GGUF.
 
-La variante GGUF implementa una vista de vector único mediante mean pooling, lo que significa que agrega las representaciones de todos los tokens en un único vector de embedding normalizado. El autor menciona que existe una vista multi-vector (MaxSim) disponible en el paquete `dozero` y en sentence-transformers, pero que no está incluida en estos archivos GGUF. La tokenización parcheada reproduce el tokenizador de Hugging Face en 1209 de 1212 textos reales, con diferencias debidas a la normalización de comillas (`` `` `` y `''` a `"`).
+No se especifican en la model card el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO. Tampoco se detallan innovaciones de decodificacion o atencion. El unico dato tecnico de entrenamiento verificable es la existencia de un paper (arXiv:2612.13444) que documenta el modelo original.
 
 ## Capacidades
 
-- Generación de embeddings de texto para similitud semántica en portugués.
-- Recuperación de información y búsqueda semántica mediante representaciones vectoriales.
-- Extracción de características (feature-extraction) para pipelines de NLP.
-- Soporte de agrupamiento (clustering) y deduplicación de textos.
-- Funcionamiento en CPU mediante llama.cpp, sin requerir GPU.
-- Compatibilidad con endpoints OpenAI a través de `llama-server` con la opción `--embeddings`.
-- No soporta generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes, al ser un modelo exclusivamente de embeddings.
+- Generacion de embeddings de frases y pasajes en portugues para similitud semantica.
+- Extraccion de caracteristicas (feature-extraction) y tarea sentence-similarity.
+- Pooling por media (mean pooling) para producir un unico vector por texto.
+- Tokenizador con mapa de normalizacion propio (reglas de comillas y espacios Unicode), que replica el tokenizador de Hugging Face en 1.018 de 1.020 textos de prueba, incluidos los 1.000 pasajes del corpus.
+- Servicio de endpoint compatible con OpenAI `/v1/embeddings` mediante `llama-server`.
+- No dispone de tool calling, agentes, razonamiento multi-paso, vision ni audio: es un encoder de embeddings, no un modelo generativo.
 
 ## Casos de uso
 
-- Búsqueda semántica en portugués: el modelo permite indexar documentos y consultas en portugués y recuperar los más relevantes mediante similitud de coseno, gracias a su capacidad de generar embeddings normalizados con mean pooling.
-- Deduplicación de contenidos: en pipelines de ingesta de datos, se pueden calcular embeddings de documentos y detectar duplicados o near-duplicates comparando distancias vectoriales, con un coste computacional muy bajo dado el tamaño del modelo.
-- Clasificación de textos por similitud: se pueden construir clasificadores zero-shot comparando el embedding de un texto con embeddings de prototipos de cada categoría, útil para moderación o etiquetado automático en portugués.
-- Sistemas de recomendación de contenido: el modelo puede generar representaciones de artículos o productos en portugués para calcular similitud entre ítems y sugerir contenidos relacionados.
-- Enriquecimiento de bases de datos vectoriales: al ser un modelo ultraligero, se puede utilizar para generar embeddings de grandes volúmenes de texto en portugués e integrarlos en bases de datos vectoriales como FAISS, Qdrant o Milvus sin necesidad de infraestructura GPU.
-- Procesamiento por lotes en entornos con recursos limitados: su reducido tamaño (11,7 MB en Q8_0) y su capacidad de ejecutarse en CPU lo hacen adecuado para tareas de embedding en dispositivos de borde o servidores sin aceleradores hardware, con un rendimiento de aproximadamente 76 pasajes por segundo en 4 vCPU.
+- Busqueda semantica en portugues: indexar un corpus de documentos y recuperar pasajes por similitud coseno usando `llama-embedding` con pooling mean y normalizacion de embeddings, aprovechando el bajo coste computacional del modelo.
+- Deduplicacion de textos: comparar embeddings de registros para detectar duplicados o near-duplicates en bases de datos en portugues, con un modelo que cabe holgadamente en memoria.
+- Clasificacion de textos por similitud: asignar etiquetas comparando el embedding de un documento con embeddings de prototipos por categoria.
+- Servicio de embeddings autoalojado: desplegar `llama-server` con `--embeddings` y exponer un endpoint compatible con OpenAI para integrarlo en aplicaciones existentes sin cambiar el cliente.
+- Filtrado previo en pipelines RAG: usar el modelo como primera etapa de recuperacion en portugues antes de un reranker mas costoso, dado su throughput de aproximadamente 76 pasajes por segundo en 4 vCPU.
+- Entornos con recursos muy limitados: ejecutar inferencia en CPU sin GPU, con ficheros de 11.7 MB (Q8_0) o 21.6 MB (F16), adecuado para dispositivos embebidos o contenedores pequenos.
+- Evaluacion de similitud en investigacion: reproducir resultados de MTEB-BR con la vista de vector unico (48.7) como linea base ligera.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Contexto |
-|---|---|---|
-| MTEB-BR (vector único) | 48,7 | Según el autor, misma calidad que la vista original de vector único en PyTorch |
-| Similitud de coseno con PyTorch (F16) | 0,999996 | Respecto a la implementación en PyTorch con mean pooling |
-| Similitud de coseno con PyTorch (Q8_0) | 0,99986 | Respecto a la implementación en PyTorch con mean pooling |
-| Throughput (4 vCPU AMD EPYC 7B12) | ~76 pasajes/s | 4 contextos monohilo, batch 1, ~130 tokens por pasaje |
-| Throughput PyTorch v1.1 | 63 pasajes/s | Batches de 32 |
+| Metrica | Resultado |
+|---|---|
+| MTEB-BR (vista de vector unico) | 48.7 |
+| Similitud coseno con PyTorch (F16, media) | 0.999996 |
+| Similitud coseno con PyTorch (Q8_0, media) | 0.99986 |
+| Throughput en 4 vCPU AMD EPYC 7B12 (4 contextos monohilo, batch 1) | ~76 pasajes/s (~130 tokens cada uno) |
+| Throughput PyTorch v1.1 (batches de 32) | 63 pasajes/s |
+| Throughput sentence-transformers (benchmark uniforme de la model card) | 80 pasajes/s |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible.
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generativos, ya que el modelo no es generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; funciona en CPU. En caso de usar GPU, el modelo cabe holgadamente en cualquier GPU con al menos 1 GB de memoria.
-- GPU recomendadas: no aplica; cualquier GPU consumer (GTX 1050, RTX 3060, etc.) podría ejecutarlo, pero no es necesario.
-- Cabe en GPU consumer: sí, en cualquier GPU moderna e incluso en sistemas integrados.
-- Opciones de despliegue: llama.cpp con parche específico para la arquitectura dozero; `llama-embedding` para generación por lotes y `llama-server` para endpoint compatible con OpenAI. No es compatible con Ollama ni LM Studio en sus versiones estándar.
-- Latencia y throughput estimados: aproximadamente 76 pasajes por segundo en 4 vCPU AMD EPYC 7B12 con 4 contextos monohilo y batch 1, para pasajes de ~130 tokens. La cuantización reduce el tamaño del archivo pero no acelera la inferencia.
+- VRAM estimada: el modelo completo ocupa 21.6 MB en F16 y 11.7 MB en Q8_0, por lo que la inferencia puede ejecutarse integramente en CPU sin GPU.
+- GPU recomendadas: no se especifican; cualquier GPU con soporte de llama.cpp puede alojar el modelo, pero el cuello de botella no sera la memoria.
+- Cabe en cualquier GPU de consumo e incluso en entornos sin GPU; el rendimiento medido se obtuvo en CPU (4 vCPU AMD EPYC 7B12).
+- Opciones de despliegue: exclusivamente llama.cpp con el parche de `github.com/tardellirs/dozero-embed/tree/main/gguf`, mediante los binarios `llama-embedding` y `llama-server`. Ollama y LM Studio no pueden cargar estos ficheros con builds estandar.
+- Latencia y throughput: aproximadamente 76 pasajes por segundo con 4 contextos monohilo y batch 1 en la configuracion de CPU indicada. La cuantizacion reduce el tamano de los ficheros pero no acelera la inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| DoZero-Embed-PT-7.5M-GGUF | 10,6 M | 8192 | Apache-2.0 | GGUF | Requiere llama.cpp parcheado; solo portugués |
-| DoZero-Embed-PT-7.5M (original) | 10,6 M | no disponible | Apache-2.0 | safetensors (presumiblemente) | Vista multi-vector disponible; requiere PyTorch |
-| Otros modelos de embeddings para portugués | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
-
-No se dispone de información sobre modelos comparables de la misma categoría (embeddings ligeros para portugués) en la documentación aportada.
+No se dispone en la informacion proporcionada de datos de modelos comparables de embeddings en portugues (parametros, contexto, rendimiento o licencia) para construir una comparativa rigurosa. Los unicos puntos de referencia internos son el modelo base tardellirs/DoZero-Embed-PT-7.5M y su vista multi-vector (MaxSim), que no se incluye en estos GGUF.
 
 ## Limitaciones y advertencias
 
-- Requiere una compilación parcheada de llama.cpp: la arquitectura dozero no está integrada en la versión oficial, por lo que las herramientas estándar como Ollama o LM Studio no pueden cargar estos archivos.
-- Solo soporta portugués: no está entrenado para otros idiomas, por lo que su uso en inglés u otras lenguas producirá resultados de baja calidad.
-- Calidad limitada: la puntuación de 48,7 en MTEB-BR es modesta en comparación con modelos de embeddings más grandes; es adecuado para tareas donde la eficiencia prima sobre la precisión máxima.
-- Vista de vector único: los archivos GGUF solo incluyen la vista de mean pooling; para la vista multi-vector (MaxSim), que ofrece mejor calidad de búsqueda, es necesario usar el paquete `dozero` o sentence-transformers.
-- Tokenizador con diferencias menores: la normalización de comillas puede provocar discrepancias en 3 de 1212 textos reales, lo que puede afectar a la paridad exacta con la implementación en PyTorch.
-- La cuantización no acelera la inferencia: Q8_0 reduce el tamaño pero no mejora el rendimiento, por lo que no hay ventaja de velocidad frente a F16.
-- Riesgo de alucinación: no aplica directamente al ser un modelo de embeddings, pero los vectores generados pueden no capturar matices semánticos complejos debido a su reducido tamaño.
-- Licencia Apache-2.0: permite uso comercial sin restricciones adicionales, pero se recomienda verificar la procedencia de los datos de entrenamiento, no detallada en la información disponible.
+- Requiere un llama.cpp parcheado: las builds estandar, Ollama y LM Studio no pueden cargar la arquitectura `dozero`.
+- Solo soporta portugues; no esta entrenado ni evaluado para otros idiomas.
+- Es un modelo de embeddings, no generativo: no produce texto, no razona y no soporta tool calling ni agentes.
+- La vista incluida es de vector unico (mean pooling); la vista multi-vector (MaxSim), recomendada por el autor para busqueda de maxima calidad, no esta en estos ficheros.
+- El tokenizador replica el de Hugging Face en 1.018 de 1.020 textos de prueba; las dos excepciones son la `İ` turca con punto y una secuencia de 300 caracteres de una misma letra, lo que puede producir divergencias en casos limite.
+- La cuantizacion Q8_0 introduce una pequena perdida de fidelidad respecto a PyTorch (coseno 0.99986 frente a 0.999996 en F16).
+- No se han publicado datos sobre sesgos, riesgo de alucinacion (no aplica a un encoder) ni limitaciones de contexto mas alla de los ejemplos de uso con `-c 8192`.
+- Licencia Apache-2.0, que permite uso comercial sin restricciones adicionales conocidas, igual que el modelo original.
 
 ## Enlaces
 
-- [Hugging Face: tardellirs/DoZero-Embed-PT-7.5M-GGUF](https://huggingface.co/tardellirs/DoZero-Embed-PT-7.5M-GGUF)
-- [Modelo base: tardellirs/DoZero-Embed-PT-7.5M](https://huggingface.co/tardellirs/DoZero-Embed-PT-7.5M)
-- [Repositorio GitHub con el parche para llama.cpp](https://github.com/tardellirs/dozero-embed/tree/main/gguf)
-- [Repositorio GitHub del paquete dozero-embed](https://github.com/tardellirs/dozero-embed)
-- [llama.cpp](https://github.com/ggml-org/llama.cpp)
+- Modelo en Hugging Face: https://huggingface.co/tardellirs/DoZero-Embed-PT-7.5M-GGUF
+- Modelo base: https://huggingface.co/tardellirs/DoZero-Embed-PT-7.5M
+- Paper: https://arxiv.org/abs/2612.13444
+- Repositorio con el parche GGUF: https://github.com/tardellirs/dozero-embed/tree/main/gguf
+- Repositorio del paquete dozero: https://github.com/tardellirs/dozero-embed
+- llama.cpp: https://github.com/ggml-org/llama.cpp

@@ -1,92 +1,91 @@
 # IsValorum/Qwen4-35B-A3B-VAL-APEX-MiniPlus-V3-GGUF
 
 ## Resumen
-Qwen4-35B-A3B VAL-APEX MiniPlus V3 es una cuantizacion GGUF del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario independiente IsValorum bajo la serie VAL-APEX. El modelo base es un transformer de tipo mixture-of-experts (MoE) con 35.000 millones de parametros nominales y aproximadamente 3.000 millones de parametros activos por token, disenado por el equipo Qwen para tareas multimodales de imagen-texto a texto. Esta version concreta es una cuantizacion de alta compresion (variante MiniPlus) orientada a ejecucion local en llama.cpp, con un tamano de pesos de aproximadamente 14,17 GiB sin el modulo NGRAM y 24,90 GiB con el.
 
-La relevancia de esta publicacion radica en que permite ejecutar un modelo MoE multimodal de gran tamano en hardware de consumo, gracias a la combinacion de cuantizacion agresiva, un proyector de vision independiente (mmproj) y una tabla de embeddings por capa (per_layer_token_embd) que se puede intercambiar o mantener en disco/RAM sin consumir VRAM adicional. El autor distribuye el modelo en dos shards GGUF precisamente para facilitar este desacople.
+Qwen4-35B-A3B VAL-APEX MiniPlus V3 es una cuantizacion GGUF del modelo Qwen4-35B-A3B, publicada por el usuario independiente IsValorum bajo la serie VAL-APEX. No se trata de un modelo entrenado desde cero, sino de una conversion a formatos GGUF optimizados (con tecnicas de imatrix y cuantizacion selectiva por capas) del modelo base multimodal de Qwen, orientada a su ejecucion en llama.cpp y en el agente de escritorio V-Agent del mismo autor.
 
-La ficha se centra en la cuantizacion publicada por IsValorum, no en el modelo original de Qwen, y advierte que los datos de arquitectura, entrenamiento y benchmarks del modelo base no se detallan en la informacion proporcionada. Se indica explicitamente cuando un dato no esta disponible.
+El modelo base es un transformer de tipo Mixture of Experts (MoE) con atencion estandar, disenado para tareas de imagen-texto-a-texto (image-text-to-text), es decir, con capacidad de vision. El nombre "35B-A3B" sugiere aproximadamente 35.000 millones de parametros totales con unos 3.000 millones activos por token, aunque los safetensors del repositorio reportan 55.518.065.792 parametros totales, cifra que incluye la gran tabla de embeddings por capa (`per_layer_token_embd.weight`, de 20.480 millones de parametros) que se distribuye de forma separada.
+
+La relevancia de esta ficha radica en que es una de las pocas distribuciones cuantizadas de Qwen4-35B-A3B que incluye proyector de vision (`mmproj`) y modulo de prediccion multi-token (`mtp`) en formato GGUF, lo que permite ejecutar un modelo multimodal MoE en hardware de consumo. La licencia es Apache 2.0, lo que facilita su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-experts (MoE) transformer, multimodal (image-text-to-text), con modulos auxiliares `qwen4exp` (MTP) y `clip` (vision projector) |
-| Parametros totales | 55.518.065.792 (dato real de safetensors del modelo base) |
-| Parametros activos | Aproximadamente 3.000 millones (segun nomenclatura A3B); no se detalla en la informacion proporcionada |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF cuantizado (variantes MiniPlus, NanoPlus, MicroPlus y Abliterated); incluye `Q8_0`, `Q4_0`, `Q6_K`, `F32`, `F16`, `BF16` en modulos auxiliares; cuantizacion principal no detallada |
-| Idiomas soportados | No disponibles |
+| Arquitectura | Transformer Mixture of Experts (MoE), multimodal (vision + texto) |
+| Parametros totales | 55.518.065.792 (safetensors del repo); el nombre comercial indica ~35B totales, con tabla de embeddings por capa separada de 20,48B |
+| Parametros activos | no disponible (el nombre "A3B" sugiere ~3B activos, sin confirmacion en la informacion) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF con cuantizacion selectiva por capas (imatrix); incluye proyector de vision en Q8_0/F32/F16 y modulo MTP en Q4_0/Q6_K/BF16/F32 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), dividido en dos shards; incluye `mmproj` (vision) y `mtp` (multi-token prediction) |
+| Formato de pesos | GGUF (llama.cpp), distribuido en dos shards; repo de 150 GB |
 
 ## Arquitectura y entrenamiento
-El modelo base Qwen4-35B-A3B es un transformer de tipo mixture-of-experts con 55.518 millones de parametros totales y aproximadamente 3.000 millones activos por token, segun la nomenclatura A3B. La cuantizacion publicada por IsValorum preserva la arquitectura original e incorpora tres componentes auxiliares en formato GGUF: un proyector de vision (`mmproj`, arquitectura `clip`, 334 tensores, 585,74 MiB en Q8_0/F32/F16), un modulo de prediccion multi-token (`mtp`, arquitectura `qwen4exp`, 32 tensores, 1,12 GiB en Q4_0/Q6_K/BF16/F32) y una tabla de embeddings por capa (`per_layer_token_embd.weight`, 128 x 160.003.584, es decir, 20.480 millones de parametros) que se distribuye como shard independiente para poder permanecer en disco o RAM sin ocupar VRAM.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si el modelo base utilizo RLHF, DPO u otras tecnicas de alineacion. La cuantizacion emplea la tecnica `imatrix` (importance matrix) segun las etiquetas del repositorio, y la serie VAL-APEX se describe como calculada de forma independiente en clusters de computacion en la nube financiados por el autor. La innovacion tecnica destacable de esta publicacion es la separacion en dos shards y el desacople de la tabla de embeddings por capa, que reduce el consumo de VRAM en inferencia local.
+El modelo base Qwen4-35B-A3B es un transformer de tipo Mixture of Experts con capacidad multimodal (image-text-to-text), segun la etiqueta de pipeline del repositorio. La cuantizacion VAL-APEX MiniPlus V3 se ha generado con tecnicas de imatrix (importance matrix) y cuantizacion selectiva por capas, buscando preservar la calidad en las capas mas sensibles mientras se reduce el tamano. El repositorio incluye un proyector de vision (`mmproj-Qwen4-35B-A3B-Q8_0.gguf`, arquitectura `clip`, 334 tensores, 585,74 MiB) y un modulo de prediccion multi-token (`mtp-Qwen4-35B-A3B-Q4_0.gguf`, arquitectura `qwen4exp`, 32 tensores, 1,12 GiB).
+
+Una innovacion destacable de esta distribucion es la separacion de la tabla `per_layer_token_embd.weight` (128 x 160.003.584, 20,48B parametros) en un shard independiente, de modo que puede permanecer en disco o RAM sin consumir VRAM adicional y ser intercambiada de forma independiente (NGRAM swappable). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
-- Generacion de texto y conversacion multi-turno (pipeline `conversational`).
-- Procesamiento multimodal imagen-texto a texto mediante el proyector de vision `mmproj` (arquitectura `clip`).
-- Razonamiento de multiples pasos y uso como agente, segun la orientacion del ecosistema V-Agent del autor.
-- Prediccion multi-token (MTP) mediante el modulo `qwen4exp`, que puede habilitar decodificacion especulativa o generacion acelerada.
-- Soporte de tool calling / function calling: no confirmado explicitamente en la informacion proporcionada.
-- Capacidades multilingues: no disponibles.
-- Modo thinking: no confirmado en la informacion proporcionada.
-- Compatibilidad con endpoints (`endpoints_compatible`) y con llama.cpp (CUDA, Vulkan, CPU).
+
+- Generacion de texto y razonamiento conversacional multi-turno.
+- Capacidad multimodal: procesamiento de imagen y texto (pipeline image-text-to-text), con proyector de vision incluido.
+- Prediccion multi-token (MTP) para decodificacion especulativa y mayor velocidad de generacion.
+- Compatible con tool calling y function calling a traves de llama.cpp y del agente V-Agent (siete servidores MCP integrados).
+- Soporte de agentes y razonamiento multi-paso mediante el ecosistema V-Agent.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo de pensamiento (thinking): no disponible en la informacion proporcionada.
 
 ## Casos de uso
-- Asistente multimodal local en escritorio: el modelo puede procesar imagenes y texto en un equipo con GPU de consumo gracias a los 14,17 GiB de pesos MiniPlus y al proyector de vision independiente, integrándose en herramientas como V-Agent o llama.cpp.
-- Automatizacion de agentes con herramientas: la serie VAL-APEX esta pensada para flujos de agente con servidores MCP (ficheros, comandos, busqueda web, navegador), de modo que el modelo puede orquestar acciones multi-paso en local.
-- Analisis de documentos e imagenes: con el modulo `mmproj` se pueden enviar capturas, graficos o paginas escaneadas junto a preguntas en texto para extraccion de informacion.
-- Generacion acelerada de texto: el modulo MTP (`qwen4exp`) permite experimentar con decodificacion multi-token para reducir latencia en tareas de generacion larga.
-- Despliegue en hardware con VRAM limitada: la separacion en dos shards y la tabla de embeddings en disco/RAM permiten ejecutar el modelo en GPUs de 16-24 GB manteniendo el resto de pesos en cuantizacion MiniPlus.
-- Prototipado e investigacion de cuantizaciones: las variantes NanoPlus, MicroPlus y Abliterated permiten comparar calidad y consumo en el mismo modelo base para estudiar el impacto de la cuantizacion.
-- Uso comercial: al estar bajo licencia Apache 2.0, puede integrarse en productos propietarios sin obligacion de liberar el codigo, siempre que se respeten las condiciones de la licencia.
+
+- Asistente de escritorio local con herramientas: integrado en V-Agent, el modelo puede ejecutar comandos, buscar en la web (DuckDuckGo), leer paginas, descargar ficheros y gestionar documentos mediante servidores MCP, con aprobaciones por accion y espacios de trabajo aislados.
+- Analisis de imagenes y documentos: gracias al proyector de vision incluido, se puede usar para describir imagenes, extraer texto de capturas o interpretar diagramas en un flujo local sin enviar datos a la nube.
+- Automatizacion de navegacion web: con el servidor MCP de navegador autonomo, el modelo puede rellenar formularios, extraer informacion de paginas y encadenar acciones multi-paso.
+- Generacion de codigo en local: al ejecutarse en llama.cpp con soporte de tool calling, puede integrarse en editores o pipelines de desarrollo para autocompletado y refactorizacion sin depender de APIs externas.
+- Procesamiento por lotes de documentos con vision: al poder mantener la tabla de embeddings en disco/RAM (NGRAM swappable), es adecuado para servidores con VRAM limitada que procesan muchas imagenes o PDFs.
+- Despliegue en estaciones de trabajo con GPU de consumo: las variantes MiniPlus (14,39 GiB sin NGRAM) permiten ejecutar un MoE multimodal en GPUs de 16-24 GB, habilitando prototipos de agentes locales.
+- Investigacion sobre cuantizacion: el repositorio sirve como referencia para estudiar el impacto de imatrix y cuantizacion selectiva en modelos MoE multimodales.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: aproximadamente 14,17 GiB para los pesos MiniPlus sin el modulo NGRAM; 24,90 GiB con el modulo NGRAM de 2 shards. El proyector de vision anade 585,74 MiB y el modulo MTP 1,12 GiB.
-- La tabla `per_layer_token_embd.weight` (20.480 millones de parametros) puede mantenerse en disco o RAM, por lo que no consume VRAM adicional si se configura asi.
-- GPU recomendadas: no especificadas por el autor; por tamano, cabe en GPUs de 16-24 GB (RTX 4090, RTX 4080, A5000) en la variante MiniPlus sin NGRAM, y requiere 24 GB o mas para la variante con NGRAM.
-- Cabe en GPU de consumo: si, en la variante MiniPlus de 14,17 GiB; las variantes NanoPlus (11,40 GiB) y MicroPlus (9,87 GiB) caben en GPUs de 12 GB.
-- Opciones de despliegue: llama.cpp (CUDA, Vulkan, CPU), V-Agent (motor local), y por compatibilidad de formato GGUF, potencialmente Ollama y otros runners basados en llama.cpp; no se confirma soporte de vLLM o TGI para GGUF.
+
+- VRAM estimada: la variante MiniPlus V3 ocupa 14,39 GiB sin NGRAM y 25,12 GiB con el shard de embeddings; el proyector de vision anade 585,74 MiB y el modulo MTP 1,12 GiB.
+- GPU recomendadas: RTX 4090 (24 GB) para la variante de 14,39 GiB con margen para contexto; A100 o H100 para la variante completa de 25,12 GiB o para despliegues concurrentes.
+- Cabe en GPU de consumo: si, en GPUs de 16 GB o mas para la variante MiniPlus sin NGRAM (con cuantizaciones mas agresivas como NanoPlus o MicroPlus, de 11,58 y 9,94 GiB, cabria en 12-16 GB).
+- Opciones de despliegue: llama.cpp (CUDA, Vulkan, CPU), V-Agent (con motores Strata/PolyStrata y Strata Rust), y cualquier runtime compatible con GGUF; no se menciona soporte nativo de vLLM o TGI en la informacion.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Activos | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B VAL-APEX MiniPlus V3 (esta ficha) | 55.518 M | ~3.000 M | No disponible | Apache 2.0 | GGUF (2 shards) | Hugging Face |
-| Qwen4-35B-A3B VAL-APEX NanoPlus V3 | 55.518 M (base) | ~3.000 M | No disponible | Apache 2.0 | GGUF | Hugging Face (mismo autor) |
-| Qwen4-35B-A3B VAL-APEX MicroPlus V3 | 55.518 M (base) | ~3.000 M | No disponible | Apache 2.0 | GGUF | Hugging Face (mismo autor) |
-| Qwen/Qwen4-35B-A3B (BF16) | 55.518 M | ~3.000 M | No disponible | Apache 2.0 | Safetensors (103,46 GiB) | Hugging Face (upstream) |
-
-No se dispone de datos de rendimiento comparado (benchmarks) entre estas variantes en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B VAL-APEX MiniPlus V3 (este) | ~35B (55,5B en safetensors) | no disponible | Apache 2.0 | GGUF | Cuantizacion comunitaria con vision y MTP |
+| Qwen4-35B-A3B VAL-APEX NanoPlus V3 | mismo base | no disponible | Apache 2.0 | GGUF | 11,58 GiB sin NGRAM, menor huella |
+| Qwen4-35B-A3B VAL-APEX MicroPlus V3 | mismo base | no disponible | Apache 2.0 | GGUF | 9,94 GiB sin NGRAM, maxima compresion |
+| Qwen/Qwen4-35B-A3B (BF16) | ~35B (103,46 GiB) | no disponible | Apache 2.0 | safetensors | Referencia upstream sin cuantizar |
 
 ## Limitaciones y advertencias
-- La cuantizacion agresiva (MiniPlus, NanoPlus, MicroPlus) degrada la calidad respecto al modelo BF16 original; no se han publicado evaluaciones que cuantifiquen esta perdida.
-- No se dispone de informacion sobre sesgos conocidos, tasas de alucinacion ni comportamiento multilingue del modelo base.
-- La longitud de contexto no esta documentada en la informacion disponible, lo que impide garantizar conversaciones o documentos de longitud concreta.
-- La separacion en dos shards y la tabla de embeddings en disco/RAM requieren configuracion manual en llama.cpp; un uso incorrecto puede provocar errores de carga o consumo excesivo de VRAM.
-- El modulo MTP (`qwen4exp`) y el proyector de vision (`mmproj`) deben cargarse por separado; no todos los runners los soportan.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base upstream y citar adecuadamente al autor de la cuantizacion.
-- El autor declara que la cuantizacion se calculo con recursos propios; no hay garantia de soporte ni mantenimiento continuo.
-- No se confirma soporte de tool calling, modo thinking ni idiomas especificos; conviene validar estas capacidades antes de usarlas en produccion.
+
+- Es una cuantizacion, no un modelo nuevo: hereda los sesgos y limitaciones del modelo base Qwen4-35B-A3B, sobre los que no se aporta informacion.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; la cuantizacion puede amplificar degradaciones en tareas de razonamiento fino.
+- La tabla de embeddings por capa (20,48B parametros) debe gestionarse aparte; un mal manejo del shard NGRAM puede provocar errores de carga o consumo excesivo de RAM.
+- No se dispone de informacion sobre idiomas soportados ni sobre el contexto maximo, lo que dificulta planificar despliegues multilingues o de contexto largo.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base upstream antes de uso comercial.
+- El repositorio depende de herramientas del propio autor (V-Agent, motores Strata); la compatibilidad con otros runtimes GGUF puede variar.
+- No hay benchmarks publicados que permitan validar la calidad frente al modelo base sin cuantizar.
 
 ## Enlaces
-- Hugging Face (esta cuantizacion): https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-APEX-MiniPlus-V3-GGUF
-- Modelo base upstream: https://huggingface.co/Qwen/Qwen4-35B-A3B
+
+- Repositorio Hugging Face: https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-APEX-MiniPlus-V3-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Variante Abliterated MiniPlus: https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-APEX-MiniPlus-V3-Abliterated-GGUF
 - Variante NanoPlus: https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-APEX-NanoPlus-V3-GGUF
-- Variante NanoPlus Abliterated: https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-APEX-NanoPlus-V3-Abliterated-GGUF
 - Variante MicroPlus: https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-APEX-MicroPlus-V3-GGUF
-- Variante MicroPlus Abliterated: https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-APEX-MicroPlus-V3-Abliterated-GGUF
 - Referencia BF16 Abliterated: https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-Abliterated-BF16-GGUF
-- V-Agent (repositorio): https://github.com/IsValorum/V-Agent
-- V-Agent (ultima release): https://github.com/IsValorum/V-Agent/releases/latest
-- Arquitectura de V-Agent: https://github.com/IsValorum/V-Agent/blob/main/docs/ARCHITECTURE.md
-- Licencia de V-Agent: https://github.com/IsValorum/V-Agent/blob/main/LICENSE
-- Apoyo al autor (Ko-fi): https://ko-fi.com/isvalorum
+- Agente V-Agent: https://github.com/IsValorum/V-Agent
+- Descarga de V-Agent: https://github.com/IsValorum/V-Agent/releases/latest
+- Apoyo al autor: https://ko-fi.com/isvalorum

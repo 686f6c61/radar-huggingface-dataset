@@ -2,93 +2,88 @@
 
 ## Resumen
 
-NNCAM-Stable es una reproducción de ingeniería, publicada por el grupo OneScience, de un esquema de parametrización atmosférica basado en redes neuronales que sustituye la física húmeda y los procesos de radiación dentro de un modelo de circulación general (GCM). El trabajo original corresponde a equipos de la Universidad de Tsinghua y del Scripps Institution of Oceanography, y su objetivo es permitir simulaciones climáticas online estables durante varios años, un requisito que los esquemas de parametrización neuronal naïve no solían cumplir por problemas de deriva y desestabilización numérica.
+NNCAM-Stable es un modelo de parametrización neuronal para un modelo de circulación general (GCM) atmosférico: sustituye la física húmeda atmosférica y los procesos radiativos de CAM5.2 por redes neuronales, con el objetivo de permitir simulaciones climáticas acopladas estables durante varios años. Lo desarrollan equipos de la Universidad de Tsinghua y del Scripps Institution of Oceanography, y se documenta en el artículo publicado en *Geoscientific Model Development* (2022). El repositorio de Hugging Face es una reproducción de ingeniería independiente de las especificaciones públicas del modelo, no los pesos originales.
 
-El modelo no es un modelo de lenguaje: es un conjunto de tres redes de parametrización independientes que operan sobre columnas atmosféricas con 30 niveles verticales. Recibe 122 entradas por columna y produce 68 salidas, concretamente 30 tendencias de humedad, 30 tendencias de energía estática seca y 8 flujos radiativos. Se entrenó con dos años de datos de simulación SPCAM y se integra en el esquema CAM5.2 para su ejecución online.
+El modelo no es un LLM: es un emulador de parametrizaciones atmosféricas que, a partir de 122 entradas por columna atmosférica, predice 68 objetivos (tendencias de humedad y energía estática seca en 30 niveles verticales, más flujos radiativos). Su relevancia radica en que las parametrizaciones neuronales suelen desestabilizar las simulaciones acopladas a largo plazo; este trabajo demuestra que es posible mantener estabilidad multianual con redes entrenadas sobre datos de SPCAM.
 
-Su relevancia actual reside en que el repositorio de Hugging Face no distribuye pesos preentrenados: ofrece el código, los scripts de entrenamiento, inferencia y evaluación, y las dependencias de entorno (GPU y DCU). Esto lo convierte en un punto de partida reproducible para investigar parameterizaciones neuronales estables, no en un modelo listo para inferencia directa. El repositorio acumula 0 descargas y 0 likes en el momento de la consulta.
+El repositorio incluye código de entrenamiento, inferencia y evaluación, con soporte para GPU, DCU (aceleradores chinos) y CPU para validación de conectividad. No incluye pesos preentrenados listos para cargar: el archivo de pesos debe generarse entrenando con los datos de SPCAM enlazados en la model card.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Redes neuronales de parametrización (tres redes independientes) embebidas en el GCM CAM5.2; detalle de capas no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje; opera sobre columnas atmosféricas de 30 niveles) |
-| Tipos de cuantización | no disponible (checkpoint PyTorch de entrenamiento; no se documentan variantes cuantizadas) |
-| Idiomas soportados | en (documentación y model card); la salida son campos físicos, no texto |
-| Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch (`.pt`, ruta `result/checkpoints/nncam_stable.pt`); no se incluyen pesos en el repositorio |
+| Arquitectura | Redes neuronales de parametrizacion (tres redes independientes: fisica humeda, radiacion y una tercera no detallada); no es un transformer |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; entrada fija de 122 caracteristicas por columna) |
+| Tipos de cuantizacion | no disponible (formato nativo PyTorch, sin cuantizacion documentada) |
+| Idiomas soportados | en (documentacion y codigo; el modelo no procesa lenguaje) |
+| Licencia | Apache 2.0 (repositorio); datos SPCAM y codigo original sujetos a sus propias licencias |
+| Formato de pesos | PyTorch (.pt); no se incluyen pesos preentrenados en el repositorio |
 
 ## Arquitectura y entrenamiento
 
-NNCAM-Stable sustituye dos bloques de la física de un GCM: la física húmeda atmosférica y los procesos de radiación. La implementación se articula en tres redes de parametrización independientes que se ejecutan acopladas al modelo CAM5.2 en modo online. Las entradas son 122 variables por columna atmosférica y las salidas son 68 campos: 30 tendencias de humedad, 30 tendencias de energía estática seca y 8 flujos de radiación (superficie y parte superior de la atmósfera). El detalle interno de las capas, el número de parámetros y la función de activación no están disponibles en la información proporcionada.
+La arquitectura sustituye dos bloques de parametrizacion fisica de CAM5.2 (fisica humeda y radiacion) por redes neuronales entrenadas de forma supervisada sobre salidas de SPCAM (Super-Parameterized CAM). La entrada son 122 caracteristicas por columna atmosferica y la salida son 68 objetivos: 30 tendencias de humedad, 30 tendencias de energia estatica seca y 8 flujos radiativos (superficie y techo de la atmosfera). La model card menciona tres redes de parametrizacion independientes, pero no detalla la topologia interna (capas, anchuras, funciones de activacion) de cada una.
 
-El entrenamiento utilizó dos años de datos de simulación SPCAM, con datos sintéticos que preservan las dimensiones completas (30 niveles verticales y tres redes de parametrización) pero reducen el número de muestras, el ancho de las redes y las épocas, según indica la model card. No se documenta en la información disponible el uso de RLHF, DPO ni técnicas de alineación, algo esperable dado que no es un modelo generativo de texto. El repositorio incluye `scripts/fake_data.py` para generar datos sintéticos de validación, `scripts/train.py` para entrenamiento en un proceso y soporte de entrenamiento multi-proceso mediante `torchrun --standalone --nproc_per_node=2`.
+El entrenamiento usa dos anos de datos de SPCAM con 30 niveles verticales. El repositorio incluye un generador de datos sinteticos (`scripts/fake_data.py`) que preserva las dimensiones completas y las tres redes, pero reduce numero de muestras, anchura y epocas para validacion rapida. No se documenta en la informacion disponible el numero total de tokens, la composicion exacta del dataset ni si se empleo RLHF o DPO (no aplica en este dominio). Tampoco se detalla ninguna innovacion de decodificacion o atencion, al no ser un modelo generativo de texto.
 
 ## Capacidades
 
-- Predicción de tendencias de humedad en 30 niveles verticales (30 salidas).
-- Predicción de tendencias de energía estática seca en 30 niveles verticales (30 salidas).
-- Emulación de radiación: 8 flujos correspondientes a superficie y parte superior de la atmósfera.
-- Parametrización online acoplada al GCM CAM5.2, orientada a estabilidad multi-anual.
-- Ejecución de validación de datos, entrenamiento, inferencia, métricas climáticas y visualización dentro del flujo ModelScope/OneCode.
+- Prediccion de tendencias de humedad en 30 niveles verticales (fisica humeda).
+- Prediccion de tendencias de energia estatica seca en 30 niveles verticales.
+- Emulacion de flujos radiativos: 8 flujos de superficie y techo de la atmosfera.
+- Parametrizacion en linea dentro de CAM5.2 para simulaciones climaticas acopladas.
+- Validacion de estabilidad en simulaciones multianuales.
 - Entrenamiento multi-GPU mediante `torchrun`.
-- Evaluación con reporte de RMSE global y generación de una figura de perfil de salida.
-- Soporte de ejecución en GPU y en DCU (aceleradores con DTK 25.04.2 o versión compatible recomendada por OneScience).
-- No dispone de soporte de tool calling, function calling, agentes, capacidades multilingües ni modos de razonamiento: no es un modelo de lenguaje.
+- Ejecucion en GPU, DCU (con DTK 25.04.2) y CPU para validacion de conectividad.
+- Evaluacion con RMSE global y generacion de perfiles de salida y visualizaciones.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Parametrización de física húmeda en simulaciones climáticas acopladas: el modelo genera las 30 tendencias de humedad y las 30 de energía estática seca que el GCM necesita en cada paso temporal, sustituyendo el esquema tradicional de microfísica y convección.
-- Emulación de radiación atmosférica: predice los 8 flujos radiativos de superficie y de la parte superior de la atmósfera, lo que permite evaluar el balance radiativo sin ejecutar el solver radiativo completo.
-- Validación de estabilidad online multi-anual: dado que el objetivo declarado es la simulación climática estable durante varios años, sirve para probar si una parametrización neuronal introduce deriva o desestabilización al integrarse en CAM5.2.
-- Reproducción de resultados científicos: los scripts de entrenamiento, inferencia y evaluación permiten reproducir el flujo del artículo asociado (DOI 10.5194/gmd-15-3923-2022) y comparar métricas de RMSE.
-- Desarrollo y depuración de pipelines de parameterización neuronal: `scripts/fake_data.py` genera datos sintéticos con las dimensiones completas pero coste reducido, lo que facilita validar el código en CPU antes de lanzar trabajos reales en GPU.
-- Entrenamiento distribuido de esquemas de parametrización: el uso de `torchrun --nproc_per_node=2` permite escalar el entrenamiento a varios procesos en entornos con varias GPU o DCU.
-- Integración en flujos ModelScope/OneCode: el repositorio contempla la validación de datos, entrenamiento, inferencia, métricas climáticas y visualización dentro de este ecosistema, útil para equipos que ya trabajan con él.
-- Análisis y visualización de perfiles verticales: `scripts/result.py` produce un JSON de métricas y una figura comparativa, aprovechable para diagnóstico rápido del ajuste por nivel.
+- Emulacion de fisica humeda en GCM: el modelo sustituye el esquema de microfisica y conveccion de CAM5.2, prediciendo tendencias de humedad y energia estatica seca en 30 niveles; adecuado para acelerar simulaciones donde el coste de la fisica parametrizada es dominante.
+- Emulacion radiativa: reemplaza el calculo de transferencia radiativa de CAM5.2 por inferencia neuronal de 8 flujos, reduciendo el coste computacional del bloque radiativo en cada paso temporal.
+- Simulacion climatica multianual estable: permite validar que una GCM con parametrizaciones neuronales no diverge tras varios anos de integracion acoplada, un requisito previo para usar emuladores en produccion climatica.
+- Investigacion de hibridacion fisica-ML: sirve como banco de pruebas para estudiar como las redes entrenadas fuera de linea se comportan en linea dentro de un modelo acoplado, incluyendo deriva y sesgos.
+- Reproduccion y validacion de resultados cientificos: el repositorio permite regenerar datos sinteticos, reentrenar y comparar metricas RMSE con las del articulo original.
+- Docencia y formacion en ciencias de la Tierra computacionales: el flujo completo (datos, entrenamiento, inferencia, evaluacion, visualizacion) es ejecutable en CPU con la configuracion de muestra pequena, lo que facilita practicas sin GPU.
+- Integracion en pipelines de investigacion con aceleradores DCU: el soporte de DTK 25.04.2 permite desplegar el entrenamiento en infraestructura con aceleradores domesticos chinos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona que el script de evaluación reporta un RMSE global y genera una figura de comparación (`result/evaluation/metrics.json` y `result/evaluation/comparison.png`), pero no se incluyen valores numéricos en la documentación proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que la evaluacion reporta RMSE global y genera una figura de perfil de salida, pero no incluye cifras numericas ni comparaciones con otros emuladores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. No se publican el número de parámetros ni el tamaño del checkpoint, por lo que no puede estimarse con rigor.
-- GPU recomendadas: no se especifican modelos concretos. La model card indica que se recomienda una GPU o una DCU.
-- Compatibilidad con GPU de consumo: no disponible. No hay datos de tamaño que permitan confirmar si cabe en una RTX 4090 u otra GPU de gama consumer.
-- DCU: requiere DTK 25.04.2 o una versión compatible recomendada por OneScience, instalada previamente.
-- CPU: admisible para validación de conectividad con la configuración de muestra pequeña por defecto.
-- Entorno software: Python 3.11 en un entorno Conda (`onescience311`); en GPU se requieren `libstdcxx-ng=12`, `libgcc-ng=12`, `gcc_linux-64=12` y `gxx-linux-64=12`. Instalación mediante `pip install onescience[earth-gpu]` o `onescience[earth-dcu]` desde el índice de OneScience.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo. El despliegue se realiza ejecutando `scripts/inference.py` en el entorno OneScience.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible; el tamano del modelo no se documenta y los pesos no se incluyen en el repositorio.
+- GPU recomendadas: no se especifican modelos concretos; la model card solo indica que se recomienda GPU o DCU.
+- Cabe en GPU de consumo: no disponible; al no conocerse el numero de parametros, no puede confirmarse. La configuracion de muestra pequena puede ejecutarse en CPU.
+- Opciones de despliegue: scripts propios de PyTorch (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`), entrenamiento multi-proceso con `torchrun`, paquete `onescience` con extras `earth-gpu` y `earth-dcu`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: no disponibles.
+- Aceleradores DCU: requieren DTK 25.04.2 o version compatible recomendada por OneScience.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de parámetros, contexto ni rendimiento de alternativas comparables, y no se detallan otros esquemas de parametrización neuronal con los que contrastar cifras. El único referente citado es el trabajo original publicado en GMD (DOI 10.5194/gmd-15-3923-2022), del que este repositorio es una reproducción de ingeniería independiente.
+No disponible. La informacion proporcionada no incluye otros emuladores de parametrizaciones atmosfericas con los que comparar parametros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- No se incluyen pesos preentrenados: no hay archivos bajo `weight/`, por lo que el modelo no puede usarse para inferencia directa sin entrenarlo previamente.
-- Es una reproducción de ingeniería independiente de las especificaciones públicas de NNCAM-Stable, no una publicación oficial de los autores originales.
-- El repositorio registra 0 descargas y 0 likes, lo que implica ausencia de validación por parte de la comunidad.
-- Los datos sintéticos de `scripts/fake_data.py` reducen muestras, ancho de red y épocas; los resultados obtenidos con ellos no son representativos del rendimiento científico del modelo completo.
-- No se publican métricas de referencia, curvas de estabilidad ni comparaciones con el esquema original de CAM5.2 en la información disponible.
-- El dominio de aplicación está restringido a la parametrización atmosférica acoplada a CAM5.2 con datos SPCAM; no es transferible a otras tareas sin reentrenamiento.
-- La documentación está únicamente en inglés y la salida son campos físicos, no texto, por lo que no aplica soporte multilingüe.
-- Licencia Apache-2.0 para este repositorio, pero SPCAM v2, el código fuente de NNCAM, los artefactos del modelo y los datos de entrenamiento y prueba quedan sujetos a las licencias y términos de sus archivos respectivos. Es imprescindible revisarlas antes de cualquier uso comercial.
-- No hay información sobre sesgos del modelo, pero al derivar de simulaciones SPCAM y de un esquema CAM5.2, hereda las limitaciones y sesgos físicos de esas fuentes.
-- Riesgo de alucinación: no aplica en el sentido habitual, pero sí existe riesgo de predicciones físicamente inconsistentes o de deriva numérica en integraciones largas, que es precisamente el problema que el modelo pretende mitigar.
+- El repositorio no incluye pesos preentrenados: hay que entrenar desde cero con los datos de SPCAM enlazados (DOI 10.5281/zenodo.5625616) o generar datos sinteticos, lo que limita su uso inmediato.
+- Es una reproduccion de ingenieria independiente, no la publicacion oficial del modelo; puede haber divergencias con los resultados del articulo original.
+- Entrenado con dos anos de datos de SPCAM: puede no generalizar a regimenes climaticos fuera de la distribucion de entrenamiento (por ejemplo, climas futuros con forzamiento distinto).
+- Riesgo de deriva y desestabilizacion en simulaciones acopladas largas, precisamente el problema que el trabajo aborda; la estabilidad demostrada no garantiza estabilidad en todas las configuraciones.
+- Solo documentado en ingles; el modelo no procesa lenguaje, por lo que no aplican sesgos linguisticos, pero si posibles sesgos inheritos a los datos de SPCAM.
+- La licencia Apache 2.0 cubre el repositorio, pero SPCAM v2, el codigo NNCAM original, los artefactos del modelo y los datos de entrenamiento y prueba quedan sujetos a las licencias y terminos de sus archivos respectivos; verificar antes de uso comercial.
+- Requiere dependencias especificas (`onescience[earth-gpu]` o `earth-dcu`) instaladas desde un mirror propio, lo que puede complicar despliegues en entornos restringidos.
+- No es adecuado para tareas de generacion de texto, codigo, vision o agentes; su ambito es exclusivamente la emulacion de parametrizaciones atmosfericas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/OneScience-Group/NNCAM-Stable
-- Artículo (GMD): https://doi.org/10.5194/gmd-15-3923-2022
-- Código original (Zenodo): https://doi.org/10.5281/zenodo.5596273
+- Articulo (GMD, 2022): https://doi.org/10.5194/gmd-15-3923-2022
+- Codigo original (Zenodo): https://doi.org/10.5281/zenodo.5596273
 - Datos de entrenamiento (Zenodo): https://doi.org/10.5281/zenodo.5625616
-- Repositorio OneScience en Gitee: https://gitee.com/onescience-ai/onescience
-- Repositorio de skills en Gitee: https://gitee.com/onescience-ai/oneskills
 - Repositorio OneScience en GitHub: https://github.com/onescience-ai/OneScience
 - Repositorio de skills en GitHub: https://github.com/onescience-ai/oneskills
+- Repositorio OneScience en Gitee: https://gitee.com/onescience-ai/onescience
+- Repositorio de skills en Gitee: https://gitee.com/onescience-ai/oneskills

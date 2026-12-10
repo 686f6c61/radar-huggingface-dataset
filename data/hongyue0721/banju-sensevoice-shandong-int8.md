@@ -2,99 +2,122 @@
 
 ## Resumen
 
-banju-sensevoice-shandong-int8 es un modelo de reconocimiento automatico del habla (ASR) especializado en dialecto de Shandong, derivado mediante fine-tuning de FunAudioLLM/SenseVoiceSmall y exportado en formato ONNX con cuantizacion dinamica QUInt8 para inferencia en CPU sin GPU. Lo desarrolla el usuario hongyue0721 como componente de voz del asistente de acompanamiento domiciliario para personas mayores "Banju" (伴居), y su objetivo es mejorar la transcripcion de habla coloquial de personas mayores en dialecto de Shandong, un escenario donde el SenseVoice original obtiene errores muy elevados.
+Banju-ASR es un modelo de reconocimiento automático del habla (ASR) especializado en el dialecto de Shandong hablado por personas mayores. Lo desarrolla el usuario hongyue0721 y se distribuye como un ajuste fino completo de FunAudioLLM/SenseVoiceSmall, un modelo no autorregresivo basado en CTC con módulos de memoria FSMN. El objetivo es cubrir un nicho que los sistemas ASR generalistas chinos atienden mal: habla dialectal de personas mayores, con grabaciones de calidad variable y vocabulario coloquial.
 
-El modelo parte de la arquitectura SenseVoice-Small (transformer no autorregresivo con encoder SAN-M y decodificacion CTC-like), mantiene el tokenizador original (315.894 bytes de tokens.txt) y se distribuye como un unico fichero `model.int8.onnx` de 239.234.076 bytes (0,2 GB de repositorio). El checkpoint publicado corresponde a la version `v2-ep4`, cuantizada desde el checkpoint de la cuarta epoca de la segunda ronda de fine-tuning.
+La relevancia del modelo está en su relación precisión/coste. Frente a alternativas de mayor tamaño (FireRedASR2-AED, Qwen3-ASR-0.6B), Banju-ASR obtiene el CER más bajo (52,71 %) en su conjunto de evaluación de Shandong, con un consumo de memoria de 469 MB y una velocidad de 49,5 veces tiempo real sobre CPU. Se publica en formato ONNX INT8 cargable directamente con sherpa-onnx, lo que permite desplegarlo en hardware sin GPU.
 
-Su relevancia es practica: demuestra que un ajuste fino con corpus dialectal real, aumentacion acustica y una mezcla anti-olvido puede reducir el CER en dialecto de Shandong aproximadamente un 11,5% relativo frente al SenseVoice-Small int8 original, manteniendo degradacion minima en mandarin estandar y siendo desplegable en CPU de consumo con RTF en torno a 0,02-0,03.
+El repositorio ocupa 0,3 GB e incluye el modelo (`model.int8.onnx`) y el vocabulario (`tokens.txt`), con un total de 228,5 MiB en inferencia. La licencia es la del modelo base de FunASR (model-license), no una licencia permisiva estándar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SenseVoice-Small (transformer encoder SAN-M, reconocimiento no autorregresivo), exportado a ONNX |
-| Parametros totales | no disponible (pesos int8 de 239.234.076 bytes) |
+| Arquitectura | SenseVoice-Small: encoder con self-attention + módulos FSMN, decodificación CTC no autorregresiva |
+| Parametros totales | no disponible (el modelo base SenseVoice-Small ronda los 234 M, dato no confirmado en la información proporcionada) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | QUInt8 dinamica (MatMul), exportada con opset_version=13 y dynamo desactivado |
-| Idiomas soportados | zh (mandarin y dialectos: Shandong, Ji-Lu, Jiao-Liao, Zhongyuan) |
-| Licencia | other / model-license (heredada de FunASR MODEL_LICENSE) |
-| Formato de pesos | ONNX (`model.int8.onnx`), mas `tokens.txt` y `config.yaml` |
+| Longitud de contexto | no disponible (modelo ASR por utterance; no se especifica ventana máxima) |
+| Tipos de cuantizacion | INT8 (MatMul con QUInt8 dinámico); solo se publica la versión INT8 |
+| Idiomas soportados | Chino (zh), con foco en mandarín y dialectos del norte (Shandong, jilu, jiaoliao, zhongyuan) |
+| Licencia | model-license (FunASR MODEL_LICENSE) |
+| Formato de pesos | ONNX (opset 13), compatible con sherpa-onnx |
+| Version | v2, checkpoint ep4 |
+| Frontend acustico | 16 kHz mono, 80-dim Fbank, LFR (m=7, n=6, 560 dim), CMVN integrado |
+| Vocabulario | 25.055 tokens |
+| Tamano en disco | 228,5 MiB (modelo + tokens); repo de 0,3 GB |
+| Modelo base | FunAudioLLM/SenseVoiceSmall (iic/SenseVoiceSmall) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura SenseVoice-Small: un encoder transformer con atencion SAN-M y cabecera de reconocimiento no autorregresiva, lo que permite transcribir audio completo en una sola pasada y explica su bajo coste computacional. El fine-tuning se realizo en FP32 sobre una GPU L4 (`use_fp16=false`, para evitar desbordamiento de `loss_rich`), con `lr=5e-5`, `warmup_steps=200`, `batch_size=2400`, `accum_grad=2` y `early_stopping_patience=4`. La exportacion se hizo a ONNX con cuantizacion dinamica QUInt8 de las operaciones MatMul.
+El modelo es un ajuste fino de todos los parámetros de SenseVoice-Small, un transformer encoder con módulos de memoria FSMN y salida CTC no autorregresiva con decodificación greedy. El frontend acústico usa Fbank de 80 dimensiones con LFR (m=7, n=6, concatenando a 560 dimensiones) y CMVN integrado. La cuantización INT8 se aplica de forma dinámica a los pesos de las MatMul, lo que reduce el tamaño a 228,5 MiB sin cambiar la topología.
 
-El conjunto de entrenamiento suma 18.070 utterances: 1.175 fragmentos independientes (4.790,5 s, unos 79,8 minutos) procedentes de 36 videos reales de Shandong filtrados con OCR y control cruzado en GPU, sobremuestreados x2 y expandidos con cinco tipos de aumentacion acustica de sala (ruido a 12 dB y 20 dB, velocidades 0,88x y 1,08x, y reverberacion) hasta 8.225 fragmentos; mas 6.345 utterances de KeSpeech (Ji-Lu, Jiao-Liao, Zhongyuan) y 3.500 de mandarin estandar para mitigar el olvido catastrofico. La validacion (354 utterances) y el test estan aislados por video y por hablante, de modo que ninguna grabacion de test aparece en entrenamiento ni validacion.
+El entrenamiento se realizó sobre 18.070 utterances que combinan habla dialectal de personas mayores de Shandong, mandarín del norte y mandarín estándar. La versión v2 incrementa el peso del habla de personas mayores respecto a v1, lo que reduce el CER en el conjunto completo (3,02 puntos) y en el subconjunto de hablantes no vistos (3,94 puntos), a cambio de una ligera subida de ~0,2 puntos en KeSpeech y mandarín estándar. No se documentan en la información disponible detalles sobre RLHF, DPO ni composición exacta del dataset más allá de los totales.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en mandarin y dialectos del norte de China, con enfasis en habla coloquial de personas mayores de Shandong.
-- Reconocimiento offline en CPU puro, sin necesidad de GPU ni conexion de red.
-- Inferencia por streaming de ficheros completos mediante `OfflineRecognizer.from_sense_voice` de sherpa-onnx.
-- Soporte de integracion en asistentes de voz embebidos (edge AI) por su bajo coste de computo (RTF 0,02-0,03 con 4 hilos).
-- Capacidad multilingue limitada: solo chino (`language="zh"`); no cubre otras lenguas.
-- No dispone de salida de puntuacion ni de ITN activada por defecto en los ejemplos (`use_itn=False`).
-- No se documentan capacidades de tool calling, agentes, vision ni audio mas alla de la transcripcion.
+- Reconocimiento de voz en chino con énfasis en dialecto de Shandong y habla de personas mayores.
+- Transcripción de audio de 16 kHz mono con normalización de texto opcional (`use_itn`).
+- Buen comportamiento en mandarín estándar y en dialectos jilu, jiaoliao y zhongyuan (KeSpeech).
+- Inferencia en CPU con sherpa-onnx, sin necesidad de GPU.
+- Decodificación no autorregresiva CTC, lo que evita bucles de repetición típicos de modelos autorregresivos en audio degradado.
+- No soporta tool calling, function calling, agentes, visión, audio de entrada distinto de voz ni modo de razonamiento; es un ASR puro.
+- Multilingüismo limitado: solo chino; no se documenta soporte de otros idiomas.
 
 ## Casos de uso
 
-- Asistente de acompanamiento para personas mayores: transcripcion de conversaciones espontaneas en dialecto de Shandong en un dispositivo de bajo coste sin GPU, aprovechando la mejora de CER frente al modelo base en habla de ancianos (52,71% frente a 64,25%).
-- Domotica por voz en el hogar: reconocimiento de ordenes cortas en dialecto para encender luces, llamar a familiares o activar alarmas, ejecutado localmente en una CPU de mini-PC o Raspberry Pi.
-- Teleasistencia y triaje de llamadas: conversion a texto de llamadas de mayores para su analisis posterior, con despliegue en el propio centro para evitar enviar audio sensible a la nube.
-- Subtitulado de contenido audiovisual dialectal: transcripcion de videos y grabaciones en dialecto de Shandong para archivo o accesibilidad, usando el modelo en lote sobre CPU.
-- Investigacion en ASR dialectal: punto de partida cuantizado y reproducible para experimentos de adaptacion de dominio con corpus limitados (1.175 fragmentos reales), dado que el autor documenta el pipeline de filtrado y aumentacion.
-- Prototipado de productos de voz en entornos sin GPU: validacion rapida de ideas con sherpa-onnx y un modelo de 0,2 GB que cabe en cualquier equipo.
+- Transcripción de entrevistas y testimonios de personas mayores: el modelo está entrenado específicamente con este perfil de hablante y grabaciones históricas, por lo que maneja mejor el vocabulario coloquial y la pronunciación dialectal que los ASR generalistas.
+- Digitalización de archivos orales y patrimonio inmaterial de Shandong: su velocidad de 49,5× tiempo real en CPU permite procesar horas de audio en minutos sobre un portátil convencional.
+- Subtitulado y actas de reuniones comunitarias o rurales: la ventana de utterance y el decodificador CTC evitan repeticiones en audio ruidoso, un fallo frecuente en Whisper-small o Fun-ASR-Nano según la evaluación del autor.
+- Atención al ciudadano en oficinas públicas de la región: se puede desplegar en sherpa-onnx sobre CPU en puestos de trabajo sin GPU, con 469 MB de memoria pico.
+- Investigación lingüística y dialectología: permite obtener transcripciones base de corpus de Shandong para anotación posterior, con CER de 52,71 % en el conjunto de referencia (útil como punto de partida, no como transcripción final).
+- Preprocesado en pipelines de datos: al ser ONNX INT8 y ligero, encaja como etapa de ASR en sistemas de indexación o búsqueda sobre archivos de audio.
+- Evaluación comparativa de ASR en entornos de bajos recursos: sirve como referencia de un modelo pequeño especializado frente a modelos grandes generalistas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, medidos en AMD Ryzen 7 8845HS con 4 hilos, sherpa-onnx 2.0.1, `use_itn=False`, `language="zh"`:
+Evaluación sobre `eval_shandong_elder` (5 sesiones, 123 utterances, 597,2 s), AMD Ryzen 7 8845HS, `num_threads=4`, sherpa-onnx 2.0.1, `use_itn=False`, todos los modelos en INT8.
 
-| Conjunto de evaluacion | Muestras | SenseVoice-Small int8 | v1 | v2-ep4 (este modelo) |
-|---|---|---|---|---|
-| eval_shandong_elder (total) | 123 utt / 597,2 s | CER 64,25% / pinyin 58,92% | CER 55,73% / pinyin 52,88% | CER 52,71% / pinyin 49,64% |
-| Subconjunto de hablantes no vistos | 96 utt / 4 hablantes | CER 65,42% / pinyin 59,80% | CER 57,17% / pinyin 54,32% | CER 53,23% / pinyin 50,28% |
-| eval_kespeech_dialect | 300 utt / 1.652,3 s | CER 16,72% / pinyin 9,23% | CER 8,70% / pinyin 4,91% | CER 8,92% / pinyin 5,09% |
-| eval_mandarin_clean | 300 utt / 1.680,2 s | CER 5,10% / pinyin 2,45% | CER 3,90% / pinyin 1,69% | CER 4,09% / pinyin 1,81% |
+| Modelo | Arquitectura | Tamano | Memoria pico | Velocidad (×RT) | CER | CER sin tono | CER hablantes no vistos (96) |
+|---|---|---|---|---|---|---|---|
+| Banju-ASR | SenseVoice-Small fine-tune, CTC | 228,5 MiB | 469 MB | 49,5× | 52,71 % | 49,64 % | 53,23 % |
+| Banju-ASR v1 | idem | 228,5 MiB | 464 MB | 49,6× | 55,73 % | 52,88 % | 57,17 % |
+| FireRedASR2-AED | Conformer + decoder autorregresivo | 1177,5 MiB | 1828 MB | 4,1× | 56,25 % | 53,26 % | 54,95 % |
+| FireRedASR2-CTC | Conformer CTC | 740,0 MiB | 1161 MB | 6,8× | 58,60 % | 54,91 % | 57,60 % |
+| Qwen3-ASR-0.6B | AuT + Qwen3-0.6B | 941,3 MiB | 2047 MB | 6,4× | 62,77 % | 58,87 % | 62,28 % |
+| SenseVoice-Small (base) | CTC no autorregresivo | 226,4 MiB | 475 MB | 49,8× | 64,25 % | 58,92 % | 65,42 % |
+| Paraformer-zh-small | CIF no autorregresivo | 78,1 MiB | 270 MB | 133,9× | 69,53 % | 64,33 % | 69,48 % |
+| Dolphin-base | E-Branchformer CTC | 99,4 MiB | 357 MB | 89,6× | 72,74 % | 68,29 % | 72,86 % |
+| Fun-ASR-Nano-2512 | encoder + Qwen3-0.6B | 963,3 MiB | 1882 MB | 7,1× | 84,09 % | 79,51 % | 64,37 % |
+| Whisper-small | encoder-decoder transformer | 358,1 MiB | 1206 MB | 4,6× | 88,84 % | 78,06 % | 89,85 % |
 
-Datos adicionales: en eval_shandong_elder la reduccion media de CER por utterance frente al original es de +11,99% (IC bootstrap 95% [+8,54%, +15,48%], t=6,78, victorias/empates/derrotas 81/27/15, p=4,03e-12); frente a v1 la mejora media es +2,77% (p=0,0448) y +3,72% en el subconjunto de hablantes no vistos (p=0,0125). RTF medido: 0,0291 en Shandong, 0,0216 en KeSpeech y 0,0195 en mandarin. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) por tratarse de un modelo ASR.
+Resultados en otros conjuntos:
+
+| Test set | Paraformer-zh-small | SenseVoice-Small | Banju-ASR v1 | Banju-ASR | Mejora vs base (pp, IC 95 %) |
+|---|---|---|---|---|---|
+| Shandong mayores (123) | 69,53 % | 64,25 % | 55,73 % | 52,71 % | 11,99 [8,50; 15,52], p = 4,0e-12 |
+| Hablantes no vistos (96) | 69,48 % | 65,42 % | 57,17 % | 53,23 % | 12,21 [7,96; 16,41], p = 2,3e-8 |
+| KeSpeech mandarín (300) | 18,97 % | 16,72 % | 8,70 % | 8,92 % | 7,83 [6,25; 9,46], p = 1,7e-19 |
+| Mandarín estándar (300) | 5,68 % | 5,10 % | 3,90 % | 4,09 % | 1,05 [0,39; 1,71], p = 0,0026 |
+
+Por sesiones: en S01 y S02 (acento ligero) FireRedASR2-AED es mejor (34,57 % y 41,38 % frente a 40,15 % y 47,75 %); en S03–S05 (acento fuerte) Banju-ASR es el mejor de todos (50,87 %, 58,35 %, 59,68 %). Fun-ASR-Nano-2512 y Whisper-small producen repeticiones e intrusiones de japonés e inglés en audio con acento fuerte (S03_0006 con CER de 1192,6 % por repetición de «耶耶耶…»).
 
 ## Requisitos de hardware
 
-- Inferencia en CPU exclusivamente; el autor no reporta uso de GPU en produccion.
-- VRAM: no aplica; el modelo ONNX int8 ocupa 239.234.076 bytes en disco y puede residir en RAM.
-- GPU recomendadas: no aplica para inferencia; el fine-tuning se realizo en una NVIDIA L4 (FP32).
-- Cabe en cualquier equipo de consumo: se ha medido en un AMD Ryzen 7 8845HS con 4 hilos; es viable en mini-PC, portatiles y placas SBC con CPU x86 o ARM.
-- Despliegue: sherpa-onnx (`OfflineRecognizer.from_sense_voice`, `provider="cpu"`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un modelo ASR ONNX).
-- Latencia y throughput: RTF 0,0195-0,0291 con 4 hilos, es decir, procesa audio entre 34 y 51 veces mas rapido que tiempo real en el hardware medido.
+- Inferencia en CPU: 469 MB de memoria pico, 228,5 MiB en disco, sin GPU necesaria.
+- Velocidad medida: 49,5× tiempo real con 4 hilos en AMD Ryzen 7 8845HS; el rendimiento escala con núcleos disponibles.
+- Arranque en frío: 0,72 s.
+- Cabe en cualquier equipo de consumo actual, incluidos mini-PC y portátiles de gama baja; no requiere VRAM dedicada.
+- Despliegue mediante sherpa-onnx 2.0.1 o superior (`OfflineRecognizer.from_sense_voice`), con provider `cpu`.
+- Alternativas de despliegue: al ser ONNX, puede ejecutarse con ONNX Runtime directamente; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo ASR).
+- No se documentan cifras de throughput en GPU ni latencia por utterance más allá de la velocidad relativa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | CER Shandong (test del autor) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| banju-sensevoice-shandong-int8 (v2-ep4) | no disponible (239 MB int8) | no disponible | 52,71% (total) / 53,23% (no vistos) | other (FunASR MODEL_LICENSE) | Hugging Face, sherpa-onnx |
-| FunAudioLLM/SenseVoiceSmall (int8) | no disponible | no disponible | 64,25% / 65,42% | FunASR MODEL_LICENSE | Hugging Face, sherpa-onnx |
-| banju-sensevoice-shandong-int8 v1 | no disponible | no disponible | 55,73% / 57,17% | other | Hugging Face |
-| Whisper large-v3 | 1.550 M | 30 s por ventana | no evaluado en el informe | MIT | Amplia (OpenAI, HF, whisper.cpp) |
+| Modelo | Parametros | Contexto/uso | CER Shandong | Memoria | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Banju-ASR | no disponible (base ~234 M) | ASR por utterance | 52,71 % | 469 MB | model-license | Hugging Face, ONNX INT8 |
+| SenseVoice-Small (base) | no disponible (small) | ASR por utterance | 64,25 % | 475 MB | model-license | Hugging Face / ModelScope |
+| FireRedASR2-AED | no disponible | ASR autorregresivo | 56,25 % | 1828 MB | no disponible | Hugging Face |
+| Qwen3-ASR-0.6B | 0,6 B | ASR con LLM decoder | 62,77 % | 2047 MB | no disponible | Hugging Face |
+| Whisper-small | 244 M | ASR multilingüe | 88,84 % | 1206 MB | MIT (según OpenAI, no verificado aquí) | Hugging Face |
 
-La comparacion con Whisper large-v3 se incluye como referencia de categoria (ASR multilingue de proposito general), pero no hay datos del autor para ese modelo en dialecto de Shandong; el propio SenseVoice-Small es la referencia directa y la unica con mediciones comparables publicadas.
+Banju-ASR gana en precisión sobre dialecto fuerte y en coste computacional, pero pierde frente a FireRedASR2-AED en sesiones de acento ligero y no cubre multilingüismo como Whisper.
 
 ## Limitaciones y advertencias
 
-- CER absoluto elevado en habla de mayores en Shandong (52,71% en el conjunto total y 53,23% en hablantes no vistos): sigue siendo un modelo de uso asistido, no de transcripcion de calidad documental.
-- El conjunto de evaluacion es pequeno (123 utterances, 5 videos; 96 utterances de 4 hablantes no vistos), por lo que las cifras tienen alta incertidumbre pese a los intervalos bootstrap reportados.
-- Solo soporta chino; no hay soporte de otras lenguas ni de cambio de idioma.
-- Riesgo de sobreajuste al dominio "Banju": el entrenamiento usa 36 videos concretos y aumentacion de sala simulada; el rendimiento puede degradarse en otras condiciones acusticas o micrófonos.
-- El modelo base SenseVoiceSmall puede heredar sesgos de sus datos de entrenamiento originales; el autor no documenta un analisis de sesgos especifico.
-- Licencia `other` (FunASR MODEL_LICENSE): es obligatorio revisar las condiciones del fichero de licencia de FunASR antes de cualquier uso comercial; el autor no aclara si se permite uso comercial del derivado.
-- Cuantizacion QUInt8 dinamica: no se documenta la perdida de precision respecto al checkpoint FP32 original.
-- No se documentan limitaciones de longitud de contexto; el modelo procesa utterances completas y no esta pensado para audio de muy larga duracion sin segmentacion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion independiente de los resultados por terceros.
+- CER del 52,71 % en su propio conjunto de evaluación: es un modelo de nicho, no apto para transcripción de producción sin revisión humana.
+- El conjunto de evaluación es pequeño (123 utterances, 5 sesiones) y del propio autor; los resultados pueden no generalizar.
+- Solo chino; no soporta otros idiomas ni traducción.
+- Especializado en habla de personas mayores de Shandong; su rendimiento en hablantes jóvenes o de otras regiones no está documentado.
+- Licencia `model-license` de FunASR: es necesario revisar los términos antes de uso comercial; no es una licencia permisiva tipo Apache o MIT.
+- Riesgo de alucinación y repetición en audio muy degradado, aunque menor que en modelos autorregresivos según la evaluación; aun así se observan errores graves en muestras difíciles (S05_0025, S05_0044).
+- No dispone de puntuación, diarización ni marcas de tiempo; la salida es texto plano por utterance.
+- El repositorio tiene muy poca tracción (22 descargas, 0 likes) y una sola versión pública; no hay garantía de mantenimiento.
+- No se documentan sesgos demográficos más allá del perfil de entrenamiento; el modelo puede degradarse con acentos no vistos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hongyue0721/banju-sensevoice-shandong-int8
 - Modelo base SenseVoiceSmall: https://huggingface.co/FunAudioLLM/SenseVoiceSmall
-- Licencia del modelo base (FunASR MODEL_LICENSE): https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE
-- Runtime sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
-- Dataset KeSpeech usado para anti-olvido: https://huggingface.co/datasets/TwinkStart/KeSpeech
+- Repositorio FunASR: https://github.com/modelscope/FunASR
+- Licencia del modelo: https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE
+- sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx

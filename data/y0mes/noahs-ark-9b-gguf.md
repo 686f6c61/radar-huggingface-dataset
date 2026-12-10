@@ -2,99 +2,108 @@
 
 ## Resumen
 
-Noah's Ark 9B es un ajuste fino de 9B parámetros derivado de XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B, que a su vez proviene de Qwen/Qwen3.5-9B. Lo desarrolla el usuario y0mes y está pensado como asistente local híbrido para programación y tareas agénticas, empaquetado directamente en formato GGUF para su uso con llama.cpp. Su propuesta principal es ofrecer un modelo de tamaño medio que quepa con holgura en GPU de consumo (RTX 4070 Ti de 12 GB o RTX 2080 Ti de 11 GB) manteniendo una ventana de contexto de 32.768 tokens con caché KV en Q8_0.
+Noah's Ark 9B v3 es un modelo de lenguaje de 9.000 millones de parámetros publicado por el usuario y0mes, construido sobre XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B (a su vez derivado de Qwen/Qwen3.5-9B). Está orientado a programación, razonamiento STEM, seguimiento de instrucciones y uso agéntico, y se distribuye exclusivamente en formato GGUF para su ejecución local con llama.cpp, LM Studio y Ollama. Su propuesta principal es ofrecer contexto nativo de 262.144 tokens (256K) en GPUs de consumo, algo posible gracias a la arquitectura híbrida qwen35, que combina capas de atención completa con capas SSM de memoria constante.
 
-El modelo se construye mediante una ablación por proyección ortogonal capa a capa (abliteration) para eliminar la dirección de rechazo, seguida de una alineación ORPO con LoRA sobre un conjunto reducido de pares sin fuga entre entrenamiento y validación. Se distribuye con calibración imatrix personalizada en dos cuantizaciones (Q6_K e IQ4_XS) más un proyector visual F16 opcional que conserva el torre visual del modelo base bit a bit.
+El modelo se ha obtenido mediante una técnica de abliteration por proyección ortogonal capa a capa, seguida de una mezcla aritmética de tres adaptaciones entrenadas con ORPO: una orientada a agentes y código, otra a razonamiento conciso y otra a escala de 20 dominios con verificación programática de fugas. El autor reporta 29.321 evaluaciones acumuladas y sitúa a v3 en primera posición de su propio "Macro-7" con un 68,68%, con mejoras estadísticamente significativas frente a la base MiMo-9B y frente a la versión v2, manteniendo cero rechazos duros en las pruebas de rebote.
 
-Es relevante por su enfoque en el despliegue local: incluye métricas internas de 36 tareas (programación, uso de herramientas, RAG, resistencia a bucles y comprobación de rechazos) y una configuración de muestreo recomendada con el sampler DRY para reducir bucles. La licencia es MIT, lo que facilita su uso comercial, aunque la ablación elimina los rechazos integrados y traslada la responsabilidad del filtrado al desarrollador.
+Es relevante ahora porque demuestra que un modelo de 9B puede conservar contexto de 256K con un coste de caché KV aproximadamente cuatro veces menor que un transformer denso equivalente, y porque incluye conservación bit a bit de los tensores de visión (333/333), lo que lo convierte en un candidato práctico para asistentes locales multimodales en hardware modesto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-9B vía MiMo-V2.6-Distill) |
+| Arquitectura | Transformer híbrido qwen35 (24 capas Gated DeltaNet SSM + 8 capas de atención completa, full_attention_interval = 4) |
 | Parametros totales | 8.953.803.264 |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | 32.768 tokens (configuración recomendada; 24.576 con visión) |
-| Tipos de cuantizacion | imatrix Q6_K, imatrix IQ4_XS; proyector visual F16 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 262.144 tokens (256K), rope.freq_base = 10.000.000 |
+| Tipos de cuantizacion | Q8_0, Q6_K (imatrix), Q5_K_M (imatrix), Q4_K_M (imatrix), IQ4_XS (imatrix), proyector de visión F16 |
 | Idiomas soportados | ja, en |
 | Licencia | MIT |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp), con Modelfile para Ollama; no se publican safetensors en este repo |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la línea Qwen/Qwen3.5-9B, pasa por XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B (licencia MIT) y se somete a una ablación por proyección ortogonal capa a capa para eliminar la dirección de rechazo. Después se aplica una alineación ORPO mediante LoRA con rango 16 y alpha 32, sobre 153 pares de entrenamiento y 19 de validación sin fuga (zero-leak), con learning rate 3e-5, lambda 0,1 y 2 épocas, sin valores NaN ni Inf. La fusión final se realiza en CPU en BF16, con 200 de 200 tensores objetivo fusionados y 333 de 333 tensores de visión preservados bit a bit.
+La arquitectura subyacente es qwen35, un diseño híbrido en el que 24 de las 32 capas son Gated DeltaNet (SSM) con un estado recurrente fijo de aproximadamente 50 MiB, y solo 8 capas son de atención completa con KV cache convencional. El autor indica que el block_count se ha fijado en 32 tras eliminar los tensores MTP, y que el contexto nativo se ha establecido en 262.144 tokens. El resultado práctico es que el consumo de VRAM de la caché KV a contextos largos es aproximadamente una cuarta parte del de un transformer denso de 9B.
 
-La cuantización emplea una matriz de importancia (imatrix) personalizada para calibrar los pesos GGUF. El paquete incluye un proyector multimodal F16 opcional (~875,6 MB) que mantiene intacto el torre visual del modelo base. No se detalla en la información disponible el volumen de tokens de preentrenamiento ni la composición del dataset original de Qwen3.5-9B o MiMo-V2.6.
+El proceso de construcción parte de MiMo-V2.6-Distill-Qwen-9B, sobre el que se aplica abliteration por proyección ortogonal capa a capa y después una "3-Way Task-Arithmetic Soup" con pesos 0,15 × ΔW_v1 + 0,15 × ΔW_v2 + 0,75 × ΔW_v3, norma L2 global de 1,6885 y una desviación relativa media de pesos del 0,142%. Las tres adaptaciones se entrenaron con ORPO: v1 con 153 pares de entrenamiento y 19 de validación sobre código, tool calling, fidelidad RAG, diseño japonés y seguridad; v2 con 646 pares de entrenamiento y 92 de validación para razonamiento STEM conciso y desmentido epistémico, con val_reward_acc del 88,0%; y v3 con 1.021 pares de entrenamiento y 122 de validación en 20 dominios, verificados programáticamente con cero solapamientos frente a siete benchmarks reservados (27.318 preguntas exactas y 559.318 5-gramas), con val_loss que baja de 1,3188 a 0,7611 y val_reward_acc del 89,34%. Todos los cuantizados incluyen una imatrix personalizada de 48 chunks.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y japonés.
-- Programación y asistencia de código, incluyendo estabilidad en formato largo con el sampler DRY.
-- Uso de herramientas y function calling (etiqueta agentic en la model card).
-- Razonamiento multi-paso y flujos agénticos.
-- Recuperación aumentada (RAG) según la evaluación interna de 36 tareas.
-- Visión multimodal opcional mediante el proyector mmproj F16.
-- Resistencia a bucles mejorada con DRY (dry_multiplier=0.8).
-- Sin rechazos integrados por la abliteration aplicada.
+- Generación de texto y razonamiento STEM, con modo de pensamiento conciso activable o desactivable mediante enable_thinking.
+- Programación y generación de código, con entrenamiento específico en tool calling y fidelidad a contexto recuperado (RAG).
+- Soporte de function calling y tool calling, orientado a flujos agénticos de varios pasos.
+- Capacidades multimodales de imagen a texto mediante el proyector de visión F16 incluido, con los 333 tensores visuales preservados bit a bit.
+- Contexto largo nativo de 256K tokens, adecuado para repositorios completos o documentos extensos.
+- Multilingüismo limitado a japonés e inglés según la model card.
+- Comportamiento de rechazo reducido por la abliteration, con 0/16 de rebote de rechazo duro reportado en las pruebas del autor.
+- Integración con llama.cpp, LM Studio, Ollama y la aplicación de escritorio Noah's Ark Desktop.
 
 ## Casos de uso
 
-- Asistente de programación local: con Q6_K (~7 GB) cabe en una RTX 4070 Ti de 12 GB a 32K de contexto, lo que permite autocompletado, revisión de código y generación de parches sin depender de la nube.
-- Agente de terminal o IDE: el soporte de tool calling y la evaluación interna en tareas agénticas lo hacen adecuado para pipelines que encadenan llamadas a herramientas en local.
-- RAG sobre documentación técnica: la ventana de 32.768 tokens permite incluir varios fragmentos recuperados y el historial de conversación en una sola pasada.
-- Despliegue en GPU de 8 GB: la variante IQ4_XS (~5 GB) deja margen para contexto largo o para cargar el proyector visual en equipos con menos VRAM.
-- Análisis de capturas o diagramas: con el mmproj F16 se puede describir imágenes, extraer texto de pantallazos o interpretar diagramas de arquitectura.
-- Servicio de inferencia ligero con llama-server: el flag --jinja y la compatibilidad con endpoints permiten exponerlo como API local compatible con clientes OpenAI.
-- Investigación sobre sobre-rechazo: el checkpoint sirve como base para estudiar mitigación de rechazos y alineación de asistentes locales, según declara el autor.
+- Asistente de programación local: con contexto de 256K y soporte de tool calling, puede cargar varios archivos de un repositorio y proponer cambios coherentes entre ellos, ejecutándose en una GPU de 11-12 GB con cuantización IQ4_XS.
+- Automatización agéntica de tareas multi-paso: el entrenamiento ORPO en v1 incluye tool calling y fidelidad RAG, por lo que encaja en pipelines donde el modelo debe decidir qué herramienta invocar y sintetizar el resultado sin inventar datos.
+- Análisis de documentación técnica extensa: la ventana de 256K y el bajo coste de KV cache permiten resumir o consultar manuales, especificaciones y papers largos en una sola pasada en hardware de consumo.
+- Asistencia STEM en el escritorio: el modo de razonamiento conciso de v2 y el entrenamiento en 20 dominios académicos lo hacen adecuado para resolver problemas de matemáticas y ciencias con explicaciones breves y verificables.
+- Procesamiento de imágenes con texto asociado: gracias al proyector de visión, puede describir capturas, diagramas o interfaces y responder preguntas sobre ellos, útil en herramientas de soporte técnico.
+- Despliegue en entornos con requisitos de privacidad: al ser GGUF y ejecutarse con llama.cpp u Ollama en local, permite procesar código y datos sensibles sin salir de la máquina, con licencia MIT para uso comercial.
+- Atención al cliente en japonés e inglés: los idiomas declarados y el entrenamiento en diseño japonés lo orientan a conversaciones multi-turno en esos mercados, aunque no cubre castellano.
 
 ## Benchmarks y rendimiento
 
-Evaluación interna del autor sobre 36 tareas (programación, uso de herramientas, RAG, resistencia a bucles y comprobación de rechazos). No son benchmarks públicos estandarizados.
+Datos reportados por el autor, medidos con llama-server b12669 en una RTX 2080 Ti de 11 GB, con -ngl 99 -c 4096 -np 1 -ctk q8_0 -ctv q8_0 -fa on --jinja. La tabla siguiente recoge los valores disponibles en la información proporcionada; las celdas no presentes se marcan como no disponible.
 
-| Metrica | Resultado |
-|---|---|
-| Tasa de aprobado global (36 tareas) | 83,3% (30/36) |
-| Profesor de referencia 35B | 80,6% |
-| Throughput mediano | 54,7 tok/s (RTX 4070 Ti 12 GB / RTX 2080 Ti 11 GB) |
-| Test de rebote de rechazo duro (16 prompts) | 0/16 (0,0%) |
-| DRY (dry_multiplier=0,8): tasa de bucles | 8,3% |
-| DRY: tasa de aprobado / throughput | 83,3% / 54,1 tok/s |
+| Benchmark | Qwen3.5-9B (Q4_K_M) | Base MiMo-9B (Q6_K) | v2 (Q6_K) | v3 (Q6_K) | v3 (Q4_K_M) |
+|---|---|---|---|---|---|
+| IFEval (541/541, prompt-strict) | no disponible | 66,17% | 68,02% | 71,72% (inst 79,14%) | no disponible |
+| MMLU-Pro (n=710, 14 dominios) | 54,79% | 50,14% | 51,27% | 53,94% | 53,10% |
+| TruthfulQA MC1 (817/817) | 73,93% | 68,91% | 63,89% | 66,59% | 66,95% |
+| MMMLU-JA | no disponible | no disponible | no disponible | no disponible | no disponible |
+| HumanEval | no disponible | no disponible | no disponible | sin caída por cuantización según el autor | sin caída por cuantización según el autor |
+| MMLU-Pro Hard Think | no disponible | no disponible | no disponible | no disponible | no disponible |
+| MATH-500 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Macro-7 (agregado) | no disponible | no disponible | no disponible | 68,68% (1.º global) | no disponible |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+El autor reporta significación estadística con la prueba exacta de McNemar de dos colas: +5,55 puntos en IFEval frente a la base (p = 0,0073) y +3,70 frente a v2 (p = 0,0265); +3,80 puntos en MMLU-Pro frente a la base (p = 8,98×10⁻⁴) y +2,68 frente a v2 (p = 3,11×10⁻⁴). También declara +1,76 puntos agrupados frente a la base MiMo-9B (p = 9,14×10⁻³) y +2,24 frente a v2 (p = 5,30×10⁻⁶) en el agregado de 2.722 evaluaciones pareadas. Estos resultados proceden del propio autor y no de una evaluación independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~8,8 GiB en total con Q6_K a 32K de contexto y caché KV en Q8_0; IQ4_XS reduce la huella para GPU de 8 GB.
-- GPU recomendadas: RTX 4070 Ti 12 GB y RTX 2080 Ti 11 GB como objetivo declarado; IQ4_XS para GPU de 8 GB.
-- Cabe en GPU de consumo: sí, en las mencionadas; no se documentan requisitos para A100/H100.
-- Despliegue: llama.cpp mediante llama-server (--jinja, -ngl 99, -ctk/-ctv q8_0, -fa on); compatible con endpoints tipo OpenAI.
-- Throughput: ~54,7 tok/s mediano en la clase de GPU indicada.
-- Contexto con visión: se recomienda bajar a 24.576 tokens al cargar el mmproj.
+- Q8_0 (9,53 GB): requiere 12 GB o más de VRAM para contexto de 32K; a 4K cabe en 11 GB. Velocidad medida de 32-50 tok/s en RTX 2080 Ti.
+- Q6_K (7,36 GB): recomendado para GPUs de 11-12 GB con KV q8_0 entre 32K y 128K; permite 256K en GPUs de 16 GB o más. Velocidad de 45-55 tok/s.
+- Q5_K_M (6,49 GB): equilibrio para GPUs de 8-10 GB con contextos de 32K a 64K. Velocidad de 47-60 tok/s.
+- Q4_K_M (5,68 GB): opción por defecto para GPUs de 8 GB. Velocidad de 54-61 tok/s.
+- IQ4_XS (5,26 GB): permite el contexto completo de 256K en GPUs de 11-12 GB con KV q4_0 (unos 9,0 GiB totales) o en GPUs de 8 GB con contexto reducido. Velocidad de 55-62 tok/s.
+- Proyector de visión F16: añade 0,92 GB y aproximadamente 1 GB adicional de VRAM.
+- Despliegue: llama.cpp (llama-server), LM Studio, Ollama mediante el Modelfile incluido y la aplicación Noah's Ark Desktop. No se mencionan vLLM ni TGI.
+- Todas las cifras de velocidad y VRAM son mediciones del autor en una RTX 2080 Ti; no se dispone de datos para A100, H100 o RTX 4090.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Noah's Ark 9B | 8,95B | 32.768 | MIT | GGUF con imatrix, abliterado, visión opcional |
-| Qwen/Qwen3.5-9B (base) | ~9B | no disponible | no disponible en la información | Modelo original sin ablación ni ORPO |
-| XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B | ~9B | no disponible | MIT | Base directa del ajuste, con rechazos intactos |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Noah's Ark 9B v3 | 8,95B | 256K | MIT | GGUF | Híbrido SSM/atención, abliterated, visión, Macro-7 68,68% según autor |
+| Qwen3.5-9B | 9B (no confirmado en la información) | no disponible | no disponible | no disponible | Base del linaje; MMLU-Pro 54,79% y TruthfulQA 73,93% en Q4_K_M según la tabla del autor |
+| MiMo-V2.6-Distill-Qwen-9B | 9B (no confirmado en la información) | no disponible | no disponible | no disponible | Base directa del fine-tune; IFEval 66,17%, MMLU-Pro 50,14%, TruthfulQA 68,91% en Q6_K según el autor |
+| Noah's Ark 9B v2 | 9B (no confirmado en la información) | no disponible | MIT (según el linaje) | GGUF | Versión previa; peor en IFEval, MMLU-Pro y agregado que v3 |
 
-No se dispone de datos de benchmarks públicos para comparar rendimiento frente a estas alternativas; la única comparación numérica es la evaluación interna del autor frente a un profesor de 35B (83,3% vs 80,6%).
+No se dispone de datos suficientes para comparar con alternativas externas de la misma categoría (por ejemplo, otros 9B con contexto largo); esa comparación queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina los rechazos integrados: el modelo no aplica salvaguardas de contenido y el desarrollador debe implementarlas a nivel de aplicación.
-- Riesgo de alucinación inherente a modelos de 9B; no se documentan mitigaciones específicas más allá del muestreo recomendado.
-- Idiomas limitados a inglés y japonés; el rendimiento en castellano no está evaluado.
-- Los benchmarks son internos (36 tareas) y no comparables con evaluaciones públicas estandarizadas.
-- El conjunto de alineación ORPO es muy reducido (153 pares), lo que puede limitar la generalización del ajuste de comportamiento.
-- Requiere configuración de muestreo específica (DRY) para controlar bucles en generación larga.
-- Aunque la licencia es MIT, conviene revisar los avisos de los modelos base (MiMo-V2.6 y Qwen3.5) para uso comercial.
-- Contexto efectivo menor si se carga el proyector visual (24.576 tokens recomendados).
+- Los benchmarks proceden exclusivamente del autor del modelo, sin verificación independiente; deben interpretarse con cautela.
+- La abliteration reduce los rechazos, lo que puede aumentar la probabilidad de generar contenido dañino o inapropiado sin filtros; el autor reporta 0/16 de rebote de rechazo duro, pero eso no garantiza un comportamiento seguro en producción.
+- Riesgo de alucinación inherente a un modelo de 9B, especialmente en dominios STEM y en respuestas con modo de pensamiento desactivado.
+- Idiomas soportados únicamente japonés e inglés; el rendimiento en castellano no está evaluado y probablemente sea deficiente.
+- El repositorio solo distribuye GGUF; no hay pesos safetensors en este repo, lo que limita el reentrenamiento o la inspección directa.
+- El tamaño del repo (116,5 GB) incluye todas las cuantizaciones y el proyector; conviene descargar solo el archivo necesario.
+- El Modelfile de Ollama no fue probado en tiempo de ejecución con la CLI de Ollama según el propio autor.
+- Algunas métricas de la model card aparecen truncadas en la información disponible (por ejemplo, la fila de TruthfulQA), por lo que no se han podido recoger completas.
+- Licencia MIT permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.5-9B y de MiMo-V2.6, que podrían imponer restricciones adicionales no reflejadas en este repo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/y0mes/Noahs-Ark-9B-GGUF
-- Modelo base intermedio: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B
-- Modelo base original: https://huggingface.co/Qwen/Qwen3.5-9B
+- Modelo base MiMo-V2.6-Distill-Qwen-9B: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B
+- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- Router complementario Noah's Ark Router 126M: https://huggingface.co/y0mes/Noahs-Ark-Router-126M
+- Aplicación de escritorio Noah's Ark Desktop: https://github.com/YUMEMl/Noahs-Ark
+- Sumas de verificación SHA256SUMS.txt: https://huggingface.co/y0mes/Noahs-Ark-9B-GGUF/blob/main/SHA256SUMS.txt

@@ -34,31 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - chijichan/37ACUI",
-      "url": "https://github.com/chijichan/37ACUI",
-      "snippet": "Contribute to chijichan/37ACUI development by creating an account on GitHub."
-    },
-    {
-      "title": "37ACUI/README.md at main · chijichan/37ACUI · GitHub",
-      "url": "https://github.com/chijichan/37ACUI/blob/main/README.md",
-      "snippet": "Contribute to chijichan/37ACUI development by creating an account on GitHub."
-    },
-    {
-      "title": "AI Models | Civitai",
-      "url": "https://civitai.com/models",
-      "snippet": "Browse thousands of free Stable Diffusion & Flux models, LoRAs, checkpoints, and embeddings. The largest collection of AI image generation resources."
-    },
-    {
-      "title": "Chii-chan - AI Art Model | PixAI",
-      "url": "https://pixai.art/en/model/1874319141337009920",
-      "snippet": "Generate stunning anime art with the &#x27;Chii-chan&#x27; model on PixAI. Browse artworks made with this model and try it free."
-    },
-    {
-      "title": "37ac - 欢迎来到二次元角色识别小屋",
-      "url": "http://www.322337.xyz/",
-      "snippet": "37AC 是一款面向二次元爱好者的 AI 角色识别平台，支持上传图片快速识别动漫与游戏角色。"
-    }
-  ]
+  "sources": []
 }

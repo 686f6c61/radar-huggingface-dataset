@@ -2,88 +2,99 @@
 
 ## Resumen
 
-MiMo-V2.6-Distill-Qwen-9B-ciaz26-sft-A es un ajuste fino supervisado (SFT) derivado de Qwen/Qwen3.5-9B, publicado por el usuario minhnguyent546 en Hugging Face. El modelo se presenta como una destilación de MiMo-V2.6 sobre una base Qwen 3.5 de 9B, orientada a tareas agénticas, uso de herramientas (tool use), generación de código y conversación multimodal imagen-texto. Con 9.409.813.744 parámetros reales según los pesos en safetensors y un repositorio de 18,8 GB, se posiciona en la franja de modelos medianos desplegables en una sola GPU de gama alta.
+MiMo-V2.6-Distill-Qwen-9B-ciaz26-sft-A es un ajuste fino supervisado (SFT) del modelo XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B, publicado por el usuario minhnguyent546 en Hugging Face. Se trata de un modelo multimodal de tipo image-text-to-text construido sobre la arquitectura Qwen3.5, con 9.409.813.744 parámetros (aproximadamente 9,4 mil millones) almacenados en formato safetensors. El modelo base procede de Xiaomi, y esta variante concreta aplica una etapa adicional de SFT orientada a tareas agénticas, uso de herramientas y generación de código.
 
-La ficha del repositorio es extremadamente escasa: no se documentan volúmenes de entrenamiento, composición del dataset, hiperparámetros, resultados de evaluación ni idiomas soportados. El modelo es de acceso restringido (gated), requiere aceptar condiciones en Hugging Face y, en el momento de la consulta, registra 0 descargas y 0 likes, lo que sugiere una publicación muy reciente y sin validación comunitaria.
+El modelo hereda la naturaleza de destilación del checkpoint original de Xiaomi, pensada para condensar capacidades de modelos mayores en un tamaño manejable para despliegue. La ficha del repositorio lo etiqueta explícitamente como "agentic", "distillation", "code" y "tool-use", lo que indica que el ajuste fino busca reforzar competencias de razonamiento multi-paso y llamada a funciones sobre la base multimodal.
 
-Su relevancia potencial radica en combinar una base Qwen 3.5 con pipeline image-text-to-text, licencia MIT y etiquetas explícitas de capacidades agénticas y de código. No obstante, la ausencia de benchmarks y de documentación técnica hace que cualquier evaluación de rendimiento deba realizarse por cuenta del usuario antes de considerar su uso en producción.
+Es relevante ahora porque combina tres tendencias actuales: modelos multimodales de tamaño medio (9B) desplegables en hardware asequible, destilación de capacidades de razonamiento y entrenamiento orientado a agentes. Sin embargo, la información pública disponible es muy escasa: el repositorio está restringido (gated), no hay model card detallada, no se especifican idiomas ni se han publicado benchmarks. Esta ficha refleja únicamente los datos verificables del repositorio y marca explícitamente lo que no está disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-9B; tag `qwen3_5`); detalles internos no disponibles |
+| Arquitectura | Transformer multimodal (image-text-to-text) basada en Qwen3.5, según tags del repositorio |
 | Parametros totales | 9.409.813.744 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se listan variantes GGUF/AWQ/GPTQ) |
+| Tipos de cuantizacion | no disponible (repo en safetensors; no se listan variantes GGUF/AWQ/GPTQ) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 18,8 GB |
+| Tipo de acceso | restringido (gated), requiere aceptar condiciones |
+| Modelo base | XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B |
+| Libreria | transformers |
+| Pipeline | image-text-to-text |
+| Fecha de creacion | 2026-11-15 |
+| Ultima actualizacion | 2026-11-25 |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen/Qwen3.5-9B, etiquetada en el repositorio como `qwen3_5`, y se distribuye en formato safetensors compatible con la librería transformers. El pipeline declarado es image-text-to-text, lo que implica que la base incorpora capacidades multimodales de entrada de imagen y texto, aunque no se detalla el codificador visual ni la estrategia de fusión de modalidades.
+La arquitectura se deriva del modelo base XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B, que según los tags del repositorio emplea la familia Qwen3.5 con capacidad multimodal image-text-to-text. Esto implica un transformer con codificador visual integrado y decodificador de lenguaje, aunque no se detalla en la información disponible la configuración exacta de capas, dimensiones ocultas, número de cabezas de atención ni el mecanismo de fusión visión-texto.
 
-El entrenamiento corresponde a un ajuste fino supervisado (SFT) presentado como destilación de MiMo-V2.6, con etiquetas que enfatizan `agentic`, `code`, `tool-use` y `conversational`. No se especifican el número de tokens de entrenamiento, la composición del dataset, la existencia de fases de RLHF/DPO, ni innovaciones técnicas como decodificación especulativa o atención lineal. Toda esta información debe considerarse no disponible.
+El proceso de entrenamiento de esta variante consiste en una etapa de supervisión fina (SFT) aplicada sobre el checkpoint destilado de Xiaomi, con un énfasis declarado en capacidades agénticas, uso de herramientas y código. No se especifican el número de tokens de entrenamiento, la composición del dataset de SFT, ni si se emplearon técnicas de RLHF o DPO adicionales. Tampoco se documentan innovaciones técnicas específicas de esta variante más allá de la destilación heredada del modelo base y el ajuste supervisado. Toda esta información se considera no disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, según la etiqueta `conversational`.
-- Procesamiento de entradas imagen-texto (pipeline `image-text-to-text`), aunque no se detalla la resolución, el número de imágenes por prompt ni tareas visuales concretas.
-- Generación de código, según la etiqueta `code`; sin datos sobre lenguajes cubiertos ni benchmarks asociados.
-- Uso de herramientas y function calling, según la etiqueta `tool-use`; no se documenta el formato de llamada ni el esquema soportado.
-- Comportamiento agéntico y razonamiento multi-paso, según la etiqueta `agentic`; sin detalles sobre planificación, memoria o ejecución de acciones.
-- Capacidades multilingües: no disponibles (no se declaran idiomas).
-- Modo de razonamiento extendido (thinking), audio u otras capacidades especiales: no disponibles.
+- Generación de texto conversacional multi-turno, heredada de la base Qwen3.5.
+- Procesamiento de imagen y texto conjuntamente (pipeline image-text-to-text), lo que permite entrada visual con salida textual.
+- Generación de código, según los tags "code" del repositorio.
+- Uso de herramientas y function calling, indicado por los tags "tool-use" y "agentic".
+- Razonamiento multi-paso orientado a agentes, derivado del entrenamiento SFT específico.
+- Capacidades multilingües: no disponibles (no se declaran idiomas en el repositorio).
+- Modo de razonamiento extendido (thinking): no disponible en la información proporcionada.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Asistentes conversacionales con contexto visual: al aceptar entradas image-text-to-text, el modelo puede recibir capturas de pantalla o documentos escaneados junto con instrucciones en lenguaje natural para responder preguntas sobre su contenido. Adecuado para prototipos de soporte técnico donde el usuario adjunta imágenes.
-- Automatización de flujos agénticos con herramientas: las etiquetas `agentic` y `tool-use` sugieren su uso como planificador en pipelines que invocan APIs externas (búsqueda, cálculo, bases de datos). Requiere validar empíricamente la fiabilidad del formato de llamada antes de producción.
-- Generación y revisión de código en entornos de desarrollo: puede integrarse en asistentes de IDE o revisiones automatizadas de pull requests, con la cautela de que no se han publicado métricas de HumanEval, MBPP ni similares.
-- Extracción de información de documentos mixtos: combinando entrada de imagen y texto, puede emplearse para transcribir y estructurar datos de facturas, formularios o capturas, siempre con verificación humana dado el riesgo de alucinación.
-- Base para ajuste fino adicional: al ser un SFT con licencia MIT y pesos safetensors, sirve como punto de partida para especializaciones verticales (legal, médico, atención al cliente) mediante LoRA o SFT completo.
-- Experimentación académica en destilación: útil para estudiar la transferencia de capacidades desde MiMo-V2.6 a una base Qwen 3.5 de 9B, comparando con el modelo base sin ajustar.
-- Despliegue en infraestructura propia: con 9,4B parámetros y licencia MIT, es viable en una GPU de 24 GB en cuantización de 8 bits o inferior, lo que facilita entornos con requisitos de soberanía de datos.
+- Asistentes de código en IDE: el modelo puede recibir capturas de pantalla de errores o fragmentos de interfaz junto con el código fuente y generar correcciones, aprovechando su naturaleza multimodal y su entrenamiento en código.
+- Automatización de tareas agénticas: al estar entrenado para tool-use, puede integrarse en pipelines que requieran llamadas a APIs, ejecución de comandos y razonamiento multi-paso para completar flujos de trabajo.
+- Extracción de información de documentos escaneados: la entrada image-text-to-text permite procesar facturas, formularios o capturas y devolver datos estructurados en texto.
+- Soporte técnico con contexto visual: un usuario puede adjuntar una captura de pantalla de un error y el modelo puede diagnosticar y proponer soluciones en conversaciones multi-turno.
+- Generación de tests y documentación a partir de diagramas: el modelo puede interpretar diagramas de arquitectura o esquemas y producir documentación técnica o esqueletos de pruebas.
+- Prototipado de agentes de navegación o RPA: con soporte de tool calling, puede actuar como planificador en sistemas que interactúan con interfaces gráficas representadas como imágenes.
+- Análisis de gráficos y tablas en informes: al aceptar imágenes, puede describir tendencias o extraer valores de gráficos incluidos en documentos.
+- Despliegue en entornos con requisitos de licencia permisiva: la licencia MIT facilita su integración en productos comerciales sin las restricciones de licencias copyleft.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en FP16/BF16, aproximadamente 19 GB solo para pesos, más overhead de activaciones y caché KV (estimación orientativa de 22-26 GB para contextos moderados). En cuantización de 8 bits, en torno a 10-12 GB; en 4 bits, en torno a 6-8 GB. Estas cifras son estimaciones basadas en el recuento de parámetros, no datos publicados por el autor.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para FP16 sin compromisos. Una RTX 4090 (24 GB) puede alojar el modelo en FP16 con contextos cortos o en 8 bits con contextos más amplios.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) con cuantización de 8 bits o inferior; en RTX 3090 (24 GB) de forma similar; en GPUs de 16 GB solo con cuantización de 4 bits y contexto reducido.
-- Opciones de despliegue: transformers (soporte declarado), y previsiblemente vLLM, TGI o llama.cpp si se generan pesos compatibles, aunque el repositorio no publica variantes GGUF ni configuraciones de servidor. El pipeline image-text-to-text exige un runtime que soporte entradas multimodales.
-- Latencia y throughput: no disponibles. No se han publicado mediciones de tokens por segundo ni de latencia por petición.
+- VRAM estimada para inferencia en precisión completa (FP16/BF16): aproximadamente 19 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda al menos 24 GB.
+- Cuantización a 8 bits: alrededor de 10-11 GB de pesos, desplegable en GPUs de 16 GB.
+- Cuantización a 4 bits: alrededor de 5-6 GB de pesos, viable en GPUs consumer de 8-12 GB, aunque la calidad puede degradarse.
+- GPUs recomendadas: A100 40/80 GB, H100 para despliegue en producción con lotes grandes; RTX 4090 (24 GB) para FP16 en single-GPU; RTX 3090/4080 para cuantización 8 bits.
+- Cabe en GPU consumer: sí, en RTX 4090 en FP16 y en GPUs de 12-16 GB con cuantización.
+- Opciones de despliegue: transformers (librería declarada), potencialmente vLLM, TGI o llama.cpp si se generan conversiones, aunque no se documentan en el repositorio.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Acceso |
 |---|---|---|---|---|---|
-| MiMo-V2.6-Distill-Qwen-9B-ciaz26-sft-A | 9,41B | no disponible | MIT | Gated | SFT multimodal con etiquetas agentic/code/tool-use; sin benchmarks |
-| Qwen/Qwen3.5-9B (modelo base) | ~9B | no disponible | según repositorio original | no disponible | Base sin destilación de MiMo; referencia directa para comparar el efecto del SFT |
-| Modelos de ~9B con licencia permisiva (categoría general) | ~7-9B | variable | MIT/Apache-2.0 | variable | Alternativas de la misma franja; los datos concretos dependen del modelo elegido y no se detallan aquí |
+| MiMo-V2.6-Distill-Qwen-9B-ciaz26-sft-A | 9,4B | no disponible | Sí (image-text-to-text) | MIT | Restringido (gated) |
+| Qwen2.5-VL-7B | ~7B | 32k (ampliable) | Sí | Apache 2.0 | Abierto |
+| Llama 3.2 11B Vision | ~11B | 128k | Sí | Llama Community License | Abierto con condiciones |
+| InternVL2-8B | ~8B | 8k-32k | Sí | MIT | Abierto |
 
-No se dispone de información suficiente para una comparación cuantitativa de rendimiento con alternativas concretas.
+La comparación se basa en categoría (modelos multimodales de 7-11B) y no en benchmarks verificados, ya que no hay resultados publicados para esta variante. El modelo destaca por su licencia MIT y su orientación agéntica, pero su acceso restringido y la falta de documentación dificultan una comparación rigurosa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay evidencia publicada de calidad en MMLU, HumanEval, GSM8K ni evaluaciones multimodales; el rendimiento real es desconocido.
-- Documentación mínima: no se especifican datos de entrenamiento, hiperparámetros, composición del dataset ni proceso de destilación, lo que impide auditar sesgos o contaminación.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que añade fricción para despliegues automatizados y para la reproducibilidad.
-- Riesgo de alucinación: inherente a los modelos generativos; sin evaluaciones publicadas no puede acotarse su magnitud, especialmente en tareas de código y uso de herramientas donde los errores son costosos.
-- Idiomas no declarados: no puede asumirse un rendimiento adecuado en castellano ni en otros idiomas distintos del inglés sin validación previa.
-- Licencia MIT: permite uso comercial y modificación, pero el usuario debe verificar que los términos del modelo base Qwen/Qwen3.5-9B y de los datos de destilación no impongan restricciones adicionales.
-- Contexto desconocido: no se puede planificar el diseño de aplicaciones con ventanas largas sin determinar empíricamente la longitud máxima soportada.
-- Madurez: 0 descargas y 0 likes en el momento de la consulta; sin validación de la comunidad ni informes de terceros.
-- Uso en producción: se recomienda una evaluación propia exhaustiva (corrección en código, fidelidad en tool calling, tasa de alucinación en multimodal) antes de cualquier despliegue.
+- Acceso restringido: el repositorio requiere aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad y el despliegue automatizado.
+- Ausencia de model card detallada: no se documentan datos de entrenamiento, composición del dataset ni evaluación, lo que impide auditar sesgos.
+- Riesgo de alucinación: inherente a los modelos generativos de este tamaño, especialmente en tareas de razonamiento complejo o extracción de datos de imágenes.
+- Idiomas no declarados: no se especifica qué lenguas soporta, por lo que el rendimiento en castellano es incierto.
+- Contexto no documentado: se desconoce la ventana máxima, lo que afecta al diseño de aplicaciones con documentos largos.
+- Sesgos conocidos: no disponibles; al derivar de Qwen3.5 y de un ajuste fino no documentado, pueden persistir sesgos del corpus original y del dataset de SFT.
+- Licencia MIT: permisiva para uso comercial, pero el acceso gated puede imponer condiciones adicionales de uso aceptable.
+- Sin benchmarks: no hay evidencia pública de rendimiento que respalde las capacidades declaradas en los tags.
+- Fecha de creación futura (2026): el repositorio parece reciente o de disponibilidad limitada, con solo 20 descargas, lo que reduce la validación comunitaria.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/minhnguyent546/MiMo-V2.6-Distill-Qwen-9B-ciaz26-sft-A
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Documentación de transformers: https://huggingface.co/docs/transformers
-- Página de licencia MIT: https://opensource.org/licenses/MIT
+- Hugging Face: https://huggingface.co/minhnguyent546/MiMo-V2.6-Distill-Qwen-9B-ciaz26-sft-A
+- Modelo base: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B
+- Repositorio de Xiaomi MiMo (organización): https://huggingface.co/XiaomiMiMo

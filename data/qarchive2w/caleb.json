@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "qarchive2w/caleb",
+  "slug": "qarchive2w-caleb",
+  "author": "qarchive2w",
+  "url": "https://huggingface.co/qarchive2w/caleb",
+  "created_at": "2026-10-18T04:24:33.000Z",
+  "updated_at": "2026-12-10T00:50:07.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "not-for-all-audiences",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 5,
+  "trending_score": 0,
+  "parameters": 12820073036,
+  "parameters_human": "12.82B",
+  "storage_bytes": 354833432079,
+  "storage_human": "354.8 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

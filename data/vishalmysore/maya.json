@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "vishalmysore (Vishal Mysore) · GitHub",
-      "url": "https://github.com/vishalmysore",
-      "snippet": "I&#x27;m a software engineer with expertise in developing AI-powered platforms, holding multiple patents in software engineering and AI. - vishalmysore"
-    },
-    {
-      "title": "GitHub - vishalmysore/vishalmysore",
-      "url": "https://github.com/vishalmysore/vishalmysore",
-      "snippet": "🌐 Current Focus: Currently dedicated to building AI Powered Engineering Platforms for practical usage. 🔧 Technical Expertise: Key strengths include crafting technology roadmaps, designing platforms, and implementing automation solutions for intricate business workflows, resulting in cost savings and streamlined operations."
-    },
-    {
-      "title": "VishalMysore (Vishal Mysore) - Hugging Face",
-      "url": "https://huggingface.co/VishalMysore",
-      "snippet": "User profile of Vishal Mysore on Hugging Face"
-    },
-    {
-      "title": "Maya - a Hugging Face Space by VishalMysore",
-      "url": "https://huggingface.co/spaces/VishalMysore/maya",
-      "snippet": "Duplicated from mithril-security/hallucination_detector VishalMysore / maya like 0 Running oncpu upgrade App FilesFiles Community"
-    },
-    {
-      "title": "Vishal Mysore - AI Innovator & Technology Leader",
-      "url": "https://vishalmysore.github.io/",
-      "snippet": "Engineering Leader & AI Innovator With over 20 years in software development and technology leadership, I specialize in designing AI-powered cloud-native platforms for low-latency financial applications at Citi."
-    }
-  ]
+  "sources": []
 }
